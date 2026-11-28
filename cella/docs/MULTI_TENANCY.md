@@ -42,6 +42,7 @@ Product reads and writes run inside a tenant helper from `backend/src/db/tenant-
 - `tenantRead` for a request's product reads.
 - `tenantContext` for a request's creates and updates.
 - `tenantReadById` for work with no request behind it, such as notification fan-out.
+- `tenantContextById`, its read-write sibling, for a scheduled job that works one tenant's rows.
 - `tenantRead` with a `tenantId` for a route without `tenantGuard`, which names the tenant explicitly.
 
 Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused.

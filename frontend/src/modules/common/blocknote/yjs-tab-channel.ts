@@ -12,6 +12,9 @@ export type TabMessage =
 /** A document's key as one string, `entityType:entityId`: the tab channel's message key, and the store's lookup key. */
 export const yDocKeyString = (key: YDocKey) => `${key.entityType}:${key.entityId}`;
 
+/** Bump when `TabMessage` changes shape: a tab on an older build then never reads a message it cannot parse. */
+const tabMessageVersion = 1;
+
 const handlers = new Set<(message: TabMessage) => void>();
 let channel: BroadcastChannel | null = null;
 
@@ -22,8 +25,7 @@ function currentChannel(): BroadcastChannel | null {
     closeChannel();
     return null;
   }
-  // A new name whenever the message shape changes, so a tab still running an older build never reads one it cannot parse
-  const channelName = `${name}:ydoc-tabs`;
+  const channelName = `${name}:ydoc-tabs:${tabMessageVersion}`;
   if (channel?.name === channelName) return channel;
   closeChannel();
   channel = new BroadcastChannel(channelName);

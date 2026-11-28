@@ -504,7 +504,7 @@ export async function runYjsTyping(options: YjsTypingOptions, sink: YjsTypingSin
   const cdcPoller = (async () => {
     while (polling) {
       const health = await fetchJson<CdcHealth>(CDC_HEALTH_URL);
-      if (run.phase !== 'setup' && health?.metrics) {
+      if (run.phase === 'typing' && health?.metrics) {
         cdcP95s.push(health.metrics.processingLatency?.p95 ?? 0);
         cdcThroughputs.push(health.metrics.throughput ?? 0);
       }

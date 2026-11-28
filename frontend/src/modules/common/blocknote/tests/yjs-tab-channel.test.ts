@@ -17,7 +17,7 @@ function signIn(owner: string | null) {
 /** Another tab of `owner`: a channel of its own on that user's name. */
 function otherTab(owner: string) {
   const received: TabMessage[] = [];
-  const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs`);
+  const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:1`);
   channel.onmessage = (event: MessageEvent<TabMessage>) => received.push(event.data);
   return { channel, received };
 }

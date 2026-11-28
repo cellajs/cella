@@ -230,7 +230,7 @@ export const ColumnResize: Story = {
     const [columnWidths, setColumnWidths] = useState<ColumnWidths>(new Map());
 
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div className="text-muted-foreground text-sm">Drag the right edge of any column header to resize it.</div>
         <div style={{ height: 350 }}>
           <DataGrid {...args} columnWidths={columnWidths} onColumnWidthsChange={setColumnWidths} />
@@ -256,7 +256,7 @@ export const Sorting: Story = {
     });
 
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div className="text-muted-foreground text-sm">
           Click headers to sort. {sortColumns.length > 0 && `Sorting by: ${sortColumns.map((s) => `${s.columnKey} ${s.direction}`).join(', ')}`}
         </div>
@@ -588,7 +588,7 @@ export const RowDragDrop: Story = {
     };
 
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div className="text-muted-foreground text-sm">
           Drag the grip of any row to reorder, or focus it and press ↑/↓. A blue drop indicator shows the target position.
         </div>
@@ -673,7 +673,7 @@ export const RowDragDropAutoScroll: Story = {
     };
 
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div className="text-muted-foreground text-sm">
           Drag a row near the top or bottom edge of the scroll area: the list auto-scrolls so you can drop on rows that started off-screen. The grid
           uses row virtualization, so off-screen rows mount on demand as scrolling reveals them.
