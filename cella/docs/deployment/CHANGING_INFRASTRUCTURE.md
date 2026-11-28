@@ -18,14 +18,14 @@ Everything Pulumi manages, such as the database and the load balancer's pools, i
 - DNS records
 - the main job's definition, schedule and engine image
 
-To apply, `pnpm cella infra` → **Review & apply changes** (`pnpm cella infra apply`):
+To apply, run `pnpm cella infra apply`:
 
 1. Builds the engine image from your checkout's tracked files and pushes it to the environment's registry on your operator key. No run starts from the image until the `up` names it.
 2. Shows the plan, with drift made outside Pulumi and the main job's new image, and asks once whether to apply it. Answering no applies nothing.
 3. On a yes, applies the plan. Running machines stay in place, as no machine is a resource of the program. If another apply ran meanwhile, you see the new plan and confirm again.
 4. Records the engine it published in `applied.json`, with its description beside the hash, and fails when it cannot. It verifies that the declared database privileges exist, and a mismatch fails the run. `pnpm cella infra --debug-provider` keeps the engine and provider log under `cella/infra/.debug/`. Last, it starts a target whose last run ended blocked or apply needed.
 
-When an identity differs from the declared ones, the apply stops before changing anything and names **Update identities**.
+When an identity differs from the declared ones, the apply stops before changing anything and names `identities`.
 
 `pnpm cella infra preview` shows the same plan without the question and changes nothing. Use it for a script or a look that must never apply.
 
@@ -56,7 +56,7 @@ The database access actions and the seed run an `up` that keeps the main job's i
 
 ## Pull request check
 
-The `lint` check of every pull request ends with a keyless step whose summary names what merging owes. An application or a policy that is new, gone or changed owes **Update identities**. A resource of the program or a change of the applied description owes an apply. A head that cannot render fails the check and blocks the merge.
+The `lint` check of every pull request ends with a keyless step whose summary names what merging owes. An application or a policy that is new, gone or changed owes an identity update. A resource of the program or a change of the applied description owes an apply. A head that cannot render fails the check and blocks the merge.
 
 The release PR, once ready for review, gets a second check, `release-applied`. It fails while the release describes the app otherwise than the last apply of an environment that follows the releases. That release merges only after its apply, since merging it first would end **apply needed**.
 
@@ -68,7 +68,7 @@ An environment declares two identities, the IAM applications its keys belong to.
 
 No machine and no builder has an identity, as they fetch and write through links the deploy key signs. No identity changes when you toggle `enabled` or `singleVM` or change which services receive a runtime secret.
 
-Only an Owner moment writes identities, since they are IAM. A deploy does not read identities. The setup writes them first. **Update identities** (`pnpm cella infra identities`) writes them after an upgrade that changes a declared policy, the deploy key's included. It reads what differs with the observer key, and asks for an Owner API key only when something has to change. On that key it:
+Only an Owner moment writes identities, since they are IAM. A deploy does not read identities. The install writes them first. An identity update (`pnpm cella infra identities`) writes them after an upgrade that changes a declared policy, the deploy key's included. It reads what differs with the observer key, and asks for an Owner API key only when something has to change. On that key it:
 
 - makes the uploads application and its key
 - deletes a policy beside a declared one, and a key beside the uploads key, which its plan names

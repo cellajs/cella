@@ -91,7 +91,7 @@ function PricingPlanCard({ plan: { id, className, featureCount, popular, discoun
 
         <div className="text-muted-foreground mt-4 text-center">{t(text)}</div>
 
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 flex flex-col gap-2">
           {Array.from({ length: featureCount }).map((_, featureIndex) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: list is static and will not be reordered
             <li key={`${id}-${featureIndex}`} className="flex items-center text-sm">

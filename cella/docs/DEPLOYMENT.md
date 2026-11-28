@@ -4,7 +4,7 @@ This document explains how a Cella app deploys to [Scaleway](https://www.scalewa
 
 ### TL;DR
 
-Publishing a release starts an automatic deployment: new machines for that exact version replace the old ones once the load balancer sees them healthy. GitHub holds no key: a schedule inside the Scaleway organization starts each deploy. Setup and deploys each use their own [API keys](./deployment/KEYS.md#api-keys), which no machine holds.
+Publishing a release starts an automatic deployment: new machines for that exact version replace the old ones once the load balancer sees them healthy. GitHub holds no key: a schedule inside the Scaleway organization starts each deploy. The install and the deploys each use their own [API keys](./deployment/KEYS.md#api-keys), which no machine holds.
 
 ## Overview
 
@@ -108,7 +108,7 @@ The main job runs the deploy engine. Each environment has one, the Serverless Jo
 
 The image carries the engine and the **applied description**: the app as the apply's checkout describes it ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)). A run installs nothing. The image starts its deploy from the target, the retry counter, the deploy key, the project and the organization. A deploy reads no Pulumi state.
 
-**Deploy now** (`pnpm cella infra deploy-now`) starts a run on your operator key and follows it step by step to its end. It reads the target from this checkout's `cella/infra/environments`, not the default branch's.
+`pnpm cella infra deploy-now` starts a run on your operator key and follows it step by step to its end. It reads the target from this checkout's `cella/infra/environments`, not the default branch's.
 
 A run ends in one of five outcomes:
 
@@ -120,7 +120,7 @@ A run ends in one of five outcomes:
 
 **Releases only.** This check catches a start by hand that names the wrong commit. In production, the engine refuses a target that no release tag names, and a release that the default branch does not contain. It reads that rule from the environment its image was built for. No value a start sets turns the check off or moves the run elsewhere.
 
-A key that may start runs can still start one with a command of its own, past that check. Deploy logs flags such a run.
+A key that may start runs can still start one with a command of its own, past that check. **logs** flags such a run.
 
 A tag alone deploys nothing. A `99.0.0` pushed on a commit outside the default branch is refused, and its run ends failed with that reason. Delete the tag, or merge the commit and raise the retry counter.
 
@@ -130,7 +130,7 @@ The rule is as strong as the default branch's ruleset and the tag ruleset togeth
 
 The schedule makes deploys automatic. Scaleway starts a run of the main job at the cadence you set per environment as `general.schedule.everyMinutes` in [description.yml](../infra/description.yml). A release waits at most that long for its deploy. In return, GitHub holds no key.
 
-An apply writes the schedule, and nothing else needs setting up: it is part of the definition. A scheduled run that starts nothing leaves no record. **Full status** names a schedule that stopped, went missing or whose runs fail. Deploy logs says when the last scheduled run started. Each target deploys once: the records are the schedule's memory.
+An apply writes the schedule, and nothing else needs setting up: it is part of the definition. A scheduled run that starts nothing leaves no record. **status** names a schedule that stopped, went missing or whose runs fail. **logs** says when the last scheduled run started. Each target deploys once: the records are the schedule's memory.
 
 ### Run records
 
@@ -143,15 +143,15 @@ A run record shows how a deploy went. Every deploy writes one to the environment
 
 Every new machine also uploads a **boot account** at the end of its first boot: its boot log and a crashed container's output. Both are scrubbed of secrets before upload.
 
-**Deploy logs**, `pnpm cella infra logs` on the observer key, lists the last ten deploys and shows one in full. `--machines` shows each service's newest boot account. `--sha <sha>` shows every account of one release with the builder's report.
+`pnpm cella infra logs`, on the observer key, lists the last ten deploys and shows one in full. `--machines` shows each service's newest boot account. `--sha <sha>` shows every account of one release with the builder's report.
 
-Records, boot accounts and archives are kept for 60 days. The deploy key cannot erase a record, since the bucket keeps versions. Deploy logs flags three anomalies:
+Records, boot accounts and archives are kept for 60 days. The deploy key cannot erase a record, since the bucket keeps versions. **logs** flags three anomalies:
 
 - **Rewrite:** a version that does not grow the one before, written by the deploy key or a stolen copy.
 - **Interrupted:** a record that still says running while no deploy holds the lease, which admits one deploy or operator action at a time.
 - **Foreign start:** a job run started with values or a command the engine never sets.
 
-Deploy logs shows a rewritten run as it stood before the rewrite, and `status` reports a rewrite of the newest record.
+**logs** shows a rewritten run as it stood before the rewrite, and `status` reports a rewrite of the newest record.
 
 ### The builder
 
@@ -227,14 +227,14 @@ The new machine fetches the file once through a link in its user data and keeps 
 
 - **No secret in Pulumi state:** after each apply, operator tasks write generated secrets into Secret Manager.
 - **Kept until rotation:** a value that exists stays until a [rotation](./deployment/KEYS.md#rotation).
-- **No secret from a deploy:** an apply makes every value, through **Review & apply changes**.
-- **Uploads key:** written by Update identities.
+- **No secret from a deploy:** an apply makes every value.
+- **Uploads key:** written by an identity update.
 - **Values fixed at boot:** a changed value reaches only the next deploy's machines, since a reboot fetches nothing.
 - **One line per value:** base64-encode a multi-line value and decode it in the service, as `DATABASE_SSL_CA` does.
 
 ## Load balancer and DNS
 
-Deploys never change the load balancer: the deploy key only reads it. The setup's first apply makes it, before any machine. Its pools, their reserved addresses, its DNS records and its certificates come with it. They change only in an apply. Every apply also replaces a certificate that failed for good.
+Deploys never change the load balancer: the deploy key only reads it. The install's first apply makes it, before any machine. Its pools, their reserved addresses, its DNS records and its certificates come with it. They change only in an apply. Every apply also replaces a certificate that failed for good.
 
 ## Configuration
 
@@ -242,6 +242,6 @@ You describe what only a deployment knows in [description.yml](../infra/descript
 
 | Key | What it holds | Applied by |
 | --- | --- | --- |
-| `services` | Per service: ports and path prefix, which must match `appConfig.services`, machine size, replacement strategy, drain, load balancer route, env. `appConfig.services.<name>.enabled` decides which exist | **Review & apply changes**, then the deploys make machines as it says |
-| `general` | Database node and volume, asset retention, the schedule's cadence | **Review & apply changes** (privileged) |
-| `runtimeSecrets` | Who makes each runtime secret, its stored name and which services receive it | **Review & apply changes** (privileged) |
+| `services` | Per service: ports and path prefix, which must match `appConfig.services`, machine size, replacement strategy, drain, load balancer route, env. `appConfig.services.<name>.enabled` decides which exist | **apply**, then the deploys make machines as it says |
+| `general` | Database node and volume, asset retention, the schedule's cadence | **apply** (privileged) |
+| `runtimeSecrets` | Who makes each runtime secret, its stored name and which services receive it | **apply** (privileged) |

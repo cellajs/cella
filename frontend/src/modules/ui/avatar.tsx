@@ -49,7 +49,7 @@ export function AvatarGroup({ children, className, limit, ...props }: AvatarGrou
 
   return (
     <AvatarGroupContext.Provider value={{ count, setCount, limit }}>
-      <span className={cn('relative flex items-center justify-end -space-x-2', className)} {...props}>
+      <span className={cn('relative flex items-center justify-end *:not-first:-ms-2', className)} {...props}>
         {children}
       </span>
     </AvatarGroupContext.Provider>
