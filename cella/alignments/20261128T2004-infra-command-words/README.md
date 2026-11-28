@@ -7,15 +7,15 @@ grep: actionLabel, Full status, Review & apply changes, Env vars & secrets, Rele
 
 # The infra menu shows each action's command, and the first run of an environment is its install
 
-The infra CLI's menu rows are the actions' commands (`status`, `apply`, `more › rotate-keys`), and `actionLabel` is gone from `@cellajs/cli/infra/contract`. The CLI says install where it said setup. Rewrite the old menu labels and the install-sense "setup" in the app's own docs, skills and scripts. The template's deployment docs and `cella/tests/docs-actions.test.ts` arrive with the upgrade.
+The infra CLI's menu rows are the actions' commands (`status`, `apply`, `more › rotate-keys`), and `actionLabel` is gone from `@cellajs/cli/infra/contract`. From 0.12.1 the CLI says install where it said setup. Rewrite the old menu labels and the install-sense "setup" in the app's own docs, skills and scripts. The template's deployment docs and `cella/tests/docs-actions.test.ts` arrive with the upgrade.
 
 ## What & why
 
-`@cellajs/cli` 0.12 dropped the labels (`actionLabel`, `OperatorAction.label`): the highlighted row plus the menu's title is the command to type. A menu path reads `pnpm cella infra` → **more** → **rotate-keys**. The run that takes an environment from nothing to its first deploy is the **install**: the wizard, `resume` ("continue an interrupted install"), "install not finished" in the header, and the status group **Install**.
+`@cellajs/cli` 0.12 dropped the labels (`actionLabel`, `OperatorAction.label`): the highlighted row plus the menu's title is the command to type. A menu path reads `pnpm cella infra` → **more** → **rotate-keys**. Since 0.12.1 the run that takes an environment from nothing to its first deploy is the **install**: the wizard, `resume` ("continue an interrupted install"), "install not finished" in the header, and the status group **Install**.
 
 ## Blast radius
 
-Apps whose own docs, skills or scripts name a menu label, or whose tests import `actionLabel`. No command, flag, task, stored key or check id changes. An app that kept the template's deployment docs as they are is unaffected.
+Apps whose own docs, skills or scripts name a menu label, or whose tests import `actionLabel`. No command, flag, task, stored key or check id changes; the text in `status --json` does. An app that kept the template's deployment docs as they are is unaffected.
 
 ## Run
 
