@@ -6,7 +6,7 @@ import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
 /** The glass variant's surface, for fields and groups beside glass buttons. */
-export const glassClass = tw('border-foreground/15 bg-background/45 backdrop-blur-md');
+export const glassClass = tw('border-glass-edge bg-background/45 backdrop-blur-md');
 
 export const buttonVariants = cva(
   'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
@@ -31,7 +31,7 @@ export const buttonVariants = cva(
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
         link: 'link-inline text-primary',
         'outline-ghost': 'border-foreground/20 bg-background/20 hover:border-foreground/30 hover:bg-background/40 hover:text-foreground',
-        glass: [glassClass, 'hover:border-foreground/30 hover:bg-background/60 aria-busy:opacity-100'],
+        glass: [glassClass, 'hover:border-glass-edge-hover hover:bg-background/60 aria-busy:opacity-100'],
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',
         // A list row in a DrawerRowGroup, as in the menu sheet
