@@ -353,6 +353,13 @@ export interface NavigationConfig<C extends string = string> {
   menu: 'all' | 'perOrganization';
   /** Channel types whose page tabs show in the menu, under the channel, in place of the page header's tab bar. */
   pageTabs: Partial<Record<C, 'menu'>>;
+  /**
+   * The nav bar's buttons in order, on desktop and on phones; the first carries the brand intro and loader. Unset, the
+   * template's bar: every `base` item of `nav-items.tsx` but home, then its `footer` items. With a menu per organization
+   * the desktop rail draws home and the menu itself. An item left out has no button: one without a hotkey
+   * (`app-nav.tsx`) then has no way in.
+   */
+  items?: readonly ('home' | 'organizations' | 'menu' | 'search' | 'notifications' | 'account')[];
 }
 
 /** The PWA's Web Share Target, posted as multipart form data. */

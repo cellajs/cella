@@ -12,7 +12,7 @@ import { FloatingNav, type FloatingNavItem } from '~/modules/navigation/floating
 import { buildMenuFromCache } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
 import { menuOrganizations, openOrganizationLobby, pickMenuOrganization } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { BottomBarNavItemButton } from '~/modules/navigation/nav-buttons';
-import { navItems } from '~/modules/navigation/nav-items';
+import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
 import { closeNavSheet, openNavSheet } from '~/modules/navigation/nav-sheet';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import { SidebarNav } from '~/modules/navigation/sidebar-nav';
@@ -45,8 +45,8 @@ const serializeFloatingNavConfig = (matches: { pathname: string; staticData: Sta
   return JSON.stringify({ left: [...left], right: [...right], ownerPathname } satisfies FloatingNavConfig);
 };
 
-// No home button: the menu header links home. The footer items end the row, as they end the desktop nav bar.
-const barNavItems: NavItem[] = navItems.filter((item: NavItem) => (item.type === 'base' && item.id !== 'home') || item.type === 'footer');
+// The bar's buttons in their order; the template's leave home out, as the menu header links home
+const barNavItems = barNavItemsFor(barItemIds, true);
 
 function BottomBarNav({ onNavItemClick }: { onNavItemClick: TriggerNavItemFn }) {
   const hasStarted = useDelayedFlag(true, settledAfterMountMs);

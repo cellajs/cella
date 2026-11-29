@@ -5,10 +5,10 @@ import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { navSheetId, useSheeter } from '~/modules/common/sheeter/use-sheeter';
 import { FocusBridge, FocusTarget } from '~/modules/navigation/focus-bridge';
 import { SidebarNavItemButton } from '~/modules/navigation/nav-buttons';
-import { navItems } from '~/modules/navigation/nav-items';
+import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { SidebarOrganizationButtons } from '~/modules/navigation/organization-buttons';
-import type { NavItem, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
+import type { NavItem, NavItemId, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarMenu } from '~/modules/ui/sidebar';
 import { lazyNamed } from '~/utils/lazy-named';
 
@@ -18,11 +18,16 @@ const { sidebarTextLabels, sidebarWidthExpanded, sidebarWidthCollapsed, sheetPan
 
 const isMenuPerOrganization = appConfig.navigation.menu === 'perOrganization';
 
-const baseNavItems: NavItem[] = navItems.filter((item: NavItem) => item.type === 'base');
 // With a menu per organization the app icon heads their buttons, which stand in for the menu button and its unseen count
-const leadNavItems = isMenuPerOrganization ? baseNavItems.filter((item) => item.id === 'home') : [];
-const mainNavItems = baseNavItems.filter((item) => item.id !== 'home' && !(isMenuPerOrganization && item.id === 'menu'));
-const footerNavItems: NavItem[] = navItems.filter((item: NavItem) => item.type === 'footer');
+const leadNavItems: NavItem[] = isMenuPerOrganization ? navItems.filter((item: NavItem) => item.id === 'home') : [];
+// The bar's buttons in their order, less the two that lead and the rail draw; an item of type footer goes to the foot
+const barIds = barItemIds.filter((id) => !(isMenuPerOrganization && (id === 'home' || id === 'menu')));
+const isFooterId = (id: NavItemId) => navItems.some((item: NavItem) => item.id === id && item.type === 'footer');
+const mainNavItems = barNavItemsFor(
+  barIds.filter((id) => !isFooterId(id)),
+  !isMenuPerOrganization,
+);
+const footerNavItems = barNavItemsFor(barIds.filter(isFooterId), false);
 
 interface SidebarNavProps {
   onNavItemClick: TriggerNavItemFn;
