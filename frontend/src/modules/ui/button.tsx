@@ -6,7 +6,7 @@ import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
 /** The glass variant's surface, for fields and groups beside glass buttons. */
-export const glassClass = tw('border-glass-edge bg-background/45 backdrop-blur-md');
+export const glassClass = tw('border-glass-edge bg-glass backdrop-blur-md');
 
 export const buttonVariants = cva(
   'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
