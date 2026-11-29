@@ -1,6 +1,6 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { appFullCrudTables, appReadOnlyTables } from '#/db/product-tables';
+import { appFullCrudTables, appReadOnlyTables, appRlsTables } from '#/db/product-tables';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -25,8 +25,8 @@ export function classifyRlsTables(): { rlsTables: string[]; fullCrudTables: stri
   });
   const membershipTableNames = [getTableName(membershipsTable), getTableName(invitationsTable)];
 
-  // Product entity tables + the Yjs session and update-log tables use RLS.
-  const additionalRlsTables = [getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable)];
+  // Product entity tables, the Yjs session and update-log tables, and the app's tenant tables use RLS.
+  const additionalRlsTables = [getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
   const rlsTables = [...entityTableNames.filter((t) => !channelTableNames.includes(t)), ...additionalRlsTables];
 
   // Tables without RLS but needing grants (auth, system, channel entities, memberships, etc.)
