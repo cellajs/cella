@@ -184,7 +184,7 @@ The file of a public row signs for a visitor on the anonymous presign route, whi
 
 A row whose `publishedAt` is null is a draft, checked before the permission engine. A product draft shows to its author alone.
 
-A file uploaded into a document that is not published yet is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when the document's publish publishes it. Without that, a reader of the channel can open the files of a document they cannot see.
+A file uploaded into a document that is not published yet is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when a write puts it in a published document: the document's publish, or a later edit of its description. Without that, a reader of the channel can open the files of a document they cannot see.
 
 A channel starts as a draft only when you declare `drafts: { prepareRoles }` in its hierarchy entry and the create asks for one. It then shows to its members and to a grant above it that holds `update` on its type.
 
