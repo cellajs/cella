@@ -1,5 +1,13 @@
-/** The services the backend image runs as (`SERVICE`): the API, a worker of its own, or the release companion. */
-export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate'] as const;
+import { appWorkers } from 'shared/config-builder/app-workers';
+
+/** The app's own workers of the backend's bundle (`appWorkers`), by the `SERVICE` value that runs each. */
+export type AppWorkerService = keyof typeof appWorkers;
+
+// Object.keys types its keys as strings; they are the leaf's own.
+export const appWorkerServices = Object.keys(appWorkers) as AppWorkerService[];
+
+/** The services the backend image runs as (`SERVICE`): the API, a worker of the template's or the app's, or the release companion. */
+export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate', ...appWorkerServices] as const;
 
 export type ProcessService = (typeof processServices)[number];
 
@@ -15,13 +23,16 @@ const serviceSecretNames = [
 
 export type ServiceSecret = (typeof serviceSecretNames)[number];
 
+/** Each app worker's service-bound secrets: a name no `serviceSecretNames` entry has fails the typecheck. */
+const appWorkerReads: Readonly<Record<string, { reads?: readonly ServiceSecret[] }>> = appWorkers;
+
 /**
  * The services that read each service-bound secret. A worker VM receives only the secrets its own service reads
  * (`runtimeSecrets` in cella/infra/description.yml; cella/tests/runtime-secrets.test.ts pins the two together). The
- * env schema requires each one in its services alone, and code reads it through `serviceSecret` in env.ts. This file
- * imports nothing, so that test can import it too.
+ * env schema requires each one in its services alone, and code reads it through `serviceSecret` in env.ts. That test
+ * imports this file too: it imports only the app's worker leaf.
  */
-export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessService[]>> = {
+export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessService[]>> = withAppWorkerReaders({
   // The internal listener (the CDC socket, the relay's materialize route) and the Yjs token route run in the API process.
   CDC_SECRET: ['api'],
   YJS_TOKEN_PRIVATE_KEY: ['api'],
@@ -32,7 +43,15 @@ export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessServ
   DATA_HASH_SECRET: ['api', 'mcp', 'oauth'],
   // Read by the admin seed alone, which the release companion (SERVICE=migrate) runs with the API's secrets.
   ADMIN_EMAIL: ['migrate'],
-};
+});
+
+/** `readers` with each app worker added to the secrets it `reads`. */
+function withAppWorkerReaders(readers: Record<ServiceSecret, readonly ProcessService[]>) {
+  for (const name of appWorkerServices) {
+    for (const secret of appWorkerReads[name]?.reads ?? []) readers[secret] = [...readers[secret], name];
+  }
+  return readers;
+}
 
 /**
  * The service-bound secrets a process running `values.SERVICE` reads and `values` lacks.

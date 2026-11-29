@@ -4,6 +4,7 @@ import type { ChannelEntityType, ProductEntityType, TrackedEventType } from 'sha
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { DbContext, Env } from '#/core/context';
 import type { DbOrTx } from '#/db/db';
+import type { AppWorkerService } from '#/env-service-secrets';
 import type { MutationHandler } from '#/lib/mutation-bus';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
@@ -161,6 +162,19 @@ export interface DemoCreated {
  */
 export type DemoCreatedHook = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
+/**
+ * The code of an app's worker of the backend's bundle (`appWorkers`): `main.ts` starts it in its own process when
+ * `SERVICE` is its name, and the API process folds it onto its port under `singleVM`. Every process loads the module
+ * file: `start` imports the worker's code when it runs.
+ */
+export interface BackendWorker {
+  name: AppWorkerService;
+  /** Starts it on `port` while its service is enabled; in a process of its own (`inProcess` false), its telemetry and shutdown handler too. */
+  start(options: { port: number; inProcess: boolean }): Promise<void>;
+  /** Closes it, as the API's cleanup does under `singleVM`. */
+  stop(): unknown;
+}
+
 /** Shared module metadata plus backend-only capabilities, indexed by subsystems via {@link onBackendModuleRegister}. */
 export interface BackendModule extends ModuleConfig {
   /** The product entity this module owns; keys its product-scoped capabilities below. */
@@ -189,6 +203,8 @@ export interface BackendModule extends ModuleConfig {
   productShareLink?: ProductShareLink;
   /** Handler apps the API entrypoint mounts (see {@link BackendRoute}); the composition root is the mount list. */
   routes?: BackendRoute[];
+  /** The app's worker this module runs (see {@link BackendWorker}). */
+  worker?: BackendWorker;
 }
 
 const backendModules: BackendModule[] = [];
@@ -196,6 +212,7 @@ const listeners: ((module: BackendModule) => void)[] = [];
 const backendJobs: BackendJob[] = [];
 const backendQueues: BackendQueue[] = [];
 const backendRoutes: BackendRoute[] = [];
+const backendWorkers: BackendWorker[] = [];
 
 /** Metadata goes to the shared registry, capabilities to registration listeners. Call once at module-load time. */
 export function defineBackendModule(module: BackendModule): void {
@@ -213,6 +230,7 @@ export function defineBackendModule(module: BackendModule): void {
     signals: _signals,
     channelShareLink: _channelShareLink,
     productShareLink: _productShareLink,
+    worker,
     ...metadata
   } = module;
   registerModule(metadata);
@@ -220,6 +238,7 @@ export function defineBackendModule(module: BackendModule): void {
   backendJobs.push(...jobs);
   backendQueues.push(...queues);
   backendRoutes.push(...routes);
+  if (worker) backendWorkers.push(worker);
   for (const listener of listeners) listener(module);
 }
 
@@ -231,6 +250,9 @@ export const getBackendJobs = (): readonly BackendJob[] => backendJobs;
 
 /** Queues from every module definition, in registration order. */
 export const getBackendQueues = (): readonly BackendQueue[] => backendQueues;
+
+/** The app's workers from every module definition, in registration order. */
+export const getBackendWorkers = (): readonly BackendWorker[] => backendWorkers;
 
 /** Subscribe to backend module registrations; replays modules already registered. */
 export function onBackendModuleRegister(listener: (module: BackendModule) => void): void {

@@ -150,6 +150,14 @@ export interface AppServiceConfig {
   internalPort?: number;
 }
 
+/** A worker of the backend's bundle that the app runs (`appWorkers`). */
+export interface AppWorker {
+  /** The path it serves under the origin; none for a worker that serves no request but its health. */
+  path?: `/${string}`;
+  /** The service-bound secrets it reads (`serviceSecrets` in backend/src/env-service-secrets.ts). */
+  reads?: readonly string[];
+}
+
 export interface TotpConfig {
   intervalInSeconds: number;
   gracePeriodInSeconds: number;

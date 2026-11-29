@@ -17,7 +17,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
-import { appConfig, originEnvName, servicePaths } from '../shared/index.ts';
+import { type AppServiceConfig, appConfig, appWorkerPaths, originEnvName, servicePaths, typedEntries } from '../shared/index.ts';
 import { shareLinkPath } from '../shared/src/share-link.ts';
 import { checkoutRelease } from '../shared/src/utils/checkout-release.ts';
 import { frontendDevPort } from '../shared/src/utils/tool-ports.ts';
@@ -118,6 +118,14 @@ const metadataProxy = (name: 'oauth-authorization-server' | 'oauth-protected-res
   return { [`${location}${prefix}`]: { target: `http://localhost:${port}`, rewrite: (url: string) => `${url.slice(location.length)}${location}` } };
 };
 
+/** Each app worker's path (`appWorkers`), proxied to its own port as the mcp worker's is. */
+const appWorkerProxies = Object.fromEntries(
+  typedEntries(appWorkerPaths).map(([slug, prefix]) => {
+    const { port }: AppServiceConfig = appConfig.services[slug];
+    return [prefix, { target: `http://localhost:${port}` }] as const;
+  }),
+);
+
 const viteConfig = {
   logLevel: isDev ? 'info' : 'warn',
   // Vite refuses to start a dev server beside a live one on the same cache folder. A stack at a `DEV_PORT_OFFSET` runs
@@ -149,6 +157,7 @@ const viteConfig = {
       [servicePaths.yjs]: { target: `ws://localhost:${appConfig.services.yjs.port}`, ws: true },
       [servicePaths.mcp]: { target: `http://localhost:${appConfig.services.mcp.port}` },
       [servicePaths.oauth]: { target: `http://localhost:${appConfig.services.oauth.port}` },
+      ...appWorkerProxies,
       ...metadataProxy('oauth-authorization-server', servicePaths.oauth, appConfig.services.oauth.port),
       ...metadataProxy('oauth-protected-resource', servicePaths.backend, appConfig.services.backend.port),
       ...metadataProxy('oauth-protected-resource', servicePaths.mcp, appConfig.services.mcp.port),

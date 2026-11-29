@@ -4,15 +4,16 @@ import { production } from '../../config/config.production.ts';
 import { staging } from '../../config/config.staging.ts';
 import { test } from '../../config/config.test.ts';
 import { tunnel } from '../../config/config.tunnel.ts';
+import { appWorkers } from './app-workers.ts';
 import { resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 import { authPath, servicePaths } from './service-paths.ts';
 import type { AppServiceConfig, CompanyConfig, ConfigMode, DeepPartial, FederationConfig, S3Config, WidenScalars } from './types.ts';
-import { mergeDeep, typedEntries } from './utils.ts';
+import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
 
 /** The default config as readers see it: a literal `true` or `1` of the file is its base type here. */
 type BaseConfig = WidenScalars<typeof defaultConfig>;
-/** Services whose public URL the builder derives from the origin. */
-type UrlBearingService = 'frontend' | 'backend' | 'yjs' | 'mcp' | 'oauth';
+/** Services whose public URL the builder derives from the origin: the frontend and each service with a path. */
+type UrlBearingService = 'frontend' | keyof typeof servicePaths;
 type BuiltServices = BaseConfig['services'] & Record<UrlBearingService, { publicUrl: string }>;
 // The optional keys come from the interface: a key the app's literal leaves out would be missing from `BaseConfig`.
 type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' | 'ltiAsksEmail'> & {
@@ -71,6 +72,13 @@ for (const [name, overrides] of typedEntries(configModes)) {
       `Invalid config: has.ltiPlatform is on in ${name} mode while services.oauth is off. The LTI platform's issuer is the ` +
         'authorization server, which serves its configuration, registration and launch: enable services.oauth in that mode, or turn has.ltiPlatform off.',
     );
+  }
+}
+
+// An app's worker runs on the `services` entry of its name: its flag, its ports and, with a path, its public URL.
+for (const name of Object.keys(appWorkers)) {
+  if (!Object.hasOwn(defaultConfig.services, name)) {
+    throw new Error(`Invalid config: appWorkers names "${name}", which has no services.${name} entry: give it its enabled flag and port there.`);
   }
 }
 
@@ -148,22 +156,16 @@ if (process.env[originEnvName]) merged.origin = process.env[originEnvName];
 
 // Every service URL is a path under the origin (`servicePaths`); the Yjs relay's over the matching WebSocket scheme.
 const { origin } = merged;
-const frontendUrl = origin;
-const backendUrl = `${origin}${servicePaths.backend}`;
+const publicUrl = (slug: UrlBearingService) =>
+  slug === 'frontend' ? origin : `${slug === 'yjs' ? origin.replace(/^http/, 'ws') : origin}${servicePaths[slug]}`;
 const backendAuthUrl = `${origin}${authPath}`;
-const yjsUrl = `${origin.replace(/^http/, 'ws')}${servicePaths.yjs}`;
-const mcpUrl = `${origin}${servicePaths.mcp}`;
-const oauthUrl = `${origin}${servicePaths.oauth}`;
 
 // `services.<slug>.publicUrl` is derived, never authored, so infra consumers read one map of flags, ports and URLs.
-const services: BuiltServices = {
-  ...merged.services,
-  frontend: { ...merged.services.frontend, publicUrl: frontendUrl },
-  backend: { ...merged.services.backend, publicUrl: backendUrl },
-  yjs: { ...merged.services.yjs, publicUrl: yjsUrl },
-  mcp: { ...merged.services.mcp, publicUrl: mcpUrl },
-  oauth: { ...merged.services.oauth, publicUrl: oauthUrl },
-};
+const urlBearingServices: UrlBearingService[] = ['frontend', ...typedEntries(servicePaths).map(([slug]) => slug)];
+const services: BuiltServices = Object.assign(
+  { ...merged.services },
+  recordFromKeys(urlBearingServices, (slug) => ({ ...merged.services[slug], publicUrl: publicUrl(slug) })),
+);
 
 // Scaleway needs a URL-safe slug of at least four non-hyphen characters, and the slug namespaces every resource
 // name, the VM's config dir and shell markers, so it starts with a letter. Apps must supply a valid value; this check
@@ -219,12 +221,12 @@ export const appConfig = {
   isLocal,
   isDeployed,
   appSlug: defaultConfig.slug,
-  frontendUrl,
-  backendUrl,
+  frontendUrl: services.frontend.publicUrl,
+  backendUrl: services.backend.publicUrl,
   backendAuthUrl,
-  yjsUrl,
-  mcpUrl,
-  oauthUrl,
+  yjsUrl: services.yjs.publicUrl,
+  mcpUrl: services.mcp.publicUrl,
+  oauthUrl: services.oauth.publicUrl,
   services,
   devPortOffset,
 } as Config;

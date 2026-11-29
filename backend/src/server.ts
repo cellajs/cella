@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { getPath as requestPath } from 'hono/utils/url';
-import { appConfig, servicePaths } from 'shared';
+import { appConfig, appWorkerPaths, servicePaths } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { routablePath } from '#/core/openapi-validation';
@@ -10,8 +10,8 @@ import '#/lib/lens-telemetry'; // registers doba lens otel hooks
 import { app as middlewares } from '#/middlewares/app';
 import { defaultHook } from '#/utils/default-hook';
 
-/** The path prefixes the load balancer keeps on same-origin requests, each stripped once before routing. */
-const mountedPrefixes = [servicePaths.backend, servicePaths.mcp];
+/** The path prefixes the load balancer keeps on same-origin requests, each stripped once before routing; an app worker's among them. */
+const mountedPrefixes = [servicePaths.backend, servicePaths.mcp, ...Object.values<string>(appWorkerPaths)];
 
 /**
  * The path a request is routed at: a mounted prefix stripped once, a custom method `<resource>:<verb>` at its routable
