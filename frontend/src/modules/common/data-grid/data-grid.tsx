@@ -712,7 +712,8 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const firstFocusableIdx = hideHeader && rows.length > 0 && selectedPosition.rowIdx < 0 ? columns.findIndex((column) => column.focusable) : -1;
   if (firstFocusableIdx !== -1) setSelectedPosition({ idx: firstFocusableIdx, rowIdx: 0, mode: 'SELECT' });
 
-  const templateRows = `${headerRowHeight}px${rows.length > 0 ? gridTemplateRows : ''}`;
+  // Without the space `35pxrepeat(...)` is invalid CSS: the browser drops the declaration, and with it every row track.
+  const templateRows = rows.length > 0 ? `${headerRowHeight}px ${gridTemplateRows}` : `${headerRowHeight}px`;
 
   return (
     <div
