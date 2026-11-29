@@ -66,8 +66,8 @@ async function readJobsComponent(): Promise<HealthComponent> {
 
 /**
  * Aggregates every dependency and sibling worker into a uniform `component` keyed by name. The api process grades
- * itself, checks the database, reads the pushed CDC report, probes yjs/mcp/oauth and reads the job store; the mcp
- * worker grades the same two; the jobs worker grades itself, the database and the store.
+ * itself, checks the database, reads the pushed CDC report, probes yjs/mcp/oauth and reads the job store; the jobs
+ * worker grades itself, the database and the store; any other worker, such as mcp, grades itself and the database.
  */
 async function getHealthResponse(): Promise<{ response: HealthResponse; httpStatus: FullHealth['httpStatus'] }> {
   const components: Record<string, HealthComponent> = {};
@@ -80,7 +80,7 @@ async function getHealthResponse(): Promise<{ response: HealthResponse; httpStat
 
   if (env.SERVICE === 'jobs') {
     components.jobs = await readJobs();
-  } else if (env.SERVICE !== 'mcp') {
+  } else if (env.SERVICE === 'api') {
     if (appConfig.services.cdc.enabled) components.cdc = buildCdcComponent();
 
     // Folded under singleVM, the mcp listener answers with this health app: probing it would run this aggregate again.

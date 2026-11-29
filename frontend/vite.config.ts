@@ -542,8 +542,8 @@ if (appConfig.has.pwa && !isStorybook) {
       globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2,webmanifest}'],
       // `gleap-*` (support chat) and `maps-*` (map tiles) need the network to do anything.
       // The `grammars-*` chunks are precached, so code blocks and the docs code view highlight offline.
-      // Inter's Latin Extended file loads only for a page that uses its glyphs, so installs skip it.
-      globIgnores: ['**/gleap-*.js', '**/maps-*.{js,css}', '**/static/common/flags/**/*', '**/static/ui/inter-latin-ext-*'],
+      // Installs skip each font's Latin Extended file: it loads only for a page that uses its glyphs.
+      globIgnores: ['**/gleap-*.js', '**/maps-*.{js,css}', '**/static/common/flags/**/*', '**/static/ui/*-latin-ext-*'],
       maximumFileSizeToCacheInBytes: 100 * 1024 * 1024, // 100MB
     }),
   );
