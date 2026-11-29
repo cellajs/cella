@@ -243,6 +243,7 @@ export const config = {
     demos: false,
     ltiPlatform: false,
     publicCounts: false,
+    userProfiles: true,
   },
 
   shareTarget: undefined as ShareTargetConfig | undefined,

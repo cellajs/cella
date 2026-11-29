@@ -12,7 +12,7 @@ interface UserCellProps {
   tabIndex: number;
   compactable?: boolean;
   className?: string;
-  /** Avatar and name without the sheet link, for layouts that mount no user sheet (public pages). */
+  /** Avatar and name without the sheet link, for layouts that mount no user sheet (public pages); always so without profiles. */
   readOnly?: boolean;
   /** Searched with the name: below `md`, where the email column is left out, a match in it shows under the name. */
   email?: string | null;
@@ -27,7 +27,7 @@ export function UserCell({ user, tabIndex, compactable, className, readOnly, ema
   // While compacted the name is visually hidden, so the compact-scoped table tooltip shows it.
   const compactTooltip = compactable && user.name ? { 'data-tooltip': 'compact', 'data-tooltip-content': user.name } : undefined;
 
-  if (readOnly) {
+  if (readOnly || !openUserSheet) {
     return (
       <div className={cn('flex items-center gap-2', className)} {...compactTooltip}>
         <EntityAvatar entity={user} className="size-8" />

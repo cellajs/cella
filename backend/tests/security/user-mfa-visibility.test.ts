@@ -1,9 +1,10 @@
 import { getUser, listMembers } from 'sdk';
+import { appConfig } from 'shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
-import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { createOrganizationAdminUser, createTestOrganization, createTestSession, enableMFAForUser, insertOrgMembership } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
@@ -11,6 +12,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
+overrideConfig(appConfig.has, { userProfiles: true });
 
 assumeMembersReadPeople();
 
