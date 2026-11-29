@@ -13,6 +13,8 @@ defineBackendModule({
     automatic, and excluded from CDC because they are per-user state, not synced content.`,
   jobs: [{ name: 'notification-digest', cron: '0 * * * *', run: () => runDigest() }],
   routes: [{ path: '/', app: notificationHandlers }],
+  // A mail provider's one-click unsubscribe (RFC 8058): a form post with no Origin, authorized by the token in its URL alone.
+  crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ctx.req.path.endsWith('/notifications/unsubscribe') }],
   signals: [
     { type: 'notification.created', audiences: ['user'] },
     { type: 'notification.read', audiences: ['user'] },
