@@ -1,4 +1,4 @@
-import { BellIcon, EllipsisIcon, MenuIcon, SearchIcon, UserIcon } from 'lucide-react';
+import { BellIcon, EllipsisIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from 'lucide-react';
 import { appConfig } from 'shared';
 import { AccountNavIcon } from '~/modules/navigation/account-nav-icon';
 import { AccountSheet } from '~/modules/navigation/account-sheet';
@@ -6,6 +6,7 @@ import { AppIcon, AppNavLoader } from '~/modules/navigation/app-nav-loader';
 import { MenuSheet } from '~/modules/navigation/menu-sheet/menu-sheet';
 import { OfflineNavMark } from '~/modules/navigation/offline-mark';
 import { startSearchAction } from '~/modules/navigation/start-search-action';
+import type { NavItem, NavItemId } from '~/modules/navigation/types';
 import { NotificationsSheet } from '~/modules/notification/notifications-sheet';
 import { UnreadNavBadge } from '~/modules/notification/unread-nav-badge';
 import { UnseenNavBadge } from '~/modules/seen/unseen-nav-badge';
@@ -37,3 +38,20 @@ export const navItems = [
     iconOverride: AccountNavIcon,
   },
 ] as const;
+
+/** The nav bar's buttons on desktop and phones: `appConfig.navigation.items`, else every base item but home, then the footer items. */
+export const barItemIds: readonly NavItemId[] =
+  appConfig.navigation.items ??
+  navItems.filter((item: NavItem) => (item.type === 'base' && item.id !== 'home') || item.type === 'footer').map(({ id }) => id);
+
+/**
+ * The buttons `ids` names, in order, for a nav bar. With `lead` the first carries the brand intro and loader and no
+ * other does; a listed home draws `HomeIcon`, which leaves the brand mark to the lead.
+ */
+export const barNavItemsFor = (ids: readonly NavItemId[], lead: boolean): NavItem[] =>
+  ids.map((id, index) => {
+    const navItem: NavItem = navItems.find((item) => item.id === id)!;
+    const loads = navItem.iconOverride === AppNavLoader;
+    const iconOverride = lead && index === 0 ? (navItem.iconOverride ?? AppNavLoader) : loads ? undefined : navItem.iconOverride;
+    return { ...navItem, icon: id === 'home' ? HomeIcon : navItem.icon, iconOverride };
+  });
