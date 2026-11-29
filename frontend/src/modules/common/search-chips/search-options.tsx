@@ -22,8 +22,9 @@ const suggestionRowClass = 'pl-[calc(var(--search-icon-start)-0.25rem)]';
 
 const selectedFirst = (options: SearchOption[]) => [...options].sort((a, b) => Number(b.isSelected) - Number(a.isSelected));
 
-/** A filter under its heading, its values wrapping onto as many lines as they need. */
-function SearchOptionRow({ group }: { group: SearchOptionGroup }) {
+/** A filter under its heading, or beside it, its values wrapping onto as many lines as they need. */
+function SearchOptionRow({ group, isBeside = false }: { group: SearchOptionGroup; isBeside?: boolean }) {
+  const beside = isBeside && !group.isUnlabeled;
   // A row with a limit puts its selected values first as it opens and keeps that order, as a pick also changes the counts it sorts by
   const [openOrder] = useState(() => new Map(selectedFirst(group.options).map(({ value }, index) => [value, index])));
   const rank = ({ value }: SearchOption) => openOrder.get(value) ?? openOrder.size;
@@ -36,14 +37,25 @@ function SearchOptionRow({ group }: { group: SearchOptionGroup }) {
     <ComboboxGroup
       aria-label={group.isUnlabeled ? group.label : undefined}
       data-unlabeled={group.isUnlabeled || undefined}
-      className="[[data-unlabeled]+&]:border-t [[data-unlabeled]+&]:border-dashed"
+      data-beside={beside || undefined}
+      className={cn(
+        '[[data-unlabeled]+&]:border-t [[data-unlabeled]+&]:border-dashed',
+        // Rows with their heading beside are split by a dashed line
+        beside &&
+          'sm:grid sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:pl-(--search-icon-start) sm:[[data-beside]+&]:border-t sm:[[data-beside]+&]:border-dashed',
+      )}
     >
       {!group.isUnlabeled && (
-        <ComboboxGroupLabel className="px-(--search-icon-start) pt-2 pb-0 pointer-coarse:px-(--search-icon-start) pointer-coarse:pb-0">
+        <ComboboxGroupLabel
+          className={cn(
+            'px-(--search-icon-start) pt-2 pb-0 pointer-coarse:px-(--search-icon-start) pointer-coarse:pb-0',
+            beside && 'sm:pt-3.5 sm:pr-2 sm:pl-0 sm:pointer-coarse:pr-2 sm:pointer-coarse:pl-0',
+          )}
+        >
           {group.label}
         </ComboboxGroupLabel>
       )}
-      <div className="flex flex-wrap gap-1 px-(--search-icon-start) py-1.5 in-data-unlabeled:py-2">
+      <div className={cn('flex flex-wrap gap-1 px-(--search-icon-start) py-1.5 in-data-unlabeled:py-2', beside && 'sm:py-2 sm:pl-0')}>
         {options.map((option) => (
           <ComboboxItem
             key={option.value}
@@ -64,13 +76,16 @@ function SearchOptionRow({ group }: { group: SearchOptionGroup }) {
               option.count === 0 && !option.isSelected && 'text-muted-foreground border-dashed',
               option.isSelected &&
                 'more-contrast:border-foreground bg-foreground/12 active:bg-foreground/18 data-highlighted:bg-foreground/18 border-transparent',
+              group.optionClassName,
             )}
           >
             {option.icon}
             {group.isIconOnly ? (
               <span className="sr-only">{option.label}</span>
             ) : group.isTruncated ? (
-              <span className="max-w-32 truncate">{option.label}</span>
+              <span className={cn('max-w-32 truncate', option.labelClassName)}>{option.label}</span>
+            ) : option.labelClassName ? (
+              <span className={option.labelClassName}>{option.label}</span>
             ) : (
               option.label
             )}
@@ -127,7 +142,7 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending }: S
             className={suggestionRowClass}
           >
             <SearchRowIcon>{option.icon ?? group.matchIcon}</SearchRowIcon>
-            <span className="truncate">
+            <span className={cn('truncate', option.labelClassName)}>
               <HighlightText text={option.label} />
             </span>
             {/* Names the filter, whose heading is out of view here; a match icon already marks it */}
@@ -162,6 +177,7 @@ interface SearchOptionsListProps {
   resultCount?: ResultCount;
   /** The count is for an earlier search. */
   isResultPending: boolean;
+  headingsBeside?: boolean;
 }
 
 /** What a chips field offers: a pressed chip's alternatives, what a typed word suggests, or every filter and the recent searches. */
@@ -174,6 +190,7 @@ export function SearchOptionsList({
   hasChips,
   resultCount,
   isResultPending,
+  headingsBeside,
 }: SearchOptionsListProps) {
   const { t } = useTranslation();
 
@@ -219,7 +236,7 @@ export function SearchOptionsList({
         </ComboboxGroup>
       )}
       {groups.map((group) => (
-        <SearchOptionRow key={group.key} group={group} />
+        <SearchOptionRow key={group.key} group={group} isBeside={headingsBeside} />
       ))}
     </>
   );

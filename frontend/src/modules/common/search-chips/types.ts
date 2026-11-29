@@ -11,6 +11,8 @@ export interface SearchChip {
   /** Media on the chip's start edge, such as a person's avatar, in place of an icon; the chip sizes it to its height. */
   start?: ReactNode;
   onRemove: () => void;
+  /** Classes for the chip, merged after its own. */
+  className?: string;
 }
 
 export interface SearchOption {
@@ -20,6 +22,8 @@ export interface SearchOption {
   /** The items choosing this option would show. */
   count?: number;
   isSelected: boolean;
+  /** Classes for the label, in the filter's row and among the typed suggestions. */
+  labelClassName?: string;
 }
 
 /** One filter of a list. Its values widen each other; different filters and the search words narrow. */
@@ -46,6 +50,8 @@ export interface SearchOptionGroup {
   rowLimit?: number;
   /** Its row goes without a heading, split from an unlabeled row above by a dashed line. A pressed chip's alternatives keep theirs. */
   isUnlabeled?: boolean;
+  /** Classes for each value in its row, merged after the row's own and its states'. A chosen value carries `aria-selected="true"`. */
+  optionClassName?: string;
 }
 
 /** A search made before, with its filters. */
@@ -117,6 +123,8 @@ export interface SearchChipsFieldProps extends SearchFilters {
   compactOnPhone?: boolean;
   /** Draws no edge at rest, for a field its bar frames; its options keep their own edges. */
   edgeless?: boolean;
+  /** From `sm` up, a labeled filter's heading stands beside its values: for a wide field. */
+  headingsBeside?: boolean;
   /** For the field's root: its width in the bar. */
   className?: string;
 }

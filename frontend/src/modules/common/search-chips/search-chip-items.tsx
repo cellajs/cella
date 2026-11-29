@@ -28,6 +28,7 @@ export function FilterChip({ chip, isPicking = false, onPress, size, className }
       className={cn(
         'bg-foreground-soft text-background [&_button]:hover:bg-background/20 [&_button]:hover:text-background max-w-48 border-transparent',
         isPicking && 'outline-foreground-soft outline-2 outline-offset-1',
+        chip.className,
         className,
       )}
     >
