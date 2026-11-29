@@ -60,11 +60,11 @@ const packageOf = (id: string) => {
 };
 
 /**
- * App modules only a dynamic import reaches. Excluded from the boot-path groups that would otherwise
- * match them by folder, and claimed by the on-demand group last, so each forms its own lazy chunk.
+ * App modules only a dynamic import reaches, a module's own `on-demand/` folder among them. Excluded from the boot-path
+ * groups that would otherwise match them by folder. The on-demand group claims them last: each forms its own lazy chunk.
  */
 const ON_DEMAND_APP =
-  /[\\/]src[\\/]modules[\\/](common[\\/](blocknote|uploader)[\\/]|common[\\/]gleap-support|common[\\/]contact-form[\\/]contact-form-map|common[\\/]form-fields[\\/]blocknote|attachment[\\/](render[\\/]|offline[\\/]upload-service)|auth[\\/]unsaved-edits-dialog)/;
+  /[\\/]src[\\/]modules[\\/](common[\\/](blocknote|uploader)[\\/]|common[\\/]gleap-support|common[\\/]contact-form[\\/]contact-form-map|common[\\/]form-fields[\\/]blocknote|attachment[\\/](render[\\/]|offline[\\/]upload-service)|auth[\\/]unsaved-edits-dialog|[\w-]+[\\/]on-demand[\\/])/;
 
 /**
  * Plain modules under blocknote/ that boot-time code reads: the Yjs field registry (the cache), the document store, its
@@ -334,6 +334,8 @@ const viteConfig = {
                 if (/[\\/]common[\\/]gleap-support/.test(id)) return 'gleap-support';
                 if (/[\\/]common[\\/]contact-form[\\/]/.test(id)) return 'contact-map';
                 if (/[\\/]auth[\\/]unsaved-edits-dialog/.test(id)) return 'unsaved-edits';
+                // Left to Rolldown's own split: a module's on-demand/ folder forms one lazy chunk per dynamic import
+                if (/[\\/]on-demand[\\/]/.test(id)) return null;
                 return 'editor-app';
               },
               minSize: 0,
