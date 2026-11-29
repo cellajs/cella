@@ -62,6 +62,8 @@ UI primitives are [Base UI](https://base-ui.com), not Radix, and `src/modules/ui
 
 **Line length**: running text breaks at `max-w-measure`, so descriptions, help text and long values end on one edge. Dialogs, sheets and page containers size layouts and keep their own widths.
 
+**Form width**: a settings layout stops at `max-w-form`, the page column's own cap. An app that widens the column keeps its forms at that width. For another width it sets `--container-form` in its `app.css`.
+
 **Edges**: `border-input` on what a person acts on (a field, button, link tile or toggle), plain `border` on what frames or divides content (a card, popup, table or divider). Light mode draws both alike; dark mode lifts the controls. A field framed by its bar takes `edgeless`, never `border-transparent`.
 
 A text field, select or field-shaped button keeps its resting edge under the pointer and answers focus with the ring. A checkbox or radio raises its edge under the pointer, or when the pointer is on its label, with `field-hover:border-input-hover`, since its label is part of what a click toggles; a choice card, being the label, takes `hover:`.
