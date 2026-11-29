@@ -49,6 +49,19 @@ export interface BackendQueue extends Omit<Queue, 'name' | 'notify'> {
   work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
 }
 
+type DaemonStop = () => unknown;
+
+/**
+ * Long-lived work a module runs in a service beside its requests and jobs: a loop, a listener or a child process. The
+ * service starts its daemons after its own start, in registration order, and awaits each one's stop at its shutdown. A
+ * throw fails the service's boot. A start imports its code lazily: every process loads every module.
+ */
+export interface BackendDaemon {
+  /** `api` runs it in every API process, `jobs` in the one jobs worker, which `singleVM` folds into the API. */
+  service: 'api' | 'jobs';
+  start: () => DaemonStop | Promise<DaemonStop>;
+}
+
 /** A handler app a module mounts. */
 export type BackendRouteApp = Hono<Env>;
 
@@ -179,6 +192,8 @@ export interface BackendModule extends ModuleConfig {
   jobs?: BackendJob[];
   /** Queues the jobs worker creates and, given a handler, works (see {@link BackendQueue}). */
   queues?: BackendQueue[];
+  /** Daemons the API or the jobs worker runs for this module (see {@link BackendDaemon}). */
+  daemons?: BackendDaemon[];
   /** Notification source for `productEntity`: `true` for the table-derived defaults, or overrides. */
   notifications?: true | ModuleNotifications;
   /** Signals this module sends on the stream. */
@@ -208,6 +223,7 @@ export function defineBackendModule(module: BackendModule): void {
     membershipColumns: _membershipColumns,
     jobs = [],
     queues = [],
+    daemons: _daemons,
     routes = [],
     notifications: _notifications,
     signals: _signals,
@@ -231,6 +247,17 @@ export const getBackendJobs = (): readonly BackendJob[] => backendJobs;
 
 /** Queues from every module definition, in registration order. */
 export const getBackendQueues = (): readonly BackendQueue[] => backendQueues;
+
+/** Starts the daemons every module declares for `service`, one after another; resolves to the stop of them all. */
+export async function startDaemons(service: BackendDaemon['service']): Promise<() => Promise<void>> {
+  const stops: DaemonStop[] = [];
+  for (const daemon of backendModules.flatMap((module) => module.daemons ?? [])) {
+    if (daemon.service === service) stops.push(await daemon.start());
+  }
+  return async () => {
+    await Promise.all(stops.map((stop) => stop()));
+  };
+}
 
 /** Subscribe to backend module registrations; replays modules already registered. */
 export function onBackendModuleRegister(listener: (module: BackendModule) => void): void {

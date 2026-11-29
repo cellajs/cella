@@ -8,7 +8,7 @@ import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
 import { env } from '#/env';
 import { healthApp } from '#/lib/health';
 import { ensureQueues, scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';
-import { getBackendJobs, getBackendQueues } from '#/lib/module';
+import { getBackendJobs, getBackendQueues, startDaemons } from '#/lib/module';
 import { getPgBoss, stopPgBoss } from '#/lib/pg-boss';
 import { baseLog } from '#/lib/pino';
 import { registerPostgresMetrics } from '#/lib/postgres-metrics';
@@ -48,11 +48,12 @@ async function startMaintainer() {
  * and the declared queues that name a handler; a queue without one is worked elsewhere. Its own process
  * (`SERVICE=jobs`) on its configured port, or folded into the API under `singleVM`, where the API's `/health` already
  * carries the jobs component and its shutdown stops the store.
+ * @returns The stop of the modules' `jobs` daemons, which the host of a folded worker calls; a no-op when jobs are off.
  */
-export async function startJobsWorker(options: { port?: number; inProcess?: boolean } = {}): Promise<void> {
+export async function startJobsWorker(options: { port?: number; inProcess?: boolean } = {}): Promise<() => Promise<void>> {
   if (!appConfig.services.jobs.enabled) {
     baseLog.info('Jobs worker disabled by appConfig');
-    return;
+    return async () => {};
   }
   const port = options.port ?? appConfig.services.jobs.port;
 
@@ -70,6 +71,7 @@ export async function startJobsWorker(options: { port?: number; inProcess?: bool
   await workDeclared(boss);
   // The one process per deployment reports the database's statistics, under the API's name when folded into it.
   registerPostgresMetrics();
+  const stopDaemons = await startDaemons('jobs');
 
   const nextRuns = getBackendJobs()
     .map((job) => ({ name: job.name, at: boss.previewSchedule(job.cron, { count: 1 })[0] }))
@@ -90,10 +92,11 @@ export async function startJobsWorker(options: { port?: number; inProcess?: bool
       name: 'jobs',
       cleanup: async () => {
         server.close();
-        await stopPgBoss();
+        await Promise.all([stopDaemons(), stopPgBoss()]);
         await otel.shutdown();
       },
       log: (msg) => baseLog.info(msg),
     });
   }
+  return stopDaemons;
 }
