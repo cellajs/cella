@@ -48,6 +48,7 @@ Auth cookies carry the session and the steps of a sign-in.
 | `oauth-state` | The provider round trip, which a new start replaces | Lax |
 | `sso-recovery` | An institution's refused sign-in | Strict |
 | `passkey-challenge`, `totp-challenge` | The WebAuthn challenge, and the TOTP secret being set up | Strict |
+| `embedded-browser-key` | The browser's key for the embedded sessions on one platform's site | None, Partitioned |
 | A token kind's own cookie | The token, or a redeemed link's single-use value | Its policy |
 
 Lax cookies are the ones a navigation from another site must carry: the click from a mail, the provider's callback.

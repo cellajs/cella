@@ -132,8 +132,11 @@ Every HTTP service answers `GET /health` with a shallow 204 for the agent behind
 
 | Service | Full depth adds |
 | --- | --- |
-| Backend | Database, CDC and jobs components, event-loop lag, memory |
+| Backend | API and database components, one for each enabled service (CDC, Yjs, MCP, OAuth, jobs), event-loop lag, memory |
 | CDC | Its grade and reasons, replication and slot state, the socket to the API |
 | Yjs | Connection, document and client counts |
+| MCP | API and database components, event-loop lag, memory |
+| OAuth | Database and signing key components |
+| Jobs service | API, database and jobs components, event-loop lag, memory |
 
 The diagnostics are a JSON body of the app's own, not the `application/health+json` format of the health-check draft. A component is `healthy`, `degraded` or `unhealthy`. Degraded is slow, not down: it warns and passes a deploy. Unhealthy needs a person and fails a deploy's smoke step.

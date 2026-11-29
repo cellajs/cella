@@ -432,7 +432,7 @@ describe('yjs connection with the store: other tabs', () => {
   /** Another tab of this user, on the app's channel. */
   function otherTab() {
     const received: { kind: string; key: string; generation: string; update?: Uint8Array; vector?: Uint8Array; rowId?: number | null }[] = [];
-    const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs`);
+    const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:1`);
     channel.onmessage = (event) => received.push(event.data);
     return { channel, received };
   }
@@ -773,7 +773,7 @@ describe('yjs connection with the store: offline seed', () => {
   });
 
   it('greets other tabs under the seed’s generation, so two tabs that seeded the same description exchange their edits', async () => {
-    const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs`);
+    const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:1`);
     const received: { kind: string; generation: string }[] = [];
     channel.onmessage = (event) => received.push(event.data);
     online = false;

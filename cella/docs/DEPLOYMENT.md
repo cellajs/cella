@@ -227,7 +227,7 @@ The new machine fetches the file once through a link in its user data and keeps 
 
 - **No secret in Pulumi state:** after each apply, operator tasks write generated secrets into Secret Manager.
 - **Kept until rotation:** a value that exists stays until a [rotation](./deployment/KEYS.md#rotation).
-- **No secret from a deploy:** an apply makes every value.
+- **No secret from a deploy:** an apply makes the generated values, and an operator stores the others in **env**.
 - **Uploads key:** written by an identity update.
 - **Values fixed at boot:** a changed value reaches only the next deploy's machines, since a reboot fetches nothing.
 - **One line per value:** base64-encode a multi-line value and decode it in the service, as `DATABASE_SSL_CA` does.

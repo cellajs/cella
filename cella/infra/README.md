@@ -100,11 +100,11 @@ Stable check `id`s:
 The CLI takes its keys and settings from these files:
 
 - `~/.config/<app>/observer.env`: this machine's observer key, which every checkout and worktree of the app reads and no repository holds.
-- `cella/infra/.env.<mode>`: values of one environment on this machine, which override the ambient environment: a staging run never inherits production values. It holds no key.
+- `cella/infra/.env.<mode>`: values of one environment on this machine, which override the ambient environment: a staging run never inherits production values. The CLI writes no key there, and moves an observer key it finds to `observer.env`.
 - `cella/infra/Pulumi.<mode>.yaml`: the environment's Scaleway project, committed as `infra:projectId`.
 - A bare `cella/infra/.env`: never read.
 
-The CLI keeps `.env.<mode>` at `0600` and drops `SCW_OWNER_*` from its environment with a notice. A one-day operator key comes from the prompt, or at an install from its Owner moment.
+The CLI keeps `.env.<mode>` at `0600`, in case a key was left in it, and drops `SCW_OWNER_*` from its environment with a notice. A one-day operator key comes from the prompt, or at an install from its Owner moment.
 
 ## The description
 

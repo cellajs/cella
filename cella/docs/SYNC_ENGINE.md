@@ -62,7 +62,7 @@ Reconnecting takes the same path. Cursor `3` and frontier `7` become `afterSeq=3
 
 ## Changes and signals
 
-The stream carries two kinds of frame ('announcements'): `change` or `signal`. 
+The stream carries two kinds of frame ('announcements'): `change` or `signal`.
 
 | | Change | Signal |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ A change frame names each changed row with its sequence position and the write t
 - **Move-out:** drop the row at once.
 - **Own echo:** fetch nothing, since the write's answer brought the stored row.
 
-A frame for a write of many rows names them by id alone; for a very large write it fetches the range or refetches the lists.
+A frame for a write of many rows names them by id alone. For a very large write, the client fetches the range or refetches the lists.
 
 ### Catchup
 
@@ -190,7 +190,7 @@ The attachment module sends a tab's writes in order. Updates queued one behind a
 Synced tables store the latest `stx` and a hybrid logical clock (HLC) timestamp per scalar field. The merge is deterministic last-writer-wins, not a causal clock. Array fields merge `{ add, remove }` deltas.
 
 - **Online write:** a device clock that runs behind cannot lose an edit, since the server stamps a fresh HLC.
-- **Replayed write:** loses to an edit made elsewhere while it was queued, since it keeps its intent time. 
+- **Replayed write:** loses to an edit made elsewhere while it was queued, since it keeps its intent time.
 - **No conflict response:** losing fields are skipped. A write that loses every field writes nothing.
 - **Future stamp:** one too far ahead of the server's clock loses to the next write of its field.
 
