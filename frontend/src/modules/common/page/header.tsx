@@ -22,8 +22,21 @@ interface PageHeaderProps extends Omit<PageCoverProps, 'id' | 'url'> {
   parents?: EnrichedChannel[];
 }
 
+/** A channel's or a user's page header, in the form `appConfig.theme.pageHeader` names. */
 export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, parents = [], ...coverProps }: PageHeaderProps) {
   const isUser = entity.entityType === 'user';
+  const context = subline ?? (
+    <p className="text-faint-foreground flex min-w-0 items-center gap-1 pr-1">
+      <ContextLine type={entity.entityType} typeLabel={typeLabel} ancestors={parents} />
+      {appConfig.mode === 'development' && <span className="mt-0.5 ml-2 text-xs opacity-50 max-sm:hidden">{entity.id}</span>}
+    </p>
+  );
+
+  if (appConfig.theme.pageHeader === 'line') {
+    // Without parents the context line only repeats the type: a top channel shows its name alone
+    const shownContext = subline != null || parents.length > 0 ? context : undefined;
+    return <PageHeaderLine entity={entity} context={shownContext} panel={panel} avatarBadge={avatarBadge} />;
+  }
 
   return (
     <div className="relative w-full">
@@ -41,18 +54,33 @@ export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, par
             {entity.name}
           </h1>
 
-          <div className="flex items-center gap-2 text-sm">
-            {subline ?? (
-              <p className="text-faint-foreground flex min-w-0 items-center gap-1 pr-1">
-                <ContextLine type={entity.entityType} typeLabel={typeLabel} ancestors={parents} />
-                {appConfig.mode === 'development' && <span className="mt-0.5 ml-2 text-xs opacity-50 max-sm:hidden">{entity.id}</span>}
-              </p>
-            )}
-          </div>
+          <div className="flex items-center gap-2 text-sm">{context}</div>
         </div>
         {panel && <div className="ml-auto flex items-center">{panel}</div>}
       </div>
     </div>
+  );
+}
+
+/** The header as one line in the page column: a long name truncates beside the panel. */
+function PageHeaderLine({ entity, context, panel, avatarBadge }: Pick<PageHeaderProps, 'entity' | 'panel' | 'avatarBadge'> & { context: ReactNode }) {
+  // A profile is known by its picture: a user's avatar is one step larger than a channel's
+  const avatarSize = entity.entityType === 'user' ? 'size-12' : context ? 'size-10' : 'size-8';
+
+  return (
+    <header id={pageTopHashNav.hash} className="container flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3.5 pb-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className={cn('relative shrink-0', avatarSize)}>
+          <EntityAvatar entity={entity} className="size-full" />
+          {avatarBadge}
+        </div>
+        <div className="flex min-w-0 flex-col">
+          <h1 className="truncate text-lg font-bold">{entity.name}</h1>
+          {context && <div className="flex items-center gap-2 text-sm">{context}</div>}
+        </div>
+      </div>
+      {panel}
+    </header>
   );
 }
 
