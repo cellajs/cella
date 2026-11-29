@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { SearchChip } from '~/modules/common/search-chips/types';
+import type { SearchChip, WordLook } from '~/modules/common/search-chips/types';
 import { Button } from '~/modules/ui/button';
 import { Chip, type ChipSize } from '~/modules/ui/chip';
 import { cn } from '~/utils/cn';
@@ -41,6 +41,8 @@ export function FilterChip({ chip, isPicking = false, onPress, size, className }
 
 interface WordChipProps {
   text: string;
+  /** The word as the list's syntax reads it; without one, the word as typed. */
+  look?: WordLook;
   onPress: () => void;
   onRemove: () => void;
   size?: ChipSize;
@@ -48,17 +50,19 @@ interface WordChipProps {
 }
 
 /** A finished search word as a chip; pressing it edits the word. */
-export function WordChip({ text, onPress, onRemove, size, className }: WordChipProps) {
+export function WordChip({ text, look, onPress, onRemove, size, className }: WordChipProps) {
   const { t } = useTranslation();
+  const word = look?.label ?? text;
 
   return (
     <Chip
       {...{ size, onRemove, onPress }}
-      removeLabel={t('c:remove_resource', { resource: text })}
-      pressLabel={t('c:edit_resource', { resource: text })}
+      removeLabel={look?.isExcluded ? t('c:remove_excluded_word', { word }) : t('c:remove_resource', { resource: word })}
+      pressLabel={look?.isExcluded ? t('c:edit_excluded_word', { word }) : t('c:edit_resource', { resource: word })}
+      end={look?.end}
       className={cn('max-w-48 *:data-[slot=chip-value]:cursor-text', className)}
     >
-      {text}
+      {look?.isExcluded ? <span className="line-through">{word}</span> : word}
     </Chip>
   );
 }

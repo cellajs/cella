@@ -40,7 +40,7 @@ export interface SearchOptionGroup {
   isIconOnly?: boolean;
   /** Its row cuts long names short, such as channel names; a hover shows the whole name. */
   isTruncated?: boolean;
-  /** Marks this filter's values among the typed suggestions, where a row's context is gone; its row of chips goes without. */
+  /** Marks this filter's values among the typed suggestions in place of the filter's name; its row of chips goes without. */
   matchIcon?: ReactNode;
   /** How many options the row shows; a selected one always shows, and typing finds the rest. */
   rowLimit?: number;
@@ -57,6 +57,22 @@ export interface SearchRecent {
   onRemove: () => void;
 }
 
+/** A finished word's chip as a list's syntax reads the word. */
+export interface WordLook {
+  label: string;
+  /** The word leaves items out: struck through, and named so to assistive technology. */
+  isExcluded?: boolean;
+  /** After the label, such as how the word matches. One that takes a press sets `pointer-events-auto`: the closed phone field passes presses through its chips. */
+  end?: ReactNode;
+}
+
+/** How a list whose search reads words its own way splits them and shows each. */
+export interface SearchSyntax {
+  /** A text's words as typed, which the field joins with spaces. The last is the word still being typed: `''` once the text ends between words, as `String.split` gives. */
+  split: (text: string) => string[];
+  describe: (word: string) => WordLook;
+}
+
 /** What a list offers beside its search words: the filters and their chips, and optionally its recent searches. */
 export interface SearchFilters {
   groups: SearchOptionGroup[];
@@ -64,6 +80,8 @@ export interface SearchFilters {
   recents?: SearchRecent[];
   /** The field closed on this search, to remember it. */
   onSearchEnd?: (q: string) => void;
+  /** Without it, words split on spaces and commas and show as typed. */
+  syntax?: SearchSyntax;
 }
 
 export interface ResultCount {

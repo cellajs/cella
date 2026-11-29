@@ -35,6 +35,7 @@ export function PhoneSearchChips({
   chips,
   recents = [],
   onSearchEnd,
+  syntax,
   compactOnPhone,
   edgeless,
   className,
@@ -46,7 +47,7 @@ export function PhoneSearchChips({
   const rowRef = useRef<HTMLDivElement>(null);
   const highlightedRef = useRef<SearchSelection | undefined>(undefined);
 
-  const search = useSearchWords({ value, onSearch });
+  const search = useSearchWords({ value, onSearch, split: syntax?.split });
   const { words, draft, typingWord, query } = search;
   const { pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, applyOption } = useChipPicking(chips, groups);
 
@@ -181,6 +182,7 @@ export function PhoneSearchChips({
                 <WordChip
                   key={text}
                   text={text}
+                  look={syntax?.describe(text)}
                   size="lg"
                   onPress={() => {
                     search.takeBackWord(text);
@@ -277,7 +279,14 @@ export function PhoneSearchChips({
                     />
                   ))}
                   {words.map((text) => (
-                    <WordChip key={text} text={text} size="lg" onPress={() => pressWordChip(text)} onRemove={() => search.removeWord(text)} />
+                    <WordChip
+                      key={text}
+                      text={text}
+                      look={syntax?.describe(text)}
+                      size="lg"
+                      onPress={() => pressWordChip(text)}
+                      onRemove={() => search.removeWord(text)}
+                    />
                   ))}
                 </div>
               )}

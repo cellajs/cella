@@ -63,6 +63,7 @@ export function InlineSearchChips({
   chips,
   recents = [],
   onSearchEnd,
+  syntax,
   className,
 }: SearchChipsFieldProps) {
   const { t } = useTranslation();
@@ -73,7 +74,7 @@ export function InlineSearchChips({
   const rowRef = useRef<HTMLDivElement>(null);
 
   const [wordEdit, setWordEdit] = useState<WordEdit | null>(null);
-  const search = useSearchWords({ value, onSearch, wordEdit });
+  const search = useSearchWords({ value, onSearch, wordEdit, split: syntax?.split });
   const { words, draft, typingWord, query } = search;
   const { pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, applyOption } = useChipPicking(chips, groups);
 
@@ -324,6 +325,7 @@ export function InlineSearchChips({
                   <WordChip
                     key={text}
                     text={text}
+                    look={syntax?.describe(text)}
                     onPress={() => pressWordChip(text)}
                     onRemove={() => removeWord(text)}
                     className={cn('shrink-0', hiddenClass(chips.length + index))}
