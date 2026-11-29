@@ -58,7 +58,7 @@ export function useViewportRows<R>({
     if (typeof rowHeight === 'number') {
       return {
         positions: null,
-        fixedTemplate: ` repeat(${rows.length}, ${rowHeight}px)`,
+        fixedTemplate: `repeat(${rows.length}, ${rowHeight}px)`,
         totalRowHeight: rowHeight * rows.length,
         getRowTop: (rowIdx: number) => rowIdx * rowHeight,
         getRowHeight: () => rowHeight,
