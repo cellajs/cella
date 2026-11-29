@@ -71,3 +71,9 @@ export interface PartitionConfig {
  * parity test checks the same schema the migration converts.
  */
 export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
+
+/** A plain table the retention procedure sweeps row by row: `aged` is the SQL condition under which a row goes. */
+export interface SweepRule {
+  table: string;
+  aged: string;
+}

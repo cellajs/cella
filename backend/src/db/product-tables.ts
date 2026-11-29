@@ -1,6 +1,6 @@
 import type { ProductEntityType } from 'shared';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import type { AppPartitionConfig, ResolvableTable } from '#/tables';
+import type { AppPartitionConfig, ResolvableTable, SweepRule } from '#/tables';
 
 /**
  * Product tables by type as lazy getters (pinned; apps list theirs): the product half of the
@@ -20,3 +20,15 @@ export const appFullCrudTables: string[] = [];
 
 /** App tables outside RLS that runtime_role may only read, merged into the RLS migration grants. */
 export const appReadOnlyTables: string[] = [];
+
+/**
+ * App tables that are no entity but hold a tenant's rows, put under RLS beside the Yjs tables: each declares the tenant
+ * policy in its schema, which the verify block asserts.
+ */
+export const appRlsTables: string[] = [];
+
+/** Regenerable app tables, merged after cella's in the UNLOGGED migration: a crash of Postgres empties them. */
+export const appUnloggedTables: string[] = [];
+
+/** App rows the nightly retention run deletes, after cella's `sweepRules`; each period comes from `appConfig.retention`. */
+export const appSweepRules: SweepRule[] = [];
