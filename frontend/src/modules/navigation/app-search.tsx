@@ -24,6 +24,7 @@ import type { RecentSelection } from '~/modules/navigation/types';
 import { Combobox, ComboboxEmpty, ComboboxGroup, ComboboxItem, ComboboxList, ComboboxSeparator } from '~/modules/ui/combobox';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 import { usersListQueryOptions } from '~/modules/user/query';
+import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { findInCache } from '~/query/basic/find-in-list-cache';
 import { useChannelListQueries } from '~/query/basic/use-channel-list-queries';
 import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
@@ -32,8 +33,10 @@ import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 import { resolveSearchInput } from '~/utils/recent-searches';
 
-const searchableEntityTypes = ['user', ...appConfig.channelEntityTypes] as const;
-type SearchableEntityType = (typeof searchableEntityTypes)[number];
+const allSearchableEntityTypes = ['user', ...appConfig.channelEntityTypes] as const;
+type SearchableEntityType = (typeof allSearchableEntityTypes)[number];
+// People only while a found person has a profile to open
+const searchableEntityTypes = allSearchableEntityTypes.filter((entityType) => entityType !== 'user' || hasUserProfiles());
 
 type SearchSelection = EnrichedChannel | UserBase | HistoryEntry;
 
@@ -128,7 +131,7 @@ export function AppSearch() {
 
   const hasQuery = debouncedSearchValue.length > 0;
 
-  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q: debouncedSearchValue }), enabled: hasQuery });
+  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q: debouncedSearchValue }), enabled: hasQuery && hasUserProfiles() });
 
   const channelQueries = useChannelListQueries(appConfig.channelEntityTypes, { q: debouncedSearchValue }, hasQuery);
   const queries = [userQuery, ...channelQueries.map(({ query }) => query)];

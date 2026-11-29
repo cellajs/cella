@@ -18,6 +18,7 @@ import {
   updateMembership,
   updateOrganization,
 } from 'sdk';
+import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
@@ -30,7 +31,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
-import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { adminDb, expectRefusal, insertOrgMembership } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
@@ -39,6 +40,7 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createSecondOrg, createTestTenant, type TestTenant } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
+overrideConfig(appConfig.has, { userProfiles: true });
 
 const renameStx = () => mockStxFor('name');
 

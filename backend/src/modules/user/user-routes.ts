@@ -34,6 +34,7 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
     path: '/{userId}',
     xGuard: [userGuard],
     xAnonymous: true,
+    xEnabledBy: { feature: 'userProfiles' },
     summary: 'Get user',
     description:
       "Retrieves a user by ID. The requesting user's roles must let it see the user, through one of the user's memberships. Pass ?slug=true to resolve by slug instead. Pass ?include=mfa for `mfaRequired`, which only the user themselves, system admins and admins of an organization the user is a member of receive.",

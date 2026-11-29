@@ -168,9 +168,18 @@ export function KeylessAccountTile({ account }: { account: ServiceAccount }) {
   );
 }
 
-/** Who created a key or an account, as their avatar and name, which open their profile. */
+/** Who created a key or an account, as their avatar and name, which open their profile where the app has profiles. */
 function CreatedBy({ actor }: { actor: NonNullable<ApiKey['createdBy']> }) {
   const openProfile = useOpenUserSheet();
+
+  const content = (
+    <>
+      <EntityAvatar entity={{ ...actor, entityType: 'user' }} className="size-5 shrink-0" />
+      <span className="truncate">{actor.name}</span>
+    </>
+  );
+
+  if (!openProfile) return <span className="inline-flex max-w-full items-center gap-1.5 text-sm whitespace-nowrap">{content}</span>;
 
   return (
     <button
@@ -178,8 +187,7 @@ function CreatedBy({ actor }: { actor: NonNullable<ApiKey['createdBy']> }) {
       className="focus-effect active:press link-reveal inline-flex max-w-full items-center gap-1.5 rounded-md text-sm whitespace-nowrap"
       onClick={() => openProfile(actor.id)}
     >
-      <EntityAvatar entity={{ ...actor, entityType: 'user' }} className="size-5 shrink-0" />
-      <span className="truncate">{actor.name}</span>
+      {content}
     </button>
   );
 }

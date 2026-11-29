@@ -97,6 +97,11 @@ export interface HasFlagsConfig {
   ltiPlatform: boolean;
   /** Anyone may read the counts of users and channels (`getPublicCounts`), for a public page. */
   publicCounts: boolean;
+  /**
+   * A user's profile sheet, opened from their name, avatar or mention and from the search, and read through `getUser`.
+   * Off, people show by name and avatar alone, and `getUser` answers 404.
+   */
+  userProfiles: boolean;
 }
 
 /**
