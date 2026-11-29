@@ -9,9 +9,9 @@ import { serviceSecrets } from '../../backend/src/env-service-secrets';
 const readSource = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf-8');
 const workerEnvBaseSource = readSource('shared/src/utils/worker-env.ts');
 
-// Keyed by the service that builds the image. Shared declarations such as DATABASE_SSL_CA count as declared for cdc and yjs: their env schemas extend workerEnvBase.
+// Keyed by the service that builds the image. Shared declarations such as DATABASE_SSL_CA count as declared for cdc and yjs: their env schemas extend workerEnvBase. The backend's spreads the app's variables from app-env.ts.
 const envSources: Readonly<Record<string, string>> = {
-  backend: readSource('backend/src/env.ts'),
+  backend: `${readSource('backend/src/env.ts')}\n${readSource('backend/src/app-env.ts')}`,
   cdc: `${workerEnvBaseSource}\n${readSource('cdc/src/env.ts')}`,
   yjs: `${workerEnvBaseSource}\n${readSource('yjs/src/env.ts')}`,
 };
