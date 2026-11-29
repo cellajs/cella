@@ -14,11 +14,25 @@ const ports = new Set([
   drizzleStudioPort(),
 ]);
 
+// One process can listen on several ports, as the backend does on `port` and `internalPort`: it is ended once.
+const ended = new Set<number>();
+
+/** Ends a process, unless it ended since its port was read: ending one service can end its siblings. */
+const end = (pid: number) => {
+  if (ended.has(pid)) return;
+  ended.add(pid);
+  try {
+    process.kill(pid);
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
+  }
+};
+
 let freed = 0;
 for (const port of ports) {
   const pids = portListeners(port);
   if (pids.length === 0) continue;
-  for (const pid of pids) process.kill(pid);
+  for (const pid of pids) end(pid);
   console.info(`${checkMark} Port ${port} freed (pid ${pids.join(', ')})`);
   freed += 1;
 }
