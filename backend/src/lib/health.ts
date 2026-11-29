@@ -6,6 +6,7 @@ import { isPool } from '#/db/create-connection';
 import { baseDb } from '#/db/db';
 import { databaseAnswers } from '#/db/driver-client';
 import { env } from '#/env';
+import { appHealthComponents } from '#/lib/app-health';
 import { cdcWebSocketServer } from '#/lib/cdc-websocket';
 import {
   type HealthComponent,
@@ -67,7 +68,8 @@ async function readJobsComponent(): Promise<HealthComponent> {
 /**
  * Aggregates every dependency and sibling worker into a uniform `component` keyed by name. The api process grades
  * itself, checks the database, reads the pushed CDC report, probes yjs/mcp/oauth and reads the job store; the mcp
- * worker grades the same two; the jobs worker grades itself, the database and the store.
+ * worker grades the same two; the jobs worker grades itself, the database and the store. Every process then adds the
+ * app's components (`appHealthComponents`).
  */
 async function getHealthResponse(): Promise<{ response: HealthResponse; httpStatus: FullHealth['httpStatus'] }> {
   const components: Record<string, HealthComponent> = {};
@@ -92,6 +94,7 @@ async function getHealthResponse(): Promise<{ response: HealthResponse; httpStat
 
     if (appConfig.services.jobs.enabled) components.jobs = await readJobs();
   }
+  Object.assign(components, await appHealthComponents());
 
   const status = rollupStatus(components);
   const response: HealthResponse = { status, uptime: Math.floor(process.uptime()), components };

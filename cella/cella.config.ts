@@ -59,6 +59,8 @@ export default defineConfig({
     'backend/src/db/product-tables.ts',
     'backend/src/modules.ts',
     'backend/src/bundle-config.ts',
+    'backend/src/app-env.ts',
+    'backend/src/lib/app-health.ts',
     'backend/src/mocks/app-product-mocks.ts',
     'backend/src/modules/attachment/attachment-placement.ts',
     'backend/src/modules/notification/notification-seed-subjects.ts',

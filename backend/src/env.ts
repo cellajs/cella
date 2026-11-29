@@ -7,6 +7,7 @@ import { checkoutRelease } from 'shared/utils/checkout-release';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { defaultCdcSlotName, loadRootEnv, nodeEnvs } from 'shared/utils/worker-env';
 import { z } from 'zod';
+import { appEnvIssues, appEnvShape } from '#/app-env';
 import { missingServiceSecrets, processServices, type ServiceSecret } from '#/env-service-secrets';
 
 loadRootEnv(import.meta.url);
@@ -166,11 +167,14 @@ const envSchema = z
     // Build-time git SHA baked into the image, reported by `/health` so a deploy can be verified against CI.
     // A checkout without it runs its HEAD commit, the release its browser bundle reports.
     RELEASE_SHA: z.string().default(checkoutRelease),
+
+    ...appEnvShape,
   })
   .superRefine((values, ctx) => {
     for (const name of missingServiceSecrets(values)) {
       ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required when SERVICE=${values.SERVICE}` });
     }
+    for (const [name, message] of appEnvIssues(values)) ctx.addIssue({ code: 'custom', path: [name], message });
     for (const name of publishedSecrets()) {
       const fix =
         name === 'YJS_TOKEN_PUBLIC_KEY'
