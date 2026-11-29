@@ -17,6 +17,7 @@ import { navigationStore } from '~/modules/navigation/navigation-store';
 import { Button } from '~/modules/ui/button';
 import { ProfilePictureButton } from '~/modules/user/profile-picture-button';
 import { useUpdateUser } from '~/modules/user/query';
+import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { useCurrentUser, useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 import { fallbackContentRef } from '~/utils/fallback-content-ref';
@@ -50,7 +51,7 @@ export function AccountSheet() {
     // Signing out from here shows its page at once, on a slow connection too
     void router.preloadRoute({ to: '/auth/sign-out' }).catch(() => {});
     if (isMobile) return;
-    const firstRow = frameRef.current?.querySelector<HTMLElement>('#btn-profile');
+    const firstRow = frameRef.current?.querySelector<HTMLElement>('#btn-profile, #btn-account');
     firstRow?.focus();
   }, []);
 
@@ -74,6 +75,8 @@ export function AccountSheet() {
   };
 
   const profileLabel = t('c:view_resource', { resource: t('c:profile') });
+  const coverClass = cn('block h-40 w-full bg-cover bg-center transition-colors duration-300', !user.bannerUrl && placeholderCoverClass(user.id));
+  const coverStyle = user.bannerUrl ? { backgroundImage: `url(${user.bannerUrl})` } : {};
   const coverLabel = t(user.bannerUrl ? 'c:change_resource' : 'c:upload_resource', { resource: t('c:cover') });
 
   const uploadCover = () =>
@@ -90,14 +93,11 @@ export function AccountSheet() {
     <NavSheetFrame ref={frameRef} panels>
       <h2 className="sr-only">{t('c:account')}</h2>
       <div className="group/cover relative">
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={profileLabel}
-          onClick={openProfile}
-          className={cn('block h-40 w-full bg-cover bg-center transition-colors duration-300', !user.bannerUrl && placeholderCoverClass(user.id))}
-          style={user.bannerUrl ? { backgroundImage: `url(${user.bannerUrl})` } : {}}
-        />
+        {hasUserProfiles() ? (
+          <button type="button" tabIndex={-1} aria-label={profileLabel} onClick={openProfile} className={coverClass} style={coverStyle} />
+        ) : (
+          <div aria-hidden className={coverClass} style={coverStyle} />
+        )}
         {/* Cover and bar line up with a page header without an uploaded cover */}
         <div className="bg-background/50 dark:bg-background/75 pointer-events-none absolute inset-x-0 bottom-0 h-16 px-3 pt-7 text-center backdrop-blur-xs">
           <div className="absolute -top-15 left-1/2 -translate-x-1/2">
@@ -123,7 +123,7 @@ export function AccountSheet() {
         )}
       </div>
       <div className="mt-3 flex flex-col gap-1 px-3">
-        <NavSheetRow icon={UserRoundIcon} id="btn-profile" label={profileLabel} onClick={openProfile} />
+        {hasUserProfiles() && <NavSheetRow icon={UserRoundIcon} id="btn-profile" label={profileLabel} onClick={openProfile} />}
         <NavSheetRow isOnline={isOnline} icon={SettingsIcon} id="btn-account" label={t('c:account_settings')} to="/account" />
         {isSystemAdmin && <NavSheetRow isOnline={isOnline} icon={WrenchIcon} id="btn-system" label={t('c:system_panel')} to="/system" />}
         {isInstalledApp() && <NavSheetRow icon={RefreshCwIcon} id="btn-refresh" label={t('c:refresh')} onClick={refresh} />}

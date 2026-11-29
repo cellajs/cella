@@ -2,8 +2,8 @@ import { getColumns, getTableName } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { channelTables } from '#/db/channel-tables';
-import { appPartitionConfigs, productTables } from '#/db/product-tables';
-import type { PartitionConfig } from '#/tables';
+import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables';
+import type { PartitionConfig, SweepRule } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 const { retention } = appConfig;
@@ -37,9 +37,9 @@ const tombstoneTables = Object.values(productTables).map((table) => getTableName
 
 /**
  * Plain tables swept row by row by the same procedure: too small to justify partitions, and a plain `id` primary key
- * keeps them referenceable. `aged` is the condition under which a row goes.
+ * keeps them referenceable. The app's rules (`appSweepRules` in product-tables.ts) follow cella's.
  */
-const sweepRules: { table: string; aged: string }[] = [
+const sweepRules: SweepRule[] = [
   { table: 'sessions', aged: `coalesce(revoked_at, expires_at) < now() - ${days(retention.sessionDaysAfterExpiry)}` },
   { table: 'tokens', aged: `expires_at < now() - ${days(retention.tokenDaysAfterExpiry)}` },
   { table: 'devices', aged: `last_sign_in_at < now() - ${days(retention.deviceDaysSinceSignIn)}` },
@@ -82,6 +82,7 @@ const sweepRules: { table: string; aged: string }[] = [
   // Counters of a removed channel or product: the CDC worker writes them and nothing else deletes them.
   { table: 'channel_counters', aged: namesNoRowOf(channelTableNames, 'channel_counters.channel_key', '::text') },
   { table: 'product_counters', aged: namesNoRowOf(tombstoneTables, 'product_counters.product_id') },
+  ...appSweepRules,
 ];
 
 /** Tombstones one batch removes; a commit between batches keeps each transaction small for the CDC worker. */

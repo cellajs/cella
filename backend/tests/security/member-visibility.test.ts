@@ -10,19 +10,20 @@ import {
   listUsers,
   updateMembership,
 } from 'sdk';
-import { type ChannelEntityType, type EntityRole, policyMatrix } from 'shared';
+import { appConfig, type ChannelEntityType, type EntityRole, policyMatrix } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
-import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
+overrideConfig(appConfig.has, { userProfiles: true });
 
 /**
  * While a suite runs, `role` reads the organization's people or not, whatever the app configures: the default, only

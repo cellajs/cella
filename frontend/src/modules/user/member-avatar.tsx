@@ -11,9 +11,26 @@ interface MemberAvatarProps {
   className?: string;
 }
 
-/** A user's avatar as a button that opens their user sheet, with the name as tooltip. */
+/** A user's avatar as a button that opens their user sheet, with the name as tooltip; without profiles the avatar alone. */
 function MemberAvatar({ member, className }: MemberAvatarProps) {
   const openUserSheet = useOpenUserSheet();
+
+  const avatar = (
+    <EntityAvatar
+      entity={{ ...member, entityType: 'user' }}
+      className={cn('more-contrast:border-black/85 size-7 border-2 border-black/25 text-xs', className)}
+    />
+  );
+
+  if (!openUserSheet) {
+    return (
+      <TooltipButton toolTipContent={member.name}>
+        <span role="img" aria-label={member.name} className="rounded-full">
+          {avatar}
+        </span>
+      </TooltipButton>
+    );
+  }
 
   return (
     <TooltipButton toolTipContent={member.name}>
@@ -23,10 +40,7 @@ function MemberAvatar({ member, className }: MemberAvatarProps) {
         aria-label={member.name}
         className="focus-effect cursor-pointer rounded-full focus-visible:ring-offset-1"
       >
-        <EntityAvatar
-          entity={{ ...member, entityType: 'user' }}
-          className={cn('more-contrast:border-black/85 size-7 border-2 border-black/25 text-xs', className)}
-        />
+        {avatar}
       </button>
     </TooltipButton>
   );

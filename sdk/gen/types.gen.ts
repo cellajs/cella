@@ -8954,6 +8954,10 @@ export type GetUserErrors = {
    */
   403: ForbiddenError;
   /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
    * Too many requests
    */
   429: TooManyRequestsError;

@@ -114,6 +114,11 @@
   --color-input: var(--input);
   --color-input-hover: var(--input-hover);
   --color-edge-overlay: var(--edge-overlay);
+  /* Glass's edges mix the foreground of the element they sit on until increased contrast sets the token. */
+  --color-glass-edge: var(--glass-edge, color-mix(in oklab, var(--foreground) 15%, transparent));
+  --color-glass-edge-hover: var(--glass-edge-hover, color-mix(in oklab, var(--foreground) 30%, transparent));
+  /* Glass's fill at rest, a mix of the background unless a stylesheet sets the token. */
+  --color-glass: var(--glass, color-mix(in oklab, var(--background) 45%, transparent));
   --color-ring: var(--ring);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -904,6 +909,8 @@
       --border: var(--edge-raised);
       --input: var(--edge-raised);
       --input-hover: var(--foreground);
+      --glass-edge: var(--edge-raised);
+      --glass-edge-hover: var(--foreground);
       --sidebar-border: var(--edge-raised);
       --edge-overlay: var(--edge-raised);
       --edge-floating: 30%;
@@ -922,6 +929,8 @@
     --border: var(--edge-raised);
     --input: var(--edge-raised);
     --input-hover: var(--foreground);
+    --glass-edge: var(--edge-raised);
+    --glass-edge-hover: var(--foreground);
     --sidebar-border: var(--edge-raised);
     --edge-overlay: var(--edge-raised);
     --edge-floating: 30%;

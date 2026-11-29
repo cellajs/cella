@@ -3,15 +3,16 @@ import { useOpenUserSheet } from '~/modules/user/use-open-user-sheet';
 
 /**
  * Turns the mentions of a body rendered from HTML into links to their user's sheet, opened by a click or Enter. Takes the
- * HTML the element holds, so mentions a later render sets in are marked too.
+ * HTML the element holds: a mention a later render sets in is marked too. Without profiles a mention stays text.
  */
 export function useMentionLinks(ref: RefObject<HTMLElement | null>, html: string) {
   const openUserSheet = useOpenUserSheet();
-  const openSheet = useEffectEvent(openUserSheet);
+  const openSheet = useEffectEvent((userId: string) => openUserSheet?.(userId));
+  const linksMentions = !!openUserSheet;
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || !html) return;
+    if (!element || !html || !linksMentions) return;
 
     for (const mention of element.querySelectorAll<HTMLElement>('[data-mention-id]')) {
       mention.setAttribute('role', 'link');
@@ -36,5 +37,5 @@ export function useMentionLinks(ref: RefObject<HTMLElement | null>, html: string
       element.removeEventListener('click', open);
       element.removeEventListener('keydown', open);
     };
-  }, [ref, html]);
+  }, [ref, html, linksMentions]);
 }

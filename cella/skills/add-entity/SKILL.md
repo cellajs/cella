@@ -299,7 +299,10 @@ exist need a data migration that gives them the new id column.
 - **Tables that are no entity**: register them in `backend/src/db/product-tables.ts`:
   `appPartitionConfigs` for a time-partitioned table with retention (its period from
   `appConfig.retention`), `appFullCrudTables` or `appReadOnlyTables` for a table outside RLS that
-  the runtime role needs.
+  the runtime role needs, `appRlsTables` for one that holds a tenant's rows under the tenant policy,
+  `appSweepRules` for plain rows that age out, and `appUnloggedTables` for one a crash may empty.
+  The RLS migration revokes the runtime role's grants on every table first: a table outside
+  `appRlsTables`, `appFullCrudTables` and `appReadOnlyTables` is closed to it.
 - **Rows that come with another entity** (default labels in each new project): `onMutation:
   { '<type>.created': handler }` in the module that owns the rows; the handler runs inside the
   create's transaction.

@@ -15,6 +15,7 @@ import { BackToStart, focusTargets, SkipLink } from '~/modules/navigation/focus-
 import { OfflineExplainer } from '~/modules/navigation/offline-mark';
 import { SeenTracker } from '~/modules/seen/seen-tracker';
 import { SidebarWrapper } from '~/modules/ui/sidebar';
+import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { UserSheetHandler } from '~/modules/user/user-sheet-handler';
 import { useUserStore } from '~/modules/user/user-store';
 import { StreamSync } from '~/query/realtime/stream-sync';
@@ -89,7 +90,7 @@ export function AppLayout() {
           <DebugCrash site="layout" />
         </Suspense>
         <Dialoger />
-        <UserSheetHandler />
+        {hasUserProfiles() && <UserSheetHandler />}
         <Suspense fallback={null}>
           <AttachmentDialogHandler />
         </Suspense>

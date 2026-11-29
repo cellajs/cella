@@ -1,7 +1,8 @@
+import { appUnloggedTables } from '#/db/product-tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** Regenerable tables converted to UNLOGGED; shared with the verification block. */
-export const unloggedTables = ['rate_limits'];
+/** Regenerable tables converted to UNLOGGED, the app's after cella's; shared with the verification block. */
+export const unloggedTables = ['rate_limits', ...appUnloggedTables];
 
 /**
  * Tables that were UNLOGGED once and are logged again, so a database made before the change is converted. The sync
