@@ -1,20 +1,17 @@
-import type { PgTable } from 'drizzle-orm/pg-core';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { getTableName, is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { typedEntries } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type SecretColumnTable, secretColumns } from '#/db/secret-columns';
 import { mockPastIsoDate } from '#/mocks';
-import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import { passkeyChallengesTable } from '#/modules/auth/flows/passkeys/passkey-challenges-db';
 import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { connectionsTable } from '#/modules/connections/connections-db';
-import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
-import { signingKeysTable } from '#/modules/oauth-server/signing-keys-db';
-import { pushSubscriptionsTable } from '#/modules/push/push-subscription-db';
-import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { adminRole, memberRole } from '../fixtures';
 import { createTestOrganization, createTestSession, createTestUser, insertTestSession, rawJsonRequest, testTotpSecret } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
@@ -24,23 +21,33 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'lti'] });
 
-/** The table of each `secretColumns` entry: a table added to the registry is a type error until it is listed here. */
-const secretTables = {
-  api_keys: apiKeysTable,
-  connections: connectionsTable,
-  oauth_clients: oauthClientsTable,
-  passkey_challenges: passkeyChallengesTable,
-  push_subscriptions: pushSubscriptionsTable,
-  sessions: sessionsTable,
-  signing_keys: signingKeysTable,
-  tokens: tokensTable,
-  totps: totpsTable,
-} satisfies Record<SecretColumnTable, PgTable>;
+/**
+ * The table of each `secretColumns` entry, found by name in the `*-db.ts` files drizzle-kit reads: a table an app adds to
+ * the registry needs no import here.
+ */
+async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
+  const srcDir = path.resolve(import.meta.dirname, '../../src');
+  const byName = new Map<string, PgTable>();
+  for (const dir of ['modules', 'middlewares']) {
+    for (const file of readdirSync(path.join(srcDir, dir), { recursive: true, encoding: 'utf8' })) {
+      if (!file.endsWith('-db.ts')) continue;
+      const mod: Record<string, unknown> = await import(path.join(srcDir, dir, file));
+      for (const value of Object.values(mod)) if (is(value, PgTable)) byName.set(getTableName(value), value);
+    }
+  }
+  return typedEntries(secretColumns).map(([name]) => {
+    const table = byName.get(name);
+    if (!table) throw new Error(`secretColumns names ${name}, which no *-db.ts file declares`);
+    return [name, table];
+  });
+}
+
+let secretTables: [SecretColumnTable, PgTable][] = [];
 
 /** Every value stored in a secret column at this moment, by table. */
 async function storedSecrets() {
   const stored = {} as Record<SecretColumnTable, string[]>;
-  for (const [name, table] of Object.entries(secretTables) as [SecretColumnTable, PgTable][]) {
+  for (const [name, table] of secretTables) {
     const rows: Record<string, unknown>[] = await db.select().from(table);
     const columns: readonly string[] = secretColumns[name];
     stored[name] = rows.flatMap((row) =>
@@ -95,6 +102,7 @@ describe('Secret columns in responses', async () => {
   };
 
   beforeAll(async () => {
+    secretTables = await findSecretTables();
     organization = await createTestOrganization();
     admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'secrets-admin', adminRole);
 

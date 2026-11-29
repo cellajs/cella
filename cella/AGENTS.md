@@ -30,7 +30,7 @@ The API is same-origin: it has no CORS middleware. Guards and their usual chains
 - Product entity handlers use the tenant helpers in `backend/src/db/tenant-context.ts` (`tenantRead` with a `tenantId` on a route without `tenantGuard`); channel entity handlers use `ctx.var.db` ([Multi-tenancy](./docs/MULTI_TENANCY.md)).
 - A product list route with `sharedRangeAnswers` in `xCache` answers a range read alike to every reader of one read scope, ahead of its guards: its rows never carry a field that differs per viewer, and its writes run in a tenant transaction ([Shared answers](./docs/SYNC_ENGINE.md#shared-answers)).
 - A route at `/{<entity>Id}` of a channel or product takes an `ETag` and `If-Match` from `createXRoute` ([REST API](./docs/INTEROPERABILITY.md#the-rest-api)): its 200 is the entity, its operation reads the row through `getValidProduct` or `getValidChannel`, which check the preconditions, and its update query adds `preconditionWhere` and answers no row with `assertNoWriteBetween`. An update that changes nothing writes nothing and answers the stored row after `assertPreconditionsChecked`.
-- Declare a secret column only in `backend/src/db/secret-columns.ts`: response schemas, log redaction and the CDC row image derive from it.
+- Declare a secret column only in `backend/src/db/secret-columns.ts`, an app's own tables in `backend/src/db/app-secret-columns.ts`: response schemas, log redaction and the CDC row image derive from it.
 
 ## Error handling
 
