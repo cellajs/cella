@@ -9,7 +9,7 @@ import '#/lib/i18n';
 import process from 'node:process';
 import { startGeoipRefresh } from '#/lib/geoip';
 import { serveApi, serveInternal } from '#/lib/listeners';
-import { getBackendWorkers } from '#/lib/module';
+import { getBackendWorkers, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
@@ -26,8 +26,8 @@ if (isStrategyEnabled('lti')) assertBroughtAlongRolesOpenNothing();
 let server: ReturnType<typeof serveApi> | undefined;
 let internalListener: ReturnType<typeof serveInternal> | undefined;
 /**
- * Stops what this process starts besides its own two listeners: the GeoIP refresh, the held change frames, and under
- * `singleVM` the services it runs.
+ * Stops what this process starts besides its own two listeners: the GeoIP refresh, the held change frames, the modules'
+ * `api` daemons, and under `singleVM` the services it runs.
  */
 const stops: (() => unknown)[] = [];
 
@@ -48,7 +48,7 @@ const main = async () => {
     throw new Error(`Could not connect to PostgreSQL. Is Docker running? Try: pnpm docker\n  Original error: ${msg}`);
   }
 
-  stops.push(startGeoipRefresh(), closeChangeBundles);
+  stops.push(startGeoipRefresh(), closeChangeBundles, await startDaemons('api'));
   // Detached: the log says whether the system room takes messages, and a slow homeserver never holds the boot.
   void connectSystemRoom();
 
@@ -93,7 +93,7 @@ const main = async () => {
         await worker.start({ port, inProcess: true });
       }
       // The folded jobs worker needs no port: this process's /health carries the jobs component.
-      if (appConfig.services.jobs.enabled) await (await import('#/lib/jobs-worker')).startJobsWorker({ inProcess: true });
+      if (appConfig.services.jobs.enabled) stops.push(await (await import('#/lib/jobs-worker')).startJobsWorker({ inProcess: true }));
     }
 
     const tunnelUrl = await startTunnel();

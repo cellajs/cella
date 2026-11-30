@@ -1,6 +1,6 @@
 # Jobs
 
-This document covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs and queues, the job store and operating it.
+This document covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues and daemons, the job store and operating it.
 
 ### TL;DR
 
@@ -55,6 +55,19 @@ await boss.send('webhook.deliver', { endpointId, activityId }, { singletonKey: `
 ```
 
 Send ids, never row bodies: the handler re-reads the row through the query the API uses.
+
+## Daemons
+
+A daemon is long-lived work that is neither a request nor a job: a loop, a listener or a child process. A module declares each with the service that runs it: `api` for every API process, `jobs` for the one jobs service. The service starts its daemons after its own start, in module registration order. At its shutdown it calls the stop each start resolved to. Under `singleVM` the API also stops the folded jobs service's daemons.
+
+```ts
+defineBackendModule({
+  name: 'search-index',
+  daemons: [{ service: 'jobs', start: async () => (await import('./index-writer')).startIndexWriter() }],
+});
+```
+
+A start that throws fails the service's boot. Every service loads every module, so a start imports its code lazily.
 
 ## Roles and the store
 
