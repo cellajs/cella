@@ -1,6 +1,5 @@
 import { appConfig } from 'shared';
 import type { ErrorKey } from '#/core/error';
-import { documentResources } from '#/core/openapi-resources';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { errorResponseComponents, problemJsonType } from '#/schemas/error-response-schemas';
 
@@ -15,14 +14,13 @@ export type OpenApiDocument = { components?: { schemas?: Record<string, unknown>
 
 /**
  * Normalize generated OpenAPI fields that need source-library compatibility fixes, fold the shared error responses into
- * their `$ref`s, give custom methods and updates their AEP form, and annotate the resources.
+ * their `$ref`s, and give custom methods and updates their AEP form.
  */
 export const normalizeOpenApiDocument = (doc: OpenApiDocument) => {
   stripRegexFlagsFromPatterns(doc);
   foldErrorResponses(doc);
   documentCustomMethods(doc);
   documentMergePatch(doc);
-  documentResources(doc);
 };
 
 /**
