@@ -20,8 +20,8 @@ export const yjsTokenRefusal = (error: unknown) => {
 export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizationId }: YjsDocScope) =>
   queryOptions({
     queryKey: yjsTokenKeys.entity(entityType, entityId),
-    queryFn: async () => {
-      const { token } = await getYjsToken({ path: { tenantId, organizationId }, query: { entityType, entityId } });
+    queryFn: async ({ signal }) => {
+      const { token } = await getYjsToken({ path: { tenantId, organizationId }, query: { entityType, entityId }, signal });
       return token;
     },
     staleTime: yjsTokenRefetchMs,

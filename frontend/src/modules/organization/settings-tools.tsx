@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { Organization } from 'sdk';
 import { appConfig } from 'shared';
 import type { CallbackArgs } from '~/modules/common/data-table/types';
@@ -15,18 +15,20 @@ interface OrganizationCardProps {
   organization: EnrichedOrganization;
 }
 
+/** After a save, a new slug moves the URL; otherwise the routes reload in place so their `head` reads the saved name. */
 function useSlugChangeCallback(organization: EnrichedOrganization) {
   const navigate = useNavigate();
+  const router = useRouter();
 
   return (args: CallbackArgs<Organization>) => {
-    if (args.status === 'success' && organization.slug !== args.data.slug) {
-      navigate({
-        to: '/$tenantId/$organizationSlug/organization/settings',
-        params: { tenantId: organization.tenantId, organizationSlug: args.data.slug },
-        hash: '',
-        replace: true,
-      });
-    }
+    if (args.status !== 'success') return;
+    if (organization.slug === args.data.slug) return void router.invalidate();
+    navigate({
+      to: '/$tenantId/$organizationSlug/organization/settings',
+      params: { tenantId: organization.tenantId, organizationSlug: args.data.slug },
+      hash: '',
+      replace: true,
+    });
   };
 }
 

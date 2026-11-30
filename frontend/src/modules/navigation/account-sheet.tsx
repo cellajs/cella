@@ -112,7 +112,7 @@ export function AccountSheet() {
         {appConfig.has.uploads && (
           <TooltipButton toolTipContent={coverLabel} side="left">
             <Button
-              variant="outline-ghost"
+              variant="glass"
               size="icon-xs"
               onClick={uploadCover}
               className={cn('absolute top-4 right-4 max-sm:size-10', frostedButton, revealOnCoverHover)}

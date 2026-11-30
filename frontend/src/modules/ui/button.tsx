@@ -9,14 +9,14 @@ import { tw } from '~/utils/tw';
 export const glassClass = tw('border-glass-edge bg-glass backdrop-blur-md');
 
 export const buttonVariants = cva(
-  'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-50',
+  'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-default aria-busy:opacity-50',
   {
     variants: {
       // default, secondary, outline, ghost and the solid hover follow shadcn's base-vega; the neutral hovers take the one
       // hover tint, which an opaque fill takes premixed. Outline keeps the input edge, rests flat and keeps its opaque page
       // fill in dark mode, so an edgeless scope, an open state and media behind it leave it intact; link stays underlined.
-      // The intents, `soft`, quiet (a ghost in the muted color of a group label until hovered or focused), outline-ghost
-      // and glass (over media), cell, input, row and nav are additions.
+      // The intents, `soft`, quiet (a ghost in the muted color of a group label until hovered or focused), glass (over
+      // media), cell, input, row and nav are additions.
       variant: {
         default: 'intent-primary',
         brand: 'intent-brand',
@@ -30,7 +30,6 @@ export const buttonVariants = cva(
         quiet:
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
         link: 'link-inline text-primary',
-        'outline-ghost': 'border-foreground/20 bg-background/20 hover:border-foreground/30 hover:bg-background/40 hover:text-foreground',
         glass: [glassClass, 'hover:border-glass-edge-hover hover:bg-background/60 aria-busy:opacity-100'],
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',

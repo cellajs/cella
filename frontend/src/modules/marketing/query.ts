@@ -8,7 +8,7 @@ const zeroCounts = Object.fromEntries(['user', ...appConfig.channelEntityTypes].
 export const publicCountsQueryOptions = () =>
   queryOptions({
     queryKey: ['marketing', 'public-counts'],
-    queryFn: () => getPublicCounts(),
+    queryFn: ({ signal }) => getPublicCounts({ signal }),
     // Zeros as placeholder: initialData would enter the cache as fresh data, and no mount within the stale time would fetch.
     placeholderData: (prev) => prev ?? zeroCounts,
   });

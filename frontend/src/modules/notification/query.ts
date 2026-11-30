@@ -58,7 +58,7 @@ export const useMarkNotificationsReadMutation = () =>
   });
 
 export const notificationPreferencesQueryOptions = () =>
-  queryOptions({ queryKey: notificationKeys.preferences, queryFn: () => getNotificationPreferences() });
+  queryOptions({ queryKey: notificationKeys.preferences, queryFn: ({ signal }) => getNotificationPreferences({ signal }) });
 
 /** Partial update: the server merges per key, so an older tab cannot clobber a preference it never knew. */
 export const useUpdateNotificationPreferencesMutation = () =>

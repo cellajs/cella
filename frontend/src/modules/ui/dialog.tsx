@@ -59,7 +59,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'bg-overlay fixed inset-0 z-115 transition-opacity duration-200 in-[.sheeter-open]:z-125 data-ending-style:opacity-0 data-starting-style:opacity-0',
+        'bg-overlay fixed inset-0 z-115 transition-opacity duration-200 in-[.sheeter-open]:z-125 data-ending-style:opacity-0 starting:opacity-0',
         className,
       )}
       {...props}
@@ -113,7 +113,7 @@ export function DialogContent({
             'transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:opacity-0 starting:opacity-0',
             dock
               ? 'shadow-floating ease-drawer duration-300 motion-safe:data-ending-style:translate-y-full motion-safe:starting:translate-y-full'
-              : 'sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:data-starting-style:scale-95',
+              : 'sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95',
             // A container owns the scroll, so the popup only clips
             container ? 'mt-4 overflow-y-clip' : outsideScroll ? 'my-auto' : 'max-h-[calc(100%-2rem)] overflow-y-auto',
             !dock && !container && [phoneScreenClass, phoneMotionClass, phoneRiseClass],

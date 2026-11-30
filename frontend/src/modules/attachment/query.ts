@@ -128,7 +128,7 @@ export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { orga
 export const attachmentQueryOptions = (tenantId: string, organizationId: string, id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
-    queryFn: () => getAttachment({ path: { tenantId, organizationId, attachmentId: id } }),
+    queryFn: ({ signal }) => getAttachment({ path: { tenantId, organizationId, attachmentId: id }, signal }),
     initialData: () => findAttachmentInCache(id),
     initialDataUpdatedAt: () => findCachedEntry<Attachment>('attachment', id)?.updatedAt,
     staleTime: syncStaleTime,
