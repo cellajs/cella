@@ -33,10 +33,11 @@ No script: manual.
 1. Caught by the compiler. Delete `retentionPeriod` from every `sharedDataTypes` entry in `legal-config.ts`.
 2. Add `{ id: 'retention', label: 'How long we keep data' }` after `how-we-use-data` in `legalConfig.privacy.sections`.
 3. A processor period that was a `retentionPeriod` line (such as email delivery logs) becomes `retention: { what, days }` on that processor's `subprocessors` entry, which the subprocessors table shows.
-4. Copy `retentionRecordLabels` from the template's `legal-config.ts`, then add each record of the app's own retention rules by its `what`: a `c:` key in `shared/locales/en/app.json` when it holds personal data, `null` when it does not.
-5. An app with its own `privacy-text.tsx`: add `<LegalSection subject="privacy" id="retention">` with `<RetentionTable />` and the backups paragraph (`copyDays` from `~/lib/retention-schedule`) after `how-we-use-data`, and drop the periods typed into its text.
-6. To word a row differently, override its `c:retention.*` key in `app.json`; never type a number of days into a key.
-7. Open `/legal/privacy` and compare the table with the app's `appConfig.retention`, then date the policy and give the notice it promises when a period went up.
+4. An app that signs in through SURFconext copies the template's `surfconext` subprocessor and `institution_sign_in` entries with the filters that show them only while `sso` is on.
+5. Copy `retentionRecordLabels` from the template's `legal-config.ts`, then add each record of the app's own retention rules by its `what`: a `c:` key in `shared/locales/en/app.json` when it holds personal data, `null` when it does not.
+6. An app with its own `privacy-text.tsx`: add `<LegalSection subject="privacy" id="retention">` with `<RetentionTable />` and the backups paragraph (`copyDays` from `~/lib/retention-schedule`) after `how-we-use-data`, and drop the periods typed into its text.
+7. To word a row differently, override its `c:retention.*` key in `app.json`; never type a number of days into a key.
+8. Open `/legal/privacy` and compare the table with the app's `appConfig.retention`, then date the policy and give the notice it promises when a period went up.
 
 ## Verify
 
