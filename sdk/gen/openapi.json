@@ -3249,6 +3249,202 @@
         },
         "x-tags": ["data", "memberships", "cella"]
       },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "channelType": {
+            "type": "string",
+            "enum": ["organization"]
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["admin", "member"]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "displayOrder": {
+            "type": "number",
+            "minimum": -140737488355328,
+            "maximum": 140737488355327
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "channelType",
+          "channelId",
+          "userId",
+          "role",
+          "organizationId",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "description": "A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.",
+        "example": {
+          "id": "14e27393-e22a-45d1-8c22-3250dc6fc109",
+          "tenantId": "k4z795",
+          "channelType": "organization",
+          "channelId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
+          "userId": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+          "organizationId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
+          "role": "member",
+          "displayOrder": 93,
+          "muted": false,
+          "hidden": false,
+          "createdAt": "2024-10-28T10:38:59.996Z",
+          "createdBy": {
+            "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+            "kind": "user",
+            "name": "Marquis Hudson",
+            "slug": "marquis.hudson73",
+            "thumbnailUrl": null
+          },
+          "updatedAt": "2024-10-28T10:38:59.996Z",
+          "updatedBy": null
+        },
+        "x-tags": ["data", "memberships", "cella"],
+        "x-aep-resource": {
+          "type": "cella/membership",
+          "singular": "membership",
+          "plural": "memberships",
+          "parents": ["organization"],
+          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}"]
+        }
+      },
       "UserBase": {
         "type": "object",
         "properties": {
@@ -14974,169 +15170,7 @@
                   "updatedBy": null
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "tenantId": {
-                      "type": "string",
-                      "maxLength": 24
-                    },
-                    "channelType": {
-                      "type": "string",
-                      "enum": ["organization"]
-                    },
-                    "channelId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "userId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "role": {
-                      "type": "string",
-                      "enum": ["admin", "member"]
-                    },
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdBy": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["user"]
-                            },
-                            "slug": {
-                              "type": "string"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["service"]
-                            },
-                            "slug": {
-                              "type": "null"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "updatedAt": {
-                      "type": ["string", "null"]
-                    },
-                    "updatedBy": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["user"]
-                            },
-                            "slug": {
-                              "type": "string"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["service"]
-                            },
-                            "slug": {
-                              "type": "null"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "hidden": {
-                      "type": "boolean"
-                    },
-                    "muted": {
-                      "type": "boolean"
-                    },
-                    "displayOrder": {
-                      "type": "number",
-                      "minimum": -140737488355328,
-                      "maximum": 140737488355327
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "tenantId",
-                    "channelType",
-                    "channelId",
-                    "userId",
-                    "role",
-                    "organizationId",
-                    "createdAt",
-                    "createdBy",
-                    "updatedAt",
-                    "updatedBy"
-                  ]
+                  "$ref": "#/components/schemas/Membership"
                 }
               }
             }
@@ -17539,8 +17573,17 @@
                     "maxItems": 64
                   },
                   "notificationEmail": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "color": {
                     "type": ["string", "null"],
@@ -17680,8 +17723,17 @@
                     "maxItems": 64
                   },
                   "notificationEmail": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "color": {
                     "type": ["string", "null"],
@@ -20619,6 +20671,12 @@
                     },
                     "maxItems": 10
                   },
+                  "expiresAt": {
+                    "type": ["string", "null"],
+                    "maxLength": 64,
+                    "format": "date-time",
+                    "description": "When the tenant goes with everything in it, or `null` for no end; a demo keeps one."
+                  },
                   "restrictions": {
                     "type": "object",
                     "properties": {
@@ -20791,6 +20849,12 @@
                       "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                     },
                     "maxItems": 10
+                  },
+                  "expiresAt": {
+                    "type": ["string", "null"],
+                    "maxLength": 64,
+                    "format": "date-time",
+                    "description": "When the tenant goes with everything in it, or `null` for no end; a demo keeps one."
                   },
                   "restrictions": {
                     "type": "object",

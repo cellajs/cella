@@ -94,6 +94,8 @@ Four behaviors hold across the API, and a client codes against them:
 - **Mirroring.** Range reads with `afterSeq` and `untilSeq` return products in sync order, a chunk at a time, deletions as tombstones. After an absence longer than the activity window, a mirror reads everything again.
 - **Updates.** A `PATCH` is a merge patch: a field left out keeps its value and `null` clears it. A client sends the fields it changed, and a product update sends them as field operations.
 
+A create replayed after a lost answer applies once: a product's create takes the UUID v7 its client minted. Six creates take no id: a tenant, a service account, an API key, a connection, an LTI resource link and a push subscription. None is queued offline: a person waits for the answer, which for an API key holds its secret, shown once. The server mints their ids, and a repeated push subscription updates its endpoint's row.
+
 ### The MCP endpoint
 
 Each organization has an MCP endpoint that accepts only access tokens ([MCP](./MCP.md)). A client with no token is told where the metadata lives and to start with the read scopes. A person consents through the OAuth server, and the client comes back. An MCP tool is a route you opted in.

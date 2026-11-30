@@ -75,12 +75,14 @@ export const issueTokens = async (ctx: DbContext, tokens: NewToken[]): Promise<{
     ...(tokenPolicies[token.kind].carrier === 'code' ? newHashedCode() : newHashedToken()),
   }));
   const rows = await insertTokens(ctx, {
-    values: issued.map(({ token, id, hash }) => ({
-      ...token,
-      id,
-      secretHash: hash,
-      expiresAt: isoDateIn(tokenPolicies[token.kind].ttl),
-    })),
+    values: issued.map(
+      ({ token, id, hash }): InsertTokenModel => ({
+        ...token,
+        id,
+        secretHash: hash,
+        expiresAt: isoDateIn(tokenPolicies[token.kind].ttl),
+      }),
+    ),
   });
 
   const rowsById = new Map(rows.map((row) => [row.id, row]));

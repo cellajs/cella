@@ -590,6 +590,60 @@ export const zInviteOutcome = z.object({
 });
 
 /**
+ * A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.
+ */
+export const zMembership = z.object({
+  id: z.uuid(),
+  tenantId: z.string().max(24),
+  channelType: z.enum(['organization']),
+  channelId: z.uuid(),
+  userId: z.uuid(),
+  role: z.enum(['admin', 'member']),
+  organizationId: z.uuid(),
+  createdAt: z.string(),
+  createdBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  updatedAt: z.string().nullable(),
+  updatedBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  hidden: z.boolean().optional(),
+  muted: z.boolean().optional(),
+  displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
+});
+
+/**
  * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
  */
 export const zUserBase = z.object({
@@ -2631,56 +2685,7 @@ export const zUpdateMembershipPath = z.object({
 /**
  * Membership updated
  */
-export const zUpdateMembershipResponse = z.object({
-  id: z.uuid(),
-  tenantId: z.string().max(24),
-  channelType: z.enum(['organization']),
-  channelId: z.uuid(),
-  userId: z.uuid(),
-  role: z.enum(['admin', 'member']),
-  organizationId: z.uuid(),
-  createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
-  updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
-  hidden: z.boolean().optional(),
-  muted: z.boolean().optional(),
-  displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
-});
+export const zUpdateMembershipResponse = zMembership;
 
 export const zListMembersPath = z.object({
   tenantId: z.string().max(50),
@@ -3119,7 +3124,7 @@ export const zUpdateOrganizationBody = z.object({
     .min(1)
     .max(64)
     .optional(),
-  notificationEmail: z.string().max(255).nullish(),
+  notificationEmail: z.email().min(4).max(255).nullish(),
   color: z.string().max(255).nullish(),
   thumbnailUrl: z.string().max(2048).nullish(),
   bannerUrl: z.string().max(2048).nullish(),
@@ -3627,6 +3632,7 @@ export const zUpdateTenantBody = z.object({
     .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
     .max(10)
     .optional(),
+  expiresAt: z.iso.datetime().max(64).nullish(),
   restrictions: z
     .object({
       quotas: z

@@ -750,6 +750,56 @@ export type InviteOutcome = {
 };
 
 /**
+ * A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.
+ */
+export type Membership = {
+  id: string;
+  tenantId: string;
+  channelType: 'organization';
+  channelId: string;
+  userId: string;
+  role: 'admin' | 'member';
+  organizationId: string;
+  createdAt: string;
+  createdBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  updatedAt: string | null;
+  updatedBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  hidden?: boolean;
+  muted?: boolean;
+  displayOrder?: number;
+};
+
+/**
  * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
  */
 export type UserBase = {
@@ -6730,52 +6780,7 @@ export type UpdateMembershipResponses = {
   /**
    * Membership updated
    */
-  200: {
-    id: string;
-    tenantId: string;
-    channelType: 'organization';
-    channelId: string;
-    userId: string;
-    role: 'admin' | 'member';
-    organizationId: string;
-    createdAt: string;
-    createdBy:
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'user';
-          slug: string;
-        }
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'service';
-          slug: null;
-        }
-      | null;
-    updatedAt: string | null;
-    updatedBy:
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'user';
-          slug: string;
-        }
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'service';
-          slug: null;
-        }
-      | null;
-    hidden?: boolean;
-    muted?: boolean;
-    displayOrder?: number;
-  };
+  200: Membership;
 };
 
 export type UpdateMembershipResponse = UpdateMembershipResponses[keyof UpdateMembershipResponses];
@@ -9225,6 +9230,10 @@ export type UpdateTenantData = {
     kind?: 'live' | 'test' | 'demo';
     status?: 'active' | 'suspended' | 'deleted';
     authStrategies?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+    /**
+     * When the tenant goes with everything in it, or `null` for no end; a demo keeps one.
+     */
+    expiresAt?: string | null;
     /**
      * A merge patch of the restrictions the tenant stores over the app's defaults: a member set is stored, a member left out stays as it is, and `null` makes a member follow the defaults again.
      */

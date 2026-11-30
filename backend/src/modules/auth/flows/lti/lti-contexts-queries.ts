@@ -108,7 +108,7 @@ export const recordLtiContextMemberships = async (ctx: DbContext, { contextId, u
   const at = getIsoDate();
   await ctx.var.db
     .insert(rows)
-    .values(ids.map((id) => ({ contextId, membershipId: id, listed, createdAt: at, createdBy: by })))
+    .values(ids.map((id): typeof rows.$inferInsert => ({ contextId, membershipId: id, listed, createdAt: at, createdBy: by })))
     .onConflictDoUpdate({ target: [rows.contextId, rows.membershipId], set: updateStamps(by, at) });
   if (!listed) return;
   await ctx.var.db

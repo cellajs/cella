@@ -43,10 +43,14 @@ export interface LensContext {
   defaulted: (path: readonly PropertyKey[], message: string) => void;
 }
 
-/** Escape hatch for changes a declarative `delta` cannot express (retype, splits/merges). */
+/**
+ * Converters for a row a declarative `delta` cannot convert, such as a retype: the entity pair replaces the delta's row
+ * conversion, one row of one entity at a time. A split or a cross-entity move needs a one-off script.
+ */
 export interface LensCustom {
   entityForward?: (entity: Record<string, unknown>, ctx: LensContext) => Record<string, unknown>;
   entityBackward?: (entity: Record<string, unknown>, ctx: LensContext) => Record<string, unknown>;
+  /** Rewrites a queued mutation's `ops`; runs for a `retype` delta alone. */
   opsConvert?: (ops: Record<string, unknown>) => Record<string, unknown>;
 }
 

@@ -4017,6 +4017,7 @@ export const createTenant = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.body.kind - `enum` (optional)
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {enum[]=} options.body.authStrategies - `enum[]` (optional)
+ * @param {string | null=} options.body.expiresAt - `string | null` (optional)
  * @param {object=} options.body.restrictions - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
  */

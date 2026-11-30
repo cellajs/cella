@@ -650,6 +650,7 @@ export type {
   MarkSeenResponses,
   Me,
   MeAuthData,
+  Membership,
   MembershipBase,
   MicrosoftCallbackData,
   MicrosoftCallbackError,

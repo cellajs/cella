@@ -66,10 +66,10 @@ export default defineLens({
 
 What a change needs depends on its kind:
 
-- **A rename, an add, a drop or a retype:** a `delta` ([define.ts](../../shared/src/schema-evolution/define.ts)).
-- **What a delta cannot express:** `custom` converters.
+- **A rename, an add or a drop:** a `delta` ([define.ts](../../shared/src/schema-evolution/define.ts)).
+- **A retype, or a row a delta cannot convert:** `custom` converters beside the delta. They convert queued ops for a retype alone.
 - **A rare restructure:** a drop plus an add with a computed default. A lens has no restructuring operation.
-- **A split or a cross-entity move:** a one-off script.
+- **A split or a cross-entity move:** a one-off script. A converter sees one row of one entity, and a split's queued ops stay unconverted.
 
 ## Entity coverage
 

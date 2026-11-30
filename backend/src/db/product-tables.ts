@@ -27,6 +27,9 @@ export const appReadOnlyTables: string[] = [];
  */
 export const appRlsTables: string[] = [];
 
+/** App tables with a `tenant_id` column left outside RLS on purpose, each with its reason: the verify block refuses any other. */
+export const appTenantTablesOutsideRls: string[] = [];
+
 /** Regenerable app tables, merged after cella's in the UNLOGGED migration: a crash of Postgres empties them. */
 export const appUnloggedTables: string[] = [];
 

@@ -6,6 +6,7 @@ import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, findMenuParent, isHeldInvitation, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
+import type { invitationsTable } from '#/modules/memberships/invitations-db';
 import { insertInvitations, raiseInvitations } from '#/modules/memberships/invitations-queries';
 import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
@@ -88,7 +89,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
       items: adds.map(({ userId }) => ({ userId, role, entity: { ...entity, tenantId }, createdBy: user.id })),
     });
     const inserted = await insertInvitations(txCtx, {
-      invitations: invites.map(({ email, userId }) => ({
+      invitations: invites.map(({ email, userId }): typeof invitationsTable.$inferInsert => ({
         id: generateId(),
         email,
         userId,

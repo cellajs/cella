@@ -4,7 +4,12 @@ import { schemaTags } from '#/core/openapi-helpers';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { invitationStatuses, invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { mockInviteeInvitationResponse, mockInviteOutcome, mockMembershipBase } from '#/modules/memberships/memberships-mocks';
+import {
+  mockInviteeInvitationResponse,
+  mockInviteOutcome,
+  mockMembershipBase,
+  mockMembershipResponse,
+} from '#/modules/memberships/memberships-mocks';
 import {
   channelEntityTypeSchema,
   channelRefSchema,
@@ -67,7 +72,15 @@ const optionalPersonalView = membershipBaseSchema.pick(personalViewMask).partial
 export const memberMembershipSchema = membershipBaseSchema.omit(personalViewMask).extend(optionalPersonalView);
 
 /** An updated membership with its audit fields; hide, mute and menu order as in `memberMembershipSchema`. */
-export const updatedMembershipSchema = membershipSchema.omit(personalViewMask).extend(optionalPersonalView);
+export const updatedMembershipSchema = membershipSchema
+  .omit(personalViewMask)
+  .extend(optionalPersonalView)
+  .openapi('Membership', {
+    description:
+      "A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.",
+    example: mockMembershipResponse(),
+    'x-tags': schemaTags('data', 'memberships', 'cella'),
+  });
 
 export const membershipCreateBodySchema = z.object({ emails: validEmailSchema.array().min(1).max(50), role: entityRoleSchema });
 

@@ -40,6 +40,8 @@ const successSchemaNames = (operation: OperationNode): string[] =>
  * with, when the component's name spells the singular of the path's last id variable (`ServiceAccount` for
  * `{serviceAccountId}`). The names, parents and patterns come from those paths, so an app's own resources get it too.
  * The type reads the default config's slug: a mode's slug carries its mode, and a resource keeps one type in every mode.
+ * A membership diverges from AEP-4, whose path names every parent: it sits under its organization whatever channel it
+ * grants, and its `channelType` and `channelId` fields name that channel, since channel types are app config.
  */
 export const documentResources = (doc: OpenApiDocument) => {
   const found = new Map<string, { singular: string; plural: string; parents: Set<string>; patterns: Set<string> }>();

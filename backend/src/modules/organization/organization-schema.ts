@@ -19,6 +19,7 @@ import {
   timeZoneSchema,
   translatedError,
   validCDNUrlSchema,
+  validEmailSchema,
   validNameSchema,
   validSlugSchema,
   validTempIdSchema,
@@ -78,6 +79,8 @@ export const organizationContract = evolutionContract.channel('organization', {
     languageCodes: z.array(languageSchema).min(1).max(64),
     defaultLanguageCode: languageSchema.optional(),
     websiteUrl: validUrlSchema.nullable(),
+    // A union keeps `null` in the spec: the email schema states its own OpenAPI type, which `.nullable()` leaves as is.
+    notificationEmail: z.union([validEmailSchema, z.null()]),
     thumbnailUrl: validCDNUrlSchema.nullable(),
     bannerUrl: validCDNUrlSchema.nullable(),
     welcomeText: z.string().max(maxLength.html).nullable(),
