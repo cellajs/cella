@@ -3,7 +3,7 @@ import { type RegisteredRouter, type RouterState, useRouterState } from '@tansta
 // Finds the match by its context shape: importing the layout route would make a route file and a component import each other (breaks Vite HMR).
 const findOrganizationContext = (matches: RouterState<RegisteredRouter['routeTree']>['matches']) => {
   for (const { context } of matches) {
-    if (context && 'organization' in context && context.organization) return context;
+    if (context && 'organizationId' in context) return context;
   }
 };
 
@@ -12,7 +12,7 @@ const findOrganizationContext = (matches: RouterState<RegisteredRouter['routeTre
  * Selects primitives because match context is rebuilt on every navigation, search-only ones included.
  */
 export const useOrganizationLayoutContext = (): { organizationId: string; tenantId: string } => {
-  const organizationId = useRouterState({ select: (state) => findOrganizationContext(state.matches)?.organization.id });
+  const organizationId = useRouterState({ select: (state) => findOrganizationContext(state.matches)?.organizationId });
   const tenantId = useRouterState({ select: (state) => findOrganizationContext(state.matches)?.tenantId });
 
   if (organizationId && tenantId) return { organizationId, tenantId };

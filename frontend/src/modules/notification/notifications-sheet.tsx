@@ -17,7 +17,6 @@ import { notificationsQueryOptions, useMarkNotificationsReadMutation } from '~/m
 import { UnreadCountBadge } from '~/modules/notification/unread-nav-badge';
 import { Button } from '~/modules/ui/button';
 import { getProductRoute, pageTopHashNav } from '~/utils/channel-route';
-import { cn } from '~/utils/cn';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
 /** Mentions and addressed activity only: ambient posts are covered by the menu sheet's unseen badges. */
@@ -93,18 +92,18 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   const mark = hasChannel ? channel : showOrganization && organization;
   const content = (
     <>
-      <span className={cn('relative shrink-0', notification.readAt && 'opacity-70')}>
+      <span className="relative shrink-0 group-data-read/notification:opacity-70">
         <EntityAvatar entity={actor ?? { id: 'unknown', entityType: 'user' }} className="size-8" />
         {mark && (
           <EntityAvatar
             aria-hidden={hasChannel}
             entity={mark}
-            className={cn('absolute -right-1 -bottom-1 size-4 rounded-sm ring-2', notification.readAt ? 'ring-card' : 'ring-accent')}
+            className="ring-accent group-data-read/notification:ring-card absolute -right-1 -bottom-1 size-4 rounded-sm ring-2"
           />
         )}
       </span>
       {/* One `c:notification.<kind>` sentence per vocabulary kind, and one without its channel; apps add theirs to app.json */}
-      <span className={cn('min-w-0 text-sm wrap-break-word', notification.readAt && 'text-muted-foreground')}>
+      <span className="group-data-read/notification:text-muted-foreground min-w-0 text-sm wrap-break-word">
         {t(hasChannel ? `c:notification.${notification.kind}` : `c:notification.${notification.kind}.no_channel`, {
           actor: actor?.givenName || actor?.name || t('c:someone'),
           subject: subjectName || t('c:unknown'),
@@ -120,15 +119,17 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
     </>
   );
 
-  // Unread rows carry the full accent: accent/30 barely shows on the card in light mode
-  const className = cn(
-    'focus-effect flex w-full items-start gap-3 rounded-md p-2 text-left',
-    notification.readAt ? 'hover:bg-hover' : 'bg-accent hover:bg-muted-hover',
-  );
-
   return (
     <li>
-      <Link {...route} onClick={openNotification} {...pageTopHashNav} draggable={false} className={className}>
+      {/* Unread rows carry the full accent: accent/30 barely shows on the card in light mode */}
+      <Link
+        {...route}
+        onClick={openNotification}
+        {...pageTopHashNav}
+        draggable={false}
+        data-read={!!notification.readAt || undefined}
+        className="group/notification focus-effect hover:bg-hover not-data-read:bg-accent not-data-read:hover:bg-muted-hover flex w-full items-start gap-3 rounded-md p-2 text-left"
+      >
         {content}
       </Link>
     </li>

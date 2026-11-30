@@ -31,9 +31,6 @@
   cursor: default;
 }
 .bn-editor[contenteditable="false"] .bn-add-file-button {
-  pointer-events: none;
-}
-.bn-editor[contenteditable="false"] .bn-add-file-button-text {
   display: none;
 }
 

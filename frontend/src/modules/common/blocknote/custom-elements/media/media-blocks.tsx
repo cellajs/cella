@@ -15,6 +15,7 @@ import { mediaUploadsExtension } from '~/modules/common/blocknote/custom-element
 import { useMediaFile } from '~/modules/common/blocknote/custom-elements/media/use-media-file';
 import { titleMaxLength } from '~/modules/common/blocknote/helpers/title-document';
 import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import { NamedText } from '~/modules/common/named-text';
 import { Spinner } from '~/modules/common/spinner';
 import { useCan } from '~/modules/entities/use-can';
 import { focusOnMount } from '~/utils/focus-on-mount';
@@ -253,7 +254,7 @@ function FilledMedia({ block, editor }: MediaRenderProps) {
   );
 }
 
-/** An empty media block: the button that opens the upload dialog for it. */
+/** An empty media block: the button that opens the upload dialog for it, which a reader never sees (styles.css). */
 function AddFile({ block, editor }: MediaRenderProps) {
   const filePanel = useExtension(FilePanelExtension, { editor });
   const Icon = getFileKind(block.type === 'file' ? undefined : block.type).icon;
@@ -269,7 +270,10 @@ function AddFile({ block, editor }: MediaRenderProps) {
         <span className="bn-add-file-button-icon">
           <Icon className="size-6" strokeWidth={1.5} aria-hidden />
         </span>
-        <span className="bn-add-file-button-text">{texts[block.type] ?? texts.file}</span>
+        <span className="bn-add-file-button-text">
+          {/* A name without a file is an upload whose tab closed before it finished */}
+          {block.props.name ? <NamedText i18nKey="c:upload_unfinished.text" name={block.props.name} /> : (texts[block.type] ?? texts.file)}
+        </span>
       </button>
     </div>
   );

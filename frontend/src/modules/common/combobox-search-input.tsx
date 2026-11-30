@@ -3,10 +3,12 @@ import { ComboboxPrimitive } from '~/modules/ui/combobox';
 import { skipPasswordManagers } from '~/modules/ui/input';
 import { cn } from '~/utils/cn';
 
-interface ComboboxSearchInputProps extends Omit<ComboboxPrimitive.Input.Props, 'value'> {
+interface ComboboxSearchInputProps extends Omit<ComboboxPrimitive.Input.Props, 'value' | 'size'> {
   value: string;
   /** Brightens the search icon; a field with chips sets it. */
   hasSearch?: boolean;
+  /** `lg` draws the search icon at size-5, for a field with large text. */
+  size?: 'default' | 'lg';
   wrapClassName?: string;
   isSearching?: boolean;
   spinnerDelay?: number;
@@ -17,6 +19,7 @@ interface ComboboxSearchInputProps extends Omit<ComboboxPrimitive.Input.Props, '
 /** Search-styled combobox input for the command palette and dropdowner. */
 export function ComboboxSearchInput({
   className,
+  size = 'default',
   wrapClassName,
   isSearching = false,
   spinnerDelay,
@@ -54,7 +57,11 @@ export function ComboboxSearchInput({
   );
 
   return (
-    <div data-slot="combobox-search-input-wrapper" className={cn('group/search-input relative flex h-10 items-center border-b px-3', wrapClassName)}>
+    <div
+      data-slot="combobox-search-input-wrapper"
+      data-size={size}
+      className={cn('group/search-input relative flex h-10 items-center border-b px-3', wrapClassName)}
+    >
       <SearchSpinner isSearching={isSearching} hasSearch={hasSearch ?? value.length > 0} appearDelay={spinnerDelay} />
       {truncatePlaceholder ? (
         <div className="relative flex min-w-0 flex-1 items-center">

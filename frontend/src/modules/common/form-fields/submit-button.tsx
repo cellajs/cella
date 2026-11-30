@@ -19,6 +19,8 @@ export function SubmitButton({ onClick, children, allowOffline, loading, disable
   const showOfflineWarning = !allowOffline && !isOnline;
 
   const handleClick: MouseEventHandler<HTMLButtonElement> = (event) => {
+    // `Button` is not `loading` when the spinner replaces an icon: the busy click is refused here.
+    if (loading) return event.preventDefault();
     if (showOfflineWarning) {
       event.preventDefault();
       return toastOffline();
@@ -29,7 +31,15 @@ export function SubmitButton({ onClick, children, allowOffline, loading, disable
   const leadingIcon = icon && loading ? <LoaderCircleIcon className="animate-spin" /> : showOfflineWarning ? <TriangleAlertIcon /> : icon;
 
   const buttonContent = (
-    <Button type="submit" onClick={handleClick} disabled={disabled || loading} aria-busy={loading || undefined} loading={!icon && loading} {...props}>
+    <Button
+      type="submit"
+      onClick={handleClick}
+      disabled={disabled}
+      aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
+      loading={!icon && loading}
+      {...props}
+    >
       {leadingIcon}
       {children}
     </Button>

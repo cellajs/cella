@@ -71,7 +71,7 @@ describe('isViewingChannel with sub-org channels', () => {
   });
 
   it('resolves sub-org channel views by observation: slug routes and unrouted board panels both work', () => {
-    routeMatches = [{ context: { organization: { id: 'org-1' } } }]; // Slug routes and boards name no project.
+    routeMatches = [{ context: { organizationId: 'org-1' } }]; // Slug routes and boards name no project.
     expect(isViewingChannel('org-1', 'project-8')).toBe(false);
 
     const unsubscribe = observe(taskKeys.list.home('org-1', 'project-8'));

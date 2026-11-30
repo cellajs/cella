@@ -15,6 +15,12 @@ From `state-check.mjs`, then a census of class expressions by argument shape.
 - It leaves `cn`'s merge. `cn('data-vertical:w-2.5', 'w-3')` keeps both, and the caller's `w-3` loses while the attribute is present.
 - It moves in the cascade. A plain class picked by JS loses to `hover:` and `group-hover:`; a `data-[x]:` class beats them; a `:where` custom variant such as `data-vertical:` still loses to them.
 
+**A parent and its only child**, or all its children alike, state the condition once on the parent with `*:`, as `help-toggle.tsx` does. One of several children keeps its own condition. The child's classes then stop merging with it in `cn`: a plain class on the child loses to the parent's `*:` class, and one under a variant beats it.
+
+**A root attribute** pays from three sites in one component that test one flag for classes alone: the root writes `data-x` beside a named group, and each site reads `group-data-x/name:`, as the notifications sheet's `data-read` does. A flag that also drives a render, a prop or an inline style stays JS (`pull-to-refresh.tsx`), and so does a flag tested at one or two sites.
+
+**A breakpoint hook becomes a responsive variant** only when every use in the component converts and the hidden branch is cheap to keep mounted, with no lazy chunk, canvas, floating layer, query or store write in it. `useBreakpointBelow(k, false)` is a deliberate freeze and stays.
+
 **A class that looks unneeded.** Run the real `cn` from `frontend/src/utils/cn.ts` on the actual caller classes before removing one, including `sm:` siblings: `cn` may be resolving a conflict. Merge cost is no reason to remove a `cn`.
 
 **A utility as a selector** (`group-[.text-lg]/x:`) couples a look to a class a caller happens to pass. Use a named attribute.
@@ -34,7 +40,7 @@ Looks wrong, is fine:
 From `canon-check.mjs`. Apply the proven rewrites where they read better. Read each held one:
 
 - `text-x/y` sets no `--tw-leading`, so a later size at another variant falls back to its own default.
-- `[&>*]:x` to `*:x` keeps specificity and moves the sort order, so a child's `sm:` class starts to win. `[.x_&]` to `in-[.x]` drops specificity. Both are cascade changes.
+- `[&>*]:x` to `*:x` keeps specificity and moves the sort order: `*:x` emits after plain utilities and before every variant, `[&>*]:x` after all of them. A child's plain class loses to both, and its `sm:` or `data-*:` class starts to win. `[.x_&]` to `in-[.x]` drops specificity. Both are cascade changes.
 - A collapse into a declared utility can be a coincidence of values: `group-label` heads content, a tab trigger with the same tokens does not. Each new `@utility` becomes such a target.
 - `border-(--color-border)` to `border-border` is wrong on an element that sets that variable inline, as chart indicators do.
 - Motion drift ([Motion](../../../frontend/README.md#ui-styling)): a `motion` component with a number in its `transition`, a `cubic-bezier(` outside `styling/tailwind.css`, a `setTimeout` whose delay restates a `duration-*`, an enter written as a keyframe (`animate-[`) where a transition on the state attribute does, a start or end transform without `motion-safe:`.

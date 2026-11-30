@@ -133,7 +133,8 @@ export function DocsSearch() {
             enterKeyHint="search"
             // The field's size-5 icon takes the center of the rows' size-4 icons, and its text the text after them
             className="-ml-0.5 h-12 text-lg"
-            wrapClassName="h-12 flex-1 border-b-0 pl-3.5 text-lg"
+            size="lg"
+            wrapClassName="h-12 flex-1 border-b-0 pl-3.5"
             placeholder={placeholder}
           />
         </SearchDialogBar>

@@ -31,7 +31,7 @@ import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
+import { createCacheFinder, findCachedEntry } from '~/query/basic/find-in-list-cache';
 import { liveItems, pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
 import { invalidateIfLastMutation, removePendingMutations } from '~/query/basic/invalidation-helpers';
 import { syncStaleTime } from '~/query/basic/sync-stale-state';
@@ -130,6 +130,7 @@ export const attachmentQueryOptions = (tenantId: string, organizationId: string,
     queryKey: keys.detail.byId(id),
     queryFn: () => getAttachment({ path: { tenantId, organizationId, attachmentId: id } }),
     initialData: () => findAttachmentInCache(id),
+    initialDataUpdatedAt: () => findCachedEntry<Attachment>('attachment', id)?.updatedAt,
     staleTime: syncStaleTime,
   });
 

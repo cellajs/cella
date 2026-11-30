@@ -12,7 +12,7 @@ import { getRouter } from '~/routes/-router-instance';
 export function getRouteOrganizationId(): string | null {
   for (const match of getRouter().state.matches) {
     const context = match.context;
-    if (context && 'organization' in context && context.organization) return context.organization.id;
+    if (context && 'organizationId' in context) return context.organizationId;
   }
   return null;
 }
