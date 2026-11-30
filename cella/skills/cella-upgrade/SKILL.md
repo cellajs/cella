@@ -80,6 +80,13 @@ upstream changed since the last upgrade, as a range: `git diff <last upgrade com
 Do the same for every pinned path and every app-owned module folder (`owner: 'app'`) that started as
 an upstream module. A changed export there shows up as type errors in template files.
 
+An app with `cella/infra/description.app.yml` whose upgrade changed `cella/infra/description.yml`: run
+`pnpm cella infra description --mode production` and read each value its stderr lists as replaced against
+`git diff <last upgrade commit>..<upstream> -- cella/infra/description.yml`. Upstream's change to a value the app
+replaces merges with no conflict, and the app's value still wins: keep it, move upstream's value into the app's file,
+or drop the replacement. A key upstream renamed or removed under the app's patch fails the load, which names the app's
+file.
+
 ## 4. Regenerate and gate
 
 1. `pnpm generate` if any `*-db.ts` changed (drive the drizzle TTY prompt with expect; verify

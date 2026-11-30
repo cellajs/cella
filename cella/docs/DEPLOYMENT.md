@@ -238,7 +238,7 @@ Deploys never change the load balancer: the deploy key only reads it. The instal
 
 ## Configuration
 
-You describe what only a deployment knows in [description.yml](../infra/description.yml), which the engine checks at load. The applied description holds this file and the engine's fields of `appConfig` ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)). A release that changes one ends **apply needed** until an apply from a checkout with the change.
+You describe what only a deployment knows in [description.yml](../infra/description.yml). Your app's own lines go in `description.app.yml` beside it, and the engine merges the two ([The description](../infra/README.md#the-description)). The engine checks the merged description at load. The applied description holds it and the engine's fields of `appConfig` ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)). A release that changes one ends **apply needed** until an apply from a checkout with the change.
 
 | Key | What it holds | Applied by |
 | --- | --- | --- |

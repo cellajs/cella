@@ -1,4 +1,5 @@
 # yaml-language-server: $schema=../../node_modules/@cellajs/cli/dist/infra-description.schema.json
+# An app keeps its own lines in description.app.yml beside this file. The engine merges that file into this one.
 general:
   # The machines' image is a Scaleway marketplace label or a pinned image UUID, with nothing baked in: the agent loads at first boot.
   compute: { image: docker }
