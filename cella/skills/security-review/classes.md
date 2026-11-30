@@ -209,7 +209,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Merges:** mass assignment (the body pick), the writable set per update route, the secret-column registry (responses, logs, the CDC row image), visibility by relation (the MFA setting, the personal view, addresses of organization members, invited addresses), `included` membership, activities `changedFields`, base against full schemas.
 - **Advisories:** none.
 - **Files:**
-  - `backend/src/db/secret-columns.ts`: the registry (api_keys.hash, oauth_clients.secretHash, passkey_challenges.challengeHash, sessions.secretHash and steppedUpSecretHash, signing_keys.privateJwk, tokens.secretHash and singleUseToken, totps.secret), the allowed look-alikes and the pattern.
+  - `backend/src/db/secret-columns.ts`: the registry (api_keys.hash, oauth_clients.secretHash, passkey_challenges.challengeHash, sessions.secretHash and steppedUpSecretHash, signing_keys.privateJwk, tokens.secretHash and singleUseToken, totps.secret), the allowed look-alikes and the pattern, with the app's own tables spread in from `app-secret-columns.ts`.
   - `withActorRefs` in `backend/src/modules/actors/actor-refs.ts` (single-row `withActorRef`); output is `ActorRef` (id, kind, name, slug, thumbnailUrl; no email).
   - `backend/src/modules/activities/` (`activities-db.ts`, `activities-schema.ts`, mocks, module; no route reads it). Readers: `backend/src/lib/cdc-websocket.ts` and `modules/entities/entities-queries.ts` (selects `id` only).
   - Every `*-schema.ts`.

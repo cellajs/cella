@@ -1,8 +1,10 @@
+import { appSecretColumns, appSecretLookingColumns } from '#/db/app-secret-columns';
+
 /**
  * Secret-bearing columns, by table name: the one declaration that three consumers derive from. `createSelectSchema`
  * omits them from every response schema, the log redaction list censors them in backend and worker logs, and the CDC
- * worker strips them from the row image before it leaves the worker. A leaf module on purpose: nothing imported, so
- * every consumer can read it without a cycle.
+ * worker strips them from the row image before it leaves the worker. A leaf module on purpose: it imports only the
+ * app's leaf, so every consumer can read it without a cycle.
  *
  * A test fails when a column anywhere in the schema matches `secretColumnPattern` and is listed in neither map, so a
  * new secret column cannot reach the wire or the logs by being forgotten.
@@ -18,6 +20,8 @@ export const secretColumns = {
   signing_keys: ['privateJwk'],
   tokens: ['secretHash', 'singleUseToken'],
   totps: ['secret'],
+  // Last: an app entry for a template table overwrites its list, which TypeScript refuses (TS2783)
+  ...appSecretColumns,
 } as const satisfies Record<string, readonly string[]>;
 
 /**
@@ -30,6 +34,7 @@ export const secretLookingColumns = {
   sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash'],
   // The public half of the signing key, served on the JWKS endpoint.
   signing_keys: ['publicJwk'],
+  ...appSecretLookingColumns,
 } as const satisfies Record<string, readonly string[]>;
 
 /** A column name that ends like a stored secret. `tokenId` and `hashedAt` are references and stamps and do not match. */

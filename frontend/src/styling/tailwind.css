@@ -17,6 +17,8 @@
 @theme {
   /* Where running text breaks, read by `max-w-measure`: one right edge across descriptions, help text and long values. */
   --container-measure: 48rem;
+  /* Where a settings layout stops, read by `max-w-form`: the page column's cap, in px as that cap is (tailwind-plugin.ts). */
+  --container-form: 1400px;
   --font-sans:
     "Inter Variable", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Noto Color Emoji";

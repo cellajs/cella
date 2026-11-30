@@ -7,7 +7,7 @@ import { tunnel } from '../../config/config.tunnel.ts';
 import { appWorkers } from './app-workers.ts';
 import { resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 import { authPath, servicePaths } from './service-paths.ts';
-import type { AppServiceConfig, CompanyConfig, ConfigMode, DeepPartial, FederationConfig, S3Config, WidenScalars } from './types.ts';
+import type { AppServiceConfig, CompanyConfig, ConfigMode, DeepPartial, FederationConfig, S3Config, ThemeConfig, WidenScalars } from './types.ts';
 import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
 
 /** The default config as readers see it: a literal `true` or `1` of the file is its base type here. */
@@ -16,12 +16,13 @@ type BaseConfig = WidenScalars<typeof defaultConfig>;
 type UrlBearingService = 'frontend' | keyof typeof servicePaths;
 type BuiltServices = BaseConfig['services'] & Record<UrlBearingService, { publicUrl: string }>;
 // The optional keys come from the interface: a key the app's literal leaves out would be missing from `BaseConfig`.
-type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' | 'ltiAsksEmail'> & {
+type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' | 'ltiAsksEmail' | 'theme'> & {
   s3: S3Config;
   services: BuiltServices;
   company: CompanyConfig;
   repositoryUrl?: string;
   ltiAsksEmail?: true;
+  theme: Omit<BaseConfig['theme'], 'pageHeader'> & Pick<ThemeConfig, 'pageHeader'>;
   mode: ConfigMode;
   /** Development, tunnel and test: a stack on this machine, whose ports `devAppIndex` and the dev port offset move. */
   isLocal: boolean;

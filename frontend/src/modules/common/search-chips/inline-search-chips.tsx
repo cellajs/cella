@@ -63,6 +63,8 @@ export function InlineSearchChips({
   chips,
   recents = [],
   onSearchEnd,
+  syntax,
+  headingsBeside,
   className,
 }: SearchChipsFieldProps) {
   const { t } = useTranslation();
@@ -73,7 +75,7 @@ export function InlineSearchChips({
   const rowRef = useRef<HTMLDivElement>(null);
 
   const [wordEdit, setWordEdit] = useState<WordEdit | null>(null);
-  const search = useSearchWords({ value, onSearch, wordEdit });
+  const search = useSearchWords({ value, onSearch, wordEdit, split: syntax?.split });
   const { words, draft, typingWord, query } = search;
   const { pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, applyOption } = useChipPicking(chips, groups);
 
@@ -324,6 +326,7 @@ export function InlineSearchChips({
                   <WordChip
                     key={text}
                     text={text}
+                    look={syntax?.describe(text)}
                     onPress={() => pressWordChip(text)}
                     onRemove={() => removeWord(text)}
                     className={cn('shrink-0', hiddenClass(chips.length + index))}
@@ -368,7 +371,7 @@ export function InlineSearchChips({
           {isConnected && (
             <ComboboxList className="max-h-[min(24rem,60dvh)] border-t p-0 [--search-icon-start:1rem]">
               <SearchOptionsList
-                {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips }}
+                {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, headingsBeside }}
                 // A count in the field is already in view above the rows
                 resultCount={isCountInField ? undefined : resultCount}
                 isResultPending={isSearching || search.isPending}

@@ -3,7 +3,7 @@ import { useDebounce } from '~/hooks/use-debounce';
 import { typingPause } from '~/modules/common/search-field';
 
 const wordSeparators = /[\s,]+/;
-const splitWords = (text: string) => text.split(wordSeparators).filter(Boolean);
+const splitOnSeparators = (text: string) => text.split(wordSeparators);
 const joinQuery = (words: string[], draft: string) => [...words, draft.trim()].filter(Boolean).join(' ');
 
 const isComposing = (event: Event) => event instanceof InputEvent && event.isComposing;
@@ -18,10 +18,13 @@ interface SearchWordsOptions {
   value: string;
   onSearch: (value: string, typingWord: string) => void;
   wordEdit?: WordEdit | null;
+  /** The list's own split (`SearchSyntax.split`). */
+  split?: (text: string) => string[];
 }
 
 /** The words of a chips field: finished ones are chips, and the one being typed filters until a space, a comma or a commit finishes it. */
-export function useSearchWords({ value, onSearch, wordEdit }: SearchWordsOptions) {
+export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSeparators }: SearchWordsOptions) {
+  const splitWords = (text: string) => split(text).filter(Boolean);
   const [words, setWords] = useState(() => splitWords(value));
   const [draft, setDraft] = useState('');
   // What the draft started as when it was a chip: abandoning the draft makes it one again
@@ -75,7 +78,7 @@ export function useSearchWords({ value, onSearch, wordEdit }: SearchWordsOptions
   };
 
   const typeInput = (next: string, event: Event) => {
-    const parts = isComposing(event) ? [next] : next.split(wordSeparators);
+    const parts = isComposing(event) ? [next] : split(next);
     const finished = parts.slice(0, -1).filter((part) => part && !words.includes(part));
     const nextDraft = parts.at(-1) ?? '';
     if (finished.length) setWords([...words, ...finished]);
