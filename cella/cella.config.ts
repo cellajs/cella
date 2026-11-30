@@ -57,10 +57,13 @@ export default defineConfig({
   pinned: [
     'backend/src/db/channel-tables.ts',
     'backend/src/db/product-tables.ts',
+    'backend/src/db/app-retention-steps.ts',
+    'backend/src/db/app-secret-columns.ts',
     'backend/src/modules.ts',
     'backend/src/bundle-config.ts',
     'backend/src/app-env.ts',
     'backend/src/lib/app-health.ts',
+    'shared/src/config-builder/app-workers.ts',
     'backend/src/mocks/app-product-mocks.ts',
     'backend/src/modules/attachment/attachment-placement.ts',
     'backend/src/modules/notification/notification-seed-subjects.ts',

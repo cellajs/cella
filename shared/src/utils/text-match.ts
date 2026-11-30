@@ -3,6 +3,9 @@ export type MatchRange = [start: number, end: number];
 
 const combiningMarks = /[\u0300-\u036f]/g;
 
+/** A fold of text for matching, such as `foldText` or the rule of a store that folds otherwise. The painters apply it one code point at a time. */
+export type TextFold = (text: string) => string;
+
 /**
  * Lowercase with accents removed: "Renée" folds to "renee". Idempotent. Mirrors the SQL `fold_search` function, so a
  * term folded here matches a column folded there: a list filter, a database search and the highlight painted over a
@@ -27,12 +30,12 @@ export const matchesTerms = (foldedFields: string[], terms: string[]): boolean =
  * Folds one code point at a time so each folded code unit knows the original offset it came from.
  * A dropped combining mark adds nothing; an expansion ("İ" folds to two units) repeats its offset.
  */
-const foldWithOffsets = (text: string): { folded: string; offsets: number[] } => {
+const foldWithOffsets = (text: string, fold: TextFold): { folded: string; offsets: number[] } => {
   let folded = '';
   const offsets: number[] = [];
   let index = 0;
   for (const char of text) {
-    const piece = foldText(char);
+    const piece = fold(char);
     for (let i = 0; i < piece.length; i++) offsets.push(index);
     folded += piece;
     index += char.length;
@@ -41,10 +44,10 @@ const foldWithOffsets = (text: string): { folded: string; offsets: number[] } =>
   return { folded, offsets };
 };
 
-/** Every occurrence of every term in `text`, as merged ranges in reading order. */
-export const findMatchRanges = (text: string, terms: string[]): MatchRange[] => {
+/** Every occurrence of every term in `text`, as merged ranges in reading order. `fold` is the one the terms were folded with. */
+export const findMatchRanges = (text: string, terms: string[], fold: TextFold = foldText): MatchRange[] => {
   if (!text || !terms.length) return [];
-  const { folded, offsets } = foldWithOffsets(text);
+  const { folded, offsets } = foldWithOffsets(text, fold);
 
   const found: MatchRange[] = [];
   for (const term of terms) {
@@ -70,10 +73,10 @@ export const findMatchRanges = (text: string, terms: string[]): MatchRange[] => 
  * A window of about `length` characters around the first match, with an ellipsis on each cut side.
  * Text without a match is cut at the start.
  */
-export const trimAroundMatch = (text: string, terms: string[], length = 120): string => {
+export const trimAroundMatch = (text: string, terms: string[], length = 120, fold: TextFold = foldText): string => {
   if (text.length <= length) return text;
 
-  const first = findMatchRanges(text, terms)[0];
+  const first = findMatchRanges(text, terms, fold)[0];
   if (!first) return `${text.slice(0, length)}…`;
 
   const start = Math.max(0, Math.min(first[0] - Math.floor(length / 3), text.length - length));

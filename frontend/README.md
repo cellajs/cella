@@ -34,6 +34,8 @@ Route options read in one order: `staticData`, `params`, `validateSearch`, `sear
 
 A feature folder in `src/modules/<name>/` registers itself in `<name>-module.ts` with `defineFrontendModule`; `src/modules.ts` imports every module file before the first render. A folder that only holds parts other modules import, such as `page/`, has no module file. The module that owns an entity also declares it as a `channel` or a `product`: its menu section, list query and members-table defaults.
 
+A module's file that only a dynamic import reaches, such as a large sample or a parser, goes in its `on-demand/` folder: the build keeps that folder out of the module's chunk, which loads at boot.
+
 **Tools and slots.** A page that shows content from many modules is a consumer, and each place on it that takes such content is a slot. A module adds a tool to a slot: an id, a label, an order and a `render` that returns the slot's full content, lazy-loading heavy UI. Every channel type has a `<type>.settings` and a `<type>.tabs` slot; `account.settings`, `account.preferences`, `home.sections`, `user.profile` and `system.tabs` exist once. An app types its channels' render context by augmenting `ChannelEntityByType`.
 
 **Who sees a tool.** `requires` names a grant the consumer has to pass, and `visibleTo` lists context-role pairs such as `organization.admin`, matched over the entity and its ancestors. Both only hide UI: the backend decides what data a viewer gets. An archived channel grants no `update`: its settings hide the tools that need it and keep those that need `delete` or `archive`, the grant to update it whatever its archived state.
@@ -61,6 +63,10 @@ UI primitives are [Base UI](https://base-ui.com), not Radix, and `src/modules/ui
 **Labels** are sentence case, except a key name and an HTTP method chip. A label that heads content, such as a column, a list, a menu group or a key, takes `group-label`; a field label stays at the content step.
 
 **Line length**: running text breaks at `max-w-measure`, so descriptions, help text and long values end on one edge. Dialogs, sheets and page containers size layouts and keep their own widths.
+
+**Form width**: a settings layout stops at `max-w-form`, the page column's own cap. An app that widens the column keeps its forms at that width. For another width it sets `--container-form` in its `app.css`.
+
+**Page header**: a channel's or a user's page opens with `PageHeader`. By default it is a cover band, with the avatar and the name on a frosted bar at its foot. With `theme.pageHeader: 'line'` in the app's config, it is one line in the page column: a small avatar, the name, and the page's panel at the end. The line suits an app without uploads, whose band can hold no cover.
 
 **Edges**: `border-input` on what a person acts on (a field, button, link tile or toggle), plain `border` on what frames or divides content (a card, popup, table or divider). Light mode draws both alike; dark mode lifts the controls. A field framed by its bar takes `edgeless`, never `border-transparent`.
 

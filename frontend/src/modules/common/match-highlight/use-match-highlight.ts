@@ -1,7 +1,7 @@
 import '~/modules/common/match-highlight/match-highlight.css';
 import { type RefObject, useLayoutEffect } from 'react';
-import { findMatchRanges } from 'shared/utils/text-match';
-import { useMatchScope } from '~/modules/common/match-highlight/match-scope';
+import { findMatchRanges, type TextFold } from 'shared/utils/text-match';
+import { useMatchFold, useMatchScope } from '~/modules/common/match-highlight/match-scope';
 
 /** Name of the one `CSS.highlights` entry, styled by `::highlight(match)` in match-highlight.css. */
 const highlightName = 'match';
@@ -17,7 +17,7 @@ const getSharedHighlight = () => {
 };
 
 /** The container's text nodes read as one string: a match may run across inline elements. */
-const rangesIn = (container: HTMLElement, terms: string[]): StaticRange[] => {
+const rangesIn = (container: HTMLElement, terms: string[], fold: TextFold): StaticRange[] => {
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   const nodes: { node: Text; start: number }[] = [];
   let text = '';
@@ -35,7 +35,7 @@ const rangesIn = (container: HTMLElement, terms: string[]): StaticRange[] => {
   };
 
   const ranges: StaticRange[] = [];
-  for (const [start, end] of findMatchRanges(text, terms)) {
+  for (const [start, end] of findMatchRanges(text, terms, fold)) {
     const from = boundary(start, false);
     const to = boundary(end, true);
     if (from && to) ranges.push(new StaticRange({ startContainer: from[0], startOffset: from[1], endContainer: to[0], endOffset: to[1] }));
@@ -49,6 +49,7 @@ const rangesIn = (container: HTMLElement, terms: string[]): StaticRange[] => {
  */
 export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): void {
   const terms = useMatchScope();
+  const fold = useMatchFold();
 
   useLayoutEffect(() => {
     const element = elementRef.current;
@@ -58,7 +59,7 @@ export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): vo
     let paintedRanges: StaticRange[] = [];
     const paint = () => {
       for (const range of paintedRanges) highlight.delete(range);
-      paintedRanges = rangesIn(element, terms);
+      paintedRanges = rangesIn(element, terms, fold);
       for (const range of paintedRanges) highlight.add(range);
     };
 
@@ -76,5 +77,5 @@ export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): vo
       cancelAnimationFrame(frame);
       for (const range of paintedRanges) highlight.delete(range);
     };
-  }, [elementRef, terms]);
+  }, [elementRef, terms, fold]);
 }
