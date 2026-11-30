@@ -57,6 +57,8 @@ export default defineConfig({
   pinned: [
     'backend/src/db/channel-tables.ts',
     'backend/src/db/product-tables.ts',
+    'backend/src/db/app-retention-steps.ts',
+    'backend/src/db/app-secret-columns.ts',
     'backend/src/modules.ts',
     'backend/src/bundle-config.ts',
     'backend/src/app-env.ts',
