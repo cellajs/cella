@@ -23,7 +23,7 @@ const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb } = await import('~/qu
 const { storedUserIds, userStorageKey, userStore } = await import('~/modules/user/user-store');
 await import('~/query/local-user-storage');
 const { endSession, sweepForgottenUserDbs } = await import('~/modules/auth/end-session');
-const { createYDocWriter } = await import('~/modules/common/blocknote/yjs-store');
+const { createYDocWriter } = await import('~/modules/common/yjs/yjs-store');
 
 const dbName = (owner: string) => `${appConfig.slug}:${owner}`;
 const person = { id: 'user-a', email: 'a@example.test', isAnonymous: false };

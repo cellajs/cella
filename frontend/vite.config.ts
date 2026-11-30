@@ -64,14 +64,15 @@ const packageOf = (id: string) => {
  * groups that would otherwise match them by folder. The on-demand group claims them last: each forms its own lazy chunk.
  */
 const ON_DEMAND_APP =
-  /[\\/]src[\\/]modules[\\/](common[\\/](blocknote|uploader)[\\/]|common[\\/]gleap-support|common[\\/]contact-form[\\/]contact-form-map|common[\\/]form-fields[\\/]blocknote|attachment[\\/](render[\\/]|offline[\\/]upload-service)|auth[\\/]unsaved-edits-dialog|[\w-]+[\\/]on-demand[\\/])/;
+  /[\\/]src[\\/]modules[\\/](common[\\/](blocknote|description|uploader|yjs)[\\/]|common[\\/]gleap-support|common[\\/]contact-form[\\/]contact-form-map|common[\\/]form-fields[\\/]blocknote|attachment[\\/](render[\\/]|offline[\\/]upload-service)|auth[\\/]unsaved-edits-dialog|[\w-]+[\\/]on-demand[\\/])/;
 
 /**
- * Plain modules under blocknote/ that boot-time code reads: the Yjs field registry (the cache), the document store, its
- * tab channel and storage warning (teardown, eviction, the sign-out list), and the parked-edits check the app layout
- * mounts. Each loads Yjs or BlockNote only on demand, so the boot path stays free of the editor chunk.
+ * Plain modules under yjs/ and description/ that boot-time code reads: the Yjs field registry (the cache), the document
+ * store, its tab channel and storage warning (teardown, eviction, the sign-out list), and the parked-edits check the app
+ * layout mounts. The boot path stays free of the editor chunk: each loads Yjs or BlockNote only on demand.
  */
-const YJS_REGISTRY = /[\\/]blocknote[\\/](yjs-owned-fields|yjs-store|yjs-tab-channel|storage-warning|parked-notices-on-boot)\./;
+const YJS_REGISTRY =
+  /[\\/]common[\\/](description[\\/]yjs-owned-fields|yjs[\\/](yjs-store|yjs-tab-channel|storage-warning|parked-notices-on-boot))\./;
 
 /**
  * The docs modules boot-time code reads: the module registration, the query registry and the search params. Every
@@ -317,7 +318,7 @@ const viteConfig = {
               // Yjs helpers with no BlockNote behind them. Claimed before the on-demand group, whose editor
               // modules would otherwise capture them: the sign-out check reads them and must not load the editor.
               name: 'yjs-app',
-              test: /[\\/]common[\\/]blocknote[\\/](ydoc-label|yjs-connections|yjs-http|query|unsaveable-notices)\./,
+              test: /[\\/]common[\\/]yjs[\\/](ydoc-label|yjs-connections|yjs-http|query|unsaveable-notices)\./,
               minSize: 0,
             },
             {

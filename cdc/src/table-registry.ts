@@ -1,5 +1,6 @@
 import { getColumns, getTableName } from 'drizzle-orm';
-import { typedEntries } from 'shared';
+import { isChannel, isProduct, typedEntries } from 'shared';
+import { auditedColumns, channelAuditedColumns } from '#/db/audited-columns';
 import { secretColumnsOf } from '#/db/secret-columns';
 import { entityTables, resourceTables } from '#/tables';
 import type { TableMeta } from './types';
@@ -9,6 +10,22 @@ import type { TableMeta } from './types';
  * REPLICA IDENTITY FULL, and the publication carries every column. Stripping happens in the parser, after change detection.
  */
 const cdcExcludeColumnLengthThreshold = 10_000;
+
+/**
+ * The audited columns of a tracked table.
+ * @throws For an entry on a product table, a column the table lacks, or a secret column: the worker does not start.
+ */
+function auditedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
+  const declared: readonly string[] = (auditedColumns as Record<string, readonly string[]>)[tableName] ?? [];
+  if (declared.length > 0 && isProduct(type)) throw new Error(`auditedColumns: ${tableName} is a product table, whose content is no audit record`);
+  const columns = isChannel(type) ? [...channelAuditedColumns, ...declared] : declared;
+  const secret = new Set(secretColumnsOf(tableName));
+  for (const column of columns) {
+    if (!columnKeys.includes(column)) throw new Error(`auditedColumns: ${tableName} has no column ${column}`);
+    if (secret.has(column)) throw new Error(`auditedColumns: ${tableName}.${column} is a secret column`);
+  }
+  return columns;
+}
 
 function buildTableRegistry(): Map<string, TableMeta> {
   const tracked = [
@@ -23,7 +40,12 @@ function buildTableRegistry(): Map<string, TableMeta> {
     const columnNameMap = new Map(columns.map(([key, column]) => [column.name, key]));
     const longKeys = columns.filter(([, column]) => column.length !== undefined && column.length >= cdcExcludeColumnLengthThreshold);
     const strippedKeys = new Set([...longKeys.map(([key]) => key), ...secretColumnsOf(tableName)]);
-    registry.set(tableName, { ...meta, columnNameMap, strippedKeys });
+    const audited = auditedColumnsOf(meta.type, tableName, [...columnNameMap.values()]);
+    registry.set(tableName, { ...meta, columnNameMap, strippedKeys, auditedColumns: audited });
+  }
+  // An entry naming no tracked table would record nothing: the worker does not start either.
+  for (const tableName of Object.keys(auditedColumns)) {
+    if (!registry.has(tableName)) throw new Error(`auditedColumns: ${tableName} is no tracked table`);
   }
 
   return registry;

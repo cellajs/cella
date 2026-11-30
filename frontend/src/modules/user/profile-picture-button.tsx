@@ -34,7 +34,7 @@ export function ProfilePictureButton({ user, className }: { user: Pick<UserBase,
 
   return (
     <Button
-      variant="outline-ghost"
+      variant="glass"
       size="icon-xs"
       aria-label={label}
       onClick={upload}

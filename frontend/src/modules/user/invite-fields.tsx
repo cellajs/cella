@@ -181,7 +181,7 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
           />
         </FormControl>
         {/* Laid out while the box is empty too: the first character moves nothing */}
-        <InputGroupAddon align="block-end" className={cn('border-t transition-opacity', !hasText && 'opacity-0')}>
+        <InputGroupAddon align="block-end" divided className={cn('transition-opacity', !hasText && 'opacity-0')}>
           <span role="status" className="mr-auto font-normal">
             {hasText && count}
           </span>

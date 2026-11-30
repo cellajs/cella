@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
@@ -50,7 +51,14 @@ export async function toggleMfaOp(ctx: Context<Env>, mfaRequired: boolean) {
     });
   }
 
-  if (changed) sendAccountSecurityEmail(user, mfaRequired ? 'mfa-enabled' : 'mfa-disabled');
+  if (changed) {
+    sendAccountSecurityEmail(user, mfaRequired ? 'mfa-enabled' : 'mfa-disabled');
+    await recordSecurityEvent(mfaRequired ? 'auth.mfa_enabled' : 'auth.mfa_disabled', {
+      outcome: 'success',
+      subject: { entityType: 'user', id: user.id },
+      details: { factor: factor ?? null },
+    });
+  }
 
   return findServedUserById(ctx, { id: user.id });
 }

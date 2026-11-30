@@ -1,13 +1,14 @@
 import { getTableName } from 'drizzle-orm';
 import { adminOnlyWriteTriggerName, allAdminOnlyWriteTables, allImmutabilityTables, immutableKeysTriggerName } from '#/db/immutability-triggers';
 import { membershipRuleTriggers } from '#/db/membership-rules';
+import { partitionConfigs } from '#/db/retention-rules';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 import { deletionQueueTriggers } from './10-deletion-queue.migration';
-import { partitionConfigs, retentionProcedure } from './10-retention.migration';
+import { retentionProcedure } from './10-retention.migration';
 import { classifyRlsTables } from './10-rls.migration';
 import { loggedAgainTables, unloggedTables } from './10-unlogged.migration';
 
@@ -28,7 +29,7 @@ function textArray(items: readonly string[]): string {
  * Each check is one query over arrays of expected objects that appends what the catalog lacks.
  */
 async function run(): Promise<SideEffectBlock> {
-  const { rlsTables, fullCrudTables, readOnlyTables } = classifyRlsTables();
+  const { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls } = classifyRlsTables();
   const crudTables = [...rlsTables, ...fullCrudTables];
   const ownedTables = [...rlsTables, 'activities'];
   const expectedTriggers = [
@@ -110,6 +111,13 @@ BEGIN
     SELECT 'policy-count:' || e.tbl FROM unnest(${textArray(rlsTables)}) AS e(tbl)
     WHERE (SELECT count(*) FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid WHERE c.relname = e.tbl AND c.${inPublic}) <> 1);
 
+  -- Every table with a tenant_id (a partition goes with its parent) is under the tenant policy or exempt by name
+  missing := missing || ARRAY(
+    SELECT 'tenant-table-unclassified:' || c.relname
+    FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+    WHERE c.${inPublic} AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+      AND c.relname::text <> ALL (${textArray([...rlsTables, ...tenantTablesOutsideRls])}));
+
   -- Grants per classification: CRUD tables hold every privilege, read-only tables SELECT and nothing else
   missing := missing || ARRAY(
     SELECT CASE WHEN g.expected THEN 'grant:' ELSE 'grant-excess:' END || g.tbl || ':' || g.priv
@@ -160,7 +168,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role not BYPASSRLS`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role not BYPASSRLS`,
     ],
   };
 }

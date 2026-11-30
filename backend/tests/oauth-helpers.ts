@@ -7,6 +7,7 @@ import { type CreateServiceAccountData, createServiceAccount } from 'sdk';
 import { embeddedHandoffKey, embeddedSessionHeader } from 'shared/utils/embedded-session';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { type GuardedResponse, guardedFetch } from '#/lib/guarded-fetch';
 import { authCookieName } from '#/modules/auth/core';
 import { ensureSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
@@ -17,8 +18,10 @@ import { adminRole, defaultHeaders, memberRole } from './fixtures';
 import { CookieJar } from './helpers';
 import { createAppClient } from './test-client';
 
+export const { guardedFetch: realGuardedFetch } = await vi.importActual<typeof import('#/lib/guarded-fetch')>('#/lib/guarded-fetch');
+
 type ServiceAccountBody = NonNullable<CreateServiceAccountData['body']>;
-export type KeyScopes = NonNullable<ServiceAccountBody['key']>['scopes'];
+export type KeyScopes = NonNullable<ServiceAccountBody['apiKey']>['scopes'];
 type OrgPath = { id: string; tenantId: string };
 
 /** A machine caller's headers: a bearer API key or access token, and neither Origin nor cookie, as a server sends. */
@@ -36,7 +39,7 @@ export async function serviceAccountWithKey(
   const call = await createAppClient();
   const { data, response } = await call(createServiceAccount, {
     path: { tenantId: org.tenantId, organizationId: org.id },
-    body: { name: 'Sync bot', role, key: { name: 'key', scopes } },
+    body: { name: 'Sync bot', role, apiKey: { name: 'key', scopes } },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
   expect(response.status).toBe(201);
@@ -153,18 +156,21 @@ export async function startTestOauthServer(): Promise<TestOauthServer> {
 
 /**
  * Answers the provider's fetch of a Client ID Metadata Document from memory, keyed by the `client_id` URL; every other
- * request goes out as usual. Returns the restore function.
+ * request goes out through the guarded fetch as usual. Returns the restore function.
  */
 export function serveClientMetadataDocuments(documents: Record<string, Record<string, unknown>>): () => void {
-  const realFetch = globalThis.fetch;
-  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  vi.mocked(guardedFetch).mockImplementation(async (url, init) => {
     const document = documents[url];
-    if (!document) return realFetch(input, init);
-    return new Response(JSON.stringify({ client_id: url, ...document }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return document ? jsonAnswer(url, 200, { client_id: url, ...document }) : realGuardedFetch(url, init);
   });
-  return () => spy.mockRestore();
+  return () => vi.mocked(guardedFetch).mockImplementation(realGuardedFetch);
 }
+
+/** What the guarded fetch answers for a JSON document a test serves. */
+export const jsonAnswer = (url: string, status: number, document: unknown): GuardedResponse => {
+  const body = Buffer.from(JSON.stringify(document));
+  return { url, status, headers: new Headers({ 'content-type': 'application/json' }), body, text: body.toString() };
+};
 
 export async function clientCredentialsToken(
   issuer: string,

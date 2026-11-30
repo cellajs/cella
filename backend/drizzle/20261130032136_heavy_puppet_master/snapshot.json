@@ -1,0 +1,113 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b2881dc3-1a04-496d-8e0e-5cdc6171a12a",
+  "prevIds": [
+    "24cd5da3-20fa-4efb-bcb6-ebf266fd7c40"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lti_contexts",
+        "types"
+      ],
+      "writes": [
+        "s|col|public.lti_contexts.types",
+        "n|col|public.lti_contexts.types",
+        "e|col|public.lti_contexts.types"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lti_resource_links",
+        "title"
+      ],
+      "writes": [
+        "s|col|public.lti_resource_links.title",
+        "n|col|public.lti_resource_links.title",
+        "e|col|public.lti_resource_links.title"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lti_resource_links",
+        "custom"
+      ],
+      "writes": [
+        "s|col|public.lti_resource_links.custom",
+        "n|col|public.lti_resource_links.custom",
+        "e|col|public.lti_resource_links.custom"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|ck|public.connections.connections_kind_check"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.kind",
+        "n|col|public.connections.federation",
+        "n|col|public.connections.issuer",
+        "n|col|public.connections.private_jwk",
+        "n|col|public.connections.client_id",
+        "n|col|public.connections.status",
+        "e|col|public.connections.kind",
+        "e|col|public.connections.federation",
+        "e|col|public.connections.issuer",
+        "e|col|public.connections.client_id",
+        "e|col|public.connections.status"
+      ],
+      "sqlHash": "6ce8bce0b048b7cd"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lti_contexts\",\"types\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lti_resource_links\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lti_resource_links\",\"custom\"]"
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"connections\",\"connections_kind_check\"]",
+      "set": {
+        "value": "(\"kind\" = 'sso' AND \"federation\" IS NOT NULL) OR (\"kind\" = 'lti' AND \"issuer\" IS NOT NULL AND \"private_jwk\" IS NOT NULL AND (\"client_id\" IS NOT NULL OR \"status\" = 'pending'))"
+      }
+    }
+  ]
+}

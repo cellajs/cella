@@ -7,7 +7,7 @@ import { reportUnanswered, settleOrReport } from '~/lib/tracing';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { endSession } from '~/modules/auth/end-session';
 import type { UnsavedEdit } from '~/modules/auth/unsaved-edits-dialog';
-import { flushYjsStore } from '~/modules/common/blocknote/yjs-store';
+import { flushYjsStore } from '~/modules/common/yjs/yjs-store';
 import { Button } from '~/modules/ui/button';
 import { lazyNamed } from '~/utils/lazy-named';
 import { longWaitMs, shortWaitMs } from '~/utils/wait-for';

@@ -26,7 +26,7 @@ export function TagExpandLink({ isOpen, tagName, loading, to, search, hash, onMo
         replace
         draggable={false}
         resetScroll={false}
-        className={cn(buttonVariants({ variant: isOpen ? 'outline-ghost' : 'secondary', size: 'lg' }), 'rounded-full')}
+        className={cn(buttonVariants({ variant: isOpen ? 'glass' : 'secondary', size: 'lg' }), 'rounded-full')}
         aria-label={`${text}: ${tagName}`}
       >
         {text}

@@ -2,9 +2,11 @@ import type { Pgoutput } from 'pg-logical-replication';
 import type { ChannelIdColumns } from 'shared';
 import type { PermissionRowData } from 'shared/permissions/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
+import type { auditOnlyColumns, WireActivity } from '#/modules/activities/activities-schema';
 import { createActivity } from '../services/create-activity';
 import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
+import { changesOf } from '../utils/audited-changes';
 import { compactRowData } from '../utils/compact-row-data';
 import { convertRowKeys } from '../utils/convert-row-keys';
 import { isTombstone } from '../utils/is-tombstone';
@@ -14,10 +16,11 @@ import { parseUpdate } from './parse-update';
 export type DmlMessage = Pgoutput.MessageInsert | Pgoutput.MessageUpdate | Pgoutput.MessageDelete;
 
 /**
- * An activity before it has its id, which a flush derives from the commit position of its source transaction. It names
- * every channel the hierarchy declares, also one whose id the activities table holds no column for.
+ * An activity before it has its id, which a flush derives from the commit position of its source transaction: what the
+ * API receives of it, and the columns the worker records alone. It names every channel the hierarchy declares, also one
+ * whose id the activities table holds no column for.
  */
-export type CdcActivity = Omit<ActivityModel, 'id'> & ChannelIdColumns;
+export type CdcActivity = Omit<WireActivity, 'id'> & Pick<ActivityModel, keyof typeof auditOnlyColumns> & ChannelIdColumns;
 
 /** A change as the parser hands it on: its activity, its row and, for an update, the row as it was. */
 export interface ParseMessageResult {
@@ -32,7 +35,9 @@ export interface ParseMessageResult {
 /** A create or a delete: the whole row is the change. An insert carries the new row, a delete the row as it was. */
 function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'create' | 'delete'): ParseMessageResult {
   const rowData = convertRowKeys(row ?? {}, tableMeta.columnNameMap);
-  return { activity: createActivity(tableMeta, rowData, action), rowData: compactRowData(tableMeta, rowData), oldRowData: null, tableMeta };
+  const activity = createActivity(tableMeta, rowData, action);
+  activity.changes = action === 'create' ? changesOf(tableMeta, null, rowData) : changesOf(tableMeta, rowData, null);
+  return { activity, rowData: compactRowData(tableMeta, rowData), oldRowData: null, tableMeta };
 }
 
 /**

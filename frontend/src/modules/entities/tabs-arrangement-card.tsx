@@ -13,15 +13,8 @@ import { HelpText } from '~/modules/common/help-text';
 import { getNavTabCandidates, getTabsRouteId, hostsDataTabs } from '~/modules/common/page/tab-nav';
 import { ToolCard } from '~/modules/common/tool-card';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import {
-  LtiTabAudience,
-  LtiTabOrigin,
-  LtiTabReads,
-  LtiTabRefusal,
-  type LtiTabRow,
-  LtiTabSwitch,
-  useLtiTabRows,
-} from '~/modules/lti-platform/lti-tab-rows';
+import { LtiTabAudience, LtiTabReads, LtiTabRefusal, type LtiTabRow, LtiTabSwitch, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
+import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import { Button } from '~/modules/ui/button';
 import { Switch } from '~/modules/ui/switch';
 import { invalidateChannelsInside } from '~/query/realtime/membership-ops';
@@ -230,7 +223,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
             <>
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 {name}
-                <LtiTabOrigin row={row.lti} />
+                <LtiToolOrigin launchOrigins={row.lti.tab.launchOrigins} createdAt={row.lti.tab.createdAt} />
               </span>
               <LtiTabAudience channel={entity} row={row.lti} tabIndex={tabIndex} />
               <LtiTabReads row={row.lti} channel={entity} />

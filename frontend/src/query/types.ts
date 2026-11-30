@@ -46,7 +46,7 @@ export type ChannelListQueryOptions = UseInfiniteQueryOptions<
 export type ChannelListQuery = (params: ChannelListParams) => ChannelListQueryOptions;
 export type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
 
-/** Structural query shape used by the sync service for both standard and infinite queries. */
+/** Structural query shape used by the background fill for both standard and infinite queries. */
 export type EntitySyncQueryOptions = QueryOptionsWithKey & { getNextPageParam?: unknown };
 
 /** Input for building the set of queries to proactively sync for a target entity. */

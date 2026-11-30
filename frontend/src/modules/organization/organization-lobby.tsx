@@ -28,7 +28,7 @@ export function OrganizationLobby() {
   const isMenuOpen = useNavigationStore((state) => state.navSheetOpen === 'menu');
   // A menu row closes the menu in the click that starts its navigation: the button stays away while the next page loads
   const isNavigating = useRouterState({ select: (state) => state.status === 'pending' });
-  const organizationId = lobbyRouteApi.useRouteContext({ select: (context) => context.organization.id });
+  const organizationId = lobbyRouteApi.useRouteContext({ select: (context) => context.organizationId });
   const tenantId = lobbyRouteApi.useRouteContext({ select: (context) => context.tenantId });
 
   const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));

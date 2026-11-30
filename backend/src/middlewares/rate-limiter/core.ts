@@ -21,6 +21,7 @@ import type {
   RateLimitPolicy,
   Tier,
 } from '#/middlewares/rate-limiter/types';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 
 const defaultOptions = {
   points: 10,
@@ -49,7 +50,19 @@ export const rateLimiter = <M extends RateLimitMode>(
   opts?: M extends 'limit' ? BudgetOpts : OutcomeOpts,
 ): RateLimiterHandler => {
   const options: RateLimiterOpts = opts ?? {};
-  const { limits, functionName, name, description, refusalType, exempt, getConsumePoints, getPointsBudget, countsInProcess, reportsBudget } = options;
+  const {
+    limits,
+    functionName,
+    name,
+    description,
+    refusalType,
+    exempt,
+    getConsumePoints,
+    getPointsBudget,
+    countsInProcess,
+    reportsBudget,
+    failureEvent,
+  } = options;
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
   const fastPath = mode === 'limit' && countsInProcess === true;
@@ -121,7 +134,11 @@ export const rateLimiter = <M extends RateLimitMode>(
         const debt = fastPath ? takeDebt(fastKey) : 0;
         const taken = await reserveAttempt(store, rateLimitKey, { points: effectiveBudget, duration }, consumePoints, debt);
         if (fastPath) adoptDbCount(fastKey, taken.state.consumedPoints, taken.state.msBeforeNext, windowMs);
-        if (!taken.granted) return refuseRateLimited(taken.state, refusalType);
+        if (!taken.granted) {
+          // Every refusal names its limiter: a client books the wait to that budget alone.
+          reportBudget(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
+          return refuseRateLimited(taken.state, refusalType);
+        }
 
         await next();
         const { consumedPoints, msBeforeNext } = taken.state;
@@ -129,7 +146,10 @@ export const rateLimiter = <M extends RateLimitMode>(
         return;
       }
 
-      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType);
+      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType).catch((error: unknown) => {
+        if (error instanceof AppError) reportBudget(ctx, key, policy.points, policy.duration, 0, Number(error.meta?.retryAfter) * 1000);
+        throw error;
+      });
 
       // A handler that throws past the error handler leaves the attempt counted.
       await next();
@@ -137,7 +157,15 @@ export const rateLimiter = <M extends RateLimitMode>(
       // An error answered with a redirect (token links, OAuth callbacks) responds 302; its own status is the outcome.
       const status = ctx.var.errorStatus ?? ctx.res.status;
       const outcome: Outcome = config.failStatusCodes.includes(status) ? 'fail' : config.successStatusCodes.includes(status) ? 'success' : 'other';
-      await settleTiers(reservation, outcome);
+      const lockedOut = await settleTiers(reservation, outcome);
+      if (outcome === 'fail' && failureEvent) {
+        const { user } = ctx.var;
+        await recordSecurityEvent(failureEvent, {
+          outcome: 'failed',
+          subject: user && { entityType: 'user', id: user.id },
+          details: { limiter: keyPrefix, status, lockedOut: lockedOut.length > 0 },
+        });
+      }
     },
   );
 

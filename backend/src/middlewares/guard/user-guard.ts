@@ -27,6 +27,7 @@ export const userGuard = xMiddleware(
 
     ctx.set('user', user);
     ctx.set('session', session);
+    ctx.set('proof', { type: 'session', id: session.id });
     ctx.set('stepUpCookie', getAuthCookie(ctx, 'session-step-up'));
     ctx.set('isSystemAdmin', hasSystemRole && isSystemAccessAllowed(ctx));
     ctx.set('db', baseDb);

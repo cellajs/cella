@@ -173,6 +173,15 @@
               "duration": 3600
             }
           },
+          "linkCardsLimiter": {
+            "name": "Link previews",
+            "description": "Link cards and image imports for each user.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
+              "duration": 60
+            }
+          },
           "totpVerificationLimiter": {
             "name": "Failed TOTP codes",
             "description": "Wrong codes for each IP address. A correct code resets the count.",
@@ -394,7 +403,7 @@
     },
     {
       "name": "activities",
-      "description": "Audit log entries tracking create, update, and delete operations across all resources, written by the CDC worker. Activities provide an audit trail and can be extended for webhook delivery.",
+      "description": "Audit log entries written by the CDC worker: each create, update and delete of a tracked row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
       "x-parent": "cella",
       "x-kind": "hidden"
     },
@@ -419,6 +428,12 @@
     {
       "name": "entities",
       "description": "Endpoints that operate across multiple entity types, such as users and organizations. Entities are identifiable domain objects that may be contextual, hierarchical (with parent/child relations), or actor-like. These routes check slug availability and serve the stream and its catchup, which tell a signed-in client about changes to the entities it may read and send it signals about the rest.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
+      "name": "link-cards",
+      "description": "Link cards: a member pastes a URL, the API reads the page once and answers a card with copies of its image and icon in the public bucket. Readers see the card and the copies, never the page.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -531,6 +546,270 @@
       "x-kind": "module"
     }
   ],
+  "x-retention": {
+    "jobs": {
+      "deleted-storage-cleanup": {
+        "everyHours": 1
+      },
+      "tenants-removal": {
+        "everyHours": 1
+      },
+      "retention": {
+        "everyHours": 24
+      }
+    },
+    "entities": [
+      {
+        "entityType": "user",
+        "kind": "account",
+        "storage": {
+          "files": true,
+          "document": false,
+          "job": "deleted-storage-cleanup"
+        }
+      },
+      {
+        "entityType": "organization",
+        "kind": "tenant",
+        "hold": {
+          "period": "deletedTenantDays",
+          "days": 120,
+          "anchor": "delete",
+          "job": "tenants-removal"
+        },
+        "storage": {
+          "files": true,
+          "document": false,
+          "job": "deleted-storage-cleanup"
+        }
+      },
+      {
+        "entityType": "attachment",
+        "kind": "product",
+        "hold": {
+          "period": "deletedItemsDays",
+          "days": 120,
+          "anchor": "delete",
+          "job": "retention"
+        },
+        "storage": {
+          "files": true,
+          "document": true,
+          "job": "deleted-storage-cleanup"
+        }
+      }
+    ],
+    "records": [
+      {
+        "table": "activities",
+        "what": "Activity history",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention",
+        "granularityDays": 7
+      },
+      {
+        "table": "seen_by",
+        "what": "Seen marks",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention",
+        "granularityDays": 7
+      },
+      {
+        "table": "notifications",
+        "what": "Notifications",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention",
+        "granularityDays": 7
+      },
+      {
+        "table": "sessions",
+        "what": "Sessions",
+        "period": "sessionDaysAfterExpiry",
+        "days": 30,
+        "anchor": "end",
+        "job": "retention"
+      },
+      {
+        "table": "tokens",
+        "what": "Single-use tokens, such as sign-in links and codes",
+        "period": "tokenDaysAfterExpiry",
+        "days": 30,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
+        "table": "devices",
+        "what": "Known devices",
+        "period": "deviceDaysSinceSignIn",
+        "days": 400,
+        "anchor": "lastSignIn",
+        "job": "retention"
+      },
+      {
+        "table": "devices",
+        "what": "Known devices beyond the cap per user",
+        "period": null,
+        "days": 0,
+        "anchor": "cap",
+        "job": "retention",
+        "cap": {
+          "key": "maxDevicesPerUser",
+          "count": 50
+        }
+      },
+      {
+        "table": "api_keys",
+        "what": "API keys",
+        "period": "apiKeyDaysAfterEnd",
+        "days": 30,
+        "anchor": "end",
+        "job": "retention"
+      },
+      {
+        "table": "passkey_challenges",
+        "what": "Passkey challenges",
+        "period": null,
+        "days": 0,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
+        "table": "oidc_payloads",
+        "what": "OAuth server records, such as grants and codes",
+        "period": null,
+        "days": 0,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
+        "table": "oidc_payloads",
+        "what": "OAuth server records once used",
+        "period": "oidcPayloadDaysAfterUse",
+        "days": 30,
+        "anchor": "use",
+        "job": "retention"
+      },
+      {
+        "table": "requests",
+        "what": "Contact messages, waitlist entries and info requests",
+        "period": "requestDays",
+        "days": 365,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "invitations",
+        "what": "Pending invitations",
+        "period": "invitationDays",
+        "days": 120,
+        "anchor": "lastMail",
+        "job": "retention"
+      },
+      {
+        "table": "invitations",
+        "what": "Declined invitations",
+        "period": "declinedInvitationHoldDays",
+        "days": 30,
+        "anchor": "refusal",
+        "job": "retention"
+      },
+      {
+        "table": "rate_limits",
+        "what": "Rate limit counters",
+        "period": "rateLimitDaysAfterWindow",
+        "days": 1,
+        "anchor": "windowEnd",
+        "job": "retention"
+      },
+      {
+        "table": "connections",
+        "what": "LTI connections a registration left pending",
+        "period": "pendingLtiConnectionDays",
+        "days": 1,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "actors",
+        "what": "Accounts an LTI member import made for someone who never launched",
+        "period": "unlaunchedLtiAccountDays",
+        "days": 30,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "push_subscriptions",
+        "what": "Push subscriptions",
+        "period": "pushSubscriptionDaysUnseen",
+        "days": 400,
+        "anchor": "lastSeen",
+        "job": "retention"
+      },
+      {
+        "table": "push_subscriptions",
+        "what": "Push subscriptions beyond the cap per user",
+        "period": null,
+        "days": 0,
+        "anchor": "cap",
+        "job": "retention",
+        "cap": {
+          "key": "maxPushSubscriptionsPerUser",
+          "count": 20
+        }
+      },
+      {
+        "table": "channel_counters",
+        "what": "Counters of a removed channel",
+        "period": null,
+        "days": 0,
+        "anchor": "removal",
+        "job": "retention"
+      },
+      {
+        "table": "product_counters",
+        "what": "Counters of a removed product",
+        "period": null,
+        "days": 0,
+        "anchor": "removal",
+        "job": "retention"
+      },
+      {
+        "table": "tenants",
+        "what": "Demo tenants, with everything in them",
+        "period": "demoTenantDays",
+        "days": 2,
+        "anchor": "creation",
+        "job": "tenants-removal"
+      }
+    ],
+    "steps": [],
+    "copies": [
+      {
+        "what": "Database backups",
+        "period": "backupDays",
+        "days": 7,
+        "anchor": "creation"
+      },
+      {
+        "what": "The backup and dump taken before a database reset or a teardown",
+        "period": "backupDays",
+        "days": 7,
+        "anchor": "creation"
+      },
+      {
+        "what": "Earlier versions of uploaded files",
+        "period": "backupDays",
+        "days": 7,
+        "anchor": "replacement"
+      }
+    ]
+  },
   "components": {
     "securitySchemes": {
       "cookieAuth": {
@@ -737,6 +1016,18 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          "RateLimit-Policy": {
+            "description": "From a rate limiter: the one that refused, by its key, with its quota and window (`\"read\";q=1000;w=300`).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "RateLimit": {
+            "description": "From a rate limiter: nothing left of its budget until the seconds of `t` have passed (`\"read\";r=0;t=42`).",
+            "schema": {
+              "type": "string"
             }
           }
         },
@@ -2455,6 +2746,36 @@
         },
         "x-tags": ["stream", "entities", "cella"]
       },
+      "ImageAsset": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Its URL on the media asset origin, named by the SHA-256 of its bytes"
+          },
+          "width": {
+            "type": "integer",
+            "description": "In pixels"
+          },
+          "height": {
+            "type": "integer",
+            "description": "In pixels"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": ["image/jpeg", "image/png", "image/gif", "image/webp"]
+          }
+        },
+        "required": ["url", "width", "height", "contentType"],
+        "description": "An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.",
+        "example": {
+          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+          "width": 1200,
+          "height": 630,
+          "contentType": "image/jpeg"
+        },
+        "x-tags": ["embedded", "link-cards", "cella"]
+      },
       "LtiInstallation": {
         "type": "object",
         "properties": {
@@ -2515,7 +2836,7 @@
               "type": "string",
               "enum": ["name", "email", "picture"]
             },
-            "description": "The personal fields those claims carry: what an approval may release"
+            "description": "The personal fields those claims carry: what an admin may release"
           },
           "releasedFields": {
             "type": "array",
@@ -2690,7 +3011,7 @@
           "createdBy",
           "updatedBy"
         ],
-        "description": "An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it with the personal fields its launches may carry, the access scopes its own tokens may carry and the channel types it may get a tab in, or rejects it, which deletes it. An approved one is disabled and re-enabled as a service account.",
+        "description": "An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.",
         "example": {
           "id": "9b9d0dbd-b448-4c18-9d94-f8a4860f7b4b",
           "clientId": "cee45ffc-5154-4244-971c-f20f8bf45639",
@@ -2756,13 +3077,8 @@
             "description": "The LTI installation it launches"
           },
           "title": {
-            "type": "string"
-          },
-          "custom": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
+            "type": "string",
+            "description": "The tab's name: its LTI tool's, from the registration"
           },
           "enabled": {
             "type": "boolean",
@@ -2888,7 +3204,6 @@
           "channelId",
           "installationId",
           "title",
-          "custom",
           "enabled",
           "audience",
           "createdAt",
@@ -2903,9 +3218,6 @@
           "channelId": "de11c6a6-5299-4c67-86a1-882e603e60d3",
           "installationId": "dbef6b7f-dc6b-4993-9015-b38ac110424f",
           "title": "Peer review",
-          "custom": {
-            "round": "1"
-          },
           "enabled": true,
           "audience": "members",
           "createdAt": "2024-08-27T02:21:39.937Z",
@@ -3236,6 +3548,202 @@
           "invitedAt": "2026-10-20T09:12:00.000Z"
         },
         "x-tags": ["data", "memberships", "cella"]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "channelType": {
+            "type": "string",
+            "enum": ["organization"]
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["admin", "member"]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "displayOrder": {
+            "type": "number",
+            "minimum": -140737488355328,
+            "maximum": 140737488355327
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "channelType",
+          "channelId",
+          "userId",
+          "role",
+          "organizationId",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "description": "A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.",
+        "example": {
+          "id": "14e27393-e22a-45d1-8c22-3250dc6fc109",
+          "tenantId": "k4z795",
+          "channelType": "organization",
+          "channelId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
+          "userId": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+          "organizationId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
+          "role": "member",
+          "displayOrder": 93,
+          "muted": false,
+          "hidden": false,
+          "createdAt": "2024-10-28T10:38:59.996Z",
+          "createdBy": {
+            "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+            "kind": "user",
+            "name": "Marquis Hudson",
+            "slug": "marquis.hudson73",
+            "thumbnailUrl": null
+          },
+          "updatedAt": "2024-10-28T10:38:59.996Z",
+          "updatedBy": null
+        },
+        "x-tags": ["data", "memberships", "cella"],
+        "x-aep-resource": {
+          "type": "cella/membership",
+          "singular": "membership",
+          "plural": "memberships",
+          "parents": ["organization"],
+          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}"]
+        }
       },
       "UserBase": {
         "type": "object",
@@ -4585,18 +5093,9 @@
                     "type": "string",
                     "maxLength": 255,
                     "description": "The platform's version"
-                  },
-                  "deploymentIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "maxItems": 100,
-                    "description": "The platform's LTI deployments the connection takes launches from: the one the registration returned, and each one a launch named first; empty before either"
                   }
                 },
-                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version", "deploymentIds"]
+                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
               },
               {
                 "type": "object",
@@ -10410,7 +10909,6 @@
                           "importIssue": {
                             "type": ["string", "null"],
                             "enum": [
-                              "waiting",
                               "register_again",
                               "address_refused",
                               "scope_not_granted",
@@ -11029,6 +11527,275 @@
         }
       }
     },
+    "/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "resolveLinkCard",
+        "tags": ["link-cards", "cella"],
+        "summary": "Resolve a link card",
+        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
+        "x-enabled-by": {
+          "feature": "linkCards"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter", "linkCardsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "url": "https://example.org/post/42"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The page, an https URL on the default port"
+                  },
+                  "refresh": {
+                    "type": "boolean",
+                    "description": "Reads the page again, past a card or a failure the cache holds"
+                  }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Link card",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "https://example.org/post/42",
+                  "type": "article",
+                  "title": "How we moved our planning into one board",
+                  "description": "Three teams, one board and a weekly review: what changed after a quarter.",
+                  "publisher": "Example",
+                  "image": {
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                    "width": 1200,
+                    "height": 630,
+                    "contentType": "image/jpeg"
+                  },
+                  "icon": {
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
+                    "width": 180,
+                    "height": 180,
+                    "contentType": "image/png"
+                  },
+                  "fetchedAt": "2026-10-21T09:03:11.000Z",
+                  "cached": false
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "The URL that answered: the one requested, or where its redirects ended"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": ["link", "article", "video"],
+                      "description": "From the page's `og:type`"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Plain text; empty when the page names none"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Plain text; empty when the page names none"
+                    },
+                    "publisher": {
+                      "type": "string",
+                      "description": "The page's `og:site_name`, or else its hostname"
+                    },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ImageAsset"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The copy of the page's preview image"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ImageAsset"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The copy of the page's icon"
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "description": "When the API read the page"
+                    },
+                    "cached": {
+                      "type": "boolean",
+                      "description": "Whether the card came from the cache, without reading the page"
+                    }
+                  },
+                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt", "cached"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "importLinkImage",
+        "tags": ["link-cards", "cella"],
+        "summary": "Import an image",
+        "description": "Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
+        "x-enabled-by": {
+          "feature": "linkCards"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter", "linkCardsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "url": "https://example.org/photo.jpg"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The image, an https URL on the default port"
+                  }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Image asset",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                  "width": 1200,
+                  "height": 630,
+                  "contentType": "image/jpeg"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ImageAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/links/{code}": {
       "get": {
         "security": [],
@@ -11618,7 +12385,121 @@
         "operationId": "approveLtiInstallation",
         "tags": ["lti-platform", "cella"],
         "summary": "Approve LTI installation",
-        "description": "Approves a pending LTI tool: its service account becomes active, its launches may carry the personal fields released here, and its own tokens the access scopes granted here, each one the LTI tool asked for. Channels of the types allowed here may switch its tab on; none is allowed by default. Disable it later as a service account.",
+        "description": "Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.",
+        "x-enabled-by": {
+          "feature": "ltiPlatform"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "ltiInstallationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved installation",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "9b9d0dbd-b448-4c18-9d94-f8a4860f7b4b",
+                  "clientId": "cee45ffc-5154-4244-971c-f20f8bf45639",
+                  "name": "Peer review",
+                  "logoUri": "https://peer-review.example.com/logo.svg",
+                  "domain": "peer-review.example.com",
+                  "launchOrigins": ["https://peer-review.example.com", "https://launch.peer-review.example.com"],
+                  "keySetOrigin": "https://peer-review.example.com",
+                  "description": "Students review the drafts of their peers.",
+                  "clientUri": "https://peer-review.example.com",
+                  "tosUri": "https://peer-review.example.com/terms",
+                  "policyUri": "https://peer-review.example.com/privacy",
+                  "claims": ["iss", "sub", "name", "email"],
+                  "requestedFields": ["name", "email"],
+                  "releasedFields": [],
+                  "requestedScopes": ["user:read"],
+                  "grantedScopes": [],
+                  "channelTypes": [],
+                  "status": "active",
+                  "approvedAt": "2024-09-19T11:48:50.276Z",
+                  "createdAt": "2024-09-19T11:48:50.276Z",
+                  "updatedAt": "2024-09-19T11:48:50.276Z",
+                  "createdBy": {
+                    "id": "ce229c02-b161-4c2b-bf86-b66142e95bb4",
+                    "kind": "user",
+                    "name": "Dustin Emard",
+                    "slug": "dustin_emard",
+                    "thumbnailUrl": null
+                  },
+                  "updatedBy": {
+                    "id": "ee40522f-6820-457b-a8a5-80c36642b35a",
+                    "kind": "user",
+                    "name": "Suzanne Murray",
+                    "slug": "suzanne_murray20",
+                    "thumbnailUrl": null
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LtiInstallation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}": {
+      "patch": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "updateLtiInstallation",
+        "tags": ["lti-platform", "cella"],
+        "summary": "Update LTI installation",
+        "description": "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -11667,7 +12548,7 @@
                       "enum": ["name", "email", "picture"]
                     },
                     "maxItems": 3,
-                    "description": "The personal fields a launch and a member row may carry, each one the LTI tool asked for; empty releases none"
+                    "description": "Replaces the personal fields its launches and member rows may carry, each one the LTI tool asked for; empty releases none"
                   },
                   "grantedScopes": {
                     "type": "array",
@@ -11676,7 +12557,7 @@
                       "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
                     },
                     "maxItems": 5,
-                    "description": "The access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty or left out grants none"
+                    "description": "Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none"
                   },
                   "channelTypes": {
                     "type": "array",
@@ -11685,121 +12566,7 @@
                       "enum": ["organization"]
                     },
                     "maxItems": 1,
-                    "description": "The channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization; empty or left out allows none"
-                  }
-                },
-                "required": ["releasedFields"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Approved installation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LtiInstallation"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}": {
-      "patch": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "updateLtiInstallation",
-        "tags": ["lti-platform", "cella"],
-        "summary": "Update LTI installation",
-        "description": "Replaces the access scopes an approved LTI tool's own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "feature": "ltiPlatform"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "ltiInstallationId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "grantedScopes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
-                    },
-                    "maxItems": 5,
-                    "description": "The access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty or left out grants none"
-                  },
-                  "channelTypes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": ["organization"]
-                    },
-                    "maxItems": 1,
-                    "description": "Replaces the channel types it may get a tab in; its tabs in a type taken away stay as they are and stop opening until it is allowed again"
+                    "description": "Replaces the channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization. Its tabs in a type taken away stay as they are and stop opening until it is allowed again"
                   }
                 }
               }
@@ -11808,6 +12575,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "releasedFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["name", "email", "picture"]
+                    },
+                    "maxItems": 3,
+                    "description": "Replaces the personal fields its launches and member rows may carry, each one the LTI tool asked for; empty releases none"
+                  },
                   "grantedScopes": {
                     "type": "array",
                     "items": {
@@ -11815,7 +12591,7 @@
                       "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
                     },
                     "maxItems": 5,
-                    "description": "The access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty or left out grants none"
+                    "description": "Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none"
                   },
                   "channelTypes": {
                     "type": "array",
@@ -11824,7 +12600,7 @@
                       "enum": ["organization"]
                     },
                     "maxItems": 1,
-                    "description": "Replaces the channel types it may get a tab in; its tabs in a type taken away stay as they are and stop opening until it is allowed again"
+                    "description": "Replaces the channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization. Its tabs in a type taken away stay as they are and stop opening until it is allowed again"
                   }
                 }
               }
@@ -12053,7 +12829,6 @@
                       "refusal": null,
                       "resourceLink": {
                         "id": "3e3a0b8f-0277-4a58-b194-e7f5a5dc9874",
-                        "title": "Peer review",
                         "enabled": true,
                         "audience": "members"
                       }
@@ -12102,16 +12877,20 @@
                           },
                           "refusal": {
                             "type": ["string", "null"],
-                            "enum": ["lti_installation_disabled", "lti_channel_type_not_allowed", null],
-                            "description": "Why the caller may not place it in the channel or switch its tab on, and why its tab here does not open: a disabled LTI tool, else one an admin did not allow in its type; null when they may"
+                            "enum": [
+                              "lti_tab_switched_off",
+                              "lti_installation_not_active",
+                              "lti_tab_type_holds_no_tabs",
+                              "lti_tab_type_not_allowed",
+                              "lti_tab_channel_archived",
+                              null
+                            ],
+                            "description": "Why the caller may not place it in the channel or switch its tab on, and why its tab here, on, does not open: the error a write would answer; null when they may"
                           },
                           "resourceLink": {
                             "type": ["object", "null"],
                             "properties": {
                               "id": {
-                                "type": "string"
-                              },
-                              "title": {
                                 "type": "string"
                               },
                               "enabled": {
@@ -12123,7 +12902,7 @@
                                 "description": "Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads"
                               }
                             },
-                            "required": ["id", "title", "enabled", "audience"],
+                            "required": ["id", "enabled", "audience"],
                             "description": "The tab once placed, on or off; null for an LTI tool never placed in the channel"
                           }
                         },
@@ -12277,9 +13056,6 @@
                       "channelId": "de11c6a6-5299-4c67-86a1-882e603e60d3",
                       "installationId": "dbef6b7f-dc6b-4993-9015-b38ac110424f",
                       "title": "Peer review",
-                      "custom": {
-                        "round": "1"
-                      },
                       "enabled": true,
                       "audience": "members",
                       "createdAt": "2024-08-27T02:21:39.937Z",
@@ -12398,28 +13174,13 @@
                     "maxLength": 50,
                     "description": "An approved LTI installation of the tenant"
                   },
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "custom": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "maxProperties": 50,
-                    "description": "Custom values its launches send in the `custom` claim, each a string, over the LTI tool's own custom parameters"
-                  },
                   "audience": {
                     "type": "string",
                     "enum": ["members", "editors"],
                     "description": "Whom the tab opens for; `members` when left out"
                   }
                 },
-                "required": ["channelId", "channelType", "installationId", "title"]
+                "required": ["channelId", "channelType", "installationId"]
               }
             }
           }
@@ -12472,7 +13233,7 @@
         "operationId": "updateLtiResourceLink",
         "tags": ["lti-platform", "cella"],
         "summary": "Update LTI resource link",
-        "description": "Renames a resource link, replaces its custom values, changes whom its tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool.",
+        "description": "Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -12514,21 +13275,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "custom": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "maxProperties": 50,
-                    "description": "Custom values its launches send in the `custom` claim, each a string, over the LTI tool's own custom parameters"
-                  },
                   "audience": {
                     "type": "string",
                     "enum": ["members", "editors"],
@@ -12545,21 +13291,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "custom": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "maxProperties": 50,
-                    "description": "Custom values its launches send in the `custom` claim, each a string, over the LTI tool's own custom parameters"
-                  },
                   "audience": {
                     "type": "string",
                     "enum": ["members", "editors"],
@@ -14962,169 +15693,7 @@
                   "updatedBy": null
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "tenantId": {
-                      "type": "string",
-                      "maxLength": 24
-                    },
-                    "channelType": {
-                      "type": "string",
-                      "enum": ["organization"]
-                    },
-                    "channelId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "userId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "role": {
-                      "type": "string",
-                      "enum": ["admin", "member"]
-                    },
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdBy": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["user"]
-                            },
-                            "slug": {
-                              "type": "string"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["service"]
-                            },
-                            "slug": {
-                              "type": "null"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "updatedAt": {
-                      "type": ["string", "null"]
-                    },
-                    "updatedBy": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["user"]
-                            },
-                            "slug": {
-                              "type": "string"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "thumbnailUrl": {
-                              "type": ["string", "null"]
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": ["service"]
-                            },
-                            "slug": {
-                              "type": "null"
-                            }
-                          },
-                          "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "hidden": {
-                      "type": "boolean"
-                    },
-                    "muted": {
-                      "type": "boolean"
-                    },
-                    "displayOrder": {
-                      "type": "number",
-                      "minimum": -140737488355328,
-                      "maximum": 140737488355327
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "tenantId",
-                    "channelType",
-                    "channelId",
-                    "userId",
-                    "role",
-                    "organizationId",
-                    "createdAt",
-                    "createdBy",
-                    "updatedAt",
-                    "updatedBy"
-                  ]
+                  "$ref": "#/components/schemas/Membership"
                 }
               }
             }
@@ -17527,8 +18096,17 @@
                     "maxItems": 64
                   },
                   "notificationEmail": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "color": {
                     "type": ["string", "null"],
@@ -17668,8 +18246,17 @@
                     "maxItems": 64
                   },
                   "notificationEmail": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "color": {
                     "type": ["string", "null"],
@@ -18743,7 +19330,7 @@
                     "type": "string",
                     "enum": ["admin", "member"]
                   },
-                  "key": {
+                  "apiKey": {
                     "type": "object",
                     "properties": {
                       "name": {
@@ -20607,6 +21194,12 @@
                     },
                     "maxItems": 10
                   },
+                  "expiresAt": {
+                    "type": ["string", "null"],
+                    "maxLength": 64,
+                    "format": "date-time",
+                    "description": "When the tenant goes with everything in it, or `null` for no end; a demo keeps one."
+                  },
                   "restrictions": {
                     "type": "object",
                     "properties": {
@@ -20779,6 +21372,12 @@
                       "enum": ["github", "google", "microsoft", "passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
                     },
                     "maxItems": 10
+                  },
+                  "expiresAt": {
+                    "type": ["string", "null"],
+                    "maxLength": 64,
+                    "format": "date-time",
+                    "description": "When the tenant goes with everything in it, or `null` for no end; a demo keeps one."
                   },
                   "restrictions": {
                     "type": "object",
@@ -21678,8 +22277,7 @@
                         "authorizationServer": "https://lms.example.com",
                         "jwksUri": "https://lms.example.com/oauth/jwks",
                         "productFamilyCode": "moodle",
-                        "version": "4.5",
-                        "deploymentIds": ["deployment-1"]
+                        "version": "4.5"
                       },
                       "createdBy": {
                         "id": "9b32477d-37c7-49ca-930b-f7513e85223b",

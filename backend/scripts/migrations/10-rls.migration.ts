@@ -1,6 +1,6 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { appFullCrudTables, appReadOnlyTables, appRlsTables } from '#/db/product-tables';
+import { appFullCrudTables, appReadOnlyTables, appRlsTables, appTenantTablesOutsideRls } from '#/db/product-tables';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -12,7 +12,12 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
  * Policies are defined in Drizzle schema files using pgPolicy() - not generated here.
  * Exported so the verify block (99-verify) asserts against the exact same lists.
  */
-export function classifyRlsTables(): { rlsTables: string[]; fullCrudTables: string[]; readOnlyTables: string[] } {
+export function classifyRlsTables(): {
+  rlsTables: string[];
+  fullCrudTables: string[];
+  readOnlyTables: string[];
+  tenantTablesOutsideRls: string[];
+} {
   const entityTableNames = Object.entries(entityTables)
     .filter(([entityType]) => entityType !== 'user')
     .map(([, table]) => getTableName(table));
@@ -71,7 +76,31 @@ export function classifyRlsTables(): { rlsTables: string[]; fullCrudTables: stri
   // The CDC worker owns the sync state and its incident log; the API only reads them.
   const readOnlyTables = ['system_roles', 'activities', 'sync_state', 'sync_incidents', ...appReadOnlyTables];
 
-  return { rlsTables, fullCrudTables, readOnlyTables };
+  // Tables with a tenant_id and no tenant policy, grouped by the reason each stays out; the verify block refuses any other.
+  const tenantTablesOutsideRls = [
+    // A user's reads span tenants (menu, invitations, inbox), and LTI rows go with their channel.
+    ...channelTableNames,
+    ...membershipTableNames,
+    'notifications',
+    'lti_contexts',
+    'lti_resource_links',
+    // Read before a tenant exists: sign-in, a machine guard, an OAuth or LTI endpoint finds the tenant through them.
+    'tokens',
+    'identities',
+    'connections',
+    'service_accounts',
+    'api_keys',
+    'oauth_clients',
+    // Written only by a database function or the CDC worker, never by a request.
+    'activities',
+    'channel_codes',
+    'product_numbering',
+    'product_number_moves',
+    'deleted_storage',
+    ...appTenantTablesOutsideRls,
+  ];
+
+  return { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls };
 }
 
 async function run(): Promise<SideEffectBlock> {

@@ -93,19 +93,13 @@ function CompanyMap({ styleUrl, address, center }: { styleUrl: string; address: 
         <Button
           onClick={() => map?.zoomTo(map.getZoom() + 0.5)}
           size="micro"
-          variant="outline-ghost"
+          variant="glass"
           className="rounded-b-none border-b-0"
           aria-label={t('c:zoom_in')}
         >
           <PlusIcon className="size-3.5" />
         </Button>
-        <Button
-          onClick={() => map?.zoomTo(map.getZoom() - 0.5)}
-          size="micro"
-          variant="outline-ghost"
-          className="rounded-t-none"
-          aria-label={t('c:zoom_out')}
-        >
+        <Button onClick={() => map?.zoomTo(map.getZoom() - 0.5)} size="micro" variant="glass" className="rounded-t-none" aria-label={t('c:zoom_out')}>
           <MinusIcon className="size-3.5" />
         </Button>
       </div>

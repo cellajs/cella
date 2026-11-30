@@ -1,24 +1,20 @@
-import type { AccessScope } from 'shared';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { ltiToolGuard, orgGuard, publicGuard, stepUpFactorGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { ltiLaunchLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { loginInitiationUrl } from '#/modules/lti-platform/helpers/launch-message';
-import { ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import {
   mockLtiInstallationResponse,
   mockLtiMembershipContainerResponse,
   mockLtiResourceLinkResponse,
 } from '#/modules/lti-platform/lti-platform-mocks';
 import {
-  approveLtiInstallationBodySchema,
   createLtiResourceLinkBodySchema,
   initiateLtiLoginQuerySchema,
+  listLtiChannelTabsQuerySchema,
   listLtiInstallationsQuerySchema,
   listLtiInstallationTabsQuerySchema,
   listLtiMembersQuerySchema,
-  listLtiResourceLinksQuerySchema,
-  listLtiTabsQuerySchema,
   ltiInstallationParamSchema,
   ltiInstallationSchema,
   ltiInstallationTabSchema,
@@ -105,9 +101,17 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Approve LTI installation',
     description:
-      'Approves a pending LTI tool: its service account becomes active, its launches may carry the personal fields released here, and its own tokens the access scopes granted here, each one the LTI tool asked for. Channels of the types allowed here may switch its tab on; none is allowed by default. Disable it later as a service account.',
-    request: { params: ltiInstallationParamSchema, body: jsonBody(approveLtiInstallationBodySchema) },
-    responses: { 200: json('Approved installation', ltiInstallationSchema), ...errors(409) },
+      'Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.',
+    request: { params: ltiInstallationParamSchema },
+    responses: {
+      200: json('Approved installation', ltiInstallationSchema, {
+        ...mockLtiInstallationResponse(),
+        releasedFields: [],
+        grantedScopes: [],
+        channelTypes: [],
+      }),
+      ...errors(409),
+    },
   }),
   updateLtiInstallation: xRoute({
     method: 'patch',
@@ -117,7 +121,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update LTI installation',
     description:
-      "Replaces the access scopes an approved LTI tool's own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
+      "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
     request: { params: ltiInstallationParamSchema, body: jsonBody(updateLtiInstallationBodySchema) },
     responses: { 200: json('Updated installation', ltiInstallationSchema), ...errors(409) },
   }),
@@ -145,7 +149,7 @@ export const ltiTabRoutes = createXRoutes(['lti-platform', 'cella'], {
     summary: 'Get LTI tabs',
     description:
       "A channel's tabs of LTI tools: each approved LTI tool of the organization's tenant, a disabled one or one not allowed in the channel's type only where it has a tab there, whether its tab there lets it read who is in the channel, why the caller may not place it or switch it on, which is also why its tab there does not open, and its resource link once placed, on or off. None in a channel type that holds no tabs: one the app makes no LTI context, other than the organization. Requires permission to update the channel, which an archived channel refuses.",
-    request: { params: tenantOrgParamSchema, query: listLtiTabsQuerySchema },
+    request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
       200: json('LTI tabs', paginationSchema(ltiTabSchema), {
         results: [
@@ -158,7 +162,7 @@ export const ltiTabRoutes = createXRoutes(['lti-platform', 'cella'], {
             status: 'active',
             readsMembers: true,
             refusal: null,
-            resourceLink: { id: mockLtiResourceLinkResponse().id, title: 'Peer review', enabled: true, audience: 'members' },
+            resourceLink: { id: mockLtiResourceLinkResponse().id, enabled: true, audience: 'members' },
           },
         ],
         totalSize: 1,
@@ -177,7 +181,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     summary: 'Get LTI resource links',
     description:
       "The tabs of LTI tools switched on in a channel that open for the caller, by default in the order they follow until the channel's own tab order names them. A tab for its members opens for whoever holds a membership in the channel, and one for its editors for whoever may update it; a launch decides alike. Tabs switched off are listed for whoever may switch them, in the channel's LTI tabs. Requires permission to read the channel.",
-    request: { params: tenantOrgParamSchema, query: listLtiResourceLinksQuerySchema },
+    request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
       200: json('LTI resource links', paginationSchema(ltiResourceLinkSchema), { results: [mockLtiResourceLinkResponse()], totalSize: 1 }),
     },
@@ -202,7 +206,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update LTI resource link',
     description:
-      'Renames a resource link, replaces its custom values, changes whom its tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool.',
+      "Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.",
     request: { params: ltiResourceLinkParamSchema, body: jsonBody(updateLtiResourceLinkBodySchema) },
     responses: { 200: json('LTI resource link', ltiResourceLinkSchema), ...errors(409) },
   }),
@@ -259,7 +263,7 @@ export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
 
 /**
  * The routes an installed LTI tool calls with a token of its own (`ltiToolGuard`), for the LTI context in their path. Each
- * keeps the shape of the LTI service it serves. `ltiToolScopes` reads the scopes of this list alone.
+ * keeps the shape of the LTI service it serves.
  */
 const ltiToolRouteDrafts = {
   listLtiMembers: xRoute({
@@ -267,8 +271,8 @@ const ltiToolRouteDrafts = {
     path: '/{channelType}/{channelId}',
     xEnabledBy: { feature: 'ltiPlatform' },
     xGuard: [ltiToolGuard, tenantGuard, orgGuard],
-    xScope: 'user:read',
-    // A token carries `user:read`, which an LTI tool asks for by its NRPS name alone.
+    xScope: ltiNrps.accessScope,
+    // A token carries the access scope, which an LTI tool asks for by its NRPS name alone.
     security: [{ oauth2: [ltiNrps.scope] }],
     summary: 'Get LTI members',
     description: `The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this address. Each member is the id a launch sends as \`sub\`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a \`Link\` header continues to the next page. \`limit\` is a hint, at least ${minLtiMembersPage}. A resource link's members (\`rlid\`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere`,
@@ -285,14 +289,3 @@ const ltiToolRouteDrafts = {
 };
 
 export const ltiMemberRoutes = createXRoutes(['lti-platform', 'cella'], ltiToolRouteDrafts);
-
-/**
- * The access scopes the routes for installed LTI tools declare (`xScope`), each standing for an LTI service scope
- * (`ltiServiceScope`): the only ones a registration records, the platform's configuration offers by their service
- * names and an admin grants.
- */
-export const ltiToolScopes: AccessScope[] = [...new Set(Object.values(ltiToolRouteDrafts).map((route) => route.xScope))];
-
-// A route scope without a service name could be neither asked for nor granted: the module refuses to load.
-const unnamed = ltiToolScopes.find((scope) => !ltiServiceScope(scope));
-if (unnamed) throw new Error(`[lti] The scope ${unnamed} of a route for installed LTI tools has no LTI service scope in lti-service-scopes.ts.`);

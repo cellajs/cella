@@ -18,6 +18,15 @@ export const defaultCdcSlotName = 'cdc_slot';
 export const syncBulkMarkerPrefix = 'sync-bulk';
 
 /**
+ * Prefix of the transactional logical message the API emits as it opens a write: the source, actor, proof and request
+ * of the transaction, which the CDC worker records with each of its changes at the commit.
+ */
+export const activityContextPrefix = 'activity-context';
+
+/** Prefix of the non-transactional logical message of a security event, which the CDC worker records as an activity of its own. */
+export const securityEventPrefix = 'activity-event';
+
+/**
  * Loads the monorepo's one env file for a module two folders below the root: `<package>/src` or the bundle in
  * `<package>/dist`, which is why the caller passes its own `import.meta.url`. Variables already in the environment win.
  * A test process loads nothing, so a developer's keys never reach a test.

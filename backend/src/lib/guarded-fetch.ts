@@ -2,15 +2,19 @@ import { lookup } from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
+import { createGunzip } from 'node:zlib';
 import { appConfig } from 'shared';
 import { AppError } from '#/core/error';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
 /** A platform's configuration or registration answer is a few kilobytes. */
-const maxResponseBytes = 256 * 1024;
+const defaultMaxBytes = 256 * 1024;
 
-/** From the request until the last byte of the body. */
-const timeoutMs = 10_000;
+/** From the request until the last byte of the body, across every redirect. */
+const defaultTimeoutMs = 10_000;
+
+/** Until the socket to the vetted address is open. */
+const connectTimeoutMs = 5_000;
 
 /** One resolved address of a host. */
 export interface ResolvedAddress {
@@ -42,6 +46,15 @@ export interface GuardedFetchInit {
   body?: string;
   /** Ends the request before its own time limit does. */
   signal?: AbortSignal;
+  /** The largest body read, counted after decompression: past it the request fails `too_large`. Defaults to 256 KB. */
+  maxBytes?: number;
+  /** From the request until the last byte of the body, across redirects. Defaults to 10 seconds. */
+  timeoutMs?: number;
+  /**
+   * Redirects followed, each to an address vetted as the first one was; past them the request is refused `redirect`.
+   * Defaults to none. Every hop gets the same method, headers and body: a caller that sends a secret follows none.
+   */
+  maxRedirects?: number;
   /** Tests answer from a fake host; production resolves through the system resolver. */
   resolve?: HostResolver;
   /** Tests answer from a fake host; production connects through `node:https`, or `node:http` where allowed. */
@@ -49,10 +62,23 @@ export interface GuardedFetchInit {
 }
 
 export interface GuardedResponse {
+  /** The URL that answered: the one requested, or the last redirect's target. */
+  url: string;
   status: number;
   headers: Headers;
-  text: string;
+  body: Buffer;
+  /** The body read as UTF-8. */
+  readonly text: string;
 }
+
+/** A response's text as JSON; undefined for one that does not parse. */
+export const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
 // Two apps on one machine talk over plain HTTP on localhost while developing and in tests.
 const allowsLocalHosts = () => appConfig.mode === 'development' || appConfig.mode === 'test';
@@ -83,23 +109,36 @@ const pinnedLookup =
 const nodeTransport: GuardedTransport = ({ url, target, method, headers, body, signal }) =>
   new Promise((resolve, reject) => {
     const client = url.protocol === 'https:' ? https : http;
-    const request = client.request(url, { method, headers, signal, lookup: pinnedLookup(target) }, (response) => {
+    const options = { method, headers: { ...headers, 'accept-encoding': 'gzip' }, signal, lookup: pinnedLookup(target) };
+    const request = client.request(url, options, (response) => {
       const status = response.statusCode ?? 502;
+      const inflates = response.headers['content-encoding'] === 'gzip';
       const responseHeaders = new Headers();
       for (const [name, value] of Object.entries(response.headers)) {
-        if (value !== undefined) responseHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
+        if (value === undefined || (inflates && (name === 'content-encoding' || name === 'content-length'))) continue;
+        responseHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
       }
+      const source = inflates ? response.pipe(createGunzip()) : response;
+      if (inflates) response.on('error', (err) => source.destroy(err));
       // Read as it arrives; cancelling the stream at the size cap closes the connection.
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
-          response.on('data', (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)));
-          response.on('end', () => controller.close());
-          response.on('error', (err) => controller.error(err));
+          source.on('data', (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)));
+          source.on('end', () => controller.close());
+          source.on('error', (err) => controller.error(err));
         },
-        cancel: () => void response.destroy(),
+        cancel: () => {
+          source.destroy();
+          response.destroy();
+        },
       });
       const hasBody = ![204, 205, 304].includes(status);
       resolve(new Response(hasBody ? body : null, { status, headers: responseHeaders }));
+    });
+    request.on('socket', (socket) => {
+      if (!socket.connecting) return;
+      const connectTimer = setTimeout(() => request.destroy(failed('timeout')), connectTimeoutMs);
+      socket.once('connect', () => clearTimeout(connectTimer)).once('close', () => clearTimeout(connectTimer));
     });
     request.on('error', reject);
     request.end(body);
@@ -116,8 +155,8 @@ const addressesOf = async (url: URL, resolve: HostResolver): Promise<ResolvedAdd
 };
 
 /** Reads the body up to the cap; past it the stream is cancelled, which closes the connection. */
-const readCapped = async (response: Response): Promise<string> => {
-  if (!response.body) return '';
+const readCapped = async (response: Response, maxBytes: number): Promise<Buffer> => {
+  if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -125,13 +164,13 @@ const readCapped = async (response: Response): Promise<string> => {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxResponseBytes) {
+    if (size > maxBytes) {
       await reader.cancel();
       throw failed('too_large');
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 };
 
 /**
@@ -152,28 +191,43 @@ export const vetAddress = async (url: string, resolve: HostResolver = systemReso
 };
 
 /**
- * Fetches a URL a tenant or a third party supplied: the one way the backend reaches such an address. Only HTTPS,
- * and every address the host resolves to must be public (`vetAddress`). The connection goes to a vetted address
- * without resolving again: a host cannot answer the check with one address and the connection with another. No
- * redirect is followed, and the answer is capped in size and time. Development and test also allow plain HTTP and
- * loopback.
+ * Fetches a URL a tenant, a member or a third party supplied: the one way the backend reaches such an address. Only
+ * HTTPS, and every address the host resolves to must be public (`vetAddress`). The connection goes to a vetted address
+ * without resolving again: a host cannot answer the check with one address and the connection with another. A redirect
+ * is followed only up to `maxRedirects`, each hop vetted again, and the answer is capped in size (gzip counted inflated)
+ * and time. Development and test also allow plain HTTP and loopback.
  * @throws AppError 400 `outbound_request_refused` for a scheme, an address or a redirect it refuses, 400
  *   `outbound_request_failed` for a host that does not resolve, answer in time or within the size cap.
  * @throws the reason of `init.signal` once it aborts the request.
  */
 export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Promise<GuardedResponse> => {
-  const { method = 'GET', headers = {}, body, resolve = systemResolver, transport = nodeTransport } = init;
-  const { parsed, target } = await vetAddress(url, resolve);
+  const { method = 'GET', headers = {}, body, maxBytes = defaultMaxBytes, maxRedirects = 0 } = init;
+  const { resolve = systemResolver, transport = nodeTransport } = init;
 
-  const timeout = AbortSignal.timeout(timeoutMs);
+  const timeout = AbortSignal.timeout(init.timeoutMs ?? defaultTimeoutMs);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   try {
-    const response = await transport({ url: parsed, target, method, headers, body, signal });
-    if (response.status >= 300 && response.status < 400) {
+    let next = url;
+    for (let redirects = 0; ; redirects++) {
+      const { parsed, target } = await vetAddress(next, resolve);
+      const response = await transport({ url: parsed, target, method, headers, body, signal });
+      if (response.status < 300 || response.status >= 400) {
+        const bytes = await readCapped(response, maxBytes);
+        return {
+          url: parsed.href,
+          status: response.status,
+          headers: response.headers,
+          body: bytes,
+          get text() {
+            return bytes.toString('utf8');
+          },
+        };
+      }
       await response.body?.cancel();
-      throw refused('redirect');
+      const location = response.headers.get('location');
+      if (redirects >= maxRedirects || !location) throw refused('redirect');
+      next = new URL(location, parsed).href;
     }
-    return { status: response.status, headers: response.headers, text: await readCapped(response) };
   } catch (err) {
     if (err instanceof AppError) throw err;
     init.signal?.throwIfAborted();

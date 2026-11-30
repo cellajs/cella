@@ -112,10 +112,10 @@ When you add a token route, add its template to `secretPathTemplates` in scrub-u
 
 ## Trace correlation
 
-An edit leaves three traces on its way from one tab to another, and they are not joined:
+An edit leaves three traces on its way from one tab to another, and its activity joins the first two:
 
 - **Request:** the frontend sends `traceparent` on API calls, and the backend's auto-instrumentation continues it.
-- **Change:** CDC starts one per change and sends its context as `_trace` with the message. The backend's `sync.activitybus.receive` span continues it.
+- **Change:** CDC starts one per change and sends its context as `_trace` with the message. The backend's `sync.activitybus.receive` span continues it. The change's activity keeps the trace id of the request that wrote it.
 - **Stream frame:** the client's `sync.message.process` span starts its own, since a stream frame carries no trace context.
 
 A request span records the page's session as `session.id`, from the request's `baggage`, and who acted and where, as the guards resolve them:

@@ -1,11 +1,12 @@
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
-import type { PendingEvent } from '../types';
+import type { PendingItem } from '../types';
 
 /**
  * Collects the surviving changes of committed source transactions and hands them to `processFlush` in commit order,
- * so one database transaction records many independent single-row commits. A flush takes every whole source
- * transaction that is pending, and its position is acknowledged only after `processFlush` resolved.
+ * so one database transaction records many independent single-row commits. A security event takes a place of its own
+ * in that order. A flush takes every whole source transaction that is pending, and its position is acknowledged only
+ * after `processFlush` resolved.
  *
  * Below the batch size flushes start at least a window apart. A change that arrives a window or more after the last
  * start is flushed at once, and under sustained change each flush takes what arrived during the window before it.
@@ -15,8 +16,8 @@ import type { PendingEvent } from '../types';
  * retried in place and nothing is left out.
  */
 export class FlushBuffer {
-  /** Source transactions in commit order, each with its surviving changes. */
-  private pending: PendingEvent[][] = [];
+  /** Source transactions in commit order, each with its surviving changes, and security events, each alone. */
+  private pending: PendingItem[][] = [];
   private pendingCount = 0;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   /** By `performance.now()`. */
@@ -32,7 +33,7 @@ export class FlushBuffer {
   private turns = 0;
   private closedByFailure = false;
 
-  private processFlush: (transactions: PendingEvent[][]) => Promise<void>;
+  private processFlush: (transactions: PendingItem[][]) => Promise<void>;
   private acknowledge: (position: string) => Promise<void>;
   private windowMs: number;
   private batchSize: number;
@@ -50,7 +51,7 @@ export class FlushBuffer {
    * @param batchSize - Pending changes from which a flush starts at once and the caller is held.
    */
   constructor(
-    processFlush: (transactions: PendingEvent[][]) => Promise<void>,
+    processFlush: (transactions: PendingItem[][]) => Promise<void>,
     acknowledge: (position: string) => Promise<void>,
     windowMs: number,
     batchSize: number = resourceLimits.buffers.flushBatchSize,
@@ -65,7 +66,7 @@ export class FlushBuffer {
    * Takes the surviving changes of one committed source transaction. Resolves at once below the batch size; at or above
    * it only after the pending changes are flushed, which holds the replication stream while the worker is behind.
    */
-  async enqueue(events: PendingEvent[]): Promise<void> {
+  async enqueue(events: PendingItem[]): Promise<void> {
     if (events.length === 0 || this.closedByFailure) return;
 
     this.pending.push(events);

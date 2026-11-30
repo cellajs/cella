@@ -11,7 +11,6 @@ import { isSignedByPlatform } from '#/modules/auth/flows/lti/helpers/platform-ke
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findActiveLtiConnections } from '#/modules/connections/connections-queries';
-import { maxLtiDeployments } from '#/modules/connections/connections-schema';
 
 const dbCtx = { var: { db: baseDb } };
 
@@ -50,7 +49,7 @@ const ltiLaunchSchema = z.object({
     .optional(),
 });
 
-export type LtiLaunch = z.infer<typeof ltiLaunchSchema>;
+type LtiLaunch = z.infer<typeof ltiLaunchSchema>;
 
 /** What every rule reads: the token, the connection its issuer and audience name, and what the frame posted with it. */
 interface LaunchFacts {
@@ -116,16 +115,8 @@ const launchRules: LaunchRule[] = [
   },
   { rule: 'message_type', holds: ({ claims }) => claims[ltiClaims.messageType] === 'LtiResourceLinkRequest' },
   { rule: 'version', holds: ({ claims }) => claims[ltiClaims.version] === '1.3.0' },
-  // Every deployment the platform signs under the connection's client id launches (LTI Core 1.3, section 3.1.3): a new
-  // one is recorded by the launch, below the cap.
-  {
-    rule: 'deployment_id',
-    holds: ({ claims, connection: { config } }) => {
-      const deploymentId = ltiIdSchema.safeParse(claims[ltiClaims.deploymentId]).data;
-      return !!deploymentId && (config.deploymentIds.includes(deploymentId) || config.deploymentIds.length < maxLtiDeployments);
-    },
-    refusal: { status: 403, type: 'lti_deployment_unknown' },
-  },
+  // Every deployment the platform signs under the connection's client id launches (LTI Core 1.3, section 3.1.3).
+  { rule: 'deployment_id', holds: ({ claims }) => ltiIdSchema.safeParse(claims[ltiClaims.deploymentId]).success },
   {
     rule: 'target_link_uri',
     holds: ({ claims }) => {
@@ -173,9 +164,9 @@ export const findLaunchConnection = async (token: string) => {
 /**
  * Checks a launch against every rule (`launchRules`) and spends its nonce.
  * @returns The claims the launch acts on.
- * @throws AppError 401 `lti_launch_invalid` naming the failed rule in `meta.rule`, 403 `lti_deployment_unknown`,
- *   `lti_launch_anonymous` or `lti_launch_test_user`, 401 `lti-nonce_not_found` or
- *   `lti-nonce_expired`, and what reading the platform's key set throws.
+ * @throws AppError 401 `lti_launch_invalid` naming the failed rule in `meta.rule`, 403 `lti_launch_anonymous` or
+ *   `lti_launch_test_user`, 401 `lti-nonce_not_found` or `lti-nonce_expired`, and what reading the platform's key set
+ *   throws.
  */
 export const validateLtiLaunch = async (facts: Omit<LaunchFacts, 'nowSeconds'>): Promise<LtiLaunch> => {
   const checked = { ...facts, nowSeconds: Math.floor(Date.now() / 1000) };

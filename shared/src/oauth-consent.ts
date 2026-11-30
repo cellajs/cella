@@ -4,9 +4,18 @@ export type ResourceRef = { face: 'mcp'; tenantId: string; organizationId: strin
 /** Why a person's grant does not hold. */
 export type UserGrantRefusal = 'unknown_user' | 'not_a_member' | 'app_not_installed' | 'unregistered_clients_not_allowed';
 
+/**
+ * Where an OAuth client comes from: its client id metadata document (`cimd`), an `oauth_clients` row (`registered`), a
+ * service account (`service`) or an approved LTI installation's registration (`lti`).
+ */
+export const oauthClientKinds = ['cimd', 'registered', 'service', 'lti'] as const;
+
+export type OAuthClientKind = (typeof oauthClientKinds)[number];
+
 /** What the authorization server's interaction route reports about a pending consent to a signed-in user. */
 export interface ConsentDetails {
-  client: { id: string; name: string; logoUri: string | null; kind: 'cimd' | 'registered' };
+  /** Only a person consents: a service account or an LTI tool never reaches the page. */
+  client: { id: string; name: string; logoUri: string | null; kind: Extract<OAuthClientKind, 'cimd' | 'registered'> };
   /**
    * The host of the redirect URI the authorization goes to, or the URI itself for an app's own scheme, shown beside the
    * client: a client's name proves nothing about it.

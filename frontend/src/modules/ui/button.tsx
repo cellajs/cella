@@ -9,14 +9,14 @@ import { tw } from '~/utils/tw';
 export const glassClass = tw('border-glass-edge bg-glass backdrop-blur-md');
 
 export const buttonVariants = cva(
-  'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
+  'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-default aria-busy:opacity-50',
   {
     variants: {
       // default, secondary, outline, ghost and the solid hover follow shadcn's base-vega; the neutral hovers take the one
       // hover tint, which an opaque fill takes premixed. Outline keeps the input edge, rests flat and keeps its opaque page
       // fill in dark mode, so an edgeless scope, an open state and media behind it leave it intact; link stays underlined.
-      // The intents, `soft`, quiet (a ghost in the muted color of a group label until hovered or focused), outline-ghost
-      // and glass (over media), cell, input, row and nav are additions.
+      // The intents, `soft`, quiet (a ghost in the muted color of a group label until hovered or focused), glass (over
+      // media), cell, input, row and nav are additions.
       variant: {
         default: 'intent-primary',
         brand: 'intent-brand',
@@ -30,7 +30,6 @@ export const buttonVariants = cva(
         quiet:
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
         link: 'link-inline text-primary',
-        'outline-ghost': 'border-foreground/20 bg-background/20 hover:border-foreground/30 hover:bg-background/40 hover:text-foreground',
         glass: [glassClass, 'hover:border-glass-edge-hover hover:bg-background/60 aria-busy:opacity-100'],
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',
@@ -93,8 +92,13 @@ export interface ButtonProps extends React.ComponentProps<'button'>, VariantProp
   render?: useRender.RenderProp;
 }
 
-/** `loading` disables the button and overlays a spinner, keeping its width and its name; native buttons default to `type="button"`. */
-export function Button({ className, variant, soft, size, press, render, loading, disabled, children, ...props }: ButtonProps) {
+const preventActivation = (event: React.MouseEvent) => event.preventDefault();
+
+/**
+ * `loading` overlays a spinner and refuses activation, keeping the button's width, name and focus as Base UI's
+ * `focusableWhenDisabled` does; native buttons default to `type="button"`.
+ */
+export function Button({ className, variant, soft, size, press, render, loading, disabled, onClick, children, ...props }: ButtonProps) {
   const content = loading ? (
     <span className="relative inline-flex items-center justify-center gap-[inherit]">
       <span className="inline-flex items-center gap-[inherit] opacity-0">{children}</span>
@@ -112,9 +116,12 @@ export function Button({ className, variant, soft, size, press, render, loading,
       ...(render ? { draggable: false } : { type: 'button' }),
       'data-slot': 'button',
       className: cn(buttonVariants({ variant, soft, size, press: press ?? (variant !== 'input' && variant !== 'row'), className })),
-      disabled: disabled || loading,
+      disabled,
+      'aria-disabled': loading || undefined,
       'aria-busy': loading || undefined,
       ...props,
+      // Cancelling the click also cancels a submit, implicit submission from a field included.
+      onClick: loading ? preventActivation : onClick,
       children: content,
     },
   });

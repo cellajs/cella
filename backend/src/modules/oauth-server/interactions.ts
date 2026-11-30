@@ -140,7 +140,7 @@ async function loadInteraction(provider: Provider, c: Context<Env>) {
     // logo and could claim any name: such a client shows the host serving its client id. A registered app shows the
     // name and logo a system admin set.
     client:
-      clientKindOf(client) === 'unregistered'
+      clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }
         : { id: clientId, name: client.clientName ?? clientId, logoUri: client.logoUri ?? null, kind: 'registered' },
     // The provider checked it against the client's registered URIs; a local program can still present another client's.

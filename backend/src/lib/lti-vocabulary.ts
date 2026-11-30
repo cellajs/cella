@@ -1,3 +1,5 @@
+import type { AccessScope } from 'shared';
+
 /** The member of a platform's OpenID configuration that describes it as an LTI platform. */
 export const ltiPlatformConfigurationMember = 'https://purl.imsglobal.org/spec/lti-platform-configuration';
 
@@ -33,6 +35,11 @@ export const ltiClaims = {
 export const ltiNrps = {
   /** The scope a token request asks for to read a context's members (section 3.6.1.2). */
   scope: 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly',
+  /**
+   * The access scope `scope` stands for, the one LTI service the platform serves: an LTI tool asks for `scope` at
+   * registration and in a token request, while the grant, the token and the guards hold this.
+   */
+  accessScope: 'user:read' satisfies AccessScope,
   /** The media type of a page of a context's members (section 2.1). */
   mediaType: 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json',
   /** The service version the claim names and the members' address answers. */

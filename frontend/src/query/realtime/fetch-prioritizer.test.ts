@@ -41,9 +41,14 @@ const onOpen = { min: Number.POSITIVE_INFINITY, max: Number.POSITIVE_INFINITY };
 const base = { productType: 'attachment' as const, organizationId: 'org-1', tenantId: 'tenant-1', channelId: null, path: 'org-1', hasCreates: false };
 const cursor = () => syncStore.getState().getOrgSeq('org-1', 'attachment');
 
-/** What the API client books when the read budget refuses a GET. */
+/** What the API client books when the read budget refuses a GET: the refusal names it with nothing left. */
 const refuseReads = (seconds: number) =>
-  recordReportedBudgets('GET', new Response(null, { status: 429, headers: { 'Retry-After': String(seconds) } }));
+  recordReportedBudgets(
+    new Response(null, {
+      status: 429,
+      headers: { 'Retry-After': String(seconds), RateLimit: `"read";r=0;t=${seconds}`, 'RateLimit-Policy': '"read";q=1000;w=300' },
+    }),
+  );
 
 describe('fetch-prioritizer', () => {
   beforeEach(() => {
@@ -59,7 +64,7 @@ describe('fetch-prioritizer', () => {
     resetFetchPrioritizer();
     vi.clearAllMocks();
     // The read budget is module state: the next test starts with it unspent.
-    recordReportedBudgets('GET', new Response(null, { headers: { RateLimit: '"read";r=1000;t=300', 'RateLimit-Policy': '"read";q=1000;w=300' } }));
+    recordReportedBudgets(new Response(null, { headers: { RateLimit: '"read";r=1000;t=300', 'RateLimit-Policy': '"read";q=1000;w=300' } }));
     vi.useRealTimers();
   });
 

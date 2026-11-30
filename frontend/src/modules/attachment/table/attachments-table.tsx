@@ -49,7 +49,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const [columns, setColumns] = useColumnVisibility(useColumns(channel));
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
-  // Default view (no search, default sort) reads the canonical org query that SyncService prefetches; any other filter uses the infinite query.
+  // Default view (no search, default sort) reads the canonical org query that the background fill prefetches; any other filter uses the infinite query.
   const isDefaultView = isDefaultListView({ q, orderBy }, attachmentsSearchDefaults);
 
   const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });

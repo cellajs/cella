@@ -34,7 +34,7 @@ export const uploadTokenSchema = z
     signature: z.string().nullable(),
     params: z
       .object({ auth: z.object({ key: z.string(), expires: z.string().optional() }) })
-      .catchall(z.any())
+      .catchall(z.unknown())
       .nullable(),
   })
   .openapi('UploadToken', {

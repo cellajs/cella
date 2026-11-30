@@ -1,7 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { getYjsOwnedFields, guardYjsOwnedFields } from '~/modules/common/blocknote/yjs-owned-fields';
+import { getYjsOwnedFields, guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
 import { cacheUpdate, writeKeepingMark } from '~/query/basic/cache-mutations';
 import type { ItemData } from '~/query/basic/types';
 import { hasMutationOfRow, isQueued } from '~/query/offline/mutation-queue';

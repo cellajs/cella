@@ -33,8 +33,8 @@ export async function createServiceAccountOp(ctx: UserContext, input: CreateServ
         createdBy: creatorId,
       },
     });
-    if (!input.key) return { serviceAccount, apiKey: null };
-    const apiKey = await issueApiKey(txCtx, { account: serviceAccount, createdBy: creatorId, key: input.key });
+    if (!input.apiKey) return { serviceAccount, apiKey: null };
+    const apiKey = await issueApiKey(txCtx, { account: serviceAccount, createdBy: creatorId, key: input.apiKey });
     return { serviceAccount, apiKey };
   });
 

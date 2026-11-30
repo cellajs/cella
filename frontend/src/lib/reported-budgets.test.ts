@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { msUntilBudget, recordReportedBudgets } from '~/lib/reported-budgets';
 
-const report = (left: string, policy: string) =>
-  recordReportedBudgets('GET', new Response(null, { headers: { RateLimit: left, 'RateLimit-Policy': policy } }));
+const report = (left: string, policy: string, status = 200) =>
+  recordReportedBudgets(new Response(null, { status, headers: { RateLimit: left, 'RateLimit-Policy': policy } }));
 
 describe('reported budgets', () => {
   afterEach(() => {
@@ -31,6 +31,17 @@ describe('reported budgets', () => {
 
     expect(msUntilBudget('read', 0.3)).toBe(0);
     expect(msUntilBudget('points', 0.3)).toBe(60_000);
+  });
+
+  // Every refused GET booked the read budget: a list its own limiter refused held every range read and refetched in a loop.
+  it('must not hold reads back via a GET that a limiter of its own refused, while the read budget holds them on its own refusal', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    report('"read";r=900;t=60', '"read";q=1000;w=300');
+    report('"presignedUrl";r=0;t=30', '"presignedUrl";q=100;w=60', 429);
+    expect(msUntilBudget('read', 0)).toBe(0);
+
+    report('"read";r=0;t=45', '"read";q=1000;w=300', 429);
+    expect(msUntilBudget('read', 0)).toBe(45_000);
   });
 
   it('must not hold background work back via a policy no response reported', () => {

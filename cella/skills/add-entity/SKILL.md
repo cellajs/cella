@@ -249,7 +249,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
-  the channel from the slug (`resolveChannelBySlug`) into the route context and calls `guardNavTabs`
+  the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`
+  and a component read the row from the query cache) and calls `guardNavTabs`
   with `slotConfig: channelSlotConfig(<name>, '<name>.tabs')`; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
   `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic and
   components go in the module's `route-logic.ts` and `route-components.tsx`.

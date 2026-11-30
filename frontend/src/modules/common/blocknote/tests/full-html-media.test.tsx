@@ -113,6 +113,36 @@ describe('BlockNoteFullHtml media', () => {
     expect(watcher.sources.filter((src) => bypasses.some((ref) => src?.includes(ref)))).toEqual([]);
   });
 
+  // What a client writes through Yjs reaches every open editor before the relay blanks it; each render reads the card through the same check.
+  it('must not load an image from another site, or link to a script, via a link card', async () => {
+    const asset = `${appConfig.mediaAssetOrigin}/${'b'.repeat(64)}.png`;
+    const card = (id: string, props: Record<string, unknown>) => ({
+      id,
+      type: 'linkCard',
+      props: { url: 'https://www.example.com/post', title: 'A post', fetchStatus: 'ok', ...props },
+      children: [],
+    });
+    const document = JSON.stringify([
+      card('external', { image: 'https://evil.example/pixel.png', icon: asset, publisher: 'Bank' }),
+      card('script', { url: 'javascript:alert(1)', image: asset }),
+      paragraph('text survives'),
+    ]);
+    const watcher = watchImageSources(container);
+
+    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} organizationId={organizationId} />));
+    await vi.waitFor(() => expect(container.textContent).toContain('text survives'));
+    watcher.stop();
+
+    expect(watcher.sources.filter((src) => src?.includes('evil.example'))).toEqual([]);
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([asset]);
+    const links = [...container.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]);
+    expect(links).toEqual([['https://www.example.com/post', '_blank', 'noopener noreferrer']]);
+    // The card names the host it links to, never the page's own claim.
+    expect(container.textContent).toContain('example.com');
+    expect(container.textContent).not.toContain('Bank');
+    expect(container.textContent).toContain('javascript:alert(1)');
+  });
+
   it('shows whose device holds a file not uploaded yet, renders nothing for a gone one, and shows the file once it arrives', async () => {
     releasePresign();
     const pendingId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b01';

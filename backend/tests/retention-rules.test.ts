@@ -283,6 +283,7 @@ describe('apply_retention() row rules', () => {
         clientId: nanoid(8),
         name: 'lms',
         status: 'active',
+        privateJwk: 'a key the check needs, never decrypted',
       })
       .returning();
     const ltiAccount = async ({ at, launched, connectionId, member }: { at: Date; launched?: boolean; connectionId?: string; member?: boolean }) => {

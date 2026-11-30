@@ -6,11 +6,9 @@ import { updateStamps } from '#/db/utils/stamps';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { resolveEntities } from '#/modules/entities/entities-queries';
-import { holdsLtiTabs, linkContext, ltiTabClosure, ltiTabTypeRefusal } from '#/modules/lti-platform/helpers/context-channel';
+import { assertLtiTabOpens, holdsLtiTabs, linkContext, ltiTabClosure } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
-import { ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
-import type { LtiInstallationModel } from '#/modules/lti-platform/lti-installations-db';
 import {
   deleteLtiResourceLink,
   findLtiChannelTabs,
@@ -21,26 +19,20 @@ import {
   insertLtiResourceLink,
   updateLtiResourceLink,
 } from '#/modules/lti-platform/lti-platform-queries';
-import type {
-  listLtiInstallationTabsQuerySchema,
-  listLtiResourceLinksQuerySchema,
-  listLtiTabsQuerySchema,
-  ltiTabRefusals,
-} from '#/modules/lti-platform/lti-platform-schema';
+import type { listLtiChannelTabsQuerySchema, listLtiInstallationTabsQuerySchema } from '#/modules/lti-platform/lti-platform-schema';
 import type { LtiAudience, LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import { log } from '#/utils/logger';
 
-/** A resource link as the routes answer it, its writers still ids. */
-const toLtiResourceLink = (link: LtiResourceLinkModel) => ({
+/** A resource link as the routes answer it, named after its LTI tool, its writers still ids. */
+const toLtiResourceLink = (link: LtiResourceLinkModel, title: string) => ({
   id: link.id,
   channelType: link.channelType,
   channelId: link.channelId,
   installationId: link.installationId,
-  title: link.title,
-  custom: link.custom,
+  title,
   enabled: link.enabled,
   audience: link.audience,
   createdAt: link.createdAt,
@@ -61,51 +53,42 @@ async function getUpdatableLtiResourceLink(ctx: UserContext, id: string) {
 }
 
 /**
- * Refuses an installation a tab in a channel of `channelType` where it may not get one (`ltiTabTypeRefusal`).
- * @throws AppError 409 `lti_channel_type_holds_no_tabs` or `lti_channel_type_not_allowed` with the channel's type.
- */
-const assertAllowsLtiTab = (installation: Pick<LtiInstallationModel, 'channelTypes'>, channelType: ChannelEntityType) => {
-  const refusal = ltiTabTypeRefusal(installation, channelType);
-  if (refusal) throw new AppError(409, refusal, 'warn', { entityType: channelType });
-};
-
-/**
  * The tabs of a channel that open (`ltiTabClosure`) and open for the caller (`opensFor`), as a launch decides both, for
  * a caller who may read the channel. Those switched off go to whoever may switch them (`getLtiTabsOp`).
  */
-export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiResourceLinksQuerySchema>) {
+export async function getLtiResourceLinksOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   const opener = { personId: ctx.var.user.id, memberships: ctx.var.memberships };
   const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
   const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, order: orderBy.order });
-  const opened = tabs.flatMap(({ resourceLink, account, installation }) =>
+  const opened = tabs.flatMap(({ resourceLink, account, installation, client }) =>
     !ltiTabClosure({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
-      ? [resourceLink]
+      ? [toLtiResourceLink(resourceLink, client.name)]
       : [],
   );
-  return withActorRefs(ctx, opened.map(toLtiResourceLink));
+  return withActorRefs(ctx, opened);
 }
 
 /**
  * A channel's tabs of LTI tools, for a caller who may update it, which an archived channel refuses: each approved LTI
  * installation of the tenant that an admin allowed in the channel's type, a disabled one or one not allowed there only
  * where it has a tab, whether its tab here, on, lets it read who is in the channel, why the caller may not place it or
- * switch it on, which is why its tab here does not open, and its resource link once placed. None in a channel type that
- * holds no tabs.
+ * switch it on, which is why its tab here, on, does not open (`ltiTabClosure`), and its resource link once placed.
+ * None in a channel type that holds no tabs.
  */
-export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiTabsQuerySchema>) {
+export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>) {
   const { tenantId } = ctx.var;
   await getValidChannel(ctx, channelId, channelType, 'update');
   if (!holdsLtiTabs(channelType)) return [];
   const isContext = !!linkContext({ channelType, channelId });
+  const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
   const records = await findLtiInstallations(ctx, { tenantId, order: orderBy.order });
   const links = await findLtiResourceLinks(ctx, { tenantId, channelId, order: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
     const link = links.find(({ installationId }) => installationId === account.id);
-    const refusal: (typeof ltiTabRefusals)[number] | null =
-      account.status !== 'active' ? 'lti_installation_disabled' : ltiTabTypeRefusal(installation, channelType) && 'lti_channel_type_not_allowed';
-    if (!installation.approvedAt || (refusal && !link)) return [];
-    const readsMembers = isContext && !refusal && installation.grantedScopes.some((scope) => ltiServiceScope(scope) === ltiNrps.scope);
+    const refusal = ltiTabClosure({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
+    if (account.status === 'pending' || (refusal && !link)) return [];
+    const readsMembers = isContext && !refusal && installation.grantedScopes.includes(ltiNrps.accessScope);
     return [
       {
         id: account.id,
@@ -116,7 +99,7 @@ export async function getLtiTabsOp(ctx: UserContext, { channelType, channelId, o
         status: account.status,
         readsMembers,
         refusal,
-        resourceLink: link ? { id: link.id, title: link.title, enabled: link.enabled, audience: link.audience } : null,
+        resourceLink: link ? { id: link.id, enabled: link.enabled, audience: link.audience } : null,
       },
     ];
   });
@@ -164,8 +147,6 @@ interface CreateLtiResourceLinkInput {
   channelType: ChannelEntityType;
   channelId: string;
   installationId: string;
-  title: string;
-  custom?: Record<string, string>;
   audience?: LtiAudience;
 }
 
@@ -173,23 +154,20 @@ interface CreateLtiResourceLinkInput {
  * Places an approved, active LTI installation of the tenant in a channel as a tab that is on, for a caller who may
  * update the channel. Its own token then reads the people of the channel when it is an LTI context (`ltiToolGuard`). A
  * channel holds one tab of an installation.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant, 409 `lti_installation_not_approved` for one
- *   that waits for an approval, 409 `lti_channel_type_holds_no_tabs` or `lti_channel_type_not_allowed` in a channel
- *   type it may not get a tab in (`ltiTabTypeRefusal`), 409
- *   `lti_installation_disabled` for a disabled one, 409 `resource_already_exists` for one placed in the channel before,
- *   and what `getValidChannel` throws.
+ * @throws AppError 404 `not_found` for no LTI installation of the tenant, the closure the tab would have
+ *   (`assertLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
+ *   `getValidChannel` throws.
  */
 export async function createLtiResourceLinkOp(
   ctx: UserContext,
-  { channelType, channelId, installationId, title, custom = {}, audience = 'members' }: CreateLtiResourceLinkInput,
+  { channelType, channelId, installationId, audience = 'members' }: CreateLtiResourceLinkInput,
 ) {
   const { tenantId } = ctx.var;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   const found = await findLtiInstallation(ctx, { id: installationId, tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
-  if (!found.installation.approvedAt) throw new AppError(409, 'lti_installation_not_approved', 'warn', { meta: { installationId } });
-  assertAllowsLtiTab(found.installation, channelType);
-  if (found.account.status !== 'active') throw new AppError(409, 'lti_installation_disabled', 'warn', { meta: { installationId } });
+  const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+  assertLtiTabOpens({ ...found, link: { enabled: true, channelType, channelId }, archivedChannelIds }, { installationId });
 
   const link = await insertLtiResourceLink(ctx, {
     values: {
@@ -198,38 +176,32 @@ export async function createLtiResourceLinkOp(
       channelId,
       ...channelIdColumnsOf(entity),
       installationId: found.account.id,
-      title,
-      custom,
       audience,
       createdBy: ctx.var.actor.id,
     },
   });
   log.info('LTI resource link created', { resourceLinkId: link.id, installationId, channelType, channelId });
-  return withActorRef(ctx, toLtiResourceLink(link));
+  return withActorRef(ctx, toLtiResourceLink(link, found.client.name));
 }
 
 /**
- * Renames a resource link, replaces its custom values, changes whom its tab opens for or switches it on or off, for a
- * caller who may update its channel. Switching on takes an active installation allowed in the channel's type.
- * @throws AppError 409 `lti_installation_disabled`, `lti_channel_type_holds_no_tabs` or `lti_channel_type_not_allowed`
- *   for switching on, and what `getUpdatableLtiResourceLink` throws.
+ * Changes whom a resource link's tab opens for or switches it on or off, for a caller who may update its channel.
+ * Switching on refuses the closure the tab would have (`assertLtiTabOpens`).
+ * @throws AppError 404 `not_found` once its installation is gone, the closure for switching on, and what
+ *   `getUpdatableLtiResourceLink` throws.
  */
-export async function updateLtiResourceLinkOp(
-  ctx: UserContext,
-  id: string,
-  changes: { title?: string; custom?: Record<string, string>; enabled?: boolean; audience?: LtiAudience },
-) {
+export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
+  const found = await findLtiInstallation(ctx, { id: link.installationId, tenantId: ctx.var.tenantId });
+  if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   if (changes.enabled && !link.enabled) {
-    const found = await findLtiInstallation(ctx, { id: link.installationId, tenantId: ctx.var.tenantId });
-    if (found && found.account.status !== 'active')
-      throw new AppError(409, 'lti_installation_disabled', 'warn', { meta: { installationId: link.installationId } });
-    if (found) assertAllowsLtiTab(found.installation, link.channelType);
+    const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
+    assertLtiTabOpens({ ...found, link: { ...link, enabled: true }, archivedChannelIds }, { installationId: link.installationId });
   }
   const updated = await updateLtiResourceLink(ctx, { id: link.id, values: { ...changes, ...updateStamps(ctx.var.actor.id) } });
   if (changes.enabled !== undefined && changes.enabled !== link.enabled)
     log.info(`LTI resource link switched ${changes.enabled ? 'on' : 'off'}`, { resourceLinkId: link.id, installationId: link.installationId });
-  return withActorRef(ctx, toLtiResourceLink(updated ?? link));
+  return withActorRef(ctx, toLtiResourceLink(updated ?? link, found.client.name));
 }
 
 /**

@@ -1,8 +1,9 @@
 import { appConfig } from 'shared';
 import { monitoringEnabled } from '~/lib/monitoring';
+import { copyDays } from '~/lib/retention-schedule';
 import { LegalContact, SupportEmailLink } from '~/modules/marketing/legal/legal-contact';
 import { LegalSection } from '~/modules/marketing/legal/legal-section';
-import { ProcessedDataTypes, Subprocessors } from '~/modules/marketing/legal/legal-tables';
+import { ProcessedDataTypes, RetentionTable, Subprocessors } from '~/modules/marketing/legal/legal-tables';
 
 export function PrivacyText() {
   const appName = appConfig.name;
@@ -11,7 +12,7 @@ export function PrivacyText() {
 
   return (
     <div id="privacy-content">
-      <LegalSection subject="privacy" id="overview" lastUpdated="November 26, 2026">
+      <LegalSection subject="privacy" id="overview" lastUpdated="November 30, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
@@ -31,22 +32,24 @@ export function PrivacyText() {
         {appConfig.has.demos && (
           <p>
             A demo needs no email address: it runs on a throwaway account that only your browser can open. To cap how many demos one address takes, we
-            keep a hash of your IP address for a day; the demo itself goes with everything you put in it after {appConfig.retention.demoTenantDays}{' '}
-            days.
+            keep a hash of your IP address for a day.
           </p>
         )}
         <ProcessedDataTypes />
-        <p>
-          We back up the database daily and keep each backup, in the EU, for {appConfig.retention.backupDays} days, to recover from a disaster and for
-          nothing else. Earlier versions of stored files are kept as long. What we remove is gone from every copy {appConfig.retention.backupDays}{' '}
-          days later.
-        </p>
         <p>
           When our servers report to a monitoring service, they send a record of each request they handle: its time, route, address without secrets,
           status and duration, your browser, your user id, the id and name of your organization and of its workspace, and, when our error monitoring
           runs in your browser, the random id of the page load that made it. Their log lines carry your user id, the id of your sign-in session, and
           an error's message and stack. These records leave out your IP address, passwords and sign-in tokens, and the database queries in them carry
           none of the values you entered.
+        </p>
+      </LegalSection>
+
+      <LegalSection subject="privacy" id="retention">
+        <RetentionTable />
+        <p>
+          We back up the database daily and keep each backup, in the EU, for {copyDays} days, to recover from a disaster and for nothing else. Earlier
+          versions of stored files are kept as long.
         </p>
       </LegalSection>
 

@@ -297,7 +297,7 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
 
 /**
  * Rows of a scope the client cannot fetch one by one: the refetch mark recovers its lists, at once on screen, else when
- * opened or read by the sync service, and `recountUnseen` asks for an exact unseen recount.
+ * opened or read by the background fill, and `recountUnseen` asks for an exact unseen recount.
  */
 export function invalidateUndelivered(
   productType: ProductEntityType,

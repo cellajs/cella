@@ -14,7 +14,7 @@ import { fallbackContentRef } from '~/utils/fallback-content-ref';
 export function AttachmentDialogHandler() {
   const navigate = useNavigate();
   const isOpen = useSearch({ strict: false, select: (s) => !!s[attachmentDialogParam] });
-  const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organization?.id });
+  const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organizationId });
 
   useEffect(() => {
     if (!isOpen) return;

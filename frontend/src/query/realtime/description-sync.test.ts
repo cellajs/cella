@@ -30,8 +30,8 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/basic/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { registerDescriptionColumns } = await import('~/modules/common/blocknote/yjs-owned-fields');
-const { patchCollaborativeDescription } = await import('~/modules/common/blocknote/description-updater');
+const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
+const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
 const { fetchRangeAndPatch } = await import('~/query/realtime/cache-ops');
 
 // The synthetic 'task' type exists only in this file's shared mock, hence the cast.

@@ -59,6 +59,7 @@ const isPublicIPv4 = (ip: string): boolean => {
   if (a === 169 && b === 254) return false;
   if (a === 100 && b >= 64 && b <= 127) return false;
   if (a === 198 && (b === 18 || b === 19)) return false; // 198.18.0.0/15 benchmarking
+  if (a === 192 && b === 0 && c === 0) return false; // 192.0.0.0/24 protocol assignments
   if ((a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) return false; // documentation
   return true;
 };
@@ -121,9 +122,9 @@ export const isPublicPeer = (ip: string): boolean => {
 
 /**
  * Whether the app may connect to an address: the guarded fetch's question, where refusing more is safer. Besides what
- * `isPublicPeer` refuses, it refuses benchmarking, documentation, multicast, reserved, site-local and local-use NAT64
- * ranges, and a form whose IPv4 address it refuses (`embeddedIPv4`: mapped, compatible, translated, NAT64, 6to4).
- * Invalid input counts as not public.
+ * `isPublicPeer` refuses, it refuses protocol-assignment, benchmarking, documentation, multicast, reserved, site-local
+ * and local-use NAT64 ranges, and a form whose IPv4 address it refuses (`embeddedIPv4`: mapped, compatible, translated,
+ * NAT64, 6to4). Invalid input counts as not public.
  */
 export const isPublicDestination = (ip: string): boolean => {
   if (!isPublicPeer(ip)) return false;

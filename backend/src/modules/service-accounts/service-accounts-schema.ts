@@ -85,7 +85,7 @@ export const createServiceAccountBodySchema = z.object({
   /** Organization role of the account; capped at the creator's own role. */
   role: z.enum(hierarchy.getRoles('organization')),
   /** One-step "create API key": the first key is issued together with the account. */
-  key: apiKeyInputSchema.optional(),
+  apiKey: apiKeyInputSchema.optional(),
 });
 
 export const updateServiceAccountBodySchema = z.object({

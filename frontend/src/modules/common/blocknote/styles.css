@@ -31,9 +31,6 @@
   cursor: default;
 }
 .bn-editor[contenteditable="false"] .bn-add-file-button {
-  pointer-events: none;
-}
-.bn-editor[contenteditable="false"] .bn-add-file-button-text {
   display: none;
 }
 
@@ -153,12 +150,17 @@
   line-height: 1.3;
 }
 
-/* Editor links follow link-inline (tailwind.css): the same three underline tiers. */
-.bn-container.bn-shadcn a {
+/* Editor links follow link-inline (tailwind.css): the same three underline tiers, on every link but a link card's tile. */
+.bn-container.bn-shadcn a:not([data-link-card]) {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration), transparent);
+}
+
+/* BlockNote's own editor rule reverts a link's decoration, which would underline the tile. */
+.bn-shadcn .bn-editor a[data-link-card] {
+  text-decoration: none;
 }
 
 .bn-link-toolbar > button.px-3 {
@@ -173,17 +175,17 @@
   }
 }
 
-.bn-container.bn-shadcn a:focus-visible {
+.bn-container.bn-shadcn a:not([data-link-card]):focus-visible {
   text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
 }
 
 @media (hover: hover) {
-  .bn-container.bn-shadcn a:hover {
+  .bn-container.bn-shadcn a:not([data-link-card]):hover {
     text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
   }
 }
 
-.bn-container.bn-shadcn a:active {
+.bn-container.bn-shadcn a:not([data-link-card]):active {
   text-decoration-color: currentColor;
 }
 

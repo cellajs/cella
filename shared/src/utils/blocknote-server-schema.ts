@@ -11,6 +11,7 @@ import {
   type CustomBlockType,
   checklistItemConfig,
   codeBlockConfig,
+  linkCardConfig,
   mediaBlockConfigs,
   mentionConfig,
   notifyConfig,
@@ -66,6 +67,7 @@ export const serverBlockNoteSchema = BlockNoteSchema.create().extend({
     video: { ...defaultBlockSpecs.video, config: mediaBlockConfigs.video },
     checklistItem: createBlockSpec(checklistItemConfig, { render: renderInlineBlock })(),
     notify: createBlockSpec(notifyConfig, { render: renderInlineBlock })(),
+    linkCard: createBlockSpec(linkCardConfig, { render: () => ({ dom: serverDocument().createElement('div') }) })(),
     // No highlighter server-side: only the node spec matters.
     codeBlock: createCodeBlockSpec(codeBlockConfig),
   } satisfies Record<CustomBlockType, unknown>,

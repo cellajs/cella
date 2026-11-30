@@ -25,8 +25,9 @@ export const ltiInstallationsTable = snakeCase.table('lti_installations', {
   releasedFields: jsonb().$type<LtiReleasableField[]>().notNull().default([]),
   /** Empty until an admin grants some; never more than the registration asked for. A token's scopes are read here at every request. */
   grantedScopes: jsonb().$type<AccessScope[]>().notNull().default([]),
-  /** Empty until an admin allows some; only types that hold tabs count (`ltiTabTypeRefusal`). */
+  /** Empty until an admin allows some; only types that hold tabs count (`holdsLtiTabs`). */
   channelTypes: jsonb().$type<ChannelEntityType[]>().notNull().default([]),
+  /** The record of the approval; the account leaving `pending` is what approves. */
   approvedAt: isoTimestamp(),
   approvedBy: writerColumn(),
   ...auditColumns(),

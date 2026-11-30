@@ -17,7 +17,7 @@ const phoneMotionClass = tw('max-sm:duration-350 max-sm:data-ending-style:durati
 
 // `--phone-rise` is where the dialog comes from and goes back to; a caller's inline value wins over the 144px default
 const phoneRiseClass = tw(
-  'max-sm:[--phone-rise:144px] max-sm:motion-safe:data-ending-style:translate-y-(--phone-rise) max-sm:motion-safe:data-starting-style:translate-y-(--phone-rise) max-sm:motion-safe:starting:translate-y-(--phone-rise)',
+  'max-sm:[--phone-rise:144px] max-sm:motion-safe:data-ending-style:translate-y-(--phone-rise) max-sm:motion-safe:starting:translate-y-(--phone-rise)',
 );
 
 /** Writes the visual viewport's height on its dialog, so a full screen dialog ends at the keyboard's edge; kept off :root, a keyboard opening restyles only that subtree. */
@@ -59,7 +59,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'bg-overlay fixed inset-0 z-115 transition-opacity duration-200 in-[.sheeter-open]:z-125 data-ending-style:opacity-0 data-starting-style:opacity-0',
+        'bg-overlay fixed inset-0 z-115 transition-opacity duration-200 in-[.sheeter-open]:z-125 data-ending-style:opacity-0 starting:opacity-0',
         className,
       )}
       {...props}
@@ -109,11 +109,11 @@ export function DialogContent({
           data-dock={dock}
           className={cn(
             'bg-background relative mx-auto grid w-[95vw] max-w-full grid-cols-1 gap-4 overflow-x-clip overscroll-none rounded-lg p-4 shadow-lg focus-visible:outline-hidden',
-            // A transition: a close during the enter reverses from where the dialog is. `starting:` covers a dialog mounted open
-            'transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 starting:opacity-0',
+            // A transition: a close during the enter reverses from where the dialog is. `starting:` is the enter: the dialoger mounts each dialog open, which gets no `data-starting-style`
+            'transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:opacity-0 starting:opacity-0',
             dock
-              ? 'shadow-floating ease-drawer duration-300 motion-safe:data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full motion-safe:starting:translate-y-full'
-              : 'sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:data-starting-style:scale-95',
+              ? 'shadow-floating ease-drawer duration-300 motion-safe:data-ending-style:translate-y-full motion-safe:starting:translate-y-full'
+              : 'sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95',
             // A container owns the scroll, so the popup only clips
             container ? 'mt-4 overflow-y-clip' : outsideScroll ? 'my-auto' : 'max-h-[calc(100%-2rem)] overflow-y-auto',
             !dock && !container && [phoneScreenClass, phoneMotionClass, phoneRiseClass],

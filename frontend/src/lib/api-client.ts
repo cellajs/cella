@@ -38,11 +38,20 @@ const offlineResponseWaitMs = 1000;
 
 /**
  * A read without a response by then fails as unreachable, whatever the probe found: the API answers while this request's
- * own connection does not. A write keeps waiting: its upload is part of the wait, and one cut off may have been applied.
+ * own connection does not.
  */
 const readLimitMs = 30_000;
 
-/** One abort per request still waiting for its response. */
+/**
+ * A write without a response by then fails as unreachable, as a read does: its upload is part of the wait. One cut off
+ * may have been applied, and its replay by `stx` finds it done.
+ */
+const writeLimitMs = 60_000;
+
+/** A JSON body that has not arrived by then, counted from its headers, fails as unreachable. Other bodies, such as a stream, take their time. */
+const jsonBodyLimitMs = 30_000;
+
+/** One abort per request still waiting for its response or its JSON body. */
 const waitingRequests = new Set<AbortController>();
 
 /** Fails a waiting request as a network error: a write then pauses and is stored for replay, a read stops waiting. */
@@ -64,26 +73,38 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   const slowResponse = onlineManager.isOnline()
     ? setTimeout(() => (onlineManager.isOnline() ? void reportNetworkFailure() : abortUnreachable(unreachable)), responseWaitMs)
     : setTimeout(() => abortUnreachable(unreachable), offlineResponseWaitMs);
-  const noResponse = ['GET', 'HEAD'].includes(request.method) ? setTimeout(() => abortUnreachable(unreachable), readLimitMs) : undefined;
+  const responseLimitMs = ['GET', 'HEAD'].includes(request.method) ? readLimitMs : writeLimitMs;
+  const noResponse = setTimeout(() => abortUnreachable(unreachable), responseLimitMs);
+  let noBody: ReturnType<typeof setTimeout> | undefined;
   waitingRequests.add(unreachable);
   let response: Response;
 
   try {
     response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
+    clearTimeout(slowResponse);
+    clearTimeout(noResponse);
+    // A JSON body is read here, under its own limit: its reader then reads it from memory.
+    if (response.body && response.headers.get('content-type')?.includes('json')) {
+      noBody = setTimeout(() => abortUnreachable(unreachable), jsonBodyLimitMs);
+      const { status, statusText, headers } = response;
+      response = new Response(await response.arrayBuffer(), { status, statusText, headers });
+    }
   } catch (error) {
-    // Network-level failure (no HTTP response), probe actual connectivity
-    if (error instanceof TypeError) void reportNetworkFailure();
-    throw error;
+    // No HTTP response or a body cut off: probe connectivity. An abort of ours fails with its reason, whatever a body read threw.
+    const failure = unreachable.signal.aborted ? unreachable.signal.reason : error;
+    if (failure instanceof TypeError) void reportNetworkFailure();
+    throw failure;
   } finally {
     clearTimeout(slowResponse);
     clearTimeout(noResponse);
+    clearTimeout(noBody);
     waitingRequests.delete(unreachable);
   }
   // A gateway answering for an absent API proves nothing, as the probe also reads it.
   if (!gatewayStatuses.has(response.status)) reportReachable();
   // Below 500 the API itself answered, so the service is back; a 5xx leaves a raised alert as it is.
   if (response.status < 500) alertStore.getState().setDownAlert(false);
-  recordReportedBudgets(request.method, response);
+  recordReportedBudgets(response);
 
   if (response.ok) return response;
   throw await failedResponseError(response);

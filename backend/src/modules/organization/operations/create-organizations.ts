@@ -9,6 +9,7 @@ import { checkSlugsAvailable } from '#/modules/entities/operations/check-slug';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
 import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
 import { organizationContract } from '#/modules/organization/organization-schema';
 import { log } from '#/utils/logger';
@@ -56,18 +57,20 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
   const { organizationRecords, createdMemberships } = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const organizationRecords = await insertOrganizations(txCtx, {
-      orgs: itemsToCreate.map((item) => ({
-        name: item.name,
-        shortName: item.name,
-        slug: item.slug,
-        tenantId,
-        languageCodes: [appConfig.defaultLanguageCode],
-        welcomeText: defaultWelcomeText,
-        defaultLanguageCode: appConfig.defaultLanguageCode,
-        createdBy: user.id,
-        // A draft holds its invitations until it is published
-        ...(item.draft && hierarchy.canDraft('organization') && { publishedAt: null }),
-      })),
+      orgs: itemsToCreate.map(
+        (item): InsertOrganizationModel => ({
+          name: item.name,
+          shortName: item.name,
+          slug: item.slug,
+          tenantId,
+          languageCodes: [appConfig.defaultLanguageCode],
+          welcomeText: defaultWelcomeText,
+          defaultLanguageCode: appConfig.defaultLanguageCode,
+          createdBy: user.id,
+          // A draft holds its invitations until it is published
+          ...(item.draft && hierarchy.canDraft('organization') && { publishedAt: null }),
+        }),
+      ),
     });
     const membershipInserts = organizationRecords.map((org) => ({ userId: user.id, createdBy: user.id, role: creatorRole, entity: org }));
     const createdMemberships = await insertMemberships(txCtx, { items: membershipInserts });

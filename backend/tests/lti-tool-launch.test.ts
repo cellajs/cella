@@ -3,16 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { and, eq, sql } from 'drizzle-orm';
 import { decodeJwt, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { nanoid } from 'nanoid';
-import {
-  approveLtiInstallation,
-  createLtiRegistrationLink,
-  createLtiResourceLink,
-  deleteLtiConnection,
-  getMe,
-  inviteMembers,
-  startLtiLaunch,
-  startLtiToolRegistration,
-} from 'sdk';
+import { deleteLtiConnection, getMe, inviteMembers } from 'sdk';
 import { appConfig, getEntityPolicies, getPolicyPermissions, hierarchy, policyMatrix } from 'shared';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/utils/embedded-session';
 import { generateId } from 'shared/utils/entity-id';
@@ -26,13 +17,10 @@ import { createSession } from '#/modules/auth/core/sessions/operations/create-se
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person';
-import { planLtiContextChannel, setsUpLtiContext, storedLtiContextChannel } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
-import { importLtiMembersOp, ltiMemberImportQueue, maxContextsPerHour } from '#/modules/auth/flows/lti/operations/import-lti-members';
-import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
+import { setsUpLtiContext } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
+import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
-import { maxLtiDeployments } from '#/modules/connections/connections-schema';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
@@ -40,18 +28,16 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
-import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import { authCookie, cookieChange, createTestOrganization, createTestUser, sentMails, sessionRow } from './helpers';
+import { approveLtiTool, fetchApp, launchLtiTab, pageExchange, placeLtiTool, registerAppAtItself } from './lti-helpers';
 import {
   browserKeyCookieOf,
   decodeHtml,
   embeddedHeaders,
   embeddedSessionOf,
   handoffCodeOf,
-  parseForm,
   redeemHandoff,
-  sendLtiAuthenticationRequest,
   startTestOauthServer,
   type TestOauthServer,
 } from './oauth-helpers';
@@ -73,14 +59,6 @@ vi.mock('#/modules/lti-platform/launch-context', async (importOriginal) => {
 setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
-/** The storage exchange a login or launch page carries in its body. */
-const pageExchange = (page: string) => {
-  const exchange: { subject: string; key: string; value?: string; next?: string; origin: string; target?: string } = JSON.parse(
-    decodeHtml(/data-exchange="([^"]*)"/.exec(page)?.[1] ?? '{}'),
-  );
-  return exchange;
-};
-
 /** The organization role of a person whose context role is the top one: the highest that may not update the organization. */
 const topLtiOrganizationRole = hierarchy
   .getRoles('organization')
@@ -88,15 +66,12 @@ const topLtiOrganizationRole = hierarchy
 
 describe('LTI launch at the app as an LTI tool', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
   const keyServers: Server[] = [];
 
   afterEach(async () => await clearSecurityTestData());
   afterAll(() => {
     for (const server of keyServers) server.close();
   });
-
-  const fetchApp = (path: string, init?: RequestInit) => baseApp.fetch(new Request(`http://localhost${path}`, init));
 
   /** A platform of its own: an RS256 key pair whose public half a key set on a loopback address serves. */
   async function fakePlatform(name: string) {
@@ -117,7 +92,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
    */
   async function connect(
     platform: Platform,
-    deploymentIds = ['deployment-1'],
     { org: existing, clientId = `${platform.name}-client`, pageOrigin }: { org?: TestOrganization; clientId?: string; pageOrigin?: string } = {},
   ) {
     const org = existing ?? (await createTestOrganization());
@@ -141,7 +115,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
           ...(pageOrigin && { pageOrigin }),
           productFamilyCode: 'test',
           version: '1',
-          deploymentIds,
         },
       })
       .returning();
@@ -224,8 +197,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
   // storage messages go to the connection's authorization origin.
   it("lets only the connection's authorization origin and recorded page origin frame its login and launch pages", async () => {
     onTestFinished(overrideConfig(appConfig, { ltiFrameAncestors: ['https://listed.example.com'] }));
-    const connected = await connect(await fakePlatform('canvas-a'), undefined, { pageOrigin: 'https://school-a.example.com' });
-    await connect(await fakePlatform('canvas-b'), undefined, { pageOrigin: 'https://school-b.example.com' });
+    const connected = await connect(await fakePlatform('canvas-a'), { pageOrigin: 'https://school-a.example.com' });
+    await connect(await fakePlatform('canvas-b'), { pageOrigin: 'https://school-b.example.com' });
     // `connect` puts the authorization endpoint under the issuer.
     const authorization = connected.issuer;
     const framing = `frame-ancestors ${authorization} https://school-a.example.com`;
@@ -326,6 +299,12 @@ describe('LTI launch at the app as an LTI tool', async () => {
         status: 401,
         type: 'lti_launch_invalid',
       },
+      {
+        name: 'no deployment',
+        run: async () => (await launch(connected, { [ltiClaims.deploymentId]: undefined })).response,
+        status: 401,
+        type: 'lti_launch_invalid',
+      },
       { name: 'no sub', run: async () => (await launch(connected, { sub: undefined })).response, status: 403, type: 'lti_launch_anonymous' },
       {
         name: 'no roles claim',
@@ -410,28 +389,10 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // Contract: a platform deploys one registration in several places under one client id (LTI Core 1.3, section 3.1.3).
-  // Two first launches of new deployments at once both record theirs; past the cap a new one is refused.
-  it('launches every deployment of the platform, records two new ones launched at once, and refuses one past the cap', async () => {
+  it('launches every deployment the platform signs', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    const posts = await Promise.all(
-      ['deployment-2', 'deployment-3'].map(async (deploymentId) => {
-        const started = await login(connected);
-        const idToken = await sign({ ...launchClaims(connected, started.nonce), [ltiClaims.deploymentId]: deploymentId }, connected.platform);
-        return { id_token: idToken, state: started.state, storage_value: started.value };
-      }),
-    );
-    const responses = await Promise.all(posts.map((post) => finish(post)));
-
-    expect(responses.map(({ status }) => status)).toEqual([303, 303]);
-    const [row] = await db.select().from(connectionsTable).where(eq(connectionsTable.id, connected.connection.id));
-    expect(isLtiConnection(row) && [...row.config.deploymentIds].sort()).toEqual(['deployment-1', 'deployment-2', 'deployment-3']);
-
-    const full = await connect(
-      await fakePlatform('platform-full'),
-      Array.from({ length: maxLtiDeployments }, (_, index) => `deployment-${index}`),
-    );
-    const refused = await launch(full, { [ltiClaims.deploymentId]: 'deployment-new' });
-    await expectRefusalPage(refused.response, 403, 'lti_deployment_unknown');
+    for (const deploymentId of ['deployment-2', 'deployment-3'])
+      expect((await launch(connected, { [ltiClaims.deploymentId]: deploymentId })).response.status, deploymentId).toBe(303);
   });
 
   // Attack: every frame of the app on the platform's page sends the partitioned browser key cookie, and a token can
@@ -826,7 +787,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it("makes a new account for a person another tenant's connection to the same issuer knows, with no membership there", async () => {
     const victim = await connect(await fakePlatform('platform-a'));
     expect((await launch(victim, { sub: 'lms-person' })).response.status).toBe(303);
-    const attacker = await connect(await fakePlatform('platform-a'), ['deployment-1'], { clientId: 'attacker-client' });
+    const attacker = await connect(await fakePlatform('platform-a'), { clientId: 'attacker-client' });
     expect(attacker.issuer).toBe(victim.issuer);
 
     expect((await launch(attacker, { sub: 'lms-person' })).response.status).toBe(303);
@@ -859,7 +820,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(deleted.response.status).toBe(204);
     expect(await courses()).toEqual([expect.objectContaining({ id: course.id, connectionId: null, membershipsUrl })]);
 
-    const second = await connect(platform, ['deployment-1'], { org: first.org, clientId: 'platform-a-client-again' });
+    const second = await connect(platform, { org: first.org, clientId: 'platform-a-client-again' });
     expect((await launch(second, teacher)).response.status).toBe(303);
     // The takeover's launch named no member list: the old connection's address goes with it.
     expect(await courses()).toEqual([
@@ -876,7 +837,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it("leaves a course another active connection holds as it is, and admits that connection's people into it", async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);
-    const second = await connect(platform, ['deployment-1'], { org: first.org, clientId: 'platform-a-second-school' });
+    const second = await connect(platform, { org: first.org, clientId: 'platform-a-second-school' });
     const claim = (school: string) => ({
       context_memberships_url: `https://${school}.example.net/api/lti/courses/course-1/names_and_roles`,
       service_versions: ['2.0'],
@@ -898,21 +859,12 @@ describe('LTI launch at the app as an LTI tool', async () => {
     }
     expect(send).not.toHaveBeenCalled();
 
-    const { id: _id, ...held } = course;
-    await db
-      .insert(ltiContextsTable)
-      .values(Array.from({ length: maxContextsPerHour }, (_, index) => ({ ...held, contextId: `spent-${index}`, importRanAt: getIsoDate() })));
-    expect((await launch(second, { ...elsewhere, ...teacher })).response.status).toBe(303);
-    expect((await courses()).find(({ id }) => id === course.id)).toEqual(course);
-
     const requests: { url: URL; body?: string }[] = [];
     const recording: GuardedTransport = async ({ url, body }) => {
       requests.push({ url, body });
       return new Response(null, { status: 500 });
     };
-    await importLtiMembersOp(course.id, { transport: recording, resolve: async () => [{ address: '127.0.0.1', family: 4 }], retry: true }).catch(
-      () => undefined,
-    );
+    await importLtiMembersOp(course.id, { transport: recording, resolve: async () => [{ address: '127.0.0.1', family: 4 }] }).catch(() => undefined);
     expect(requests.map(({ url }) => url.href)).toEqual([first.connection.config.tokenEndpoint]);
     expect(decodeJwt(new URLSearchParams(requests[0].body).get('client_assertion') ?? '')).toMatchObject({ iss: first.clientId });
   });
@@ -938,46 +890,23 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(identity.email).toBeNull();
   });
 
-  // The template's hierarchy has no channel below the organization: the plan is checked as an app with one meets it.
-  // Attack: an institution Administrator, alone or beside a Learner, sets no context up.
-  it('lets whoever the mapping gives a role that may update set up a context below the organization, and tells anyone else it is not set up', async () => {
-    const { org, connection: ltiConnection } = await connect(await fakePlatform('platform-a'));
-    if (!isLtiConnection(ltiConnection)) throw new Error('the test stored no LTI connection');
-    const ctx = { var: { db } };
-    const context = { id: 'course-1', title: 'Course one', types: [] };
-    const plan = (ltiRoles: string[]) => () => {
-      const role = ltiRoleIn('organization', { ltiRoles, connection: ltiConnection });
-      const setsUp = !!role && setsUpLtiContext(org.id, 'organization', role);
-      return planLtiContextChannel({ connection: ltiConnection, context, channelType: 'organization', setsUp });
+  // The template's hierarchy has no channel below the organization: who sets a context up is checked as an app with one
+  // meets it. Attack: an institution Administrator, alone or beside a Learner, sets no context up.
+  it('lets whoever the mapping gives a role that may update set up a context below the organization, and nobody else', async () => {
+    const { org, connection } = await connect(await fakePlatform('platform-a'));
+    if (!isLtiConnection(connection)) throw new Error('the test stored no LTI connection');
+    const setsUp = (ltiRoles: string[]) => {
+      const role = ltiRoleIn('organization', { ltiRoles, connection });
+      return !!role && setsUpLtiContext(org.id, 'organization', role);
     };
 
-    expect(plan([lisContextRoles.instructor])()).toEqual({ create: context, channelType: 'organization' });
-    expect(plan([lisContextRoles.administrator])()).toEqual({ create: context, channelType: 'organization' });
+    for (const roles of [[lisContextRoles.instructor], [lisContextRoles.administrator]]) expect(setsUp(roles), roles.join(' ')).toBe(true);
     for (const roles of [
       [lisContextRoles.learner],
       [lisInstitutionRoles.administrator],
       [lisContextRoles.learner, lisInstitutionRoles.administrator],
     ])
-      expect(plan(roles), roles.join(' ')).toThrow(expect.objectContaining({ status: 409, type: 'lti_context_not_set_up' }));
-
-    // Once a launch recorded the channel it created, everyone of the context lands there, also through a new
-    // registration of the platform in the tenant.
-    const connection = { tenantId: org.tenantId, issuer: ltiConnection.issuer ?? '' };
-    expect(await storedLtiContextChannel(ctx, { connection, context })).toBeUndefined();
-    const instructor = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, adminRole);
-    await upsertLtiContext(ctx, {
-      values: {
-        ...connection,
-        organizationId: org.id,
-        connectionId: ltiConnection.id,
-        contextId: context.id,
-        types: [],
-        channelType: 'organization',
-        channelId: org.id,
-      },
-      by: instructor.id,
-    });
-    expect(await storedLtiContextChannel(ctx, { connection, context })).toMatchObject({ id: org.id });
+      expect(setsUp(roles), roles.join(' ')).toBe(false);
   });
 
   // Attack: a context the app mapped keeps its channel whatever types a later launch sends. A platform that sends a
@@ -1000,86 +929,21 @@ describe('LTI launch at the app as an LTI tool', async () => {
    * both sides, the test playing the browser and the platform's storage.
    */
   async function launchItself(oauth: TestOauthServer) {
-    const orgWithAdmin = async () => {
-      const org = await createTestOrganization();
-      const admin = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, adminRole);
-      return { org, admin, path: { tenantId: org.tenantId, organizationId: org.id }, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } };
-    };
-    const toolSide = await orgWithAdmin();
-    const platformSide = await orgWithAdmin();
-
-    // The worker answers in-process at the addresses the configuration names.
-    const link = await call(createLtiRegistrationLink, { path: toolSide.path, headers: toolSide.headers });
-    const started = await call(startLtiToolRegistration, {
-      path: platformSide.path,
-      body: { registrationUrl: (link.data as { url: string }).url },
-      headers: platformSide.headers,
-    });
-    const registrationUrl = new URL((started.data as { url: string }).url);
-    const transport: GuardedTransport = ({ url, method, headers, body }) =>
-      fetch(new URL(`${url.pathname}${url.search}`, oauth.issuer), { method, headers, body, redirect: 'manual' });
-    const connection = await registerLtiPlatformOp(
-      {
-        link: registrationUrl.searchParams.get('link') ?? '',
-        openid_configuration: registrationUrl.searchParams.get('openid_configuration') ?? '',
-        registration_token: registrationUrl.searchParams.get('registration_token') ?? undefined,
-      },
-      { transport, resolve: async () => [{ address: '127.0.0.1', family: 4 }] },
+    const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
+    await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes: ['user:read'] });
+    const resourceLinkId = await placeLtiTool(platformSide, installationId);
+    const { initiation, loginPage, put, answer, get, idToken, finished } = await launchLtiTab(
+      oauth.issuer,
+      { platformSide, resourceLinkId },
+      platformSide.admin.sessionCookie,
     );
-    if (!isLtiConnection(connection)) throw new Error('the registration stored no LTI connection');
-    // The key set lives on the worker's own listener in a test.
-    await db
-      .update(connectionsTable)
-      .set({ config: { ...connection.config, jwksUri: `${oauth.issuer}/jwks` } })
-      .where(eq(connectionsTable.id, connection.id));
-    const [installationId] = connection.config.deploymentIds;
-    await call(approveLtiInstallation, {
-      path: { ...platformSide.path, ltiInstallationId: installationId },
-      body: { releasedFields: ['name'], grantedScopes: ['user:read'], channelTypes: ['organization'] },
-      headers: platformSide.headers,
-    });
-    const placed = await call(createLtiResourceLink, {
-      path: platformSide.path,
-      body: { channelType: 'organization', channelId: platformSide.org.id, installationId, title: 'Tool side' },
-      headers: platformSide.headers,
-    });
 
-    // The platform's frame loads its login initiation page, which posts cross-site to the LTI tool's login.
-    const launchStart = await call(startLtiLaunch, {
-      path: { ...platformSide.path, ltiResourceLinkId: (placed.data as { id: string }).id },
-      headers: platformSide.headers,
-    });
-    const startToken = new URL((launchStart.data as { url: string }).url).searchParams.get('token') ?? '';
-    const initiation = parseForm(await (await fetchApp(`/lti-launches/~initiate-login?token=${startToken}`)).text());
     expect(initiation.action).toBe(`${appConfig.backendAuthUrl}/lti/login?lti_storage_target=_parent`);
-    const loginPage = await fetchApp('/auth/lti/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://lms.example.com' },
-      body: new URLSearchParams(initiation.fields),
-    });
-    expect(loginPage.status).toBe(200);
     expect(loginPage.headers.get('Content-Security-Policy')).toContain(`frame-ancestors ${new URL(appConfig.oauthUrl).origin}`);
-
-    // The platform's storage, then the redirects and posts between the two sides.
-    const storage = new Map<string, string>();
-    const put = pageExchange(await loginPage.text());
     expect(put).toMatchObject({ subject: 'lti.put_data', origin: new URL(appConfig.oauthUrl).origin });
-    storage.set(put.key, put.value ?? '');
-    const authorization = new URL(put.next ?? '');
-    const answer = await sendLtiAuthenticationRequest(oauth.issuer, authorization.searchParams, platformSide.admin.sessionCookie);
     expect(answer.action).toBe(ltiLaunchUrl());
-
-    const launchPage = await fetchApp('/auth/lti/launch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: new URL(appConfig.oauthUrl).origin },
-      body: new URLSearchParams(answer.fields),
-    });
-    const launchHtml = await launchPage.text();
-    const get = pageExchange(launchHtml);
     expect(get).toMatchObject({ subject: 'lti.get_data', key: put.key });
-    const posted = parseForm(launchHtml);
-    const finished = await finish({ id_token: posted.fields.id_token, state: posted.fields.state, storage_value: storage.get(get.key) ?? '' });
-    return { toolSide, platformSide, connection, claims: decodeJwt(posted.fields.id_token), finished };
+    return { toolSide, platformSide, connection, claims: decodeJwt(idToken), finished };
   }
 
   // One app is the platform in one tenant and the LTI tool in another, and launches itself, as the development seed does.

@@ -14,7 +14,7 @@ import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { type Audience, toReaders, toUser } from '#/modules/entities/stream/audiences';
 import { bundleChange } from '#/modules/entities/stream/change-bundles';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
-import { streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
+import { streamSubscriberManager, updateStreamMemberships, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { versionedSignalsOf } from '#/modules/entities/stream/versioned-signals';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
@@ -41,11 +41,7 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
     // Refresh subscriber memberships before any signal so every later read decision mirrors live API access.
     const membership = getEventData(event, 'membership');
     if (!membership?.userId) return;
-    const subscribers = streamSubscriberManager.getByTopic(userTopic(membership.userId));
-    for (const subscriber of subscribers) {
-      const remaining = subscriber.memberships.filter((existing) => existing.id !== membership.id);
-      subscriber.memberships = action === 'deleted' ? remaining : [...remaining, toMembershipBase(membership)];
-    }
+    updateStreamMemberships(membership.userId, [membership.id], action === 'deleted' ? [] : [toMembershipBase(membership)]);
 
     await sendSignal('membership.changed', toUser(membership.userId), { organizationId: event.organizationId, subjectId: membership.id });
   });

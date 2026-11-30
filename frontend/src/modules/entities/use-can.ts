@@ -8,6 +8,7 @@ import {
   buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
+  checkRoleGrant,
   type EntityActionType,
   type EntityType,
   hierarchy,
@@ -80,18 +81,35 @@ export const userAccess = (user: { id: string } | null, isSystemAdmin: boolean, 
  * A signed-in user is denied until the memberships load; without a user it asks as anonymous and fetches none.
  */
 export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignoreArchive?: boolean } = {}) {
-  const user = useUserStore((state) => state.user);
-  const isSystemAdmin = useUserStore((state) => state.isSystemAdmin);
-  const { data: myMemberships } = useQuery({ ...myMembershipsQueryOptions(), enabled: !!user });
+  const access = useUserAccess(asMember);
 
   /** Whether the user may take `action` on `row`, or on a new `entityType` row homed at the channel `row` is; `read` on `user` reads its people. */
   return (action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
-    if (user && !myMemberships) return false;
-    if (!canAccess(userAccess(user, isSystemAdmin && !asMember, myMemberships?.results ?? []), action, entityType, row)) return false;
+    if (!access || !canAccess(access, action, entityType, row)) return false;
     if (ignoreArchive) return true;
     const subject = canSubject(entityType, row);
     return !!subject && !archiveVeto(action, subject, archivedChannelIds(row));
   };
+}
+
+/** Whether the user may hand out `role` on the channel `row`: the ceiling the backend checks on a grant (`assertRoleGrant`). */
+export function useCanGrantRole() {
+  const access = useUserAccess();
+
+  return (role: string, row: CanRow & { entityType: ChannelEntityType }): boolean => {
+    const subject = canSubject(row.entityType, row);
+    return !!access && !!subject && checkRoleGrant(access, { subject, role, action: 'update' });
+  };
+}
+
+/** The signed-in user's access, null while their memberships load; `asMember` drops the system-admin bypass. */
+function useUserAccess(asMember?: boolean): Access | null {
+  const user = useUserStore((state) => state.user);
+  const isSystemAdmin = useUserStore((state) => state.isSystemAdmin);
+  const { data: myMemberships } = useQuery({ ...myMembershipsQueryOptions(), enabled: !!user });
+
+  if (user && !myMemberships) return null;
+  return userAccess(user, isSystemAdmin && !asMember, myMemberships?.results ?? []);
 }
 
 /**

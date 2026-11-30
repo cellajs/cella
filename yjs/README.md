@@ -42,7 +42,7 @@ entity description + derived fields
 Postgres → CDC → SSE → non-editing viewers
 ```
 
-The backend counterpart in `backend/src/modules/yjs/` issues tokens and serves the materialize route on its internal listener only. The relay itself is `yjs/src/`, and the editor's side of the protocol is `frontend/src/modules/common/blocknote/`.
+The backend counterpart in `backend/src/modules/yjs/` issues tokens and serves the materialize route on its internal listener only. The relay itself is `yjs/src/`, and the editor's side of the protocol is `frontend/src/modules/common/yjs/`.
 
 The socket speaks the update and awareness messages of y-protocols plus two message types the relay adds: a document's seed generation and the confirmation of a saved update. A stock y-websocket client can edit, but it skips the generation check and reports every confirmation as a message it cannot read.
 

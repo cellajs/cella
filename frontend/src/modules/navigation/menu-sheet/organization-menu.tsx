@@ -3,13 +3,14 @@ import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CountBadge } from '~/modules/common/count-badge';
 import { channelTabsInMenu } from '~/modules/common/page/tab-nav';
+import { useCan } from '~/modules/entities/use-can';
 import type { UserMenu, UserMenuItem } from '~/modules/me/types';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { organizationSections } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { useMenuItemUnseenCount } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
 import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
-import { MenuSheetSection } from '~/modules/navigation/menu-sheet/section';
+import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import { getChannelRoute } from '~/utils/channel-route';
 
@@ -27,7 +28,11 @@ export function MenuSheetOrganization({ organization, menu, hasSwitcher }: MenuS
   const { t } = useTranslation();
   // Unseen content homed in the organization itself, which no section row below shows
   const unseenCount = useMenuItemUnseenCount(organization, true);
-  const sections = organizationSections(organization, menu);
+  const can = useCan();
+  // Nothing to list and nothing the person may create: the section would hold its empty placeholder only
+  const sections = organizationSections(organization, menu).filter(
+    ({ options, items }) => items.length || (options.createAction && mayCreateIn(can, options.entityType, organization.id)),
+  );
 
   const badge = unseenCount > 0 && (
     <RowEndSlot className="ml-3">

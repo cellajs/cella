@@ -1,8 +1,7 @@
-import { appConfig } from 'shared';
+import { appConfig, isStrategyEnabled } from 'shared';
+import type { TKey } from '~/lib/i18n-locales';
 import type { AccessibilityReview, LegalTexts, SharedDataType, Subprocessor } from '~/modules/marketing/legal/legal-types';
 import { lazyNamed } from '~/utils/lazy-named';
-
-const { retention } = appConfig;
 
 export type LegalSubject = keyof typeof legalConfig;
 
@@ -14,6 +13,7 @@ export const legalConfig = {
     sections: [
       { id: 'overview', label: null },
       { id: 'how-we-use-data', label: 'Data we process' },
+      { id: 'retention', label: 'How long we keep data' },
       { id: 'data-processing', label: 'Who sees your data' },
       { id: 'subprocessors', label: 'Subprocessors' },
       { id: 'cookies', label: 'Cookies and storage' },
@@ -58,132 +58,175 @@ export const legalSubjects = Object.keys(legalConfig) as [LegalSubject, ...Legal
 export const defaultLegalSubject = legalSubjects[0];
 
 /** Subprocessors handling personal data; `optional: true` marks services an app can filter out. */
-export const subprocessors: Subprocessor[] = [
-  {
-    slug: 'scaleway',
-    name: 'Scaleway',
-    legalName: 'Scaleway SAS',
-    website: 'https://www.scaleway.com/',
-    servicesProvided: ['Server', 'database', 'object storage'],
-    processingActivities: ['Hosting and storing customer data', 'Serving and transferring files'],
-    categoriesOfPersonalData: ['Contact data', 'identifiers', 'customer content and files'],
-    purposes: ['Service hosting and data storage', 'Backup and availability', 'Content delivery'],
-    country: 'France',
-    dpa: { signed: true, effectiveDate: '2022-07-01', url: 'https://www.scaleway.com/en/terms-and-conditions/data-processing-agreement/' },
-  },
-  {
-    slug: 'brevo',
-    name: 'Brevo',
-    legalName: 'Brevo',
-    website: 'https://www.brevo.com/',
-    servicesProvided: ['Transactional email delivery'],
-    processingActivities: ['Sending verification, notification and system emails'],
-    categoriesOfPersonalData: ['Email addresses', 'names', 'email content'],
-    purposes: ['Transactional email delivery', 'Email deliverability tracking'],
-    country: 'France',
-    dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://www.brevo.com/legal/termsofuse/#data-processing-agreement' },
-  },
-  {
-    slug: 'transloadit',
-    name: 'Transloadit',
-    legalName: 'Transloadit Ltd.',
-    website: 'https://transloadit.com/',
-    servicesProvided: ['File processing', 'image and video encoding'],
-    processingActivities: ['Transforming, validating and encoding uploaded files'],
-    categoriesOfPersonalData: ['Uploaded files', 'file metadata'],
-    purposes: ['File transformation and validation', 'Image processing'],
-    country: 'Germany',
-    dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://transloadit.com/legal/dpa/' },
-    optional: true,
-  },
-  {
-    slug: 'gleap',
-    name: 'Gleap',
-    legalName: 'Gleap GmbH',
-    website: 'https://gleap.io/',
-    servicesProvided: ['Customer support', 'bug reporting'],
-    processingActivities: ['Collecting and storing support messages, feedback and browser context'],
-    categoriesOfPersonalData: ['Email addresses', 'support messages', 'browser and page context'],
-    purposes: ['Customer support', 'Bug reporting and feedback'],
-    country: 'Austria',
-    dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://gleap.io/privacy-policy/' },
-    optional: true,
-  },
-];
+export const subprocessors: Subprocessor[] = (
+  [
+    {
+      slug: 'scaleway',
+      name: 'Scaleway',
+      legalName: 'Scaleway SAS',
+      website: 'https://www.scaleway.com/',
+      servicesProvided: ['Server', 'database', 'object storage'],
+      processingActivities: ['Hosting and storing customer data', 'Serving and transferring files'],
+      categoriesOfPersonalData: ['Contact data', 'identifiers', 'customer content and files'],
+      purposes: ['Service hosting and data storage', 'Backup and availability', 'Content delivery'],
+      country: 'France',
+      dpa: { signed: true, effectiveDate: '2022-07-01', url: 'https://www.scaleway.com/en/terms-and-conditions/data-processing-agreement/' },
+    },
+    {
+      slug: 'brevo',
+      name: 'Brevo',
+      legalName: 'Brevo',
+      website: 'https://www.brevo.com/',
+      servicesProvided: ['Transactional email delivery'],
+      processingActivities: ['Sending verification, notification and system emails'],
+      categoriesOfPersonalData: ['Email addresses', 'names', 'email content'],
+      purposes: ['Transactional email delivery', 'Email deliverability tracking'],
+      country: 'France',
+      dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://www.brevo.com/legal/termsofuse/#data-processing-agreement' },
+      retention: { what: 'Email delivery logs', days: 30 },
+    },
+    {
+      slug: 'transloadit',
+      name: 'Transloadit',
+      legalName: 'Transloadit Ltd.',
+      website: 'https://transloadit.com/',
+      servicesProvided: ['File processing', 'image and video encoding'],
+      processingActivities: ['Transforming, validating and encoding uploaded files'],
+      categoriesOfPersonalData: ['Uploaded files', 'file metadata'],
+      purposes: ['File transformation and validation', 'Image processing'],
+      country: 'Germany',
+      dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://transloadit.com/legal/dpa/' },
+      optional: true,
+    },
+    {
+      slug: 'gleap',
+      name: 'Gleap',
+      legalName: 'Gleap GmbH',
+      website: 'https://gleap.io/',
+      servicesProvided: ['Customer support', 'bug reporting'],
+      processingActivities: ['Collecting and storing support messages, feedback and browser context'],
+      categoriesOfPersonalData: ['Email addresses', 'support messages', 'browser and page context'],
+      purposes: ['Customer support', 'Bug reporting and feedback'],
+      country: 'Austria',
+      dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://gleap.io/privacy-policy/' },
+      optional: true,
+    },
+    {
+      slug: 'surfconext',
+      name: 'SURFconext',
+      legalName: 'SURF B.V.',
+      website: 'https://www.surf.nl/en/services/surfconext',
+      servicesProvided: ['Sign-in through your institution'],
+      processingActivities: ['Passing the sign-in at your institution on to the Service'],
+      categoriesOfPersonalData: ['Names', 'email addresses', 'institution and role there', 'identifiers'],
+      purposes: ['Sign-in through an institution'],
+      country: 'Netherlands',
+      optional: true,
+    },
+  ] satisfies Subprocessor[]
+).filter(({ slug }) => slug !== 'surfconext' || (isStrategyEnabled('sso') && 'surfconext' in appConfig.federations));
 
 /** Personal data we process as controller; content an organization controls is left out (we process it on its behalf). */
-export const sharedDataTypes: SharedDataType[] = [
-  {
-    slug: 'account',
-    name: 'Account',
-    purpose: 'Provide your account and memberships, sign you in and send you service emails.',
-    legalBasis: 'Contract',
-    dataCategories: ['name', 'email address', 'profile', 'sign-in methods', 'preferences', 'organizations and roles'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
-    retentionPeriod: [
-      'Account: until you delete it',
-      `Account an LTI platform's member list made, never opened: ${retention.unlaunchedLtiAccountDays} days after it is made, once it is in no organization and the platform is disconnected`,
-      `History of your changes: ${retention.activityDays} days longer`,
-      'What you created: stays with your organization, credited to a deleted user',
-      `What you delete: ${retention.deletedItemsDays} days, then removed for good`,
-      `Invitations: ${retention.invitationDays} days after the last mail, ${retention.declinedInvitationHoldDays} days after one is declined`,
-      'Email delivery logs: 30 days',
-    ],
-  },
-  {
-    slug: 'auth_sessions',
-    name: 'Sessions and devices',
-    purpose: 'Keep you signed in, warn you about new devices and limit abuse.',
-    legalBasis: 'Contract and legitimate interest',
-    dataCategories: ['device and browser', 'hashed IP address with country and network'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
-    retentionPeriod: [
-      `Sessions: ${retention.sessionDaysAfterExpiry} days after they end`,
-      `Known devices: ${retention.deviceDaysSinceSignIn} days after you last signed in from one, or until you delete your account`,
-      `Push subscriptions: ${retention.pushSubscriptionDaysUnseen} days after your browser last renewed one, or until you turn push off`,
-    ],
-  },
-  {
-    slug: 'requests',
-    name: 'Requests',
-    purpose: 'Answer your contact messages, waitlist entries and requests for information.',
-    legalBasis: 'Legitimate interest',
-    dataCategories: ['name', 'email address', 'message'],
-    dataSubjects: ['visitors', 'end users'],
-    storageLocation: 'Primary database (EU)',
-    retentionPeriod: [`${retention.requestDays} days`],
-  },
-  {
-    slug: 'activity',
-    name: 'Activity',
-    purpose: 'Sync changes between your devices and notify you.',
-    legalBasis: 'Contract',
-    dataCategories: ['history of your changes', 'notifications', 'what you have seen'],
-    dataSubjects: ['end users'],
-    storageLocation: 'Primary database (EU)',
-    retentionPeriod: [`${retention.activityDays} days`],
-  },
-  {
-    slug: 'error_data',
-    name: 'Monitoring',
-    purpose: 'Find and fix errors and failed requests, and count use per organization.',
-    legalBasis: 'Legitimate interest',
-    dataCategories: [
-      'errors and log lines',
-      'pages visited, clicks and requests',
-      'browser, language and time zone',
-      'user, organization and workspace ids',
-      'sign-in session and page load ids',
-      'organization and workspace names',
-    ],
-    dataSubjects: ['end users'],
-    storageLocation: 'The monitoring service this app reports to',
-    retentionPeriod: ['As that service keeps it'],
-    optional: true,
-  },
-];
+export const sharedDataTypes: SharedDataType[] = (
+  [
+    {
+      slug: 'account',
+      name: 'Account',
+      purpose: 'Provide your account and memberships, sign you in and send you service emails.',
+      legalBasis: 'Contract',
+      dataCategories: ['name', 'email address', 'profile', 'sign-in methods', 'preferences', 'organizations and roles'],
+      dataSubjects: ['end users'],
+      storageLocation: 'Primary database (EU)',
+    },
+    {
+      slug: 'auth_sessions',
+      name: 'Sessions and devices',
+      purpose: 'Keep you signed in, warn you about new devices and limit abuse.',
+      legalBasis: 'Contract and legitimate interest',
+      dataCategories: ['device and browser', 'hashed IP address with country and network'],
+      dataSubjects: ['end users'],
+      storageLocation: 'Primary database (EU)',
+    },
+    {
+      slug: 'requests',
+      name: 'Requests',
+      purpose: 'Answer your contact messages, waitlist entries and requests for information.',
+      legalBasis: 'Legitimate interest',
+      dataCategories: ['name', 'email address', 'message'],
+      dataSubjects: ['visitors', 'end users'],
+      storageLocation: 'Primary database (EU)',
+    },
+    {
+      slug: 'activity',
+      name: 'Activity',
+      purpose: 'Sync changes between your devices and notify you.',
+      legalBasis: 'Contract',
+      dataCategories: ['history of your changes', 'notifications', 'what you have seen'],
+      dataSubjects: ['end users'],
+      storageLocation: 'Primary database (EU)',
+    },
+    {
+      slug: 'error_data',
+      name: 'Monitoring',
+      purpose: 'Find and fix errors and failed requests, and count use per organization.',
+      legalBasis: 'Legitimate interest',
+      dataCategories: [
+        'errors and log lines',
+        'pages visited, clicks and requests',
+        'browser, language and time zone',
+        'user, organization and workspace ids',
+        'sign-in session and page load ids',
+        'organization and workspace names',
+      ],
+      dataSubjects: ['end users'],
+      storageLocation: 'The monitoring service this app reports to',
+      optional: true,
+    },
+    {
+      slug: 'institution_sign_in',
+      name: 'From your institution',
+      purpose: 'Sign you in through your institution and give you access to the organization that connected it.',
+      legalBasis: 'Contract',
+      dataCategories: [
+        'name',
+        'email address',
+        'your institution',
+        'your id and role there, such as student or staff',
+        'how and when you signed in there',
+      ],
+      dataSubjects: ['end users'],
+      storageLocation: 'Primary database (EU)',
+      optional: true,
+    },
+  ] satisfies SharedDataType[]
+).filter(({ slug }) => slug !== 'institution_sign_in' || isStrategyEnabled('sso'));
+
+/**
+ * The privacy page's words for each record of the retention schedule, by its `what`. `null` keeps a record that names
+ * no one, or lives minutes, off the page; a record missing here shows its `what`, in English, until an app words it.
+ */
+export const retentionRecordLabels: Partial<Record<string, TKey | null>> = {
+  'Demo tenants, with everything in them': 'c:retention.demo',
+  'Activity history': 'c:retention.activities',
+  'Seen marks': 'c:retention.seen_by',
+  Notifications: 'c:retention.notifications',
+  Sessions: 'c:retention.sessions',
+  'Known devices': 'c:retention.devices',
+  'Push subscriptions': 'c:retention.push_subscriptions',
+  'Pending invitations': 'c:retention.pending_invitations',
+  'Declined invitations': 'c:retention.declined_invitations',
+  'Contact messages, waitlist entries and info requests': 'c:retention.requests',
+  'Single-use tokens, such as sign-in links and codes': 'c:retention.tokens',
+  'API keys': 'c:retention.api_keys',
+  'Accounts an LTI member import made for someone who never launched': 'c:retention.unlaunched_accounts',
+  'OAuth server records, such as grants and codes': 'c:retention.oauth_grants',
+  'OAuth server records once used': 'c:retention.used_oauth_grants',
+  'Rate limit counters': 'c:retention.rate_limits',
+  'Passkey challenges': null,
+  'LTI connections a registration left pending': null,
+  'Counters of a removed channel': null,
+  'Counters of a removed product': null,
+};
 
 /**
  * Accessibility review results the statement shows, nothing is claimed before a review. `pnpm cella a11y report --publish`

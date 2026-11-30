@@ -129,7 +129,7 @@ if (isLocal) {
 
 // A second checkout of the app runs its stack beside the first: the service ports and the localhost origin move
 // together by one offset. The env origin override below is taken as given.
-const devPortOffset = mode === 'development' || mode === 'tunnel' ? resolveDevPortOffset() : 0;
+const devPortOffset = mode === 'development' || mode === 'tunnel' ? resolveDevPortOffset(Object.values(merged.services)) : 0;
 const configuredHost = new URL(merged.origin).host;
 if (devPortOffset) {
   shiftServicePorts(devPortOffset, devPortOffset);
@@ -181,10 +181,12 @@ for (const slug of [merged.slug, defaultConfig.slug]) {
   }
 }
 
-// A device away for the activity window starts over, so it never needs a tombstone older than that; the margin absorbs
-// clock differences and the CDC worker's lag before a tombstone it has not read goes.
-if (merged.retention.deletedItemsDays < merged.retention.activityDays + 30) {
-  throw new Error('[Config] retention.deletedItemsDays must be at least retention.activityDays + 30.');
+/** Days of a tombstone's life a returning device leaves unused: they absorb clock differences and the CDC worker's lag before a tombstone it has not read goes. */
+export const syncAwayMarginDays = 30;
+
+// A device away longer than a tombstone lives, less the margin, starts its sync over. At or under the margin every catchup would.
+if (merged.retention.deletedItemsDays <= syncAwayMarginDays) {
+  throw new Error(`[Config] retention.deletedItemsDays must be more than ${syncAwayMarginDays}.`);
 }
 
 // A row is created before the host write that names it, and the nightly run must not fall between the two.
@@ -210,6 +212,7 @@ s3.publicBucketName ??= `${merged.slug}-public`;
 s3.privateBucketName ??= `${merged.slug}-private`;
 s3.publicCDNUrl ??= `https://${s3.publicBucketName}.${s3.host}`;
 s3.privateCDNUrl ??= `https://${s3.privateBucketName}.${s3.host}`;
+merged.mediaAssetOrigin ||= s3.publicCDNUrl;
 
 /**
  * The runtime config: the default config, then the mode config `APP_MODE` (or `NODE_ENV`) names, the app's number and

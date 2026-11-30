@@ -18,7 +18,7 @@ const embeddedOrgApi = getRouteApi('/embed/$tenantId/$organizationSlug');
 
 function useRouteOrganization() {
   // Route context is rebuilt on every navigation, search-only ones included: select primitives so URL writes don't re-render the page.
-  const organizationId = orgRouteApi.useRouteContext({ select: (context) => context.organization.id });
+  const organizationId = orgRouteApi.useRouteContext({ select: (context) => context.organizationId });
   const tenantId = orgRouteApi.useRouteContext({ select: (context) => context.tenantId });
   return useSuspenseQuery(organizationQueryOptions(organizationId, tenantId)).data;
 }
@@ -71,7 +71,7 @@ export function OrganizationToolComponent() {
 
 /** The organization's embedded page: the members its first tab shows, to a role that reads them, without the page around them. */
 export function EmbeddedOrganizationComponent() {
-  const organizationId = embeddedOrgApi.useRouteContext({ select: (context) => context.organization.id });
+  const organizationId = embeddedOrgApi.useRouteContext({ select: (context) => context.organizationId });
   const tenantId = embeddedOrgApi.useRouteContext({ select: (context) => context.tenantId });
   const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));
   const can = useCan();

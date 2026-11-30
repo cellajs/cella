@@ -11,7 +11,7 @@ import { healthApp } from '#/lib/health';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { yjsInternalHandlers } from '#/modules/yjs/yjs-internal-handlers';
 import { isPublicPeer } from '#/utils/ip-subnet';
-import { log } from '#/utils/logger';
+import { log, runWithLogContext } from '#/utils/logger';
 
 type FetchHandler = (request: Request) => Response | Promise<Response>;
 
@@ -56,6 +56,8 @@ internalApp.use('*', async (ctx, next) => {
   log.warn('Internal listener refused a request', { ip: peer, reason: refusal });
   return ctx.body(null, 403);
 });
+// A write a relay route makes records the request as its source.
+internalApp.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
 internalApp.use('*', dynamicBodyLimit);
 internalApp.route('/', healthApp);
 internalApp.route('/internal/yjs', yjsInternalHandlers);

@@ -22,7 +22,7 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
   const organizationId = useMatch({
     from: '/_app/$tenantId/$organizationSlug',
     shouldThrow: false,
-    select: (match) => match.context.organization?.id,
+    select: (match) => match.context.organizationId,
   });
   const navigate = useNavigate();
 

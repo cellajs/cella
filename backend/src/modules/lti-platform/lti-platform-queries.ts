@@ -3,6 +3,7 @@ import { type Access, type AccessScope, type ChannelEntityType, hierarchy } from
 import type { ActorBinding, DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { type LtiReleasableField, ltiInstallationsTable } from '#/modules/lti-platform/lti-installations-db';
 import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
@@ -97,8 +98,8 @@ interface InsertLtiToolRegistrationOpts {
  * @returns The installation's service account.
  */
 export async function insertLtiToolRegistration(ctx: DbContext, { client, organizationId }: InsertLtiToolRegistrationOpts) {
-  return ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
+  return writeTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.var.db;
     await tx.insert(oauthClientsTable).values(client);
     const role = hierarchy.getLeastPrivilegedRole('organization');
     const account = await insertServiceAccount(txCtx, {
@@ -116,48 +117,38 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client, organi
   });
 }
 
-interface ApproveLtiInstallationOpts {
-  id: string;
-  tenantId: string;
-  releasedFields: LtiReleasableField[];
-  grantedScopes: AccessScope[];
-  channelTypes: ChannelEntityType[];
-  by: ActorId;
-}
-
 /**
  * Approves an installation inside the caller's transaction: its service account turns active and its side row records
- * the released fields, the granted scopes, the allowed channel types and the approval, both stamped by `by`.
+ * the approval, both stamped by `by`. Its grants stay as registered: none (`updateLtiInstallationGrant` sets them).
  * @returns What the two rows were set to.
  */
-export async function approveLtiInstallation(
-  ctx: DbContext,
-  { id, tenantId, releasedFields, grantedScopes, channelTypes, by }: ApproveLtiInstallationOpts,
-) {
+export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by }: { id: string; tenantId: string; by: ActorId }) {
   const stamps = updateStamps(by);
-  const decision = {
-    releasedFields: [...new Set(releasedFields)],
-    grantedScopes: [...new Set(grantedScopes)],
-    channelTypes: [...new Set(channelTypes)],
-    approvedAt: stamps.updatedAt,
-    approvedBy: stamps.updatedBy,
-    ...stamps,
-  };
+  const decision = { approvedAt: stamps.updatedAt, approvedBy: stamps.updatedBy, ...stamps };
   await updateServiceAccount(ctx, { id, tenantId, values: { status: 'active', ...stamps } });
   await ctx.var.db.update(ltiInstallationsTable).set(decision).where(eq(ltiInstallationsTable.serviceAccountId, id));
   return { stamps, decision };
 }
 
+/** The grants of an approved installation an update replaces; one left out stays as stored. */
+export interface LtiInstallationGrants {
+  releasedFields?: LtiReleasableField[];
+  grantedScopes?: AccessScope[];
+  channelTypes?: ChannelEntityType[];
+}
+
 /**
- * Replaces the access scopes an installation's tokens may carry, or the channel types it may get a tab in, stamped by
- * `by`. Its tabs in a type taken away stay as they are and stop opening (`ltiTabClosure`).
+ * Replaces the personal fields an installation's launches may carry, the access scopes its tokens may carry, or the
+ * channel types it may get a tab in, stamped by `by`. Its tabs in a type taken away stay as they are and stop opening
+ * (`ltiTabClosure`).
  * @returns What the side row was set to.
  */
 export async function updateLtiInstallationGrant(
   ctx: DbContext,
-  { id, grantedScopes, channelTypes, by }: { id: string; grantedScopes?: AccessScope[]; channelTypes?: ChannelEntityType[]; by: ActorId },
+  { id, releasedFields, grantedScopes, channelTypes, by }: LtiInstallationGrants & { id: string; by: ActorId },
 ) {
   const values = {
+    ...(releasedFields && { releasedFields: [...new Set(releasedFields)] }),
     ...(grantedScopes && { grantedScopes: [...new Set(grantedScopes)] }),
     ...(channelTypes && { channelTypes: [...new Set(channelTypes)] }),
     ...updateStamps(by),
@@ -168,7 +159,9 @@ export async function updateLtiInstallationGrant(
 
 /** Deletes a registration private to the tenant. The service account that installs it and its side row cascade. */
 export async function deleteTenantLtiRegistration(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
-  await ctx.var.db.delete(oauthClientsTable).where(and(eq(oauthClientsTable.id, id), eq(oauthClientsTable.tenantId, tenantId)));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db.delete(oauthClientsTable).where(and(eq(oauthClientsTable.id, id), eq(oauthClientsTable.tenantId, tenantId))),
+  );
 }
 
 /** The resource links of one channel of the tenant, or those of one installation in an organization. */
@@ -198,7 +191,7 @@ export async function findLtiResourceLinks(ctx: DbContext, { tenantId, order, ..
 
 /**
  * The resource links placed in one channel of the tenant, in `order` of creation, each with what decides whether it
- * opens (`ltiTabClosure`): its installation's status, approval and allowed channel types.
+ * opens (`ltiTabClosure`), its installation's status and allowed channel types, and its LTI tool's name.
  */
 export async function findLtiChannelTabs(
   ctx: DbContext,
@@ -214,11 +207,13 @@ export async function findLtiChannelTabs(
     .select({
       resourceLink: ltiResourceLinksTable,
       account: { status: serviceAccountsTable.status },
-      installation: { approvedAt: ltiInstallationsTable.approvedAt, channelTypes: ltiInstallationsTable.channelTypes },
+      installation: { channelTypes: ltiInstallationsTable.channelTypes },
+      client: { name: oauthClientsTable.name },
     })
     .from(ltiResourceLinksTable)
     .innerJoin(serviceAccountsTable, eq(serviceAccountsTable.id, ltiResourceLinksTable.installationId))
     .innerJoin(ltiInstallationsTable, eq(ltiInstallationsTable.serviceAccountId, ltiResourceLinksTable.installationId))
+    .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId))
     .where(and(eq(ltiResourceLinksTable.tenantId, tenantId), eq(ltiResourceLinksTable.channelId, channelId)))
     .orderBy(...orderBy);
 }
@@ -281,7 +276,7 @@ export async function updateLtiResourceLink(
     values,
   }: {
     id: string;
-    values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'title' | 'custom' | 'enabled' | 'audience' | 'updatedAt' | 'updatedBy'>>;
+    values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'enabled' | 'audience' | 'updatedAt' | 'updatedBy'>>;
   },
 ) {
   const [updated] = await ctx.var.db.update(ltiResourceLinksTable).set(values).where(eq(ltiResourceLinksTable.id, id)).returning();
@@ -292,8 +287,11 @@ export async function deleteLtiResourceLink(ctx: DbContext, { id }: { id: string
   await ctx.var.db.delete(ltiResourceLinksTable).where(eq(ltiResourceLinksTable.id, id));
 }
 
-/** A resource link with the installation it launches and that installation's registration; undefined when either is gone. */
-export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId }: { resourceLinkId: string }) {
+/**
+ * A resource link, of the organization when `organizationId` is given, with the installation it launches and that
+ * installation's registration; undefined when either is gone.
+ */
+export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId, organizationId }: { resourceLinkId: string; organizationId?: string }) {
   const [found] = await ctx.var.db
     .select({ resourceLink: ltiResourceLinksTable, ...installationSelect })
     .from(ltiResourceLinksTable)
@@ -303,7 +301,13 @@ export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId }: { 
     )
     .innerJoin(ltiInstallationsTable, eq(ltiInstallationsTable.serviceAccountId, serviceAccountsTable.id))
     .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId))
-    .where(and(eq(ltiResourceLinksTable.id, resourceLinkId), isNotNull(ltiToolConfig)));
+    .where(
+      and(
+        eq(ltiResourceLinksTable.id, resourceLinkId),
+        organizationId ? eq(ltiResourceLinksTable.organizationId, organizationId) : undefined,
+        isNotNull(ltiToolConfig),
+      ),
+    );
   return found;
 }
 

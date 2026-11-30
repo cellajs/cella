@@ -71,7 +71,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
         createdBy: ctx.var.actor.id,
         publishedAt: draft ? null : now,
         stx: buildStx(stx),
-      };
+      } satisfies InsertAttachmentModel;
 
       // The create-check channel scope comes from the row's hierarchy ancestors.
       canCreateEntity(ctx, buildSubjectFromEntity('attachment', attachment));

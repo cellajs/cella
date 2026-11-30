@@ -26,7 +26,10 @@ export interface Subprocessor {
   categoriesOfPersonalData: string[];
   purposes: string[];
   country: string;
-  dpa: { signed: boolean; effectiveDate: string; url: string };
+  /** Absent for a service that signs no processing agreement with us, as an identity federation. */
+  dpa?: { signed: boolean; effectiveDate: string; url: string };
+  /** Data the processor keeps on its own schedule, which the privacy page's retention table lists as kept by it. */
+  retention?: { what: string; days: number };
   optional?: boolean;
 }
 
@@ -38,8 +41,6 @@ export interface SharedDataType {
   dataCategories: string[];
   dataSubjects: string[];
   storageLocation: string;
-  /** One entry per line; several lines each name what they cover. */
-  retentionPeriod: string[];
   optional?: boolean;
 }
 

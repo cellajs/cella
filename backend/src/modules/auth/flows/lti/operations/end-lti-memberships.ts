@@ -8,6 +8,7 @@ import { findLtiContextPeopleBefore, releaseLtiContextMemberships } from '#/modu
 import { mayUpdateOrganization } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { holdConnection } from '#/modules/connections/connections-queries';
+import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteLoneOrganizationMembership, deleteMembershipsByIds } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { lockIdentityKey } from '#/modules/user/identities-queries';
@@ -32,7 +33,8 @@ const isOrganizationRole = (role: string): role is OrganizationRole => organizat
  * Ends what only the context gave one person after a list of it held them, under the lock a launch and an import of
  * them take. The seat goes too when the person holds nothing else in the organization and its role may not update the
  * organization: only the app gives such a role. A seat that stays keeps its record, and a later import tries again.
- * @returns Whether a membership ended; `connection_gone` once the connection was deleted, with nothing written.
+ * @returns The ids of the memberships that ended, empty for none; `connection_gone` once the connection was deleted,
+ *   with nothing written.
  */
 const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, organization }: ListedContext, person: Person, before: string) => {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
@@ -40,15 +42,14 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
   const ending = await releaseLtiContextMemberships(ctx, { contextId: context.id, userId: person.userId, before });
 
   const below = ending.filter(({ channelType }) => channelType !== 'organization').map(({ id }) => id);
-  if (below.length) await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { ids: below });
+  const deleted = below.length ? await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { ids: below }) : [];
+  const ended = deleted.map(({ id }) => id);
   const seat = ending.find(({ channelType }) => channelType === 'organization');
-  const seatEnds =
-    seat && isOrganizationRole(seat.role) && !mayUpdateOrganization(organization, person.userId, seat.role)
-      ? await deleteLoneOrganizationMembership(ctx, { id: seat.id, role: seat.role })
-      : false;
-  if (!below.length && !seatEnds) return false;
-  log.info('LTI memberships ended', { contextId: context.id, userId: person.userId, count: below.length + (seatEnds ? 1 : 0) });
-  return true;
+  if (seat && isOrganizationRole(seat.role) && !mayUpdateOrganization(organization, person.userId, seat.role)) {
+    if (await deleteLoneOrganizationMembership(ctx, { id: seat.id, role: seat.role })) ended.push(seat.id);
+  }
+  if (ended.length) log.info('LTI memberships ended', { contextId: context.id, userId: person.userId, count: ended.length });
+  return ended;
 };
 
 interface EndUnlistedOpts {
@@ -74,7 +75,10 @@ export const endUnlistedLtiMemberships = async (target: ListedContext, { listed,
     signal?.throwIfAborted();
     const ended = await baseDb.transaction((tx) => endPersonLtiMemberships({ var: { db: tx } }, target, person, before));
     if (ended === 'connection_gone') return ended;
-    if (ended) invalidateCache.user(person.userId);
+    if (!ended.length) continue;
+    // The ended memberships leave the person's open streams in this process at the commit, ahead of the CDC delivery.
+    updateStreamMemberships(person.userId, ended);
+    invalidateCache.user(person.userId);
   }
   return 'done';
 };

@@ -40,7 +40,7 @@ const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/q
 const { registerVariablesVersion } = await import('~/query/offline/mutation-variables');
 const { resetBundleStale } = await import('~/query/schema-version-guard');
 const { authHealthQueryOptions, pendingMagicLinkQueryOptions, tokenDataQueryOptions } = await import('~/modules/auth/query');
-const { yjsTokenQueryOptions } = await import('~/modules/common/blocknote/query');
+const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
 const { syncStore } = await import('~/query/realtime/sync-store');
@@ -328,6 +328,26 @@ describe('the cache as the provider saves it and the bind restores it', () => {
     vi.useRealTimers();
     await vi.waitFor(async () => expect(await getLocalUserDb()!.kv.get('sync')).toBeDefined());
     expect(await getLocalUserDb()!.queries.count()).toBe(1);
+  });
+
+  // A failed write settled the wait as a stored one did: the cursor reached disk, its rows never did, and no catchup fetched them.
+  it('keeps a sync cursor off disk while the cache write that holds its rows fails', async () => {
+    const db = getLocalUserDb()!;
+    const client = new QueryClient();
+    client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'from the stream' }]);
+    const failOnce = vi.spyOn(db.queries, 'bulkPut').mockRejectedValueOnce(new Error('QuotaExceededError'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await persistQueryClientSave({ queryClient: client, ...persistOptions });
+    syncStore.getState().setOrgSeq('org-1', productType, 8);
+    await persister.flush();
+    expect(await db.kv.get('sync')).toBeUndefined();
+
+    await save(client);
+    await vi.waitFor(async () => expect(await db.kv.get('sync')).toBeDefined());
+    expect(await db.queries.count()).toBe(1);
+    failOnce.mockRestore();
+    logged.mockRestore();
   });
 });
 

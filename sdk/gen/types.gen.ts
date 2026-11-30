@@ -488,7 +488,26 @@ export type StreamError = {
 };
 
 /**
- * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it with the personal fields its launches may carry, the access scopes its own tokens may carry and the channel types it may get a tab in, or rejects it, which deletes it. An approved one is disabled and re-enabled as a service account.
+ * An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.
+ */
+export type ImageAsset = {
+  /**
+   * Its URL on the media asset origin, named by the SHA-256 of its bytes
+   */
+  url: string;
+  /**
+   * In pixels
+   */
+  width: number;
+  /**
+   * In pixels
+   */
+  height: number;
+  contentType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
+};
+
+/**
+ * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.
  */
 export type LtiInstallation = {
   /**
@@ -531,7 +550,7 @@ export type LtiInstallation = {
    */
   claims: Array<string>;
   /**
-   * The personal fields those claims carry: what an approval may release
+   * The personal fields those claims carry: what an admin may release
    */
   requestedFields: Array<'name' | 'email' | 'picture'>;
   releasedFields: Array<'name' | 'email' | 'picture'>;
@@ -602,10 +621,10 @@ export type LtiResourceLink = {
    * The LTI installation it launches
    */
   installationId: string;
+  /**
+   * The tab's name: its LTI tool's, from the registration
+   */
   title: string;
-  custom: {
-    [key: string]: string;
-  };
   /**
    * Whether the tab is on: it shows and launches, and lets the LTI tool read who is in its channel if that is an LTI context. Off, it keeps its id
    */
@@ -747,6 +766,56 @@ export type InviteOutcome = {
   invitedAt?: string;
   declinedAt?: string;
   role?: 'admin' | 'member';
+};
+
+/**
+ * A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.
+ */
+export type Membership = {
+  id: string;
+  tenantId: string;
+  channelType: 'organization';
+  channelId: string;
+  userId: string;
+  role: 'admin' | 'member';
+  organizationId: string;
+  createdAt: string;
+  createdBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  updatedAt: string | null;
+  updatedBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  hidden?: boolean;
+  muted?: boolean;
+  displayOrder?: number;
 };
 
 /**
@@ -1125,10 +1194,6 @@ export type Connection = {
          * The platform's version
          */
         version: string;
-        /**
-         * The platform's LTI deployments the connection takes launches from: the one the registration returned, and each one a launch named first; empty before either
-         */
-        deploymentIds: Array<string>;
       }
     | {
         /**
@@ -4273,7 +4338,6 @@ export type ListLtiContextsResponses = {
        * Why the last member import stopped short: the connection must be registered again, the app refused an address the platform names, the platform refused the scope, the token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone.
        */
       importIssue:
-        | 'waiting'
         | 'register_again'
         | 'address_refused'
         | 'scope_not_granted'
@@ -4649,6 +4713,161 @@ export type CatchUpMyStreamResponses = {
 
 export type CatchUpMyStreamResponse = CatchUpMyStreamResponses[keyof CatchUpMyStreamResponses];
 
+export type ResolveLinkCardData = {
+  body: {
+    /**
+     * The page, an https URL on the default port
+     */
+    url: string;
+    /**
+     * Reads the page again, past a card or a failure the cache holds
+     */
+    refresh?: boolean;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve';
+};
+
+export type ResolveLinkCardErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ResolveLinkCardError = ResolveLinkCardErrors[keyof ResolveLinkCardErrors];
+
+export type ResolveLinkCardResponses = {
+  /**
+   * Link card
+   */
+  200: {
+    /**
+     * The URL that answered: the one requested, or where its redirects ended
+     */
+    url: string;
+    /**
+     * From the page's `og:type`
+     */
+    type: 'link' | 'article' | 'video';
+    /**
+     * Plain text; empty when the page names none
+     */
+    title: string;
+    /**
+     * Plain text; empty when the page names none
+     */
+    description: string;
+    /**
+     * The page's `og:site_name`, or else its hostname
+     */
+    publisher: string;
+    /**
+     * The copy of the page's preview image
+     */
+    image: ImageAsset | null;
+    /**
+     * The copy of the page's icon
+     */
+    icon: ImageAsset | null;
+    /**
+     * When the API read the page
+     */
+    fetchedAt: string;
+    /**
+     * Whether the card came from the cache, without reading the page
+     */
+    cached: boolean;
+  };
+};
+
+export type ResolveLinkCardResponse = ResolveLinkCardResponses[keyof ResolveLinkCardResponses];
+
+export type ImportLinkImageData = {
+  body: {
+    /**
+     * The image, an https URL on the default port
+     */
+    url: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image';
+};
+
+export type ImportLinkImageErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ImportLinkImageError = ImportLinkImageErrors[keyof ImportLinkImageErrors];
+
+export type ImportLinkImageResponses = {
+  /**
+   * Image asset
+   */
+  200: ImageAsset;
+};
+
+export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
+
 export type PreviewChannelLinkData = {
   body?: never;
   path: {
@@ -4964,20 +5183,7 @@ export type ListLtiInstallationTabsResponses = {
 export type ListLtiInstallationTabsResponse = ListLtiInstallationTabsResponses[keyof ListLtiInstallationTabsResponses];
 
 export type ApproveLtiInstallationData = {
-  body: {
-    /**
-     * The personal fields a launch and a member row may carry, each one the LTI tool asked for; empty releases none
-     */
-    releasedFields: Array<'name' | 'email' | 'picture'>;
-    /**
-     * The access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty or left out grants none
-     */
-    grantedScopes?: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'user:read'>;
-    /**
-     * The channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization; empty or left out allows none
-     */
-    channelTypes?: Array<'organization'>;
-  };
+  body?: never;
   path: {
     tenantId: string;
     organizationId: string;
@@ -5008,14 +5214,6 @@ export type ApproveLtiInstallationErrors = {
    * Conflict
    */
   409: ConflictError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
   /**
    * Too many requests
    */
@@ -5081,11 +5279,15 @@ export type DeleteLtiInstallationResponse = DeleteLtiInstallationResponses[keyof
 export type UpdateLtiInstallationData = {
   body: {
     /**
-     * The access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty or left out grants none
+     * Replaces the personal fields its launches and member rows may carry, each one the LTI tool asked for; empty releases none
+     */
+    releasedFields?: Array<'name' | 'email' | 'picture'>;
+    /**
+     * Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none
      */
     grantedScopes?: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'user:read'>;
     /**
-     * Replaces the channel types it may get a tab in; its tabs in a type taken away stay as they are and stop opening until it is allowed again
+     * Replaces the channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization. Its tabs in a type taken away stay as they are and stop opening until it is allowed again
      */
     channelTypes?: Array<'organization'>;
   };
@@ -5230,15 +5432,20 @@ export type ListLtiTabsResponses = {
        */
       readsMembers: boolean;
       /**
-       * Why the caller may not place it in the channel or switch its tab on, and why its tab here does not open: a disabled LTI tool, else one an admin did not allow in its type; null when they may
+       * Why the caller may not place it in the channel or switch its tab on, and why its tab here, on, does not open: the error a write would answer; null when they may
        */
-      refusal: 'lti_installation_disabled' | 'lti_channel_type_not_allowed' | null;
+      refusal:
+        | 'lti_tab_switched_off'
+        | 'lti_installation_not_active'
+        | 'lti_tab_type_holds_no_tabs'
+        | 'lti_tab_type_not_allowed'
+        | 'lti_tab_channel_archived'
+        | null;
       /**
        * The tab once placed, on or off; null for an LTI tool never placed in the channel
        */
       resourceLink: {
         id: string;
-        title: string;
         enabled: boolean;
         /**
          * Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads
@@ -5340,13 +5547,6 @@ export type CreateLtiResourceLinkData = {
      * An approved LTI installation of the tenant
      */
     installationId: string;
-    title: string;
-    /**
-     * Custom values its launches send in the `custom` claim, each a string, over the LTI tool's own custom parameters
-     */
-    custom?: {
-      [key: string]: string;
-    };
     /**
      * Whom the tab opens for; `members` when left out
      */
@@ -5453,13 +5653,6 @@ export type DeleteLtiResourceLinkResponse = DeleteLtiResourceLinkResponses[keyof
 
 export type UpdateLtiResourceLinkData = {
   body: {
-    title?: string;
-    /**
-     * Custom values its launches send in the `custom` claim, each a string, over the LTI tool's own custom parameters
-     */
-    custom?: {
-      [key: string]: string;
-    };
     /**
      * Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads
      */
@@ -6730,52 +6923,7 @@ export type UpdateMembershipResponses = {
   /**
    * Membership updated
    */
-  200: {
-    id: string;
-    tenantId: string;
-    channelType: 'organization';
-    channelId: string;
-    userId: string;
-    role: 'admin' | 'member';
-    organizationId: string;
-    createdAt: string;
-    createdBy:
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'user';
-          slug: string;
-        }
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'service';
-          slug: null;
-        }
-      | null;
-    updatedAt: string | null;
-    updatedBy:
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'user';
-          slug: string;
-        }
-      | {
-          id: string;
-          name: string;
-          thumbnailUrl: string | null;
-          kind: 'service';
-          slug: null;
-        }
-      | null;
-    hidden?: boolean;
-    muted?: boolean;
-    displayOrder?: number;
-  };
+  200: Membership;
 };
 
 export type UpdateMembershipResponse = UpdateMembershipResponses[keyof UpdateMembershipResponses];
@@ -8450,7 +8598,7 @@ export type CreateServiceAccountData = {
   body: {
     name: string;
     role: 'admin' | 'member';
-    key?: {
+    apiKey?: {
       name: string;
       scopes: 'all' | Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write'>;
       expiresAt?: string;
@@ -9225,6 +9373,10 @@ export type UpdateTenantData = {
     kind?: 'live' | 'test' | 'demo';
     status?: 'active' | 'suspended' | 'deleted';
     authStrategies?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+    /**
+     * When the tenant goes with everything in it, or `null` for no end; a demo keeps one.
+     */
+    expiresAt?: string | null;
     /**
      * A merge patch of the restrictions the tenant stores over the app's defaults: a member set is stored, a member left out stays as it is, and `null` makes a member follow the defaults again.
      */

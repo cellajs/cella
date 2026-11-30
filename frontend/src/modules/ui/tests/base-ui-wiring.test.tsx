@@ -107,7 +107,7 @@ describe('Button', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('disables itself and marks busy while loading, keeping its content for layout', async () => {
+  it('refuses clicks and marks busy while loading, keeping its focus and its content for layout', async () => {
     const onClick = vi.fn();
     const el = await render(
       <Button loading onClick={onClick}>
@@ -115,8 +115,11 @@ describe('Button', () => {
       </Button>,
     );
     const button = el.querySelector('button') as HTMLButtonElement;
+    button.focus();
 
-    expect(button.disabled).toBe(true);
+    expect(document.activeElement).toBe(button);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.textContent).toBe('Create');
     expect(button.querySelector('.animate-spin')).not.toBeNull();
@@ -124,6 +127,20 @@ describe('Button', () => {
     expect(button.querySelector('.invisible')).toBeNull();
     await act(async () => button.click());
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not submit its form while loading', async () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+    const el = await render(
+      <form onSubmit={(event) => onSubmit(event.nativeEvent as SubmitEvent)}>
+        <Button type="submit" loading>
+          Save
+        </Button>
+      </form>,
+    );
+
+    await act(async () => el.querySelector('button')?.click());
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
 

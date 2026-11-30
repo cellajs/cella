@@ -1,36 +1,33 @@
-type Wait = { promise: Promise<void>; settle: () => void };
-
-/** The wait for the write that takes the cache changes noted so far; null when no change waits for a write. */
-let unwritten: Wait | null = null;
-/** The cache write under way. */
-let writing: Promise<void> | null = null;
+/** The count of cache changes the persister noted. */
+let noted = 0;
+/** The count of noted changes the store holds. */
+let stored = 0;
+let waits: { upTo: number; settle: () => void }[] = [];
 
 /** The persister notes a cache change that waits for its write. */
 export function noteCacheChange(): void {
-  if (unwritten) return;
-  let settle = () => {};
-  const promise = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  unwritten = { promise, settle };
+  noted++;
 }
 
 /**
- * The persister runs each cache write through this. `write` takes the cache as it stands before its first await: a
- * change noted while it runs waits for a later write.
+ * The persister runs each cache write through this, one at a time. `write` takes the cache as it stands before its
+ * first await and resolves true once the store holds it; a change noted while it runs, or held by a write that failed or
+ * was skipped, waits for the next write that stores the cache.
  */
-export function trackCacheWrite(write: () => Promise<void>): Promise<void> {
-  const taken = unwritten;
-  unwritten = null;
-  const run = write().finally(() => {
-    if (writing === run) writing = null;
-    taken?.settle();
+export async function trackCacheWrite(write: () => Promise<boolean>): Promise<void> {
+  const upTo = noted;
+  if (!(await write())) return;
+  stored = upTo;
+  waits = waits.filter((wait) => {
+    if (wait.upTo > stored) return true;
+    wait.settle();
+    return false;
   });
-  writing = run;
-  return run;
 }
 
-/** Settles once the write that takes the cache as it stands has ended, stored or not; at once when no change waits and none runs. */
+/** Settles once a write stored the cache as it stands, at once when the store holds it; never while every write fails. */
 export function whenCacheWritten(): Promise<void> {
-  return unwritten?.promise ?? writing ?? Promise.resolve();
+  if (stored >= noted) return Promise.resolve();
+  const upTo = noted;
+  return new Promise((settle) => waits.push({ upTo, settle }));
 }

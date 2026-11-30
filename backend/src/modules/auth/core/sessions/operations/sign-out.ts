@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { type CookieName, deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { asksForEmbeddedSession, resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
@@ -65,6 +66,7 @@ export const signOutOp = async (ctx: Context<Env>) => {
     if (session.authStrategy === 'anonymous') await deleteAccounts(ctx, { userIds: [session.userId], by: session.userId });
     else await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason: 'sign_out', by: session.userId });
     log.info('User signed out', { userId: session.userId, anonymous: session.authStrategy === 'anonymous' });
+    await recordSecurityEvent('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
   } catch (err) {
     // A refusal means no live session is left to end, so the cookies go all the same; a failed read or write keeps them.
     if (err instanceof AppError && err.status === 401) deleteSignedOutCookies(ctx, embedded);

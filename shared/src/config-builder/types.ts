@@ -102,6 +102,11 @@ export interface HasFlagsConfig {
    * Off, people show by name and avatar alone, and `getUser` answers 404.
    */
   userProfiles: boolean;
+  /**
+   * A member's pasted URL becomes a card: the API reads the page's head and copies its preview image and icon to the
+   * public bucket (`resolveLinkCard`, `importLinkImage`). Off, both answer 404.
+   */
+  linkCards: boolean;
 }
 
 /**
@@ -193,9 +198,9 @@ export interface LocalBlobStorageConfig {
 
 /** Periods in days. A tenant cannot change them: they bound what the operator keeps for every organization. */
 export interface RetentionConfig {
-  /** Activity history, notifications and seen marks; also how long a device may stay away before it starts over. */
+  /** Activity history, notifications and seen marks. */
   activityDays: number;
-  /** A deleted row, its files and its collaborative document, from the delete; at least `activityDays` + 30. */
+  /** A deleted row, its files and its collaborative document, from the delete; a device may stay away this long, less 30 days, before it starts over. */
   deletedItemsDays: number;
   /** A row of an owned embedding that no live host names, from its creation: a file uploaded into a form waits this long for its host, and a removed one counts toward the quota as long. At least 1. */
   unreferencedItemsDays: number;
@@ -487,7 +492,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   maxBodySize: number;
 
   s3: S3ConfigInput;
-  /** Origin of the media asset CDN; empty while none is configured. */
+  /** Origin of the media asset CDN; the public bucket's CDN URL unless an app sets one. */
   mediaAssetOrigin: string;
   uppy: { defaultRestrictions: UppyRestrictionsConfig };
   localBlobStorage: LocalBlobStorageConfig;

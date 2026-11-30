@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useInView } from '~/hooks/use-in-view';
 import type { TKey } from '~/lib/i18n-locales';
+import { fadeMotion } from '~/modules/common/motion-presets';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
 import { cn } from '~/utils/cn';
 import { objectEntries } from '~/utils/object-entries';
@@ -104,7 +105,11 @@ const modeText: Record<SyncMode, { label: TKey; text: TKey }> = {
 };
 
 // Durations in seconds: the REST base fades in and holds, then the part's node fades in and its lines draw in flow order.
-const animTimeline = { fade: 0.6, hold: 1, cdcIn: 0.6, draw: 0.9, sqlDraw: 0.6, gap: 0.4 } as const;
+// `snap` switches a line's opacity at once, `dash` is one cycle of a running line, `nudge` one swing of the try-me arrow.
+const animTimeline = { fade: 0.6, hold: 1, cdcIn: 0.6, draw: 0.9, sqlDraw: 0.6, gap: 0.4, snap: 0.001, dash: 0.6, nudge: 1 } as const;
+
+// The transition of a part that stops: it jumps to its end.
+const noMotion = { duration: 0 } as const;
 
 // Part 4's durations in seconds: the worker lines pull back, the workers fade, the server widens into one VM, the outside lines draw again.
 const foldTimeline = { retract: 0.5, stagger: 0.08, fade: 0.5, morph: 0.6, swap: 0.3 } as const;
@@ -182,6 +187,9 @@ const buildTimeline = (lead: number, foldAt = 0) => {
 
 // Runs of the 0.6 s dash cycle per start: 4.8 s, under the five seconds after which moving content needs a pause control.
 const dashRuns = 8;
+
+// Swings of the try-me arrow per hint.
+const nudgeRuns = 5;
 
 // Extra room (px) kept between a line end and the icon box edge.
 const edgePadding = 8;
@@ -263,7 +271,7 @@ function EdgeLabel({ position, fill, show, delay, children }: EdgeLabelProps) {
       dominantBaseline="middle"
       initial={{ opacity: 0 }}
       animate={{ opacity: show ? 1 : 0 }}
-      transition={{ delay, duration: 0.3 }}
+      transition={{ ...fadeMotion.transition, delay }}
     >
       {children}
     </motion.text>
@@ -401,7 +409,7 @@ export function SyncDiagram() {
             {t('about:try_me')}
             <motion.span
               animate={{ x: animateHint ? [0, 4, 0] : 0 }}
-              transition={animateHint ? { repeat: 4, ease: 'easeInOut', duration: 1 } : { duration: 0 }}
+              transition={animateHint ? { repeat: nudgeRuns - 1, ease: 'easeInOut', duration: animTimeline.nudge } : noMotion}
             >
               <ArrowRightIcon />
             </motion.span>
@@ -417,14 +425,7 @@ export function SyncDiagram() {
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.p
-          key={mode}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: 'easeInOut' }}
-          className="max-w-measure text-muted-foreground mx-auto mb-4 text-sm font-light sm:text-center"
-        >
+        <motion.p key={mode} {...fadeMotion} className="max-w-measure text-muted-foreground mx-auto mb-4 text-sm font-light sm:text-center">
           <Trans t={t} i18nKey={modeText[mode].text as never} components={{ strong: <strong className="text-foreground font-normal" /> }} />
         </motion.p>
       </AnimatePresence>
@@ -474,7 +475,7 @@ export function SyncDiagram() {
                   animate={{ pathLength: 0, opacity: 0 }}
                   transition={{
                     pathLength: { delay, duration: foldTimeline.retract, ease: 'easeInOut' },
-                    opacity: { delay: delay + foldTimeline.retract, duration: 0.001 },
+                    opacity: { delay: delay + foldTimeline.retract, duration: animTimeline.snap },
                   }}
                 />
               );
@@ -509,7 +510,7 @@ export function SyncDiagram() {
                         strokeDasharray="5 5"
                         markerEnd={arrow}
                         animate={{ strokeDashoffset: animateDashes ? [0, -10] : 0 }}
-                        transition={animateDashes ? { repeat: dashRuns - 1, ease: 'linear', duration: 0.6 } : { duration: 0 }}
+                        transition={animateDashes ? { repeat: dashRuns - 1, ease: 'linear', duration: animTimeline.dash } : noMotion}
                       />
                     ))
                   ) : (
@@ -523,7 +524,10 @@ export function SyncDiagram() {
                       markerEnd={arrow}
                       initial={{ pathLength: 0, opacity: 0 }}
                       animate={{ pathLength: 1, opacity: 1 }}
-                      transition={{ pathLength: { delay, duration: timing.duration, ease: 'easeInOut' }, opacity: { delay, duration: 0.001 } }}
+                      transition={{
+                        pathLength: { delay, duration: timing.duration, ease: 'easeInOut' },
+                        opacity: { delay, duration: animTimeline.snap },
+                      }}
                       onAnimationComplete={() => setDrawn((prevDrawn) => ({ ...prevDrawn, [key]: true }))}
                     />
                   )}
@@ -592,7 +596,7 @@ export function SyncDiagram() {
                           key={worker.key}
                           initial={false}
                           animate={{ opacity: isVm ? 1 : 0 }}
-                          transition={isVm ? { delay: vmAt.workers, duration: foldTimeline.fade } : { duration: 0.2 }}
+                          transition={isVm ? { delay: vmAt.workers, duration: foldTimeline.fade } : fadeMotion.transition}
                           className="bg-foreground/9 text-2xs rounded-md px-1.5 py-1 leading-none font-medium sm:px-2 sm:py-1.5 sm:text-xs"
                         >
                           {worker.label}
@@ -603,7 +607,7 @@ export function SyncDiagram() {
                       aria-hidden={!isVm}
                       initial={false}
                       animate={{ opacity: isVm ? 1 : 0 }}
-                      transition={isVm ? { delay: vmAt.workers, duration: foldTimeline.swap } : { duration: 0.2 }}
+                      transition={isVm ? { delay: vmAt.workers, duration: foldTimeline.swap } : fadeMotion.transition}
                       className="text-muted-foreground absolute bottom-full left-1/2 mb-2 -translate-x-1/2 text-xs whitespace-nowrap"
                     >
                       {t('about:sync_diagram.one_vm')}

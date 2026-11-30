@@ -2,6 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { and, count, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { writeTransaction } from '#/db/write-transaction';
 import { type RequestModel, requestsTable } from '#/modules/requests/requests-db';
 import type { requestListQuerySchema } from '#/modules/requests/requests-schema';
 import { getIsoDate } from '#/utils/iso-date';
@@ -22,7 +23,9 @@ interface InsertRequestOpts {
 
 /** Returns undefined when the unique signup index (lower(email) for waitlist and info) rejects the row as a duplicate. */
 export const insertRequest = async (ctx: DbContext, { email, kind, message }: InsertRequestOpts) => {
-  const [created] = await ctx.var.db.insert(requestsTable).values({ email, kind, message }).onConflictDoNothing().returning(requestColumns);
+  const [created] = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db.insert(requestsTable).values({ email, kind, message }).onConflictDoNothing().returning(requestColumns),
+  );
   return created;
 };
 
@@ -54,11 +57,13 @@ export const findRequestsPaginated = async (ctx: DbContext, { q, sort, order, li
 
 /** Deletes requests by id. */
 export const deleteRequestsByIds = async (ctx: DbContext, { ids }: { ids: string[] }) =>
-  ctx.var.db.delete(requestsTable).where(inArray(requestsTable.id, ids)).returning({ id: requestsTable.id });
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(requestsTable).where(inArray(requestsTable.id, ids)).returning({ id: requestsTable.id }));
 
 /** Stamps the address's waitlist request mailed now; one mailed before keeps its first time. */
 export const stampWaitlistRequestMailed = async (ctx: DbContext, { email }: { email: string }) =>
-  ctx.var.db
-    .update(requestsTable)
-    .set({ mailedAt: getIsoDate() })
-    .where(and(eq(requestsTable.email, email), eq(requestsTable.kind, 'waitlist'), isNull(requestsTable.mailedAt)));
+  writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(requestsTable)
+      .set({ mailedAt: getIsoDate() })
+      .where(and(eq(requestsTable.email, email), eq(requestsTable.kind, 'waitlist'), isNull(requestsTable.mailedAt))),
+  );

@@ -18,7 +18,7 @@ export function AttachmentDialog() {
   const removeDialog = useDialoger((state) => state.remove);
   // Primitive selects: the match object is rebuilt on every carousel URL write.
   const tenantId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.params.tenantId });
-  const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organization?.id });
+  const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organizationId });
 
   const groupId = useSearch({ strict: false, select: (s) => s[attachmentGroupParam] });
 

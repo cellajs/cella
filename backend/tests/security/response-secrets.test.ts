@@ -115,7 +115,6 @@ describe('Secret columns in responses', async () => {
       jwksUri: `${issuer}/jwks`,
       productFamilyCode: 'test',
       version: '1',
-      deploymentIds: [],
     };
     await db.insert(connectionsTable).values({
       id: ltiConnectionId,
@@ -173,7 +172,7 @@ describe('Secret columns in responses', async () => {
       send: () =>
         sendAndKeep(
           serviceAccounts(),
-          { method: 'POST', body: { name: 'CI bot', role: memberRole, key: { name: 'deploy', scopes: 'all' } } },
+          { method: 'POST', body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } } },
           (body) => {
             serviceAccountId = (body.serviceAccount as { id: string }).id;
             apiKeyId = (body.apiKey as { id: string }).id;

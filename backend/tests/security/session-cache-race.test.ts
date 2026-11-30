@@ -9,10 +9,21 @@ import { clearSecurityTestData } from './helpers';
 import { expectSignedOut, insertSession, warmSession } from './session-helpers';
 
 /**
- * The session lookup, counted. While `held` is set, a lookup that has read its row waits for it before it answers, as
- * a slow database does.
+ * The session lookup, counted: `asked` per request that asks the cache, `started` and `read` per database read. While
+ * `held` is set, a lookup that has read its row waits for it before it answers, as a slow database does.
  */
-const lookup = vi.hoisted(() => ({ started: 0, read: 0, held: undefined as Promise<void> | undefined }));
+const lookup = vi.hoisted(() => ({ asked: 0, started: 0, read: 0, held: undefined as Promise<void> | undefined }));
+
+vi.mock('#/middlewares/guard/session-cache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#/middlewares/guard/session-cache')>();
+  return {
+    ...actual,
+    loadCachedSession: (...args: Parameters<typeof actual.loadCachedSession>) => {
+      lookup.asked++;
+      return actual.loadCachedSession(...args);
+    },
+  };
+});
 
 vi.mock('#/modules/auth/core/sessions/sessions-queries', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/auth/core/sessions/sessions-queries')>();
@@ -79,12 +90,11 @@ describe('a session read in flight', async () => {
     const user = await createTestUser(`burst-${nanoid(8)}@security-test.com`);
     const session = await insertSession(user);
 
-    const [startedBefore, readBefore] = [lookup.started, lookup.read];
+    const [askedBefore, startedBefore] = [lookup.asked, lookup.started];
     const release = holdLookups();
     const burst = Array.from({ length: 20 }, () => call(getMe, { headers: session.headers }));
-    // Every request of the burst reaches the lookup, or the one in flight, before the database answers.
-    await vi.waitFor(() => expect(lookup.read).toBeGreaterThan(readBefore));
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Every request of the burst asks for the session before the database answers: a later one would find it cached.
+    await vi.waitFor(() => expect(lookup.asked - askedBefore).toBe(burst.length), { timeout: 10_000 });
     release();
 
     for (const { response } of await Promise.all(burst)) expect(response.status).toBe(200);

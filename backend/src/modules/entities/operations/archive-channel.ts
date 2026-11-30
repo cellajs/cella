@@ -3,6 +3,7 @@ import { buildSubjectFromEntity, type ChannelEntityType, checkAccessBatch, entit
 import type { OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { toReaders } from '#/modules/entities/stream/audiences';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
@@ -31,8 +32,8 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
   const actorId = ctx.var.actor.id;
   const access = accessFrom(ctx);
 
-  const { channel, changedIds, rejectedIds } = await ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { ...ctx.var, db: tx } };
+  const { channel, changedIds, rejectedIds } = await writeTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.var.db;
     const { entity: channel } = await getValidChannel(txCtx, channelId, channelType, 'update', { forUpdate: true, ignoreArchive: true });
 
     const changedIds: string[] = [];

@@ -145,6 +145,25 @@ SELECT pg_drop_replication_slot('cdc_slot');
 
 When CDC starts again, every client refetches once.
 
+## Signing key rotation
+
+The authorization server signs access tokens and LTI launches with keys it rotates by itself, with no operator step or deploy. It holds three keys: the next key is published before it signs, the current key signs, and the previous key stays published. Tokens the previous key signed keep verifying.
+
+Every 30 days the next key becomes current, the current key retires to previous, and the key retired before it is deleted. A retired key stays published for those 30 days, far beyond the one-hour life of an access token. The OAuth service checks once an hour whether a rotation is due.
+
+**A suspected leak.** No route or command rotates a key at once: delete the keys by hand and restart the services. The three keys are stored together, so delete all of them.
+
+1. [Open the database](#open-the-database) and delete every signing key:
+
+   ```sql
+   DELETE FROM signing_keys;
+   ```
+
+2. Close the database again.
+3. Reboot the backend machine: [Scaleway console](https://console.scaleway.com/instance/servers) → the machine → **Reboot**. Its boot mints a new current and next key.
+
+Without the reboot, the OAuth service keeps signing with the deleted key it holds in memory until its next hourly check replaces it. The API refuses a token signed with a deleted key within five minutes, and its client asks for a new one. An LTI tool that caches the published keys refuses launches until it reads them again.
+
 ## Seed the admin by hand
 
 A new backend machine's boot seeds the admin while the users table is empty. Fix a wrong admin email in **env** and take the deploy it offers, which replaces every machine.

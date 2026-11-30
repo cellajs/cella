@@ -258,8 +258,8 @@ export function PhoneSearchChips({
                   value={draft}
                   onKeyDown={handleKeyDown}
                   className="h-12 text-base"
-                  // text-lg sizes the search icon
-                  wrapClassName="h-12 min-w-0 flex-1 border-b-0 pl-(--search-icon-start) text-lg"
+                  size="lg"
+                  wrapClassName="h-12 min-w-0 flex-1 border-b-0 pl-(--search-icon-start)"
                 />
                 {/* The modal dialog hides the bar's own count */}
                 <span role="status" className="sr-only">

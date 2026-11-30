@@ -1,7 +1,7 @@
 import { hierarchy } from './config/config.default.ts';
 
 export { hierarchy, roles } from './config/config.default.ts';
-export { appConfig, originEnvName, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
+export { appConfig, originEnvName, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
 export { type ConfigSwitch, isStrategyEnabled, isSwitchOn } from './src/config-builder/config-switch.ts';
 export { appWorkerPaths, authPath, servicePaths } from './src/config-builder/service-paths.ts';
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';

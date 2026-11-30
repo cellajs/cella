@@ -119,7 +119,7 @@ const setCachedResourceLink = (tenantId: string, channelId: string, linkId: stri
     if (!oldData) return oldData;
     const results = oldData.results.map((tab) => {
       if (link ? tab.id !== link.installationId : tab.resourceLink?.id !== linkId) return tab;
-      return { ...tab, resourceLink: link && { id: link.id, title: link.title, enabled: link.enabled, audience: link.audience } };
+      return { ...tab, resourceLink: link && { id: link.id, enabled: link.enabled, audience: link.audience } };
     });
     return { ...oldData, results };
   });
@@ -148,10 +148,9 @@ export const useStartLtiToolRegistrationMutation = () =>
 export const useApproveLtiInstallationMutation = () =>
   useMutation<ApproveLtiInstallationResponse, ApiError, MutationData<ApproveLtiInstallationData>>({
     mutationKey: ltiPlatformKeys.approve,
-    mutationFn: ({ path, body }) => withStepUp(() => approveLtiInstallation({ path, body })),
+    mutationFn: ({ path }) => withStepUp(() => approveLtiInstallation({ path })),
     onSuccess: (approved, { path }) => {
       setCachedInstallation(path, approved.id, () => approved);
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
       toaster.success(t('c:success.approve_lti_tool', { name: approved.name }));
     },
   });
@@ -188,8 +187,8 @@ export const useSetLtiInstallationStatusMutation = () =>
   });
 
 /**
- * Replaces the access scopes an approved installation's own tokens may carry, or the channel types it may get a tab in;
- * asks the step-up an approval asks. The lists are read again after: they show a change another admin made meanwhile,
+ * Replaces the personal fields an approved installation's launches carry, the access scopes its own tokens may carry,
+ * or the channel types it may get a tab in; asks the step-up an approval asks. The lists are read again after: they show a change another admin made meanwhile,
  * and the tabs a type taken away closed.
  */
 export const useUpdateLtiInstallationMutation = () =>
@@ -201,7 +200,7 @@ export const useUpdateLtiInstallationMutation = () =>
       toaster.success(
         body.channelTypes
           ? t('c:success.update_lti_tab_channel_types', { name: updated.name })
-          : t('c:success.update_resource', { resource: t('c:api_access') }),
+          : t('c:success.update_resource', { resource: t(body.releasedFields ? 'c:released_fields' : 'c:api_access') }),
       );
     },
     onSettled: (_data, _error, { path }) => {
@@ -220,7 +219,7 @@ export const useCreateLtiResourceLinkMutation = () =>
     onSuccess: (link, { path }) => setCachedResourceLink(path.tenantId, link.channelId, link.id, link),
   });
 
-/** Switches a tab on or off, changes whom it opens for or renames it; the resource link and its id stay. */
+/** Switches a tab on or off or changes whom it opens for; the resource link and its id stay. */
 export const useUpdateLtiResourceLinkMutation = () =>
   useMutation<UpdateLtiResourceLinkResponse, ApiError, MutationData<UpdateLtiResourceLinkData>>({
     mutationKey: ltiPlatformKeys.updateResourceLink,

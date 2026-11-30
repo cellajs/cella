@@ -3,6 +3,7 @@ import type { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexibl
 import type { Env } from '#/core/context';
 import type { ErrorKey } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
+import type { SecurityEventType } from '#/modules/activities/security-event-types';
 
 export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
 /** Who a limiter counts: a signed-in user or service account (`actorId`), both set by the guards. */
@@ -93,6 +94,11 @@ export interface BudgetOpts extends LimiterBaseOpts {
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
 export interface OutcomeOpts extends LimiterBaseOpts {
   limits?: RateLimitOptions;
+  /**
+   * The security event a counted failure records, with the limiter, the status and whether it locked the key out. A
+   * refused attempt records none: the rows a key adds stay within the limiter's budget.
+   */
+  failureEvent?: SecurityEventType;
 }
 
 /** Every option a limiter takes, whatever its mode. */

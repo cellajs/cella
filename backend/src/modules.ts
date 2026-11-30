@@ -8,6 +8,7 @@ import '#/modules/actors/actors-module';
 import '#/modules/attachment/attachment-module';
 import '#/modules/auth/auth-module';
 import '#/modules/entities/entities-module';
+import '#/modules/link-cards/link-cards-module';
 import '#/modules/links/links-module';
 import '#/modules/lti-platform/lti-platform-module';
 import '#/modules/mcp/mcp-module';

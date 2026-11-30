@@ -1,15 +1,16 @@
 import type { CatchUpMyStreamResponse, ListMyMembershipsResponse } from 'sdk';
-import { appConfig, type ProductEntityType } from 'shared';
+import { appConfig, type ProductEntityType, syncAwayMarginDays } from 'shared';
 import { meKeys } from '~/modules/me/query';
 import { seenKeys } from '~/modules/seen/helpers';
 import { type EntityQueryKeys, getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/realtime/cache-ops';
 import { attachPendingPropagation, enqueueCatchupRange, flushChannelViewNow, resetFetchPrioritizer } from '~/query/realtime/fetch-prioritizer';
 import * as membershipOps from '~/query/realtime/membership-ops';
 import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/realtime/propagation';
 import { handleStreamSignal } from '~/query/realtime/signal-handlers';
-import { getRouteOrganizationId, getSyncTier, getTenantIdForOrg } from '~/query/realtime/sync-priority';
+import { getSyncTier } from '~/query/realtime/sync-priority';
 import { syncStore } from '~/query/realtime/sync-store';
 import { dayMs } from '~/utils/date-mini';
 import { whenVisible } from '~/utils/wait-for';
@@ -55,7 +56,7 @@ async function refetchSyncedCache(): Promise<void> {
 /** The `${organizationId}:${entityType}` scopes the last catchup answered `opaque`: every connection marks their lists again. */
 const opaqueScopes = new Set<string>();
 
-/** Whether the last catchup answered this scope `opaque`, so the sync service leaves its marked lists to be read when opened. */
+/** Whether the last catchup answered this scope `opaque`: the background fill then leaves its marked lists to be read when opened. */
 export const isOpaqueScope = (organizationId: string, entityType: ProductEntityType): boolean => opaqueScopes.has(`${organizationId}:${entityType}`);
 
 /**
@@ -71,9 +72,9 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
   // The widest window of the organizations the answer names: the one audience this client's refetch joins.
   const spreadWindowMs = Math.max(0, ...Object.values(organizations).map((summary) => summary.spreadWindow ?? 0));
   const generationReset = syncState.adoptGeneration(response.generation, spreadWindowMs);
-  // Away longer than the activity window, this device may hold rows whose tombstones the server has since removed.
-  const awayReset = syncState.startOverIfAway(appConfig.retention.activityDays * dayMs);
-  if (awayReset) console.debug('[CatchupProcessor] Away longer than the activity window → cursors reset, synced data refetched');
+  // Away longer than a tombstone lives, less the margin, this device may hold rows whose tombstones the server has since removed.
+  const awayReset = syncState.startOverIfAway((appConfig.retention.deletedItemsDays - syncAwayMarginDays) * dayMs);
+  if (awayReset) console.debug('[CatchupProcessor] Away longer than tombstones live → cursors reset, synced data refetched');
   // Only a start over drops the pending ranges: after a rebuild their positions name other rows, and a flush would move a new cursor past unread changes.
   if (generationReset || awayReset) resetFetchPrioritizer();
   const refetchPending = armPendingRefetch();

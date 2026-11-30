@@ -25,7 +25,7 @@ const dbCtx = { var: { db: baseDb } };
 const resolveInstallationToken = async (token: VerifiedAccessToken) => {
   if (token.kind !== 'installation') throw unauthorized('lti_installation_token_required');
   const found = await findLtiInstallation(dbCtx, { id: token.actorId, tenantId: token.tenantId });
-  if (!found || found.client.id !== token.clientId || !found.installation.approvedAt) throw unauthorized('lti_installation_unknown');
+  if (!found || found.client.id !== token.clientId || found.account.status === 'pending') throw unauthorized('lti_installation_unknown');
   if (found.account.status !== 'active') throw unauthorized('service_account_disabled');
   if (!token.scopes.every((scope) => found.installation.grantedScopes.includes(scope))) throw unauthorized('lti_scope_withdrawn');
   updateLastSeenAt(found.account.id);
@@ -87,12 +87,13 @@ export const ltiToolGuard = xMiddleware(
       const token = await verifyAccessToken(jwt, { tenantId: target.tenantId });
       return { found: await resolveInstallationToken(token), scopes: token.scopes };
     });
-    setServiceActor(ctx, { ...found.account, bindings: [] }, scopes);
+    const proof = { type: 'access_token', id: found.client.id } as const;
+    setServiceActor(ctx, { ...found.account, bindings: [] }, scopes, proof);
     ctx.set('ltiInstallation', found);
     // The burst limit counts the request before a path it names costs a read
     return serviceBurstLimiter(ctx, async () => {
       const bindings = await contextBindings(found.account.id, found.account.tenantId, ctx);
-      setServiceActor(ctx, { ...found.account, bindings }, scopes);
+      setServiceActor(ctx, { ...found.account, bindings }, scopes, proof);
       await next();
     });
   },

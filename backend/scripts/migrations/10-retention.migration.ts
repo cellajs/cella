@@ -1,128 +1,27 @@
-import { getColumns, getTableName } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { appRetentionSteps } from '#/db/app-retention-steps';
-import { channelTables } from '#/db/channel-tables';
-import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables';
-import type { PartitionConfig, SweepRule } from '#/tables';
+import {
+  agedSql,
+  type HostReference,
+  intervalOf,
+  partitionConfigs,
+  sweepRules,
+  tombstonePeriod,
+  tombstoneTables,
+  type UnreferencedRule,
+  unreferencedPeriod,
+  unreferencedRules,
+} from '#/db/retention-rules';
+import type { PartitionConfig } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 const { retention } = appConfig;
 
-/** A period of `appConfig.retention` as a SQL interval literal. */
-const days = (count: number) => `interval '${count} days'`;
-
-// Catalog cloning avoids a duplicate schema definition. The parity test verifies each table,
-// partition-column PK, and required non-null control column against Drizzle metadata.
-const cellaPartitionConfigs: PartitionConfig[] = [
-  { name: 'activities', partitionColumn: 'created_at', interval: '1 week', retention: `${retention.activityDays} days` },
-  { name: 'seen_by', partitionColumn: 'created_at', interval: '1 week', retention: `${retention.activityDays} days` },
-  // Per-user notification inbox, aligned with seen_by so retention needs no sweep job.
-  { name: 'notifications', partitionColumn: 'created_at', interval: '1 week', retention: `${retention.activityDays} days` },
-];
-
-/** Cella's entries followed by the app's (`appPartitionConfigs` in product-tables.ts); the verify block and parity test read this list. */
-export const partitionConfigs: PartitionConfig[] = [
-  ...cellaPartitionConfigs,
-  ...appPartitionConfigs.map(({ table, ...config }) => ({ name: getTableName(table), ...config })),
-];
-
-/** The condition under which `column` of the swept table names no row of any of `tables`; true without a table. */
-const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
-  tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id${cast} = ${column})`).join(' AND ') || 'true';
-
-const channelTableNames = Object.values(channelTables).map((table) => getTableName(table()));
-
-/** Product tables, whose tombstones go after `deletedItemsDays`; their deletes feed the deletion queue. */
-const tombstoneTables = Object.values(productTables).map((table) => getTableName(table()));
-
-/**
- * Plain tables swept row by row by the same procedure: too small to justify partitions, and a plain `id` primary key
- * keeps them referenceable. The app's rules (`appSweepRules` in product-tables.ts) follow cella's.
- */
-const sweepRules: SweepRule[] = [
-  { table: 'sessions', aged: `coalesce(revoked_at, expires_at) < now() - ${days(retention.sessionDaysAfterExpiry)}` },
-  { table: 'tokens', aged: `expires_at < now() - ${days(retention.tokenDaysAfterExpiry)}` },
-  { table: 'devices', aged: `last_sign_in_at < now() - ${days(retention.deviceDaysSinceSignIn)}` },
-  {
-    table: 'devices',
-    aged: `(user_id, device_id_hash) IN (SELECT user_id, device_id_hash FROM (SELECT user_id, device_id_hash,
-      row_number() OVER (PARTITION BY user_id ORDER BY last_sign_in_at DESC) AS position FROM devices) ranked
-      WHERE position > ${appConfig.maxDevicesPerUser})`,
-  },
-  { table: 'api_keys', aged: `coalesce(revoked_at, expires_at) < now() - ${days(retention.apiKeyDaysAfterEnd)}` },
-  { table: 'passkey_challenges', aged: 'expires_at < now()' },
-  { table: 'oidc_payloads', aged: `expires_at < now() OR consumed_at < now() - ${days(retention.oidcPayloadDaysAfterUse)}` },
-  { table: 'requests', aged: `created_at < now() - ${days(retention.requestDays)}` },
-  // A pending invitation ages from its last mail, or from its creation when none went out. A declined one goes when
-  // its hold ends. A held one never ages: it goes with its draft channel.
-  {
-    table: 'invitations',
-    aged: `(status = 'pending' AND coalesce(mailed_at, created_at) < now() - ${days(retention.invitationDays)})
-      OR (status = 'declined' AND status_changed_at < now() - ${days(retention.declinedInvitationHoldDays)})`,
-  },
-  { table: 'rate_limits', aged: `expire < now() - ${days(retention.rateLimitDaysAfterWindow)}` },
-  // An LTI connection stays pending only while its platform answers the registration: one left over is a failed one.
-  { table: 'connections', aged: `kind = 'lti' AND status = 'pending' AND created_at < now() - ${days(retention.pendingLtiConnectionDays)}` },
-  // An account an LTI member import made for someone who never launched goes once nothing holds it: no membership, and
-  // the connection that made it is gone. Its actor goes too: such an account wrote nothing.
-  {
-    table: 'actors',
-    aged: `kind = 'user' AND last_sign_in_at IS NULL
-      AND id IN (SELECT user_id FROM identities WHERE kind = 'lti' AND last_sign_in_at IS NULL AND connection_id IS NULL
-        AND created_at < now() - ${days(retention.unlaunchedLtiAccountDays)})
-      AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = actors.id)`,
-  },
-  { table: 'push_subscriptions', aged: `last_seen_at < now() - ${days(retention.pushSubscriptionDaysUnseen)}` },
-  {
-    table: 'push_subscriptions',
-    aged: `id IN (SELECT id FROM (SELECT id,
-      row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC, id DESC) AS position FROM push_subscriptions) ranked
-      WHERE position > ${appConfig.maxPushSubscriptionsPerUser})`,
-  },
-  // Counters of a removed channel or product: the CDC worker writes them and nothing else deletes them.
-  { table: 'channel_counters', aged: namesNoRowOf(channelTableNames, 'channel_counters.channel_key', '::text') },
-  { table: 'product_counters', aged: namesNoRowOf(tombstoneTables, 'product_counters.product_id') },
-  ...appSweepRules,
-];
-
 /** Tombstones one batch removes; a commit between batches keeps each transaction small for the CDC worker. */
 const tombstoneBatchSize = 1000;
 
-/** A host column through which a live host row keeps an embedded row: an id array, or the one id of a hydrated reference. */
-interface HostReference {
-  table: string;
-  column: string;
-  isArray: boolean;
-}
-
-/** The table of an owned embedding with every host column that names its rows: an embedding of any lifecycle keeps a row. */
-export interface UnreferencedRule {
-  table: string;
-  hosts: HostReference[];
-}
-
-/** One rule per product type that `appConfig.productEmbeddings` embeds with lifecycle `owned`; throws on a host column no table holds. */
-function resolveUnreferencedRules(): UnreferencedRule[] {
-  const embeddings = appConfig.productEmbeddings;
-  const ownedTypes = new Set(embeddings.filter(({ lifecycle }) => lifecycle === 'owned').map(({ embeddedProductType }) => embeddedProductType));
-
-  return [...ownedTypes].map((embeddedType) => ({
-    table: getTableName(productTables[embeddedType]()),
-    hosts: embeddings
-      .filter(({ embeddedProductType }) => embeddedProductType === embeddedType)
-      .map(({ hostProductType, hostColumn }) => {
-        const hostTable = productTables[hostProductType]();
-        // Widened for the column the config names.
-        const columns: Record<string, AnyPgColumn> = getColumns(hostTable);
-        const column = columns[hostColumn] ?? columns[`${hostColumn}Id`];
-        if (!column) throw new Error(`productEmbeddings: column "${hostColumn}" not found on "${hostProductType}" table`);
-        return { table: getTableName(hostTable), column: column.name, isArray: hostColumn in columns };
-      }),
-  }));
-}
-
-const unreferencedRules = resolveUnreferencedRules();
+/** How long a partitioned table keeps its rows, as the migration's header and notes state it. */
+const keptFor = ({ period }: PartitionConfig) => (period ? `${retention[period]} days` : 'indefinite');
 
 /** The condition under which no live row of one host names the embedded row `e`, in its organization. */
 const notNamedBy = ({ table, column, isArray }: HostReference): string =>
@@ -142,7 +41,7 @@ export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string
         stx = t.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'retention')
     WHERE t.deleted_at IS NULL AND t.id IN (
       SELECT e.id FROM ${table} e
-      WHERE e.deleted_at IS NULL AND e.created_at < now() - ${days(retention.unreferencedItemsDays)}
+      WHERE e.deleted_at IS NULL AND e.created_at < now() - ${intervalOf(unreferencedPeriod.period)}
         ${hosts.map(notNamedBy).join('\n        ')}
       LIMIT ${tombstoneBatchSize}
     )`;
@@ -169,7 +68,7 @@ const appStepsBlock =
   appRetentionSteps.length === 0
     ? ''
     : `-- The app's steps, before anything ages out (appRetentionSteps in app-retention-steps.ts).
-  ${appRetentionSteps.map((step) => `${step};`).join('\n  ')}
+  ${appRetentionSteps.map(({ sql }) => `${sql};`).join('\n  ')}
 
   `;
 
@@ -265,13 +164,13 @@ function generateTablePartitionSql(config: PartitionConfig): string {
 
 /** One `(table, column, interval, retention)` row per config for the procedure's VALUES list. */
 const configRow = (c: PartitionConfig): string =>
-  `('${c.name}', '${c.partitionColumn}', interval '${c.interval}', ${c.retention ? `interval '${c.retention}'` : 'NULL::interval'})`;
+  `('${c.name}', '${c.partitionColumn}', interval '${c.interval}', ${c.period ? intervalOf(c.period) : 'NULL::interval'})`;
 
 /** One product table's tombstone loop inside the procedure. */
 const generateTombstoneSql = (table: string): string => `LOOP
     DELETE FROM ${table} t USING (
       SELECT d.ctid FROM ${table} d
-      WHERE d.deleted_at < now() - ${days(retention.deletedItemsDays)}
+      WHERE d.deleted_at < now() - ${intervalOf(tombstonePeriod.period)}
       LIMIT ${tombstoneBatchSize}
     ) due WHERE t.ctid = due.ctid;
     GET DIAGNOSTICS removed = ROW_COUNT;
@@ -343,7 +242,7 @@ BEGIN
   ${tombstoneTables.map(generateTombstoneSql).join('\n  ')}
 
   -- Plain tables: retention by DELETE
-  ${sweepRules.map(({ table, aged }) => `DELETE FROM ${table} WHERE ${aged};`).join('\n  ')}
+  ${sweepRules.map((rule) => `DELETE FROM ${rule.table} WHERE ${agedSql(rule)};`).join('\n  ')}
 END $proc$;`;
 }
 
@@ -365,9 +264,7 @@ async function run(): Promise<SideEffectBlock> {
 -- This is intentional. Standard ALTER TABLE operations (ADD COLUMN, etc.)
 -- work fine on partitioned tables. Only avoid operations that recreate tables.
 --
-${partitionConfigs
-  .map((c) => `-- - ${c.name}: partitioned by ${c.partitionColumn} (${c.interval}, ${c.retention ?? 'indefinite'} retention)`)
-  .join('\n')}
+${partitionConfigs.map((c) => `-- - ${c.name}: partitioned by ${c.partitionColumn} (${c.interval}, ${keptFor(c)} retention)`).join('\n')}
 --
 -- Any failure aborts the migration loudly: a swallowed error here previously
 -- shipped databases where nothing was partitioned while everyone believed it was.
@@ -405,10 +302,12 @@ END $$;
     title: 'Partitioned tables and apply_retention()',
     sql: migrationSql,
     notes: [
-      ...appRetentionSteps.map((step) => `first, the app's step: ${step.replace(/\s+/g, ' ')}`),
-      ...partitionConfigs.map((config) => `${config.name}: ${config.interval} partitions, ${config.retention ?? 'indefinite'} retention`),
-      ...sweepRules.map(({ table, aged }) => `${table}: swept where ${aged.replace(/\s+/g, ' ')}`),
-      ...unreferencedRules.map(({ table }) => `${table}: a row no live host names is soft-deleted after ${retention.unreferencedItemsDays} days`),
+      ...appRetentionSteps.map(({ what, sql }) => `first, the app's step (${what}): ${sql.replace(/\s+/g, ' ')}`),
+      ...partitionConfigs.map((config) => `${config.name}: ${config.interval} partitions, ${keptFor(config)} retention`),
+      ...sweepRules.map((rule) => `${rule.table}: swept where ${agedSql(rule).replace(/\s+/g, ' ')}`),
+      ...unreferencedRules.map(
+        ({ table }) => `${table}: a row no live host names is soft-deleted after ${retention[unreferencedPeriod.period]} days`,
+      ),
     ],
   };
 }

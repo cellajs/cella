@@ -1,7 +1,7 @@
 import { makeDeepHierarchy } from 'shared/testing/deep-fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InsertActivityModel } from '#/modules/activities/activities-db';
 import { log } from '../lib/pino';
+import type { CdcActivity } from '../pipeline/parse-message';
 import { createActivity } from '../services/create-activity';
 import { computeBatchUnifiedDeltas, resolveChannelKey, signalVersionsOf } from '../utils/compute-unified-deltas';
 import { getCountDeltas } from '../utils/count-deltas';
@@ -12,7 +12,7 @@ const h = makeDeepHierarchy(['project', 'courseSection']);
 
 const itemMeta = () => tableMetaOf('entity', 'item');
 
-const itemActivity = (action: InsertActivityModel['action'], organizationId: string | null = 'o1') => mockCdcActivity({ action, organizationId });
+const itemActivity = (action: CdcActivity['action'], organizationId: string | null = 'o1') => mockCdcActivity({ action, organizationId });
 
 const fullDepthRow = { id: 'i1', projectId: 'p1', courseSectionId: 's1', courseId: 'c1', organizationId: 'o1', deletedAt: null };
 /** Item attached to a course section (no project). */
@@ -21,7 +21,7 @@ const sectionRow = { ...fullDepthRow, projectId: null };
 const courseStreamRow = { ...fullDepthRow, projectId: null, courseSectionId: null };
 
 const mockEvent = (
-  action: InsertActivityModel['action'],
+  action: CdcActivity['action'],
   rowData: Record<string, unknown> & { id: string },
   oldRowData: (Record<string, unknown> & { id: string }) | null = null,
   organizationId: string | null = 'o1',
@@ -228,7 +228,7 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
 // ── Versioned signals ────────────────────────────────────────────────────────
 
 describe('the version of channel.deleted (getCountDeltas)', () => {
-  const channelChange = (type: string, action: InsertActivityModel['action'], organizationId: string | null = 'o1') =>
+  const channelChange = (type: string, action: CdcActivity['action'], organizationId: string | null = 'o1') =>
     getCountDeltas(
       tableMetaOf('entity', type),
       mockCdcActivity({ action, organizationId }),

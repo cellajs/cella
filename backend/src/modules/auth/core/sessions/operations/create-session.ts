@@ -5,6 +5,7 @@ import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { deviceColumns } from '#/lib/device-info';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
 import { type NewDevice, notifySignIn } from '#/modules/auth/core/devices/operations/notify-sign-in';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -155,6 +156,12 @@ const startSession = async (ctx: Context<Env>, user: UserModel, { strategy, kind
 
   const context = await collectSignInContext(ctx, { embedded: !!extras.browserKey });
   const created = await createSession(user, context, strategy, kind, extras);
+  await recordSecurityEvent('auth.sign_in', {
+    outcome: 'success',
+    actorId: user.id,
+    subject: { entityType: 'user', id: user.id },
+    details: { strategy, kind, embedded: !!extras.browserKey },
+  });
 
   notifySignIn({ user, isSystemAdmin, context, strategy, newDevice: created.newDevice });
 

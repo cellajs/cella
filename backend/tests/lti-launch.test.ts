@@ -1,23 +1,17 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
 import { nanoid } from 'nanoid';
-import {
-  approveLtiInstallation,
-  createLtiResourceLink,
-  listLtiResourceLinks,
-  startLtiLaunch,
-  startLtiToolRegistration,
-  updateLtiResourceLink,
-} from 'sdk';
+import { createLtiResourceLink, listLtiResourceLinks, startLtiLaunch, updateLtiResourceLink } from 'sdk';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
-import { lisContextRoles, lisContextTypes, lisInstitutionRoles, ltiClaims, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
+import { lisContextRoles, lisContextTypes, lisInstitutionRoles, ltiClaims } from '#/lib/lti-vocabulary';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
-import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from './helpers';
+import { defaultHeaders, memberRole, overrideConfig } from './fixtures';
+import { createSystemAdminUser, createTestSession, expectRefusal } from './helpers';
+import { installFakeLtiTool, type LtiSide, orgWithAdmin, placeLtiTool } from './lti-helpers';
 import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -32,24 +26,6 @@ vi.mock('#/modules/lti-platform/launch-context', async (importOriginal) =>
 
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
-/** A Dynamic Registration request of a fake LTI tool on `host`; it asks for name and email claims. */
-const fakeLtiTool = (host: string) => ({
-  application_type: 'web',
-  grant_types: ['client_credentials', 'implicit'],
-  response_types: ['id_token'],
-  token_endpoint_auth_method: 'private_key_jwt',
-  client_name: 'Peer review',
-  initiate_login_uri: `https://${host}/login`,
-  redirect_uris: [`https://${host}/launch`],
-  jwks_uri: `https://${host}/jwks`,
-  [ltiToolConfigurationMember]: {
-    domain: host,
-    target_link_uri: `https://${host}/launch`,
-    claims: ['iss', 'sub', 'name', 'email'],
-    messages: [{ type: 'LtiResourceLinkRequest' }],
-  },
-});
-
 describe('LTI launch', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -63,53 +39,12 @@ describe('LTI launch', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  async function orgWithAdmin() {
-    const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, adminRole);
-    const path = { tenantId: org.tenantId, organizationId: org.id };
-    return { org, path, headers: { ...defaultHeaders, Cookie: admin.sessionCookie }, admin };
-  }
-
-  type Org = Awaited<ReturnType<typeof orgWithAdmin>>;
-
-  /** Registers a fake LTI tool on `host` in the organization's tenant; approves it with `releasedFields` unless null. */
-  async function installTool(org: Org, host: string, releasedFields: ('name' | 'email')[] | null = []) {
-    const started = await call(startLtiToolRegistration, {
-      path: org.path,
-      body: { registrationUrl: `https://${host}/register` },
-      headers: org.headers,
-    });
-    const token = new URL((started.data as { url: string }).url).searchParams.get('registration_token') ?? '';
-    const response = await fetch(`${oauth.issuer}/lti/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(fakeLtiTool(host)),
-    });
-    const registered = (await response.json()) as { client_id: string; [ltiToolConfigurationMember]: { deployment_id: string } };
-    const installationId = registered[ltiToolConfigurationMember].deployment_id;
-    if (releasedFields) {
-      await call(approveLtiInstallation, {
-        path: { ...org.path, ltiInstallationId: installationId },
-        body: { releasedFields, channelTypes: ['organization'] },
-        headers: org.headers,
-      });
-    }
-    return { clientId: registered.client_id, installationId, redirectUri: `https://${host}/launch` };
-  }
-
-  type Tool = Awaited<ReturnType<typeof installTool>>;
-
-  async function placeTool(org: Org, tool: Tool) {
-    const created = await call(createLtiResourceLink, {
-      path: org.path,
-      body: { channelType: 'organization', channelId: org.org.id, installationId: tool.installationId, title: 'Peer review', custom: { round: '1' } },
-      headers: org.headers,
-    });
-    return (created.data as { id: string }).id;
-  }
+  /** A fake LTI tool on `host` in the organization's tenant, approved with `releasedFields` unless null, and not placed. */
+  const installTool = (org: LtiSide, host: string, releasedFields: ('name' | 'email')[] | null = []) =>
+    installFakeLtiTool(oauth.issuer, org, { host, approval: releasedFields && { releasedFields }, placed: false });
 
   /** Starts a launch as the session of `cookie` and loads its login initiation page, as the frame does. */
-  async function startLaunch(org: Org, resourceLinkId: string, cookie = org.admin.sessionCookie) {
+  async function startLaunch(org: LtiSide, resourceLinkId: string, cookie = org.admin.sessionCookie) {
     const started = await call(startLtiLaunch, {
       path: { ...org.path, ltiResourceLinkId: resourceLinkId },
       headers: { ...defaultHeaders, Cookie: cookie },
@@ -153,7 +88,7 @@ describe('LTI launch', async () => {
   it('launches with an ID token the issuer key set verifies, carrying the required claims and no personal field unless released', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
-    const resourceLinkId = await placeTool(org, tool);
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
     const started = await startLaunch(org, resourceLinkId);
     const { page, login } = started;
@@ -192,7 +127,7 @@ describe('LTI launch', async () => {
 
     // An approval that releases the name releases its claims the LTI tool asked for, and nothing else.
     const named = await installTool(org, 'named.example.com', ['name']);
-    const namedLaunch = await authorize(await startLaunch(org, await placeTool(org, named)), named.redirectUri);
+    const namedLaunch = await authorize(await startLaunch(org, await placeLtiTool(org, named.installationId)), named.redirectUri);
     const { payload: namedPayload } = await jwtVerify(namedLaunch.fields.id_token, keySet, { issuer: appConfig.oauthUrl, audience: named.clientId });
     expect(namedPayload.name).toEqual(expect.any(String));
     for (const claim of ['given_name', 'family_name', 'email', 'picture']) expect(namedPayload).not.toHaveProperty(claim);
@@ -201,7 +136,7 @@ describe('LTI launch', async () => {
   it('refuses in place a redirect_uri the client did not register, and posts every later refusal back with its state', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
-    const started = await startLaunch(org, await placeTool(org, tool));
+    const started = await startLaunch(org, await placeLtiTool(org, tool.installationId));
 
     const unregistered = await authorize(started, 'https://stranger.example.com/launch');
     expect(unregistered.response.status).toBe(400);
@@ -220,7 +155,7 @@ describe('LTI launch', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const other = await installTool(org, 'other-tool.example.com');
-    const resourceLinkId = await placeTool(org, tool);
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
     const started = await startLaunch(org, resourceLinkId);
     expect((await authorize(started, tool.redirectUri)).fields).toHaveProperty('id_token');
@@ -241,7 +176,7 @@ describe('LTI launch', async () => {
   it('issues the ID token only in the browser session that started the launch', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
-    const resourceLinkId = await placeTool(org, tool);
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
     const otherPerson = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
     const started = await startLaunch(org, resourceLinkId);
 
@@ -262,7 +197,7 @@ describe('LTI launch', async () => {
   it('refuses a launch once the installation is disabled or waits for approval, and placing a pending one', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
-    const resourceLinkId = await placeTool(org, tool);
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
     for (const values of [{ status: 'disabled' as const }, { status: 'pending' as const }]) {
       const started = await startLaunch(org, resourceLinkId);
@@ -274,16 +209,16 @@ describe('LTI launch', async () => {
     const pending = await installTool(org, 'pending.example.com', null);
     const placed = await call(createLtiResourceLink, {
       path: org.path,
-      body: { channelType: 'organization', channelId: org.org.id, installationId: pending.installationId, title: 'Pending' },
+      body: { channelType: 'organization', channelId: org.org.id, installationId: pending.installationId },
       headers: org.headers,
     });
-    await expectRefusal(placed, 409, 'lti_installation_not_approved');
+    await expectRefusal(placed, 409, 'lti_installation_not_active');
   });
 
   it('refuses a start by someone who cannot read the channel, and a launch by someone removed since the start', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
-    const resourceLinkId = await placeTool(org, tool);
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
     const outsider = await orgWithAdmin();
     const refused = await call(startLtiLaunch, { path: { ...org.path, ltiResourceLinkId: resourceLinkId }, headers: outsider.headers });
@@ -309,7 +244,7 @@ describe('LTI launch', async () => {
   it('lists, starts and launches a tab for its audience alone', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
-    const resourceLinkId = await placeTool(org, tool);
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
     const linkPath = { ...org.path, ltiResourceLinkId: resourceLinkId };
     const listed = async (headers: Record<string, string>) => {
       const query = { channelType: 'organization' as const, channelId: org.org.id };

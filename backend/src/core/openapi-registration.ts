@@ -6,8 +6,9 @@ import { buildExtensionEntries } from '#/core/openapi-extensions';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { normalizeOpenApiDocument, validateOpenApiDocument } from '#/core/openapi-validation';
 import { getExtensionValueMetadata } from '#/core/x-middleware';
+import { describeRetention } from '#/db/retention-schedule';
+import { ltiNrps } from '#/lib/lti-vocabulary';
 import { authCookieName } from '#/modules/auth/core';
-import { ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import { registerAllErrorResponses } from '#/schemas/error-response-schemas';
 
 /** `attachment:read` reads as "Read attachments"; `write` covers create, update and delete. */
@@ -36,6 +37,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
       ...(t.externalDocs && { externalDocs: t.externalDocs }),
       ...(t.default && { 'x-default': true }),
     })),
+    'x-retention': describeRetention(),
   };
 
   registry.registerComponent('securitySchemes', 'cookieAuth', {
@@ -56,12 +58,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
   // The scope vocabulary is derived from the policy matrix. A person consents to the scopes discovery offers; an
   // installed LTI tool asks for the LTI service scope that stands for one it may be granted, such as `user:read`.
   const describe = (scopes: readonly AccessScope[]) => Object.fromEntries(scopes.map((scope) => [scope, scopeDescription(scope)]));
-  const ltiServices = Object.fromEntries(
-    accessScopes.all.flatMap((scope) => {
-      const name = ltiServiceScope(scope);
-      return name ? [[name, scopeDescription(scope)]] : [];
-    }),
-  );
+  const ltiServices = { [ltiNrps.scope]: scopeDescription(ltiNrps.accessScope) };
   registry.registerComponent('securitySchemes', 'oauth2', {
     type: 'oauth2',
     description:

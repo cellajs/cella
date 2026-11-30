@@ -7,6 +7,7 @@ import {
   deleteLtiInstallation,
   listLtiInstallations,
   startLtiToolRegistration,
+  updateLtiInstallation,
   updateServiceAccount,
 } from 'sdk';
 import { appConfig } from 'shared';
@@ -110,7 +111,7 @@ describe('LTI platform', async () => {
       .select()
       .from(serviceAccountsTable)
       .where(eq(serviceAccountsTable.oauthClientId, connection.clientId ?? ''));
-    expect(connection).toMatchObject({ tenantId: toolAdmin.org.tenantId, issuer: appConfig.oauthUrl, config: { deploymentIds: [account.id] } });
+    expect(connection).toMatchObject({ tenantId: toolAdmin.org.tenantId, issuer: appConfig.oauthUrl });
     expect(account).toMatchObject({ tenantId: platformAdmin.org.tenantId, status: 'pending', createdBy: platformAdmin.user.id });
 
     const [client] = await db
@@ -213,11 +214,7 @@ describe('LTI platform', async () => {
     expect(account.tenantId).toBe(admin.org.tenantId);
     const listed = await call(listLtiInstallations, { path: other.path, headers: other.headers });
     expect(listed.data).toMatchObject({ results: [], totalSize: 0 });
-    const approve = await call(approveLtiInstallation, {
-      path: installationPath(other, installationId),
-      body: { releasedFields: [] },
-      headers: other.headers,
-    });
+    const approve = await call(approveLtiInstallation, { path: installationPath(other, installationId), headers: other.headers });
     await expectRefusal(approve, 404, 'not_found');
   });
 
@@ -229,12 +226,7 @@ describe('LTI platform', async () => {
 
     await expectRefusal((await startRegistration(asMember)).answer, 403, 'forbidden', 'start');
     const path = installationPath(asMember, installationId);
-    await expectRefusal(
-      await call(approveLtiInstallation, { path, body: { releasedFields: [] }, headers: asMember.headers }),
-      403,
-      'forbidden',
-      'approve',
-    );
+    await expectRefusal(await call(approveLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'approve');
     await expectRefusal(await call(deleteLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'delete');
   });
 
@@ -243,12 +235,14 @@ describe('LTI platform', async () => {
     const { installationId } = await pendingInstallation(admin);
     const path = installationPath(admin, installationId);
 
+    expect((await call(approveLtiInstallation, { path, headers: admin.headers })).data).toMatchObject({ status: 'active', releasedFields: [] });
+
     // The app asks for name claims, an email only when its config opts in, never a picture.
-    const widened = await call(approveLtiInstallation, { path, body: { releasedFields: ['name', 'picture'] }, headers: admin.headers });
+    const widened = await call(updateLtiInstallation, { path, body: { releasedFields: ['name', 'picture'] }, headers: admin.headers });
     await expectRefusal(widened, 400, 'lti_field_not_requested');
 
-    const approved = await call(approveLtiInstallation, { path, body: { releasedFields: ['name'] }, headers: admin.headers });
-    expect(approved.data).toMatchObject({ status: 'active', requestedFields: ['name'], releasedFields: ['name'] });
+    const released = await call(updateLtiInstallation, { path, body: { releasedFields: ['name'] }, headers: admin.headers });
+    expect(released.data).toMatchObject({ status: 'active', requestedFields: ['name'], releasedFields: ['name'] });
   });
 
   // An installation acts only once approved, and only through its registration: never switched on as an account, never by a key.
@@ -260,7 +254,7 @@ describe('LTI platform', async () => {
     const enabled = await call(updateServiceAccount, { path: accountPath, body: { status: 'active' }, headers: admin.headers });
     await expectRefusal(enabled, 409, 'service_account_pending');
 
-    await call(approveLtiInstallation, { path: installationPath(admin, installationId), body: { releasedFields: [] }, headers: admin.headers });
+    await call(approveLtiInstallation, { path: installationPath(admin, installationId), headers: admin.headers });
     const key = await call(createApiKey, { path: accountPath, body: { name: 'key', scopes: 'all' }, headers: admin.headers });
     await expectRefusal(key, 409, 'installation_takes_no_api_key');
   });
@@ -269,7 +263,7 @@ describe('LTI platform', async () => {
   it("refuses an LTI registration at the provider's authorization endpoint and as a grant, approved or not", async () => {
     const admin = await orgWithUser();
     const { clientId, installationId } = await pendingInstallation(admin);
-    await call(approveLtiInstallation, { path: installationPath(admin, installationId), body: { releasedFields: [] }, headers: admin.headers });
+    await call(approveLtiInstallation, { path: installationPath(admin, installationId), headers: admin.headers });
 
     const authorization = await startAuthorization(oauth.issuer, {
       clientId,

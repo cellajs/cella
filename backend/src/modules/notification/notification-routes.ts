@@ -87,7 +87,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     method: 'post',
     path: '/notifications/~resubscribe',
     xGuard: [publicGuard],
-    xRateLimiter: [tokenLimiter('unsubscribe')],
+    xRateLimiter: [tokenLimiter('unsubscribe', { signsIn: false })],
     summary: 'Turn a notification category back on',
     description: 'Undoes an unsubscribe with the same link token, from the page that confirmed it. No auth.',
     request: { query: unsubscribeQuerySchema },

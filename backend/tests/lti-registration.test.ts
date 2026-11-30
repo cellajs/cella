@@ -91,8 +91,8 @@ const heldConnection = (tenantId: string, issuerOf: string, clientId: string) =>
     jwksUri: `${issuerOf}/k`,
     productFamilyCode: 'x',
     version: '1',
-    deploymentIds: [],
   },
+  privateJwk: 'a key the check needs, never decrypted',
 });
 
 /** Runs a refusal page's one script against a frame's parent, and its button when `click` is set; returns the messages posted. */
@@ -142,7 +142,6 @@ describe('LTI registration', async () => {
         authorizationEndpoint: `${issuer}/lti/authorize`,
         authorizationServer: `${issuer}/lti/token-audience`,
         jwksUri: `${issuer}/lti/jwks`,
-        deploymentIds: ['deployment-1'],
       },
     });
     expect(platform.registrations[0]).toMatchObject({
@@ -286,25 +285,9 @@ describe('LTI registration', async () => {
   it("refuses a registration link and a registration past the tenant's quota of LTI connections, keeping the link", async () => {
     const { org, user, link } = await mintLink();
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
-    const config = {
-      authorizationEndpoint: `${issuer}/a`,
-      tokenEndpoint: `${issuer}/t`,
-      jwksUri: `${issuer}/k`,
-      productFamilyCode: 'x',
-      version: '1',
-      deploymentIds: [],
-    };
-    await db.insert(connectionsTable).values(
-      Array.from({ length: quota }, (_, index) => ({
-        tenantId: org.tenantId,
-        kind: 'lti' as const,
-        issuer: `https://held-${index}.example.edu`,
-        clientId: `held-${index}`,
-        name: `held-${index}`,
-        status: 'active' as const,
-        config,
-      })),
-    );
+    await db
+      .insert(connectionsTable)
+      .values(Array.from({ length: quota }, (_, index) => heldConnection(org.tenantId, `https://held-${index}.example.edu`, `held-${index}`)));
 
     const platform = fakePlatform();
     await expect(registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, platform.options)).rejects.toMatchObject({

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/create-connection';
+import { toIsoTimestamp } from '#/db/utils/timestamp-columns';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { isForwardOnlyCounterKey, isPlainCountKey } from '#/modules/entities/counter-keys';
@@ -24,8 +25,11 @@ type Incident = typeof syncIncidentsTable.$inferInsert;
 /** Why the books were rebuilt, as the incident says it. */
 type IncidentReason = Incident['reason'];
 
-/** What an incident says besides its reason: the failure the worker read again from when its slot was lost, or what a verify found different. */
-type IncidentDetails = Pick<Incident, 'positionFrom' | 'error' | 'corrections'>;
+/**
+ * What an incident says besides its reason: the failure the worker read again from when its slot was lost, what a
+ * verify found different, and the commit times between which changes got no activity.
+ */
+type IncidentDetails = Pick<Incident, 'positionFrom' | 'error' | 'corrections' | 'unrecordedFrom' | 'unrecordedUntil'>;
 
 /**
  * Compares the stored counters with a count from the tables taken at one snapshot. A plain count must equal what was
@@ -279,16 +283,18 @@ export function rebuildWasInterrupted(): boolean {
 }
 
 /**
- * What the lost-case checks before a subscription start from, in one query. `hasHistory`: the database has activities,
- * so a slot that had to be made on it missed changes. `countersAreLost`: the counters are gone while it has a history,
- * which a truncate or a partial restore leaves behind.
+ * What the lost-case checks before a subscription start from, in one query. `lastActivityAt`: when the newest activity
+ * was recorded, null without a history; a slot that had to be made on a database with one missed the changes since.
+ * `countersAreLost`: the counters are gone while it has a history, which a truncate or a partial restore leaves behind.
  */
-export async function readLostCaseFacts(): Promise<{ hasHistory: boolean; countersAreLost: boolean }> {
-  const result = await cdcDb.execute<{ counters: boolean; history: boolean }>(
-    sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS counters, EXISTS (SELECT 1 FROM ${activitiesTable}) AS history`,
+export async function readLostCaseFacts(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
+  const result = await cdcDb.execute<{ counters: boolean; last_activity_at: string | null }>(
+    sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS counters,
+               (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,
   );
-  const { counters, history } = result.rows[0];
-  return { hasHistory: history, countersAreLost: history && !counters };
+  const { counters, last_activity_at } = result.rows[0];
+  const lastActivityAt = last_activity_at === null ? null : toIsoTimestamp(last_activity_at);
+  return { lastActivityAt, countersAreLost: lastActivityAt !== null && !counters };
 }
 
 /** The next time the clock shows the verify hour, in epoch ms. */

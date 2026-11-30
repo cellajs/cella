@@ -23,7 +23,7 @@ vi.mock('shared', async (importOriginal) => {
       entityIdColumnKeys: hierarchy.idColumnKeys,
       seenTrackedProductTypes: [],
       productEmbeddings: [{ embeddedProductType: 'label', hostProductType: 'attachment', hostColumn: 'labels' }],
-      retention: { activityDays: 90 },
+      retention: { deletedItemsDays: 120 },
     },
     hierarchy,
     isChannel: hierarchy.isChannel,
@@ -51,9 +51,12 @@ vi.mock('~/query/realtime/membership-ops', () => ({
   fetchMemberships: vi.fn(),
 }));
 
-vi.mock('~/query/realtime/sync-priority', () => ({
+vi.mock('~/query/basic/org-tenant-ids', () => ({
   getTenantIdForOrg: () => 'tenant-1',
   getRouteOrganizationId: () => 'org-1',
+}));
+
+vi.mock('~/query/realtime/sync-priority', () => ({
   // Viewing tier by default, so catchup flushes inline through the fetch prioritizer.
   getSyncTier: vi.fn(() => ({ min: 0, max: 0 })),
   isViewingChannel: () => true,

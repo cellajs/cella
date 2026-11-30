@@ -38,6 +38,8 @@ overrides:
   # Storybook pins an older oxc-resolver exactly; knip's version serves both.
   oxc-resolver: 11.24.2
   postcss-selector-parser@<6.1.5: ^6.1.5
+  # Pulumi pins the OpenTelemetry API to ~1.9, and vitest's optional peer took that copy in cella/: a second vitest build.
+  vitest>@opentelemetry/api: ^1.10.0
   # react-scan's CLI linter (eslint, oxlint, a second TypeScript), declared as "latest"; the app imports only the runtime.
   react-scan>react-doctor: '-'
 packages:

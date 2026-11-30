@@ -1,9 +1,7 @@
 import { appConfig } from 'shared';
 import { env } from '#/env';
-import { ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
-import { ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
+import { ltiNrps, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { type LtiReleasableField, ltiReleasableFields } from '#/modules/lti-platform/lti-installations-db';
-import { ltiToolScopes } from '#/modules/lti-platform/lti-platform-routes';
 
 /** The platform's own LTI routes, as paths under the issuer; the OAuth worker serves them beside the provider. */
 export const ltiIssuerPaths = {
@@ -44,7 +42,7 @@ export const ltiPlatformConfiguration = ({ jwksUri, tokenEndpoint }: { jwksUri: 
   token_endpoint_auth_methods_supported: ['private_key_jwt'],
   token_endpoint_auth_signing_alg_values_supported: ['RS256'],
   // The spec requires `openid`.
-  scopes_supported: ['openid', ...ltiToolScopes.flatMap((scope) => ltiServiceScope(scope) ?? [])],
+  scopes_supported: ['openid', ltiNrps.scope],
   response_types_supported: ['id_token'],
   subject_types_supported: ['public'],
   id_token_signing_alg_values_supported: ['RS256'],

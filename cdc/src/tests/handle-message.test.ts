@@ -26,8 +26,11 @@ vi.mock('../pipeline/parse-message', () => ({
   })),
 }));
 
+import { activityContextPrefix, securityEventPrefix } from 'shared/utils/worker-env';
 import { resourceLimits } from '../constants';
-import { handleDataMessage, resetBuffers } from '../pipeline/handle-message';
+import { log } from '../lib/pino';
+import { flushHasFailed, handleDataMessage, resetBuffers } from '../pipeline/handle-message';
+import { metrics } from '../services/cdc-metrics';
 import { fence } from '../services/fence';
 import { replicationState } from '../services/replication-state';
 import { dmlMessage } from './factories';
@@ -153,7 +156,9 @@ describe("handleDataMessage: a change's place in its transaction", () => {
 
   /** Every change handed to a flush, as its transaction's commit position and its index there. */
   const flushed = () =>
-    vi.mocked(processFlush).mock.calls.flatMap(([transactions]) => transactions.flat().map(({ commitLsn, index }) => `${commitLsn}#${index}`));
+    vi
+      .mocked(processFlush)
+      .mock.calls.flatMap(([transactions]) => transactions.flat().flatMap((item) => ('result' in item ? [`${item.commitLsn}#${item.index}`] : [])));
 
   it('gives each change its transaction commit position and its index there', async () => {
     await begin('0/90');
@@ -355,7 +360,12 @@ describe('handleDataMessage: a bulk transaction', () => {
 
     expect(mocked).not.toHaveBeenCalled();
     expect(processFlush).toHaveBeenCalledTimes(2);
-    expect(rebuildBooks).toHaveBeenCalledExactlyOnceWith('bulk_write', { error: 'migrate:20261109_backfill' });
+    const committedAt = new Date(0).toISOString();
+    expect(rebuildBooks).toHaveBeenCalledExactlyOnceWith('bulk_write', {
+      error: 'migrate:20261109_backfill',
+      unrecordedFrom: committedAt,
+      unrecordedUntil: committedAt,
+    });
     expect(vi.mocked(processFlush).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildBooks).mock.invocationCallOrder[0]);
     expect(acknowledge.mock.calls).toEqual([['0/98'], ['0/B8'], ['0/D8']]);
     expect(replicationState.lastAckedLsn).toBe('0/D8');
@@ -383,5 +393,57 @@ describe('handleDataMessage: a bulk transaction', () => {
 
     expect(rebuildBooks).not.toHaveBeenCalled();
     expect(processFlush).toHaveBeenCalledOnce();
+  });
+});
+
+describe('handleDataMessage: a message of the API that does not hold', () => {
+  const apiMessage = (prefix: string, body: string, transactional: boolean) =>
+    handleDataMessage('0/C0', { tag: 'message', prefix, transactional, messageLsn: '0/C0', content: new TextEncoder().encode(body) } as never);
+
+  const context = {
+    source: 'request',
+    actorId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+    proofType: 'session',
+    proofId: 'session-1',
+    requestId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c',
+    traceId: null,
+    context: null,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('drops a forged or malformed one with a warning, and records the change that follows', async () => {
+    serviceWith();
+    const warn = vi.spyOn(log, 'warn');
+    const refusedBefore = metrics.refusedMessages;
+
+    // Anyone with the API's SQL role can emit these: a context outside a transaction, one that is no JSON, and a
+    // security event without its moment.
+    await apiMessage(activityContextPrefix, JSON.stringify(context), false);
+    await begin('0/D0');
+    await apiMessage(activityContextPrefix, '{"source": "request",', true);
+    await handleDataMessage('0/D1', mockDmlMessage('update', 'usr-1'));
+    await commit('0/D8');
+    await apiMessage(securityEventPrefix, JSON.stringify({ ...context, type: 'auth.sign_in', category: 'auth', outcome: 'failed' }), false);
+    await vi.runAllTimersAsync();
+
+    expect(metrics.refusedMessages - refusedBefore).toBe(3);
+    expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([
+      activityContextPrefix,
+      activityContextPrefix,
+      securityEventPrefix,
+    ]);
+    expect(flushHasFailed()).toBe(false);
+    // The change alone is recorded, with the actor its row names.
+    expect(processFlush).toHaveBeenCalledOnce();
+    const [[transactions]] = vi.mocked(processFlush).mock.calls;
+    expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.actorId : 'event'))).toEqual(['user-1']);
+    warn.mockRestore();
   });
 });

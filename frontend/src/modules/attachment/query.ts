@@ -22,8 +22,8 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
-import { registerDescriptionDerivation } from '~/modules/common/blocknote/description-derivation';
-import { registerDescriptionColumns } from '~/modules/common/blocknote/yjs-owned-fields';
+import { registerDescriptionDerivation } from '~/modules/common/description/description-derivation';
+import { registerDescriptionColumns } from '~/modules/common/description/yjs-owned-fields';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, cacheUpdate, cancelKeepingMark, removeDetailQueriesById, writeKeepingMark } from '~/query/basic/cache-mutations';
@@ -31,9 +31,10 @@ import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
+import { createCacheFinder, findCachedEntry } from '~/query/basic/find-in-list-cache';
 import { liveItems, pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
 import { invalidateIfLastMutation, removePendingMutations } from '~/query/basic/invalidation-helpers';
+import { resolveQueryOrgTenantIds } from '~/query/basic/org-tenant-ids';
 import { syncStaleTime } from '~/query/basic/sync-stale-state';
 import { syncedListOptions } from '~/query/basic/synced-list-options';
 import type { OrgRoutableItemData } from '~/query/basic/types';
@@ -45,7 +46,6 @@ import { squashIntoPendingCreate, squashPendingMutation } from '~/query/offline/
 import { createStxForCreate, createStxForDelete, createStxForUpdate } from '~/query/offline/stx-utils';
 import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
 import { queryClient } from '~/query/query-client';
-import { resolveQueryOrgTenantIds } from '~/query/realtime/sync-priority';
 import type { ListFilters } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
@@ -128,8 +128,9 @@ export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { orga
 export const attachmentQueryOptions = (tenantId: string, organizationId: string, id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
-    queryFn: () => getAttachment({ path: { tenantId, organizationId, attachmentId: id } }),
+    queryFn: ({ signal }) => getAttachment({ path: { tenantId, organizationId, attachmentId: id }, signal }),
     initialData: () => findAttachmentInCache(id),
+    initialDataUpdatedAt: () => findCachedEntry<Attachment>('attachment', id)?.updatedAt,
     staleTime: syncStaleTime,
   });
 

@@ -45,8 +45,7 @@ export const connectionsTable = snakeCase.table(
     config: jsonb().$type<ConnectionConfig>().notNull().default({}),
     /**
      * An LTI connection's own RS256 keys with the moment each was minted, encrypted for this row (`connection-key.ts`):
-     * the one that signs, and during a rotation the one beside it. Null on a connection registered before keys were
-     * made per connection.
+     * the one that signs, and during a rotation the one beside it. Null on an SSO connection.
      */
     privateJwk: text(),
     ...auditColumns(),
@@ -57,10 +56,10 @@ export const connectionsTable = snakeCase.table(
     uniqueIndex('connections_tenant_id_kind_idx').on(table.tenantId, table.kind).where(sql`${table.kind} = 'sso'`),
     // A launch finds its connection by issuer and client id, whichever tenant holds it.
     uniqueIndex(ltiClientIdIndex).on(table.issuer, table.clientId),
-    // An LTI connection is stored `pending` before the platform answers its registration with a client id.
+    // An LTI connection is stored `pending`, with its key, before the platform answers its registration with a client id.
     check(
       'connections_kind_check',
-      sql`(${table.kind} = 'sso' AND ${table.federation} IS NOT NULL) OR (${table.kind} = 'lti' AND ${table.issuer} IS NOT NULL AND (${table.clientId} IS NOT NULL OR ${table.status} = 'pending'))`,
+      sql`(${table.kind} = 'sso' AND ${table.federation} IS NOT NULL) OR (${table.kind} = 'lti' AND ${table.issuer} IS NOT NULL AND ${table.privateJwk} IS NOT NULL AND (${table.clientId} IS NOT NULL OR ${table.status} = 'pending'))`,
     ),
   ],
 );

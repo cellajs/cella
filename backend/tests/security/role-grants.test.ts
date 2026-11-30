@@ -65,7 +65,7 @@ describe('Role grants above the actor', async () => {
   const serviceAccount = async (org: Fixture['org'], admin: User, role: OrganizationRole) => {
     const { data, response } = await call(createServiceAccount, {
       path: { tenantId: org.tenantId, organizationId: org.id },
-      body: { name: `${role} bot`, role, key: { name: 'deploy', scopes: 'all' } },
+      body: { name: `${role} bot`, role, apiKey: { name: 'deploy', scopes: 'all' } },
       headers: headers(admin),
     });
     expect(response.status).toBe(201);

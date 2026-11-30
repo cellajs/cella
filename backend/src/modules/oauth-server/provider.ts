@@ -5,10 +5,11 @@ import { isRecord } from 'shared/utils/as-record';
 import { safeEqual } from 'shared/utils/safe-equal';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { guardedFetch } from '#/lib/guarded-fetch';
+import { ltiNrps } from '#/lib/lti-vocabulary';
 import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
-import { accessScopeOfLtiService, ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { grantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
@@ -68,10 +69,10 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
   const asked = String(ctx.oidc.params.scope ?? '')
     .split(' ')
     .filter(Boolean);
-  const refused = asked.find((scope) => !installation.granted_scopes.some((granted) => ltiServiceScope(granted) === scope));
+  const refused = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
   if (refused) throw new errors.InvalidScope('requested scope is not granted', refused);
   // The grant handler reads the scopes from the params after this, and keeps those the resource's scopes list.
-  if (asked.length) ctx.oidc.params.scope = asked.map(accessScopeOfLtiService).join(' ');
+  if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
 }
 
 /**
@@ -160,6 +161,17 @@ function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
 }
 
 /**
+ * The provider's outbound fetch, which reads a client's metadata document (a GET) through `guardedFetch`. Its address
+ * checks, caps and refusals are the app's own; the dispatcher the provider sets goes unused.
+ */
+async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const url = input instanceof Request ? input.url : input.toString();
+  const headers = Object.fromEntries(new Headers(init.headers));
+  const { status, headers: answered, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
+  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: answered });
+}
+
+/**
  * The authorization server: `node-oidc-provider` fed the app's keystore and store. Grant types: authorization code +
  * PKCE, refresh, client credentials (service accounts and installed LTI tools only). Client auth: none (CIMD public
  * clients), client_secret_basic (registered apps; service accounts with their secret keys) and private_key_jwt (an
@@ -172,6 +184,7 @@ export async function createProvider(): Promise<Provider> {
   const configuration: Configuration = {
     adapter: DrizzleAdapter,
     jwks,
+    fetch: providerFetch,
     cookies: { keys: cookieSecrets, long: { signed: true }, short: { signed: true } },
     clientAuthMethods: ['none', 'client_secret_basic', 'private_key_jwt'],
     // The one algorithm an LTI tool signs with (LTI Security Framework 1.0, section 6.1).
@@ -294,8 +307,7 @@ export async function createProvider(): Promise<Provider> {
     await next();
     const body: unknown = ctx.body;
     if (ctx.oidc?.route !== 'token' || !ltiInstallationOf(ctx.oidc.client ?? {}) || !isRecord(body) || typeof body.scope !== 'string') return;
-    const scopes = body.scope.split(' ').flatMap((scope) => accessScopes.all.filter((known) => known === scope));
-    body.scope = scopes.flatMap((scope) => ltiServiceScope(scope) ?? []).join(' ');
+    body.scope = body.scope.split(' ').includes(ltiNrps.accessScope) ? ltiNrps.scope : '';
   });
 
   // Secrets are never stored in plaintext: a registered app's secret is compared by hash, a service account's client

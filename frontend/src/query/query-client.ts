@@ -58,7 +58,7 @@ export const queryClient: QueryClient =
       queries: {
         networkMode: 'offlineFirst',
         gcTime: defaultGcTime,
-        staleTime: defaultStaleTime,
+        staleTime: () => (onlineManager.isOnline() ? defaultStaleTime : offlineStaleTime),
 
         refetchOnWindowFocus: false,
         refetchOnReconnect: true,
@@ -74,16 +74,12 @@ export const queryClient: QueryClient =
   });
 
 /**
- * Offline, no query goes stale by age, and every mutation waiting to run becomes a replay. Back online, every query but
- * the synced product ones is marked and the mounted ones refetch in the background: a product list is the sync engine's,
- * whose catchup fetches what a dropped stream missed.
+ * Offline, every mutation waiting to run becomes a replay. Back online, every query but the synced product ones is marked
+ * and the mounted ones refetch in the background: a product list is the sync engine's, whose catchup fetches what a
+ * dropped stream missed.
  */
 function applyOnlineState(online: boolean): void {
   console.info(`[Offline] Network: ${online ? 'online' : 'offline'}`);
-  const staleTime = online ? defaultStaleTime : offlineStaleTime;
-  // setDefaultOptions replaces every default: the mutation defaults carry the offline retry and pause.
-  const defaults = queryClient.getDefaultOptions();
-  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, staleTime } });
   if (online) {
     queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
     return;

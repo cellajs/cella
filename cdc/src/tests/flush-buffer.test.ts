@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlushBuffer } from '../services/flush-buffer';
-import type { PendingEvent } from '../types';
+import type { PendingItem } from '../types';
 import { mockPendingEvent } from './factories';
 
 const position = (offset: number) => `0/${offset.toString(16).toUpperCase()}`;
@@ -9,17 +9,17 @@ const position = (offset: number) => `0/${offset.toString(16).toUpperCase()}`;
  * A source transaction of `count` changes whose positions start at `first`; its commit record ends at `commitEndLsn`,
  * by default the position of its last change.
  */
-const transaction = (first: number, count = 1, commitEndLsn = position(first + count - 1)): PendingEvent[] =>
+const transaction = (first: number, count = 1, commitEndLsn = position(first + count - 1)): PendingItem[] =>
   Array.from({ length: count }, (_, i) => ({ ...mockPendingEvent({ lsn: position(first + i) }), commitEndLsn }));
 
-const lsnsOf = (transactions: PendingEvent[][]) => transactions.map((events) => events.map((event) => event.lsn));
+const lsnsOf = (transactions: PendingItem[][]) => transactions.map((events) => events.map((event) => event.lsn));
 
 /** A `processFlush` that holds every flush until the test releases it. */
-const heldFlushes = (flushes: PendingEvent[][][]) => {
+const heldFlushes = (flushes: PendingItem[][][]) => {
   const releases: (() => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const processFlush = vi.fn(
-    (transactions: PendingEvent[][]) =>
+    (transactions: PendingItem[][]) =>
       new Promise<void>((resolve, reject) => {
         flushes.push(transactions);
         releases.push(resolve);
@@ -36,16 +36,16 @@ const flushFirst = async (buffer: FlushBuffer) => {
 };
 
 describe('FlushBuffer', () => {
-  let flushes: PendingEvent[][][];
+  let flushes: PendingItem[][][];
   let acknowledged: string[];
-  let processFlush: (transactions: PendingEvent[][]) => Promise<void>;
+  let processFlush: (transactions: PendingItem[][]) => Promise<void>;
   let acknowledge: (position: string) => Promise<void>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     flushes = [];
     acknowledged = [];
-    processFlush = vi.fn(async (transactions: PendingEvent[][]) => {
+    processFlush = vi.fn(async (transactions: PendingItem[][]) => {
       flushes.push(transactions);
     });
     acknowledge = vi.fn(async (position: string) => {
@@ -120,7 +120,7 @@ describe('FlushBuffer', () => {
     it('flushes what arrives inside a window when it ends: flushes start a window apart, never back to back', async () => {
       const starts: number[] = [];
       const start = performance.now();
-      processFlush = vi.fn(async (transactions: PendingEvent[][]) => {
+      processFlush = vi.fn(async (transactions: PendingItem[][]) => {
         starts.push(performance.now() - start);
         flushes.push(transactions);
       });
@@ -310,7 +310,7 @@ describe('FlushBuffer', () => {
 
     it('takes no changes until it is reset: they are read again from the acknowledged position', async () => {
       let fail = true;
-      processFlush = vi.fn(async (transactions: PendingEvent[][]) => {
+      processFlush = vi.fn(async (transactions: PendingItem[][]) => {
         if (fail) throw new Error('down');
         flushes.push(transactions);
       });

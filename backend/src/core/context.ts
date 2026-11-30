@@ -3,6 +3,7 @@ import type { AccessScope, OrganizationFlags } from 'shared';
 import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';
+import type { ProofType } from '#/modules/activities/activities-db';
 import type { AuthStrategy, SessionFacts } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
@@ -93,6 +94,11 @@ export type Env = {
     memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
     /** The authenticated session's facts (`userGuard` only). */
     session: SessionFacts;
+    /**
+     * What proved the actor, which each write's activity records: the session, the API key, or the access token by
+     * the grant, API key or LTI registration it names. Unset where no guard proves one.
+     */
+    proof?: { type: ProofType; id: string };
     /** The content of this browser's step-up cookie (`userGuard` only): the session's step-up stamp counts only with it. */
     stepUpCookie?: string;
     /** The installed LTI tool the request acts as, with its registration and approval (`ltiToolGuard` only). */
@@ -105,7 +111,7 @@ export type Env = {
     errorStatus?: number;
     /** Where a refusal of this request redirects to. */
     errorPagePath?: string;
-    /** The `operationId` of the matched route, set where authoring rules are checked. */
+    /** The `operationId` of the matched route, set before its first guard. */
     operationId?: string;
     preconditions?: WritePreconditions;
   };

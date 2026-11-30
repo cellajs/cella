@@ -386,7 +386,17 @@ export const zStreamError = z.object({
 });
 
 /**
- * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it with the personal fields its launches may carry, the access scopes its own tokens may carry and the channel types it may get a tab in, or rejects it, which deletes it. An approved one is disabled and re-enabled as a service account.
+ * An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.
+ */
+export const zImageAsset = z.object({
+  url: z.string(),
+  width: z.int(),
+  height: z.int(),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/gif', 'image/webp']),
+});
+
+/**
+ * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.
  */
 export const zLtiInstallation = z.object({
   id: z.string(),
@@ -457,7 +467,6 @@ export const zLtiResourceLink = z.object({
   channelId: z.string(),
   installationId: z.string(),
   title: z.string(),
-  custom: z.record(z.string(), z.string()),
   enabled: z.boolean(),
   audience: z.enum(['members', 'editors']),
   createdAt: z.string(),
@@ -587,6 +596,60 @@ export const zInviteOutcome = z.object({
   invitedAt: z.string().optional(),
   declinedAt: z.string().optional(),
   role: z.enum(['admin', 'member']).optional(),
+});
+
+/**
+ * A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.
+ */
+export const zMembership = z.object({
+  id: z.uuid(),
+  tenantId: z.string().max(24),
+  channelType: z.enum(['organization']),
+  channelId: z.uuid(),
+  userId: z.uuid(),
+  role: z.enum(['admin', 'member']),
+  organizationId: z.uuid(),
+  createdAt: z.string(),
+  createdBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  updatedAt: z.string().nullable(),
+  updatedBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  hidden: z.boolean().optional(),
+  muted: z.boolean().optional(),
+  displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
 });
 
 /**
@@ -928,7 +991,6 @@ export const zConnection = z.object({
       pageOrigin: z.string().max(2048).optional(),
       productFamilyCode: z.string().max(255),
       version: z.string().max(255),
-      deploymentIds: z.array(z.string().max(255)).max(100),
     }),
     z.object({
       idpEntityIds: z.array(z.string().min(1).max(255)).optional(),
@@ -1849,7 +1911,6 @@ export const zListLtiContextsResponse = z.object({
       importReadCount: z.int().nullable(),
       importIssue: z
         .enum([
-          'waiting',
           'register_again',
           'address_refused',
           'scope_not_granted',
@@ -1986,6 +2047,45 @@ export const zCatchUpMyStreamResponse = z.object({
   generation: z.int(),
 });
 
+export const zResolveLinkCardBody = z.object({
+  url: z.string().max(2048),
+  refresh: z.boolean().optional(),
+});
+
+export const zResolveLinkCardPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Link card
+ */
+export const zResolveLinkCardResponse = z.object({
+  url: z.string(),
+  type: z.enum(['link', 'article', 'video']),
+  title: z.string(),
+  description: z.string(),
+  publisher: z.string(),
+  image: zImageAsset.nullable(),
+  icon: zImageAsset.nullable(),
+  fetchedAt: z.string(),
+  cached: z.boolean(),
+});
+
+export const zImportLinkImageBody = z.object({
+  url: z.string().max(2048),
+});
+
+export const zImportLinkImagePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Image asset
+ */
+export const zImportLinkImageResponse = zImageAsset;
+
 export const zPreviewChannelLinkPath = z.object({
   code: z
     .string()
@@ -2085,18 +2185,6 @@ export const zListLtiInstallationTabsResponse = z.object({
   totalSize: z.int().gte(0),
 });
 
-export const zApproveLtiInstallationBody = z.object({
-  releasedFields: z.array(z.enum(['name', 'email', 'picture'])).max(3),
-  grantedScopes: z
-    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'user:read']))
-    .max(5)
-    .optional(),
-  channelTypes: z
-    .array(z.enum(['organization']))
-    .max(1)
-    .optional(),
-});
-
 export const zApproveLtiInstallationPath = z.object({
   tenantId: z.string().max(50),
   organizationId: z.string().max(50),
@@ -2120,6 +2208,10 @@ export const zDeleteLtiInstallationPath = z.object({
 export const zDeleteLtiInstallationResponse = z.void();
 
 export const zUpdateLtiInstallationBody = z.object({
+  releasedFields: z
+    .array(z.enum(['name', 'email', 'picture']))
+    .max(3)
+    .optional(),
   grantedScopes: z
     .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'user:read']))
     .max(5)
@@ -2168,11 +2260,18 @@ export const zListLtiTabsResponse = z.object({
       createdAt: z.string(),
       status: z.enum(['pending', 'active', 'disabled']),
       readsMembers: z.boolean(),
-      refusal: z.enum(['lti_installation_disabled', 'lti_channel_type_not_allowed']).nullable(),
+      refusal: z
+        .enum([
+          'lti_tab_switched_off',
+          'lti_installation_not_active',
+          'lti_tab_type_holds_no_tabs',
+          'lti_tab_type_not_allowed',
+          'lti_tab_channel_archived',
+        ])
+        .nullable(),
       resourceLink: z
         .object({
           id: z.string(),
-          title: z.string(),
           enabled: z.boolean(),
           audience: z.enum(['members', 'editors']),
         })
@@ -2210,12 +2309,6 @@ export const zCreateLtiResourceLinkBody = z.object({
   channelId: z.string().max(50),
   channelType: z.enum(['organization']),
   installationId: z.string().max(50),
-  title: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-  custom: z.record(z.string(), z.string().max(255)).optional(),
   audience: z.enum(['members', 'editors']).optional(),
 });
 
@@ -2241,13 +2334,6 @@ export const zDeleteLtiResourceLinkPath = z.object({
 export const zDeleteLtiResourceLinkResponse = z.void();
 
 export const zUpdateLtiResourceLinkBody = z.object({
-  title: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
-    .optional(),
-  custom: z.record(z.string(), z.string().max(255)).optional(),
   audience: z.enum(['members', 'editors']).optional(),
   enabled: z.boolean().optional(),
 });
@@ -2631,56 +2717,7 @@ export const zUpdateMembershipPath = z.object({
 /**
  * Membership updated
  */
-export const zUpdateMembershipResponse = z.object({
-  id: z.uuid(),
-  tenantId: z.string().max(24),
-  channelType: z.enum(['organization']),
-  channelId: z.uuid(),
-  userId: z.uuid(),
-  role: z.enum(['admin', 'member']),
-  organizationId: z.uuid(),
-  createdAt: z.string(),
-  createdBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
-  updatedAt: z.string().nullable(),
-  updatedBy: z
-    .union([
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['user']),
-        slug: z.string(),
-      }),
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        thumbnailUrl: z.string().nullable(),
-        kind: z.enum(['service']),
-        slug: z.null(),
-      }),
-    ])
-    .nullable(),
-  hidden: z.boolean().optional(),
-  muted: z.boolean().optional(),
-  displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
-});
+export const zUpdateMembershipResponse = zMembership;
 
 export const zListMembersPath = z.object({
   tenantId: z.string().max(50),
@@ -3119,7 +3156,7 @@ export const zUpdateOrganizationBody = z.object({
     .min(1)
     .max(64)
     .optional(),
-  notificationEmail: z.string().max(255).nullish(),
+  notificationEmail: z.email().min(4).max(255).nullish(),
   color: z.string().max(255).nullish(),
   thumbnailUrl: z.string().max(2048).nullish(),
   bannerUrl: z.string().max(2048).nullish(),
@@ -3335,7 +3372,7 @@ export const zCreateServiceAccountBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
   role: z.enum(['admin', 'member']),
-  key: z
+  apiKey: z
     .object({
       name: z
         .string()
@@ -3627,6 +3664,7 @@ export const zUpdateTenantBody = z.object({
     .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
     .max(10)
     .optional(),
+  expiresAt: z.iso.datetime().max(64).nullish(),
   restrictions: z
     .object({
       quotas: z

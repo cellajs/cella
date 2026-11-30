@@ -1,9 +1,7 @@
 import { appConfig, type EntityType, type RestrictionCap, recordFromKeys, type TenantKind, type TenantKindConfig, tenantKindValues } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
-import { getIsoDate } from '#/utils/iso-date';
 import { applyMergePatch, type MergePatch } from '#/utils/merge-patch';
 
 /** Quotas beside the entity quotas: machine actors, their keys and LTI connections; one place to extend for a new kind. */
@@ -64,7 +62,8 @@ export const assertTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 
 /**
  * Rejects sharing with the public in a tenant whose kind shares nothing (`appConfig.tenantKinds`): a demo hosts no page
- * for anyone. Binds system admins too. A public read filters on {@link publicSharingTenantKinds}.
+ * for anyone. Binds system admins too. An app's write that sets a row's `public` calls it: no template route sets one.
+ * A public read gets the same rule from `publicTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  * @public
  */
@@ -75,14 +74,6 @@ export const assertTenantPublicSharing = ({ kind }: { kind: TenantKind }): void 
 
 /** The kinds whose tenants share with the public: what a public read or a link preview serves content of. */
 export const publicSharingTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].publicSharing);
-
-/**
- * Whether a public read may serve the tenant's rows: active, not past its end and of a kind that shares with the
- * public. `publicGuard` runs no tenantGuard, so every public read decides this itself; {@link publiclyServedTenant} is
- * the same test in SQL.
- */
-export const servesPublicly = (tenant: Pick<TenantModel, 'kind' | 'status' | 'expiresAt'>): boolean =>
-  tenant.status === 'active' && (!tenant.expiresAt || tenant.expiresAt > getIsoDate()) && appConfig.tenantKinds[tenant.kind].publicSharing;
 
 /** Stored restrictions laid over the current defaults: `{}` reads as the config, and a row gains the fields it predates or a patch removed. */
 export const normalizeRestrictions = (stored?: MergePatch<Restrictions> | null): Restrictions => applyMergePatch(defaultRestrictions(), stored ?? {});

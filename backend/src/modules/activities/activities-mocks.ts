@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { getTableName } from 'drizzle-orm';
-import { actionToVerb, activityActions, appConfig } from 'shared';
+import { actionToVerb, activityActions, appConfig, hierarchy } from 'shared';
 import { generateMockActivityChannelIdColumns, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import { getEntityTable } from '#/tables';
@@ -28,6 +28,16 @@ export const mockActivity = (key = 'activity:default', overrides?: Partial<Activ
       changedFields: action === 'update' ? faker.helpers.arrayElements(['name', 'email', 'slug', 'description'], { min: 2, max: 4 }) : null,
       stx: null,
       ...generateMockActivityChannelIdColumns(),
+      category: hierarchy.isProduct(entityType) ? 'content' : 'admin',
+      outcome: 'success',
+      source: 'request',
+      proofType: 'session',
+      proofId: mockUuid(),
+      requestId: mockUuid(),
+      traceId: null,
+      context: null,
+      changes: null,
+      details: null,
       ...overrides,
     };
   });

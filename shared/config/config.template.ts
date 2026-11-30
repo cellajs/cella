@@ -136,7 +136,10 @@ export const config = {
   /** A visitor's demo, taken through `createDemo` while `has.demos` is on. */
   demo: { perDay: 500 },
 
-  /** How long data lives, in days: the nightly `retention` job and the tenant sweep apply it, infra applies `backupDays`, the privacy page states it. */
+  /**
+   * How long data lives, in days: the nightly `retention` job and the tenant sweep apply it, infra applies `backupDays`, the privacy page states it.
+   * A raised period changes the privacy page at the next deploy, and the policy promises two weeks' notice of a material change: announce it first.
+   */
   retention: {
     activityDays: 90,
     deletedItemsDays: 120,
@@ -244,6 +247,7 @@ export const config = {
     ltiPlatform: false,
     publicCounts: false,
     userProfiles: true,
+    linkCards: false,
   },
 
   shareTarget: undefined as ShareTargetConfig | undefined,
@@ -338,7 +342,7 @@ export const config = {
 
   /**
    * Origin of the media asset CDN, which serves re-hosted images as immutable content-hash objects. A media block may
-   * reference an asset by URL there. Empty while no asset service is configured, so no URL passes as an asset.
+   * reference an asset by URL there. Empty: the public bucket's `s3.publicCDNUrl`, where link cards store their copies.
    */
   mediaAssetOrigin: '',
 

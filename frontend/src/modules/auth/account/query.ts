@@ -49,13 +49,13 @@ const accountKeys = {
   },
 };
 
-export const meAuthQueryOptions = () => queryOptions({ queryKey: accountKeys.auth, queryFn: () => getMyAuth() });
+export const meAuthQueryOptions = () => queryOptions({ queryKey: accountKeys.auth, queryFn: ({ signal }) => getMyAuth({ signal }) });
 
 /** A new authenticator key with its QR code. Once confirmed it is the second factor: never persisted, and gone with the setup. */
 export const totpKeyQueryOptions = () =>
   queryOptions({
     queryKey: accountKeys.totpKey,
-    queryFn: () => withStepUp(() => generateTotpKey()),
+    queryFn: ({ signal }) => withStepUp(() => generateTotpKey({ signal })),
     // Only the setup's refresh asks again: a key requested after the step-up window opens the re-auth dialog.
     staleTime: 'static',
     gcTime: 0,

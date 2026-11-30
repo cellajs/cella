@@ -212,6 +212,9 @@ import type {
   HandleMcpData,
   HandleMcpErrors,
   HandleMcpResponses,
+  ImportLinkImageData,
+  ImportLinkImageErrors,
+  ImportLinkImageResponses,
   InitiateLtiLaunchLoginData,
   InitiateLtiLaunchLoginErrors,
   InitiateLtiLaunchLoginResponses,
@@ -353,6 +356,9 @@ import type {
   ResendInvitationWithTokenData,
   ResendInvitationWithTokenErrors,
   ResendInvitationWithTokenResponses,
+  ResolveLinkCardData,
+  ResolveLinkCardErrors,
+  ResolveLinkCardResponses,
   ResubscribeNotificationsData,
   ResubscribeNotificationsErrors,
   ResubscribeNotificationsResponses,
@@ -516,6 +522,7 @@ import {
   zGetUploadTokenResponse,
   zGetUserResponse,
   zGetYjsTokenResponse,
+  zImportLinkImageResponse,
   zInviteMembersResponse,
   zInviteUsersResponse,
   zLeaveMembershipResponse,
@@ -554,6 +561,7 @@ import {
   zRemoveUserFactorResponse,
   zResendInvitationResponse,
   zResendInvitationWithTokenResponse,
+  zResolveLinkCardResponse,
   zResubscribeNotificationsResponse,
   zRevokeApiKeyResponse,
   zRevokeMySessionsResponse,
@@ -2123,6 +2131,61 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Resolve a link card
+ *
+ * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
+ *
+ * @param {resolveLinkCardData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.body.url - `string`
+ * @param {boolean=} options.body.refresh - `boolean` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const resolveLinkCard = <ThrowOnError extends boolean = true>(
+  options: Options<ResolveLinkCardData, ThrowOnError>,
+): RequestResult<ResolveLinkCardResponses, ResolveLinkCardErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ResolveLinkCardResponses, ResolveLinkCardErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zResolveLinkCardResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Import an image
+ *
+ * Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image** ·· [importLinkImage](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image) ·· _link-cards · cella_
+ *
+ * @param {importLinkImageData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.body.url - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const importLinkImage = <ThrowOnError extends boolean = true>(
+  options: Options<ImportLinkImageData, ThrowOnError>,
+): RequestResult<ImportLinkImageResponses, ImportLinkImageErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ImportLinkImageResponses, ImportLinkImageErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zImportLinkImageResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Preview channel link
  *
  * Serves the link preview of the channel a code names and sends a browser on to it: the target of its share link.
@@ -2246,7 +2309,7 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
 /**
  * Approve LTI installation
  *
- * Approves a pending LTI tool: its service account becomes active, its launches may carry the personal fields released here, and its own tokens the access scopes granted here, each one the LTI tool asked for. Channels of the types allowed here may switch its tab on; none is allowed by default. Disable it later as a service account.
+ * Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve** ·· [approveLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve) ·· _lti-platform · cella_
  *
@@ -2254,10 +2317,7 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
- * @param {enum[]} options.body.releasedFields - `enum[]`
- * @param {enum[]=} options.body.grantedScopes - `enum[]` (optional)
- * @param {enum[]=} options.body.channelTypes - `enum[]` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 429
  */
 export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
   options: Options<ApproveLtiInstallationData, ThrowOnError>,
@@ -2267,10 +2327,6 @@ export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**
@@ -2299,7 +2355,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI installation
  *
- * Replaces the access scopes an approved LTI tool's own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
+ * Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [updateLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
@@ -2307,6 +2363,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
+ * @param {enum[]=} options.body.releasedFields - `enum[]` (optional)
  * @param {enum[]=} options.body.grantedScopes - `enum[]` (optional)
  * @param {enum[]=} options.body.channelTypes - `enum[]` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
@@ -2394,8 +2451,6 @@ export const listLtiResourceLinks = <ThrowOnError extends boolean = true>(
  * @param {string} options.body.channelId - `string`
  * @param {enum} options.body.channelType - `enum`
  * @param {string} options.body.installationId - `string`
- * @param {string} options.body.title - `string`
- * @param {object=} options.body.custom - `object` (optional)
  * @param {enum=} options.body.audience - `enum` (optional)
  * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
  */
@@ -2439,7 +2494,7 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI resource link
  *
- * Renames a resource link, replaces its custom values, changes whom its tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool.
+ * Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [updateLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
  *
@@ -2447,8 +2502,6 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiResourceLinkId - `string`
- * @param {string=} options.body.title - `string` (optional)
- * @param {object=} options.body.custom - `object` (optional)
  * @param {enum=} options.body.audience - `enum` (optional)
  * @param {boolean=} options.body.enabled - `boolean` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
@@ -3674,7 +3727,7 @@ export const listServiceAccounts = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.name - `string`
  * @param {enum} options.body.role - `enum`
- * @param {object=} options.body.key - `object` (optional)
+ * @param {object=} options.body.apiKey - `object` (optional)
  * @returns Possible status codes: 201, 400, 401, 403, 404, 413, 415, 429
  */
 export const createServiceAccount = <ThrowOnError extends boolean = true>(
@@ -4017,6 +4070,7 @@ export const createTenant = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.body.kind - `enum` (optional)
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {enum[]=} options.body.authStrategies - `enum[]` (optional)
+ * @param {string | null=} options.body.expiresAt - `string | null` (optional)
  * @param {object=} options.body.restrictions - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
  */

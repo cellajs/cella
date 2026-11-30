@@ -7,10 +7,10 @@ import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import { withSpan } from '../lib/tracing';
 import { wsClient } from '../network/websocket-client';
-import { generateActivityId, type ProductRow, sendMessageToApi, sendProductMessagesToApi } from '../services/api-messages';
+import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../services/api-messages';
 import { metrics } from '../services/cdc-metrics';
 import { addCounts, fence, plainCounts } from '../services/fence';
-import type { CounterDeltas, PendingEvent } from '../types';
+import type { CounterDeltas, PendingEvent, PendingItem, SecurityActivity } from '../types';
 import { applyBatchUnifiedDeltas } from '../utils/apply-unified-deltas';
 import { computeBatchUnifiedDeltas, isStampable, signalVersionsOf } from '../utils/compute-unified-deltas';
 
@@ -20,7 +20,10 @@ interface PreparedEvent {
   activity: ProductRow['activity'];
 }
 
-/** Rows per activity insert: a row binds about twenty parameters, and one statement takes 65,535 at most. */
+/** A security event's activity with the id its flush gave it. */
+type RecordedSecurityActivity = SecurityActivity & { id: string };
+
+/** Rows per activity insert: a row binds about thirty parameters, and one statement takes 65,535 at most. */
 const activityChunkSize = 1000;
 
 /** Row ids per read of the seq a change's row already holds, when the change is delivered again: one parameter each. */
@@ -35,16 +38,21 @@ function productTypeOf({ result: { tableMeta } }: PendingEvent): ProductEntityTy
  * Records a flush, in commit order and in one transaction: the activity rows, then the sequence values, counters and
  * row stamps of the changes whose activity this transaction inserted. An activity id comes from the commit position of
  * its source transaction and its index there, so a change delivered a second time inserts nothing and changes nothing:
- * its row keeps the seq it got the first time, read back here for the message.
+ * its row keeps the seq it got the first time, read back here for the message. A security event is an activity row
+ * alone, whose id and time are as stable.
  * @returns The versions each change this transaction recorded gave its versioned signals; a change delivered again has none.
  */
-async function recordFlush(prepared: PreparedEvent[]): Promise<Map<PendingEvent, Record<string, number>>> {
+async function recordFlush(
+  prepared: PreparedEvent[],
+  securityEvents: RecordedSecurityActivity[],
+): Promise<Map<PendingEvent, Record<string, number>>> {
   let counted: CounterDeltas = new Map();
   let signalVersions = new Map<PendingEvent, Record<string, number>>();
+  const rows = [...prepared.map((item) => item.activity), ...securityEvents];
   await cdcDb.transaction(async (tx) => {
     const insertedIds = new Set<string>();
-    for (let offset = 0; offset < prepared.length; offset += activityChunkSize) {
-      const chunk = prepared.slice(offset, offset + activityChunkSize).map((item) => item.activity);
+    for (let offset = 0; offset < rows.length; offset += activityChunkSize) {
+      const chunk = rows.slice(offset, offset + activityChunkSize);
       const inserted = await tx.insert(activitiesTable).values(chunk).onConflictDoNothing().returning({ id: activitiesTable.id });
       for (const row of inserted) insertedIds.add(row.id);
     }
@@ -97,15 +105,20 @@ async function recordFlush(prepared: PreparedEvent[]): Promise<Map<PendingEvent,
  * again, and each part of it is safe to repeat. Whatever fails rejects the flush: the caller then acknowledges nothing
  * and the stream is read again from the last acknowledged position. Nothing is retried here and nothing is left out.
  */
-export async function processFlush(transactions: PendingEvent[][]): Promise<void> {
+export async function processFlush(transactions: PendingItem[][]): Promise<void> {
   const startMs = performance.now();
   await wsClient.whenConnected();
 
-  const prepared: PreparedEvent[] = transactions
-    .flat()
-    .map((event) => ({ event, activity: { ...event.result.activity, id: generateActivityId(event) } }));
+  // Only a change goes on past the activity rows: a security event reaches no listener of the API.
+  const prepared: PreparedEvent[] = [];
+  const securityEvents: RecordedSecurityActivity[] = [];
+  for (const item of transactions.flat()) {
+    if ('result' in item) prepared.push({ event: item, activity: { ...item.result.activity, id: generateActivityId(item) } });
+    else securityEvents.push({ ...item.activity, id: securityEventId(item.lsn) });
+  }
 
-  const signalVersions = await withSpan(cdcSpanNames.createActivity, activityAttrs(prepared[0].activity), () => recordFlush(prepared));
+  const first = prepared[0]?.activity ?? securityEvents[0];
+  const signalVersions = await withSpan(cdcSpanNames.createActivity, activityAttrs(first), () => recordFlush(prepared, securityEvents));
 
   // A row that is no product goes to the API alone and in commit order: its listeners act on that one row.
   for (const { event, activity } of prepared) {
@@ -142,5 +155,5 @@ export async function processFlush(transactions: PendingEvent[][]): Promise<void
     log.trace('Group processed', { groupSize: group.length, entityType: activity.entityType, action });
   }
 
-  metrics.recordProcessing(prepared.length, performance.now() - startMs);
+  metrics.recordProcessing(prepared.length + securityEvents.length, performance.now() - startMs);
 }

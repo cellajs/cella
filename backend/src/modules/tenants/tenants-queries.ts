@@ -6,6 +6,7 @@ import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { normalizeRestrictions, publicSharingTenantKinds } from '#/modules/tenants/tenant-restrictions';
@@ -131,8 +132,8 @@ export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: strin
 };
 
 /**
- * Admits a row to a public read by the tenant `tenantId` names, as `servesPublicly` decides for a loaded tenant: active,
- * not past its end and of a kind that shares with the public.
+ * Admits a row to a public lookup by the tenant `tenantId` names, as `publicTenantRead` decides before it reads: active,
+ * not past its end and of a kind that shares with the public. For a lookup by a key of no tenant, such as a share code.
  * @public
  */
 export const publiclyServedTenant = (tenantId: AnyPgColumn): SQL =>
@@ -174,7 +175,7 @@ export const countTenantsCreatedSince = async (ctx: DbContext, { kind, since }: 
 
 /** Inserts a tenant; kind, status and restrictions take their column defaults, and the answer lays its restrictions over the config. */
 export const insertTenant = async (ctx: DbContext, { values }: { values: InsertTenantModel }): Promise<TenantModel> => {
-  const [tenant] = await ctx.var.db.insert(tenantsTable).values(values).returning();
+  const [tenant] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(tenantsTable).values(values).returning());
   return { ...tenant, restrictions: normalizeRestrictions(tenant.restrictions) };
 };
 
@@ -197,11 +198,13 @@ export const updateTenant = async (ctx: DbContext, { id, values, by }: UpdateTen
       : {
           statusChangedAt: sql<string>`CASE WHEN ${tenantsTable.status} IS DISTINCT FROM ${values.status} THEN ${at} ELSE ${tenantsTable.statusChangedAt} END`,
         };
-  const [updated] = await ctx.var.db
-    .update(tenantsTable)
-    .set({ ...values, ...statusChangedAt, ...updateStamps(by, at) })
-    .where(eq(tenantsTable.id, id))
-    .returning(tenantColumns);
+  const [updated] = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(tenantsTable)
+      .set({ ...values, ...statusChangedAt, ...updateStamps(by, at) })
+      .where(eq(tenantsTable.id, id))
+      .returning(tenantColumns),
+  );
   return updated;
 };
 
@@ -236,7 +239,7 @@ interface DeleteDueTenantOpts extends DueTenantsOpts {
  * @returns Whether the tenant was still due and is deleted.
  */
 export const deleteDueTenant = async (ctx: DbContext, { tenantId, ...due }: DeleteDueTenantOpts): Promise<boolean> =>
-  ctx.var.db.transaction(async (tx) => {
+  writeTransaction(ctx, async ({ var: { db: tx } }) => {
     const [row] = await tx
       .select({ id: tenantsTable.id })
       .from(tenantsTable)

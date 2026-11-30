@@ -16,10 +16,10 @@ describe('createActivity actor', () => {
     expect(activity).toMatchObject({ resourceType: 'api_key', type: 'api_key.created', tenantId: 't1', actorId: 'p-owner' });
   });
 
-  it('attributes an api_key revoke to revokedBy, not the key creator', () => {
-    const row = { id: 'k1', tenantId: 't1', createdBy: 'p-owner', revokedBy: 'p-admin' };
-    const activity = createActivity(metaFor('api_keys'), row, 'update');
-    expect(activity).toMatchObject({ type: 'api_key.updated', actorId: 'p-admin' });
+  it('names no actor for a system role grant without context, not the grantee', () => {
+    const row = { id: 'r1', userId: 'u-grantee', role: 'admin' };
+    const activity = createActivity(metaFor('system_roles'), row, 'create');
+    expect(activity).toMatchObject({ resourceType: 'system_role', category: 'access', source: 'none', actorId: null });
   });
 
   it('keeps updatedBy first for service accounts', () => {

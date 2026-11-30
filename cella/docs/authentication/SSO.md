@@ -72,3 +72,18 @@ An address proven through a federation inherits the policy for magic links. Whil
 - The request answers 204 as for any address. Only a browser that signed in to that account before gets `sso_required`.
 - The user keeps every other method and address.
 - The recovery link above is the one exception.
+
+## Production runbook
+
+Each app is a SURFconext service of its own, with two entities at SURF: a test entity, which every mode but production signs in through, and a production entity. To go live:
+
+- **Agreement.** Sign SURF's Connection Agreement, free and open to non-members, or get a member institution's permission.
+- **GDPR.** Answer SURF's GDPR questions and give the URL of your privacy policy.
+- **Privacy policy.** Copy the template's SURFconext and institution entries into your app's own `frontend/src/modules/marketing/legal/legal-config.ts`.
+- **Production entity.** Request it with a persistent subject type, and register production's callback there.
+- **Client.** Set its id and secret as production's runtime secrets `SSO_SURFCONEXT_CLIENT_ID` and `SSO_SURFCONEXT_CLIENT_SECRET`.
+- **Institutions.** Once an institution has activated the app at SURFconext, a system admin sets its connection active.
+
+Both entities take a persistent subject type. The form defaults to transient, which gives a person a new subject at every sign-in: no sign-in then finds the identity of the one before. On the test entity, the IdP whitelist holds every identity provider you sign in with, such as SURF's Test IdP.
+
+Never recreate the production client. A new client id gives every person a new `sub`, and every identity of the federation, at each connected institution, then matches no one. Each person's next sign-in is refused as [an existing account](#an-existing-account), and only the recovery link connects them again.

@@ -5,6 +5,7 @@ import type { DbContext, OrgContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
@@ -71,21 +72,25 @@ export const findInvitationsByEmails = async (ctx: DbContext, { emails, channelI
 export const releaseHeldInvitations = async (ctx: DbContext, { channelIds, by }: { channelIds: string[]; by: UserId }) => {
   if (!channelIds.length) return [];
   const at = getIsoDate();
-  return ctx.var.db
-    .update(invitationsTable)
-    .set({ ...statusValues('pending', at), ...updateStamps(by, at) })
-    .where(and(inArray(invitationsTable.channelId, channelIds), eq(invitationsTable.status, 'held')))
-    .returning({ id: invitationsTable.id, email: invitationsTable.email });
+  return writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ ...statusValues('pending', at), ...updateStamps(by, at) })
+      .where(and(inArray(invitationsTable.channelId, channelIds), eq(invitationsTable.status, 'held')))
+      .returning({ id: invitationsTable.id, email: invitationsTable.email }),
+  );
 };
 
 /** Stamps `mailedAt` on the invitations whose mail just went out: a first mail, a resend or a publish's. */
 export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by: UserId }) => {
   if (!ids.length) return;
   const at = getIsoDate();
-  await ctx.var.db
-    .update(invitationsTable)
-    .set({ mailedAt: at, ...updateStamps(by, at) })
-    .where(inArray(invitationsTable.id, ids));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ mailedAt: at, ...updateStamps(by, at) })
+      .where(inArray(invitationsTable.id, ids)),
+  );
 };
 
 interface FindPendingInvitationOpts {
@@ -148,11 +153,13 @@ export const findOpenOrganizationInvitation = async (ctx: DbContext, { email, or
 /** Inserts invitations and returns the ones inserted; a row whose address the channel invited already is skipped. */
 export const insertInvitations = async (ctx: DbContext, { invitations }: { invitations: (typeof invitationsTable.$inferInsert)[] }) => {
   if (!invitations.length) return [];
-  return ctx.var.db
-    .insert(invitationsTable)
-    .values(invitations)
-    .onConflictDoNothing()
-    .returning({ id: invitationsTable.id, email: invitationsTable.email });
+  return writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .insert(invitationsTable)
+      .values(invitations)
+      .onConflictDoNothing()
+      .returning({ id: invitationsTable.id, email: invitationsTable.email }),
+  );
 };
 
 /** An invitation by id, of any organization, in any status. */
@@ -207,11 +214,13 @@ export const findClaimableInvitation = async (ctx: DbContext, { id, userId }: Fi
 /** Binds claimable invitations to the user and returns the ids it bound; an id missing from the result lost a race or belongs to someone else. */
 export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) => {
   if (!ids.length) return [];
-  const bound = await ctx.var.db
-    .update(invitationsTable)
-    .set({ userId, ...updateStamps(userId) })
-    .where(and(inArray(invitationsTable.id, ids), claimableBy(userId)))
-    .returning({ id: invitationsTable.id });
+  const bound = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ userId, ...updateStamps(userId) })
+      .where(and(inArray(invitationsTable.id, ids), claimableBy(userId)))
+      .returning({ id: invitationsTable.id }),
+  );
   return bound.map((row) => row.id);
 };
 
@@ -221,11 +230,13 @@ export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: st
  * its token.
  */
 export const bindInvitationsByEmail = async (ctx: DbContext, { email, userId }: { email: string; userId: UserId }) => {
-  const bound = await ctx.var.db
-    .update(invitationsTable)
-    .set({ userId, ...updateStamps(userId) })
-    .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), claimableBy(userId)))
-    .returning({ id: invitationsTable.id });
+  const bound = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ userId, ...updateStamps(userId) })
+      .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), claimableBy(userId)))
+      .returning({ id: invitationsTable.id }),
+  );
   return bound.map((row) => row.id);
 };
 
@@ -272,25 +283,29 @@ interface RaiseInvitationsOpts {
 export const raiseInvitations = async (ctx: DbContext, { ids, role, by, release }: RaiseInvitationsOpts) => {
   if (!ids.length) return;
   const at = getIsoDate();
-  await ctx.var.db
-    .update(invitationsTable)
-    .set({ role, ...(release && statusValues('pending', at)), ...updateStamps(by, at) })
-    .where(and(inArray(invitationsTable.id, ids), ne(invitationsTable.status, 'declined')));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ role, ...(release && statusValues('pending', at)), ...updateStamps(by, at) })
+      .where(and(inArray(invitationsTable.id, ids), ne(invitationsTable.status, 'declined'))),
+  );
 };
 
 /** Deletes invitations by id; their tokens go with them. */
 export const deleteInvitations = async (ctx: DbContext, { ids }: { ids: string[] }) => {
   if (!ids.length) return;
-  await ctx.var.db.delete(invitationsTable).where(inArray(invitationsTable.id, ids));
+  await writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(invitationsTable).where(inArray(invitationsTable.id, ids)));
 };
 
 /** Declines a pending invitation as its invitee. */
 export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: string; userId: UserId }) => {
   const at = getIsoDate();
-  await ctx.var.db
-    .update(invitationsTable)
-    .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
+      .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'))),
+  );
 };
 
 /**

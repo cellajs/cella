@@ -46,6 +46,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
   const mark = section?.rowMark?.(item, isCompact);
   const isMuted = item.membership.muted && canMute(item);
   const marks = [mark && t(mark.label), isMuted && t('c:muted')].filter(Boolean);
+  const name = unseenCount > 0 ? t('c:menu_item_unseen', { name: item.name, count: unseenCount }) : item.name;
 
   return (
     <Link
@@ -56,7 +57,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
         if (!navigationStore.getState().keepNavOpen) closeNavSheet();
       }}
       data-compact={isCompact}
-      aria-label={marks.length ? `${item.name} (${marks.join(', ')})` : item.name}
+      aria-label={marks.length ? `${name} (${marks.join(', ')})` : name}
       draggable={false}
       {...getChannelRoute(item)}
       {...pageTopHashNav}

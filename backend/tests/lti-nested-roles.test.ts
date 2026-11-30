@@ -2,7 +2,7 @@ import type { ChannelEntityType, EntityType, SubjectForPermission } from 'shared
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding } from '#/core/context';
 import { lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
-import { holdsLtiTabs, linkContext, ltiTabTypeRefusal } from '#/modules/lti-platform/helpers/context-channel';
+import { holdsLtiTabs, linkContext, ltiTabClosure } from '#/modules/lti-platform/helpers/context-channel';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 
@@ -96,11 +96,14 @@ describe('LTI roles and audiences on a nested hierarchy', () => {
   });
 
   // Contract: a channel type below an LTI context that is no context holds no LTI tabs, whatever an admin allowed. The
-  // template has no channel below the organization, so its integration tests never meet `lti_channel_type_holds_no_tabs`.
+  // template has no channel below the organization, so its integration tests never meet `lti_tab_type_holds_no_tabs`.
   it('holds no LTI tabs in a channel type that is no context below one that is', () => {
     expect(holdsLtiTabs(course)).toBe(true);
     expect(holdsLtiTabs(courseSection)).toBe(false);
     expect(linkContext({ channelType: courseSection, channelId: 's1' })).toBeNull();
-    expect(ltiTabTypeRefusal({ channelTypes: [course, courseSection] }, courseSection)).toBe('lti_channel_type_holds_no_tabs');
+    const tab = { link: { enabled: true, channelType: courseSection, channelId: 's1' }, account: { status: 'active' as const } };
+    expect(ltiTabClosure({ ...tab, installation: { channelTypes: [course, courseSection] }, archivedChannelIds: new Set() })).toBe(
+      'lti_tab_type_holds_no_tabs',
+    );
   });
 });

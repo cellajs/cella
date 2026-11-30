@@ -7,6 +7,7 @@ import { preconditionWhere } from '#/core/preconditions';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { getChannelCountsSelect } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -77,7 +78,7 @@ export const findOrganizationsHeldOnlyBy = async (ctx: DbContext, { userIds }: {
 
 /** Inserts organization rows and returns them as stored. */
 export const insertOrganizations = async (ctx: DbContext, { orgs }: { orgs: InsertOrganizationModel[] }) =>
-  ctx.var.db.insert(organizationsTable).values(orgs).returning();
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(organizationsTable).values(orgs).returning());
 
 /**
  * Writes `values` to the organization within the request's tenant. Undefined when no row matched, as when a write

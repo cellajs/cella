@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
+import { runBackgroundFill } from '~/query/realtime/background-fill';
 import { streamManager } from '~/query/realtime/stream-manager';
-import { runSyncService } from '~/query/realtime/sync-service';
 
 const debugLabel = 'StreamSync';
 
@@ -14,12 +14,12 @@ export function StreamSync() {
     if (streamState === 'error') console.debug(`[${debugLabel}] Connection error, will retry...`);
   }, [streamState]);
 
-  // The cleanup aborts this sync run on re-trigger or unmount.
+  // The cleanup aborts this fill on re-trigger or unmount.
   useEffect(() => {
     if (streamState !== 'live') return;
     const controller = new AbortController();
-    runSyncService(controller.signal).catch((error) => {
-      if (!controller.signal.aborted) console.debug(`[${debugLabel}] Sync service error:`, error);
+    runBackgroundFill(controller.signal).catch((error) => {
+      if (!controller.signal.aborted) console.debug(`[${debugLabel}] Background fill error:`, error);
     });
     return () => controller.abort();
   }, [streamState]);

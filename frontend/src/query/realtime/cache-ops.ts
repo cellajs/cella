@@ -1,7 +1,7 @@
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { isRateLimited } from '~/lib/api';
-import { guardYjsOwnedFields } from '~/modules/common/blocknote/yjs-owned-fields';
+import { isReadBudgetRefusal } from '~/lib/reported-budgets';
+import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
 import { spliceEntitiesIntoListCaches } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/basic/cache-mutations';
 import { isFilterSegment } from '~/query/basic/create-query-keys';
@@ -194,7 +194,8 @@ export async function fetchRangeAndPatch(
     const reachedSeq = items.reduce((max, item) => Math.max(max, seqOf(item) ?? 0), 0);
     return { status: 'ok', items, reachedSeq };
   } catch (error) {
-    if (isRateLimited(error)) return failedRange('limited');
+    // Another limiter's refusal is a failure: the read budget alone holds a range until it has reads left.
+    if (isReadBudgetRefusal(error)) return failedRange('limited');
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
     return failedRange('error');
   }

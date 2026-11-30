@@ -4,10 +4,10 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';
 import { issueHandoffToken, readHandoffToken } from '#/modules/auth/core';
-import { ltiTabClosure } from '#/modules/lti-platform/helpers/context-channel';
+import { assertLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins, launchTargetLinkUri, loginInitiationUrl } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
-import { findLtiLaunchTarget, findLtiResourceLink } from '#/modules/lti-platform/lti-platform-queries';
+import { findLtiLaunchTarget } from '#/modules/lti-platform/lti-platform-queries';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import { membershipActorVars } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -42,23 +42,16 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
  * Starts a launch of a resource link, for a caller who may launch it (`readAsLauncher`): a one-use launch record names
  * the person, the tenant, the resource link and the caller's session, the only one the launch endpoint signs it in.
  * The answer is the login initiation page that hands the record to the LTI tool.
- * @throws AppError 404 `not_found` for no such link or a caller who may not launch it; for a tab that does not open
- *   (`ltiTabClosure`), 409 with why or 403 `lti_tab_channel_archived`.
+ * @throws AppError 404 `not_found` for no such link or a caller who may not launch it, and the closure of a tab that
+ *   does not open (`assertLtiTabOpens`).
  */
 export async function startLtiLaunchOp(ctx: UserContext, id: string) {
   const { tenantId, organizationId } = ctx.var;
-  const link = await findLtiResourceLink(ctx, { id, organizationId });
-  if (!link) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
-  await readAsLauncher(ctx.var.user.id, link);
-  const target = await findLtiLaunchTarget(ctx, { resourceLinkId: link.id });
+  const target = await findLtiLaunchTarget(ctx, { resourceLinkId: id, organizationId });
   if (!target) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
-  const closure = ltiTabClosure({ ...target, link, archivedChannelIds: ctx.var.archivedChannelIds ?? new Set<string>() });
-  if (closure) {
-    throw new AppError(closure === 'lti_tab_channel_archived' ? 403 : 409, closure, 'warn', {
-      entityType: link.channelType,
-      meta: { resourceLinkId: link.id },
-    });
-  }
+  const link = target.resourceLink;
+  await readAsLauncher(ctx.var.user.id, link);
+  assertLtiTabOpens({ ...target, link, archivedChannelIds: ctx.var.archivedChannelIds ?? new Set<string>() }, { resourceLinkId: link.id });
 
   const { rawToken, expiresAt } = await issueHandoffToken(ctx, {
     kind: 'lti-launch',

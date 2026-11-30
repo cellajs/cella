@@ -27,7 +27,7 @@ export const userQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
     // include=mfa: the profile header shows the MFA setting to whoever the API returns it to
-    queryFn: () => getUser({ path: { userId: id }, query: { include: 'mfa' } }),
+    queryFn: ({ signal }) => getUser({ path: { userId: id }, query: { include: 'mfa' }, signal }),
     placeholderData: () => findUserInCache(id),
   });
 
@@ -44,7 +44,8 @@ export const usersListQueryOptions = (params: UsersListParams) => {
 };
 
 /** How many addresses hold an unexpired system invitation. */
-export const pendingSystemInvitesQueryOptions = () => queryOptions({ queryKey: keys.pendingSystemInvites, queryFn: () => countSystemInvitations() });
+export const pendingSystemInvitesQueryOptions = () =>
+  queryOptions({ queryKey: keys.pendingSystemInvites, queryFn: ({ signal }) => countSystemInvitations({ signal }) });
 
 const useUserUpdateMutation = () => {
   const queryClient = useQueryClient();

@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { appConfig } from 'shared';
 import type { Plugin } from 'vite';
 import { docsFrontmatter } from '../vite/docs-frontmatter.ts';
+import { sdkStatic } from '../vite/sdk-static.ts';
 
 // The service worker plugin is app-only; stories get no service worker.
 const serwistStub: Plugin = {
@@ -37,10 +38,16 @@ const config: StorybookConfig = {
     // storybook dev and build merge frontend/vite.config.ts, which registers Tailwind already. The vitest storybook
     // project applies only this viteFinal, so it gets Tailwind here.
     const hasTailwind = (config.plugins ?? []).flat(2).some((plugin) => plugin && 'name' in plugin && plugin.name.startsWith('@tailwindcss/vite'));
-    const hasDocs = (config.plugins ?? []).flat(2).some((plugin) => plugin && 'name' in plugin && plugin.name === 'docs-frontmatter');
+    const hasPlugin = (name: string) => (config.plugins ?? []).flat(2).some((plugin) => plugin && 'name' in plugin && plugin.name === name);
     // Every virtual module the app imports must resolve: an unresolved import fails Vite's dependency scan, so
     // dependencies are found mid-run and each discovery reloads the tests.
-    config.plugins = [...(config.plugins ?? []), ...(hasTailwind ? [] : [tailwindcss()]), ...(hasDocs ? [] : [docsFrontmatter()]), serwistStub];
+    config.plugins = [
+      ...(config.plugins ?? []),
+      ...(hasTailwind ? [] : [tailwindcss()]),
+      ...(hasPlugin('docs-frontmatter') ? [] : [docsFrontmatter()]),
+      ...(hasPlugin('sdk-static') ? [] : [sdkStatic()]),
+      serwistStub,
+    ];
     // The email stories render backend HTML: proxy the dev preview route so their fetch stays same-origin.
     config.server = {
       ...config.server,

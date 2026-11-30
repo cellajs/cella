@@ -118,33 +118,23 @@ export const ltiToolRegistrationStartSchema = z.object({
   expiresAt: z.string().describe('When the token stops working, unless the LTI tool registered before'),
 });
 
-const grantedScopesSchema = z
-  .array(z.enum(accessScopes.all))
-  .max(accessScopes.all.length)
-  .describe("The access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty or left out grants none");
-
-const channelTypesSchema = z
-  .array(z.enum(ltiTabChannelTypes))
-  .max(ltiTabChannelTypes.length)
-  .describe(
-    'The channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization; empty or left out allows none',
-  );
-
-export const approveLtiInstallationBodySchema = z.object({
+export const updateLtiInstallationBodySchema = z.object({
   releasedFields: z
     .array(z.enum(ltiReleasableFields))
     .max(ltiReleasableFields.length)
-    .describe('The personal fields a launch and a member row may carry, each one the LTI tool asked for; empty releases none'),
-  grantedScopes: grantedScopesSchema.optional(),
-  channelTypes: channelTypesSchema.optional(),
-});
-
-export const updateLtiInstallationBodySchema = z.object({
-  grantedScopes: grantedScopesSchema.optional(),
-  channelTypes: channelTypesSchema
+    .optional()
+    .describe('Replaces the personal fields its launches and member rows may carry, each one the LTI tool asked for; empty releases none'),
+  grantedScopes: z
+    .array(z.enum(accessScopes.all))
+    .max(accessScopes.all.length)
+    .optional()
+    .describe("Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none"),
+  channelTypes: z
+    .array(z.enum(ltiTabChannelTypes))
+    .max(ltiTabChannelTypes.length)
     .optional()
     .describe(
-      'Replaces the channel types it may get a tab in; its tabs in a type taken away stay as they are and stop opening until it is allowed again',
+      'Replaces the channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization. Its tabs in a type taken away stay as they are and stop opening until it is allowed again',
     ),
 });
 
@@ -169,7 +159,7 @@ export const ltiInstallationSchema = z
     tosUri: z.string().nullable().describe('Its terms of service, an HTTPS address it named; null when it named none'),
     policyUri: z.string().nullable().describe('Its privacy policy, an HTTPS address it named; null when it named none'),
     claims: z.array(z.string()).describe('The claims the LTI tool asked for that the platform can release'),
-    requestedFields: z.array(z.enum(ltiReleasableFields)).describe('The personal fields those claims carry: what an approval may release'),
+    requestedFields: z.array(z.enum(ltiReleasableFields)).describe('The personal fields those claims carry: what an admin may release'),
     releasedFields: z.array(z.enum(ltiReleasableFields)),
     requestedScopes: z
       .array(z.enum(accessScopes.all))
@@ -188,7 +178,7 @@ export const ltiInstallationSchema = z
   })
   .openapi('LtiInstallation', {
     description:
-      'An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it with the personal fields its launches may carry, the access scopes its own tokens may carry and the channel types it may get a tab in, or rejects it, which deletes it. An approved one is disabled and re-enabled as a service account.',
+      'An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.',
     example: mockLtiInstallationResponse(),
     'x-tags': schemaTags('data', 'lti-platform', 'cella'),
   });
@@ -198,25 +188,20 @@ export const ltiResourceLinkParamSchema = tenantOrgParamSchema.extend({ ltiResou
 
 export const listLtiInstallationsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc') });
 
-/** Oldest first by default: the order a channel's tabs of LTI tools follow until the channel arranges them. */
-export const listLtiResourceLinksQuerySchema = pageQuerySchema.extend({
+/**
+ * A channel's tabs of LTI tools, oldest first by default: the order they follow until the channel arranges them. Both
+ * lists of a channel's tabs take it.
+ */
+export const listLtiChannelTabsQuerySchema = pageQuerySchema.extend({
   ...channelRefSchema.shape,
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
 });
-
-/** Why a caller may not place an LTI tool in a channel, or switch its tab on there: the error a write would answer. */
-export const ltiTabRefusals = ['lti_installation_disabled', 'lti_channel_type_not_allowed'] as const;
 
 const ltiAudienceSchema = z
   .enum(ltiAudiences)
   .describe(
     'Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads',
   );
-
-export const listLtiTabsQuerySchema = pageQuerySchema.extend({
-  ...channelRefSchema.shape,
-  orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
-});
 
 /**
  * An approved LTI tool as a tab of one channel, placed or not, where an admin allowed it in the channel's type; a
@@ -239,13 +224,13 @@ export const ltiTabSchema = z.object({
       'Whether its tab here, on, lets it read who is in the channel: an admin granted it reading members, the channel is an LTI context, and nothing in `refusal` closes the tab',
     ),
   refusal: z
-    .enum(ltiTabRefusals)
+    .enum(ltiTabClosures)
     .nullable()
     .describe(
-      'Why the caller may not place it in the channel or switch its tab on, and why its tab here does not open: a disabled LTI tool, else one an admin did not allow in its type; null when they may',
+      'Why the caller may not place it in the channel or switch its tab on, and why its tab here, on, does not open: the error a write would answer; null when they may',
     ),
   resourceLink: z
-    .object({ id: z.string(), title: z.string(), enabled: z.boolean(), audience: ltiAudienceSchema })
+    .object({ id: z.string(), enabled: z.boolean(), audience: ltiAudienceSchema })
     .nullable()
     .describe('The tab once placed, on or off; null for an LTI tool never placed in the channel'),
 });
@@ -275,20 +260,12 @@ export const ltiInstallationTabSchema = z.object({
   deletable: z.boolean().describe('Whether the caller may remove it: they may update its channel'),
 });
 
-const resourceLinkCustomSchema = customParametersSchema.describe(
-  "Custom values its launches send in the `custom` claim, each a string, over the LTI tool's own custom parameters",
-);
-
 export const createLtiResourceLinkBodySchema = channelRefSchema.extend({
   installationId: validIdSchema.describe('An approved LTI installation of the tenant'),
-  title: validNameSchema,
-  custom: resourceLinkCustomSchema.optional(),
   audience: ltiAudienceSchema.optional().describe('Whom the tab opens for; `members` when left out'),
 });
 
 export const updateLtiResourceLinkBodySchema = z.object({
-  title: validNameSchema.optional(),
-  custom: resourceLinkCustomSchema.optional(),
   audience: ltiAudienceSchema.optional(),
   enabled: z
     .boolean()
@@ -302,8 +279,7 @@ export const ltiResourceLinkSchema = z
     channelType: channelEntityTypeSchema,
     channelId: z.string(),
     installationId: z.string().describe('The LTI installation it launches'),
-    title: z.string(),
-    custom: z.record(z.string(), z.string()),
+    title: z.string().describe("The tab's name: its LTI tool's, from the registration"),
     enabled: z
       .boolean()
       .describe(

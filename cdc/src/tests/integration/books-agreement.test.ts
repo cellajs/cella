@@ -27,8 +27,14 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
+// The registry audits only the tables this suite tracks.
+vi.mock('#/db/audited-columns', () => ({
+  auditedColumns: { memberships: ['role'], invitations: ['role', 'status'] },
+  channelAuditedColumns: ['archived'],
+}));
+
 vi.mock('#/tables', async () => {
-  const { bigint, jsonb, pgTable, text, timestamp, uuid } = await import('drizzle-orm/pg-core');
+  const { bigint, boolean, jsonb, pgTable, text, timestamp, uuid } = await import('drizzle-orm/pg-core');
   const { getTableName: nameOf } = await import('drizzle-orm');
 
   const id = () => uuid('id').primaryKey();
@@ -57,12 +63,20 @@ vi.mock('#/tables', async () => {
     role: text('role').notNull(),
   });
 
+  // The table registry audits every channel's `archived`.
+  const archived = () => boolean('archived').notNull().default(false);
   const entityTables = {
-    organization: pgTable('organizations', { id: id() }),
-    course: pgTable('courses', { id: id(), organizationId: organizationId() }),
-    courseSection: pgTable('course_sections', { id: id(), organizationId: organizationId(), courseId: uuid('course_id').notNull() }),
+    organization: pgTable('organizations', { id: id(), archived: archived() }),
+    course: pgTable('courses', { id: id(), organizationId: organizationId(), archived: archived() }),
+    courseSection: pgTable('course_sections', {
+      id: id(),
+      organizationId: organizationId(),
+      courseId: uuid('course_id').notNull(),
+      archived: archived(),
+    }),
     project: pgTable('projects', {
       id: id(),
+      archived: archived(),
       organizationId: organizationId(),
       courseId: uuid('course_id').notNull(),
       courseSectionId: uuid('course_section_id').notNull(),
@@ -110,10 +124,10 @@ const ddl = [
   `CREATE SCHEMA ${schema}`,
   // Unqualified names resolve here first: the recount and the worker's statements name their tables without a schema.
   `SET LOCAL search_path = ${schema}, public`,
-  'CREATE TABLE organizations (id uuid PRIMARY KEY)',
-  'CREATE TABLE courses (id uuid PRIMARY KEY, organization_id uuid NOT NULL)',
-  'CREATE TABLE course_sections (id uuid PRIMARY KEY, organization_id uuid NOT NULL, course_id uuid NOT NULL)',
-  'CREATE TABLE projects (id uuid PRIMARY KEY, organization_id uuid NOT NULL, course_id uuid NOT NULL, course_section_id uuid NOT NULL)',
+  'CREATE TABLE organizations (id uuid PRIMARY KEY, archived boolean NOT NULL DEFAULT false)',
+  'CREATE TABLE courses (id uuid PRIMARY KEY, organization_id uuid NOT NULL, archived boolean NOT NULL DEFAULT false)',
+  'CREATE TABLE course_sections (id uuid PRIMARY KEY, organization_id uuid NOT NULL, course_id uuid NOT NULL, archived boolean NOT NULL DEFAULT false)',
+  'CREATE TABLE projects (id uuid PRIMARY KEY, organization_id uuid NOT NULL, course_id uuid NOT NULL, course_section_id uuid NOT NULL, archived boolean NOT NULL DEFAULT false)',
   `CREATE TABLE items (${productColumns})`,
   `CREATE TABLE tasks (${productColumns}, items uuid[] NOT NULL DEFAULT '{}')`,
   `CREATE TABLE memberships (${membershipColumns})`,
