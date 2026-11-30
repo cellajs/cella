@@ -10,6 +10,8 @@ interface SelectRoleRadioProps extends RoleGroupProps {
   value?: EntityRole;
   /** The channel entity whose roles are offered; every role without one. */
   entityType?: ChannelEntityType;
+  /** The roles offered, overriding `entityType`'s: those the user may give. */
+  options?: readonly EntityRole[];
 }
 
 /** Inside a form Field a control would take the field's label, so each segment names itself. */
@@ -25,9 +27,9 @@ function RoleSegment({ role }: { role: EntityRole }) {
 }
 
 /** One role of a few, as a segmented control. */
-export function SelectRoleRadio({ onChange, value, entityType, label, className }: SelectRoleRadioProps) {
+export function SelectRoleRadio({ onChange, value, entityType, options, label, className }: SelectRoleRadioProps) {
   const id = useId();
-  const roleOptions = entityType ? hierarchy.getRoles(entityType) : roles.all;
+  const roleOptions = options ?? (entityType ? hierarchy.getRoles(entityType) : roles.all);
 
   return (
     <div className={cn('inline-flex items-center gap-3', className)}>

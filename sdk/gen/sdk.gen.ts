@@ -3664,7 +3664,7 @@ export const listServiceAccounts = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.name - `string`
  * @param {enum} options.body.role - `enum`
- * @param {object=} options.body.key - `object` (optional)
+ * @param {object=} options.body.apiKey - `object` (optional)
  * @returns Possible status codes: 201, 400, 401, 403, 404, 413, 415, 429
  */
 export const createServiceAccount = <ThrowOnError extends boolean = true>(

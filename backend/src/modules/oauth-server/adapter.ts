@@ -3,6 +3,7 @@ import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { decodeProtectedHeader, type JSONWebKeySet } from 'jose';
 import Provider, { type Adapter, type AdapterPayload, errors } from 'oidc-provider';
 import { accessScopes, isSwitchOn } from 'shared';
+import { type OAuthClientKind, oauthClientKinds } from 'shared/oauth-consent';
 import { isUuid } from 'shared/utils/entity-id';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -26,21 +27,20 @@ type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
  * Client metadata as the provider reads it; `client_kind` names the table the adapter read the client from, and an LTI
  * registration's client carries its installation.
  */
-type AppClientMetadata = AdapterPayload & { client_kind: 'registered' | 'service' | 'lti'; lti_installation?: LtiInstallationMetadata };
+type ProviderClientMetadata = AdapterPayload & { client_kind: Exclude<OAuthClientKind, 'cimd'>; lti_installation?: LtiInstallationMetadata };
 
 /** The client metadata the adapter adds: a client metadata document that sets one is refused (`allowClient` in `provider.ts`). */
 export const appClientProperties = ['client_kind', 'lti_installation'] as const;
 
 /**
- * Where a client comes from: `registered` (an `oauth_clients` row), `service` (a service account) or `lti` (an approved
- * LTI installation's registration at the token endpoint) as the adapter read it, else `unregistered`: a client
- * identified by its metadata document, which the provider marks. The secret check, the scope cap and the consent page
- * read the kind here and nowhere else.
+ * Where a client comes from: the kind the adapter read it with (an LTI registration only at the token endpoint), else
+ * `cimd`, a client identified by its metadata document, which the provider marks. The secret check, the scope cap and
+ * the consent page read the kind here and nowhere else.
  */
-export function clientKindOf(client: object): AppClientMetadata['client_kind'] | 'unregistered' {
-  if ('clientIdMetadataDocument' in client) return 'unregistered';
+export function clientKindOf(client: object): OAuthClientKind {
+  if ('clientIdMetadataDocument' in client) return 'cimd';
   const kind = 'client_kind' in client ? client.client_kind : undefined;
-  return kind === 'registered' || kind === 'service' || kind === 'lti' ? kind : 'unregistered';
+  return oauthClientKinds.find((clientKind) => clientKind === kind) ?? 'cimd';
 }
 
 /** The installation an LTI client acts as; null for every other client. */
@@ -71,7 +71,7 @@ function kidOf(assertion: string): string | undefined {
  * tool supplied: the platform reads the key set it registered through the guarded fetch and hands the keys over
  * inline. An unreadable set leaves no key, and client authentication fails.
  */
-async function findLtiTokenClient(id: string, assertion: string): Promise<AppClientMetadata | undefined> {
+async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
   if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
   const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
   if (found?.account.status !== 'active' || !found.client.requestedScopes?.length) return undefined;
@@ -97,7 +97,7 @@ async function findLtiTokenClient(id: string, assertion: string): Promise<AppCli
 }
 
 /** Read at every lookup, so a disabled account or a changed redirect URI counts at once in every process. */
-async function findClient(id: string): Promise<AppClientMetadata | undefined> {
+async function findClient(id: string): Promise<ProviderClientMetadata | undefined> {
   // An LTI tool's registration holds no secret: read here, it would pass as a public client with a code flow. It is a
   // client only at the token endpoint, below.
   const [app] = await baseDb

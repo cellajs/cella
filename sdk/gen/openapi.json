@@ -531,6 +531,270 @@
       "x-kind": "module"
     }
   ],
+  "x-retention": {
+    "jobs": {
+      "deleted-storage-cleanup": {
+        "everyHours": 1
+      },
+      "tenants-removal": {
+        "everyHours": 1
+      },
+      "retention": {
+        "everyHours": 24
+      }
+    },
+    "entities": [
+      {
+        "entityType": "user",
+        "kind": "account",
+        "storage": {
+          "files": true,
+          "document": false,
+          "job": "deleted-storage-cleanup"
+        }
+      },
+      {
+        "entityType": "organization",
+        "kind": "tenant",
+        "hold": {
+          "period": "deletedTenantDays",
+          "days": 120,
+          "anchor": "delete",
+          "job": "tenants-removal"
+        },
+        "storage": {
+          "files": true,
+          "document": false,
+          "job": "deleted-storage-cleanup"
+        }
+      },
+      {
+        "entityType": "attachment",
+        "kind": "product",
+        "hold": {
+          "period": "deletedItemsDays",
+          "days": 120,
+          "anchor": "delete",
+          "job": "retention"
+        },
+        "storage": {
+          "files": true,
+          "document": true,
+          "job": "deleted-storage-cleanup"
+        }
+      }
+    ],
+    "records": [
+      {
+        "table": "activities",
+        "what": "Activity history",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention",
+        "granularityDays": 7
+      },
+      {
+        "table": "seen_by",
+        "what": "Seen marks",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention",
+        "granularityDays": 7
+      },
+      {
+        "table": "notifications",
+        "what": "Notifications",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention",
+        "granularityDays": 7
+      },
+      {
+        "table": "sessions",
+        "what": "Sessions",
+        "period": "sessionDaysAfterExpiry",
+        "days": 30,
+        "anchor": "end",
+        "job": "retention"
+      },
+      {
+        "table": "tokens",
+        "what": "Single-use tokens, such as sign-in links and codes",
+        "period": "tokenDaysAfterExpiry",
+        "days": 30,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
+        "table": "devices",
+        "what": "Known devices",
+        "period": "deviceDaysSinceSignIn",
+        "days": 400,
+        "anchor": "lastSignIn",
+        "job": "retention"
+      },
+      {
+        "table": "devices",
+        "what": "Known devices beyond the cap per user",
+        "period": null,
+        "days": 0,
+        "anchor": "cap",
+        "job": "retention",
+        "cap": {
+          "key": "maxDevicesPerUser",
+          "count": 50
+        }
+      },
+      {
+        "table": "api_keys",
+        "what": "API keys",
+        "period": "apiKeyDaysAfterEnd",
+        "days": 30,
+        "anchor": "end",
+        "job": "retention"
+      },
+      {
+        "table": "passkey_challenges",
+        "what": "Passkey challenges",
+        "period": null,
+        "days": 0,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
+        "table": "oidc_payloads",
+        "what": "OAuth server records, such as grants and codes",
+        "period": null,
+        "days": 0,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
+        "table": "oidc_payloads",
+        "what": "OAuth server records once used",
+        "period": "oidcPayloadDaysAfterUse",
+        "days": 30,
+        "anchor": "use",
+        "job": "retention"
+      },
+      {
+        "table": "requests",
+        "what": "Contact messages, waitlist entries and info requests",
+        "period": "requestDays",
+        "days": 365,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "invitations",
+        "what": "Pending invitations",
+        "period": "invitationDays",
+        "days": 120,
+        "anchor": "lastMail",
+        "job": "retention"
+      },
+      {
+        "table": "invitations",
+        "what": "Declined invitations",
+        "period": "declinedInvitationHoldDays",
+        "days": 30,
+        "anchor": "refusal",
+        "job": "retention"
+      },
+      {
+        "table": "rate_limits",
+        "what": "Rate limit counters",
+        "period": "rateLimitDaysAfterWindow",
+        "days": 1,
+        "anchor": "windowEnd",
+        "job": "retention"
+      },
+      {
+        "table": "connections",
+        "what": "LTI connections a registration left pending",
+        "period": "pendingLtiConnectionDays",
+        "days": 1,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "actors",
+        "what": "Accounts an LTI member import made for someone who never launched",
+        "period": "unlaunchedLtiAccountDays",
+        "days": 30,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
+        "table": "push_subscriptions",
+        "what": "Push subscriptions",
+        "period": "pushSubscriptionDaysUnseen",
+        "days": 400,
+        "anchor": "lastSeen",
+        "job": "retention"
+      },
+      {
+        "table": "push_subscriptions",
+        "what": "Push subscriptions beyond the cap per user",
+        "period": null,
+        "days": 0,
+        "anchor": "cap",
+        "job": "retention",
+        "cap": {
+          "key": "maxPushSubscriptionsPerUser",
+          "count": 20
+        }
+      },
+      {
+        "table": "channel_counters",
+        "what": "Counters of a removed channel",
+        "period": null,
+        "days": 0,
+        "anchor": "removal",
+        "job": "retention"
+      },
+      {
+        "table": "product_counters",
+        "what": "Counters of a removed product",
+        "period": null,
+        "days": 0,
+        "anchor": "removal",
+        "job": "retention"
+      },
+      {
+        "table": "tenants",
+        "what": "Demo tenants, with everything in them",
+        "period": "demoTenantDays",
+        "days": 2,
+        "anchor": "creation",
+        "job": "tenants-removal"
+      }
+    ],
+    "steps": [],
+    "copies": [
+      {
+        "what": "Database backups",
+        "period": "backupDays",
+        "days": 7,
+        "anchor": "creation"
+      },
+      {
+        "what": "The backup and dump taken before a database reset or a teardown",
+        "period": "backupDays",
+        "days": 7,
+        "anchor": "creation"
+      },
+      {
+        "what": "Earlier versions of uploaded files",
+        "period": "backupDays",
+        "days": 7,
+        "anchor": "replacement"
+      }
+    ]
+  },
   "components": {
     "securitySchemes": {
       "cookieAuth": {
@@ -18752,7 +19016,7 @@
                     "type": "string",
                     "enum": ["admin", "member"]
                   },
-                  "key": {
+                  "apiKey": {
                     "type": "object",
                     "properties": {
                       "name": {

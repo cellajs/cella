@@ -14,36 +14,48 @@ import { TileListHeading } from '~/modules/common/expandable-tile';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input';
+import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
+import { useCanGrantRole } from '~/modules/entities/use-can';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { ApiKeyTile, isEndedKey, KeylessAccountTile, keyEndedAt } from '~/modules/service-accounts/api-key-tile';
 import { apiKeysQueryOptions, serviceAccountsQueryOptions, useCreateServiceAccountMutation } from '~/modules/service-accounts/query';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { Form } from '~/modules/ui/field';
+import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
 import type { QueryOrgContext } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
 
 const createApiKeyDialogId = 'create-api-key';
 
 // Narrowed to the organization roles the create body accepts: the hierarchy can type a role registry-wide.
-const keyRole = hierarchy.getDefaultRole('organization') as CreateServiceAccountData['body']['role'];
+const defaultKeyRole = hierarchy.getDefaultRole('organization') as CreateServiceAccountData['body']['role'];
 
-const formSchema = zCreateServiceAccountBody.pick({ name: true });
+const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
 /** A key as the create response carries it: the one time it comes with its plaintext. */
 type CreatedApiKey = NonNullable<CreateServiceAccountResponse['apiKey']>;
 
-/** Creating a key makes a service account named after it, bound to this organization with its default role. */
-function CreateApiKeyForm({ path, onCreated }: { path: QueryOrgContext; onCreated: (apiKey: CreatedApiKey) => void }) {
+interface CreateApiKeyFormProps {
+  organization: EnrichedOrganization;
+  path: QueryOrgContext;
+  onCreated: (apiKey: CreatedApiKey) => void;
+}
+
+/** Creating a key makes a service account named after it, bound to this organization with the role its maker picks. */
+function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormProps) {
   const { t } = useTranslation();
+  const canGrantRole = useCanGrantRole();
   const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
 
-  const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '' } });
+  // The backend caps the role at the maker's own; the form offers no role it would refuse.
+  const grantableRoles = hierarchy.getRoles('organization').filter((role) => canGrantRole(role, organization));
+
+  const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '', role: defaultKeyRole } });
   const { isDirty } = useFormState({ control: form.control });
 
   const closeDialog = () => dialoger.getState().remove(createApiKeyDialogId);
@@ -51,7 +63,7 @@ function CreateApiKeyForm({ path, onCreated }: { path: QueryOrgContext; onCreate
   const onSubmit = (values: FormValues) => {
     const name = values.name.trim();
     // Awaited on the promise, which settles even when the dialog closed mid-request: the plaintext always reaches the card.
-    create({ path, body: { name, role: keyRole, key: { name, scopes: 'all' } } }).then(
+    create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
       ({ apiKey }) => {
         if (apiKey) onCreated(apiKey);
         closeDialog();
@@ -70,6 +82,17 @@ function CreateApiKeyForm({ path, onCreated }: { path: QueryOrgContext; onCreate
           label={t('c:name')}
           placeholder={t('c:placeholder.type_input', { inputLabel: t('c:name') })}
           required
+        />
+
+        <FormField
+          control={form.control}
+          name="role"
+          render={({ field: { value, onChange } }) => (
+            <FormItem>
+              <FormLabel nativeLabel={false}>{t('c:role')}</FormLabel>
+              <SelectRoleRadio value={value} onChange={onChange} options={grantableRoles} />
+            </FormItem>
+          )}
         />
 
         <FormActions>
@@ -132,7 +155,7 @@ export function ApiKeysCard({ organization }: { organization: EnrichedOrganizati
       setOpenTile([id]);
     };
 
-    dialoger.getState().create(<CreateApiKeyForm path={path} onCreated={onCreated} />, {
+    dialoger.getState().create(<CreateApiKeyForm organization={organization} path={path} onCreated={onCreated} />, {
       id: createApiKeyDialogId,
       triggerRef: addButtonRef,
       className: 'md:max-w-xl',

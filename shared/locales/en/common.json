@@ -41,7 +41,7 @@
   "api_key_other": "API keys",
   "api_key.text": "Copy this key and store it securely now. It stays visible until you refresh or leave this page.",
   "api_keys": "API keys",
-  "api_keys.text": "Let your servers and integrations act in this organization. A key acts as a member, or less when it is scoped.",
+  "api_keys.text": "Let your servers and integrations act in this organization. A key acts with the role you give it, or less when it is scoped.",
   "api_overview": "API overview",
   "app": "App",
   "app_status.text": "Signing in, loading and saving your work.",

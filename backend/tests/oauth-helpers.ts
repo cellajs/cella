@@ -18,7 +18,7 @@ import { CookieJar } from './helpers';
 import { createAppClient } from './test-client';
 
 type ServiceAccountBody = NonNullable<CreateServiceAccountData['body']>;
-export type KeyScopes = NonNullable<ServiceAccountBody['key']>['scopes'];
+export type KeyScopes = NonNullable<ServiceAccountBody['apiKey']>['scopes'];
 type OrgPath = { id: string; tenantId: string };
 
 /** A machine caller's headers: a bearer API key or access token, and neither Origin nor cookie, as a server sends. */
@@ -36,7 +36,7 @@ export async function serviceAccountWithKey(
   const call = await createAppClient();
   const { data, response } = await call(createServiceAccount, {
     path: { tenantId: org.tenantId, organizationId: org.id },
-    body: { name: 'Sync bot', role, key: { name: 'key', scopes } },
+    body: { name: 'Sync bot', role, apiKey: { name: 'key', scopes } },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
   expect(response.status).toBe(201);

@@ -8424,7 +8424,7 @@ export type CreateServiceAccountData = {
   body: {
     name: string;
     role: 'admin' | 'member';
-    key?: {
+    apiKey?: {
       name: string;
       scopes: 'all' | Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write'>;
       expiresAt?: string;

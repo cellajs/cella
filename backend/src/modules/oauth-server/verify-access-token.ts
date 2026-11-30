@@ -41,6 +41,7 @@ export function bearerJwtFrom(ctx: Context<Env>): string | null {
  * Verifies an access token this server issued, locally against the keystore (no self-HTTP, no DB row per token) and binds it
  * to the route's tenant and organization: the audience must be one of this route's resources (RFC 8707). The token
  * must name the grant, API key or LTI installation it rests on, which the guard then reads.
+ * @throws AppError 401 `unauthorized` with `meta.reason` `token_expired` for an expired token, else `invalid_token`.
  */
 export async function verifyAccessToken(jwt: string, route: { tenantId: string; organizationId?: string }): Promise<VerifiedAccessToken> {
   const audiences = [resourceUri({ face: 'api', tenantId: route.tenantId })];

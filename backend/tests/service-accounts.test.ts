@@ -28,7 +28,7 @@ import { createAppClient } from './test-client';
 
 afterEach(async () => await clearSecurityTestData());
 
-type Scope = Exclude<NonNullable<NonNullable<CreateServiceAccountData['body']>['key']>['scopes'], 'all'>[number];
+type Scope = Exclude<NonNullable<NonNullable<CreateServiceAccountData['body']>['apiKey']>['scopes'], 'all'>[number];
 
 describe('Service accounts and API keys', async () => {
   const call = await createAppClient();
@@ -44,7 +44,7 @@ describe('Service accounts and API keys', async () => {
     const ctx = await orgWithAdmin();
     const { data, response } = await call(createServiceAccount, {
       path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
-      body: { name: 'CI bot', role: opts.role ?? memberRole, key: { name: 'deploy', scopes: opts.scopes ?? 'all', expiresAt: opts.expiresAt } },
+      body: { name: 'CI bot', role: opts.role ?? memberRole, apiKey: { name: 'deploy', scopes: opts.scopes ?? 'all', expiresAt: opts.expiresAt } },
       headers: ctx.headers,
     });
     expect(response.status).toBe(201);

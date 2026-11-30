@@ -240,7 +240,7 @@ describe('account-security routes need a step-up', async () => {
       createAccount: (session: TestSession) =>
         call(createServiceAccount, {
           path,
-          body: { name: 'CI bot', role: memberRole, key: { name: 'deploy', scopes: 'all' } },
+          body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } },
           headers: session.headers,
         }),
       createKey: (session: TestSession, id: string) =>

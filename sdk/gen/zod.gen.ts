@@ -3323,7 +3323,7 @@ export const zCreateServiceAccountBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
   role: z.enum(['admin', 'member']),
-  key: z
+  apiKey: z
     .object({
       name: z
         .string()
