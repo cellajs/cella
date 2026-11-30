@@ -9,6 +9,7 @@ import {
   type UploadStatus,
 } from '~/modules/attachment/offline/attachments-db';
 import { groupBy } from '~/modules/attachment/offline/group-by';
+import { isUploadCandidate } from '~/modules/attachment/offline/is-upload-candidate';
 import type { OfflineFilesRules } from '~/modules/attachment/offline/offline-files-store';
 import type { CustomUppyFile } from '~/modules/common/uploader/types';
 
@@ -273,6 +274,16 @@ class AttachmentStorageService {
       console.error(`[AttachmentStorage] Failed to update upload status (${blobKey}):`, error);
       throw error;
     }
+  }
+
+  /** Marks a blob uploading while it is an upload candidate, in one transaction: false when another upload holds it, another tab's too. */
+  async claimUpload(blobKey: string, retryLimit: number): Promise<boolean> {
+    const claimed = await attachmentsDb.blobs
+      .where('id')
+      .equals(blobKey)
+      .filter((blob) => isUploadCandidate(blob, retryLimit))
+      .modify({ uploadStatus: 'uploading' });
+    return claimed > 0;
   }
 
   async markUploaded(blobKey: string): Promise<void> {

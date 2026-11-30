@@ -111,7 +111,7 @@ class AttachmentUploadService {
   }
 
   private async uploadBlob(blob: AttachmentBlob): Promise<void> {
-    await attachmentStorage.updateUploadStatus(blob.id, 'uploading');
+    if (!(await attachmentStorage.claimUpload(blob.id, appConfig.localBlobStorage.uploadRetryAttempts))) return;
 
     const uppy = new Uppy({ autoProceed: false, allowMultipleUploadBatches: false });
     const completed: { assembly?: AssemblyResponse } = {};

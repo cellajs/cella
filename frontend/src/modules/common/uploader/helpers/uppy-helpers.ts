@@ -88,9 +88,10 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
       return;
     }
 
-    // Store the blob before uploading so a failed upload can retry from IndexedDB
+    // Stored before uploading, for the upload service to retry should this upload fail. It waits as uploading until then: the
+    // service would upload a pending blob a second time, under keys the row made from this upload refuses.
     const { organizationId, templateId } = tokenQuery;
-    if (organizationId) await storeUploadBlobs(uploadFiles, organizationId, templateId, 'pending');
+    if (organizationId) await storeUploadBlobs(uploadFiles, organizationId, templateId, 'uploading');
   });
 
   if (hasCloudUpload) {
