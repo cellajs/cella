@@ -1,5 +1,6 @@
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import type { ResourceType } from 'shared';
+import type { appConfig, ResourceType } from 'shared';
+import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables';
 import { productTables } from '#/db/product-tables';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -55,15 +56,19 @@ export function getEntityTable<T extends keyof typeof entityTables>(entityType: 
   return entityTables[entityType];
 }
 
-/** One table converted to native range partitions by the retention side-effect migration; `apply_retention()` drops what is past its retention. */
+/** One table converted to native range partitions by the retention side-effect migration; `apply_retention()` drops what is past its period. */
 export interface PartitionConfig {
   name: string;
+  /** What the rows are, as the retention schedule names them. */
+  what: string;
   /** Column to partition by; must be NOT NULL and part of the primary key. */
   partitionColumn: string;
-  /** Partition interval (e.g., '1 week', '1 month') */
+  /** Partition interval in days, weeks or months (e.g., '1 week'): a partition drops whole, so a row outlives its period by up to one. */
   interval: string;
-  /** Retention period (e.g., '30 days', '90 days'). Null = no retention (keep indefinitely). */
-  retention: string | null;
+  /** The `appConfig.retention` key after which a partition drops; null keeps every partition. */
+  period: RetentionKey | null;
+  /** What `partitionColumn` holds. */
+  anchor: RetentionAnchor;
 }
 
 /**
@@ -72,8 +77,27 @@ export interface PartitionConfig {
  */
 export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
 
-/** A plain table the retention procedure sweeps row by row: `aged` is the SQL condition under which a row goes. */
+/** A per-user cap of `appConfig`, such as `maxDevicesPerUser`. */
+export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`>;
+
+/**
+ * A plain table the retention procedure sweeps row by row. `aged` renders the SQL condition under which a row goes from
+ * the rule's period, as an interval literal (`after`), and from its cap: the retention schedule states what the SQL applies.
+ */
 export interface SweepRule {
   table: string;
-  aged: string;
+  /** What the rows are, as the retention schedule names them. */
+  what: string;
+  /** The `appConfig.retention` key; null for a rule bound to its anchor alone, whose `after` is 0 days. */
+  period: RetentionKey | null;
+  anchor: RetentionAnchor;
+  /** For anchor `cap`: the least recent rows beyond it go. */
+  cap?: RetentionCap;
+  aged: (limits: { after: string; cap: number }) => string;
+}
+
+/** SQL the retention procedure runs before anything ages out; `what` names the work in the retention schedule. */
+export interface RetentionStep {
+  what: string;
+  sql: string;
 }

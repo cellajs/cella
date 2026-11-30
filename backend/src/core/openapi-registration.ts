@@ -6,6 +6,7 @@ import { buildExtensionEntries } from '#/core/openapi-extensions';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { normalizeOpenApiDocument, validateOpenApiDocument } from '#/core/openapi-validation';
 import { getExtensionValueMetadata } from '#/core/x-middleware';
+import { describeRetention } from '#/db/retention-schedule';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { authCookieName } from '#/modules/auth/core';
 import { registerAllErrorResponses } from '#/schemas/error-response-schemas';
@@ -36,6 +37,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
       ...(t.externalDocs && { externalDocs: t.externalDocs }),
       ...(t.default && { 'x-default': true }),
     })),
+    'x-retention': describeRetention(),
   };
 
   registry.registerComponent('securitySchemes', 'cookieAuth', {

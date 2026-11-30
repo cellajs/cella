@@ -1,13 +1,14 @@
 import { getTableName } from 'drizzle-orm';
 import { adminOnlyWriteTriggerName, allAdminOnlyWriteTables, allImmutabilityTables, immutableKeysTriggerName } from '#/db/immutability-triggers';
 import { membershipRuleTriggers } from '#/db/membership-rules';
+import { partitionConfigs } from '#/db/retention-rules';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 import { deletionQueueTriggers } from './10-deletion-queue.migration';
-import { partitionConfigs, retentionProcedure } from './10-retention.migration';
+import { retentionProcedure } from './10-retention.migration';
 import { classifyRlsTables } from './10-rls.migration';
 import { loggedAgainTables, unloggedTables } from './10-unlogged.migration';
 
