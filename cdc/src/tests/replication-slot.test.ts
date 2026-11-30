@@ -32,7 +32,7 @@ vi.mock('../network/websocket-client', () => ({ wsClient: { isConnected: () => t
 
 // The lost cases have their own tests: here the loop gets a `settle` step.
 vi.mock('../pipeline/verify', () => ({
-  readLostCaseFacts: vi.fn(async () => ({ hasHistory: false, countersAreLost: false })),
+  readLostCaseFacts: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildBooks: vi.fn(),
   rebuildWasInterrupted: vi.fn(),
   ensureBooksStateRestored: vi.fn(),

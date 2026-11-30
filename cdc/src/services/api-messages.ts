@@ -3,6 +3,7 @@ import type { PermissionRowData } from 'shared/permissions/permission-row-data';
 import type { TraceContext } from 'shared/tracing';
 import type { OwnActivityColumns } from '#/lib/activity-bus';
 import type { CdcMessageInput } from '#/lib/cdc-websocket';
+import type { auditOnlyColumns } from '#/modules/activities/activities-schema';
 import { wsClient } from '../network/websocket-client';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, PendingEvent } from '../types';
@@ -13,6 +14,14 @@ type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
 
 /** An activity with the id its flush gave it. */
 type RecordedActivity = CdcActivity & { id: string };
+
+/** An activity as the API receives it: without the columns of its write's context. */
+type SentActivity = Omit<RecordedActivity, keyof typeof auditOnlyColumns>;
+
+function toSentActivity(activity: RecordedActivity): SentActivity {
+  const { category, outcome, source, proofType, proofId, requestId, traceId, context, changes, details, ...wire } = activity;
+  return wire;
+}
 
 /** The columns a product row carries of its own activity, typed as the worker records them for the wire check. */
 type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
@@ -29,14 +38,14 @@ type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumn
  * `signalVersions` holds per signal type the version this change moved it to, empty when it moved none (a channel
  * delete its root's covers); a change delivered again carries none.
  */
-type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: RecordedActivity };
+type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: SentActivity };
 
 /**
  * The message of the product rows of one audience, one or more: what they share (type, action, table and place) as
  * `activity`, and each row with its own activity. The API derives the change frames from the rows.
  */
 type CdcProductMessage = Omit<ProductMessageInput, 'activity' | 'rows'> & {
-  activity: Omit<CdcActivity, OwnActivityColumns | 'organizationId' | 'tenantId'> & {
+  activity: Omit<SentActivity, OwnActivityColumns | 'organizationId' | 'tenantId'> & {
     entityType: ProductEntityType;
     organizationId: string;
     tenantId: string;
@@ -68,6 +77,15 @@ export function generateActivityId({ commitLsn, index }: Pick<PendingEvent, 'com
 }
 
 /**
+ * Activity id of a security event: the end of its message record, with a letter where a change has its index. A commit
+ * record can start exactly where a message ends, and the letter keeps the two ids apart; two messages never end at
+ * the same position.
+ */
+export function securityEventId(messageLsn: string): string {
+  return `${padLsn(messageLsn)}-m`;
+}
+
+/**
  * Sends the message of one row that is no product, with the whole row. A send that fails throws: the caller's flush
  * fails with it, and the change is delivered again.
  */
@@ -78,7 +96,7 @@ export function sendMessageToApi(
   movedFrom?: PermissionRowData | null,
   signalVersions?: Record<string, number>,
 ): void {
-  const message: CdcRowMessage = { activity, rowData, _trace: traceContext };
+  const message: CdcRowMessage = { activity: toSentActivity(activity), rowData, _trace: traceContext };
   if (movedFrom) message.movedFrom = movedFrom;
   if (signalVersions) message.signalVersions = signalVersions;
   wsClient.send(message);
@@ -94,7 +112,7 @@ export interface ProductRow {
 
 /** The message of one audience: what its rows share, and each row with its own activity and permission fields. */
 function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcProductMessage {
-  const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, tenantId, ...shared } = rows[0].activity;
+  const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, tenantId, ...shared } = toSentActivity(rows[0].activity);
   // Product tables hold both NOT NULL, and a row without its organization already failed the flush's count deltas.
   if (!organizationId || !tenantId) throw new Error(`A ${productType} activity without its tenant or organization`);
   return {

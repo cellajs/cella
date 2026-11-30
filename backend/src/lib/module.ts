@@ -6,6 +6,7 @@ import type { DbContext, Env } from '#/core/context';
 import type { DbOrTx } from '#/db/db';
 import type { AppWorkerService } from '#/env-service-secrets';
 import type { MutationHandler } from '#/lib/mutation-bus';
+import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
@@ -224,6 +225,8 @@ export interface BackendModule extends ModuleConfig {
   notifications?: true | ModuleNotifications;
   /** Signals this module sends on the stream. */
   signals?: StreamSignalDeclaration[];
+  /** Security events this module records as activities (see {@link SecurityEventDeclaration}). */
+  securityEvents?: SecurityEventDeclaration[];
   /** The preview of its channel's share link (see {@link ChannelShareLink}). */
   channelShareLink?: ChannelShareLink;
   /** The preview of its numbered rows' share links (see {@link ProductShareLink}). */
@@ -260,6 +263,7 @@ export function defineBackendModule(module: BackendModule): void {
     crossSiteRequests = [],
     notifications: _notifications,
     signals: _signals,
+    securityEvents: _securityEvents,
     channelShareLink: _channelShareLink,
     productShareLink: _productShareLink,
     worker,

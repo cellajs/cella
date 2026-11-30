@@ -21,6 +21,7 @@ import type {
   RateLimitPolicy,
   Tier,
 } from '#/middlewares/rate-limiter/types';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 
 const defaultOptions = {
   points: 10,
@@ -49,7 +50,19 @@ export const rateLimiter = <M extends RateLimitMode>(
   opts?: M extends 'limit' ? BudgetOpts : OutcomeOpts,
 ): RateLimiterHandler => {
   const options: RateLimiterOpts = opts ?? {};
-  const { limits, functionName, name, description, refusalType, exempt, getConsumePoints, getPointsBudget, countsInProcess, reportsBudget } = options;
+  const {
+    limits,
+    functionName,
+    name,
+    description,
+    refusalType,
+    exempt,
+    getConsumePoints,
+    getPointsBudget,
+    countsInProcess,
+    reportsBudget,
+    failureEvent,
+  } = options;
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
   const fastPath = mode === 'limit' && countsInProcess === true;
@@ -144,7 +157,15 @@ export const rateLimiter = <M extends RateLimitMode>(
       // An error answered with a redirect (token links, OAuth callbacks) responds 302; its own status is the outcome.
       const status = ctx.var.errorStatus ?? ctx.res.status;
       const outcome: Outcome = config.failStatusCodes.includes(status) ? 'fail' : config.successStatusCodes.includes(status) ? 'success' : 'other';
-      await settleTiers(reservation, outcome);
+      const lockedOut = await settleTiers(reservation, outcome);
+      if (outcome === 'fail' && failureEvent) {
+        const { user } = ctx.var;
+        await recordSecurityEvent(failureEvent, {
+          outcome: 'failed',
+          subject: user && { entityType: 'user', id: user.id },
+          details: { limiter: keyPrefix, status, lockedOut: lockedOut.length > 0 },
+        });
+      }
     },
   );
 

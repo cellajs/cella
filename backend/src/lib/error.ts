@@ -10,6 +10,7 @@ import { checksAuthoringRules, clientPath, undocumentedErrorStatus } from '#/cor
 import { isDatabaseUnavailable } from '#/db/driver-client';
 import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
 import { env } from '#/env';
+import { recordDenial } from '#/modules/activities/record-security-event';
 import { ltiClientIdIndex } from '#/modules/connections/connections-db';
 import { problemJsonType } from '#/schemas/error-response-schemas';
 import { getIsoDate } from '#/utils/iso-date';
@@ -203,6 +204,8 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
 
   // Rate limiters classify the outcome by this status: the redirect below answers 302 whatever went wrong.
   ctx.set('errorStatus', clientError.status);
+  // A 401 is the rate limiters' to record, and a 404 hides whether its subject exists.
+  if (clientError.status === 403) recordDenial(ctx, clientError.type);
 
   // The tracing middleware records `ctx.error` on the request span: a failed query goes there as the database's reason.
   // Only an error answered with a 5xx: by the OpenTelemetry convention a 4xx leaves a server span's status unset and

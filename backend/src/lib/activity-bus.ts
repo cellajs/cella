@@ -5,8 +5,7 @@ import type { ProductEntityType, TrackedEventType } from 'shared';
 import { permissionRowDataSchema } from 'shared/permissions/permission-row-data';
 import type { TraceContext } from 'shared/tracing';
 import { eventAttrs, recordMessageReceived, startSyncSpan, syncSpanNames } from '#/lib/sync-metrics';
-import type { ActivityModel } from '#/modules/activities/activities-db';
-import { activitySchema } from '#/modules/activities/activities-schema';
+import { activitySchema, type WireActivity } from '#/modules/activities/activities-schema';
 import type { TrackedModel, TrackedType } from '#/tables';
 import { log } from '#/utils/logger';
 
@@ -41,13 +40,12 @@ export const messageRowSchema = z.object({
 export type ActivityRow = z.infer<typeof messageRowSchema>;
 
 /** What every event carries: its type, action and place. `trace` stays internal for OTel correlation. */
-interface ActivityEventBase extends Omit<ActivityModel, 'type' | OwnActivityColumns> {
-  type: TrackedEventType;
+interface ActivityEventBase extends Omit<WireActivity, OwnActivityColumns> {
   trace: TraceContext | null;
 }
 
 /** In-memory CDC event of a row that is no product (a membership, a tenant, a channel): its activity and the whole row. */
-export interface RowActivityEvent extends ActivityEventBase, Pick<ActivityModel, OwnActivityColumns> {
+export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, OwnActivityColumns> {
   rowData: unknown;
   rows: null;
   /** The versions of the signals this change moved, as the worker counted them: empty when it moved none, absent when delivered again. */

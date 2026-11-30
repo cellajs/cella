@@ -1,0 +1,471 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1b7bfd75-0554-47b5-adf9-ee47a16449cd",
+  "prevIds": [
+    "b2881dc3-1a04-496d-8e0e-5cdc6171a12a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "category"
+      ],
+      "writes": [
+        "s|col|public.activities.category",
+        "n|col|public.activities.category",
+        "e|col|public.activities.category"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "outcome"
+      ],
+      "writes": [
+        "s|col|public.activities.outcome",
+        "n|col|public.activities.outcome",
+        "e|col|public.activities.outcome"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "source"
+      ],
+      "writes": [
+        "s|col|public.activities.source",
+        "n|col|public.activities.source",
+        "e|col|public.activities.source"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "proof_type"
+      ],
+      "writes": [
+        "s|col|public.activities.proof_type",
+        "n|col|public.activities.proof_type",
+        "e|col|public.activities.proof_type"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "proof_id"
+      ],
+      "writes": [
+        "s|col|public.activities.proof_id",
+        "n|col|public.activities.proof_id",
+        "e|col|public.activities.proof_id"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "request_id"
+      ],
+      "writes": [
+        "s|col|public.activities.request_id",
+        "n|col|public.activities.request_id",
+        "e|col|public.activities.request_id"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "trace_id"
+      ],
+      "writes": [
+        "s|col|public.activities.trace_id",
+        "n|col|public.activities.trace_id",
+        "e|col|public.activities.trace_id"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "context"
+      ],
+      "writes": [
+        "s|col|public.activities.context",
+        "n|col|public.activities.context",
+        "e|col|public.activities.context"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "changes"
+      ],
+      "writes": [
+        "s|col|public.activities.changes",
+        "n|col|public.activities.changes",
+        "e|col|public.activities.changes"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "details"
+      ],
+      "writes": [
+        "s|col|public.activities.details",
+        "n|col|public.activities.details",
+        "e|col|public.activities.details"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sync_incidents",
+        "unrecorded_from"
+      ],
+      "writes": [
+        "s|col|public.sync_incidents.unrecorded_from",
+        "n|col|public.sync_incidents.unrecorded_from",
+        "e|col|public.sync_incidents.unrecorded_from"
+      ],
+      "reads": [
+        "n|tbl|public.sync_incidents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sync_incidents",
+        "unrecorded_until"
+      ],
+      "writes": [
+        "s|col|public.sync_incidents.unrecorded_until",
+        "n|col|public.sync_incidents.unrecorded_until",
+        "e|col|public.sync_incidents.unrecorded_until"
+      ],
+      "reads": [
+        "n|tbl|public.sync_incidents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "action"
+      ],
+      "writes": [
+        "s|colprop|public.activities.action.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public",
+        "n|col|public.activities.action"
+      ],
+      "sqlHash": "6b0f35810a662dd4"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "table_name"
+      ],
+      "writes": [
+        "s|colprop|public.activities.table_name.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public",
+        "n|col|public.activities.table_name"
+      ],
+      "sqlHash": "ce37e9f0bcee453b"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "category",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'content'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "outcome",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'success'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "source",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'legacy'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "proof_type",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "proof_id",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "request_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "trace_id",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "context",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "changes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activities",
+        "name": "details",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_incidents",
+        "name": "unrecorded_from",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_incidents",
+        "name": "unrecorded_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"activities\",\"action\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"activities\",\"table_name\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

@@ -15,7 +15,7 @@ import {
   type XRouteProps,
 } from '#/core/openapi-extensions';
 import { toKebabCase } from '#/core/openapi-helpers';
-import { checksAuthoringRules, recordCustomVerb, recordDocumentedErrors, recordPatchBody } from '#/core/openapi-validation';
+import { recordCustomVerb, recordDocumentedErrors, recordPatchBody } from '#/core/openapi-validation';
 import { preconditionHeaders, preconditionResponses, preconditionsMiddleware, preconditionTarget } from '#/core/preconditions';
 import { anonymousGate } from '#/middlewares/anonymous-gate';
 import { configSwitchGate } from '#/middlewares/config-switch';
@@ -32,7 +32,7 @@ const errorPageMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   await next();
 };
 
-/** Names the operation on the request before anything can refuse it, for the error handler's documented-status check where authoring rules are checked. */
+/** Names the operation on the request before anything can refuse it: the error handler checks its documented statuses and keys its denials by it. */
 const operationMiddleware =
   (operationId: string): MiddlewareHandler<Env> =>
   async (ctx, next) => {
@@ -225,7 +225,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const target = Object.hasOwn(appGateExceptions.routesWithoutPreconditions, config.operationId) ? undefined : preconditionTarget(config);
 
   // The operation name first, then the error page, so every refusal finds both, the switch gate's included.
-  const operation = checksAuthoringRules ? [operationMiddleware(config.operationId)] : [];
+  const operation = [operationMiddleware(config.operationId)];
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
   const switchGate = config.xEnabledBy ? [configSwitchGate(config.xEnabledBy)] : [];
   const preconditions = target ? [preconditionsMiddleware(target)] : [];

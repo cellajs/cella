@@ -51,6 +51,12 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
   /** For a lost slot, the failure the worker read again from: its position (null for a subscription that failed) and its error. */
   positionFrom: varchar({ length: maxLength.field }),
   error: text(),
+  /**
+   * The commit times between which changes got no activity: a discarded bulk write's own, or for a lost slot from the
+   * newest activity on. Null for a reason that loses counts, not activities.
+   */
+  unrecordedFrom: isoTimestamp(),
+  unrecordedUntil: isoTimestamp(),
   corrections: jsonb().$type<SyncCorrection[]>().notNull().default([]),
   generation: integer().notNull(),
 });

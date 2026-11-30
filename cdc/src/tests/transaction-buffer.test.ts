@@ -65,7 +65,7 @@ describe('TransactionBuffer', () => {
     expect(small.isBuffering).toBe(true);
     for (let index = 4; index < 10; index++) small.onDiscardedChange();
 
-    expect(await small.onCommit('0/98')).toEqual({ label: 'oversized', changeCount: 10 });
+    expect(await small.onCommit('0/98')).toEqual({ label: 'oversized', changeCount: 10, committedAt: new Date(0).toISOString() });
     expect(onSurvivingEvents).not.toHaveBeenCalled();
     expect(small.isBuffering).toBe(false);
   });
@@ -77,7 +77,7 @@ describe('TransactionBuffer', () => {
     buffer.onDiscardedChange();
     buffer.onDiscardedChange();
 
-    expect(await buffer.onCommit('0/98')).toEqual({ label: 'migrate:20261109_backfill', changeCount: 3 });
+    expect(await buffer.onCommit('0/98')).toEqual({ label: 'migrate:20261109_backfill', changeCount: 3, committedAt: new Date(0).toISOString() });
     expect(onSurvivingEvents).not.toHaveBeenCalled();
 
     // The next transaction is held and emitted as any other.

@@ -38,9 +38,15 @@ export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, c
   }
 };
 
-/** A service account acts with its stored bindings, masked by the scopes of the key or token; no machine proof is system admin. */
-export const setServiceActor = (ctx: Context<Env>, account: ServiceAccountModel, scopes: Actor['scopes']) => {
+/** A service account acts with its stored bindings, masked by the scopes of the key or token that is its `proof`; no machine proof is system admin. */
+export const setServiceActor = (
+  ctx: Context<Env>,
+  account: ServiceAccountModel,
+  scopes: Actor['scopes'],
+  proof: NonNullable<Env['Variables']['proof']>,
+) => {
   ctx.set('actor', { kind: 'service', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
+  ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
 };
@@ -68,10 +74,11 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: {
       authStrategy: token.authStrategy,
       connectionId: token.connectionId,
     });
+    ctx.set('proof', { type: 'access_token', id: token.grantId });
     ctx.set('isSystemAdmin', false);
     ctx.set('db', baseDb);
   } else {
-    setServiceActor(ctx, await resolveServiceToken(token), token.scopes);
+    setServiceActor(ctx, await resolveServiceToken(token), token.scopes, { type: 'access_token', id: token.keyId });
   }
 };
 
@@ -124,7 +131,7 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
   if (refusal) throw unauthorized(refusal);
   const { apiKey, account } = resolved;
   updateLastSeenAt(account.id);
-  setServiceActor(ctx, account, apiKey.scopes);
+  setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
 };
 
 /**

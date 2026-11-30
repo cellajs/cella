@@ -1,4 +1,5 @@
 import type { UserContext } from '#/core/context';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import { requireStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
 
@@ -22,6 +23,12 @@ export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {
     revokeSessions(ctx, { userId: user.id, sessionIds: otherIds, reason: 'other_session', by: user.id }),
     revokeSessions(ctx, { userId: user.id, sessionIds: ownIds, reason: 'sign_out', by: user.id }),
   ]);
+  const subject = { entityType: 'user', id: user.id } as const;
+  if (others.length) {
+    await recordSecurityEvent('auth.sessions_revoked', { outcome: 'success', subject, details: { reason: 'other_session', count: others.length } });
+  }
+  if (own.length) await recordSecurityEvent('auth.sign_out', { outcome: 'success', subject });
+
   const results = [...others, ...own];
   const revokedIds = results.map((session) => session.id);
 

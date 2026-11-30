@@ -23,7 +23,7 @@ vi.mock('shared', async (importOriginal) => {
       entityIdColumnKeys: hierarchy.idColumnKeys,
       seenTrackedProductTypes: [],
       productEmbeddings: [{ embeddedProductType: 'label', hostProductType: 'attachment', hostColumn: 'labels' }],
-      retention: { activityDays: 90 },
+      retention: { deletedItemsDays: 120 },
     },
     hierarchy,
     isChannel: hierarchy.isChannel,

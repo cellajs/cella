@@ -3,6 +3,7 @@ import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { deviceColumns, deviceInfo } from '#/lib/device-info';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
@@ -37,6 +38,11 @@ app.openapi(authPasskeysRoutes.createPasskey, async (ctx) => {
   // The registration proved the new passkey on this session: it steps the session up, so the action that asked runs next.
   await stampStepUp(ctx, 'passkey');
   sendAccountSecurityEmail(user, 'passkey-added', { passkeyName: newPasskey.nameOnDevice });
+  await recordSecurityEvent('auth.factor_added', {
+    outcome: 'success',
+    subject: { entityType: 'user', id: user.id },
+    details: { factor: 'passkey' },
+  });
 
   return ctx.json(newPasskey, 201, { Location: `${appConfig.backendAuthUrl}/passkeys/${newPasskey.id}` });
 });
@@ -50,7 +56,14 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
   const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
 
   // An id the user holds no passkey by answers 204 as well, but only a deletion mails the user.
-  if (deleted) sendAccountSecurityEmail(user, 'passkey-deleted', { passkeyName: deleted.nameOnDevice });
+  if (deleted) {
+    sendAccountSecurityEmail(user, 'passkey-deleted', { passkeyName: deleted.nameOnDevice });
+    await recordSecurityEvent('auth.factor_removed', {
+      outcome: 'success',
+      subject: { entityType: 'user', id: user.id },
+      details: { factor: 'passkey' },
+    });
+  }
 
   return ctx.body(null, 204);
 });

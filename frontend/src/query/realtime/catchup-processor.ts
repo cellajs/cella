@@ -1,5 +1,5 @@
 import type { CatchUpMyStreamResponse, ListMyMembershipsResponse } from 'sdk';
-import { appConfig, type ProductEntityType } from 'shared';
+import { appConfig, type ProductEntityType, syncAwayMarginDays } from 'shared';
 import { meKeys } from '~/modules/me/query';
 import { seenKeys } from '~/modules/seen/helpers';
 import { type EntityQueryKeys, getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
@@ -72,9 +72,9 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
   // The widest window of the organizations the answer names: the one audience this client's refetch joins.
   const spreadWindowMs = Math.max(0, ...Object.values(organizations).map((summary) => summary.spreadWindow ?? 0));
   const generationReset = syncState.adoptGeneration(response.generation, spreadWindowMs);
-  // Away longer than the activity window, this device may hold rows whose tombstones the server has since removed.
-  const awayReset = syncState.startOverIfAway(appConfig.retention.activityDays * dayMs);
-  if (awayReset) console.debug('[CatchupProcessor] Away longer than the activity window → cursors reset, synced data refetched');
+  // Away longer than a tombstone lives, less the margin, this device may hold rows whose tombstones the server has since removed.
+  const awayReset = syncState.startOverIfAway((appConfig.retention.deletedItemsDays - syncAwayMarginDays) * dayMs);
+  if (awayReset) console.debug('[CatchupProcessor] Away longer than tombstones live → cursors reset, synced data refetched');
   // Only a start over drops the pending ranges: after a rebuild their positions name other rows, and a flush would move a new cursor past unread changes.
   if (generationReset || awayReset) resetFetchPrioritizer();
   const refetchPending = armPendingRefetch();

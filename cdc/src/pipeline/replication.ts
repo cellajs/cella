@@ -3,6 +3,7 @@ import { LogicalReplicationService, type Pgoutput, type PgoutputPlugin } from 'p
 import { appConfig } from 'shared';
 import { verifiedPostgresConnection } from 'shared/utils/postgres-tls';
 import { findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
+import { getIsoDate } from '#/utils/iso-date';
 import { cdcSlotName, resourceLimits } from '../constants';
 import { env } from '../env';
 import { cdcDb, sslCa } from '../lib/db';
@@ -124,7 +125,7 @@ export async function ensureReplicationSlot(): Promise<'present' | 'held' | 'cre
 
   // The rebuild a new slot owes is asked for before the slot exists: a worker that stops before that rebuild commits
   // finds the request at its next start. It replaces a verify that waits: the rebuild recounts.
-  if ((await readLostCaseFacts()).hasHistory) await requestBooks(cdcDb, 'rebuild');
+  if ((await readLostCaseFacts()).lastActivityAt) await requestBooks(cdcDb, 'rebuild');
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${cdcSlotName}, 'pgoutput')`);
   // What was acknowledged and measured belongs to the old slot: the status timer would repeat it, and the bound read it.
   replicationState.lastAckedLsn = null;
@@ -149,10 +150,11 @@ interface SubscriptionSteps {
  */
 export async function settleLostCases(slotCreated: boolean): Promise<void> {
   await ensureBooksStateRestored();
-  const { hasHistory, countersAreLost } = await readLostCaseFacts();
-  if (slotCreated && hasHistory) {
+  const { lastActivityAt, countersAreLost } = await readLostCaseFacts();
+  if (slotCreated && lastActivityAt) {
     const { failure } = replicationState;
-    return rebuildBooks('lost_slot', failure ? { positionFrom: failure.position, error: failure.error } : {});
+    const unrecorded = { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() };
+    return rebuildBooks('lost_slot', failure ? { positionFrom: failure.position, error: failure.error, ...unrecorded } : unrecorded);
   }
   if (countersAreLost) return rebuildBooks('lost_counters');
   if (rebuildWasInterrupted()) return rebuildBooks('interrupted');

@@ -1,6 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import type { recoverableFactorParamSchema } from '#/modules/auth/account/account-schema';
 import { findRecoveryTarget } from '#/modules/auth/account/operations/recovery-target';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
@@ -33,6 +34,10 @@ export async function removeUserFactorOp(ctx: UserContext, userId: string, facto
   if (mfaDisabled) invalidateCache.user(userId);
   if (removed > 0) sendAccountSecurityEmail(user, factor === 'passkey' ? 'admin-passkeys-removed' : 'admin-totp-removed');
   if (mfaDisabled) sendAccountSecurityEmail(user, 'mfa-disabled');
+
+  const subject = { entityType: 'user', id: userId } as const;
+  if (removed > 0) await recordSecurityEvent('auth.factor_removed', { outcome: 'success', subject, details: { factor } });
+  if (mfaDisabled) await recordSecurityEvent('auth.mfa_disabled', { outcome: 'success', subject, details: { factor } });
 
   return { removed, mfaDisabled };
 }

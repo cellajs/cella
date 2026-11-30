@@ -1,9 +1,10 @@
 import type { Pgoutput } from 'pg-logical-replication';
 import { isChannel } from 'shared';
+import type { WriteContext } from '#/modules/activities/activity-messages';
 import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
-import type { ParseMessageResult } from '../pipeline/parse-message';
+import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
 import type { CounterDeltas, PendingEvent } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 import { commitTimeMs } from '../utils/commit-time';
@@ -15,6 +16,8 @@ export interface DiscardedTransaction {
   /** The marker's label, or `oversized` for a transaction past the limit. */
   label: string;
   changeCount: number;
+  /** When it committed: its changes got no activity. */
+  committedAt: string;
 }
 
 /** What a BEGIN tells of its source transaction, and so of each of its changes. */
@@ -27,6 +30,13 @@ interface OpenTransaction {
    * delivered twice has to carry the same time both times to be recorded once.
    */
   commitTime: string;
+  /** From its context message: who wrote, with what proof, in which request. */
+  context: WriteContext | null;
+}
+
+/** Records the context of a write on one of its changes: its actor stands ahead of the row's writer column. */
+function applyContext(activity: CdcActivity, { actorId, ...recorded }: WriteContext): void {
+  Object.assign(activity, { ...recorded, actorId: actorId ?? activity.actorId } satisfies Partial<CdcActivity>);
 }
 
 /**
@@ -78,7 +88,7 @@ export class TransactionBuffer {
     // The replication client reads position 0/0 as null, and no commit lies there.
     if (msg.commitLsn === null) throw new Error(`BEGIN of transaction ${msg.xid} carries no commit position`);
     const committedAt = commitTimeMs(msg);
-    this.transaction = { xid: msg.xid, commitLsn: msg.commitLsn, commitTime: new Date(committedAt).toISOString() };
+    this.transaction = { xid: msg.xid, commitLsn: msg.commitLsn, commitTime: new Date(committedAt).toISOString(), context: null };
     return committedAt;
   }
 
@@ -120,10 +130,19 @@ export class TransactionBuffer {
   discard(label: string): void {
     if (!this.transaction) throw new Error(`A ${label} marker arrived outside a transaction`);
     if (this.discarded) return;
-    this.discarded = { label, changeCount: this.pendingEvents.length + this.suppressedCount };
+    this.discarded = { label, changeCount: this.pendingEvents.length + this.suppressedCount, committedAt: this.transaction.commitTime };
     this.pendingEvents = [];
     this.deletedChannelIds.clear();
     this.cascadeCounts = new Map();
+  }
+
+  /**
+   * Sets the context of the open transaction, which its commit records on each change it keeps. The last one wins: a
+   * nested write sends the same body again.
+   */
+  setContext(context: WriteContext): void {
+    if (!this.transaction) throw new Error('A write context arrived outside a transaction');
+    this.transaction.context = context;
   }
 
   /** Whether the open transaction is discarded: its changes are counted, not parsed or kept. */
@@ -161,6 +180,8 @@ export class TransactionBuffer {
       log.info('Suppressed cascaded delete events', { suppressedCount, processedCount: kept.length, deletedChannelIds: [...this.deletedChannelIds] });
     }
     this.attachCascadeCounts(kept);
+    const context = this.transaction?.context;
+    if (context) for (const { result } of kept) applyContext(result.activity, context);
     this.reset();
 
     if (kept.length > 0) await this.onSurvivingEvents(kept);

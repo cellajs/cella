@@ -24,7 +24,7 @@ export function dmlMessage(
  * drizzle table's SQL name, `${type}s`. The cast covers the rest of the table and the column map.
  */
 export const tableMetaOf = (kind: TableMeta['kind'], type: string): TableMeta =>
-  ({ kind, type, table: { [Symbol.for('drizzle:Name')]: `${type}s` } }) as unknown as TableMeta;
+  ({ kind, type, table: { [Symbol.for('drizzle:Name')]: `${type}s` }, auditedColumns: [] }) as unknown as TableMeta;
 
 const defaultEntity: NonNullable<CdcActivity['entityType']> = 'attachment';
 const defaultTable = 'attachments';
@@ -37,17 +37,17 @@ export function mockCdcActivity(overrides: Partial<CdcActivity> = {}): CdcActivi
   cdcActivityDefaults ??= {
     ...recordFromKeys(channelIdColumnKeys, () => null),
     ...mockActivity('cdc:default', {
-      action: 'create',
       entityType: defaultEntity,
       resourceType: null,
-      tableName: defaultTable,
-      type: `${defaultEntity}.created` as CdcActivity['type'],
       tenantId: 'tenant-1',
       actorId: 'user-1',
       organizationId: 'org-1',
       changedFields: null,
       stx: null,
     }),
+    action: 'create',
+    tableName: defaultTable,
+    type: `${defaultEntity}.created`,
   };
   return { ...cdcActivityDefaults, ...overrides };
 }

@@ -4,6 +4,7 @@ import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { insertActors } from '#/modules/actors/actors-queries';
 import { type ApiKeyModel, apiKeySafeColumns, apiKeysTable, type InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
@@ -71,9 +72,9 @@ export async function findServiceAccountsPaginated(ctx: DbContext, { tenantId, q
 /** The only way to insert a service account: its `actors` row of kind `service` goes first, in one transaction. */
 export async function insertServiceAccount(ctx: DbContext, { values }: { values: InsertServiceAccountModel }): Promise<ServiceAccountModel> {
   const id = values.id ?? generateId();
-  return ctx.var.db.transaction(async (tx) => {
-    await insertActors({ var: { db: tx } }, { ids: [id], kind: 'service' });
-    const [account] = await tx
+  return writeTransaction(ctx, async (txCtx) => {
+    await insertActors(txCtx, { ids: [id], kind: 'service' });
+    const [account] = await txCtx.var.db
       .insert(serviceAccountsTable)
       .values({ ...values, id })
       .returning();
@@ -88,11 +89,13 @@ interface UpdateServiceAccountOpts extends InTenantOpts {
 
 /** The updated account, or undefined when no such account exists in the tenant. */
 export async function updateServiceAccount(ctx: DbContext, { id, tenantId, values }: UpdateServiceAccountOpts) {
-  const [account] = await ctx.var.db
-    .update(serviceAccountsTable)
-    .set(values)
-    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId)))
-    .returning();
+  const [account] = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(serviceAccountsTable)
+      .set(values)
+      .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId)))
+      .returning(),
+  );
   return account;
 }
 
@@ -101,10 +104,12 @@ export async function updateServiceAccount(ctx: DbContext, { id, tenantId, value
  * keeps naming it. It keeps the connection's id too: no admin comes to manage it.
  */
 export async function disableConnectionServiceAccount(ctx: DbContext, { connectionId, by }: { connectionId: string; by: ActorId }) {
-  await ctx.var.db
-    .update(serviceAccountsTable)
-    .set({ status: 'disabled', ...updateStamps(by) })
-    .where(eq(serviceAccountsTable.connectionId, connectionId));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(serviceAccountsTable)
+      .set({ status: 'disabled', ...updateStamps(by) })
+      .where(eq(serviceAccountsTable.connectionId, connectionId)),
+  );
 }
 
 /** The id of the account an LTI connection writes as; undefined before one was made. */
@@ -167,7 +172,7 @@ interface InsertApiKeyOpts {
 
 /** Stores a generated key; returns its row without the hash. */
 export async function insertApiKey(ctx: DbContext, { values }: InsertApiKeyOpts): Promise<ApiKeyModel> {
-  const [apiKey] = await ctx.var.db.insert(apiKeysTable).values(values).returning(apiKeySafeColumns);
+  const [apiKey] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(apiKeysTable).values(values).returning(apiKeySafeColumns));
   return apiKey;
 }
 
@@ -182,17 +187,19 @@ interface ScheduleApiKeyExpiryOpts {
  * @returns The key's scopes and expiry from before the change, for its successor; null when no such key exists.
  */
 export async function scheduleApiKeyExpiry(ctx: DbContext, { actorId, id, expiresAt }: ScheduleApiKeyExpiryOpts) {
-  const [row] = await ctx.var.db
-    .select({ scopes: apiKeysTable.scopes, expiresAt: apiKeysTable.expiresAt })
-    .from(apiKeysTable)
-    .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
-    .for('update');
-  if (!row) return null;
-  await ctx.var.db
-    .update(apiKeysTable)
-    .set({ expiresAt: sql`LEAST(${apiKeysTable.expiresAt}, ${expiresAt}::timestamptz)` })
-    .where(eq(apiKeysTable.id, id));
-  return row;
+  return writeTransaction(ctx, async ({ var: { db } }) => {
+    const [row] = await db
+      .select({ scopes: apiKeysTable.scopes, expiresAt: apiKeysTable.expiresAt })
+      .from(apiKeysTable)
+      .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
+      .for('update');
+    if (!row) return null;
+    await db
+      .update(apiKeysTable)
+      .set({ expiresAt: sql`LEAST(${apiKeysTable.expiresAt}, ${expiresAt}::timestamptz)` })
+      .where(eq(apiKeysTable.id, id));
+    return row;
+  });
 }
 
 interface RevokeApiKeyOpts {
@@ -203,10 +210,12 @@ interface RevokeApiKeyOpts {
 
 /** Revokes a live key now; a second call finds nothing, so the first `revokedAt` stays as the audit timestamp. */
 export async function revokeApiKey(ctx: DbContext, { actorId, id, revokedBy }: RevokeApiKeyOpts) {
-  const [row] = await ctx.var.db
-    .update(apiKeysTable)
-    .set({ revokedAt: getIsoDate(), revokedBy })
-    .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
-    .returning(apiKeySafeColumns);
+  const [row] = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(apiKeysTable)
+      .set({ revokedAt: getIsoDate(), revokedBy })
+      .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
+      .returning(apiKeySafeColumns),
+  );
   return row ?? null;
 }

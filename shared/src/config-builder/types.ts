@@ -193,9 +193,11 @@ export interface LocalBlobStorageConfig {
 
 /** Periods in days. A tenant cannot change them: they bound what the operator keeps for every organization. */
 export interface RetentionConfig {
-  /** Activity history, notifications and seen marks; also how long a device may stay away before it starts over. */
+  /** The history of product edits, notifications and seen marks. */
   activityDays: number;
-  /** A deleted row, its files and its collaborative document, from the delete; at least `activityDays` + 30. */
+  /** Activities other than product edits (access, admin and sign-in records), from their record; at least `activityDays`. */
+  auditDays: number;
+  /** A deleted row, its files and its collaborative document, from the delete; a device may stay away this long, less 30 days, before it starts over. */
   deletedItemsDays: number;
   /** A row of an owned embedding that no live host names, from its creation: a file uploaded into a form waits this long for its host, and a removed one counts toward the quota as long. At least 1. */
   unreferencedItemsDays: number;

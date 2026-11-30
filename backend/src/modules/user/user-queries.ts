@@ -5,6 +5,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { deleteDanglingActors, insertActors } from '#/modules/actors/actors-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -185,11 +186,10 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
   if (users.length === 0) return [];
   const withIds = users.map((user) => ({ ...user, id: user.id ?? generateId() }));
 
-  return ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
+  return writeTransaction(ctx, async (txCtx) => {
     const ids = withIds.map(({ id }) => id);
     const actorIds = await insertActors(txCtx, { ids, kind: 'user', onConflictDoNothing });
-    const userInsert = tx.insert(usersTable).values(withIds).returning();
+    const userInsert = txCtx.var.db.insert(usersTable).values(withIds).returning();
     const inserted = onConflictDoNothing ? await userInsert.onConflictDoNothing() : await userInsert;
 
     // Only actors this call created and whose user row was skipped; an id that already existed keeps its user.
@@ -309,7 +309,7 @@ export const findOrphanedAnonymousUserIds = async (ctx: DbContext, { ids }: User
 
 /** Deletes the user rows; `deleteAccounts` clears what else an account holds. */
 export const deleteUsersByIds = async (ctx: DbContext, { ids }: UserIdsOpts) => {
-  return ctx.var.db.delete(usersTable).where(inArray(usersTable.id, ids));
+  return writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(usersTable).where(inArray(usersTable.id, ids)));
 };
 
 interface UpdateUserOpts {
@@ -324,11 +324,13 @@ interface UpdateUserOpts {
  */
 export const updateUser = async (ctx: DbContext, { id, values }: UpdateUserOpts) => {
   const { userFlags, ...rest } = values;
-  const [updated] = await ctx.var.db
-    .update(usersTable)
-    .set({ ...rest, ...(userFlags && { userFlags: sql`jsonb_strip_nulls(${usersTable.userFlags} || ${JSON.stringify(userFlags)}::jsonb)` }) })
-    .where(eq(usersTable.id, id))
-    .returning();
+  const [updated] = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(usersTable)
+      .set({ ...rest, ...(userFlags && { userFlags: sql`jsonb_strip_nulls(${usersTable.userFlags} || ${JSON.stringify(userFlags)}::jsonb)` }) })
+      .where(eq(usersTable.id, id))
+      .returning(),
+  );
   return updated;
 };
 

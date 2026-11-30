@@ -1,6 +1,7 @@
 import type { PgBoss, Queue } from 'pg-boss';
 import { type BackendJob, type BackendQueue, type BackendQueueHandler, getBackendJobs, getBackendQueues } from '#/lib/module';
 import { baseLog } from '#/lib/pino';
+import { runAsJob } from '#/lib/write-context';
 
 /** Queue options a cron job's singleton queue is created with; `expireInSeconds` comes from the job. */
 function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
@@ -100,7 +101,7 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
     await boss.work(job.name, async () => {
       const startedAt = Date.now();
       try {
-        await job.run();
+        await runAsJob(job.name, () => job.run());
         baseLog.info(`jobs: ${job.name} completed`, { ms: Date.now() - startedAt });
       } catch (error) {
         baseLog.error(`jobs: ${job.name} failed`, { err: error, ms: Date.now() - startedAt });
@@ -118,7 +119,7 @@ const workHandler =
   (name: string, handler: BackendQueueHandler): BackendQueueHandler =>
   async (jobs) => {
     try {
-      return await handler(jobs);
+      return await runAsJob(name, () => handler(jobs));
     } catch (error) {
       baseLog.error(`jobs: ${name} handler failed`, { err: error, jobs: jobs.map((job) => job.id) });
       throw error;

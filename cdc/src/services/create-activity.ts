@@ -1,6 +1,7 @@
-import { getColumns, getTableName } from 'drizzle-orm';
-import type { ActivityAction, EntityHierarchy } from 'shared';
+import { getTableName } from 'drizzle-orm';
+import type { ActivityAction, EntityHierarchy, ResourceType } from 'shared';
 import { actionToVerb, entityIdColumnKey, hierarchy, recordFromKeys } from 'shared';
+import type { ActivityCategory } from '#/modules/activities/activities-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '../lib/pino';
 import type { CdcActivity } from '../pipeline/parse-message';
@@ -9,22 +10,31 @@ import { channelIdColumnKeys } from '../utils/channel-columns';
 import { extractStxData } from '../utils/extract-stx-data';
 import { getStringValue } from '../utils/get-string-value';
 
-/** Every channel id column of an activity, null: what the row names overrides them. */
-const nullChannelIds = recordFromKeys(channelIdColumnKeys, () => null);
+/** Every channel id column of an activity, null: what the row or the event names overrides them. */
+export const nullChannelIds = recordFromKeys(channelIdColumnKeys, () => null);
 
 /**
- * Who made a change, as its row tells: null when no actor made it, or when the row cannot tell who did.
+ * Who made a change, as its row's writer column tells: null when the row names none. The context of the write, applied
+ * at its commit, names the actor ahead of this.
  * @param row - The new row, or the old one for a hard delete.
  */
-function actorOf(tableMeta: TableMeta, row: Record<string, unknown>, action: ActivityAction): string | null {
+function actorOf(row: Record<string, unknown>, action: ActivityAction): string | null {
   // A tombstone names who deleted the row, which is no one when the retention run did.
   if (getStringValue(row, 'deletedAt')) return getStringValue(row, 'deletedBy');
+  if (action === 'create') return getStringValue(row, 'createdBy');
+  // A null `updatedBy` is a server-driven write.
+  if (action === 'update') return getStringValue(row, 'updatedBy');
   // A hard delete leaves the old row, which names its last writer and not who removed it.
-  if (action === 'delete') return null;
-  // Every write of a table with `auditColumns` sets `updatedBy`: a null one is a server-driven write.
-  if (action === 'update' && 'updatedAt' in getColumns(tableMeta.table)) return getStringValue(row, 'updatedBy');
-  // `revokedBy` is the api_keys update column; a create without writer columns names its user.
-  return getStringValue(row, 'updatedBy') ?? getStringValue(row, 'revokedBy') ?? getStringValue(row, 'createdBy') ?? getStringValue(row, 'userId');
+  return null;
+}
+
+/** The resources whose rows grant access. */
+const accessResources = new Set<string>(['membership', 'invitation', 'system_role'] satisfies ResourceType[]);
+
+/** A product row change is `content`, kept `activityDays`; every other change an audit record, kept `auditDays`. */
+function categoryOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityCategory {
+  if (tableMeta.kind === 'entity') return h.isProduct(tableMeta.type) ? 'content' : 'admin';
+  return accessResources.has(tableMeta.type) ? 'access' : 'admin';
 }
 
 /**
@@ -73,7 +83,7 @@ export function createActivity(
 
   return {
     tenantId,
-    actorId: actorOf(tableMeta, row, action),
+    actorId: actorOf(row, action),
     entityType,
     resourceType,
     action,
@@ -86,5 +96,16 @@ export function createActivity(
     ...channelIds,
     changedFields,
     stx: extractStxData(row),
+    category: categoryOf(tableMeta, h),
+    outcome: 'success',
+    // The context message of the write, applied at its commit, replaces these.
+    source: 'none',
+    proofType: null,
+    proofId: null,
+    requestId: null,
+    traceId: null,
+    context: null,
+    changes: null,
+    details: null,
   };
 }

@@ -6,6 +6,7 @@ import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { lastPostedAtOrder, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
@@ -110,10 +111,12 @@ export const findMembershipsByUserIdsAndChannel = async (ctx: DbContext, { userI
 
 /** Sets a membership's role, written by `by`; for a server flow that already read the row, outside any organization scope. */
 export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) => {
-  await ctx.var.db
-    .update(membershipsTable)
-    .set({ role, ...updateStamps(by) })
-    .where(eq(membershipsTable.id, id));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(membershipsTable)
+      .set({ role, ...updateStamps(by) })
+      .where(eq(membershipsTable.id, id)),
+  );
 };
 
 /**
@@ -121,16 +124,17 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
  * @returns Every membership it deleted, those below included.
  */
 export const deleteMembershipsByIds = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, { ids }: { ids: string[] }) => {
-  const { db, organizationId } = ctx.var;
-  const ofOrganization = eq(membershipsTable.organizationId, organizationId);
-  const leaving = db
-    .select({ userId: membershipsTable.userId })
-    .from(membershipsTable)
-    .where(and(inArray(membershipsTable.id, ids), ofOrganization, eq(membershipsTable.channelType, 'organization')));
-  return db
-    .delete(membershipsTable)
-    .where(and(ofOrganization, or(inArray(membershipsTable.id, ids), inArray(membershipsTable.userId, leaving))))
-    .returning({ id: membershipsTable.id, userId: membershipsTable.userId });
+  const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
+  return writeTransaction(ctx, ({ var: { db } }) => {
+    const leaving = db
+      .select({ userId: membershipsTable.userId })
+      .from(membershipsTable)
+      .where(and(inArray(membershipsTable.id, ids), ofOrganization, eq(membershipsTable.channelType, 'organization')));
+    return db
+      .delete(membershipsTable)
+      .where(and(ofOrganization, or(inArray(membershipsTable.id, ids), inArray(membershipsTable.userId, leaving))))
+      .returning({ id: membershipsTable.id, userId: membershipsTable.userId });
+  });
 };
 
 /**
@@ -140,29 +144,41 @@ export const deleteMembershipsByIds = async (ctx: { var: Pick<OrgContext['var'],
  */
 export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, role }: { id: string; role: EntityRole }) => {
   const others = alias(membershipsTable, 'others');
-  const otherMembership = ctx.var.db
-    .select({ id: others.id })
-    .from(others)
-    .where(
-      and(eq(others.userId, membershipsTable.userId), eq(others.organizationId, membershipsTable.organizationId), ne(others.id, membershipsTable.id)),
-    );
-  const gone = await ctx.var.db
-    .delete(membershipsTable)
-    .where(
-      and(eq(membershipsTable.id, id), eq(membershipsTable.channelType, 'organization'), eq(membershipsTable.role, role), notExists(otherMembership)),
-    )
-    .returning({ id: membershipsTable.id });
+  const gone = await writeTransaction(ctx, ({ var: { db } }) => {
+    const otherMembership = db
+      .select({ id: others.id })
+      .from(others)
+      .where(
+        and(
+          eq(others.userId, membershipsTable.userId),
+          eq(others.organizationId, membershipsTable.organizationId),
+          ne(others.id, membershipsTable.id),
+        ),
+      );
+    return db
+      .delete(membershipsTable)
+      .where(
+        and(
+          eq(membershipsTable.id, id),
+          eq(membershipsTable.channelType, 'organization'),
+          eq(membershipsTable.role, role),
+          notExists(otherMembership),
+        ),
+      )
+      .returning({ id: membershipsTable.id });
+  });
   return gone.length > 0;
 };
 
 /** Updates a membership of the request's organization and returns the row; null when none has the id. */
 export const updateMembership = async (ctx: OrgContext, { id, values }: { id: string; values: Partial<typeof membershipsTable.$inferInsert> }) => {
-  const { db, organizationId } = ctx.var;
-  const [updated] = await db
-    .update(membershipsTable)
-    .set(values)
-    .where(and(eq(membershipsTable.id, id), eq(membershipsTable.organizationId, organizationId)))
-    .returning();
+  const [updated] = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
+    db
+      .update(membershipsTable)
+      .set(values)
+      .where(and(eq(membershipsTable.id, id), eq(membershipsTable.organizationId, organizationId)))
+      .returning(),
+  );
   return updated ?? null;
 };
 
@@ -305,11 +321,11 @@ interface InsertMembershipRowsOpts {
 
 /** Inserts membership rows and returns them as `MembershipBase`. */
 export const insertMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
-  ctx.var.db.insert(membershipsTable).values(values).returning(membershipBaseSelect);
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).returning(membershipBaseSelect));
 
 /** Inserts the membership rows that do not exist yet; the unique constraint skips the others. */
 export const insertMissingMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) => {
-  await ctx.var.db.insert(membershipsTable).values(values).onConflictDoNothing();
+  await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing());
 };
 
 /** A membership counts while its tenant is not deleted: an organization deleted by its admin leaves every member's list at once. */

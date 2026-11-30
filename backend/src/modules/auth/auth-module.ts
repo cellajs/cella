@@ -37,6 +37,17 @@ defineBackendModule({
     { path: '/tenants/:tenantId/organizations/:organizationId/lti-contexts', app: ltiContextHandlers },
   ],
   queues: [ltiMemberImportQueue],
+  // A failed sign-in or step-up records `limiter`, `status` and `lockedOut` from its rate limiter (`failureEvent`).
+  securityEvents: [
+    { type: 'auth.sign_in', category: 'auth', details: ['strategy', 'kind', 'embedded', 'limiter', 'status', 'lockedOut'] },
+    { type: 'auth.sign_out', category: 'auth' },
+    { type: 'auth.sessions_revoked', category: 'auth', details: ['reason', 'count'] },
+    { type: 'auth.mfa_enabled', category: 'auth', details: ['factor'] },
+    { type: 'auth.mfa_disabled', category: 'auth', details: ['factor'] },
+    { type: 'auth.factor_added', category: 'auth', details: ['factor'] },
+    { type: 'auth.factor_removed', category: 'auth', details: ['factor'] },
+    { type: 'auth.step_up', category: 'auth', details: ['via', 'limiter', 'status', 'lockedOut'] },
+  ],
   // An LTI platform's login initiation and launch, cross-site form posts by design: a one-use nonce and the value the
   // frame keeps hold them.
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path) }],

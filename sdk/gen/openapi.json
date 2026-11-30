@@ -394,7 +394,7 @@
     },
     {
       "name": "activities",
-      "description": "Audit log entries tracking create, update, and delete operations across all resources, written by the CDC worker. Activities provide an audit trail and can be extended for webhook delivery.",
+      "description": "Audit log entries written by the CDC worker: each create, update and delete of a tracked row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
       "x-parent": "cella",
       "x-kind": "hidden"
     },
@@ -587,9 +587,9 @@
     "records": [
       {
         "table": "activities",
-        "what": "Activity history",
-        "period": "activityDays",
-        "days": 90,
+        "what": "Access, admin and sign-in records",
+        "period": "auditDays",
+        "days": 400,
         "anchor": "creation",
         "job": "retention",
         "granularityDays": 7
@@ -611,6 +611,14 @@
         "anchor": "creation",
         "job": "retention",
         "granularityDays": 7
+      },
+      {
+        "table": "activities",
+        "what": "History of product edits",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention"
       },
       {
         "table": "sessions",

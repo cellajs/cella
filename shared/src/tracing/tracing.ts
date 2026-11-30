@@ -131,7 +131,8 @@ export function cdcAttrs(input: CdcInput): CleanSpanAttributes {
 
 export interface ActivityInput {
   type: string;
-  action: string;
+  /** Null for a security event, which changes no row. */
+  action: string | null;
   subjectId?: string | null;
   entityType?: EntityType | null;
 }

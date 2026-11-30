@@ -3,6 +3,7 @@ import { type Access, type AccessScope, type ChannelEntityType, hierarchy } from
 import type { ActorBinding, DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { type LtiReleasableField, ltiInstallationsTable } from '#/modules/lti-platform/lti-installations-db';
 import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
@@ -97,8 +98,8 @@ interface InsertLtiToolRegistrationOpts {
  * @returns The installation's service account.
  */
 export async function insertLtiToolRegistration(ctx: DbContext, { client, organizationId }: InsertLtiToolRegistrationOpts) {
-  return ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
+  return writeTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.var.db;
     await tx.insert(oauthClientsTable).values(client);
     const role = hierarchy.getLeastPrivilegedRole('organization');
     const account = await insertServiceAccount(txCtx, {
@@ -158,7 +159,9 @@ export async function updateLtiInstallationGrant(
 
 /** Deletes a registration private to the tenant. The service account that installs it and its side row cascade. */
 export async function deleteTenantLtiRegistration(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
-  await ctx.var.db.delete(oauthClientsTable).where(and(eq(oauthClientsTable.id, id), eq(oauthClientsTable.tenantId, tenantId)));
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db.delete(oauthClientsTable).where(and(eq(oauthClientsTable.id, id), eq(oauthClientsTable.tenantId, tenantId))),
+  );
 }
 
 /** The resource links of one channel of the tenant, or those of one installation in an organization. */

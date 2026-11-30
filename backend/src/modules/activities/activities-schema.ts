@@ -11,14 +11,34 @@ const resourceTypeSchema = z.enum(appConfig.resourceTypes);
 
 const activityEventTypeSchema = z.enum(trackedEventTypes);
 
-/** An activity row as the CDC worker sends it to the API. */
+/**
+ * The columns the CDC worker records and never sends the API. A product message shares one activity across rows of
+ * many source transactions, and one transaction's context would be wrong for the others.
+ */
+export const auditOnlyColumns = {
+  category: true,
+  outcome: true,
+  source: true,
+  proofType: true,
+  proofId: true,
+  requestId: true,
+  traceId: true,
+  context: true,
+  changes: true,
+  details: true,
+} as const;
+
+/** An activity row as the CDC worker sends it to the API: a row change, never a security event. */
 export const activitySchema = z.object({
-  ...createSelectSchema(activitiesTable).shape,
+  ...createSelectSchema(activitiesTable).omit(auditOnlyColumns).shape,
   // Explicit enum and jsonb schemas type the worker's message parse.
   entityType: entityTypeSchema.nullable(),
   resourceType: resourceTypeSchema.nullable(),
   action: activityActionSchema,
+  tableName: z.string(),
   type: activityEventTypeSchema,
   changedFields: z.array(z.string()).nullable(),
   stx: nullableStxBaseSchema,
 });
+
+export type WireActivity = z.infer<typeof activitySchema>;

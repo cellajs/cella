@@ -48,10 +48,14 @@ export const shareLinkLimiter = rateLimiter('fail', 'shareLink', ['ip'], {
   description: 'Share links that name nothing, for each IP address.',
 });
 
-/** Failed proofs per IP, one series per kind of proof (`tokenType`: a provider, a link type, `passkey`) under its own key prefix. */
-export const tokenLimiter = (tokenType: string) =>
+/**
+ * Failed proofs per IP, one series per kind of proof (`tokenType`: a provider, a link type, `passkey`) under its own key
+ * prefix. Each counted failure records a failed `auth.sign_in`, unless the proof signs in to nothing (`signsIn` false).
+ */
+export const tokenLimiter = (tokenType: string, { signsIn = true } = {}) =>
   rateLimiter('failseries', `token_${tokenType}`, ['ip'], {
     limits: { successStatusCodes: proofSuccessStatusCodes },
+    failureEvent: signsIn ? 'auth.sign_in' : undefined,
     functionName: 'tokenLimiter',
     name: 'Failed sign-ins',
     description: 'Failed attempts for each IP address and kind of sign-in. A success resets the count.',
@@ -99,6 +103,7 @@ export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', 
 /** Keyed by IP, across accounts. Each account also has its own budget, with a lockout mail, in `verifyTotp`. */
 export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerification', ['ip'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: proofSuccessStatusCodes },
+  failureEvent: 'auth.sign_in',
   name: 'Failed TOTP codes',
   description: 'Wrong codes for each IP address. A correct code resets the count.',
 });
@@ -109,6 +114,7 @@ export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerificati
  */
 export const stepUpLimiter = rateLimiter('failseries', 'stepUp', ['actorId'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: [200, 201, 204], failStatusCodes: [401, 404] },
+  failureEvent: 'auth.step_up',
   name: 'Failed step-ups',
   description: 'Failed checks for each account. A passed check resets the count.',
 });

@@ -3,6 +3,7 @@ import { hierarchy, isProduct } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';
 import { createActivity } from '../services/create-activity';
 import type { TableMeta } from '../types';
+import { changesOf } from '../utils/audited-changes';
 import { compactRowData } from '../utils/compact-row-data';
 import { convertRowKeys } from '../utils/convert-row-keys';
 import { getChangedFields } from '../utils/get-changed-fields';
@@ -45,6 +46,7 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   if (isReferenceStripWrite(tableMeta.type, changedFields)) return null;
 
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
+  activity.changes = changesOf(tableMeta, oldRowData, rowData);
 
   // Move-out: when the location path changes, or `public` goes false and takes the row from readers who had it through
   // the flag alone, the old row's permission subset lets dispatch tell subscribers who could read it and cannot now.

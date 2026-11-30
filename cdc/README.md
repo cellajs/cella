@@ -73,6 +73,12 @@ Recording gives each change its audit row and each product change its place in i
 
 After the commit CDC hands the changes to the API. Product rows go as one message per audience. Say one request creates 30 attachments in an organization: CDC sends the API one message for all 30. The API turns the messages into change frames. When your app declares product embeddings, CDC also takes a deleted row's id out of the hosts that referenced it. Then CDC acknowledges the flush.
 
+## Who wrote a change
+
+The API opens each write transaction with a context message: the actor, the proof it acted with, the request and its trace, and where the request came from, as hashes. CDC records that context with each change of the transaction. A change without one records `source: none`, as a write from a console, a migration or the retention procedure does.
+
+A security event, such as a sign-in or a refused request, is a message of its own outside any transaction. CDC records it once, however often it is delivered, and it outlives the rollback of the request it refused.
+
 ## Internal API socket
 
 One WebSocket from CDC to the API carries every change, with entity row data. Never make it reachable from a browser or an external network. The API guards it three ways:
@@ -120,6 +126,7 @@ Each row names its answers per level.
 | CDC stops inside a rebuild | | | The fence it stored makes the next start rebuild (`rebuildWasInterrupted`) |
 | Clients hold cursors from before a rebuild | | | A new generation: the API ends every stream and clients refetch once (`noteGeneration`) |
 | A stream state protocol 1 never sends: a change outside a transaction, a BEGIN or COMMIT without its position, an update without its old row | | Refused (`TransactionBuffer`, `parseUpdate`), then read again | |
+| A logical message CDC cannot read: a context outside a transaction, a security event inside one, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`refuseMessage`) | | |
 | A product row names no organization | | Its flush fails (`organizationOf`, `buildProductMessage`) | |
 | A channel delete cascades to its rows | The cascaded deletes are dropped and counted on the channel's delete (`isCascadedDelete`); clients hear `channel.deleted` | | |
 | CDC's own write comes back through the WAL, or an update changes no field | Changed fields come from the WAL without `stx`, `seq` and `path`, and an update of only `updatedAt` records nothing (`parseUpdate`). The embedding strip is recognized (`isReferenceStripWrite`) | | |

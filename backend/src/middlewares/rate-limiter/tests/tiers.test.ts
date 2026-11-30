@@ -4,21 +4,24 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { RateLimiterHandler, RateLimitMode } from '#/middlewares/rate-limiter/types';
+import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import { memoryStores } from './memory-stores';
 
 // Undo the setup.ts mock: these tests drive the real middleware against in-memory stores.
 vi.unmock('#/middlewares/rate-limiter/core');
 vi.mock('#/middlewares/rate-limiter/helpers', async (importOriginal) => (await import('./memory-stores')).memoryStoresMock(importOriginal));
+vi.mock('#/modules/activities/record-security-event', () => ({ recordSecurityEvent: vi.fn(async () => {}), recordDenial: vi.fn() }));
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
 const { checkRateLimitStatus, subjectSegment } = await import('#/middlewares/rate-limiter/helpers');
 const { appErrorHandler } = await import('#/lib/error');
+const { recordSecurityEvent } = await import('#/modules/activities/record-security-event');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
 /** A route behind a fresh limiter in `mode`, keyed by IP, whose handler answers as `answer` says. */
-function guardedRoute(mode: RateLimitMode, answer: (ctx: Context<Env>) => Response, limits = budget) {
-  const limiter = rateLimiter(mode, `tier_${nanoid(8)}`, ['ip'], { limits });
+function guardedRoute(mode: RateLimitMode, answer: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: SecurityEventType) {
+  const limiter = rateLimiter(mode, `tier_${nanoid(8)}`, ['ip'], { limits, failureEvent });
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
   app.post('/attempt', limiter, answer);
@@ -168,5 +171,20 @@ describe('rate limit status', () => {
     expect(memoryStores.has(`${route.limiter.keyPrefix}:slow`)).toBe(false);
     // What the status announced: the next request is refused.
     expect((await route.attempt(ip)).status).toBe(429);
+  });
+});
+
+describe('the security events a failure budget records', () => {
+  it('must not let a flood of failed sign-ins record more rows than the budget: a refused attempt records none', async () => {
+    const route = guardedRoute('failseries', json(401), { ...budget, points: 10 }, 'auth.sign_in');
+    const ip = randomIp();
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 15; attempt++) statuses.push((await route.attempt(ip)).status);
+
+    expect(statuses).toEqual([...Array(10).fill(401), ...Array(5).fill(429)]);
+    // Only the failure that took the last attempt says it locked the key out.
+    const recorded = vi.mocked(recordSecurityEvent).mock.calls.map(([type, facts]) => [type, facts.details?.lockedOut]);
+    expect(recorded).toEqual([...Array(9).fill(['auth.sign_in', false]), ['auth.sign_in', true]]);
   });
 });

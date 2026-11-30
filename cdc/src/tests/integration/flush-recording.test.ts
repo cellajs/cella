@@ -1,19 +1,30 @@
-import { randomBytes } from 'node:crypto';
-import { eq, inArray, sql } from 'drizzle-orm';
-import { PgoutputPlugin } from 'pg-logical-replication';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { eq, inArray, or, sql } from 'drizzle-orm';
+import { type Pgoutput, PgoutputPlugin } from 'pg-logical-replication';
+import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
+import { activityContextPrefix, securityEventPrefix } from 'shared/utils/worker-env';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
+import type { WriteContext } from '#/modules/activities/activity-messages';
+import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
+import { systemRolesTable } from '#/modules/system/system-roles-db';
+import { usersTable } from '#/modules/user/user-db';
+import { mockUser } from '#/modules/user/user-mocks';
 import { cdcPublicationName } from '../../constants';
 import { cdcDb } from '../../lib/db';
 import { wsClient } from '../../network/websocket-client';
+import { drainBuffers, flushHasFailed, handleDataMessage, resetBuffers } from '../../pipeline/handle-message';
 import { parseMessage } from '../../pipeline/parse-message';
 import { processFlush } from '../../pipeline/process-flush';
+import { generateActivityId, securityEventId } from '../../services/api-messages';
+import { replicationState } from '../../services/replication-state';
 import type { PendingEvent } from '../../types';
 import { dmlMessage, pendingEvent } from '../factories';
 import { type AttachmentHome, seedAttachmentHome } from './pipeline-harness';
@@ -31,9 +42,9 @@ async function probeReady(): Promise<boolean> {
 const ready = await probeReady();
 
 /**
- * A flush records its events in one transaction: activity rows, sequence positions, counters and row stamps. The
- * events here are built from real rows through the real parser and handed to `processFlush` directly, so a second
- * delivery is simply a second call with the same LSNs.
+ * A flush records its events in one transaction: activity rows, sequence positions, counters and row stamps. Events
+ * are built from real rows through the real parser and handed to `processFlush`: a second delivery is a second call
+ * with the same LSNs. The cases of the API's messages read a slot of their own.
  */
 describe.skipIf(!ready)('Recording a flush (integration)', () => {
   const tenantId = nanoidTenant();
@@ -84,10 +95,11 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   /** A next LSN: activity ids derive from it, so one LSN is one event. */
   const nextLsn = () => `0/${(lsnCounter++).toString(16).toUpperCase()}`;
 
-  const insertAttachment = async (): Promise<string> => {
+  /** A new attachment row of the organization, kept for the cleanup. */
+  const attachmentValues = () => {
     const id = generateId();
     attachmentIds.push(id);
-    await cdcDb.insert(attachmentsTable).values({
+    return {
       ...mockAttachment(`flush:${id}`),
       id,
       tenantId,
@@ -97,8 +109,38 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       updatedBy: null,
       deletedBy: null,
       seq: 0,
-    });
-    return id;
+    };
+  };
+
+  const insertAttachment = async (): Promise<string> => {
+    const values = attachmentValues();
+    await cdcDb.insert(attachmentsTable).values(values);
+    return values.id;
+  };
+
+  /**
+   * What the worker's slot would deliver of the WAL that `write` adds, as a slot of its own made before it reads it: the
+   * messages of the API too. Slot names are one namespace per server.
+   */
+  const captureStream = async (write: () => Promise<void>): Promise<{ lsn: string; message: Pgoutput.Message }[]> => {
+    const slot = `cdc_stream_${Date.now()}`;
+    await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${slot}, 'pgoutput')`);
+    try {
+      await write();
+      const changes = await cdcDb.execute<{ lsn: string; data: Buffer }>(
+        sql`SELECT lsn, data FROM pg_logical_slot_peek_binary_changes(${slot}, NULL, NULL, 'proto_version', '1', 'publication_names', ${cdcPublicationName}, 'messages', 'true')`,
+      );
+      const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });
+      return changes.rows.map(({ lsn, data }) => ({ lsn, message: plugin.parse(data) }));
+    } finally {
+      await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${slot})`);
+    }
+  };
+
+  /** Hands a stream to the worker's message handler, as its subscription does, and records what it buffered. */
+  const deliver = async (stream: { lsn: string; message: Pgoutput.Message }[]) => {
+    for (const { lsn, message } of stream) await handleDataMessage(lsn, message);
+    await drainBuffers();
   };
 
   /** The row as pgoutput delivers it: snake_case columns. */
@@ -257,6 +299,115 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const recorded = await counts();
     expect(await activitiesOf([good, bad])).toBe(2);
     expect(recorded['e:c:attachment']).toBe((before['e:c:attachment'] ?? 0) + 2);
+  });
+
+  it('records a security event exactly once when it is read again, beside a commit that starts where the event ends', async () => {
+    const at = new Date().toISOString();
+    const event = { source: 'none', actorId: null, proofType: null, proofId: null, requestId: null, traceId: null, context: null };
+    const body = JSON.stringify({ ...event, type: 'auth.sign_in', category: 'auth', outcome: 'failed', at, tenantId });
+    let stream: { lsn: string; message: Pgoutput.Message }[] = [];
+    let position: string | null = null;
+    // Transaction A commits right after the event, which a second connection emits while A is open. Any other WAL
+    // between the two moves the commit: the write is tried again until they meet.
+    for (let attempt = 0; attempt < 5 && position === null; attempt++) {
+      const values = attachmentValues();
+      stream = await captureStream(() =>
+        cdcDb.transaction(async (tx) => {
+          await tx.insert(attachmentsTable).values(values);
+          await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${securityEventPrefix}, ${body}, true)`);
+        }),
+      );
+      const messageLsn = stream.flatMap(({ message }) => (message.tag === 'message' ? [message.messageLsn] : []))[0];
+      const commitLsn = stream.flatMap(({ message }) => (message.tag === 'begin' ? [message.commitLsn] : []))[0];
+      if (messageLsn === commitLsn) position = messageLsn;
+    }
+    if (!position) throw new Error('The commit never started where the event ended');
+    const ids = [securityEventId(position), generateActivityId({ commitLsn: position, index: 0 })];
+    const recorded = async () =>
+      (await cdcDb.select({ id: activitiesTable.id }).from(activitiesTable).where(inArray(activitiesTable.id, ids))).map((row) => row.id).toSorted();
+
+    try {
+      // Recorded, then the API refuses the attachment: nothing is acknowledged, and the subscription reads it all again.
+      vi.mocked(wsClient.send).mockImplementationOnce(() => {
+        throw new Error('The API is not reachable');
+      });
+      await deliver(stream);
+      expect(flushHasFailed()).toBe(true);
+
+      await resetBuffers();
+      await deliver(stream);
+
+      expect(flushHasFailed()).toBe(false);
+      // One row each, under two ids: the event's time comes from its body, the same on every delivery.
+      expect(await recorded()).toEqual(ids.toSorted());
+      const [eventRow] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.id, ids[0]));
+      expect(eventRow).toMatchObject({ type: 'auth.sign_in', category: 'auth', outcome: 'failed', action: null, tenantId, createdAt: at });
+    } finally {
+      replicationState.reset();
+      await cdcDb.delete(activitiesTable).where(inArray(activitiesTable.id, ids));
+    }
+  });
+
+  it('names the actor of the write context on a delete, and none on a grant written without one', async () => {
+    const userId = generateId();
+    await cdcDb.insert(actorsTable).values({ id: userId, kind: 'user' });
+    await cdcDb.insert(usersTable).values({ ...mockUser(), id: userId });
+    const membershipId = generateId();
+    // The user wrote the membership last, and another user removes it.
+    await cdcDb.insert(membershipsTable).values({
+      id: membershipId,
+      tenantId,
+      channelType: 'organization',
+      channelId: organizationId,
+      userId,
+      organizationId,
+      displayOrder: 1,
+      createdBy: userId,
+      updatedBy: userId,
+    });
+    const context: WriteContext = {
+      source: 'request',
+      actorId: generateId(),
+      proofType: 'session',
+      proofId: generateId(),
+      requestId: randomUUID(),
+      traceId: randomBytes(16).toString('hex'),
+      context: { country: 'NL' },
+    };
+    const systemRoleId = generateId();
+
+    try {
+      const stream = await captureStream(async () => {
+        await cdcDb.transaction(async (tx) => {
+          await tx.execute(sql`SELECT pg_logical_emit_message(true, ${activityContextPrefix}, ${JSON.stringify(context)})`);
+          await tx.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
+        });
+        // A grant by SQL, as from a console: no context, and the row names no writer.
+        await cdcDb.insert(systemRolesTable).values({ id: systemRoleId, userId, role: appConfig.systemRoles[0] });
+      });
+      await deliver(stream);
+
+      const rows = await cdcDb
+        .select()
+        .from(activitiesTable)
+        .where(or(eq(activitiesTable.subjectId, membershipId), eq(activitiesTable.subjectId, systemRoleId)));
+      const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
+      const { actorId, ...recorded } = context;
+      expect(bySubject.get(membershipId)).toMatchObject({ type: 'membership.deleted', category: 'access', actorId, ...recorded });
+      expect(bySubject.get(systemRoleId)).toMatchObject({
+        type: 'system_role.created',
+        actorId: null,
+        source: 'none',
+        proofId: null,
+        requestId: null,
+      });
+    } finally {
+      await cdcDb.delete(activitiesTable).where(or(eq(activitiesTable.subjectId, membershipId), eq(activitiesTable.subjectId, systemRoleId)));
+      await cdcDb.delete(systemRolesTable).where(eq(systemRolesTable.id, systemRoleId));
+      await cdcDb.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
+      await cdcDb.delete(usersTable).where(eq(usersTable.id, userId));
+      await cdcDb.delete(actorsTable).where(eq(actorsTable.id, userId));
+    }
   });
 
   it('rejects a flush the API did not take, after recording it, and hands it over when it is read again', async () => {

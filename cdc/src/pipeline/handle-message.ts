@@ -1,5 +1,5 @@
 import type { Pgoutput } from 'pg-logical-replication';
-import { syncBulkMarkerPrefix } from 'shared/utils/worker-env';
+import { activityContextPrefix, securityEventPrefix, syncBulkMarkerPrefix } from 'shared/utils/worker-env';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
 import { fence, fenceMarkerPrefix } from '../services/fence';
@@ -7,6 +7,7 @@ import { FlushBuffer } from '../services/flush-buffer';
 import { replicationState } from '../services/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../services/transaction-buffer';
 import { lsnToBigInt } from '../utils/lsn';
+import { parseSecurityEvent, parseWriteContext, refuseMessage } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { processFlush } from './process-flush';
 import { rebuildBooks } from './verify';
@@ -57,10 +58,13 @@ const txBuffer = new TransactionBuffer((events) => flushBuffer.enqueue(events));
  * fails fails the subscription as a flush does: the transaction is read again, discarded again, and the rebuild tried
  * again.
  */
-async function replaceDiscardedTransaction({ label, changeCount }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
+async function replaceDiscardedTransaction({ label, changeCount, committedAt }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
   await flushBuffer.flush();
   if (flushBuffer.failed) return;
-  if (changeCount > 0) await rebuildBooks('bulk_write', { error: label === 'oversized' ? `oversized:${changeCount}` : label });
+  if (changeCount > 0) {
+    const error = label === 'oversized' ? `oversized:${changeCount}` : label;
+    await rebuildBooks('bulk_write', { error, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
+  }
   if (await acknowledgeLsn(commitEndLsn)) replicationState.clearFailure();
 }
 
@@ -144,6 +148,20 @@ async function applyDataMessage(lsn: string, msg: Pgoutput.Message): Promise<voi
       return;
     }
     case 'message': {
+      // Neither message of the API throws: a body anyone with its role's SQL can forge is dropped, counted and logged.
+      if (msg.prefix === activityContextPrefix) {
+        if (!msg.transactional || !txBuffer.isBuffering) return refuseMessage(msg.prefix, 'outside a transaction');
+        const context = parseWriteContext(msg.content);
+        if (context) txBuffer.setContext(context);
+        return;
+      }
+      if (msg.prefix === securityEventPrefix) {
+        // The API emits every event after its outcome, outside a transaction.
+        if (msg.transactional || !msg.messageLsn) return refuseMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
+        const activity = parseSecurityEvent(msg.content);
+        if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
+        return;
+      }
       if (msg.prefix === syncBulkMarkerPrefix) {
         const label = new TextDecoder().decode(msg.content);
         // The marker is emitted inside its transaction, ahead of the changes; outside one it declares nothing.

@@ -181,10 +181,17 @@ for (const slug of [merged.slug, defaultConfig.slug]) {
   }
 }
 
-// A device away for the activity window starts over, so it never needs a tombstone older than that; the margin absorbs
-// clock differences and the CDC worker's lag before a tombstone it has not read goes.
-if (merged.retention.deletedItemsDays < merged.retention.activityDays + 30) {
-  throw new Error('[Config] retention.deletedItemsDays must be at least retention.activityDays + 30.');
+/** Days of a tombstone's life a returning device leaves unused: they absorb clock differences and the CDC worker's lag before a tombstone it has not read goes. */
+export const syncAwayMarginDays = 30;
+
+// A device away longer than a tombstone lives, less the margin, starts its sync over. At or under the margin every catchup would.
+if (merged.retention.deletedItemsDays <= syncAwayMarginDays) {
+  throw new Error(`[Config] retention.deletedItemsDays must be more than ${syncAwayMarginDays}.`);
+}
+
+// An activity partition must outlive the sweep of product edits within it, the period the privacy page states.
+if (merged.retention.auditDays < merged.retention.activityDays) {
+  throw new Error('[Config] retention.auditDays must be at least retention.activityDays.');
 }
 
 // A row is created before the host write that names it, and the nightly run must not fall between the two.

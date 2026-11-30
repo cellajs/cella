@@ -4,6 +4,8 @@ import type { ActorContext } from '#/core/context';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
+import { markContextOpened } from '#/db/write-transaction';
+import { writeContextMessage } from '#/lib/write-context';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { getIsoDate } from '#/utils/iso-date';
 
@@ -21,12 +23,15 @@ export const tenantWriteCount = (tenantId: string): number => committedWrites.ge
 
 /**
  * A transaction on the runtime pool that starts with the session variables the RLS policies read. A read-write one
- * counts in `tenantWriteCount` once it committed, before its caller goes on.
+ * also emits the write context of its request or job, and counts in `tenantWriteCount` once it committed, before its
+ * caller goes on. A read emits nothing: the message would cost it WAL.
  * @throws A tenant id outside the id alphabet, before a connection is taken.
  */
 const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
-  const result = await transactionOpenedWith(baseDb, tenantTransactionOpening(vars, readOnly), (tx) => {
+  const context = readOnly ? null : await writeContextMessage();
+  const result = await transactionOpenedWith(baseDb, tenantTransactionOpening(vars, readOnly, context), (tx) => {
     openTransactions.set(tx, { ...vars, readOnly });
+    markContextOpened(tx);
     return fn(tx);
   });
   if (!readOnly) committedWrites.set(vars.tenantId, tenantWriteCount(vars.tenantId) + 1);
@@ -58,6 +63,7 @@ const requestTransaction = async <T>(
 
   return ctx.var.db.transaction(async (tx) => {
     openTransactions.set(tx, { ...open, includeDeleted });
+    markContextOpened(tx);
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, includeDeleted);
     const result = await fn({ var: { ...ctx.var, db: tx } });
     // A rolled-back savepoint reverts the setting itself; a released one keeps it, so the outer value goes back by hand.

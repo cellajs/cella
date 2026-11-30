@@ -1,3 +1,4 @@
+import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { entityTables, resourceTables } from '#/tables';
 import type { ParseMessageResult } from './pipeline/parse-message';
 
@@ -24,6 +25,8 @@ export type TableMeta = (
   columnNameMap: Map<string, string>;
   /** camelCase keys the parser drops from row images: long-text columns and the table's secret columns. */
   strippedKeys: ReadonlySet<string>;
+  /** camelCase keys whose old and new value an activity records in `changes`. */
+  auditedColumns: readonly string[];
 };
 
 /** Counter values per channel key: the deltas a flush adds, or the counts a counter row holds. */
@@ -53,3 +56,18 @@ export interface PendingEvent {
   seq?: number;
   result: ParseMessageResult;
 }
+
+/** A security event's activity before its flush gives it an id. */
+export type SecurityActivity = Omit<ActivityModel, 'id'>;
+
+/** A security event on its way to a flush: a message of its own, no change of a row. */
+export interface PendingSecurityEvent {
+  /** End of the event's message record: its id derives from it. */
+  lsn: string;
+  /** The same position: a flush that ends on the event acknowledges it. */
+  commitEndLsn: string;
+  activity: SecurityActivity;
+}
+
+/** What a flush records: changes of source transactions and security events, in stream order. */
+export type PendingItem = PendingEvent | PendingSecurityEvent;

@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
+import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
@@ -14,6 +15,9 @@ import { newHashedToken } from '#/utils/hash-token';
 export const stampStepUp = async (ctx: Context<Env>, via: StepUpProof): Promise<boolean> => {
   const { raw, hash } = newHashedToken();
   const stamped = await updateSessionSteppedUp(ctx, { id: ctx.var.session.id, userId: ctx.var.user.id, via, secretHash: hash });
-  if (stamped) setAuthCookie(ctx, 'session-step-up', raw, stepUpWindow);
+  if (stamped) {
+    setAuthCookie(ctx, 'session-step-up', raw, stepUpWindow);
+    await recordSecurityEvent('auth.step_up', { outcome: 'success', subject: { entityType: 'user', id: ctx.var.user.id }, details: { via } });
+  }
   return !!stamped;
 };
