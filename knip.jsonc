@@ -17,8 +17,8 @@
         "screenshots*.ts",
         "pentest*.ts",
         "infra/program.mjs",
-        "skills/**/*.mjs",
-        "alignments/*/*.ts"
+        // One pattern: an app has no alignments folder, and knip hints at a pattern that matches nothing
+        "{skills/**/*.mjs,alignments/*/*.ts}"
       ]
     },
     "backend": {

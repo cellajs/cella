@@ -7,9 +7,9 @@ grep: linkCards, mediaAssetOrigin, guardedFetch, CustomBlockType, linkCardTextMa
 
 # The link cards flag and module
 
-An app adds `linkCards` to `has` in `shared/config/config.default.ts`, and to turn the module on sets it `true` and
-imports `#/modules/link-cards/link-cards-module` in its pinned `backend/src/modules.ts`. A block schema or map of its own
-keyed by `CustomBlockType` gains `linkCard`.
+An app adds `linkCards` to `has` in `shared/config/config.default.ts` and imports
+`#/modules/link-cards/link-cards-module` in its pinned `backend/src/modules.ts`; setting the flag `true` turns the module
+on. A block schema or map of its own keyed by `CustomBlockType` gains `linkCard`.
 
 ## What & why
 
@@ -38,7 +38,8 @@ No script: manual.
 ## Manual steps
 
 1. Add `linkCards: false` to `has` in `shared/config/config.default.ts`, or `true` to offer link cards.
-2. With the flag on, add `import '#/modules/link-cards/link-cards-module';` to `backend/src/modules.ts`.
+2. Add `import '#/modules/link-cards/link-cards-module';` to `backend/src/modules.ts` whatever the flag: with it off the
+   routes answer 404, and without the import the template's `tests/link-cards.test.ts` fails the typecheck.
 3. An app schema or map of its own that `satisfies Record<CustomBlockType, ...>` adds `linkCard`: `linkCardBlock()` from
    `custom-elements/link-card/link-card-block` in a frontend schema, `[]` in a slash-menu key map.
 4. An editor that should make no cards with the flag on passes `excludeBlockTypes={['linkCard']}`.
