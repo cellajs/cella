@@ -75,11 +75,12 @@ an alignment handled over a red check.
 ## 4. Record
 
 ```sh
-pnpm cella align mark <id>
+pnpm cella align mark <id> --outcome <outcome>
 ```
 
-Removes the id from `cella/cella.alignments.json` (the file goes once the list is empty). Commit
-that change with the alignment's code changes, then return to step 2 for the next one.
+Moves the id from the pending list of `cella/cella.alignments.json` to its marks, with the outcome of
+step 6; `--missed "<text>"` records what the README did not say. Commit that change with the
+alignment's code changes, then return to step 2 for the next one.
 
 ## 5. Read the reference modules
 
@@ -124,11 +125,12 @@ declared with `.channel` the twin of `organization`; files pair by role with the
 Once the upgrade PR exists, add one table to its description with a row per alignment that arrived
 with this upgrade, handled or not. Upstream reads these tables to learn which alignments were
 precise, so fill it also when every row says `nothing`.
+`pnpm cella align report` prints the table from the marks.
 
 | Column | Value |
 |---|---|
 | alignment | the id |
-| outcome | `nothing` (marked with no change), `config` (app-owned config or a cache bump only), `generate` (a regenerate only), `code` (app code changed), `open` (left for later) |
+| outcome | `nothing` (marked with no change), `config` (app-owned config or a cache bump only), `generate` (a regenerate only), `code` (app code changed), `owed` (an operator step still to run), `open` (not marked, left for later) |
 | missed | what the app had to do that the README did not say, or `-` |
 
 Under the table, list the findings of step 5, applied or open, one line each: the upstream commit,

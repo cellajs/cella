@@ -15,7 +15,7 @@ The deploy engine installs and deploys an app's environments. It ships in [@cell
 - **Agent:** runs on every machine and boots its release.
 - **CLI:** you run it on your own machine.
 
-The engine names no app. This folder is the app's part: its [description](#the-description), which an upgrade merges like every other template file, the stack files and the environment records. You change what your app deploys here, without editing engine code.
+The engine names no app. This folder is the app's part: its [description](#the-description), the stack files and the environment records. An upgrade merges the template's description like every other template file and keeps the app's own lines, which sit in a file of their own. You change what your app deploys here, without editing engine code.
 
 ## How a release flows
 
@@ -128,27 +128,42 @@ The engine checks the file at load and stops with the path of the key it refuses
 
 The file holds no code of the app's: a store kind or an env value it cannot state becomes an engine field. To point at app code, it uses a reference, `<path>#<export>`: a file under `shared/` or `cella/infra/` and an export of it. The `frontend` service names the proxy's headers this way, as `frontendHeaders` in [frontend-csp.ts](../../shared/src/config-builder/frontend-csp.ts).
 
+An app keeps its own lines in `cella/infra/description.app.yml`: its own services, secrets and stores, its services in the lists of the template's entries, and a template value it sets differently. The template ships no such file, and an upgrade keeps it as the app wrote it. An editor checks it against `infra-description-app.schema.json`, which its first line names as `description.yml` names its own.
+
+The engine merges it into `description.yml` before it checks the description:
+
+- Two maps merge key by key: the template's keys first, then the app's new ones.
+- Two lists join: the template's members first, then each member of the app's that they lack.
+- Any other value of the app's replaces the template's. A per-mode value is replaced whole: the app's file states every mode.
+
+In the app's file, an entry of the template takes only the fields the app changes: `COOKIE_SECRET: { services: [reports] }` gives that secret to one more service. The load refuses an entry of the template that the app's file declares in full, as a second declaration.
+
+The load also refuses a `null`: a removal edits `description.yml`. It refuses any other `description*.y*ml` in the folder, as the engine would leave a misspelled file unread. A refusal of a line the app's file wrote names that file.
+
+`pnpm cella infra description` lists each value the app's file replaces, with both values. A plan counts them before it starts. When the template later changes a value the app replaces, the app's value still wins, and this list is where that shows.
+
 To add a service:
 
-1. Add an entry under `services` in [description.yml](description.yml), with its port and, behind a path route, its path prefix. A service that opens a database pool sets its size in `env`, by the rule the file states.
+1. Add an entry under `services` in `description.app.yml`, with its port and, behind a path route, its path prefix. A service that opens a database pool sets its size in `env`, by the rule [description.yml](description.yml) states.
 2. Set its `enabled` flag and the same ports under `services` in [shared/config/config.default.ts](../../shared/config/config.default.ts).
 3. For a worker of the backend's bundle, list it under its `SERVICE` value in [workers.app.ts](../../shared/src/config-builder/workers.app.ts), with the same path prefix and the service-bound secrets it reads, and give the backend module that runs it a `worker`. Any other service sets its path prefix in [service-paths.ts](../../shared/src/config-builder/service-paths.ts).
-4. Add it to the `services` of each runtime secret it reads.
+4. Add it to the `services` of each runtime secret it reads. For a secret of the template, `description.app.yml` states that list with the new service alone.
 5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.
 
 To add a store:
 
 1. A new kind of store is engine code: a provisioner in the engine's [resources/stores/](https://github.com/cellajs/cella-cli/tree/main/src/infra/resources/stores) and a `kind` the file accepts.
-2. Add an entry under `stores` in [description.yml](description.yml).
+2. Add an entry under `stores` in `description.app.yml`.
 
-Either change deploys after you apply: the file is part of the applied description.
+Either change deploys after you apply: both files are part of the applied description.
 
 ## File map
 
 | Path | What it holds |
 | --- | --- |
 | [description.yml](description.yml) | The [description](#the-description): services, runtime secrets, stores, managed keys, the database and the schedule |
+| `description.app.yml` | The app's own lines of the description, which the engine merges in. The template ships none |
 | [environments](environments) | What each environment deploys |
 | `Pulumi.yaml`, `Pulumi.<mode>.yaml` | The Pulumi project and each environment's stack file |
 | [program.mjs](program.mjs) | The line Pulumi runs, which hands over to the engine's program |
@@ -173,7 +188,7 @@ One name per concept across code and docs:
 | **main job** | An environment's Serverless Jobs definition, with its schedule. Each of its runs deploys at most one target, on the engine image. |
 | **scheduled run** | A run of the main job its schedule starts. |
 | **engine image** | The engine an apply builds from the operator's checkout and pushes to the environment's registry. The main job names it by digest. |
-| **applied description** | The app as the engine image describes it: `description.yml`, the engine config's fields and the root `package.json`'s Node and pnpm, among others. |
+| **applied description** | The app as the engine image describes it: `description.yml` with the app's `description.app.yml` merged in, the engine config's fields and the root `package.json`'s Node and pnpm, among others. |
 | **run record** | A deploy's record and log in the boot-diag bucket, read by `pnpm cella infra logs`. |
 | **builder** | A machine a deploy makes to build a release not built yet, deleted after. It writes through links, holds no key and reports the release's own description. |
 | **release archive** | An image of a release as `docker load` reads it, in the boot-diag bucket and named with its digest in the release's manifest. |

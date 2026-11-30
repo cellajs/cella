@@ -35,7 +35,7 @@ The database instance and its database are protected: a plan that would replace 
 
 A deploy holds every release against the description of the app the last apply published:
 
-- the app's [description.yml](../../infra/description.yml)
+- the app's [description.yml](../../infra/description.yml), with its own `description.app.yml` merged in
 - the engine's fields of the app config: slugs, domain, origins, storage region, host, buckets and CDN URLs, each service's `enabled` and public URL, `singleVM` and backup days
 - the proxy's header values: a change to the CSP builder, or to a config field it reads, owes an apply
 - each derived secret's answer for a fixed input: a change to its function, or to what it calls, owes an apply
