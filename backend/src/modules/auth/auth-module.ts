@@ -11,6 +11,8 @@ import { authSsoHandlers } from '#/modules/auth/flows/sso/sso-handlers';
 import { authStepUpHandlers } from '#/modules/auth/flows/step-up/step-up-handlers';
 import { authTotpsHandlers } from '#/modules/auth/flows/totps/totps-handlers';
 
+const ltiProtocolPosts = new Set(['/auth/lti/login', '/auth/lti/launch']);
+
 defineBackendModule({
   name: 'auth',
   owner: 'cella',
@@ -35,4 +37,7 @@ defineBackendModule({
     { path: '/tenants/:tenantId/organizations/:organizationId/lti-contexts', app: ltiContextHandlers },
   ],
   queues: [ltiMemberImportQueue],
+  // An LTI platform's login initiation and launch, cross-site form posts by design: a one-use nonce and the value the
+  // frame keeps hold them.
+  crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path) }],
 });

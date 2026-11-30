@@ -49,8 +49,9 @@ interface ChannelSettingsPageProps<C extends ChannelEntityType> {
 export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: ChannelSettingsPageProps<C>) {
   const sections = useChannelSettingsSections(entity);
 
+  // Focus view lets the page column span the window, and the layout with it
   return (
-    <div className="my-4 gap-4 md:flex">
+    <div className="focus-view:max-w-none max-w-form mx-auto my-4 gap-4 md:flex">
       <div className="max-md:hidden md:w-3/10 md:min-w-48">
         <div className="sticky top-15 z-10 max-h-[calc(100dvh-3.75rem)] overflow-y-auto p-1 md:mt-2">
           <PageAside tabs={sections} className="pb-2" />

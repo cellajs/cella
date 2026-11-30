@@ -132,9 +132,9 @@ To add a service:
 
 1. Add an entry under `services` in [description.yml](description.yml), with its port and, behind a path route, its path prefix. A service that opens a database pool sets its size in `env`, by the rule the file states.
 2. Set its `enabled` flag and the same ports under `services` in [shared/config/config.default.ts](../../shared/config/config.default.ts).
-3. Set the same path prefix in [shared/src/config-builder/service-paths.ts](../../shared/src/config-builder/service-paths.ts).
+3. For a worker of the backend's bundle, list it under its `SERVICE` value in [app-workers.ts](../../shared/src/config-builder/app-workers.ts), with the same path prefix and the service-bound secrets it reads, and give the backend module that runs it a `worker`. Any other service sets its path prefix in [service-paths.ts](../../shared/src/config-builder/service-paths.ts).
 4. Add it to the `services` of each runtime secret it reads.
-5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release.
+5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.
 
 To add a store:

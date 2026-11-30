@@ -1,6 +1,7 @@
 import { getColumns, getTableName } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
+import { appRetentionSteps } from '#/db/app-retention-steps';
 import { channelTables } from '#/db/channel-tables';
 import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables';
 import type { PartitionConfig, SweepRule } from '#/tables';
@@ -163,6 +164,15 @@ const unreferencedBlock =
 
   `;
 
+/** The procedure's opening block for the app's steps; empty without one, which leaves the procedure as it was. */
+const appStepsBlock =
+  appRetentionSteps.length === 0
+    ? ''
+    : `-- The app's steps, before anything ages out (appRetentionSteps in app-retention-steps.ts).
+  ${appRetentionSteps.map((step) => `${step};`).join('\n  ')}
+
+  `;
+
 /** The procedure the jobs worker's nightly `retention` job calls (`runRetention`). */
 export const retentionProcedure = 'apply_retention';
 
@@ -270,8 +280,9 @@ const generateTombstoneSql = (table: string): string => `LOOP
   END LOOP;`;
 
 /**
- * The retention procedure: drops partitions older than the retention window, trims the DEFAULT
- * partition, then creates partitions from the newest upper bound through two intervals ahead.
+ * The retention procedure: first the app's steps (`appRetentionSteps`), whose failure ends the call. Then it drops
+ * partitions older than the retention window, trims the DEFAULT partition, then creates partitions from the newest upper
+ * bound through two intervals ahead.
  * Rows that landed in DEFAULT for a new range are moved out first, because Postgres refuses a
  * partition whose range the DEFAULT partition already holds rows for. Then soft-deletes the rows of an owned embedding
  * that no live host names, removes tombstones past the deleted-items period and ends with the row sweeps. `commit_batches` is false only inside a transaction, where a COMMIT is refused.
@@ -286,7 +297,7 @@ DECLARE
   hi timestamptz;
   part text;
 BEGIN
-  FOR cfg IN
+  ${appStepsBlock}FOR cfg IN
     SELECT * FROM (VALUES
       ${partitionConfigs.map(configRow).join(',\n      ')}
     ) AS t(tbl, col, step, keep)
@@ -394,6 +405,7 @@ END $$;
     title: 'Partitioned tables and apply_retention()',
     sql: migrationSql,
     notes: [
+      ...appRetentionSteps.map((step) => `first, the app's step: ${step.replace(/\s+/g, ' ')}`),
       ...partitionConfigs.map((config) => `${config.name}: ${config.interval} partitions, ${config.retention ?? 'indefinite'} retention`),
       ...sweepRules.map(({ table, aged }) => `${table}: swept where ${aged.replace(/\s+/g, ' ')}`),
       ...unreferencedRules.map(({ table }) => `${table}: a row no live host names is soft-deleted after ${retention.unreferencedItemsDays} days`),

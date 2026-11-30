@@ -1,7 +1,7 @@
 import '#/lib/tracing';
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
-import { appConfig, isStrategyEnabled } from 'shared';
+import { type AppServiceConfig, appConfig, isStrategyEnabled } from 'shared';
 import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { baseDb } from '#/db/db';
@@ -9,7 +9,7 @@ import '#/lib/i18n';
 import process from 'node:process';
 import { startGeoipRefresh } from '#/lib/geoip';
 import { serveApi, serveInternal } from '#/lib/listeners';
-import { startDaemons } from '#/lib/module';
+import { getBackendWorkers, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
@@ -84,6 +84,13 @@ const main = async () => {
         const oauth = await import('#/modules/oauth-server/worker/oauth-worker-entry');
         stops.push(oauth.shutdownOauthWorker);
         await oauth.startOauthWorker({ port: appConfig.services.oauth.port, inProcess: true });
+      }
+      // The app's own workers, from the modules that declare them.
+      for (const worker of getBackendWorkers()) {
+        const { enabled, port }: AppServiceConfig = appConfig.services[worker.name];
+        if (!enabled) continue;
+        stops.push(worker.stop);
+        await worker.start({ port, inProcess: true });
       }
       // The folded jobs worker needs no port: this process's /health carries the jobs component.
       if (appConfig.services.jobs.enabled) stops.push(await (await import('#/lib/jobs-worker')).startJobsWorker({ inProcess: true }));

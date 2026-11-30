@@ -1,9 +1,10 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
 import type { ChannelEntityType, ProductEntityType, TrackedEventType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { DbContext, Env } from '#/core/context';
 import type { DbOrTx } from '#/db/db';
+import type { AppWorkerService } from '#/env-service-secrets';
 import type { MutationHandler } from '#/lib/mutation-bus';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
@@ -74,6 +75,18 @@ export interface BackendRoute {
   /** Mount path, e.g. `/me` or `/tenants/:tenantId/organizations/:organizationId/attachments`. */
   path: string;
   app: BackendRouteApp;
+}
+
+/**
+ * A request that reaches the API from outside the app's pages by design, such as a platform's cross-site form post or
+ * a mail provider's one-click unsubscribe with no Origin. The CSRF check admits it. Its route must prove the caller by
+ * its protocol (a token, a nonce, a signature or a key), never by the session cookie.
+ */
+export interface CrossSiteRequest {
+  /** Runs on every request ahead of routing, where `ctx.req.path` is the routed path; it must match nothing else. */
+  matches: (ctx: Context<Env>) => boolean;
+  /** Takes no request span and no request log line, for a route whose own span or line would come back to it. */
+  untraced?: true;
 }
 
 /** A subject row as the notification machinery needs it; modules return their own rows widened to this. */
@@ -174,6 +187,19 @@ export interface DemoCreated {
  */
 export type DemoCreatedHook = (ctx: DbContext, demo: DemoCreated) => Promise<void>;
 
+/**
+ * The code of an app's worker of the backend's bundle (`appWorkers`): `main.ts` starts it in its own process when
+ * `SERVICE` is its name, and the API process folds it onto its port under `singleVM`. Every process loads the module
+ * file: `start` imports the worker's code when it runs.
+ */
+export interface BackendWorker {
+  name: AppWorkerService;
+  /** Starts it on `port` while its service is enabled; in a process of its own (`inProcess` false), its telemetry and shutdown handler too. */
+  start(options: { port: number; inProcess: boolean }): Promise<void>;
+  /** Closes it, as the API's cleanup does under `singleVM`. */
+  stop(): unknown;
+}
+
 /** Shared module metadata plus backend-only capabilities, indexed by subsystems via {@link onBackendModuleRegister}. */
 export interface BackendModule extends ModuleConfig {
   /** The product entity this module owns; keys its product-scoped capabilities below. */
@@ -204,6 +230,10 @@ export interface BackendModule extends ModuleConfig {
   productShareLink?: ProductShareLink;
   /** Handler apps the API entrypoint mounts (see {@link BackendRoute}); the composition root is the mount list. */
   routes?: BackendRoute[];
+  /** The app's worker this module runs (see {@link BackendWorker}). */
+  worker?: BackendWorker;
+  /** Requests of this module's routes that the CSRF check admits (see {@link CrossSiteRequest}). */
+  crossSiteRequests?: CrossSiteRequest[];
 }
 
 const backendModules: BackendModule[] = [];
@@ -211,6 +241,8 @@ const listeners: ((module: BackendModule) => void)[] = [];
 const backendJobs: BackendJob[] = [];
 const backendQueues: BackendQueue[] = [];
 const backendRoutes: BackendRoute[] = [];
+const backendWorkers: BackendWorker[] = [];
+const backendCrossSiteRequests: CrossSiteRequest[] = [];
 
 /** Metadata goes to the shared registry, capabilities to registration listeners. Call once at module-load time. */
 export function defineBackendModule(module: BackendModule): void {
@@ -225,10 +257,12 @@ export function defineBackendModule(module: BackendModule): void {
     queues = [],
     daemons: _daemons,
     routes = [],
+    crossSiteRequests = [],
     notifications: _notifications,
     signals: _signals,
     channelShareLink: _channelShareLink,
     productShareLink: _productShareLink,
+    worker,
     ...metadata
   } = module;
   registerModule(metadata);
@@ -236,17 +270,25 @@ export function defineBackendModule(module: BackendModule): void {
   backendJobs.push(...jobs);
   backendQueues.push(...queues);
   backendRoutes.push(...routes);
+  if (worker) backendWorkers.push(worker);
+  backendCrossSiteRequests.push(...crossSiteRequests);
   for (const listener of listeners) listener(module);
 }
 
 /** Route mounts from every module definition, in registration order, the order the entrypoint applies them in. */
 export const getBackendRoutes = (): readonly BackendRoute[] => backendRoutes;
 
+/** Cross-site requests from every module definition, which the global middlewares read on each request. */
+export const getCrossSiteRequests = (): readonly CrossSiteRequest[] => backendCrossSiteRequests;
+
 /** Jobs from every module definition, in registration order. */
 export const getBackendJobs = (): readonly BackendJob[] => backendJobs;
 
 /** Queues from every module definition, in registration order. */
 export const getBackendQueues = (): readonly BackendQueue[] => backendQueues;
+
+/** The app's workers from every module definition, in registration order. */
+export const getBackendWorkers = (): readonly BackendWorker[] => backendWorkers;
 
 /** Starts the daemons every module declares for `service`, one after another; resolves to the stop of them all. */
 export async function startDaemons(service: BackendDaemon['service']): Promise<() => Promise<void>> {

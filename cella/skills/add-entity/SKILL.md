@@ -73,7 +73,7 @@ and the renderers.
   and `...channelRelationConstraints('<name>s', table, '<name>')` (an index and a composite tenant key per
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
-  `backend/src/db/secret-columns.ts`, a column naming a stored file in `backend/src/db/storage-columns.ts`.
+  `backend/src/db/app-secret-columns.ts` (pinned), a column naming a stored file in `backend/src/db/storage-columns.ts`.
 - A lazy getter in `backend/src/db/product-tables.ts`, which feeds `entityTables`: RLS grants, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with

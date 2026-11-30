@@ -11,6 +11,8 @@ export interface SearchChip {
   /** Media on the chip's start edge, such as a person's avatar, in place of an icon; the chip sizes it to its height. */
   start?: ReactNode;
   onRemove: () => void;
+  /** Classes for the chip, merged after its own. */
+  className?: string;
 }
 
 export interface SearchOption {
@@ -20,6 +22,8 @@ export interface SearchOption {
   /** The items choosing this option would show. */
   count?: number;
   isSelected: boolean;
+  /** Classes for the label, in the filter's row and among the typed suggestions. */
+  labelClassName?: string;
 }
 
 /** One filter of a list. Its values widen each other; different filters and the search words narrow. */
@@ -40,12 +44,14 @@ export interface SearchOptionGroup {
   isIconOnly?: boolean;
   /** Its row cuts long names short, such as channel names; a hover shows the whole name. */
   isTruncated?: boolean;
-  /** Marks this filter's values among the typed suggestions, where a row's context is gone; its row of chips goes without. */
+  /** Marks this filter's values among the typed suggestions in place of the filter's name; its row of chips goes without. */
   matchIcon?: ReactNode;
   /** How many options the row shows; a selected one always shows, and typing finds the rest. */
   rowLimit?: number;
   /** Its row goes without a heading, split from an unlabeled row above by a dashed line. A pressed chip's alternatives keep theirs. */
   isUnlabeled?: boolean;
+  /** Classes for each value in its row, merged after the row's own and its states'. A chosen value carries `aria-selected="true"`. */
+  optionClassName?: string;
 }
 
 /** A search made before, with its filters. */
@@ -57,6 +63,22 @@ export interface SearchRecent {
   onRemove: () => void;
 }
 
+/** A finished word's chip as a list's syntax reads the word. */
+export interface WordLook {
+  label: string;
+  /** The word leaves items out: struck through, and named so to assistive technology. */
+  isExcluded?: boolean;
+  /** After the label, such as how the word matches. One that takes a press sets `pointer-events-auto`: the closed phone field passes presses through its chips. */
+  end?: ReactNode;
+}
+
+/** How a list whose search reads words its own way splits them and shows each. */
+export interface SearchSyntax {
+  /** A text's words as typed, which the field joins with spaces. The last is the word still being typed: `''` once the text ends between words, as `String.split` gives. */
+  split: (text: string) => string[];
+  describe: (word: string) => WordLook;
+}
+
 /** What a list offers beside its search words: the filters and their chips, and optionally its recent searches. */
 export interface SearchFilters {
   groups: SearchOptionGroup[];
@@ -64,6 +86,8 @@ export interface SearchFilters {
   recents?: SearchRecent[];
   /** The field closed on this search, to remember it. */
   onSearchEnd?: (q: string) => void;
+  /** Without it, words split on spaces and commas and show as typed. */
+  syntax?: SearchSyntax;
 }
 
 export interface ResultCount {
@@ -99,6 +123,8 @@ export interface SearchChipsFieldProps extends SearchFilters {
   compactOnPhone?: boolean;
   /** Draws no edge at rest, for a field its bar frames; its options keep their own edges. */
   edgeless?: boolean;
+  /** From `sm` up, a labeled filter's heading stands beside its values: for a wide field. */
+  headingsBeside?: boolean;
   /** For the field's root: its width in the bar. */
   className?: string;
 }

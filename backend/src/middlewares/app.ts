@@ -6,6 +6,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { env } from '#/env';
+import { getCrossSiteRequests } from '#/lib/module';
 import { requestSpanAttributes, setRequestSpanAttributes } from '#/lib/request-span';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { clientVersionMiddleware } from '#/middlewares/client-version';
@@ -46,12 +47,16 @@ const instrumentRequest = httpInstrumentationMiddleware({
   serviceVersion: env.RELEASE_SHA,
   captureResponseHeaders: [requestIdHeader],
 });
+const isUntraced = (ctx: Context<Env>) => getCrossSiteRequests().some((request) => request.untraced && request.matches(ctx));
+
 // The span also names the tenant, organization and user the guards set, read before the tracing middleware ends it.
 app.use('*', (ctx, next) =>
-  instrumentRequest(ctx, async () => {
-    await next();
-    setRequestSpanAttributes(requestSpanAttributes(ctx.var));
-  }),
+  isUntraced(ctx)
+    ? next()
+    : instrumentRequest(ctx, async () => {
+        await next();
+        setRequestSpanAttributes(requestSpanAttributes(ctx.var));
+      }),
 );
 
 // One id per request, generated here and never taken from the caller, so no two requests share one.
@@ -62,20 +67,17 @@ app.use('*', (ctx, next) => {
   return next();
 });
 
-app.use('*', loggerMiddleware);
+app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : loggerMiddleware(ctx, next)));
 
 // No CORS middleware: the API is same-origin under /api, so other origins get no grant and the browser blocks them.
 // CSRF rejects state-changing requests whose Origin header is not the app origin. It protects cookie auth only, so a
 // request that carries an API key (the service guard rejects browser origins itself) or an access token skips it: a
-// page on another origin cannot add either header without that grant. So does a mail provider's one-click unsubscribe
-// (RFC 8058): a form post with no Origin, authorized by the token in its URL alone. So do an LTI platform's login
-// initiation and launch, cross-site form posts by design: a one-use nonce and the value the frame keeps hold them.
+// page on another origin cannot add either header without that grant. So does a request a module declares in
+// `crossSiteRequests`, each with the protocol that proves it beside the declaration.
 const csrfMiddleware = csrf({ origin: appConfig.frontendUrl });
-const isOneClickUnsubscribe = (ctx: Context<Env>) => ctx.req.method === 'POST' && ctx.req.path.endsWith('/notifications/unsubscribe');
-const ltiProtocolPosts = new Set(['/auth/lti/login', '/auth/lti/launch']);
-const isLtiProtocolPost = (ctx: Context<Env>) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path);
 const carriesMachineProof = (ctx: Context<Env>) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
-app.use('*', (ctx, next) => (carriesMachineProof(ctx) || isOneClickUnsubscribe(ctx) || isLtiProtocolPost(ctx) ? next() : csrfMiddleware(ctx, next)));
+const isCrossSiteRequest = (ctx: Context<Env>) => getCrossSiteRequests().some((request) => request.matches(ctx));
+app.use('*', (ctx, next) => (carriesMachineProof(ctx) || isCrossSiteRequest(ctx) ? next() : csrfMiddleware(ctx, next)));
 
 app.use('*', clientVersionMiddleware);
 
