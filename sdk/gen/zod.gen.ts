@@ -386,6 +386,16 @@ export const zStreamError = z.object({
 });
 
 /**
+ * An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.
+ */
+export const zImageAsset = z.object({
+  url: z.string(),
+  width: z.int(),
+  height: z.int(),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/gif', 'image/webp']),
+});
+
+/**
  * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.
  */
 export const zLtiInstallation = z.object({
@@ -2036,6 +2046,45 @@ export const zCatchUpMyStreamResponse = z.object({
   ),
   generation: z.int(),
 });
+
+export const zResolveLinkCardBody = z.object({
+  url: z.string().max(2048),
+  refresh: z.boolean().optional(),
+});
+
+export const zResolveLinkCardPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Link card
+ */
+export const zResolveLinkCardResponse = z.object({
+  url: z.string(),
+  type: z.enum(['link', 'article', 'video']),
+  title: z.string(),
+  description: z.string(),
+  publisher: z.string(),
+  image: zImageAsset.nullable(),
+  icon: zImageAsset.nullable(),
+  fetchedAt: z.string(),
+  cached: z.boolean(),
+});
+
+export const zImportLinkImageBody = z.object({
+  url: z.string().max(2048),
+});
+
+export const zImportLinkImagePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Image asset
+ */
+export const zImportLinkImageResponse = zImageAsset;
 
 export const zPreviewChannelLinkPath = z.object({
   code: z

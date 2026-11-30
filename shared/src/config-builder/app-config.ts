@@ -217,6 +217,7 @@ s3.publicBucketName ??= `${merged.slug}-public`;
 s3.privateBucketName ??= `${merged.slug}-private`;
 s3.publicCDNUrl ??= `https://${s3.publicBucketName}.${s3.host}`;
 s3.privateCDNUrl ??= `https://${s3.privateBucketName}.${s3.host}`;
+merged.mediaAssetOrigin ||= s3.publicCDNUrl;
 
 /**
  * The runtime config: the default config, then the mode config `APP_MODE` (or `NODE_ENV`) names, the app's number and

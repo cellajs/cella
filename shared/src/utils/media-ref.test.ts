@@ -98,8 +98,9 @@ describe('parseMediaRef', () => {
     }
   });
 
-  it('accepts no asset while no asset origin is configured', () => {
-    expect(appConfig.mediaAssetOrigin).toBe('');
+  it("accepts an asset on the public bucket's CDN while the app sets no asset origin", () => {
+    expect(appConfig.mediaAssetOrigin).toBe(cdn);
+    expect(kindOf(`${cdn}/${hash}.jpg`)).toBe('asset');
     expect(kindOf(`https://assets.example.test/${hash}.webp`)).toBe('invalid');
   });
 

@@ -5,6 +5,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { safeEqual } from 'shared/utils/safe-equal';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { guardedFetch } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -160,6 +161,17 @@ function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
 }
 
 /**
+ * The provider's outbound fetch, which reads a client's metadata document (a GET) through `guardedFetch`. Its address
+ * checks, caps and refusals are the app's own; the dispatcher the provider sets goes unused.
+ */
+async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const url = input instanceof Request ? input.url : input.toString();
+  const headers = Object.fromEntries(new Headers(init.headers));
+  const { status, headers: answered, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
+  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: answered });
+}
+
+/**
  * The authorization server: `node-oidc-provider` fed the app's keystore and store. Grant types: authorization code +
  * PKCE, refresh, client credentials (service accounts and installed LTI tools only). Client auth: none (CIMD public
  * clients), client_secret_basic (registered apps; service accounts with their secret keys) and private_key_jwt (an
@@ -172,6 +184,7 @@ export async function createProvider(): Promise<Provider> {
   const configuration: Configuration = {
     adapter: DrizzleAdapter,
     jwks,
+    fetch: providerFetch,
     cookies: { keys: cookieSecrets, long: { signed: true }, short: { signed: true } },
     clientAuthMethods: ['none', 'client_secret_basic', 'private_key_jwt'],
     // The one algorithm an LTI tool signs with (LTI Security Framework 1.0, section 6.1).

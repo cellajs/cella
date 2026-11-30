@@ -1,17 +1,15 @@
-import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { Socket } from 'node:net';
 import { accessScopes } from 'shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { guardedFetch } from '#/lib/guarded-fetch';
 import { resourceUri } from '#/modules/oauth-server/resources';
-import { startAuthorization, startTestOauthServer, type TestOauthServer } from '../oauth-helpers';
+import { realGuardedFetch, startAuthorization, startTestOauthServer, type TestOauthServer } from '../oauth-helpers';
 
 const REDIRECT_URI = 'http://localhost:9999/callback';
-const specialUseRefusal = 'hostname resolves to a special-use IP address';
 
-/** The messages down an error's cause chain, outermost first. */
-const causes = (error: unknown): string[] => (error instanceof Error ? [error.message, ...causes(error.cause)] : []);
+/** An error's cause chain, outermost first. */
+const causes = (error: unknown): unknown[] => (error instanceof Error ? [error, ...causes(error.cause)] : []);
 
 /** A plain http listener on 127.0.0.1, as an internal service runs, that answers every path with a valid metadata document. */
 async function startInternalService() {
@@ -32,7 +30,6 @@ async function startInternalService() {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Listener has no port');
   return {
-    origin: `https://127.0.0.1:${address.port}`,
     port: address.port,
     requests,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
@@ -41,8 +38,8 @@ async function startInternalService() {
 
 /**
  * A client id the authorization server has not seen may be the URL of a metadata document it fetches, so a request can
- * make the server send a request of its own to an address the requester picks. The provider's dispatcher checks the
- * address of each socket it opens and refuses a special-use one before any HTTP request leaves.
+ * make the server send a request of its own to an address the requester picks. The provider fetches through the
+ * guarded fetch, which refuses a non-public address before any HTTP request leaves.
  */
 describe('client metadata document fetch to an internal address', () => {
   let oauth: TestOauthServer;
@@ -51,51 +48,33 @@ describe('client metadata document fetch to an internal address', () => {
   beforeAll(async () => {
     oauth = await startTestOauthServer();
     oauth.provider.on('authorization.error', (_ctx, err) => refusals.push(err));
-    // The provider fetches documents over https only and the listener speaks http: the scheme changes, and the
-    // provider's dispatcher, which checks the peer, stays on the request.
-    const realFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-      realFetch(typeof input === 'string' ? input.replace(/^https:\/\/127\.0\.0\.1:/, 'http://127.0.0.1:') : input, init),
-    );
   });
-  afterAll(async () => {
-    vi.restoreAllMocks();
-    await oauth.close();
-  });
+  afterAll(async () => await oauth.close());
 
   const resource = resourceUri({ face: 'api', tenantId: 'tenant1' });
   const authorize = (clientId: string) =>
     startAuthorization(oauth.issuer, { clientId, redirectUri: REDIRECT_URI, scope: accessScopes.all[0], resource });
 
   it('must refuse a client_id metadata document on a private address', async () => {
-    const service = await startInternalService();
-    try {
-      const { status } = await authorize(`${service.origin}/private`);
+    const { status } = await authorize('https://169.254.169.254/oauth/client.json');
 
-      expect(status).toBe(400);
-      expect(causes(refusals.at(-1)).at(-1)).toBe(specialUseRefusal);
-      expect(service.requests).toEqual([]);
-    } finally {
-      await service.close();
-    }
+    expect(status).toBe(400);
+    expect(causes(refusals.at(-1)).at(-1)).toMatchObject({ type: 'outbound_request_refused', meta: { reason: 'address' } });
   });
 
   it('fetches a client_id metadata document on a public address', async () => {
     const service = await startInternalService();
-    // No public address answers in a test: the listener's socket reports one as its peer.
-    const reportPublicPeer = (message: unknown) => {
-      if (!message || typeof message !== 'object' || !('socket' in message) || !(message.socket instanceof Socket)) return;
-      if (message.socket.remotePort === service.port) Object.defineProperty(message.socket, 'remoteAddress', { value: '1.1.1.1' });
-    };
-    subscribe('undici:client:connected', reportPublicPeer);
+    // No public host answers in a test: the client's host resolves to the listener, which speaks plain HTTP.
+    vi.mocked(guardedFetch).mockImplementationOnce((url, init) =>
+      realGuardedFetch(url.replace(/^https:/, 'http:'), { ...init, resolve: async () => [{ address: '127.0.0.1', family: 4 }] }),
+    );
     try {
-      const { status, uid } = await authorize(`${service.origin}/public`);
+      const { status, uid } = await authorize(`https://public-client.example:${service.port}/public`);
 
       expect(status).toBe(303);
       expect(uid).toBeTruthy();
       expect(service.requests).toEqual(['/public']);
     } finally {
-      unsubscribe('undici:client:connected', reportPublicPeer);
       await service.close();
     }
   });

@@ -38,7 +38,7 @@ export const isOrganizationKey = (key: string, organizationId: string): boolean 
 };
 
 /** An asset is an immutable content-hash object at the CDN root: a SHA-256 hex name with a raster extension. */
-const assetPathPattern = /^\/[0-9a-f]{64}\.(?:webp|png)$/;
+const assetPathPattern = /^\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/;
 
 /** An asset URL in canonical form only (origin plus path), so the string checked is the URL a browser requests. */
 const isAssetUrl = (ref: string): boolean => {

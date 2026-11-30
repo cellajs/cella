@@ -173,6 +173,15 @@
               "duration": 3600
             }
           },
+          "linkCardsLimiter": {
+            "name": "Link previews",
+            "description": "Link cards and image imports for each user.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
+              "duration": 60
+            }
+          },
           "totpVerificationLimiter": {
             "name": "Failed TOTP codes",
             "description": "Wrong codes for each IP address. A correct code resets the count.",
@@ -419,6 +428,12 @@
     {
       "name": "entities",
       "description": "Endpoints that operate across multiple entity types, such as users and organizations. Entities are identifiable domain objects that may be contextual, hierarchical (with parent/child relations), or actor-like. These routes check slug availability and serve the stream and its catchup, which tell a signed-in client about changes to the entities it may read and send it signals about the rest.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
+      "name": "link-cards",
+      "description": "Link cards: a member pastes a URL, the API reads the page once and answers a card with copies of its image and icon in the public bucket. Readers see the card and the copies, never the page.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -2738,6 +2753,36 @@
           "message": "Session replaced"
         },
         "x-tags": ["stream", "entities", "cella"]
+      },
+      "ImageAsset": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Its URL on the media asset origin, named by the SHA-256 of its bytes"
+          },
+          "width": {
+            "type": "integer",
+            "description": "In pixels"
+          },
+          "height": {
+            "type": "integer",
+            "description": "In pixels"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": ["image/jpeg", "image/png", "image/gif", "image/webp"]
+          }
+        },
+        "required": ["url", "width", "height", "contentType"],
+        "description": "An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.",
+        "example": {
+          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+          "width": 1200,
+          "height": 630,
+          "contentType": "image/jpeg"
+        },
+        "x-tags": ["embedded", "link-cards", "cella"]
       },
       "LtiInstallation": {
         "type": "object",
@@ -11477,6 +11522,275 @@
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "resolveLinkCard",
+        "tags": ["link-cards", "cella"],
+        "summary": "Resolve a link card",
+        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
+        "x-enabled-by": {
+          "feature": "linkCards"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter", "linkCardsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "url": "https://example.org/post/42"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The page, an https URL on the default port"
+                  },
+                  "refresh": {
+                    "type": "boolean",
+                    "description": "Reads the page again, past a card or a failure the cache holds"
+                  }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Link card",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "https://example.org/post/42",
+                  "type": "article",
+                  "title": "How we moved our planning into one board",
+                  "description": "Three teams, one board and a weekly review: what changed after a quarter.",
+                  "publisher": "Example",
+                  "image": {
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                    "width": 1200,
+                    "height": 630,
+                    "contentType": "image/jpeg"
+                  },
+                  "icon": {
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
+                    "width": 180,
+                    "height": 180,
+                    "contentType": "image/png"
+                  },
+                  "fetchedAt": "2026-10-21T09:03:11.000Z",
+                  "cached": false
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "The URL that answered: the one requested, or where its redirects ended"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": ["link", "article", "video"],
+                      "description": "From the page's `og:type`"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Plain text; empty when the page names none"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Plain text; empty when the page names none"
+                    },
+                    "publisher": {
+                      "type": "string",
+                      "description": "The page's `og:site_name`, or else its hostname"
+                    },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ImageAsset"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The copy of the page's preview image"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ImageAsset"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The copy of the page's icon"
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "description": "When the API read the page"
+                    },
+                    "cached": {
+                      "type": "boolean",
+                      "description": "Whether the card came from the cache, without reading the page"
+                    }
+                  },
+                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt", "cached"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "importLinkImage",
+        "tags": ["link-cards", "cella"],
+        "summary": "Import an image",
+        "description": "Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
+        "x-enabled-by": {
+          "feature": "linkCards"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter", "linkCardsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "url": "https://example.org/photo.jpg"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The image, an https URL on the default port"
+                  }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Image asset",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                  "width": 1200,
+                  "height": 630,
+                  "contentType": "image/jpeg"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ImageAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"

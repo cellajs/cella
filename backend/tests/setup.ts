@@ -54,6 +54,12 @@ vi.mock('#/lib/object-storage', async (importOriginal) => {
   };
 });
 
+// The guarded fetch runs as itself; a test answers a host the network does not hold through `vi.mocked(guardedFetch)`.
+vi.mock('#/lib/guarded-fetch', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#/lib/guarded-fetch')>();
+  return { ...actual, guardedFetch: vi.fn(actual.guardedFetch) };
+});
+
 // The app's outbound requests get an empty 200 (a Request's own JSON body as the answer), so no test reaches the
 // network. A test that needs real fetch calls `vi.unstubAllGlobals()`; `startTestOauthServer` does.
 vi.stubGlobal(

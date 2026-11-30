@@ -1,10 +1,19 @@
 import { nanoid } from 'nanoid';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { guardedFetch } from '#/lib/guarded-fetch';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { adminRole } from '../fixtures';
 import { CookieJar, createTestOrganization, expectRefusal } from '../helpers';
-import { authorizationCodeToken, installApp, registerApp, startTestOauthServer, type TestOauthServer } from '../oauth-helpers';
+import {
+  authorizationCodeToken,
+  installApp,
+  jsonAnswer,
+  realGuardedFetch,
+  registerApp,
+  startTestOauthServer,
+  type TestOauthServer,
+} from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
@@ -46,21 +55,18 @@ describe('authorization server fetch budget', async () => {
 
   beforeAll(async () => {
     oauth = await startTestOauthServer();
-    const realFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    vi.mocked(guardedFetch).mockImplementation(async (url, init) => {
       if (url === CIMD_ID || url === SECTOR_CLIENT_ID) {
         fetched.push(url);
-        const document = { ...cimdDocument, client_id: url, ...(url === SECTOR_CLIENT_ID && { sector_identifier_uri: SECTOR_URI }) };
-        return new Response(JSON.stringify(document), { headers: { 'content-type': 'application/json' } });
+        return jsonAnswer(url, 200, { ...cimdDocument, client_id: url, ...(url === SECTOR_CLIENT_ID && { sector_identifier_uri: SECTOR_URI }) });
       }
       if (url === SECTOR_URI) {
         fetched.push(url);
-        return new Response(JSON.stringify([REDIRECT_URI]), { headers: { 'content-type': 'application/json' } });
+        return jsonAnswer(url, 200, [REDIRECT_URI]);
       }
-      if (!new URL(url).hostname.endsWith(FLOODED_HOST)) return realFetch(input, init);
+      if (!new URL(url).hostname.endsWith(FLOODED_HOST)) return realGuardedFetch(url, init);
       fetched.push(url);
-      return new Response('not found', { status: 404 });
+      return jsonAnswer(url, 404, 'not found');
     });
   });
   afterAll(async () => {

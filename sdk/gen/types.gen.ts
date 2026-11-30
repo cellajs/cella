@@ -488,6 +488,25 @@ export type StreamError = {
 };
 
 /**
+ * An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.
+ */
+export type ImageAsset = {
+  /**
+   * Its URL on the media asset origin, named by the SHA-256 of its bytes
+   */
+  url: string;
+  /**
+   * In pixels
+   */
+  width: number;
+  /**
+   * In pixels
+   */
+  height: number;
+  contentType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
+};
+
+/**
  * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.
  */
 export type LtiInstallation = {
@@ -4693,6 +4712,161 @@ export type CatchUpMyStreamResponses = {
 };
 
 export type CatchUpMyStreamResponse = CatchUpMyStreamResponses[keyof CatchUpMyStreamResponses];
+
+export type ResolveLinkCardData = {
+  body: {
+    /**
+     * The page, an https URL on the default port
+     */
+    url: string;
+    /**
+     * Reads the page again, past a card or a failure the cache holds
+     */
+    refresh?: boolean;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve';
+};
+
+export type ResolveLinkCardErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ResolveLinkCardError = ResolveLinkCardErrors[keyof ResolveLinkCardErrors];
+
+export type ResolveLinkCardResponses = {
+  /**
+   * Link card
+   */
+  200: {
+    /**
+     * The URL that answered: the one requested, or where its redirects ended
+     */
+    url: string;
+    /**
+     * From the page's `og:type`
+     */
+    type: 'link' | 'article' | 'video';
+    /**
+     * Plain text; empty when the page names none
+     */
+    title: string;
+    /**
+     * Plain text; empty when the page names none
+     */
+    description: string;
+    /**
+     * The page's `og:site_name`, or else its hostname
+     */
+    publisher: string;
+    /**
+     * The copy of the page's preview image
+     */
+    image: ImageAsset | null;
+    /**
+     * The copy of the page's icon
+     */
+    icon: ImageAsset | null;
+    /**
+     * When the API read the page
+     */
+    fetchedAt: string;
+    /**
+     * Whether the card came from the cache, without reading the page
+     */
+    cached: boolean;
+  };
+};
+
+export type ResolveLinkCardResponse = ResolveLinkCardResponses[keyof ResolveLinkCardResponses];
+
+export type ImportLinkImageData = {
+  body: {
+    /**
+     * The image, an https URL on the default port
+     */
+    url: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image';
+};
+
+export type ImportLinkImageErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ImportLinkImageError = ImportLinkImageErrors[keyof ImportLinkImageErrors];
+
+export type ImportLinkImageResponses = {
+  /**
+   * Image asset
+   */
+  200: ImageAsset;
+};
+
+export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
 export type PreviewChannelLinkData = {
   body?: never;

@@ -212,6 +212,9 @@ import type {
   HandleMcpData,
   HandleMcpErrors,
   HandleMcpResponses,
+  ImportLinkImageData,
+  ImportLinkImageErrors,
+  ImportLinkImageResponses,
   InitiateLtiLaunchLoginData,
   InitiateLtiLaunchLoginErrors,
   InitiateLtiLaunchLoginResponses,
@@ -353,6 +356,9 @@ import type {
   ResendInvitationWithTokenData,
   ResendInvitationWithTokenErrors,
   ResendInvitationWithTokenResponses,
+  ResolveLinkCardData,
+  ResolveLinkCardErrors,
+  ResolveLinkCardResponses,
   ResubscribeNotificationsData,
   ResubscribeNotificationsErrors,
   ResubscribeNotificationsResponses,
@@ -516,6 +522,7 @@ import {
   zGetUploadTokenResponse,
   zGetUserResponse,
   zGetYjsTokenResponse,
+  zImportLinkImageResponse,
   zInviteMembersResponse,
   zInviteUsersResponse,
   zLeaveMembershipResponse,
@@ -554,6 +561,7 @@ import {
   zRemoveUserFactorResponse,
   zResendInvitationResponse,
   zResendInvitationWithTokenResponse,
+  zResolveLinkCardResponse,
   zResubscribeNotificationsResponse,
   zRevokeApiKeyResponse,
   zRevokeMySessionsResponse,
@@ -2115,6 +2123,61 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zCatchUpMyStreamResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/me/stream:catch-up',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Resolve a link card
+ *
+ * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
+ *
+ * @param {resolveLinkCardData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.body.url - `string`
+ * @param {boolean=} options.body.refresh - `boolean` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const resolveLinkCard = <ThrowOnError extends boolean = true>(
+  options: Options<ResolveLinkCardData, ThrowOnError>,
+): RequestResult<ResolveLinkCardResponses, ResolveLinkCardErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ResolveLinkCardResponses, ResolveLinkCardErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zResolveLinkCardResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Import an image
+ *
+ * Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image** ·· [importLinkImage](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image) ·· _link-cards · cella_
+ *
+ * @param {importLinkImageData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.body.url - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const importLinkImage = <ThrowOnError extends boolean = true>(
+  options: Options<ImportLinkImageData, ThrowOnError>,
+): RequestResult<ImportLinkImageResponses, ImportLinkImageErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ImportLinkImageResponses, ImportLinkImageErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zImportLinkImageResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image',
     ...options,
     headers: {
       'Content-Type': 'application/json',

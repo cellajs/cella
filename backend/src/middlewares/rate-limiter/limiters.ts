@@ -100,6 +100,16 @@ export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', 
   description: 'Registrations for each user.',
 });
 
+/**
+ * A pace: each link card or image import fetches from a host the member names, and a member pastes links one at a
+ * time. A card read from the cache counts too.
+ */
+export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
+  limits: { points: 30, duration: 60 },
+  name: 'Link previews',
+  description: 'Link cards and image imports for each user.',
+});
+
 /** Keyed by IP, across accounts. Each account also has its own budget, with a lockout mail, in `verifyTotp`. */
 export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerification', ['ip'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: proofSuccessStatusCodes },

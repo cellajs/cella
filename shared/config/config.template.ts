@@ -248,6 +248,7 @@ export const config = {
     ltiPlatform: false,
     publicCounts: false,
     userProfiles: true,
+    linkCards: false,
   },
 
   shareTarget: undefined as ShareTargetConfig | undefined,
@@ -342,7 +343,7 @@ export const config = {
 
   /**
    * Origin of the media asset CDN, which serves re-hosted images as immutable content-hash objects. A media block may
-   * reference an asset by URL there. Empty while no asset service is configured, so no URL passes as an asset.
+   * reference an asset by URL there. Empty: the public bucket's `s3.publicCDNUrl`, where link cards store their copies.
    */
   mediaAssetOrigin: '',
 
