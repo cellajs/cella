@@ -1,4 +1,4 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
 import type { ChannelEntityType, ProductEntityType, TrackedEventType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
@@ -62,6 +62,18 @@ export interface BackendRoute {
   /** Mount path, e.g. `/me` or `/tenants/:tenantId/organizations/:organizationId/attachments`. */
   path: string;
   app: BackendRouteApp;
+}
+
+/**
+ * A request that reaches the API from outside the app's pages by design, such as a platform's cross-site form post or
+ * a mail provider's one-click unsubscribe with no Origin. The CSRF check admits it. Its route must prove the caller by
+ * its protocol (a token, a nonce, a signature or a key), never by the session cookie.
+ */
+export interface CrossSiteRequest {
+  /** Runs on every request ahead of routing, where `ctx.req.path` is the routed path; it must match nothing else. */
+  matches: (ctx: Context<Env>) => boolean;
+  /** Takes no request span and no request log line, for a route whose own span or line would come back to it. */
+  untraced?: true;
 }
 
 /** A subject row as the notification machinery needs it; modules return their own rows widened to this. */
@@ -205,6 +217,8 @@ export interface BackendModule extends ModuleConfig {
   routes?: BackendRoute[];
   /** The app's worker this module runs (see {@link BackendWorker}). */
   worker?: BackendWorker;
+  /** Requests of this module's routes that the CSRF check admits (see {@link CrossSiteRequest}). */
+  crossSiteRequests?: CrossSiteRequest[];
 }
 
 const backendModules: BackendModule[] = [];
@@ -213,6 +227,7 @@ const backendJobs: BackendJob[] = [];
 const backendQueues: BackendQueue[] = [];
 const backendRoutes: BackendRoute[] = [];
 const backendWorkers: BackendWorker[] = [];
+const backendCrossSiteRequests: CrossSiteRequest[] = [];
 
 /** Metadata goes to the shared registry, capabilities to registration listeners. Call once at module-load time. */
 export function defineBackendModule(module: BackendModule): void {
@@ -226,6 +241,7 @@ export function defineBackendModule(module: BackendModule): void {
     jobs = [],
     queues = [],
     routes = [],
+    crossSiteRequests = [],
     notifications: _notifications,
     signals: _signals,
     channelShareLink: _channelShareLink,
@@ -239,11 +255,15 @@ export function defineBackendModule(module: BackendModule): void {
   backendQueues.push(...queues);
   backendRoutes.push(...routes);
   if (worker) backendWorkers.push(worker);
+  backendCrossSiteRequests.push(...crossSiteRequests);
   for (const listener of listeners) listener(module);
 }
 
 /** Route mounts from every module definition, in registration order, the order the entrypoint applies them in. */
 export const getBackendRoutes = (): readonly BackendRoute[] => backendRoutes;
+
+/** Cross-site requests from every module definition, which the global middlewares read on each request. */
+export const getCrossSiteRequests = (): readonly CrossSiteRequest[] => backendCrossSiteRequests;
 
 /** Jobs from every module definition, in registration order. */
 export const getBackendJobs = (): readonly BackendJob[] => backendJobs;

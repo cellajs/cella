@@ -21,7 +21,7 @@ Base config: [shared/config/config.default.ts](../shared/config/config.default.t
 
 ## Middleware & guards
 
-The API is same-origin: it has no CORS middleware. Guards and their usual chains: [Permissions](./docs/PERMISSIONS.md#guards).
+The API is same-origin: it has no CORS middleware. A form post another site or a server sends by design passes the CSRF check only as an entry of its module's `crossSiteRequests`, beside the protocol that proves it. Guards and their usual chains: [Permissions](./docs/PERMISSIONS.md#guards).
 
 - Type an operation on the narrowest context it needs: `DbContext`, `ActorContext` (no user row), `OrgContext`, `UserContext` (session fields only behind `userGuard`).
 - Mount `actorGuard` only on routes whose operations take `ActorContext`: an API key or access token sets no `ctx.var.user`.
