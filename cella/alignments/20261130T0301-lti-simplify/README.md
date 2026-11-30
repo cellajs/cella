@@ -1,6 +1,6 @@
 ---
 breaking: true
-clientCacheBump: false
+clientCacheBump: true
 caughtBy: compiler
 grep: lti_installation_disabled, lti_channel_type_not_allowed, lti_channel_type_holds_no_tabs, lti_deployment_unknown, deploymentIds, maxLtiDeployments, addLtiDeployment, ltiServiceScope, accessScopeOfLtiService, ltiToolScopes, ltiTabTypeRefusal, maxContextsPerHour, recordLtiImportWaiting, countLtiImportsSince, planLtiContextChannel, storedLtiContextChannel, listLtiResourceLinksQuerySchema, listLtiTabsQuerySchema, launchCustom, waiting, privateJwk
 generate: true
