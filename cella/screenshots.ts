@@ -1,7 +1,7 @@
 import { defineScreenshotsBase, type Page } from '@cellajs/cli/screenshots';
 import { listMyMemberships, listOrganizations } from '../sdk/gen/index.ts';
 import { fileKindNames } from '../shared/src/utils/file-kind.ts';
-import { apiClient } from './a11y.ts';
+import { apiClient, openMenuSheet } from './a11y.ts';
 
 /**
  * Hidden entities fold away: the list a visitor reads is the active one, and the row keeps its count. A fold takes
@@ -12,12 +12,9 @@ const foldHidden = async (page: Page) => {
   while (await unfolded.count()) await unfolded.first().click();
 };
 
-/**
- * Opens the menu sheet, which the shots that show the organization list want standing open. The keyboard shortcut,
- * not the button: `#menu-nav` is the mobile bottom bar's, the sidebar's has no id, and a click leaves a hover state.
- */
+/** Opens the menu sheet, which the shots that show the organization list want standing open. */
 export const openMenu = async (page: Page) => {
-  await page.keyboard.press('Alt+M');
+  await openMenuSheet(page);
   await page.locator('#nav-sheet').waitFor();
 
   // "Keep open" puts the sheet beside the content; without it the sheet covers the page. The preference lives in the
@@ -181,7 +178,7 @@ export default defineScreenshotsBase({
       open: async (page) => {
         await page.locator('.rdg-row').first().waitFor();
         await tidyHeader(page);
-        await page.keyboard.press('Alt+M');
+        await openMenuSheet(page);
         await page.locator('#nav-sheet').waitFor();
         await foldHidden(page);
         await hideDevUi(page);

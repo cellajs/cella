@@ -11,20 +11,22 @@ export const apiClient = ({ backendUrl, header }: Session) => {
   return client;
 };
 
-export const openMenuSheet = async (page: Page) => {
-  await page.keyboard.press('Alt+M');
+/**
+ * Presses a main nav button by its English name, in whichever nav the layout draws. A dispatched click leaves no hover
+ * state or tooltip behind, which a screenshot would show.
+ */
+const pressNavItem = async (page: Page, name: string) => {
+  const navs = page.locator('#sidebar-nav, #bottom-bar-nav, #floating-nav');
+  // A substring: a count badge or the account's avatar adds to the label
+  await navs.getByRole('button', { name }).filter({ visible: true }).dispatchEvent('click');
   await settle(page);
 };
 
-export const openSearchSheet = async (page: Page) => {
-  await page.keyboard.press('ControlOrMeta+K');
-  await settle(page);
-};
+export const openMenuSheet = (page: Page) => pressNavItem(page, 'Menu');
 
-export const openAccountSheet = async (page: Page) => {
-  await page.keyboard.press('Alt+A');
-  await settle(page);
-};
+export const openSearchSheet = (page: Page) => pressNavItem(page, 'Search');
+
+export const openAccountSheet = (page: Page) => pressNavItem(page, 'Account');
 
 /**
  * The template's pages and states for `pnpm cella a11y`, synced with the UI they describe: every page type plus the
@@ -76,7 +78,17 @@ export default defineA11yBase({
     { id: 'docs-page', path: '/docs/page/quickstart', auth: false },
     // The floating nav's buttons are Tab stops at this width only
     { id: 'docs-page-phone', path: '/docs/page/architecture', auth: false, context: { viewport: { width: 390, height: 800 } } },
-    { id: 'docs-search', overlay: true, path: '/docs/overview', auth: false, open: openSearchSheet },
+    {
+      id: 'docs-search',
+      overlay: true,
+      path: '/docs/overview',
+      auth: false,
+      // The docs keep their own Mod + K
+      open: async (page) => {
+        await page.keyboard.press('ControlOrMeta+K');
+        await settle(page);
+      },
+    },
 
     // Authentication
     { id: 'sign-in', path: '/auth/authenticate', auth: false, forms: ['required', 'personal', 'sign-in'] },

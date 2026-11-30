@@ -5,7 +5,6 @@ import { appConfig } from 'shared';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useBreakpointAbove, useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { useHotkeys } from '~/hooks/use-hotkeys';
 import { navSheetId, useSheeter } from '~/modules/common/sheeter/use-sheeter';
 import type { UserMenuItem } from '~/modules/me/types';
 import { FloatingNav, type FloatingNavItem } from '~/modules/navigation/floating-nav/floating-nav';
@@ -123,14 +122,6 @@ export function AppNav() {
     if (menuItem) openItemSheet(menuItem, triggerRef, organization);
     openOrganizationLobby(organization);
   };
-
-  // Each needs Ctrl, Alt or Meta: a letter alone or with Shift is typed by speech input and fires by accident (WCAG 2.1.4).
-  // Not Alt + F: Chrome on Windows opens its own menu with it.
-  useHotkeys([
-    ['Alt + A', () => triggerNavItem('account')],
-    ['Mod + K', () => triggerNavItem('search')],
-    ['Alt + M', () => triggerNavItem('menu')],
-  ]);
 
   // Without a nav bar the menu is the navigation: beside the page on every screen above a phone, whatever the preference
   const isMenuAlwaysOpen = !navBar && !isMobile;
