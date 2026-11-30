@@ -9,6 +9,9 @@ const specPath = join(sdkGenDir, 'openapi.json');
 /** The generated SDK files the docs pages fetch, as paths under sdk/gen. */
 const sdkFiles = ['openapi.json', 'zod.gen.ts', 'types.gen.ts'];
 
+const retentionId = 'virtual:retention-schedule';
+const resolvedRetentionId = `\0${retentionId}`;
+
 /** Every docs.gen file, derived from the spec and derived again only when the spec file changes. */
 let docsCache: { mtimeMs: number; files: Map<string, string> } | undefined;
 const docsFiles = (): Map<string, string> => {
@@ -21,10 +24,19 @@ const docsFiles = (): Map<string, string> => {
 /**
  * Vite plugin: serves the API docs files at /static/... and emits them there in a build, so they are fetched, not
  * bundled. `openapi.json` and the type and zod indexes come from sdk/gen; `docs.gen/` is derived from that spec here.
- * A deploy writes its environment's spec over `sdk/gen/openapi.json` first, so both carry that environment's values.
+ * `virtual:retention-schedule` bundles the spec's `x-retention`, which the privacy and docs pages render.
+ * A deploy writes its environment's spec over `sdk/gen/openapi.json` first: all of them carry that environment's values.
  */
 export const sdkStatic = (): Plugin => ({
   name: 'sdk-static',
+  resolveId: (id) => (id === retentionId ? resolvedRetentionId : undefined),
+  load(id) {
+    if (id !== resolvedRetentionId) return;
+    this.addWatchFile(specPath);
+    const schedule = existsSync(specPath) ? JSON.parse(readFileSync(specPath, 'utf-8'))['x-retention'] : undefined;
+    if (!schedule) this.error(`${specPath} has no x-retention: run pnpm sdk`);
+    return `export const retentionSchedule = ${JSON.stringify(schedule)};`;
+  },
   configureServer(server) {
     server.middlewares.use('/static', (req, res, next) => {
       const path = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\//, '');

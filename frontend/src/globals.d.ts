@@ -25,3 +25,8 @@ declare module 'virtual:docs-search-sections' {
 declare module 'virtual:docs-sizes' {
   export const docsSizes: Record<string, import('../vite/docs-frontmatter').DocSize>;
 }
+
+/** The spec's `x-retention`, bundled at build time (vite/sdk-static.ts). */
+declare module 'virtual:retention-schedule' {
+  export const retentionSchedule: import('shared/retention-schedule').RetentionSchedule;
+}

@@ -106,7 +106,7 @@ What a delete or an archive does depends on the entity:
 
 Whichever way a row leaves, the files and collaborative document it stored go after it.
 
-Your app sets every period in `appConfig.retention`. The nightly `retention` job removes rows past their period. The hourly `tenants-removal` job removes a deleted tenant past its period and a tenant past its expiry, such as a demo. Daily database backups and earlier versions of stored files are kept for the backup period. They serve disaster recovery only.
+Your app sets every period in `appConfig.retention`. The nightly `retention` job removes rows past their period. The hourly `tenants-removal` job removes a deleted tenant past its period and a tenant past its expiry, such as a demo. [Data retention](./DATA_RETENTION.md) lists, per entity type and record, when the row and its last copy are gone.
 
 ## Scaling
 

@@ -1,8 +1,6 @@
-import { appConfig } from 'shared';
+import type { TKey } from '~/lib/i18n-locales';
 import type { AccessibilityReview, LegalTexts, SharedDataType, Subprocessor } from '~/modules/marketing/legal/legal-types';
 import { lazyNamed } from '~/utils/lazy-named';
-
-const { retention } = appConfig;
 
 export type LegalSubject = keyof typeof legalConfig;
 
@@ -14,6 +12,7 @@ export const legalConfig = {
     sections: [
       { id: 'overview', label: null },
       { id: 'how-we-use-data', label: 'Data we process' },
+      { id: 'retention', label: 'How long we keep data' },
       { id: 'data-processing', label: 'Who sees your data' },
       { id: 'subprocessors', label: 'Subprocessors' },
       { id: 'cookies', label: 'Cookies and storage' },
@@ -82,6 +81,7 @@ export const subprocessors: Subprocessor[] = [
     purposes: ['Transactional email delivery', 'Email deliverability tracking'],
     country: 'France',
     dpa: { signed: true, effectiveDate: '2023-01-01', url: 'https://www.brevo.com/legal/termsofuse/#data-processing-agreement' },
+    retention: { what: 'Email delivery logs', days: 30 },
   },
   {
     slug: 'transloadit',
@@ -121,15 +121,6 @@ export const sharedDataTypes: SharedDataType[] = [
     dataCategories: ['name', 'email address', 'profile', 'sign-in methods', 'preferences', 'organizations and roles'],
     dataSubjects: ['end users'],
     storageLocation: 'Primary database (EU)',
-    retentionPeriod: [
-      'Account: until you delete it',
-      `Account an LTI platform's member list made, never opened: ${retention.unlaunchedLtiAccountDays} days after it is made, once it is in no organization and the platform is disconnected`,
-      `History of your changes: ${retention.activityDays} days longer`,
-      'What you created: stays with your organization, credited to a deleted user',
-      `What you delete: ${retention.deletedItemsDays} days, then removed for good`,
-      `Invitations: ${retention.invitationDays} days after the last mail, ${retention.declinedInvitationHoldDays} days after one is declined`,
-      'Email delivery logs: 30 days',
-    ],
   },
   {
     slug: 'auth_sessions',
@@ -139,11 +130,6 @@ export const sharedDataTypes: SharedDataType[] = [
     dataCategories: ['device and browser', 'hashed IP address with country and network'],
     dataSubjects: ['end users'],
     storageLocation: 'Primary database (EU)',
-    retentionPeriod: [
-      `Sessions: ${retention.sessionDaysAfterExpiry} days after they end`,
-      `Known devices: ${retention.deviceDaysSinceSignIn} days after you last signed in from one, or until you delete your account`,
-      `Push subscriptions: ${retention.pushSubscriptionDaysUnseen} days after your browser last renewed one, or until you turn push off`,
-    ],
   },
   {
     slug: 'requests',
@@ -153,7 +139,6 @@ export const sharedDataTypes: SharedDataType[] = [
     dataCategories: ['name', 'email address', 'message'],
     dataSubjects: ['visitors', 'end users'],
     storageLocation: 'Primary database (EU)',
-    retentionPeriod: [`${retention.requestDays} days`],
   },
   {
     slug: 'activity',
@@ -163,7 +148,6 @@ export const sharedDataTypes: SharedDataType[] = [
     dataCategories: ['history of your changes', 'notifications', 'what you have seen'],
     dataSubjects: ['end users'],
     storageLocation: 'Primary database (EU)',
-    retentionPeriod: [`${retention.activityDays} days`],
   },
   {
     slug: 'error_data',
@@ -180,10 +164,37 @@ export const sharedDataTypes: SharedDataType[] = [
     ],
     dataSubjects: ['end users'],
     storageLocation: 'The monitoring service this app reports to',
-    retentionPeriod: ['As that service keeps it'],
     optional: true,
   },
 ];
+
+/**
+ * The privacy page's words for each record of the retention schedule, by its `what`. `null` keeps a record that names
+ * no one, or lives minutes, off the page; a record missing here shows its `what`, in English, until an app words it.
+ */
+export const retentionRecordLabels: Partial<Record<string, TKey | null>> = {
+  'Demo tenants, with everything in them': 'c:retention.demo',
+  'Access, admin and sign-in records': 'c:retention.audit_records',
+  'History of product edits': 'c:retention.product_edits',
+  'Seen marks': 'c:retention.seen_by',
+  Notifications: 'c:retention.notifications',
+  Sessions: 'c:retention.sessions',
+  'Known devices': 'c:retention.devices',
+  'Push subscriptions': 'c:retention.push_subscriptions',
+  'Pending invitations': 'c:retention.pending_invitations',
+  'Declined invitations': 'c:retention.declined_invitations',
+  'Contact messages, waitlist entries and info requests': 'c:retention.requests',
+  'Single-use tokens, such as sign-in links and codes': 'c:retention.tokens',
+  'API keys': 'c:retention.api_keys',
+  'Accounts an LTI member import made for someone who never launched': 'c:retention.unlaunched_accounts',
+  'OAuth server records, such as grants and codes': 'c:retention.oauth_grants',
+  'OAuth server records once used': 'c:retention.used_oauth_grants',
+  'Rate limit counters': 'c:retention.rate_limits',
+  'Passkey challenges': null,
+  'LTI connections a registration left pending': null,
+  'Counters of a removed channel': null,
+  'Counters of a removed product': null,
+};
 
 /**
  * Accessibility review results the statement shows, nothing is claimed before a review. `pnpm cella a11y report --publish`

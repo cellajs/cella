@@ -1,0 +1,37 @@
+---
+title: Data retention
+description: "How long each entity type and record lives and when its last copy is gone, rendered from the spec's x-retention."
+order: 4
+keywords: retention, gdpr, deletion, backups, tombstone, privacy, periods, x-retention
+---
+
+import Content from "../../../../../cella/docs/DATA_RETENTION.md";
+import { RetentionCopies, RetentionEntities, RetentionRecords } from "~/modules/docs/retention-tables";
+
+<Content />
+
+## How to read it
+
+A row is gone after its period, plus a partition's width for a partitioned table, plus the wait for its job's next run. Its last copy is gone after that, plus the storage cleanup run when files or a collaborative document follow, plus the longest copy period. Each time is an upper bound to the hour; the privacy page rounds it to whole days.
+
+A hold differs per kind. A deleted tenant can be restored by a system admin until its period ends. A deleted product is a hidden tombstone that tells absent clients of the delete, and nobody restores it.
+
+## Entities
+
+<RetentionEntities />
+
+## Records
+
+<RetentionRecords />
+
+## Copies
+
+<RetentionCopies />
+
+Database backups are kept in another region and serve disaster recovery only. Uploaded files have no copy outside their region.
+
+## Changing a period
+
+A raised period changes the privacy page at the next deploy, and the policy promises two weeks' notice of a material change: announce a raised period before it ships. A lowered period needs no notice. The `sdk/gen/openapi.json` diff of a pull request shows every change.
+
+The privacy page words each record through `retentionRecordLabels` in `frontend/src/modules/marketing/legal/legal-config.ts`, keyed by its `what`. A record missing there shows its `what`, and `null` keeps a record off the page. A processor's own period shows in the subprocessors table.
