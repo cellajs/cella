@@ -3,6 +3,7 @@ import { getMe } from 'sdk';
 import { type ConfigSwitch, isSwitchOn } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { appGateExceptions } from '#/core/app-gate-exceptions';
 import type { Env } from '#/core/context';
 import { defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
@@ -53,13 +54,14 @@ const operationsOf = (app: OpenAPIHono<Env>): Operation[] => {
 
 /**
  * Routes that take a request without a limiter, each with what bounds the work one request causes; every read has the
- * read pace unless it declares a limiter. A route an app adds to this list names that bound the same way.
+ * read pace unless it declares a limiter. The app lists its own in `appGateExceptions.routesWithoutLimiter`.
  */
 const routesWithoutLimiter: Record<string, string> = {
   signOut: "ends only the caller's own session",
   markNotificationsRead: "one update of at most 200 of the caller's own rows, idempotent",
   updateNotificationPreferences: "one row of the caller's own",
   removePushSubscription: "deletes the caller's own row only",
+  ...appGateExceptions.routesWithoutLimiter,
 };
 
 /** A route whose config switch is off is refused before any guard runs (`x-enabled-by`). */
@@ -141,7 +143,7 @@ describe('Route guards', async () => {
     for (const operation of unlimited) {
       expect(
         routesWithoutLimiter[operation.operationId],
-        `${nameOf(operation)} takes requests without a limiter: give it xRateLimiter, or add it to routesWithoutLimiter with what bounds its cost`,
+        `${nameOf(operation)} takes requests without a limiter: give it xRateLimiter, or name what bounds its cost in appGateExceptions.routesWithoutLimiter`,
       ).toBeDefined();
     }
     const stale = Object.keys(routesWithoutLimiter).filter((operationId) => !unlimited.some((operation) => operation.operationId === operationId));

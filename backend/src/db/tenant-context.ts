@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
+import { appConfig } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
+import { loadTenant } from '#/modules/tenants/load-tenant';
+import { getIsoDate } from '#/utils/iso-date';
 
 /** What each live tenant transaction runs as, so a nested request for the same tenant joins it on its connection. */
 const openTransactions = new WeakMap<DbOrTx, TenantSessionVars & { readOnly: boolean }>();
@@ -71,6 +74,19 @@ const requestTransaction = async <T>(
  */
 export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T> =>
   tenantTransaction({ tenantId, includeDeleted: false }, true, fn);
+
+/**
+ * Read-only RLS transaction for a public read, on a route without `tenantGuard`: `fn` runs only for a tenant that is
+ * active, not past its end and of a kind that shares with the public (`appConfig.tenantKinds`). A lookup that finds the
+ * tenant from a key of no tenant, such as a share code, filters on `publiclyServedTenant` itself.
+ * @returns undefined for an unknown tenant or one no public read serves, without running `fn`.
+ */
+export const publicTenantRead = async <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T | undefined> => {
+  const tenant = await loadTenant(tenantId);
+  const serves =
+    tenant?.status === 'active' && (!tenant.expiresAt || tenant.expiresAt > getIsoDate()) && appConfig.tenantKinds[tenant.kind].publicSharing;
+  return serves ? tenantReadById(tenantId, fn) : undefined;
+};
 
 /** Read-write RLS transaction for a scheduled job that works one tenant's rows, as {@link tenantReadById} reads them. */
 export const tenantContextById = <T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>

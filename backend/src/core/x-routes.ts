@@ -1,6 +1,7 @@
 import { createRoute, type z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
+import { appGateExceptions } from '#/core/app-gate-exceptions';
 import type { Env } from '#/core/context';
 import {
   collectExtensionMiddleware,
@@ -198,8 +199,9 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
  * order: the error page (a 302 or 303 route), the config switch gate (`xEnabledBy`), `xCache`, `xGuard` with, right after the
  * guard that authenticates the session, the anonymous gate of a user-level route that does not admit an anonymous
  * session (`xAnonymous`, documented as `x-anonymous`), `xRateLimiter`, the preconditions of a route for one channel or
- * product (`preconditionTarget`: entity tags and `If-Match`), the route's own `middleware`, then validation and the
- * handler. A route that is off answers before any guard shows how it authenticates: the switch needs no caller.
+ * product (`preconditionTarget`: entity tags and `If-Match`, unless the app names the route in `appGateExceptions`),
+ * the route's own `middleware`, then validation and the handler. A route that is off answers before any guard shows
+ * how it authenticates: the switch needs no caller.
  * `middleware` runs after the guards and may read the actor.
  * A GET route that declares no limiter takes `readLimiter`, and a limiter a guard runs itself (`limiters`) is
  * documented on every route that lists the guard.
@@ -220,7 +222,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const limited = config.method === 'get' && !config.xRateLimiter?.length ? { ...config, xRateLimiter: [readLimiter] } : config;
   const extensionMiddleware = collectExtensionMiddleware(limited);
   const existing = [config.middleware ?? []].flat();
-  const target = preconditionTarget(config);
+  const target = Object.hasOwn(appGateExceptions.routesWithoutPreconditions, config.operationId) ? undefined : preconditionTarget(config);
 
   // The operation name first, then the error page, so every refusal finds both, the switch gate's included.
   const operation = checksAuthoringRules ? [operationMiddleware(config.operationId)] : [];
