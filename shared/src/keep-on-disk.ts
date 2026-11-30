@@ -19,7 +19,7 @@ const sharedPatterns = [
  *   pino package, and resolves transport targets like 'pino-pretty' by name from the caller, so
  *   neither survives being inlined.
  * `packages` are plain names: the service's own additions (a native addon, a replication driver) and
- * the app's `appKeepOnDisk` (`backend/src/bundle-config.ts`).
+ * the app's `appKeepOnDisk` (`backend/src/bundle-config.app.ts`).
  *
  * A service image installs only the service's `dependencies` (`pnpm install --prod`), so `dependencies` holds packages
  * kept on disk and every inlined package is a devDependency. A `dependencies` entry the bundle would inline throws here.

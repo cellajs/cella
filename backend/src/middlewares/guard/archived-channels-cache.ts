@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { entityIdColumnName } from 'shared';
 import type { DbContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 import { TTLCache } from '#/lib/ttl-cache';
 
 const cacheKey = (tenantId: string, organizationId: string) => `${tenantId}:${organizationId}`;
@@ -10,7 +10,7 @@ const archivedChannelCache = new TTLCache<ReadonlySet<string>>({ maxSize: 5000, 
 
 const noArchivedChannels: ReadonlySet<string> = new Set();
 
-/** Read per call, never at module load, as `channel-tables.ts` asks. */
+/** Read per call, never at module load, as `channel-tables.app.ts` asks. */
 const tablesBelowOrganization = () =>
   Object.entries(channelTables)
     .filter(([channelType]) => channelType !== 'organization')

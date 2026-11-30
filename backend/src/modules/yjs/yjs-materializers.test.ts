@@ -1,4 +1,4 @@
-import '#/modules';
+import '#/modules.app';
 
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';

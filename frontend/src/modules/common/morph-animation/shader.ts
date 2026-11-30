@@ -35,7 +35,7 @@ out vec4 outColor;
 const vec3 ORCHID = vec3(0.706, 0.416, 0.902);
 const vec3 VIOLET = vec3(0.541, 0.376, 0.941);
 const vec3 PERIWINKLE = vec3(0.392, 0.455, 0.969);
-/* marketing gradient hues (styling/gradients.css) */
+/* marketing gradient hues (styling/gradients.app.css) */
 const vec3 PEACH = vec3(1.000, 0.780, 0.576);
 const vec3 BLUE = vec3(0.224, 0.627, 0.984);
 const vec3 PURPLE = vec3(0.765, 0.470, 0.945);

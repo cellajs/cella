@@ -14,7 +14,7 @@ import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organ
 import { organizationContract } from '#/modules/organization/organization-schema';
 import { log } from '#/utils/logger';
 import { filterWithRejection, takeWithRestriction } from '#/utils/rejection-utils';
-import { defaultWelcomeText } from '#json/text-blocks.json';
+import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
  * Creates organizations in the request's tenant, each with its creator as admin. A tenant holds one organization: the

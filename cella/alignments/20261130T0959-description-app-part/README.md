@@ -6,15 +6,16 @@ clientCacheBump: false
 # An app's own deployment lines have a file of their own
 
 An app that edited `cella/infra/description.yml` moves its own lines into `cella/infra/description.app.yml`, as whole
-entries or as patches of the template's, reverts `description.yml`, lists the new file under `ignored`, and compares the
-printed description before and after. An environment whose description moved owes one apply.
+entries or as patches of the template's, reverts `description.yml`, and compares the printed description before and
+after. An environment whose description moved owes one apply.
 
 ## What & why
 
 `@cellajs/cli` 0.13.0 merges `cella/infra/description.app.yml` into `description.yml` before it checks the description.
 Maps merge key by key, the template's keys first. Lists join, the template's members first. Any other value of the
 app's replaces the template's, and `pnpm cella infra description` lists each replacement on stderr. The template ships
-no such file, and an upgrade keeps it. The app's lines then never conflict with a template edit beside them.
+no such file, and its `.app.` name keeps it out of an upgrade with no `cella.config.ts` entry. The app's lines then
+never conflict with a template edit beside them.
 
 ## Blast radius
 
@@ -33,10 +34,9 @@ No script: manual.
 3. Move each service, runtime secret, store or managed key of the app's own into it whole, with its comments.
 4. For an entry of the template the app changed, write only what changed: an added list member as a list of the new members (`COOKIE_SECRET: { services: [reports] }`), a changed value as its key with the app's value. A per-mode value states every mode.
 5. Revert `cella/infra/description.yml` to the template's text.
-6. Add `cella/infra/description.app.yml` to `ignored` in `cella/cella.config.ts`.
-7. Print the description again per mode and diff it with step 1's: only the order of `runtimeSecrets` may differ. Its stderr lists each value the app's file replaces: check that each is one the app meant to set.
-8. A load that refuses an entry as declared twice found a patch with every required field of the template's entry: drop the fields the app leaves as they are, or keep that edit in `description.yml` with a `# fork:` marker.
-9. Where step 7 showed a difference, run `pnpm cella infra apply --mode <mode>` once per environment that follows releases, after the move merges: until then its scheduled runs end **apply needed** on `runtimeSecrets changed`.
+6. Print the description again per mode and diff it with step 1's: only the order of `runtimeSecrets` may differ. Its stderr lists each value the app's file replaces: check that each is one the app meant to set.
+7. A load that refuses an entry as declared twice found a patch with every required field of the template's entry: drop the fields the app leaves as they are, or keep that edit in `description.yml` with a `# fork:` marker.
+8. Where step 6 showed a difference, run `pnpm cella infra apply --mode <mode>` once per environment that follows releases, after the move merges: until then its scheduled runs end **apply needed** on `runtimeSecrets changed`.
 
 ## Verify
 

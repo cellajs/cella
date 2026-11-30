@@ -1,4 +1,4 @@
-import { appSecretColumns, appSecretLookingColumns } from '#/db/app-secret-columns';
+import { appSecretColumns, appSecretLookingColumns } from '#/db/secret-columns.app';
 
 /**
  * Secret-bearing columns, by table name: the one declaration that three consumers derive from. `createSelectSchema`

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { defaultHeaders } from './fixtures';

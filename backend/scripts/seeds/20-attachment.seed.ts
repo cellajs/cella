@@ -4,7 +4,7 @@ import { deriveDocument } from 'shared/utils/derive-description-core';
 import { getSeedDb } from '#/db/db';
 import { mockStx, mockUuid, setMockContext, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { type AttachmentSeedPlacement, seedAttachmentPlacements } from '#/modules/attachment/attachment-placement';
+import { type AttachmentSeedPlacement, seedAttachmentPlacements } from '#/modules/attachment/attachment-placement.app';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
 import { defaultAdminUser } from '../fixtures';

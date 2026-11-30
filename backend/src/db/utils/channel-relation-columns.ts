@@ -10,7 +10,7 @@ import {
   type NullableAncestorType,
   type ProductEntityType,
 } from 'shared';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 
 type NotNullUuid = ReturnType<ReturnType<typeof uuid>['notNull']>;
 type NullableUuid = ReturnType<typeof uuid>;
@@ -18,7 +18,7 @@ type NullableUuid = ReturnType<typeof uuid>;
 export type ChannelTable = AnyPgTable & { id: PgColumn; tenantId: PgColumn };
 
 /**
- * Sub-organization channel tables come from the pinned `channel-tables.ts` map, read only when drizzle builds a
+ * Sub-organization channel tables come from the pinned `channel-tables.app.ts` map, read only when drizzle builds a
  * table's references and constraints: the import cycle between a channel table and its products is harmless. The
  * organization is not referenced here; organization-bound tables declare `organizationForeignKey`.
  */

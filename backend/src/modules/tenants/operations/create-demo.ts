@@ -18,7 +18,7 @@ import { countTenantsCreatedSince, findDemoTenant, findTenant, insertTenant, loc
 import { isoDateAgo, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
-import { defaultWelcomeText } from '#json/text-blocks.json';
+import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 const dbCtx = { var: { db: baseDb } };
 

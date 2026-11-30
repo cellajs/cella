@@ -1,9 +1,9 @@
 import { z } from '@hono/zod-openapi';
 import { type ChannelEntityType, hierarchy, isProduct, recordFromKeys } from 'shared';
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
-import { appChannelCountFields } from '#/schemas/app-schemas';
 import { membershipCountSchema } from '#/schemas/count-schemas';
 import { userMinimalBaseSchema } from '#/schemas/minimal-base';
+import { appChannelCountFields } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
 /** Scoped to the entity's hierarchy children. */

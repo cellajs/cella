@@ -1,7 +1,7 @@
 ---
 breaking: true
 clientCacheBump: false
-caughtBy: compiler
+caughtBy: nothing
 grep: retentionPeriod, retention.backupDays, retention.demoTenantDays
 ---
 
@@ -21,7 +21,8 @@ drops its Retention column.
 
 ## Blast radius
 
-An app with its own `legal-config.ts`: the typecheck names each `retentionPeriod`. An app with its own `privacy-text.tsx`
+Every app owns the marketing module, `legal-types.ts` included, so its `SharedDataType` keeps `retentionPeriod` and the
+typecheck names nothing: the grep lists each use. An app with its own `privacy-text.tsx`
 adds the section by hand. An app that never customized the legal pages changes nothing. No database, no lens.
 
 ## Run
@@ -30,7 +31,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Caught by the compiler. Delete `retentionPeriod` from every `sharedDataTypes` entry in `legal-config.ts`.
+1. Delete `retentionPeriod` from `SharedDataType` in `legal-types.ts` and from every `sharedDataTypes` entry in `legal-config.ts`.
 2. Add `{ id: 'retention', label: 'How long we keep data' }` after `how-we-use-data` in `legalConfig.privacy.sections`.
 3. A processor period that was a `retentionPeriod` line (such as email delivery logs) becomes `retention: { what, days }` on that processor's `subprocessors` entry, which the subprocessors table shows.
 4. An app that signs in through SURFconext copies the template's `surfconext` subprocessor and `institution_sign_in` entries with the filters that show them only while `sso` is on.

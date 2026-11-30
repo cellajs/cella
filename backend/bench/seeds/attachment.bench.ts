@@ -3,7 +3,7 @@ import type { InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
 import { registerBenchSeed } from '../registry';
 import { TOTAL_ATTACHMENTS } from './attachment-constants';
-import { attachmentSeedOrder, benchAttachmentHome } from './attachment-home';
+import { attachmentSeedOrder, benchAttachmentHome } from './attachment-home.app';
 import { attachmentId, type BenchAttachmentHome, CORE_ID_VARIANTS, ORG_ID, TENANT_ID, userId } from './ids';
 
 /**

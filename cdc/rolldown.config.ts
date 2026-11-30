@@ -1,5 +1,5 @@
 import { defineConfig, type RolldownOptions } from 'rolldown';
-import { appKeepOnDisk } from '../backend/src/bundle-config.ts';
+import { appKeepOnDisk } from '../backend/src/bundle-config.app.ts';
 import { keepOnDisk } from '../shared/src/keep-on-disk.ts';
 import pkg from './package.json' with { type: 'json' };
 

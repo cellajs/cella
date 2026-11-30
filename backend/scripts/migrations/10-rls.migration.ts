@@ -1,6 +1,6 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { appFullCrudTables, appReadOnlyTables, appRlsTables, appTenantTablesOutsideRls } from '#/db/product-tables';
+import { appFullCrudTables, appReadOnlyTables, appRlsTables, appTenantTablesOutsideRls } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';

@@ -1,7 +1,7 @@
 import { count, eq } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { baseDb } from '#/db/db';
-import { productTables } from '#/db/product-tables';
+import { productTables } from '#/db/product-tables.app';
 import { tenantReadById } from '#/db/tenant-context';
 import { sendToSystemRoom } from '#/lib/system-room';
 import { membershipsTable } from '#/modules/memberships/memberships-db';

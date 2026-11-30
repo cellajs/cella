@@ -49,7 +49,7 @@ vi.mock('shared', async (importOriginal) => {
 });
 
 // An app whose courses and projects are LTI contexts, and whose course sections are not.
-vi.mock('#/modules/lti-platform/launch-context', async (importOriginal) => {
+vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
   const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: (channelType: string) => (channelType === 'courseSection' ? null : [lisContextTypes.group]) };
 });

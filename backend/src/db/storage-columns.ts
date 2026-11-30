@@ -1,5 +1,5 @@
 import { getTableName } from 'drizzle-orm';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 
 /** The image columns of the users table and of every channel table (`channelColumns`): URLs on the public CDN. */
 export const imageColumns = ['thumbnail_url', 'banner_url'] as const;

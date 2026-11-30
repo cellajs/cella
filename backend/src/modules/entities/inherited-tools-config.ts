@@ -3,7 +3,7 @@ import { hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy
 import { type ChannelSlot, storableSlots } from 'shared/placements';
 import { type SlotToolsConfig, stackSlotConfigs, type ToolsConfig } from 'shared/tools-config';
 import type { ActorContext, DbContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 
 /** A channel row as its inherited layer reads it: its id, its ancestor id columns and its own arrangement. */
 type ArrangedRow = { id: string; toolsConfig?: ToolsConfig } & Record<string, unknown>;
