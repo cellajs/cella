@@ -25,7 +25,7 @@ const dbCtx = { var: { db: baseDb } };
 const resolveInstallationToken = async (token: VerifiedAccessToken) => {
   if (token.kind !== 'installation') throw unauthorized('lti_installation_token_required');
   const found = await findLtiInstallation(dbCtx, { id: token.actorId, tenantId: token.tenantId });
-  if (!found || found.client.id !== token.clientId || !found.installation.approvedAt) throw unauthorized('lti_installation_unknown');
+  if (!found || found.client.id !== token.clientId || found.account.status === 'pending') throw unauthorized('lti_installation_unknown');
   if (found.account.status !== 'active') throw unauthorized('service_account_disabled');
   if (!token.scopes.every((scope) => found.installation.grantedScopes.includes(scope))) throw unauthorized('lti_scope_withdrawn');
   updateLastSeenAt(found.account.id);

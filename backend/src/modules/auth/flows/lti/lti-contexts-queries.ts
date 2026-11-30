@@ -1,4 +1,4 @@
-import { and, count, eq, exists, getColumns, gt, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, count, eq, exists, getColumns, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
@@ -44,7 +44,7 @@ export const findLtiContextById = async (ctx: DbContext, { id }: { id: string })
 };
 
 /**
- * Records an LTI context and the channel it maps to, with its label, title and types, written by `by`. A recorded
+ * Records an LTI context and the channel it maps to, with its label and title, written by `by`. A recorded
  * context keeps its channel: compare it with the one given. Only the connection that holds the row writes on it, or one
  * that takes over a row whose connection was deleted, with the membership address `values` names, none included. The
  * connection that holds it sets the address `values` names, and undefined keeps it.
@@ -52,7 +52,7 @@ export const findLtiContextById = async (ctx: DbContext, { id }: { id: string })
  *   it as it is.
  */
 export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values: Omit<InsertLtiContextModel, 'createdBy'>; by: UserId }) => {
-  const { connectionId, label, title, types } = values;
+  const { connectionId, label, title } = values;
   const { connectionId: heldBy, membershipsUrl: heldAddress } = ltiContextsTable;
   const free = sql`${heldBy} IS NULL`;
   const [row] = await ctx.var.db
@@ -65,7 +65,6 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
         membershipsUrl: sql`CASE WHEN ${free} THEN excluded.memberships_url ELSE coalesce(excluded.memberships_url, ${heldAddress}) END`,
         label,
         title,
-        types,
         ...updateStamps(by),
       },
       setWhere: sql`${free} OR ${heldBy} = ${connectionId}`,
@@ -173,10 +172,6 @@ export const releaseLtiContextMemberships = async (
   return held.filter(({ shared }) => !shared).map(({ id, channelType, role }) => ({ id, channelType, role }));
 };
 
-/** How many contexts of a connection a member import read since `since`. */
-export const countLtiImportsSince = (ctx: DbContext, { connectionId, since }: { connectionId: string; since: string }) =>
-  ctx.var.db.$count(ltiContextsTable, and(eq(ltiContextsTable.connectionId, connectionId), gt(ltiContextsTable.importRanAt, since)));
-
 interface RecordLtiImportOpts {
   id: string;
   readCount: number;
@@ -194,21 +189,6 @@ export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, fo
     .update(ltiContextsTable)
     .set({ importRanAt: at, importReadCount: readCount, importIssue: issue, ...(forgetAddress && { membershipsUrl: null }), ...updateStamps(by, at) })
     .where(eq(ltiContextsTable.id, id));
-};
-
-/** Refusals a waiting import leaves in place: the platform or the connection has to change before an import reads. */
-const lastingIssues: LtiImportIssue[] = ['register_again', 'scope_not_granted', 'members_refused'];
-
-/**
- * Records that a context's member import waits for its connection's hourly budget; the last import's time and count
- * stay, and so does a refusal that lasts (`lastingIssues`).
- */
-export const recordLtiImportWaiting = async (ctx: DbContext, { id, by }: { id: string; by: ActorId }) => {
-  const { importIssue } = ltiContextsTable;
-  await ctx.var.db
-    .update(ltiContextsTable)
-    .set({ importIssue: 'waiting', ...updateStamps(by) })
-    .where(and(eq(ltiContextsTable.id, id), or(isNull(importIssue), notInArray(importIssue, lastingIssues))));
 };
 
 interface FindOrganizationLtiContextsOpts {

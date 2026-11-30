@@ -8,10 +8,7 @@ interface LtiToolOriginProps {
   launchOrigins?: string[];
 }
 
-/**
- * What tells two LTI tools of one name apart: the hosts their launches go to, which an approval trusts, and the moment
- * each was added.
- */
+/** Where an LTI tool's launches go, which an approval trusts, and the moment it was added: two of one name differ there. */
 export function LtiToolOrigin({ createdAt, launchOrigins }: LtiToolOriginProps) {
   const { t, i18n } = useTranslation();
   const added = new Date(createdAt);
@@ -27,11 +24,3 @@ export function LtiToolOrigin({ createdAt, launchOrigins }: LtiToolOriginProps) 
     </span>
   );
 }
-
-/** Whether another of `items` carries a name, compared without regard to case and surrounding spaces. */
-export const sharesNameAmong = (items: { name: string }[]) => {
-  const counts = new Map<string, number>();
-  const key = (name: string) => name.trim().toLocaleLowerCase();
-  for (const { name } of items) counts.set(key(name), (counts.get(key(name)) ?? 0) + 1);
-  return (name: string) => (counts.get(key(name)) ?? 0) > 1;
-};

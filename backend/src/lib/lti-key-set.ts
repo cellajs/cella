@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import type { JSONWebKeySet } from 'jose';
 import { AppError } from '#/core/error';
-import { guardedFetch } from '#/lib/guarded-fetch';
+import { guardedFetch, parseJson } from '#/lib/guarded-fetch';
 
 /** How long a key set is trusted before it is read again: a key its owner withdrew stops working by then. */
 const keySetMaxAgeMs = 60 * 60 * 1000;
@@ -25,7 +25,7 @@ const rsaSigningKeySchema = z.object({
 });
 
 /** The other side of an LTI connection whose key set the app reads: a platform's connection, or an LTI tool's registration. */
-export interface LtiKeySetOwner {
+interface LtiKeySetOwner {
   /** The connection or registration id: each address of it is cached apart. */
   id: string;
   jwksUri: string;
@@ -45,13 +45,7 @@ const keySetUnavailable = (reason: string, owner: LtiKeySetOwner) =>
 const fetchKeySet = async (owner: LtiKeySetOwner): Promise<JSONWebKeySet> => {
   const response = await guardedFetch(owner.jwksUri, { headers: { Accept: 'application/json' } });
   if (response.status !== 200) throw keySetUnavailable('key_set_status', owner);
-  let body: unknown;
-  try {
-    body = JSON.parse(response.text);
-  } catch {
-    throw keySetUnavailable('key_set_json', owner);
-  }
-  const parsed = keySetSchema.safeParse(body);
+  const parsed = keySetSchema.safeParse(parseJson(response.text));
   if (!parsed.success) throw keySetUnavailable('key_set_members', owner);
   return { keys: parsed.data.keys.flatMap((key) => rsaSigningKeySchema.safeParse(key).data ?? []) };
 };

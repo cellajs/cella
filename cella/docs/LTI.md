@@ -42,7 +42,7 @@ Canvas sends what the registration asks for by its privacy level. The app keeps 
 
 Each connection gets a key pair of its own, and the registration names that connection's key set on the API. The app stores the connection, waiting, before it calls the platform: a platform that reads the key set while it registers the app, as Brightspace does, finds it. Deleting the connection deletes its keys, and its key set answers no more.
 
-The jobs service rotates a connection's key on a schedule, with no new registration and no call to the platform. It publishes the next key in the key set beside the current one, under a new key id. The app signs with it only once a platform that keeps the key set had time to read it again. The key it replaces stays published a while longer, then goes.
+The jobs service rotates a connection's key on a schedule, with no new registration and no call to the platform: the next key is in the key set a while before it signs, and the one it replaces a while after.
 
 A platform accepts every token request throughout a rotation when it reads the key set in one of three ways:
 
@@ -50,7 +50,7 @@ A platform accepts every token request throughout a rotation when it reads the k
 - again before the next key signs
 - again for a key id it does not hold, as Moodle does
 
-A platform makes a deployment of the registration in each place an admin installs it, such as an account or a course. A connection takes every deployment of its platform. The registration's answer may name the first, and the first launch from each records it. The connection lists them, and a context stays one channel whichever deployment launches it.
+A platform makes a deployment of the registration in each place an admin installs it, such as an account or a course. A connection takes every deployment its platform signs and records none: a context stays one channel whichever deployment launches it.
 
 A connection still waiting is listed nowhere, and one a failed registration left behind goes after a day. A refused registration's page says why, in words the platform's admin can act on, and stays open until they close it.
 
@@ -70,28 +70,26 @@ Your app takes any registration Dynamic Registration admits: it records the mess
 
 ## Approval
 
-When you approve an LTI tool, you choose what it receives and where it reaches, none of it by default:
+The approval dialog shows every site launches go to, the site whose keys act as the LTI tool and the personal fields it asks for. It links the home page, terms and privacy policy the LTI tool names by HTTPS addresses, each with the host it goes to.
 
-- **Personal fields:** of the name, email and picture it asks for, which a launch carries.
+An approved LTI tool gets nothing until you grant it on its tile, with the second factor:
+
+- **Personal fields:** which of the fields it asks for a launch and a member row carry: its name, email and picture. You can change them at any time; the next launch carries what you set. Whatever you release, a launch always carries the person's id (the same for every LTI tool), their role, their language, the channel's name and short name, and the organization's tenant id.
 - **API access:** the LTI service scope it asks for, of those the app serves: today Names and Role Provisioning Services (NRPS), which lists a context's members. The app records it as the access scope it stands for, `user:read`.
 - **Channel types:** where it may get a tab, of those that hold LTI tabs.
 
-Whatever you release, a launch always carries the person's id (the same for every LTI tool), their role, their language, the channel's name and short name, and the organization's tenant id.
-
-The approval dialog also shows every site launches go to and the site whose keys act as the LTI tool. It links the home page, terms and privacy policy the LTI tool names by HTTPS addresses, each with the host it goes to.
-
 What you grant, the LTI tool does on its own: it asks no person, and it reaches only the LTI contexts where it has a tab that opens.
 
-You change the grant and the channel types later on the LTI tool's tile, with the second factor. Withdrawing a scope or a channel type asks first, and the LTI tool loses it at its next request. Allowing a type again, or enabling a disabled LTI tool, asks first when tabs that are on would open again, and says how many.
+Allowing a channel type or withdrawing one asks first, and so does withdrawing a scope. The LTI tool loses what you withdraw at its next request, and its tabs that are on open in a type you allow.
 
 On its tile, you also change an installed LTI tool's state:
 
 - **Reject** a waiting one: it is deleted in whatever state it is by then, also when another admin approved it a moment before.
 - **Disable** an approved one: its launches stop at once, and its tokens at their next request.
-- **Enable** a disabled one: asks for the second factor.
+- **Enable** a disabled one: asks first, and for the second factor.
 - **Delete** an approved or disabled one: asks first, naming its tabs. Its registration, its tabs and its access go, and adding it again takes a new registration.
 
-Rejecting and deleting ask for the second factor too. An installed LTI tool is a service account without API keys: it shows in the LTI tools card, never among the API keys. Two LTI tools of one name, such as an LTI tool registered again, show when each was added, and in a channel's Tabs card where its launches go.
+Rejecting and deleting ask for the second factor too. An installed LTI tool is a service account without API keys: it shows in the LTI tools card, never among the API keys. Each LTI tool shows when it was added and where its launches go, which tells two of one name apart, such as an LTI tool registered again.
 
 ## Tabs
 
@@ -130,7 +128,7 @@ A person opens an LTI tool's tab on the platform. From that click to the page in
 4. The LTI tool checks the signature and its state, finds or creates the person, and sets their role in the channel the context maps to.
 5. The LTI tool shows that channel's embedded page in the frame, and the page starts its embedded session.
 
-Every launch checks the person's standing anew: someone who left the channel is refused at their next click.
+Each click on a tab starts a new launch, also on the tab already open, as Canvas reloads its page then. Every launch checks the person's standing anew: someone who left the channel is refused at their next click.
 
 The LTI tool keeps the launch state in the frame's own browser storage. Only where the browser keeps nothing there does it use the platform's storage, which a platform offers by naming a storage frame. No cookie holds it.
 
@@ -229,9 +227,7 @@ As an LTI tool, your app also reads who is in a context by NRPS, before any of t
 
 The import starts when someone who sets the context up launches, once a launch carried the NRPS claim. A launch without the claim keeps the member list an earlier one named, as Moodle names it on some launch paths only. A platform that refuses the scope or the member list makes the app forget it until a launch names it again.
 
-The import runs on the [jobs service](./JOBS.md), at most once in a short while per context, and the launch never waits for it. A connection imports a limited number of different contexts in any hour: a context whose teams each have a tab fits.
-
-A context past either number says its import waits, unless its last import was refused in a way only the platform or a new registration changes. No button starts one: the next such launch after that while does.
+The import runs on the [jobs service](./JOBS.md), at most once in a short while per context, and the launch never waits for it. No button starts one: the next such launch after that while does.
 
 Each read stops at a limit of pages and of people. What an import adds is bounded by the tenant's seats: a person who needs a seat when the member limit leaves none is left out, and the import goes on with the rest.
 
@@ -244,7 +240,7 @@ Five rules bound what the app signs and fetches:
 - The membership address comes from a verified launch of that connection.
 - A next page stays on the origin and path of the address the launch named.
 - A token request is signed with the connection's own key and addressed to the server the platform's configuration names.
-- A token is kept per connection and sent to that connection's membership addresses alone.
+- A token serves one import of its connection and goes to that connection's membership addresses alone.
 - Every request goes through the guarded fetch, which reaches public HTTPS addresses only.
 
 The platform decides who is in a context. A person you remove in your app is added again by the next launch or import while the platform lists them: remove them on the platform.
@@ -277,7 +273,7 @@ The import writes as a service account of the connection, which no admin manages
 
 Under LTI connections, each connection lists its LTI contexts, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
 
-- A connection registered before it held a key of its own, which registers again.
+- A connection whose key does not decrypt, such as after the app's encryption key changed, which registers again.
 - An address the platform names that the app refuses.
 - A scope the platform did not grant, or a refused token or member list: any client error but a timeout or a throttle.
 - A failed import, while it tries again and once it gave up.
@@ -286,7 +282,6 @@ Under LTI connections, each connection lists its LTI contexts, the channel each 
 - The member limit.
 - People the platform sent no role the app takes, who are left out.
 - A connection or organization that is not active, or a context whose channel is archived.
-- A connection that imported as many contexts as it may within the last hour: the import waits.
 
 ## Embedded pages
 
@@ -307,6 +302,7 @@ The template ships the organization's embedded page. If you map a context to a c
 ## When it fails
 
 - **A launch state the frame did not keep:** the launch stops and asks the person to open the app again from the page they came from.
+- **A connection lost while the frame opens:** the frame asks the person to open the app again from the page they opened it on, since the launch hands its session over once.
 - **A launch in a window of its own:** the page asks the person to open the app inside the platform's page. That leaves out Canvas's mobile apps and a platform set to open its LTI tools in a new window.
 - **A reloaded frame or an ended embedded session:** the frame shows one page that asks the person to reload the page they opened the app on, which launches again. After a reload of the frame alone it holds no token, and its session lasts until it expires or the cap ends it.
 - **An app update:** nothing reloads an embedded page. The update applies at the next open.
@@ -321,17 +317,11 @@ The template ships the organization's embedded page. If you map a context to a c
 - **A disabled LTI tool:** its tab on the platform says it cannot be opened until an admin enables it again, and its tokens stop at their next request.
 - **A tab switched off or removed:** it leaves the bar, a launch started before is refused, and someone on it lands on the channel's first tab. When the channel shows them no tab of its own, they see its page header alone.
 - **Someone outside a tab's audience:** the tab is not in their bar, and its address and a launch started before are refused as for a tab that does not exist.
-- **A channel type the admin took away:** the LTI tool's tabs there stay as they are and stop opening, and it reads no members there, until the admin allows the type again.
-- **An archived channel:** its LTI tabs do not open and the LTI tool reads no members there, until it is unarchived.
-- **A scope taken away:** a token that carries it is refused at its next request. A new token carries what the admin still grants.
 - **A deleted LTI tool:** its tabs leave every channel, a launch of one is refused as of a tab that does not exist, and its tokens stop at their next request.
 - **An import that stops short:** the context under LTI connections says why, the members imported before stay, and nobody is removed.
 - **An LTI tool deleted on the platform:** the app is not told, and an organization admin deletes the connection.
-- **A connection with many deployments:** a connection records a bounded number of deployments, and a launch from one more is refused.
 - **A context id two deployments share:** a context is one channel per platform and context id, as LTI Core recommends. A platform whose context ids are unique only within a deployment would turn two contexts into one channel. Canvas and Moodle keep them unique per platform.
 - **A deleted connection:** the LTI tool refuses the platform's launches as from a platform it is not connected to, and the sessions its launches started end.
-- **A connection without a key of its own:** it launches as before, and its contexts under LTI connections ask to register the app at the platform again before members are read.
-- **A platform that keeps an old key set too long:** one that still holds the key set from before a rotation when the next key signs, and does not read it again for a key id it lacks, refuses the token requests until it reads the set again. The context under LTI connections says the platform refused a token.
 - **A tenant at its quota of LTI connections:** a new registration link is refused, and so is a registration through a link made before, with a page that says so. That link works once a connection is deleted, unless another registration took the last place while it ran.
 
 ## Not built
@@ -346,11 +336,11 @@ The template ships the organization's embedded page. If you map a context to a c
 
 ## Try it locally
 
-Development turns both roles on, and `pnpm seed` connects two seeded organizations. The first organization the seeded admin manages is the platform: it shows a tab named after the second, which is registered there as an LTI tool, approved with the name released, reading members granted and the organization allowed.
+Development turns both roles on, and `pnpm seed` connects two seeded organizations. The first organization the seeded admin manages is the platform: it shows a tab of the second, which is registered there as an LTI tool, approved with the name released, reading members granted and the organization allowed.
 
 Open that tab to land in the second organization inside the frame, as a new person carrying your name. Moments later the jobs service imports the first organization's members into the second, with their names.
 
-To walk the registration by hand, create a registration link under LTI connections in one organization, paste it under LTI tools in another, approve the LTI tool with the organization allowed and switch its tab on in the Tabs card of the organization's settings.
+To walk the registration by hand, create a registration link under LTI connections in one organization, paste it under LTI tools in another, approve the LTI tool, allow the organization on its tile and switch its tab on in the Tabs card of the organization's settings.
 
 ---
 

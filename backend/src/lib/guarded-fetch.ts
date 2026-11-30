@@ -54,6 +54,15 @@ export interface GuardedResponse {
   text: string;
 }
 
+/** A response's text as JSON; undefined for one that does not parse. */
+export const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 // Two apps on one machine talk over plain HTTP on localhost while developing and in tests.
 const allowsLocalHosts = () => appConfig.mode === 'development' || appConfig.mode === 'test';
 

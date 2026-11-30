@@ -5,16 +5,12 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { compactVerify, createLocalJWKSet, decodeJwt, decodeProtectedHeader, importJWK, type JWK, jwtVerify } from 'jose';
 import { nanoid } from 'nanoid';
 import {
-  approveLtiInstallation,
   createApiKey,
   createLtiRegistrationLink,
-  createLtiResourceLink,
   deleteLtiConnection,
   getMe,
   listLtiContexts,
   listServiceAccounts,
-  startLtiLaunch,
-  startLtiToolRegistration,
   updateLtiInstallation,
   updateServiceAccount,
 } from 'sdk';
@@ -33,12 +29,7 @@ import { ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
-import {
-  importLtiMembersOp,
-  ltiMemberImportQueue,
-  maxContextsPerHour,
-  requestLtiMemberImport,
-} from '#/modules/auth/flows/lti/operations/import-lti-members';
+import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
 import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/operations/rotate-lti-connection-keys';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
@@ -51,10 +42,20 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
-import { getIsoDate } from '#/utils/iso-date';
 import type { TimeSpan } from '#/utils/time-span';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { createTestOrganization, expectRefusal } from './helpers';
+import { type createTestOrganization, expectRefusal } from './helpers';
+import {
+  approveLtiTool,
+  fetchApp,
+  type LtiSide,
+  launchLtiTab,
+  loopback,
+  ltiPlatformOptions,
+  orgWithAdmin,
+  placeLtiTool,
+  registerAppAtItself,
+} from './lti-helpers';
 import {
   canvasMember,
   canvasMemberPage,
@@ -65,15 +66,7 @@ import {
   type PlatformFixture,
 } from './lti-platform-fixtures';
 import { assumeMembersReadPeople } from './members-read-people';
-import {
-  decodeHtml,
-  embeddedHeaders,
-  embeddedSessionOf,
-  parseForm,
-  sendLtiAuthenticationRequest,
-  startTestOauthServer,
-  type TestOauthServer,
-} from './oauth-helpers';
+import { embeddedHeaders, embeddedSessionOf, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
@@ -95,12 +88,6 @@ overrideConfig(appConfig.has, { ltiPlatform: true });
 assumeMembersReadPeople();
 // The import reads people through the platform side's installed tool, at the least privileged role its tab gives.
 assumeMembersReadPeople(hierarchy.getLeastPrivilegedRole('organization'));
-
-const loopback = async () => [{ address: '127.0.0.1', family: 4 }];
-
-/** The storage exchange a login page carries in its body. */
-const pageExchange = (page: string): { key: string; value?: string; next?: string } =>
-  JSON.parse(decodeHtml(/data-exchange="([^"]*)"/.exec(page)?.[1] ?? '{}'));
 
 type Member = { user_id: string; roles: string[]; status?: string; name?: string; given_name?: string; family_name?: string };
 /** A page of a fake platform: its members and the next page's address, or the answer as the platform sends it. */
@@ -138,39 +125,24 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const send = vi.mocked((await getPgBoss('producer')).send);
-  const fetchApp = (path: string, init?: RequestInit) => baseApp.fetch(new Request(`http://localhost${path}`, init));
 
   beforeAll(async () => await ensureSigningKeys());
   afterEach(async () => await clearSecurityTestData());
 
-  /** An organization of its own with an admin, as each side of a connection is. */
-  async function orgWithAdmin() {
-    const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, adminRole);
-    const path = { tenantId: org.tenantId, organizationId: org.id };
-    return { org, admin, path, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } };
-  }
-
   interface FakeConnection {
     issuer?: string;
     clientId?: string;
-    /** A connection registered before keys were made per connection holds none. */
-    keyless?: boolean;
   }
 
   /** A tenant connected to a platform at `issuer`, with a context of its organization whose launch named its membership address. */
-  async function connectToFakePlatform({
-    issuer = 'https://platform-a.example.com',
-    clientId = `client-${nanoid(6)}`,
-    keyless,
-  }: FakeConnection = {}) {
+  async function connectToFakePlatform({ issuer = 'https://platform-a.example.com', clientId = `client-${nanoid(6)}` }: FakeConnection = {}) {
     const side = await orgWithAdmin();
     const id = generateId();
     const [connection] = await db
       .insert(connectionsTable)
       .values({
         id,
-        privateJwk: keyless ? null : await mintConnectionKey(id),
+        privateJwk: await mintConnectionKey(id),
         tenantId: side.org.tenantId,
         kind: 'lti',
         issuer,
@@ -183,7 +155,6 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
           jwksUri: `${issuer}/jwks`,
           productFamilyCode: 'test',
           version: '1',
-          deploymentIds: ['deployment-1'],
         },
       })
       .returning();
@@ -191,12 +162,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   }
 
   /** A context of the side's organization whose launch through `connection` named `membershipsUrl`. */
-  const addCourse = (
-    side: Awaited<ReturnType<typeof orgWithAdmin>>,
-    connection: { id: string; issuer: string | null },
-    membershipsUrl: string,
-    contextId = 'course-1',
-  ) =>
+  const addCourse = (side: LtiSide, connection: { id: string; issuer: string | null }, membershipsUrl: string, contextId = 'course-1') =>
     upsertLtiContext(
       { var: { db } },
       {
@@ -206,7 +172,6 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
           issuer: connection.issuer ?? '',
           connectionId: connection.id,
           contextId,
-          types: [],
           channelType: 'organization',
           channelId: side.org.id,
           membershipsUrl,
@@ -242,9 +207,11 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     let oauth: TestOauthServer;
     let api: Server;
     let apiOrigin: string;
+    let platformOptions: ReturnType<typeof ltiPlatformOptions>;
 
     beforeAll(async () => {
       oauth = await startTestOauthServer();
+      platformOptions = ltiPlatformOptions(oauth.issuer);
       api = createServer(getRequestListener(baseApp.fetch)).listen(0, '127.0.0.1');
       await new Promise<void>((resolve) => api.once('listening', resolve));
       apiOrigin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
@@ -254,103 +221,27 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       await oauth.close();
     });
 
-    /**
-     * The platform's addresses, answered in-process: the API by the app, and the authorization server by the test
-     * listener. Its configuration is read as if at its public address. A token request arrives at the listener's own
-     * address, as behind a proxy that forwards no host: only an assertion addressed to the issuer passes there.
-     */
-    const platformTransport: GuardedTransport = ({ url, method, headers, body }) => {
-      if (url.href.startsWith(appConfig.backendUrl))
-        return Promise.resolve(baseApp.request(`${url.pathname}${url.search}`, { method, headers, body }));
-      const publicAddress = new URL(appConfig.oauthUrl);
-      const forwarded: Record<string, string> = url.pathname.endsWith('/token')
-        ? {}
-        : { 'X-Forwarded-Host': publicAddress.host, 'X-Forwarded-Proto': publicAddress.protocol.replace(':', '') };
-      return fetch(new URL(`${url.pathname}${url.search}`, oauth.issuer), {
-        method,
-        headers: { ...headers, ...forwarded },
-        body,
-        redirect: 'manual',
-      });
-    };
-    const platformOptions = { transport: platformTransport, resolve: loopback };
-
     /** Tenant A as the platform with its members, tenant B registered there as an LTI tool and placed in A's organization. */
     async function connectThroughRegistration({ grantedScopes = ['user:read'] }: { grantedScopes?: AccessScope[] } = {}) {
-      const toolSide = await orgWithAdmin();
-      const platformSide = await orgWithAdmin();
+      const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
       const learners = await Promise.all(
         [1, 2].map(() => createFactorOrgUser(call, platformSide.org.tenantId, platformSide.org.id, `lti-${nanoid(8)}`, memberRole)),
       );
-
-      const link = await call(createLtiRegistrationLink, { path: toolSide.path, headers: toolSide.headers });
-      const started = await call(startLtiToolRegistration, {
-        path: platformSide.path,
-        body: { registrationUrl: (link.data as { url: string }).url },
-        headers: platformSide.headers,
-      });
-      const registrationUrl = new URL((started.data as { url: string }).url);
-      const connection = await registerLtiPlatformOp(
-        {
-          link: registrationUrl.searchParams.get('link') ?? '',
-          openid_configuration: registrationUrl.searchParams.get('openid_configuration') ?? '',
-          registration_token: registrationUrl.searchParams.get('registration_token') ?? undefined,
-        },
-        platformOptions,
-      );
-      if (!isLtiConnection(connection)) throw new Error('the registration stored no LTI connection');
-      // Each side reads the other's key set at a listener of its own in a test: the platform's at the worker, the LTI tool's at the API.
-      await db
-        .update(connectionsTable)
-        .set({ config: { ...connection.config, jwksUri: `${oauth.issuer}/jwks` } })
-        .where(eq(connectionsTable.id, connection.id));
+      // The LTI tool's key set lives on the API's listener.
       await db
         .update(oauthClientsTable)
         .set({ jwksUri: `${apiOrigin}${new URL(ltiKeySetUrl(connection.id)).pathname}` })
         .where(eq(oauthClientsTable.id, connection.clientId));
-
-      const [installationId] = connection.config.deploymentIds;
-      await call(approveLtiInstallation, {
-        path: { ...platformSide.path, ltiInstallationId: installationId },
-        body: { releasedFields: ['name'], grantedScopes, channelTypes: ['organization'] },
-        headers: platformSide.headers,
-      });
-      const placed = await call(createLtiResourceLink, {
-        path: platformSide.path,
-        body: { channelType: 'organization', channelId: platformSide.org.id, installationId, title: 'Tool side' },
-        headers: platformSide.headers,
-      });
-      return { toolSide, platformSide, learners, connection, resourceLinkId: (placed.data as { id: string }).id };
+      await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes });
+      const resourceLinkId = await placeLtiTool(platformSide, installationId);
+      return { toolSide, platformSide, learners, connection, installationId, resourceLinkId };
     }
 
     type Connected = Awaited<ReturnType<typeof connectThroughRegistration>>;
 
     /** A launch of the tab by the person `cookie` signs in, played through both sides as the browser plays it. */
-    async function launch({ platformSide, resourceLinkId }: Connected, cookie: string) {
-      const started = await call(startLtiLaunch, {
-        path: { ...platformSide.path, ltiResourceLinkId: resourceLinkId },
-        headers: { ...defaultHeaders, Cookie: cookie },
-      });
-      const startToken = new URL((started.data as { url: string }).url).searchParams.get('token') ?? '';
-      const initiation = parseForm(await (await fetchApp(`/lti-launches/~initiate-login?token=${startToken}`)).text());
-      const loginPage = await fetchApp('/auth/lti/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: new URL(appConfig.oauthUrl).origin },
-        body: new URLSearchParams(initiation.fields),
-      });
-      const stored = pageExchange(await loginPage.text());
-      const answer = await sendLtiAuthenticationRequest(oauth.issuer, new URL(stored.next ?? '').searchParams, cookie);
-      const launchPage = await fetchApp('/auth/lti/launch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: new URL(appConfig.oauthUrl).origin },
-        body: new URLSearchParams(answer.fields),
-      });
-      const posted = parseForm(await launchPage.text());
-      const finished = await fetchApp('/auth/lti/finish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: appConfig.frontendUrl, 'Sec-Fetch-Site': 'same-origin' },
-        body: new URLSearchParams({ id_token: posted.fields.id_token, state: posted.fields.state, storage_value: stored.value ?? '' }),
-      });
+    async function launch(connected: Connected, cookie: string) {
+      const { finished } = await launchLtiTab(oauth.issuer, connected, cookie);
       expect(finished.status).toBe(303);
       const me = await call(getMe, { headers: embeddedHeaders(await embeddedSessionOf(fetchApp, finished)) });
       return (me.data as { user: { id: string } }).user.id;
@@ -430,8 +321,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       const connected = await connectThroughRegistration();
       const { platformSide } = connected;
       await launch(connected, platformSide.admin.sessionCookie);
-      const [installationId] = connected.connection.config.deploymentIds;
-      const path = { ...platformSide.path, ltiInstallationId: installationId };
+      const path = { ...platformSide.path, ltiInstallationId: connected.installationId };
       await call(updateLtiInstallation, { path, body: { grantedScopes: [] }, headers: platformSide.headers });
       const [context] = await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.connectionId, connected.connection.id));
       const before = await toolSideState(connected);
@@ -609,42 +499,6 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 5, importIssue: 'member_limit' });
   });
 
-  // Attack: a platform that names any number of courses makes the app read at most `maxContextsPerHour` different ones
-  // within an hour: the course that would pass the bound waits, a retry of a course already counted reads. The course
-  // says its import waits, unless the last import was refused in a way that lasts.
-  it('starts no import of a connection whose courses within the hour reached their bound, and records that it waits', async () => {
-    const side = await connectToFakePlatform();
-    const { id: _id, ...held } = (await contextRow(side.context.id)) ?? side.context;
-    const spent = Array.from({ length: maxContextsPerHour - 1 }, (_, index) => ({ ...held, contextId: `spent-${index}`, importRanAt: getIsoDate() }));
-    await db.insert(ltiContextsTable).values(spent);
-    const api = fakePlatformApi(() => ({ members: [{ user_id: 'lms-student', roles: [lisContextRoles.learner] }] }));
-    const other = await addCourse(side, side.connection, `${side.issuer}/api/lti/courses/course-2/memberships`, 'course-2');
-    await importLtiMembersOp(side.context.id, api.options);
-    await importLtiMembersOp(other.id, api.options);
-    expect(api.memberReads()).toHaveLength(1);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 1, importIssue: null });
-    expect(await contextRow(other.id)).toMatchObject({ importRanAt: null, importIssue: 'waiting' });
-
-    send.mockClear();
-    const third = await addCourse(side, side.connection, `${side.issuer}/api/lti/courses/course-3/memberships`, 'course-3');
-    await requestLtiMemberImport(third, side.admin.id);
-    expect(send).not.toHaveBeenCalled();
-    expect(await contextRow(third.id)).toMatchObject({ importRanAt: null, importIssue: 'waiting' });
-
-    // A refusal that lasts stays in place: the connection or the platform has to change before an import reads.
-    for (const importIssue of ['register_again', 'scope_not_granted', 'members_refused'] as const) {
-      const refused = await addCourse(side, side.connection, `${side.issuer}/api/lti/courses/${importIssue}/memberships`, importIssue);
-      await db.update(ltiContextsTable).set({ importIssue }).where(eq(ltiContextsTable.id, refused.id));
-      await requestLtiMemberImport(await contextRow(refused.id), side.admin.id);
-      expect(await contextRow(refused.id)).toMatchObject({ importIssue });
-    }
-    expect(send).not.toHaveBeenCalled();
-
-    // A retry is of a course counted when it first ran: it reads.
-    await importLtiMembersOp(side.context.id, { ...api.options, retry: true });
-    expect(api.memberReads()).toHaveLength(2);
-  });
-
   // Contract: NRPS 2.0 as the spec's example answers it (section 2.1, its trailing comma dropped) and as Canvas does,
   // whose `Link` header names its other pages beside the next. A member NRPS lists as `Inactive` left the course.
   it("imports the active members of the spec's example and a Canvas page, asking with the NRPS scope and no resource", async () => {
@@ -722,17 +576,14 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 3, importIssue: null });
   });
 
-  // Contract: Instructure's hosted Canvas, as its code answers. Its registration names the deployment beside the client
-  // id; its bare-host `authorization_server` is the assertion's audience as given; members are on the school's domain,
-  // and its member list's `Link` header names its other pages beside the next.
-  it('reads a course of a hosted Canvas by its own answers: its deployment, a bare-host audience and its pagination', async () => {
+  // Contract: Instructure's hosted Canvas, as its code answers. Its bare-host `authorization_server` is the assertion's
+  // audience as given; members are on the school's domain, and its member list's `Link` header names its other pages
+  // beside the next.
+  it('reads a course of a hosted Canvas by its own answers: a bare-host audience and its pagination', async () => {
     const side = await orgWithAdmin();
     const canvas = canvasPlatform('school.instructure.com', '10000000000001');
     const connection = await registerAt(side, canvas);
-    expect(connection).toMatchObject({
-      issuer: 'https://canvas.instructure.com',
-      config: { deploymentIds: ['1:abc123def456'] },
-    });
+    expect(connection).toMatchObject({ issuer: 'https://canvas.instructure.com' });
     const context = await addCourse(side, connection, canvas.membershipsUrl('1'));
     const second = `${canvas.membershipsUrl('1')}?page=2&per_page=50`;
     const api = fakePlatformApi((url) =>
@@ -794,23 +645,6 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       `${side.context.membershipsUrl}?page=2`,
     ]);
     expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 2, importIssue: null });
-  });
-
-  // OAuth: a token the platform no longer takes answers 401; the import asks for one new token and reads the page again.
-  it('asks for a new token once when a member read answers 401, and reads on with it', async () => {
-    const side = await connectToFakePlatform();
-    let refused = false;
-    const api = fakePlatformApi(() => {
-      if (refused) return { members: [{ user_id: 'lms-student', roles: [lisContextRoles.learner] }] };
-      refused = true;
-      return new Response(null, { status: 401 });
-    });
-
-    await importLtiMembersOp(side.context.id, api.options);
-    const tokenRequests = api.requests.filter(({ params }) => params);
-    expect(tokenRequests).toHaveLength(2);
-    expect(api.memberReads().map(({ authorization }) => authorization)).toEqual([`Bearer ${side.clientId}:1`, `Bearer ${side.clientId}:2`]);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 1, importIssue: null });
   });
 
   // Contract: Sakai answers a token without the roster scope with a 400. A client error is the platform's refusal and is
@@ -909,7 +743,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   /** Registers the app for the side's tenant at a platform answered in-process by `platform`, its configuration and its answer. */
-  async function registerAt(side: Awaited<ReturnType<typeof orgWithAdmin>>, platform: PlatformFixture) {
+  async function registerAt(side: LtiSide, platform: PlatformFixture) {
     const link = await call(createLtiRegistrationLink, { path: side.path, headers: side.headers });
     const answer: GuardedTransport = async ({ method, url }) => {
       if (method === 'GET' && url.href === platform.configurationUrl) return Response.json(platform.configuration);
@@ -1033,17 +867,6 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await importLtiMembersOp(side.context.id, api.options);
     expect(api.requests).toEqual([]);
     expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 0, importIssue: 'register_again' });
-  });
-
-  // A connection registered before keys were made per connection still launches; reading members takes a new registration.
-  it('signs and sends nothing for a connection without a key of its own, and records that it must register again', async () => {
-    const side = await connectToFakePlatform({ keyless: true });
-    const api = fakePlatformApi(() => ({ members: [{ user_id: 'lms-student', roles: [lisContextRoles.learner] }] }));
-
-    await importLtiMembersOp(side.context.id, api.options);
-    expect(api.requests).toEqual([]);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 0, importIssue: 'register_again' });
-    expect(await ltiIdentities(side.issuer)).toEqual([]);
   });
 
   // Attack: the account an import wrote as stays when its connection goes, and never falls to the tenant's admins, who

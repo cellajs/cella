@@ -8,7 +8,6 @@ import { buildNotificationPath } from 'shared/utils/notification-link';
 import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import type { UserId } from '#/db/utils/ids';
 import { ltiClaims } from '#/lib/lti-vocabulary';
 import type { MembershipEntity } from '#/lib/module';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -25,7 +24,7 @@ import type { LtiPerson } from '#/modules/auth/flows/lti/operations/create-lti-a
 import { requestLtiMemberImport } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { findLaunchConnection, validateLtiLaunch } from '#/modules/auth/flows/lti/operations/validate-lti-launch';
 import type { LtiConnection } from '#/modules/connections/connections-db';
-import { addLtiDeployment, findConnectionById } from '#/modules/connections/connections-queries';
+import { findConnectionById } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
@@ -63,31 +62,9 @@ type ContextPlan = { channel: MembershipEntity } | { create: LtiContext; channel
  * The channel a context's row in the connection's tenant names, also when another registration of the platform launched
  * it before: a context keeps it whatever types a later launch sends. Undefined before it has one, or once it is gone.
  */
-export const storedLtiContextChannel = async (
-  ctx: DbContext,
-  { connection, context }: { connection: Pick<LtiConnection, 'tenantId' | 'issuer'>; context: Pick<LtiContext, 'id'> },
-) => {
+const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
   const row = await findLtiContext(ctx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId: context.id });
   return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId }));
-};
-
-interface PlanLtiContextChannelOpts {
-  connection: Pick<LtiConnection, 'id'>;
-  context: LtiContext;
-  /** What `ltiContextChannelType` answers for the context: the type a launch that sets it up creates. */
-  channelType: ChannelEntityType;
-  /** Whether the person sets the context up (`setsUpLtiContext`). */
-  setsUp: boolean;
-}
-
-/**
- * Plans the channel of a context below the organization that has none yet: only someone who sets the context up may
- * arrive, and the launch creates it.
- * @throws AppError 409 `lti_context_not_set_up` for anyone else.
- */
-export const planLtiContextChannel = ({ connection, context, channelType, setsUp }: PlanLtiContextChannelOpts): ContextPlan => {
-  if (setsUp) return { create: context, channelType };
-  throw new AppError(409, 'lti_context_not_set_up', 'info', { meta: { connectionId: connection.id, contextId: context.id } });
 };
 
 /**
@@ -144,7 +121,7 @@ const enterLtiContext = async (
       ? plan.channel
       : await createLtiContextChannel(txCtx, { organization, context: plan.create, channelType: plan.channelType, createdBy: userId });
 
-  const { id: contextId, label, title, types } = context;
+  const { id: contextId, label, title } = context;
   const contextRow = await upsertLtiContext(txCtx, {
     values: {
       ...channelIdColumnsOf(channel),
@@ -154,7 +131,6 @@ const enterLtiContext = async (
       contextId,
       label,
       title,
-      types,
       channelType: channel.entityType,
       channelId: channel.id,
       membershipsUrl,
@@ -188,36 +164,22 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
 };
 
 /**
- * Records a launch's deployment on its connection at the first launch from it: validation let a new one through below
- * the cap, and other launches may have added deployments since.
- * @throws AppError 403 `lti_deployment_unknown` when the connection reached its cap meanwhile.
- */
-const recordLtiDeployment = async (
-  txCtx: DbContext,
-  { connection, deploymentId, by }: { connection: LtiConnection; deploymentId: string; by: UserId },
-) => {
-  if (connection.config.deploymentIds.includes(deploymentId) || (await addLtiDeployment(txCtx, { id: connection.id, deploymentId, by }))) return;
-  throw new AppError(403, 'lti_deployment_unknown', 'warn', { meta: { rule: 'deployment_id', connectionId: connection.id } });
-};
-
-/**
  * Finishes a launch at the app as an LTI tool, posted same-origin by the launch page with the value the frame kept.
  * Checks the launch (`validateLtiLaunch`) and maps its context to a channel type (`ltiContextChannelType`). A
  * launch with a context maps the person to a role there (`ltiContextRole`) and enters it (`enterLtiContext`). A launch
  * without one admits nobody new: it signs in only a member the tenant knows from an earlier launch or an import
- * (`signInKnownLtiMember`) and writes no membership, role or seat. Either records an LTI deployment the connection does
- * not hold yet, in the same transaction, and hands the frame a one-use code for its embedded session: no MFA challenge,
- * the launch is the proof. A
- * launch by someone who sets the context up (`setsUpLtiContext`), through the connection that holds it, asks for a
- * member import (`requestLtiMemberImport`) without waiting for it.
+ * (`signInKnownLtiMember`) and writes no membership, role or seat. Either hands the frame a one-use code for its
+ * embedded session: no MFA challenge, the launch is the proof. A launch by someone who sets the context up
+ * (`setsUpLtiContext`), through the connection that holds it, asks for a member import (`requestLtiMemberImport`)
+ * without waiting for it. A context below the organization that has no channel yet admits only someone who sets it up,
+ * and the launch creates its channel.
  * @returns The embedded page of the channel to redirect to, with the hand-over code in its fragment (`redeemLtiHandoffOp`).
  * @throws AppError 403 `lti_launch_cross_site` for a request the browser does not mark same-origin, 403
  *   `lti_launch_no_context` for a launch without a context by a person the tenant does not know as a member, 403
  *   `lti_launch_no_roles` for a person `ltiContextRole` maps to no role, 403 `channel_archived` for a person the launch
- *   would add to an archived channel, 403 `lti_member_limit` for a person who needs a seat while none is left, 403
- *   `lti_deployment_unknown` when the connection reached its cap of deployments meanwhile, 409 `lti_context_not_set_up`,
- *   409 `write_conflict` when another launch created the context's channel at once, and what `findLaunchConnection` and
- *   `validateLtiLaunch` throw.
+ *   would add to an archived channel, 403 `lti_member_limit` for a person who needs a seat while none is left, 409
+ *   `lti_context_not_set_up` for anyone else at a context nobody set up, 409 `write_conflict` when another launch
+ *   created the context's channel at once, and what `findLaunchConnection` and `validateLtiLaunch` throw.
  */
 export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
   if (ctx.req.header('Sec-Fetch-Site') !== 'same-origin') throw new AppError(403, 'lti_launch_cross_site', 'warn');
@@ -246,29 +208,25 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
   if (context && channelType) {
     const role = ltiRoleIn(channelType, { ltiRoles, connection });
     setsUp = !!role && setsUpLtiContext(organization.id, channelType, role);
-    const plan: ContextPlan = stored
-      ? { channel: stored }
-      : channelType === 'organization'
-        ? { channel: organization }
-        : planLtiContextChannel({ connection, context, channelType, setsUp });
+    const existing = stored ?? (channelType === 'organization' ? organization : undefined);
+    if (!existing && !setsUp)
+      throw new AppError(409, 'lti_context_not_set_up', 'info', { meta: { connectionId: connection.id, contextId: context.id } });
+    const plan: ContextPlan = existing ? { channel: existing } : { create: context, channelType };
     if (!role) throw new AppError(403, 'lti_launch_no_roles', 'info', { meta: { connectionId: connection.id } });
     entry = { context, plan, role };
   }
-  const deploymentId = launch[ltiClaims.deploymentId];
   const { sub, name, given_name: givenName, family_name: familyName, email } = launch;
   const person = { sub, name, givenName, familyName, email };
 
   const { userId, channel, contextRow } = await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const facts = { connection, organization, person, signedInAt: getIsoDate() };
-    const entered = entry
-      ? await enterLtiContext(txCtx, { ...facts, memberQuota: tenant.restrictions.quotas.user, membershipsUrl: launchMembershipsUrl(claims), entry })
-      : await enterWithoutContext(txCtx, facts);
-    await recordLtiDeployment(txCtx, { connection, deploymentId, by: entered.userId });
-    return entered;
+    return entry
+      ? enterLtiContext(txCtx, { ...facts, memberQuota: tenant.restrictions.quotas.user, membershipsUrl: launchMembershipsUrl(claims), entry })
+      : enterWithoutContext(txCtx, facts);
   });
   invalidateCache.user(userId);
-  if (contextRow && setsUp) void requestLtiMemberImport(contextRow, userId);
+  if (contextRow && setsUp) void requestLtiMemberImport(contextRow);
 
   const browserKeyHash = hashToken(keepBrowserKey(ctx));
   const handoff = await issueHandoffToken(dbCtx, {

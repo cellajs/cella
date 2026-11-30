@@ -42,7 +42,6 @@ export const mockLtiResourceLinkResponse = (key = 'ltiResourceLink:default') => 
       channelId: mockUuid(),
       installationId: mockUuid(),
       title: 'Peer review',
-      custom: { round: '1' },
       enabled: true,
       audience: 'members' as const,
       createdAt,

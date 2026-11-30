@@ -10,7 +10,8 @@ import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import { resolveChannelTabs } from '~/modules/common/page/tab-nav';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
-import { LtiTabOrigin, type LtiTabRow, useLtiTabOn, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
+import { type LtiTabRow, useLtiTabOn, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
+import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import { ltiResourceLinksQueryOptions } from '~/modules/lti-platform/query';
 import { Button } from '~/modules/ui/button';
 import { queryClient } from '~/query/query-client';
@@ -35,7 +36,7 @@ function AddLtiTabMenu({ channel, rows, confirm }: AddLtiTabMenuProps) {
           <span className="flex min-w-0 flex-col text-left whitespace-normal">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               {row.name}
-              <LtiTabOrigin row={row} />
+              <LtiToolOrigin launchOrigins={row.tab.launchOrigins} createdAt={row.tab.createdAt} />
             </span>
             {row.tab.description && <span className="text-muted-foreground line-clamp-2 text-xs">{row.tab.description}</span>}
           </span>

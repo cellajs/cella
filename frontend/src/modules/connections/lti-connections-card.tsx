@@ -30,7 +30,6 @@ import { clockTime, dateShort } from '~/utils/date-short';
 type LtiContext = ListLtiContextsResponse['results'][number];
 
 const importIssues = {
-  waiting: 'c:lti_import.waiting',
   register_again: 'c:lti_import.register_again',
   address_refused: 'c:lti_import.address_refused',
   scope_not_granted: 'c:lti_import.scope_not_granted',
@@ -51,7 +50,6 @@ function ImportState({ context }: { context: LtiContext }) {
   const { membershipsUrl, importRanAt, importReadCount, importIssue } = context;
 
   if (!membershipsUrl) return <p className="text-muted-foreground">{t('c:lti_import.no_memberships')}</p>;
-  if (importIssue === 'waiting') return <p className="text-muted-foreground">{t(importIssues.waiting)}</p>;
   if (!importRanAt) return <p className="text-muted-foreground">{t('c:lti_import.not_run')}</p>;
   if (!importIssue) return <p>{t('c:lti_import.read', { count: importReadCount ?? 0, time: dateRelative(importRanAt) })}</p>;
   return (
@@ -114,7 +112,6 @@ function LtiConnectionTile({ connection, path }: { connection: Connection; path:
   const { t } = useTranslation();
   const { mutate: remove } = useDeleteLtiConnectionMutation();
   const platform = 'productFamilyCode' in connection.config ? connection.config.productFamilyCode : null;
-  const deploymentIds = 'deploymentIds' in connection.config ? connection.config.deploymentIds : [];
 
   // Deleting ends every launch from that platform: the click asks first
   const openDeleteConfirm = (event: MouseEvent<HTMLButtonElement>) =>
@@ -142,17 +139,6 @@ function LtiConnectionTile({ connection, path }: { connection: Connection; path:
             <span className="break-all">{connection.issuer}</span>
           </ExpandableTileDetail>
           {platform && <ExpandableTileDetail label={t('c:platform')}>{platform}</ExpandableTileDetail>}
-          <ExpandableTileDetail label={t('c:lti_deployments')} wide>
-            {deploymentIds.length ? (
-              <span className="flex flex-col break-all">
-                {deploymentIds.map((deploymentId) => (
-                  <span key={deploymentId}>{deploymentId}</span>
-                ))}
-              </span>
-            ) : (
-              t('c:lti_deployment_none')
-            )}
-          </ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:connected')}>{dateShort(connection.createdAt)}</ExpandableTileDetail>
         </>
       }

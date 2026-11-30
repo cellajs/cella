@@ -41,6 +41,15 @@ export type MenuSectionOptions = {
   rowMark?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
 };
 
+/**
+ * Whether the person may use a section's create action from one organization's menu, or from the menu of all when
+ * `organizationId` is absent. Only a channel whose parent is the organization has a home known here: the grants there decide.
+ */
+export const mayCreateIn = (can: ReturnType<typeof useCan>, entityType: ChannelEntityType, organizationId?: string) =>
+  !organizationId ||
+  hierarchy.getParent(entityType) !== 'organization' ||
+  can('create', entityType, { id: organizationId, entityType: 'organization' });
+
 // The icon buttons beside a section toggle: a closed section folds them to nothing, and a toggle widens them to the
 // icon button's size-10. Their focus ring sits inside, as the clip would cut one outside.
 const widenClass = tw(
@@ -177,14 +186,9 @@ export function MenuSheetSection({ items, options, isCollapsible, organizationId
   const activeChannelIds = activeUnseenChannelIds(items);
 
   const can = useCan();
-  // Only a channel whose parent is the organization has a home known here: the grants there decide.
-  const mayCreate =
-    !organizationId ||
-    hierarchy.getParent(options.entityType) !== 'organization' ||
-    can('create', options.entityType, { id: organizationId, entityType: 'organization' });
 
   const handleCreate =
-    options.createAction && mayCreate
+    options.createAction && mayCreateIn(can, options.entityType, organizationId)
       ? (ref: RefObject<HTMLButtonElement | null>) => {
           if (isMobile) closeNavSheet();
           options.createAction?.(ref, organizationId);

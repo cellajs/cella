@@ -5,10 +5,10 @@ import { isRecord } from 'shared/utils/as-record';
 import { safeEqual } from 'shared/utils/safe-equal';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { ltiNrps } from '#/lib/lti-vocabulary';
 import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
-import { accessScopeOfLtiService, ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { grantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
@@ -68,10 +68,10 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
   const asked = String(ctx.oidc.params.scope ?? '')
     .split(' ')
     .filter(Boolean);
-  const refused = asked.find((scope) => !installation.granted_scopes.some((granted) => ltiServiceScope(granted) === scope));
+  const refused = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
   if (refused) throw new errors.InvalidScope('requested scope is not granted', refused);
   // The grant handler reads the scopes from the params after this, and keeps those the resource's scopes list.
-  if (asked.length) ctx.oidc.params.scope = asked.map(accessScopeOfLtiService).join(' ');
+  if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
 }
 
 /**
@@ -294,8 +294,7 @@ export async function createProvider(): Promise<Provider> {
     await next();
     const body: unknown = ctx.body;
     if (ctx.oidc?.route !== 'token' || !ltiInstallationOf(ctx.oidc.client ?? {}) || !isRecord(body) || typeof body.scope !== 'string') return;
-    const scopes = body.scope.split(' ').flatMap((scope) => accessScopes.all.filter((known) => known === scope));
-    body.scope = scopes.flatMap((scope) => ltiServiceScope(scope) ?? []).join(' ');
+    body.scope = body.scope.split(' ').includes(ltiNrps.accessScope) ? ltiNrps.scope : '';
   });
 
   // Secrets are never stored in plaintext: a registered app's secret is compared by hash, a service account's client

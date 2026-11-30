@@ -115,7 +115,6 @@ describe('Secret columns in responses', async () => {
       jwksUri: `${issuer}/jwks`,
       productFamilyCode: 'test',
       version: '1',
-      deploymentIds: [],
     };
     await db.insert(connectionsTable).values({
       id: ltiConnectionId,

@@ -81,14 +81,16 @@ export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionToken(ctx
  * The embedded session a request presents. Its token names the session, and the browser key in the partitioned cookie
  * must be the one the session recorded at its launch: the token alone, sent from another browser or another platform's
  * site, and the cookie alone, which every frame of the app on the platform's page sends, both read as nothing.
- * @throws AppError 401 without the token or the cookie, for a key the session did not record, and as `readSession`.
+ * @throws AppError 401 `embedded_session_missing` without the token or the cookie and for a key the session did not
+ *   record, and as `readSession`.
  */
 const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
   const token = embeddedSessionToken(ctx);
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
-  if (!token || !browserKey) throw new AppError(401, 'unauthorized', 'warn');
+  if (!token || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
   const resolved = await readSession(token);
-  if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey))) throw new AppError(401, 'no_session', 'warn');
+  if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey)))
+    throw new AppError(401, 'embedded_session_missing', 'warn');
   return resolved;
 };
 

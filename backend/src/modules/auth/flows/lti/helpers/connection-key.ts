@@ -27,7 +27,7 @@ interface ConnectionKey {
   mintedAt: string;
 }
 
-type KeyHolder = Pick<ConnectionModel, 'id' | 'privateJwk' | 'createdAt'>;
+type KeyHolder = Pick<ConnectionModel, 'id' | 'privateJwk'>;
 
 const newKey = async (): Promise<ConnectionKey> => {
   const { privateKey } = await generateKeyPair(alg, { extractable: true });
@@ -45,15 +45,13 @@ const encryptKeys = (connectionId: string, keys: ConnectionKey[]) => encryptData
 export const mintConnectionKey = async (connectionId: string) => encryptKeys(connectionId, [await newKey()]);
 
 /**
- * The keys a connection holds, oldest first: one, and two during a rotation. Empty for none, or for keys that do not
- * decrypt for its row, which is logged as an error once per read: a changed encryption key in the configuration also
- * causes it. The single JWK a connection minted before keys rotated reads as one key minted with its row.
+ * The keys a connection holds, oldest first: one, and two during a rotation. Empty for keys that do not decrypt for its
+ * row, which is logged as an error once per read: a changed encryption key in the configuration also causes it.
  */
-const keysOf = ({ id, privateJwk, createdAt }: KeyHolder): ConnectionKey[] => {
+const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
   if (!privateJwk) return [];
   try {
-    const held = JSON.parse(decryptData(privateJwk, encryptionPurpose(id)));
-    return Array.isArray(held) ? held : [{ jwk: held, mintedAt: createdAt }];
+    return JSON.parse(decryptData(privateJwk, encryptionPurpose(id)));
   } catch (err) {
     log.error('LTI connection key does not decrypt', { connectionId: id, err });
     return [];

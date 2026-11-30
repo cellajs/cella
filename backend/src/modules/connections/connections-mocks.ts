@@ -38,7 +38,6 @@ export const mockLtiConnectionResponse = (key = 'connection:lti') =>
       jwksUri: 'https://lms.example.com/oauth/jwks',
       productFamilyCode: 'moodle',
       version: '4.5',
-      deploymentIds: ['deployment-1'],
     },
     createdBy: mockActorRef(`${key}:created-by`),
     updatedBy: null,

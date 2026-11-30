@@ -1,6 +1,6 @@
-import { and, arrayOverlaps, eq, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, eq, inArray, ne, or } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
-import type { ServiceAccountId, UserId } from '#/db/utils/ids';
+import type { ServiceAccountId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
@@ -10,7 +10,6 @@ import {
   isLtiConnection,
   type ServedConnection,
 } from '#/modules/connections/connections-db';
-import { maxLtiDeployments } from '#/modules/connections/connections-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
@@ -174,12 +173,12 @@ export const updateConnection = async (ctx: DbContext, { id, tenantId, values }:
   return row;
 };
 
-/** The ids of the registered LTI connections that hold keys, whichever tenant holds them: what the key rotation walks. */
+/** The ids of the registered LTI connections, whichever tenant holds them: what the key rotation walks. */
 export const findKeyedLtiConnectionIds = async (ctx: DbContext) => {
   const rows = await ctx.var.db
     .select({ id: connectionsTable.id })
     .from(connectionsTable)
-    .where(and(eq(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending'), isNotNull(connectionsTable.privateJwk)));
+    .where(and(eq(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending')));
   return rows.map(({ id }) => id);
 };
 
@@ -296,29 +295,4 @@ export const findLtiConnectionByClient = async (ctx: DbContext, { issuer, client
     .from(connectionsTable)
     .where(and(eq(connectionsTable.kind, 'lti'), eq(connectionsTable.issuer, issuer), eq(connectionsTable.clientId, clientId)));
   return row;
-};
-
-/**
- * Adds an LTI deployment to a connection that holds fewer than `maxLtiDeployments`. Two launches of new deployments at
- * once both add theirs: the second update waits for the first's commit, then appends to the list it wrote.
- * @returns Whether the connection holds `deploymentId` afterwards: false at the cap.
- */
-export const addLtiDeployment = async (ctx: DbContext, { id, deploymentId, by }: { id: string; deploymentId: string; by: UserId }) => {
-  const deploymentIds = sql`coalesce(${connectionsTable.config} -> 'deploymentIds', '[]'::jsonb)`;
-  const holds = sql`${deploymentIds} @> jsonb_build_array(${deploymentId}::text)`;
-  const added = await ctx.var.db
-    .update(connectionsTable)
-    .set({
-      config: sql`jsonb_set(${connectionsTable.config}, '{deploymentIds}', ${deploymentIds} || jsonb_build_array(${deploymentId}::text))`,
-      ...updateStamps(by),
-    })
-    .where(and(eq(connectionsTable.id, id), not(holds), sql`jsonb_array_length(${deploymentIds}) < ${maxLtiDeployments}`))
-    .returning({ id: connectionsTable.id });
-  if (added.length) return true;
-
-  const holding = await ctx.var.db
-    .select({ id: connectionsTable.id })
-    .from(connectionsTable)
-    .where(and(eq(connectionsTable.id, id), holds));
-  return holding.length > 0;
 };

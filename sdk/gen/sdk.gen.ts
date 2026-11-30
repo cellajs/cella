@@ -2246,7 +2246,7 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
 /**
  * Approve LTI installation
  *
- * Approves a pending LTI tool: its service account becomes active, its launches may carry the personal fields released here, and its own tokens the access scopes granted here, each one the LTI tool asked for. Channels of the types allowed here may switch its tab on; none is allowed by default. Disable it later as a service account.
+ * Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve** ·· [approveLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve) ·· _lti-platform · cella_
  *
@@ -2254,10 +2254,7 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
- * @param {enum[]} options.body.releasedFields - `enum[]`
- * @param {enum[]=} options.body.grantedScopes - `enum[]` (optional)
- * @param {enum[]=} options.body.channelTypes - `enum[]` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 429
  */
 export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
   options: Options<ApproveLtiInstallationData, ThrowOnError>,
@@ -2267,10 +2264,6 @@ export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**
@@ -2299,7 +2292,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI installation
  *
- * Replaces the access scopes an approved LTI tool's own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
+ * Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [updateLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
@@ -2307,6 +2300,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
+ * @param {enum[]=} options.body.releasedFields - `enum[]` (optional)
  * @param {enum[]=} options.body.grantedScopes - `enum[]` (optional)
  * @param {enum[]=} options.body.channelTypes - `enum[]` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
@@ -2394,8 +2388,6 @@ export const listLtiResourceLinks = <ThrowOnError extends boolean = true>(
  * @param {string} options.body.channelId - `string`
  * @param {enum} options.body.channelType - `enum`
  * @param {string} options.body.installationId - `string`
- * @param {string} options.body.title - `string`
- * @param {object=} options.body.custom - `object` (optional)
  * @param {enum=} options.body.audience - `enum` (optional)
  * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
  */
@@ -2439,7 +2431,7 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI resource link
  *
- * Renames a resource link, replaces its custom values, changes whom its tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool.
+ * Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [updateLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
  *
@@ -2447,8 +2439,6 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiResourceLinkId - `string`
- * @param {string=} options.body.title - `string` (optional)
- * @param {object=} options.body.custom - `object` (optional)
  * @param {enum=} options.body.audience - `enum` (optional)
  * @param {boolean=} options.body.enabled - `boolean` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429

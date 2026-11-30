@@ -1,21 +1,15 @@
-import { CheckboxGroup } from '@base-ui/react/checkbox-group';
-import { Field } from '@base-ui/react/field';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { BlocksIcon, CheckIcon, KeyRoundIcon, PowerIcon, PowerOffIcon, TrashIcon, XIcon } from 'lucide-react';
 import { type MouseEvent, useId, useRef } from 'react';
-import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { ListLtiInstallationTabsResponse, LtiInstallation } from 'sdk';
-import { zApproveLtiInstallationBody } from 'sdk/zod.gen';
-import type { z } from 'zod';
-import { DateTooltip } from '~/modules/common/date-tooltip';
+import { zUpdateLtiInstallationBody } from 'sdk/zod.gen';
 import { DeleteForm } from '~/modules/common/delete-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { ExpandableTile, ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { NamedText } from '~/modules/common/named-text';
 import { openConfirm } from '~/modules/common/open-confirm';
 import { scopeLabel } from '~/modules/common/scope-badges';
@@ -32,12 +26,8 @@ import {
 import type { EntityRoute } from '~/modules/navigation/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Button } from '~/modules/ui/button';
-import { Checkbox } from '~/modules/ui/checkbox';
-import { FieldContent, FieldLabel, FieldLayout, FieldTitle, Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import type { QueryOrgContext } from '~/query/types';
 import { getChannelPageRoute } from '~/utils/channel-route';
-import { dateShort } from '~/utils/date-short';
-import { formResolver } from '~/utils/form-resolver';
 
 type PersonalField = LtiInstallation['requestedFields'][number];
 
@@ -46,7 +36,7 @@ type AccessScope = LtiInstallation['requestedScopes'][number];
 type TabChannelType = LtiInstallation['channelTypes'][number];
 
 /** The channel types an admin may allow an LTI tool a tab in: those that hold LTI tabs in this app. */
-const tabChannelTypes = zApproveLtiInstallationBody.shape.channelTypes.unwrap().element.options;
+const tabChannelTypes = zUpdateLtiInstallationBody.shape.channelTypes.unwrap().element.options;
 
 const fieldLabels = { name: 'c:name', email: 'c:email', picture: 'c:profile_picture' } as const satisfies Record<PersonalField, string>;
 
@@ -61,52 +51,8 @@ const deleteDialogId = (installation: LtiInstallation) => `delete-lti-tool-${ins
 type LtiInstallationTab = ListLtiInstallationTabsResponse['results'][number];
 
 /** Why a tab that is on does not open, as the Tabs card says it; null for a tab that opens or is off. */
-const closureText = (t: TFunction, { closure, channelType }: LtiInstallationTab) => {
-  if (!closure || closure === 'lti_tab_switched_off') return null;
-  if (closure === 'lti_installation_not_active') return t('c:lti_tab_tool_disabled.text');
-  return t(`error:${closure}.text`, { resource: t(`c:${channelType}`) });
-};
-
-/** The tabs that are on and that undoing `closure` opens again: closed by it alone, in a page that is not archived. */
-const reopening = (tabs: LtiInstallationTab[], closure: 'lti_installation_not_active' | 'lti_tab_type_not_allowed', allowed: TabChannelType[]) =>
-  tabs.filter((tab) => tab.closure === closure && !tab.archived && allowed.some((channelType) => channelType === tab.channelType));
-
-interface ReopenConfirmOptions {
-  id: string;
-  installation: LtiInstallation;
-  /** The tabs the change opens again (`reopening`); at least one. */
-  tabs: LtiInstallationTab[];
-  i18nKey: 'c:confirm.allow_lti_channel_type_tab' | 'c:confirm.enable_lti_tool_tab';
-  /** The channel type a question about one names. */
-  resource?: string;
-  label: 'c:allow' | 'c:enable';
-  onConfirm: () => void;
-}
-
-/** Asks before a change opens tabs of the LTI tool again, saying how many, and that it reads who is in them where it does. */
-const openReopenConfirm = (trigger: HTMLElement, { id, installation, tabs, i18nKey, resource, label, onConfirm }: ReopenConfirmOptions) => {
-  const reads = installation.grantedScopes.includes('user:read') && tabs.some((tab) => tab.isLtiContext);
-  openConfirm(trigger, {
-    id,
-    title: (
-      <>
-        <NamedText
-          i18nKey={tabs.length > 1 ? `${i18nKey}_counted` : i18nKey}
-          name={installation.name}
-          values={{ ...(resource && { resource }), count: tabs.length }}
-        />
-        {reads && (
-          <span className="text-muted-foreground mt-1 block">
-            <NamedText i18nKey={tabs.length > 1 ? 'c:lti_tabs_reopen_reads.tab_counted' : 'c:lti_tabs_reopen_reads.tab'} name={installation.name} />
-          </span>
-        )}
-      </>
-    ),
-    label,
-    icon: CheckIcon,
-    onConfirm,
-  });
-};
+const closureText = (t: TFunction, { closure, channelType }: LtiInstallationTab) =>
+  closure && closure !== 'lti_tab_switched_off' ? t(`error:${closure}.text`, { resource: t(`c:${channelType}`) }) : null;
 
 /** Personal fields as a reader sees them. */
 function FieldList({ fields }: { fields: PersonalField[] }) {
@@ -142,139 +88,60 @@ function LtiToolPageLinks({ pages }: { pages: ReturnType<typeof ltiToolPages> })
 /** An access scope as an admin decides on it: people are read only in the LTI contexts where it has a tab that opens. */
 const ltiScopeLabel = (t: TFunction, scope: AccessScope) => (scope === 'user:read' ? t('c:lti_scope_user_read') : scopeLabel(t, scope));
 
-const approveSchema = zApproveLtiInstallationBody;
-
 /**
- * Where the LTI tool's launches go and whose keys act as it, and as choices with none chosen the fields and access
- * scopes it asked for and the channel types it may get a tab in: what an approval trusts, releases and grants is the
- * admin's act.
+ * Where the LTI tool's launches go, whose keys act as it and the fields it asks for: what an approval trusts is the
+ * admin's act. The tile sets its personal fields, access scopes and channel types after.
  */
-function ApproveLtiToolForm({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+function ApproveLtiToolDialog({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const pages = ltiToolPages(t, installation);
   const { mutate: approve, isPending } = useApproveLtiInstallationMutation();
-  const form = useForm<z.infer<typeof approveSchema>>({
-    resolver: formResolver(approveSchema),
-    defaultValues: { releasedFields: [], grantedScopes: [], channelTypes: [] },
-  });
 
-  const onSubmit = ({ releasedFields, grantedScopes, channelTypes }: z.infer<typeof approveSchema>) =>
+  const onApprove = () =>
     approve(
-      { path: { ...path, ltiInstallationId: installation.id }, body: { releasedFields, grantedScopes, channelTypes } },
+      { path: { ...path, ltiInstallationId: installation.id } },
       { onSuccess: () => dialoger.getState().remove(approveDialogId(installation)) },
     );
 
   return (
-    <Form {...form}>
-      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <span className="group-label text-xs">{t('c:launch_origins')}</span>
+        <ul className="text-sm break-all">
+          {installation.launchOrigins.map((origin) => (
+            <li key={origin}>{origin}</li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground text-sm">{t('c:launch_origins.text')}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="group-label text-xs">{t('c:key_set_origin')}</span>
+        <p className="text-sm break-all">{installation.keySetOrigin}</p>
+        <p className="text-muted-foreground text-sm">{t('c:key_set_origin.text')}</p>
+      </div>
+      {pages.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="group-label text-xs">{t('c:launch_origins')}</span>
-          <ul className="text-sm break-all">
-            {installation.launchOrigins.map((origin) => (
-              <li key={origin}>{origin}</li>
-            ))}
-          </ul>
-          <p className="text-muted-foreground text-sm">{t('c:launch_origins.text')}</p>
+          <span className="group-label text-xs">{t('c:lti_tool_pages')}</span>
+          <p className="text-sm">
+            <LtiToolPageLinks pages={pages} />
+          </p>
+          <p className="text-muted-foreground text-sm">{t('c:lti_tool_pages.text')}</p>
         </div>
-        <div className="flex flex-col gap-2">
-          <span className="group-label text-xs">{t('c:key_set_origin')}</span>
-          <p className="text-sm break-all">{installation.keySetOrigin}</p>
-          <p className="text-muted-foreground text-sm">{t('c:key_set_origin.text')}</p>
-        </div>
-        {pages.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className="group-label text-xs">{t('c:lti_tool_pages')}</span>
-            <p className="text-sm">
-              <LtiToolPageLinks pages={pages} />
-            </p>
-            <p className="text-muted-foreground text-sm">{t('c:lti_tool_pages.text')}</p>
-          </div>
-        )}
-        {installation.requestedFields.length > 0 && (
-          <FormField
-            control={form.control}
-            name="releasedFields"
-            render={({ field }) => (
-              <FormItem name="releasedFields">
-                <FormLabel>{t('c:released_fields')}</FormLabel>
-                <CheckboxGroup value={field.value} onValueChange={field.onChange} className="grid gap-3 sm:grid-cols-3">
-                  {installation.requestedFields.map((personalField) => (
-                    <FieldLabel key={personalField} card>
-                      <Field.Item render={<FieldLayout orientation="horizontal" />}>
-                        <Checkbox value={personalField} />
-                        <FieldContent>
-                          <FieldTitle>{t(fieldLabels[personalField])}</FieldTitle>
-                        </FieldContent>
-                      </Field.Item>
-                    </FieldLabel>
-                  ))}
-                </CheckboxGroup>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
-        <p className="text-muted-foreground text-sm">{t('c:released_fields.text')}</p>
-        {installation.requestedScopes.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <FormField
-              control={form.control}
-              name="grantedScopes"
-              render={({ field }) => (
-                <FormItem name="grantedScopes">
-                  <FormLabel>{t('c:api_access')}</FormLabel>
-                  <CheckboxGroup value={field.value ?? []} onValueChange={field.onChange} className="grid gap-3">
-                    {installation.requestedScopes.map((scope) => (
-                      <FieldLabel key={scope} card>
-                        <Field.Item render={<FieldLayout orientation="horizontal" />}>
-                          <Checkbox value={scope} />
-                          <FieldContent>
-                            <FieldTitle>{ltiScopeLabel(t, scope)}</FieldTitle>
-                          </FieldContent>
-                        </Field.Item>
-                      </FieldLabel>
-                    ))}
-                  </CheckboxGroup>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <p className="text-muted-foreground text-sm">{t('c:api_access.text')}</p>
-          </div>
-        )}
-        <div className="flex flex-col gap-2">
-          <FormField
-            control={form.control}
-            name="channelTypes"
-            render={({ field }) => (
-              <FormItem name="channelTypes">
-                <FormLabel>{t('c:lti_tab_channel_types')}</FormLabel>
-                <CheckboxGroup value={field.value ?? []} onValueChange={field.onChange} className="grid gap-3 sm:grid-cols-3">
-                  {tabChannelTypes.map((channelType) => (
-                    <FieldLabel key={channelType} card>
-                      <Field.Item render={<FieldLayout orientation="horizontal" />}>
-                        <Checkbox value={channelType} />
-                        <FieldContent>
-                          <FieldTitle>{t(`c:${channelType}`)}</FieldTitle>
-                        </FieldContent>
-                      </Field.Item>
-                    </FieldLabel>
-                  ))}
-                </CheckboxGroup>
-                {!field.value?.length && <p className="text-sm">{t('c:lti_tab_channel_types.none')}</p>}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <p className="text-muted-foreground text-sm">{t('c:lti_tab_channel_types.text')}</p>
-        </div>
-        <FormActions>
-          <SubmitButton icon={<CheckIcon />} loading={isPending}>
-            {t('c:approve')}
-          </SubmitButton>
-        </FormActions>
-      </form>
-    </Form>
+      )}
+      <div className="flex flex-col gap-2">
+        <span className="group-label text-xs">{t('c:asks_for')}</span>
+        <p className="text-sm">
+          <FieldList fields={installation.requestedFields} />
+        </p>
+      </div>
+      <p className="text-sm">{t('c:lti_tool_approve.text')}</p>
+      <FormActions>
+        <Button loading={isPending} onClick={onApprove}>
+          <CheckIcon />
+          {t('c:approve')}
+        </Button>
+      </FormActions>
+    </div>
   );
 }
 
@@ -307,7 +174,7 @@ function InstallationTabs({ installation, path }: { installation: LtiInstallatio
           <div key={tab.id} className="flex min-h-10 items-center gap-2 rounded-md border py-1 pr-1 pl-3 text-sm">
             <div className="flex min-w-0 grow flex-col">
               <div className="flex min-w-0 items-baseline gap-2">
-                <Link {...route} className="min-w-0 truncate font-medium underline-offset-4 hover:underline">
+                <Link {...route} className="link-reveal min-w-0 truncate font-medium">
                   {tab.channelName}
                 </Link>
                 <span className="text-muted-foreground">{t(`c:${tab.channelType}`)}</span>
@@ -347,7 +214,7 @@ function GrantRow({
   granted: boolean;
   disabled: boolean;
   /** The button's label while it is not given, such as `c:grant`. */
-  grantLabel: 'c:grant' | 'c:allow';
+  grantLabel: 'c:grant' | 'c:allow' | 'c:share';
   onChange: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const { t } = useTranslation();
@@ -363,6 +230,29 @@ function GrantRow({
         {!granted && <KeyRoundIcon />}
         <span id={actionId}>{t(granted ? 'c:withdraw' : grantLabel)}</span>
       </Button>
+    </div>
+  );
+}
+
+/** The personal fields an approved LTI tool asked for, each shared with its launches and member rows or not. */
+function InstallationReleasedFields({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
+  const { t } = useTranslation();
+  const { mutate, isPending } = useUpdateLtiInstallationMutation();
+
+  const update = (releasedFields: PersonalField[]) => mutate({ path: { ...path, ltiInstallationId: installation.id }, body: { releasedFields } });
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="group-label text-xs">{t('c:released_fields')}</span>
+      {installation.requestedFields.map((field) => {
+        const released = installation.releasedFields.includes(field);
+        const onChange = () =>
+          update(released ? installation.releasedFields.filter((kept) => kept !== field) : [...installation.releasedFields, field]);
+        return (
+          <GrantRow key={field} label={t(fieldLabels[field])} granted={released} grantLabel="c:share" disabled={isPending} onChange={onChange} />
+        );
+      })}
+      <p className="text-muted-foreground text-sm">{t('c:released_fields.text')}</p>
     </div>
   );
 }
@@ -401,8 +291,8 @@ function InstallationApiAccess({ installation, path }: { installation: LtiInstal
 }
 
 /**
- * The channel types an approved LTI tool may get a tab in, each allowed or not. Withdrawing one asks first, saying how
- * many of its tabs that open stop opening there, and allowing one again asks when tabs there open again.
+ * The channel types an approved LTI tool may get a tab in, each allowed or not, and each change asks first. Withdrawing
+ * one says how many of its tabs that open stop opening there.
  */
 function InstallationChannelTypes({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
@@ -430,27 +320,22 @@ function InstallationChannelTypes({ installation, path }: { installation: LtiIns
     });
   };
 
-  const allow = (event: MouseEvent<HTMLButtonElement>, channelType: TabChannelType) => {
-    const allowed = [...installation.channelTypes, channelType];
-    const reopened = reopening(tabs, 'lti_tab_type_not_allowed', [channelType]);
-    if (!reopened.length) return update(allowed);
-    openReopenConfirm(event.currentTarget, {
+  const openAllowConfirm = (event: MouseEvent<HTMLButtonElement>, channelType: TabChannelType) =>
+    openConfirm(event.currentTarget, {
       id: `allow-lti-channel-type-${installation.id}-${channelType}`,
-      installation,
-      tabs: reopened,
-      i18nKey: 'c:confirm.allow_lti_channel_type_tab',
-      resource: t(`c:${channelType}`),
+      title: <NamedText i18nKey="c:confirm.allow_lti_channel_type" name={installation.name} values={{ resource: t(`c:${channelType}`) }} />,
       label: 'c:allow',
-      onConfirm: () => update(allowed),
+      icon: CheckIcon,
+      onConfirm: () => update([...installation.channelTypes, channelType]),
     });
-  };
 
   return (
     <div className="flex flex-col gap-2">
       <span className="group-label text-xs">{t('c:lti_tab_channel_types')}</span>
       {tabChannelTypes.map((channelType) => {
         const allowed = installation.channelTypes.includes(channelType);
-        const onChange = (event: MouseEvent<HTMLButtonElement>) => (allowed ? openWithdrawConfirm(event, channelType) : allow(event, channelType));
+        const onChange = (event: MouseEvent<HTMLButtonElement>) =>
+          allowed ? openWithdrawConfirm(event, channelType) : openAllowConfirm(event, channelType);
         return (
           <GrantRow key={channelType} label={t(`c:${channelType}`)} granted={allowed} grantLabel="c:allow" disabled={isPending} onChange={onChange} />
         );
@@ -519,18 +404,11 @@ function DeleteLtiToolForm({ installation, path }: { installation: LtiInstallati
   );
 }
 
-interface LtiInstallationTileProps {
-  installation: LtiInstallation;
-  organization: EnrichedOrganization;
-  /** Another LTI tool of the list carries the same name: the tile shows what tells them apart. */
-  sharesName?: boolean;
-}
-
 /**
  * One installed LTI tool: a waiting one is approved or rejected, an approved one disabled or enabled and deleted for good,
  * with where it has tabs.
  */
-export function LtiInstallationTile({ installation, organization, sharesName = false }: LtiInstallationTileProps) {
+export function LtiInstallationTile({ installation, organization }: { installation: LtiInstallation; organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const approveRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
@@ -540,10 +418,9 @@ export function LtiInstallationTile({ installation, organization, sharesName = f
   const path = { tenantId: organization.tenantId, organizationId: organization.id };
   const isPending = installation.status === 'pending';
   const pages = ltiToolPages(t, installation);
-  const { data: tabs } = useQuery({ ...ltiInstallationTabsQueryOptions(path, installation.id), enabled: installation.status === 'disabled' });
 
   const openApproveDialog = () =>
-    dialoger.getState().create(<ApproveLtiToolForm installation={installation} path={path} />, {
+    dialoger.getState().create(<ApproveLtiToolDialog installation={installation} path={path} />, {
       id: approveDialogId(installation),
       triggerRef: approveRef,
       className: 'md:max-w-xl',
@@ -567,24 +444,11 @@ export function LtiInstallationTile({ installation, organization, sharesName = f
     const status = installation.status === 'active' ? 'disabled' : 'active';
     const setTo = () => setStatus({ path: { ...path, serviceAccountId: installation.id }, body: { status } });
     if (status === 'disabled') return setTo();
-    // While its tabs are not read yet, or could not be, enabling asks without a count
-    if (!tabs) {
-      return openConfirm(event.currentTarget, {
-        id: `enable-lti-tool-${installation.id}`,
-        title: <NamedText i18nKey="c:confirm.enable_lti_tool" name={installation.name} />,
-        label: 'c:enable',
-        icon: CheckIcon,
-        onConfirm: setTo,
-      });
-    }
-    const reopened = reopening(tabs.results, 'lti_installation_not_active', installation.channelTypes);
-    if (!reopened.length) return setTo();
-    openReopenConfirm(event.currentTarget, {
+    openConfirm(event.currentTarget, {
       id: `enable-lti-tool-${installation.id}`,
-      installation,
-      tabs: reopened,
-      i18nKey: 'c:confirm.enable_lti_tool_tab',
+      title: <NamedText i18nKey="c:confirm.enable_lti_tool" name={installation.name} />,
       label: 'c:enable',
+      icon: CheckIcon,
       onConfirm: setTo,
     });
   };
@@ -603,7 +467,7 @@ export function LtiInstallationTile({ installation, organization, sharesName = f
       value={installation.id}
       icon={<BlocksIcon />}
       title={installation.name}
-      badges={sharesName && <LtiToolOrigin createdAt={installation.createdAt} />}
+      badges={<LtiToolOrigin createdAt={installation.createdAt} />}
       status={{ tone: statusTones[installation.status], label: t(statusLabels[installation.status]) }}
       meta={installation.launchOrigins.map((origin) => new URL(origin).host).join(', ')}
       lead={
@@ -611,6 +475,7 @@ export function LtiInstallationTile({ installation, organization, sharesName = f
           <>
             <InstallationTabs installation={installation} path={path} />
             <InstallationChannelTypes installation={installation} path={path} />
+            {installation.requestedFields.length > 0 && <InstallationReleasedFields installation={installation} path={path} />}
             {installation.requestedScopes.length > 0 && <InstallationApiAccess installation={installation} path={path} />}
           </>
         )
@@ -635,16 +500,6 @@ export function LtiInstallationTile({ installation, organization, sharesName = f
           )}
           <ExpandableTileDetail label={t('c:asks_for')}>
             <FieldList fields={installation.requestedFields} />
-          </ExpandableTileDetail>
-          {!isPending && (
-            <ExpandableTileDetail label={t('c:released_fields')}>
-              <FieldList fields={installation.releasedFields} />
-            </ExpandableTileDetail>
-          )}
-          <ExpandableTileDetail label={t('c:created_at')}>
-            <DateTooltip date={installation.createdAt}>
-              <span>{dateShort(installation.createdAt)}</span>
-            </DateTooltip>
           </ExpandableTileDetail>
         </>
       }

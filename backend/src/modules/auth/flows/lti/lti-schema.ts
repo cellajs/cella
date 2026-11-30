@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { maxLength } from '#/db/utils/constraints';
 import { isFetchableUrl } from '#/lib/guarded-fetch';
-import { canvasMembers, ltiPlatformConfigurationMember, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
+import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { ltiImportIssues } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { orderByQuerySchema, pageQuerySchema, validDomainSchema, validUuidSchema } from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
@@ -48,17 +48,8 @@ export const ltiPlatformConfigurationSchema = z.object({
 
 export type LtiPlatformConfiguration = z.infer<typeof ltiPlatformConfigurationSchema>;
 
-const deploymentIdSchema = z.string().min(1).max(maxLength.field).optional();
-
-/**
- * The platform's answer to a registration: the client id it gave the app, and its LTI deployment when it made one, in
- * the LTI tool configuration or, as Canvas names it, beside the client id.
- */
-export const ltiRegistrationResponseSchema = z.object({
-  client_id: z.string().min(1).max(maxLength.field),
-  deployment_id: deploymentIdSchema,
-  [ltiToolConfigurationMember]: z.object({ deployment_id: deploymentIdSchema }).optional(),
-});
+/** The platform's answer to a registration: the client id it gave the app. */
+export const ltiRegistrationResponseSchema = z.object({ client_id: z.string().min(1).max(maxLength.field) });
 
 /** An opaque value a platform hands over, such as a login or message hint; Canvas's message hint is a signed token. */
 const platformValueSchema = z.string().max(4096).optional();

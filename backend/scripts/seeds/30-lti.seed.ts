@@ -3,12 +3,17 @@ import pc from 'picocolors';
 import { appConfig, hierarchy, isStrategyEnabled } from 'shared';
 import { getSeedDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
+import { ltiNrps } from '#/lib/lti-vocabulary';
 import { issueHandoffToken } from '#/modules/auth/core';
 import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
 import { ltiIssuerUrl, ltiPlatformConfiguration } from '#/modules/lti-platform/helpers/platform-offer';
-import { approveLtiInstallation, insertLtiResourceLink } from '#/modules/lti-platform/lti-platform-queries';
-import { ltiToolScopes } from '#/modules/lti-platform/lti-platform-routes';
+import {
+  approveLtiInstallation,
+  findLtiInstallationByClient,
+  insertLtiResourceLink,
+  updateLtiInstallationGrant,
+} from '#/modules/lti-platform/lti-platform-queries';
 import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lti-tool';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -72,15 +77,16 @@ export const ltiSeed = async () => {
     { transport: inProcessPlatform, resolve: async () => [{ address: '127.0.0.1', family: 4 }] },
   );
   if (!isLtiConnection(connection)) throw new Error('The registration stored no LTI connection');
-  const [installationId] = connection.config.deploymentIds;
+  const installation = await findLtiInstallationByClient(dbCtx, { clientId: connection.clientId });
+  if (!installation) throw new Error('The registration stored no LTI installation');
+  const installationId = installation.account.id;
 
   const { tenantId } = platform.organization;
-  await db.transaction((tx) =>
-    approveLtiInstallation(
-      { var: { db: tx } },
-      { id: installationId, tenantId, releasedFields: ['name'], grantedScopes: ltiToolScopes, channelTypes: ['organization'], by: createdBy },
-    ),
-  );
+  await db.transaction(async (tx) => {
+    await approveLtiInstallation({ var: { db: tx } }, { id: installationId, tenantId, by: createdBy });
+    const grants = { releasedFields: ['name' as const], grantedScopes: [ltiNrps.accessScope], channelTypes: ['organization' as const] };
+    await updateLtiInstallationGrant({ var: { db: tx } }, { id: installationId, ...grants, by: createdBy });
+  });
 
   await insertLtiResourceLink(dbCtx, {
     values: {
@@ -89,7 +95,6 @@ export const ltiSeed = async () => {
       channelId: platform.organization.id,
       ...channelIdColumnsOf(platform.organization),
       installationId,
-      title: tool.organization.name,
       createdBy,
     },
   });

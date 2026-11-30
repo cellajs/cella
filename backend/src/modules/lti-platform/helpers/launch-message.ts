@@ -34,11 +34,10 @@ export const launchOrigins = ({
   return [...new Set(addresses.map((address) => new URL(address).origin))];
 };
 
-/** The `custom` claim: the LTI tool's custom parameters, its resource link message's over them, the resource link's over both. */
-export const launchCustom = ({ ltiToolConfig }: LaunchClient, resourceLinkCustom: Record<string, string>): Record<string, string> => ({
+/** The `custom` claim: the LTI tool's custom parameters, its resource link message's over them. */
+export const launchCustom = ({ ltiToolConfig }: LaunchClient): Record<string, string> => ({
   ...ltiToolConfig.custom_parameters,
   ...resourceLinkMessage(ltiToolConfig)?.custom_parameters,
-  ...resourceLinkCustom,
 });
 
 /**

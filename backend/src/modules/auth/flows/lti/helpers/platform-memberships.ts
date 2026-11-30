@@ -3,10 +3,10 @@ import { z } from '@hono/zod-openapi';
 import { type JWTPayload, SignJWT } from 'jose';
 import { AppError } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
-import { guardedFetch, isFetchableUrl } from '#/lib/guarded-fetch';
+import { guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { connectionSigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import { type PlatformFetchOptions, parseJson } from '#/modules/auth/flows/lti/helpers/platform-fetch';
+import type { PlatformFetchOptions } from '#/modules/auth/flows/lti/helpers/platform-fetch';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
@@ -25,9 +25,6 @@ const maxMembers = maxMembersPages * membersPageSize;
 
 /** How long a client assertion is good for: one token request. */
 const assertionLifetimeSeconds = 60;
-
-/** How long before its expiry a cached token is replaced by a new one. */
-const tokenRenewMarginSeconds = 60;
 
 /**
  * A membership address a verified launch named, or the next page it links to, when the app reads it: an address the
@@ -87,39 +84,19 @@ const tokenAnswerSchema = z.object({
     .min(1)
     .max(16 * 1024),
   token_type: z.string().regex(/^bearer$/i),
-  expires_in: z.number().int().positive().optional(),
 });
 
 const oauthErrorSchema = z.object({ error: z.string().max(maxLength.field) });
 
-/** The most tokens one process keeps: one per connection. */
-const maxCachedTokens = 500;
-
-/** Tokens per connection in this process, until shortly before they expire; never shared between connections. */
-const tokens = new Map<string, { accessToken: string; renewAt: number }>();
-
-/** Keeps a token, after dropping the expired ones and, at the cap, the oldest: a map iterates in insertion order. */
-const cacheToken = (key: string, token: { accessToken: string; renewAt: number }) => {
-  for (const [held, { renewAt }] of tokens) if (renewAt <= Date.now()) tokens.delete(held);
-  for (const held of tokens.keys()) {
-    if (tokens.size < maxCachedTokens) break;
-    tokens.delete(held);
-  }
-  tokens.set(key, token);
-};
-
 type TokenOutcome = { accessToken: string } | { refusal: LtiImportIssue };
 
 /**
- * The connection's token for the NRPS scope: the cached one, else a new one from the token endpoint by
- * `client_credentials`, which names no resource, as LTI tools ask. An OAuth error is the platform's answer and a
- * refusal: `invalid_scope`, the scope not granted, is a normal state.
+ * A token for the NRPS scope from the connection's token endpoint by `client_credentials`, which names no resource, as
+ * LTI tools ask. An OAuth error is the platform's answer and a refusal: `invalid_scope`, the scope not granted, is a
+ * normal state.
  * @throws AppError 400 `outbound_request_failed` for any other answer, and what `guardedFetch` throws.
  */
 const platformToken = async (connection: LtiConnection, signingKey: SigningKey, options: PlatformFetchOptions): Promise<TokenOutcome> => {
-  const cached = tokens.get(connection.id);
-  if (cached && cached.renewAt > Date.now()) return cached;
-
   const body = new URLSearchParams({
     grant_type: 'client_credentials',
     client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
@@ -138,10 +115,7 @@ const platformToken = async (connection: LtiConnection, signingKey: SigningKey, 
   if (refusal) return { refusal: refusal.error === 'invalid_scope' ? 'scope_not_granted' : 'token_refused' };
   const token = response.status === 200 && tokenAnswerSchema.safeParse(answer).data;
   if (!token) throw readFailed('token_answer', connection);
-
-  const accessToken = token.access_token;
-  if (token.expires_in) cacheToken(connection.id, { accessToken, renewAt: Date.now() + (token.expires_in - tokenRenewMarginSeconds) * 1000 });
-  return { accessToken };
+  return { accessToken: token.access_token };
 };
 
 /**
@@ -180,19 +154,18 @@ type MembersOutcome = { people: LtiMember[]; issue: 'too_many_members' | 'unread
 /** Whether a membership address asks for part of the list, by role or by resource link (NRPS 2.0, section 2.4.1). */
 export const isFilteredMembershipsUrl = (address: string) => ['role', 'rlid'].some((name) => new URL(address).searchParams.has(name));
 
-/** The pages of a context's membership container from `first`, read with the connection's token. */
+/** The pages of a context's membership container from `first`, read with one token of the connection. */
 const readMemberPages = async (
   connection: LtiConnection,
   signingKey: SigningKey,
   first: URL,
   { signal, ...options }: ReadLtiMembersOptions,
 ): Promise<MembersOutcome> => {
-  let token = await platformToken(connection, signingKey, options);
+  const token = await platformToken(connection, signingKey, options);
   if ('refusal' in token) return token;
 
   const people = new Map<string, LtiMember>();
   let unreadable = false;
-  let renewed = false;
   let page = new URL(first);
   page.searchParams.set('limit', String(membersPageSize));
   for (let pages = 0; pages < maxMembersPages; ) {
@@ -203,13 +176,6 @@ const readMemberPages = async (
       signal,
     });
 
-    if (response.status === 401 && !renewed) {
-      renewed = true;
-      tokens.delete(connection.id);
-      token = await platformToken(connection, signingKey, options);
-      if ('refusal' in token) return token;
-      continue;
-    }
     // A client error is the platform's refusal, such as Sakai's 400 for a missing scope; a timeout or a throttle is not.
     if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return { refusal: 'members_refused' };
     const container = response.status === 200 && membershipContainerSchema.safeParse(parseJson(response.text)).data;
@@ -233,15 +199,15 @@ const readMemberPages = async (
 };
 
 /**
- * The members of an LTI context at a platform, read by NRPS 2.0 page by page with the connection's token, which a
+ * The members of an LTI context at a platform, read by NRPS 2.0 page by page with one token of the connection, which a
  * client assertion signed with the connection's own key gets. Every request goes through the guarded fetch, and each
- * page lies at the membership address a launch of the connection named (`trustedMembershipsUrl`). A connection without
- * a key signs and sends nothing. A member that fails validation, names a test user or is not active is left out, and a
- * person listed twice counts once. A 401 gets one new token; any other client error but 408 and 429 is the platform's
- * refusal. The read stops at `maxMembersPages` pages, `maxMembers` people or an aborted `signal`.
+ * page lies at the membership address a launch of the connection named (`trustedMembershipsUrl`). A connection whose
+ * key does not decrypt signs and sends nothing. A member that fails validation, names a test user or is not active is
+ * left out, and a person listed twice counts once. A client error but 408 and 429 is the platform's refusal. The read
+ * stops at `maxMembersPages` pages, `maxMembers` people or an aborted `signal`.
  * @returns The people, with `too_many_members` when the platform lists more, else `unreadable_members` when a row
  *   failed validation; or the refusal of the token or the list, `address_refused` for an address the app does not
- *   reach, or `register_again` for a connection without a key.
+ *   reach, or `register_again` for a connection whose key does not decrypt.
  * @throws AppError 400 `outbound_request_failed` for an answer that is neither a page nor a refusal, or a platform
  *   that does not answer.
  */

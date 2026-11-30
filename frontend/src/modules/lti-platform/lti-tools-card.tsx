@@ -11,7 +11,6 @@ import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
 import { LtiInstallationTile } from '~/modules/lti-platform/lti-installation-tile';
-import { sharesNameAmong } from '~/modules/lti-platform/lti-tool-origin';
 import { ltiInstallationsQueryOptions, useStartLtiToolRegistrationMutation } from '~/modules/lti-platform/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Accordion } from '~/modules/ui/accordion';
@@ -142,7 +141,6 @@ export function LtiToolsCard({ organization }: { organization: EnrichedOrganizat
   const path = { tenantId: organization.tenantId, organizationId: organization.id };
   const installations = useSuspenseQuery(ltiInstallationsQueryOptions(path)).data.results;
   const [openTile, setOpenTile] = useState<string[]>([]);
-  const sharesName = sharesNameAmong(installations);
 
   return (
     <ToolCard label="c:lti_tools" description={t('c:lti_tools.text')}>
@@ -150,12 +148,7 @@ export function LtiToolsCard({ organization }: { organization: EnrichedOrganizat
       {installations.length > 0 && (
         <Accordion value={openTile} onValueChange={setOpenTile} className="mt-6 flex flex-col gap-2">
           {installations.map((installation) => (
-            <LtiInstallationTile
-              key={installation.id}
-              installation={installation}
-              organization={organization}
-              sharesName={sharesName(installation.name)}
-            />
+            <LtiInstallationTile key={installation.id} installation={installation} organization={organization} />
           ))}
         </Accordion>
       )}

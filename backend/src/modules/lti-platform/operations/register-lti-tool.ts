@@ -2,12 +2,10 @@ import type { AccessScope } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
+import { ltiNrps, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
 import { spendHandoffToken } from '#/modules/auth/core';
-import { accessScopeOfLtiService, ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import { ltiClaimsSupported, ltiMessageTypes } from '#/modules/lti-platform/helpers/platform-offer';
 import { insertLtiToolRegistration } from '#/modules/lti-platform/lti-platform-queries';
-import { ltiToolScopes } from '#/modules/lti-platform/lti-platform-routes';
 import { type LtiToolConfig, type LtiToolRegistrationRequest, ltiToolRegistrationRequestSchema } from '#/modules/lti-platform/lti-platform-schema';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { log } from '#/utils/logger';
@@ -18,9 +16,8 @@ const metadataInvalid = (member: string) => new AppError(400, 'lti_tool_metadata
  * The request, checked against what the platform offers. Its addresses may lie on any host: the admin approves the
  * origins of its launch addresses and of its key set (`launchOrigins`, `keySetOrigin`), where a launch posts a person's
  * claims and whose keys mint the installation's tokens. Of its messages, claims and scopes, the platform records the
- * ones it supports; a resource link launch needs no message. A scope is an LTI service's, recorded as the access scope it
- * stands for (`accessScopeOfLtiService`) when a route for installed LTI tools reads it (`ltiToolScopes`), and only beside
- * the `client_credentials` grant its tokens are requested with.
+ * ones it supports; a resource link launch needs no message. Of its scopes, the NRPS one is recorded as the access scope
+ * it stands for (`ltiNrps.accessScope`), and only beside the `client_credentials` grant its tokens are requested with.
  * @throws AppError 400 `lti_tool_metadata_invalid` naming the first member refused.
  */
 const parseRegistrationRequest = (body: unknown) => {
@@ -33,8 +30,8 @@ const parseRegistrationRequest = (body: unknown) => {
   const { client_uri, tos_uri, policy_uri } = request;
   const claims = config.claims.filter((claim) => ltiClaimsSupported.includes(claim));
   const recorded: LtiToolConfig = { ...config, messages, claims, client_uri, tos_uri, policy_uri };
-  const asked = request.grant_types.includes('client_credentials') ? (request.scope?.split(' ') ?? []).map(accessScopeOfLtiService) : [];
-  const requestedScopes = ltiToolScopes.filter((scope) => asked.includes(scope));
+  const asksMembers = request.grant_types.includes('client_credentials') && !!request.scope?.split(' ').includes(ltiNrps.scope);
+  const requestedScopes: AccessScope[] = asksMembers ? [ltiNrps.accessScope] : [];
   return { request, recorded, requestedScopes };
 };
 
@@ -56,7 +53,7 @@ const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRe
     client_id: clientId,
     application_type: request.application_type,
     grant_types: requestedScopes.length ? ['implicit', 'client_credentials'] : ['implicit'],
-    ...(requestedScopes.length > 0 && { scope: requestedScopes.flatMap((scope) => ltiServiceScope(scope) ?? []).join(' ') }),
+    ...(requestedScopes.length > 0 && { scope: ltiNrps.scope }),
     response_types: ['id_token'],
     redirect_uris: request.redirect_uris,
     initiate_login_uri: request.initiate_login_uri,

@@ -40,7 +40,7 @@ app.openapi(ltiPlatformRoutes.listLtiInstallationTabs, async (ctx) => {
 });
 
 app.openapi(ltiPlatformRoutes.approveLtiInstallation, async (ctx) => {
-  return ctx.json(await approveLtiInstallationOp(ctx, ctx.req.valid('param').ltiInstallationId, ctx.req.valid('json')), 200);
+  return ctx.json(await approveLtiInstallationOp(ctx, ctx.req.valid('param').ltiInstallationId), 200);
 });
 
 app.openapi(ltiPlatformRoutes.updateLtiInstallation, async (ctx) => {

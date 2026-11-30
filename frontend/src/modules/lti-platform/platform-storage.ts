@@ -8,7 +8,7 @@ interface StorageMessageScope {
 }
 
 /** A reply to post to the frame, at the origin that asked. */
-export interface StorageReply {
+interface StorageReply {
   message: Record<string, unknown>;
   targetOrigin: string;
 }

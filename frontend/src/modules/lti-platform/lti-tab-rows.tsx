@@ -12,7 +12,6 @@ import { NamedText } from '~/modules/common/named-text';
 import { openConfirm } from '~/modules/common/open-confirm';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { LtiToolOrigin, sharesNameAmong } from '~/modules/lti-platform/lti-tool-origin';
 import { ltiTabsQueryOptions, useCreateLtiResourceLinkMutation, useUpdateLtiResourceLinkMutation } from '~/modules/lti-platform/query';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
@@ -27,8 +26,6 @@ export interface LtiTabRow {
   id: string;
   name: string;
   tab: LtiTab;
-  /** Another LTI tool's row carries the same name: the row shows what tells them apart. */
-  sharesName: boolean;
 }
 
 /**
@@ -37,20 +34,12 @@ export interface LtiTabRow {
  */
 export function useLtiTabRows(channel: EnrichedChannel) {
   const query = useQuery(ltiTabsQueryOptions(channel));
-  const named = (query.data?.results ?? []).map((tab) => ({ id: ltiTabId(tab.id), name: tab.resourceLink?.title ?? tab.name, tab }));
-  const sharesName = sharesNameAmong(named);
-  const rows: LtiTabRow[] = named.map((row) => ({ ...row, sharesName: sharesName(row.name) }));
+  const rows: LtiTabRow[] = (query.data?.results ?? []).map((tab) => ({ id: ltiTabId(tab.id), name: tab.name, tab }));
   // Resource link ids are UUID v7: their order is the order they were placed
   const placed = rows
     .filter((row) => row.tab.resourceLink)
     .sort((a, b) => (a.tab.resourceLink?.id ?? '').localeCompare(b.tab.resourceLink?.id ?? ''));
   return { rows: [...placed, ...rows.filter((row) => !row.tab.resourceLink)], query };
-}
-
-/** The hosts the row's LTI tool launches to and the moment it was added, when another row carries the same name. */
-export function LtiTabOrigin({ row }: { row: LtiTabRow }) {
-  if (!row.sharesName) return null;
-  return <LtiToolOrigin launchOrigins={row.tab.launchOrigins} createdAt={row.tab.createdAt} />;
 }
 
 /** Whose people the row's LTI tool reads while its tab is on and opens, whoever the tab opens for. */
@@ -63,22 +52,14 @@ export function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: Enriche
   );
 }
 
-/**
- * Why the row's tab cannot be switched on, and for a tab placed here why it does not open: a disabled LTI tool, or one
- * an admin did not allow in the channel's type.
- */
+/** Why the row's tab cannot be switched on, and for a tab placed here why it does not open, such as a disabled LTI tool. */
 export function LtiTabRefusal({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
   const { t } = useTranslation();
-  const { refusal, resourceLink } = row.tab;
+  const { refusal } = row.tab;
   if (!refusal) return null;
-  const resource = t(`c:${channel.entityType}`);
-  const text =
-    refusal === 'lti_installation_disabled'
-      ? t('c:lti_tab_tool_disabled.text')
-      : resourceLink
-        ? t('error:lti_tab_type_not_allowed.text', { resource })
-        : t('error:lti_channel_type_not_allowed.text', { resource });
-  return <span className="text-muted-foreground text-xs leading-tight">{text}</span>;
+  return (
+    <span className="text-muted-foreground text-xs leading-tight">{t(`error:${refusal}.text`, { resource: t(`c:${channel.entityType}`) })}</span>
+  );
 }
 
 type LtiAudience = LtiResourceLink['audience'];
@@ -166,7 +147,7 @@ export function useLtiTabOn(channel: EnrichedChannel) {
     const link = tab.resourceLink;
     const write = link
       ? update({ path: { ...path, ltiResourceLinkId: link.id }, body: { enabled: true, audience } })
-      : create({ path, body: { channelType: channel.entityType, channelId: channel.id, installationId: tab.id, title: tab.name, audience } });
+      : create({ path, body: { channelType: channel.entityType, channelId: channel.id, installationId: tab.id, audience } });
     // The promise settles after the menu that asked has closed. The mutation reports its own failures.
     write.then(onOn, () => {});
   };

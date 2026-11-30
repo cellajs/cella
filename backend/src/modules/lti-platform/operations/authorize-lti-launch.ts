@@ -11,7 +11,6 @@ import { linkContext, ltiTabClosure } from '#/modules/lti-platform/helpers/conte
 import { signLtiIdToken } from '#/modules/lti-platform/helpers/id-token';
 import { launchCustom, launchNamesRoleService, launchOrigins, launchTargetLinkUri } from '#/modules/lti-platform/helpers/launch-message';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
-import { ltiServiceScope } from '#/modules/lti-platform/helpers/lti-service-scopes';
 import { ltiIssuerUrl, releasedClaims } from '#/modules/lti-platform/helpers/platform-offer';
 import { findLtiLaunchTarget, findLtiRegistration } from '#/modules/lti-platform/lti-platform-queries';
 import { readAsLauncher } from '#/modules/lti-platform/operations/start-lti-launch';
@@ -131,8 +130,8 @@ const launchClaims = async ({ nonce, target, personId }: { nonce: string; target
 
   const context = linkContext(resourceLink);
   const roles = ltiLaunchRoles({ personId, memberships, link: resourceLink, channel });
-  const custom = launchCustom(client, resourceLink.custom);
-  const readsMembers = installation.grantedScopes.some((scope) => ltiServiceScope(scope) === ltiNrps.scope);
+  const custom = launchCustom(client);
+  const readsMembers = installation.grantedScopes.includes(ltiNrps.accessScope);
 
   return {
     iss: appConfig.oauthUrl,
@@ -145,7 +144,7 @@ const launchClaims = async ({ nonce, target, personId }: { nonce: string; target
     [ltiClaims.version]: '1.3.0',
     [ltiClaims.deploymentId]: account.id,
     [ltiClaims.targetLinkUri]: launchTargetLinkUri(client),
-    [ltiClaims.resourceLink]: { id: resourceLink.id, title: resourceLink.title },
+    [ltiClaims.resourceLink]: { id: resourceLink.id, title: client.name },
     [ltiClaims.roles]: roles,
     ...(context && {
       [ltiClaims.context]: { id: channel.id, label: channel.slug, title: channel.name, type: context.types },

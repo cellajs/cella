@@ -1,6 +1,6 @@
-import { type LinkComponentProps, useNavigate, useRouterState } from '@tanstack/react-router';
+import { type LinkComponentProps, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { RefreshCwIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { PageSpinner } from '~/modules/common/spinner';
@@ -16,6 +16,7 @@ import { Button } from '~/modules/ui/button';
 export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const router = useRouter();
   const layoutPath = useRouterState({ select: (state) => state.matches.at(-2)?.fullPath });
   const { tabs, query } = useLtiTabs(channel, { fresh: true });
   const tab = tabs.find(({ id }) => id === tabId);
@@ -27,8 +28,18 @@ export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId
     if (gone && layoutPath) navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
   }, [gone, layoutPath]);
 
-  // Keyed: each resource link starts its own launch
-  if (tab) return <LtiLaunchFrame key={tab.link.id} channel={channel} resourceLink={tab.link} />;
+  // A click on this tab while it is open loads the same address again, and launches again: Canvas reloads its page then
+  const [visit, setVisit] = useState(0);
+  useEffect(
+    () =>
+      router.subscribe('onBeforeLoad', ({ hrefChanged }) => {
+        if (!hrefChanged) setVisit((count) => count + 1);
+      }),
+    [router],
+  );
+
+  // Keyed: each resource link, and each visit of it, starts its own launch
+  if (tab) return <LtiLaunchFrame key={`${tab.link.id}-${visit}`} channel={channel} resourceLink={tab.link} />;
   if (query.isError) {
     return (
       <ErrorNotice boundary="app" error={query.error}>

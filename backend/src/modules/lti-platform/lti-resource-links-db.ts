@@ -1,9 +1,9 @@
-import { boolean, index, jsonb, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys } from '#/db/utils/channel-relation-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { tenantIdLength } from '#/db/utils/constraints';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -38,9 +38,6 @@ export const ltiResourceLinksTable = snakeCase.table(
       .notNull()
       .references(() => serviceAccountsTable.id, { onDelete: 'cascade' })
       .$type<ServiceAccountId>(),
-    title: varchar({ length: maxLength.field }).notNull(),
-    /** Sent in the launch's `custom` claim over the LTI tool's own custom parameters; every value a string. */
-    custom: jsonb().$type<Record<string, string>>().notNull().default({}),
     /** A tab switched off keeps its row and id: it shows nowhere, launches nothing and lets the installation read no one. */
     enabled: boolean().notNull().default(true),
     audience: varchar({ enum: ltiAudiences }).notNull().default('members'),

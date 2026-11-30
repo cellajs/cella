@@ -57,6 +57,23 @@ type MockMembershipBaseOptions = {
   role?: EntityRole;
 };
 
+/** The organization roles a membership below the organization brings along (`organizationRoles`). */
+const broughtAlongRoles = new Set<string>(
+  appConfig.channelEntityTypes.flatMap((channelType) =>
+    hierarchy.getRoles(channelType).flatMap((role) => hierarchy.getOrganizationRole(channelType, role) ?? []),
+  ),
+);
+
+/**
+ * A random role of a channel type. An organization membership draws no role a channel below it brings along, while
+ * another is left: a seed gives that role through such a channel alone.
+ */
+const randomRole = (channelType: ChannelEntityType) => {
+  const roles = hierarchy.getRoles(channelType);
+  const drawn = channelType === 'organization' ? roles.filter((role) => !broughtAlongRoles.has(role)) : roles;
+  return faker.helpers.arrayElement(drawn.length ? drawn : roles);
+};
+
 /** Seedless membership-base fragment shared by stored and response mocks. */
 const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipBase => {
   const channelType = options.channelType ?? 'organization';
@@ -68,7 +85,7 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     channelId,
     userId: options.userId ?? mockUuid(),
     ...membershipChannelIdColumns(channelType, channelId, () => mockUuid(), options.channelIds),
-    role: options.role ?? faker.helpers.arrayElement(hierarchy.getRoles(channelType)),
+    role: options.role ?? randomRole(channelType),
     displayOrder: faker.number.int({ min: 1, max: 100 }),
     muted: false,
     hidden: false,
@@ -92,7 +109,7 @@ export const mockChannelMembership = (
     channelType,
     channelId: channel.id,
     ...membershipChannelIdColumns(channelType, channel.id, (columnKey) => channel[columnKey] ?? null, overrideIds),
-    role: faker.helpers.arrayElement(hierarchy.getRoles(channelType)),
+    role: randomRole(channelType),
     displayOrder: getMembershipOrderOffset(channel.id) * 10,
     createdAt: mockPastIsoDate(),
     createdBy: user.id,

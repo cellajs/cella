@@ -6,11 +6,11 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { updateStamps } from '#/db/utils/stamps';
 import { constraintErrorType } from '#/lib/error';
-import { guardedFetch, vetAddress } from '#/lib/guarded-fetch';
-import { canvasMembers, ltiPlatformConfigurationMember, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
+import { guardedFetch, parseJson, vetAddress } from '#/lib/guarded-fetch';
+import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import { type PlatformFetchOptions, parseJson } from '#/modules/auth/flows/lti/helpers/platform-fetch';
+import type { PlatformFetchOptions } from '#/modules/auth/flows/lti/helpers/platform-fetch';
 import { ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
 import {
   type LtiPlatformConfiguration,
@@ -172,7 +172,6 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     ...(accountDomain && { pageOrigin: `https://${accountDomain}` }),
     productFamilyCode: platform.product_family_code,
     version: platform.version,
-    deploymentIds: [],
   };
   const privateJwk = await mintConnectionKey(id);
   await baseDb.transaction(async (tx) => {
@@ -205,8 +204,6 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
         throw platformUnreachable(err);
       },
     );
-    // Canvas names the deployment beside the client id, others inside the LTI tool configuration.
-    const deploymentId = registration[ltiToolConfigurationMember]?.deployment_id ?? registration.deployment_id;
     const taken = { tenantId: link.tenantId, issuer: configuration.issuer, clientId: registration.client_id };
     const connection = await updateConnection(dbCtx, {
       id,
@@ -214,7 +211,6 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
       values: {
         clientId: registration.client_id,
         status: 'active',
-        config: { ...config, deploymentIds: deploymentId ? [deploymentId] : [] },
         ...(link.createdBy && updateStamps(link.createdBy)),
       },
     }).catch(async (err) => {
