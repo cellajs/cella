@@ -109,6 +109,24 @@ const takeAttempt = async (
   return null;
 };
 
+/** How this process's limiters count in their database store. */
+export interface LimiterDatabaseGate {
+  /** Whether to count in process memory without asking the database. */
+  away(): boolean;
+  /** Runs one count in the database; a throw counts the attempt in process memory. */
+  run<T>(count: () => Promise<T>): Promise<T>;
+}
+
+let databaseGate: LimiterDatabaseGate = { away: () => false, run: (count) => count() };
+
+/**
+ * Sets the gate for the process that calls it: a worker of its own sets it at its start, which a folded one leaves to the API.
+ * @public
+ */
+export const setLimiterDatabaseGate = (gate: LimiterDatabaseGate) => {
+  databaseGate = gate;
+};
+
 /**
  * Counts an attempt before the work it bounds runs, so a parallel burst takes the budget one point at a time and at
  * most `points` attempts go through. A spent budget refuses without counting the attempt or blocking.
@@ -125,10 +143,11 @@ export const reserveAttempt = async (
   cost = 1,
   debt = 0,
 ): Promise<{ granted: true; store: LimiterStore; state: RateLimiterRes } | { granted: false; state: RateLimiterRes }> => {
-  let holder = store;
+  let holder = databaseGate.away() ? (insuranceOf(store) ?? store) : store;
   let taken: RateLimiterRes | null;
   try {
-    taken = await takeAttempt(holder, rateLimitKey, limits, cost, debt);
+    const attempt = () => takeAttempt(holder, rateLimitKey, limits, cost, debt);
+    taken = await (holder instanceof RateLimiterDrizzle ? databaseGate.run(attempt) : attempt());
   } catch (err) {
     const insurance = insuranceOf(store);
     if (!insurance) throw err;
