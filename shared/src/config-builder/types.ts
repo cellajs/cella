@@ -247,6 +247,11 @@ export interface ThemeConfig {
   strokeWidth: number;
   screenSizes: Record<string, string>;
   email: ThemeEmailConfig;
+  /**
+   * How a channel's or a user's page opens: `cover`, a cover band with the avatar and name on a frosted bar at its foot,
+   * or `line`, one line in the page column with a small avatar, the name and the page's controls. Unset, the cover.
+   */
+  pageHeader?: 'cover' | 'line';
 }
 
 export interface CompanyAddress {

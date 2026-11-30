@@ -4,7 +4,7 @@ import { RocketIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
-import { isUnpublishedDraft } from 'shared';
+import { appConfig, isUnpublishedDraft } from 'shared';
 import { ConfirmForm } from '~/modules/common/confirm-form';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { PageHeader } from '~/modules/common/page/header';
@@ -18,6 +18,7 @@ import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { organizationQueryOptions, useOrganizationPublishMutation, useOrganizationUpdateMutation } from '~/modules/organization/query';
 import { findMembership } from '~/query/enrichment/helpers';
+import { cn } from '~/utils/cn';
 import { lazyNamed } from '~/utils/lazy-named';
 
 const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button'), 'JoinedButton');
@@ -78,7 +79,8 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
         panel={
           membership && (
             <Suspense>
-              <div className="flex items-center p-2">
+              {/* The cover's bar needs room around the button; the line's column has its own edge */}
+              <div className={cn('flex items-center', appConfig.theme.pageHeader !== 'line' && 'p-2')}>
                 <JoinedButton channel={organization} role={membership.role} iconOnlyOnPhone />
               </div>
             </Suspense>
