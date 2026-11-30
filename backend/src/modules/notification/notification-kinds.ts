@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { appNotificationKinds } from '#/schemas/app-schemas';
+import { appNotificationKinds } from '#/schemas/schemas.app';
 
 /**
  * Template-owned kinds. `mention` is addressed to you personally, so it survives a muted channel
@@ -11,7 +11,7 @@ const templateNotificationKinds = ['mention', 'comment', 'reply'] as const;
 
 /**
  * Notification vocabulary: the template kinds plus the app's `appNotificationKinds` (pinned
- * `app-schemas.ts`). Feeds the column enum, the wire schema and the frontend label keys
+ * `schemas.app.ts`). Feeds the column enum, the wire schema and the frontend label keys
  * (`c:notification.<kind>`). App kinds behave like `comment` without its email: inbox, digest and
  * push, silenced by a muted membership, never mailed instantly.
  */

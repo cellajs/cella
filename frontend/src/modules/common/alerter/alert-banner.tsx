@@ -11,7 +11,7 @@ import { useUIStore } from '~/modules/ui/ui-store';
 
 export type AlertContextMode = 'public' | 'app';
 
-/** An entry of the app's `alertsConfig` (`alert-config.tsx`). */
+/** An entry of the app's `alertsConfig` (`alert-config.app.tsx`). */
 export interface AlertBanner {
   className?: string;
   id: string;

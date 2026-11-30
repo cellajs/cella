@@ -1,4 +1,4 @@
-import '#/modules'; // composition root: register modules so seed writes fire their mutation handlers
+import '#/modules.app'; // composition root: register modules so seed writes fire their mutation handlers
 import { appConfig } from 'shared';
 import { checkMark, durationSuffix } from '#/utils/console';
 import { migrateDatabase } from './db/migrate-database';

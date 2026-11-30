@@ -8,7 +8,7 @@ import { setUserSession } from '#/modules/auth/core/sessions/operations/create-s
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
-import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims';
+import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims.app';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -64,8 +64,8 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
   };
 });
 // `roleFromClaims` is the app's to fill: a test stands in for an app's mapping, the default stays real.
-vi.mock('#/modules/auth/flows/sso/role-from-claims', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#/modules/auth/flows/sso/role-from-claims')>();
+vi.mock('#/modules/auth/flows/sso/role-from-claims.app', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#/modules/auth/flows/sso/role-from-claims.app')>();
   return { ...actual, roleFromClaims: vi.fn(actual.roleFromClaims) };
 });
 vi.mock('#/modules/auth/core/general/helpers/cookie', async () => (await import('../test-utils')).cookieMock());

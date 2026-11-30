@@ -5,7 +5,7 @@ import type { BuildEntitySyncQueriesParams, EntitySyncQueryOptions } from '~/que
 
 /**
  * The queries the background fill warms when a user opens an entity, per target entity type. App-owned
- * (pinned in `cella/cella.config.ts`): which lists are worth prefetching is a product decision, so
+ * (pinned by its name): which lists are worth prefetching is a product decision, so
  * this stays a hand-written switch. A channel's own menu and search queries live on its module, as
  * `channel.listQuery`.
  *

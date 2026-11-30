@@ -26,10 +26,10 @@ import {
   validUrlSchema,
   validUuidSchema,
 } from '#/schemas';
-import { setupConfigSchema } from '#/schemas/app-schemas';
 import { channelIncludedSchema } from '#/schemas/channel-included';
 import { auditShape } from '#/schemas/entity-base';
 import { mergePatchSchema } from '#/schemas/merge-patch-schema';
+import { setupConfigSchema } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
 const organizationIncludedSchema = channelIncludedSchema('organization');

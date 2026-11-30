@@ -5,7 +5,7 @@ import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHom
 import { generateId } from 'shared/utils/entity-id';
 import { toColumnName, toTableName } from 'shared/utils/schema-naming';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appGateExceptions } from '#/core/app-gate-exceptions';
+import { appGateExceptions } from '#/core/gate-exceptions.app';
 import { preconditionTarget } from '#/core/preconditions';
 import { hasPublishedAt } from '#/db/utils/published-predicate';
 import { updateStamps } from '#/db/utils/stamps';

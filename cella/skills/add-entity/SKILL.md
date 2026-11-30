@@ -29,16 +29,17 @@ notifications, unseen badges, member stats, view counts, embedding in another pr
 ## 2. Keep it upgrade-safe
 
 The app pulls template updates with `pnpm cella upgrade` (the `cella-upgrade` skill). Where an edit lives
-decides whether an upgrade touches it; the app's `cella/cella.config.ts` lists `ignored` and `pinned`.
+decides whether an upgrade touches it: a file with `.app.` in its name is the app's to fill, and the app's
+`cella/cella.config.ts` lists what else it owns (`ignored`) or overrides (`pinned`).
 
 - **The new module folders** (`backend/src/modules/<name>/`, `frontend/src/modules/<name>/`): both
   module files declare `owner: 'app'`, and the CLI never merges an app module. Where attachment
   writes `'cella'` in a route tag or a schema's `x-tags`, write `'app'`.
 - **App-owned, never merged**: `shared/config/` (hierarchy, config, permissions), `shared/locales/*/app.json`,
   `backend/drizzle/`.
-- **Pinned registries**, where the app's copy always wins: `backend/src/db/channel-tables.ts`,
-  `backend/src/db/product-tables.ts`, `backend/src/modules.ts`, `backend/src/mocks/app-product-mocks.ts`,
-  `backend/src/schemas/app-schemas.ts`, `frontend/src/entity-sync-queries.ts`, `frontend/src/routes-config.tsx`.
+- **App files**, pinned by their name, where the app's copy always wins: `backend/src/db/channel-tables.app.ts`,
+  `backend/src/db/product-tables.app.ts`, `backend/src/modules.app.ts`, `backend/src/mocks/product-mocks.app.ts`,
+  `backend/src/schemas/schemas.app.ts`, `frontend/src/entity-sync-queries.app.ts`, `frontend/src/routes-config.app.tsx`.
 - **Any other template file**: every change carries a `// fork: <why>` marker, or the next upgrade can
   merge it away. Look for a registration point first, and tell the user about each such edit.
 
@@ -54,10 +55,10 @@ decides whether an upgrade touches it; the app's `cella/cella.config.ts` lists `
 3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`, with
    `hideable: false` when it only groups others and has no life of its own for a member to hide.
 4. `pnpm --filter backend ts`. The registries typed `satisfies Record<…EntityType, …>` fail on the
-   new type: `channel-tables.ts` or `product-tables.ts`, and the product mock registry (filled in
-   `app-product-mocks.ts`). The other backend errors follow from those and close with them. The
+   new type: `channel-tables.app.ts` or `product-tables.app.ts`, and the product mock registry (filled in
+   `product-mocks.app.ts`). The other backend errors follow from those and close with them. The
    frontend typecheck means something only after `pnpm sdk` has run on the new routes; it then asks
-   for `routes-config.tsx` and `menuStructure` (a channel) and the `<name>` and `<name>_other` locale
+   for `routes-config.app.tsx` and `menuStructure` (a channel) and the `<name>` and `<name>_other` locale
    keys, which are typed.
 
 ## 4. Product entity
@@ -73,8 +74,8 @@ and the renderers.
   and `...channelRelationConstraints('<name>s', table, '<name>')` (an index and a composite tenant key per
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
-  `backend/src/db/app-secret-columns.ts` (pinned), a column naming a stored file in `backend/src/db/storage-columns.ts`.
-- A lazy getter in `backend/src/db/product-tables.ts`, which feeds `entityTables`: RLS grants, the
+  `backend/src/db/secret-columns.app.ts` (pinned), a column naming a stored file in `backend/src/db/storage-columns.ts`.
+- A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS grants, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
   `auditShape`, `tombstoneShape` and `stx`, named with `.openapi('<Name>', …)`), then
@@ -131,8 +132,8 @@ and the renderers.
   takes `xScope: '<name>:read'` or `'<name>:write'`.
 - `<name>-module.ts`: `defineBackendModule({ name: '<name>s', owner: 'app', scope: ['frontend', 'backend'],
   description, productEntity: '<name>', routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
-  imported in `backend/src/modules.ts`.
-- The insert mock in `backend/src/mocks/app-product-mocks.ts`: the RLS, CDC and sequence suites seed
+  imported in `backend/src/modules.app.ts`.
+- The insert mock in `backend/src/mocks/product-mocks.app.ts`: the RLS, CDC and sequence suites seed
   every product through it.
 
 ### Migrations and seed
@@ -182,7 +183,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   so the mutation defaults exist before the cache restore.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through
   `ReorderHandle`.
-- `frontend/src/entity-sync-queries.ts`: import the canonical options and push them in the parent
+- `frontend/src/entity-sync-queries.app.ts`: import the canonical options and push them in the parent
   channel's `case`.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
   route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
@@ -206,9 +207,9 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   (an index and a composite tenant key per ancestor column, cascading with it);
   `unique('<name>s_tenant_id_unique').on(table.tenantId, table.id)` (the target of the composite tenant keys
   of the tables below it and the membership tables) and `organizationForeignKey(table)`.
-- A lazy getter in `backend/src/db/channel-tables.ts`.
+- A lazy getter in `backend/src/db/channel-tables.app.ts`.
 - `<name>-schema.ts`: `evolutionContract.channel('<name>', { createItem, updateBody })`. App counts
-  on its `included.counts` go in `appChannelCountFields` in `backend/src/schemas/app-schemas.ts`; the
+  on its `included.counts` go in `appChannelCountFields` in `backend/src/schemas/schemas.app.ts`; the
   operation that reads the channel fills them. Its `toolsConfig` is `channelToolsConfigSchema('<name>')`
   and its `included` is `channelIncludedSchema('<name>')`, whose `inheritedToolsConfig` every operation
   that answers with the channel fills from `getInheritedToolsConfigs`, a list for all its rows at once.
@@ -243,7 +244,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   names another page, for an app that shows the channel inside another channel's page. Augment the
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
-- `frontend/src/routes-config.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug',
+- `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug',
   paramName: 'slug' }`.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `surfaces['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
@@ -254,7 +255,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   with `slotConfig: channelSlotConfig(<name>, '<name>.tabs')`; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
   `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic and
   components go in the module's `route-logic.ts` and `route-components.tsx`.
-- `frontend/src/entity-sync-queries.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
+- `frontend/src/entity-sync-queries.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
   and pushes the canonical options of the products below it.
 - Locale keys in `shared/locales/en/app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
   tab of its parent, and the texts of its pages.
@@ -262,8 +263,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 ### Moving a product under it
 
 Products often move into the new channel (`attachment` from `organization` to `project`). Change the
-product's `parent` in the hierarchy, then the pinned seed homes (`attachment-placement.ts`,
-`backend/bench/seeds/attachment-home.ts`) and `attachmentUploadTargets` in the config. Rows that already
+product's `parent` in the hierarchy, then the pinned seed homes (`attachment-placement.app.ts`,
+`backend/bench/seeds/attachment-home.app.ts`) and `attachmentUploadTargets` in the config. Rows that already
 exist need a data migration that gives them the new id column.
 
 ## 6. Optional capabilities
@@ -297,7 +298,7 @@ exist need a data migration that gives them the new id column.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). A host write keeps only the ids `filterExistingProductIds` returns.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: register them in `backend/src/db/product-tables.ts`:
+- **Tables that are no entity**: register them in `backend/src/db/product-tables.app.ts`:
   `appPartitionConfigs` for a time-partitioned table with retention (its period from
   `appConfig.retention`), `appFullCrudTables` or `appReadOnlyTables` for a table outside RLS that
   the runtime role needs, `appRlsTables` for one that holds a tenant's rows under the tenant policy,
@@ -313,7 +314,7 @@ exist need a data migration that gives them the new id column.
 - **Scheduled jobs and queues**: `jobs` and `queues` in `defineBackendModule`; the jobs service
   creates and runs them ([Jobs](../../docs/JOBS.md)).
 - **A per-user client store** (recent picks): `idbKvStorage('<base>')` with `skipHydration: true`,
-  registered in `frontend/src/query/extra-local-user-stores.ts` (pinned).
+  registered in `frontend/src/query/local-user-stores.app.ts` (pinned).
 - **Error types of its own**: `<type>` and `<type>.text` in `shared/locales/en/appError.json`, thrown as
   `new AppError(status, '<type>', severity)`.
 - **Accessibility audit and load tests**: the new pages and their states in `cella/a11y.app.ts`

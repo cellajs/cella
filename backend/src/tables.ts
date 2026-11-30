@@ -1,8 +1,8 @@
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import type { appConfig, ResourceType } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
-import { channelTables } from '#/db/channel-tables';
-import { productTables } from '#/db/product-tables';
+import { channelTables } from '#/db/channel-tables.app';
+import { productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
@@ -24,7 +24,7 @@ function resolveTables<T extends Record<string, () => AnyPgTable>>(getters: T) {
 }
 
 /**
- * Entity-to-table mapping, derived from the pinned `channel-tables.ts` and `product-tables.ts`
+ * Entity-to-table mapping, derived from the pinned `channel-tables.app.ts` and `product-tables.app.ts`
  * lists plus `user`, the one entity that is neither. `satisfies` enforces shape without widening keys.
  */
 export const entityTables = {
@@ -72,8 +72,8 @@ export interface PartitionConfig {
 }
 
 /**
- * App partition entry (`appPartitionConfigs` in product-tables.ts): the Drizzle table stands in for `name`, so the
- * parity test checks the same schema the migration converts.
+ * App partition entry (`appPartitionConfigs` in product-tables.app.ts): the Drizzle table stands in for `name`. The
+ * parity test then checks the same schema the migration converts.
  */
 export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
 

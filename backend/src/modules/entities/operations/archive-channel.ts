@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { buildSubjectFromEntity, type ChannelEntityType, checkAccessBatch, entityIdColumnName, hierarchy, isChannel } from 'shared';
 import type { OrgContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';

@@ -1,7 +1,7 @@
 import { hierarchy } from 'shared';
 import { isLisContextRole, isLisContextType, lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
-import type * as LtiContextChannel from '#/modules/auth/flows/lti/lti-context-channel';
-import type * as LaunchContext from '#/modules/lti-platform/launch-context';
+import type * as LtiContextChannel from '#/modules/auth/flows/lti/lti-context-channel.app';
+import type * as LaunchContext from '#/modules/lti-platform/launch-context.app';
 
 /**
  * The template's own answers in the two files an app fills, which the LTI tests mock them with: an app that fills

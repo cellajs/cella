@@ -30,10 +30,10 @@ import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // The template's answers in the files an app fills: an app's own answers leave these tests as they are.
-vi.mock('#/modules/auth/flows/lti/lti-context-channel', async (importOriginal) =>
+vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
 );
-vi.mock('#/modules/lti-platform/launch-context', async (importOriginal) =>
+vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLaunchContext(await importOriginal()),
 );
 

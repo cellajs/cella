@@ -9,7 +9,7 @@ import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';
 // Composition root: registers every backend module. This worker serves only the mcp routes; tool calls run through
 // the module routes `#/routes` mounts.
-import '#/modules';
+import '#/modules.app';
 import { mcpHandlers } from '#/modules/mcp/mcp-handlers';
 import { mcpMountPath } from '#/modules/mcp/mcp-routes';
 import { createBaseApp } from '#/server';

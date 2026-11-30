@@ -2,7 +2,7 @@ import { getTableName } from 'drizzle-orm';
 import pg from 'pg';
 import { appConfig } from 'shared';
 import { createPgConnection } from '#/db/create-connection';
-import { productTables } from '#/db/product-tables';
+import { productTables } from '#/db/product-tables.app';
 import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests';
 import { DB_URL } from './config';
 import { ORG_ID } from './seeds/ids';

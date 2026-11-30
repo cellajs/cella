@@ -1,6 +1,6 @@
 import type { DbContext } from '#/core/context';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
-import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims';
+import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims.app';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 

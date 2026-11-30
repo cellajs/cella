@@ -15,7 +15,7 @@ Your app can host other apps, open inside them, or both.
 | What it does | Hosts other apps: an admin installs an LTI tool and approves it, and a channel switches its tab on | Opens inside a page of a platform, such as a learning platform or another app on the template |
 | How you turn it on | `has.ltiPlatform`, which lets the app frame any HTTPS origin | The `lti` sign-in method, with the origins of the platforms that may frame its embedded pages in `ltiFrameAncestors` |
 | Where the other side is listed | As an installed LTI tool, under LTI tools in organization settings | As a connection, under LTI connections in organization settings |
-| What its LTI contexts are | The channel types you name in `launch-context.ts` | The platform's courses, groups and other places with members, each mapped to a channel type or none in `lti-context-channel.ts` |
+| What its LTI contexts are | The channel types you name in `launch-context.app.ts` | The platform's courses, groups and other places with members, each mapped to a channel type or none in `lti-context-channel.app.ts` |
 | Services it needs | The [OAuth service](./OAUTH.md): it signs launches and serves the platform's addresses | The API and the [jobs service](./JOBS.md) alone |
 | What it fetches | Only the LTI tool's key set, to check its token requests. It stores the addresses the LTI tool registers. | The platform's configuration and keys, server to server |
 
@@ -168,7 +168,7 @@ A course, a group or another place on the platform that people are members of is
 
 ### As an LTI tool
 
-Your app maps each context to one of its channel types in [lti-context-channel.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.ts), or to none. The template maps a course or a group, or a context that names no type, to the organization. Any other context, such as Canvas's account and user navigation, counts as none.
+Your app maps each context to one of its channel types in [lti-context-channel.app.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.app.ts), or to none. The template maps a course or a group, or a context that names no type, to the organization. Any other context, such as Canvas's account and user navigation, counts as none.
 
 If your contexts are channels below the organization, you name that channel type there, and may name another for a group. The first launch by someone who sets the context up creates the channel, named after the context, and every launch maps LTI roles to the channel's roles. A role in such a channel follows the platform up and down. An organization role only goes up.
 
@@ -200,7 +200,7 @@ The app keeps an email only while you set `ltiAsksEmail`, and one the platform r
 
 ### As a platform
 
-Your app says in [launch-context.ts](../../backend/src/modules/lti-platform/launch-context.ts) which channel types are LTI contexts and which LTI roles a person goes there with. The template sends every channel as a group, so its seeded pair works. Whoever may update the channel goes as Instructor, whoever may only read it as Learner. Your answer also gets the person's role in the channel, or none: you tell roles with the same rights apart by it.
+Your app says in [launch-context.app.ts](../../backend/src/modules/lti-platform/launch-context.app.ts) which channel types are LTI contexts and which LTI roles a person goes there with. The template sends every channel as a group, so its seeded pair works. Whoever may update the channel goes as Instructor, whoever may only read it as Learner. Your answer also gets the person's role in the channel, or none: you tell roles with the same rights apart by it.
 
 A list of roles the app sends that is not empty holds at least one LIS role, as LTI requires: the backend does not start while an answer in that file would send one without.
 
@@ -297,7 +297,7 @@ A frame of the app that the platform's page adds without a launch has no session
 
 A change counts only from the app's own pages, never from another frame on the platform's page. The embedded app keeps its user in memory and its own realtime connection.
 
-The template ships the organization's embedded page. If you map a context to a channel of its own, you add an embedded route for that channel and name it in the pinned [routes-config.tsx](../../frontend/src/routes-config.tsx).
+The template ships the organization's embedded page. If you map a context to a channel of its own, you add an embedded route for that channel and name it in the pinned [routes-config.app.tsx](../../frontend/src/routes-config.app.tsx).
 
 ## When it fails
 

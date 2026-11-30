@@ -6,8 +6,8 @@ import { isPool } from '#/db/create-connection';
 import { baseDb } from '#/db/db';
 import { databaseAnswers } from '#/db/driver-client';
 import { env } from '#/env';
-import { appHealthComponents } from '#/lib/app-health';
 import { cdcWebSocketServer } from '#/lib/cdc-websocket';
+import { appHealthComponents } from '#/lib/health.app';
 import {
   type HealthComponent,
   type HealthResponse,

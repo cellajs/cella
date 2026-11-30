@@ -7,7 +7,7 @@ import type { attachmentCreateManyStxBodySchema, attachmentUpdateStxBodySchema }
 import type { idsWithStxBodySchema } from '#/schemas/sync-transaction-schemas';
 import { ORG_PATH } from './bench-user';
 import { TOTAL_ATTACHMENTS } from './seeds/attachment-constants';
-import { benchAttachmentHome } from './seeds/attachment-home';
+import { benchAttachmentHome } from './seeds/attachment-home.app';
 import { attachmentId } from './seeds/ids';
 import type { BenchProduct } from './sync/product';
 

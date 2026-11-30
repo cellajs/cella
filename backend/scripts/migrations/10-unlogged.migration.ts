@@ -1,4 +1,4 @@
-import { appUnloggedTables } from '#/db/product-tables';
+import { appUnloggedTables } from '#/db/product-tables.app';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /** Regenerable tables converted to UNLOGGED, the app's after cella's; shared with the verification block. */

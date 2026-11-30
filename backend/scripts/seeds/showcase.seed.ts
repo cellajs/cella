@@ -12,7 +12,7 @@ import { env } from '#/env';
 import { mockUuid, setMockContext, withFakerSeed } from '#/mocks';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { type AttachmentSeedPlacement, seedAttachmentPlacements } from '#/modules/attachment/attachment-placement';
+import { type AttachmentSeedPlacement, seedAttachmentPlacements } from '#/modules/attachment/attachment-placement.app';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { insertTotp } from '#/modules/auth/flows/totps/totps-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -36,7 +36,7 @@ import { notificationsSeed } from './55-notifications.seed';
 import { textDocument } from './description-document';
 import { seedAssets } from './seed-assets';
 import { seedAppShowcase } from './showcase.app';
-import showcaseJson from './showcase.json' with { type: 'json' };
+import showcaseJson from './showcase.app.json' with { type: 'json' };
 
 setMockContext('script');
 
@@ -44,7 +44,7 @@ const db = getSeedDb();
 const ctx = { var: { db } };
 const adminId = defaultAdminUser.id;
 
-/** `showcase.json`. An age is a duration before the run: 25min, 2h, 3d, 1w, 5mo or 2y. */
+/** `showcase.app.json`. An age is a duration before the run: 25min, 2h, 3d, 1w, 5mo or 2y. */
 interface Showcase {
   /** The account the screenshots sign in as, the init seed's admin under this name. */
   admin: { givenName: string; familyName: string; email: string; age: string };
@@ -70,7 +70,7 @@ interface Showcase {
 }
 type ShowcaseOrganization = Showcase['organizations'][number];
 
-/** What the app's `seedAppShowcase` gets: the organizations in `backend/scripts/seeds/showcase.json` order, with their members in place. */
+/** What the app's `seedAppShowcase` gets: the organizations in `backend/scripts/seeds/showcase.app.json` order, with their members in place. */
 export interface ShowcaseSeeded {
   adminId: string;
   organizations: ReturnType<typeof planOrganization>[];
@@ -91,7 +91,7 @@ const durations = new Map([
 const timeAgo = (ago: string) => {
   const [, amount, unit] = /^(\d+)([a-z]+)$/.exec(ago) ?? [];
   const ms = unit ? durations.get(unit) : undefined;
-  if (!ms) throw new Error(`showcase.json: "${ago}" is no duration (25min, 2h, 3d, 1w, 5mo or 2y)`);
+  if (!ms) throw new Error(`showcase.app.json: "${ago}" is no duration (25min, 2h, 3d, 1w, 5mo or 2y)`);
   return new Date(Date.now() - Number(amount) * ms).toISOString();
 };
 
@@ -101,7 +101,7 @@ const sinceThen = (from: string, recency = 1) =>
 
 const organizationRole = (role: string) => {
   const match = hierarchy.getRoles('organization').find((declared) => declared === role);
-  if (!match) throw new Error(`showcase.json: the organization declares no role "${role}"`);
+  if (!match) throw new Error(`showcase.app.json: the organization declares no role "${role}"`);
   return match;
 };
 
@@ -138,7 +138,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
     const openSeats = new Map(Object.entries(org.roles));
     const takeSeat = (role: string) => {
       const left = (openSeats.get(role) ?? 0) - 1;
-      if (left < 0) throw new Error(`showcase.json: ${org.name} names more "${role}" members than its roles count`);
+      if (left < 0) throw new Error(`showcase.app.json: ${org.name} names more "${role}" members than its roles count`);
       openSeats.set(role, left);
       return organizationRole(role);
     };
@@ -167,7 +167,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
 
     const people = (org.people ?? []).map(({ name, role, mfa, lastSeen }) => {
       const [givenName, ...rest] = name.split(' ');
-      if (!org.domain) throw new Error(`showcase.json: ${org.name} names people without a domain`);
+      if (!org.domain) throw new Error(`showcase.app.json: ${org.name} names people without a domain`);
       return newMember(
         { givenName, familyName: rest.join(' '), email: `${slug(givenName)}@${org.domain}`, mfaRequired: mfa },
         role,
@@ -238,7 +238,7 @@ const readAllBut = async (unread: number) => {
 };
 
 /**
- * Seeds the curated dataset of `backend/scripts/seeds/showcase.json` that the marketing screenshots show, in place of the random seed:
+ * Seeds the curated dataset of `backend/scripts/seeds/showcase.app.json` that the marketing screenshots show, in place of the random seed:
  * a dozen organizations, their members and attachments, the app's own rows (`showcase.app.ts`), the admin's menu, unseen
  * counts and inbox, and MFA. Runs only when named, on an empty throwaway database.
  */

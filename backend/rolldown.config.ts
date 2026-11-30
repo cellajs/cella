@@ -1,6 +1,6 @@
 import { defineConfig, type RolldownOptions } from 'rolldown';
 import { keepOnDisk } from '../shared/src/keep-on-disk.ts';
-import { appEntries, appKeepOnDisk } from './src/bundle-config.ts';
+import { appEntries, appKeepOnDisk } from './src/bundle-config.app.ts';
 import pkg from './package.json' with { type: 'json' };
 
 const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);

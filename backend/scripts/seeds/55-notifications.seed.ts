@@ -9,7 +9,7 @@ import type { NotificationSubjectRow } from '#/lib/module';
 import { type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { type InsertNotificationModel, notificationsTable } from '#/modules/notification/notification-db';
 import { mockSeedNotification } from '#/modules/notification/notification-mocks';
-import { seedMentionEntityTypes } from '#/modules/notification/notification-seed-subjects';
+import { seedMentionEntityTypes } from '#/modules/notification/notification-seed-subjects.app';
 import { getNotificationSource } from '#/modules/notification/notification-sources';
 import { type UserModel, usersTable } from '#/modules/user/user-db';
 import { getEntityTable } from '#/tables';

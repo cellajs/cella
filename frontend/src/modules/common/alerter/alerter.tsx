@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { alertsConfig } from '~/alert-config';
+import { alertsConfig } from '~/alert-config.app';
 import { AlertBanner, type AlertContextMode } from '~/modules/common/alerter/alert-banner';
 
 /** An entry of `alertsConfig`: a banner, or a component that decides itself whether and how it shows. */

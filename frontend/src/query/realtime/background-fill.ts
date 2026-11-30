@@ -1,5 +1,5 @@
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
-import { buildEntitySyncQueries } from '~/entity-sync-queries';
+import { buildEntitySyncQueries } from '~/entity-sync-queries.app';
 import { type ApiError, isRateLimited } from '~/lib/api';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';

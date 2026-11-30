@@ -33,7 +33,7 @@ RLS guards the tables that hold a tenant's content. The RLS migration enables it
 | Memberships | No RLS | Membership operations and permissions |
 | Resources | RLS only when they hold tenant data and the migration lists them | Their module and guards |
 
-Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. Migration `99-verify` refuses a tenant table on neither list, and your app names its own in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.ts`.
+Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. Migration `99-verify` refuses a tenant table on neither list, and your app names its own in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
 
 Every product row has a tenant and a channel it sits directly in: the hierarchy rejects a product without a channel parent.
 

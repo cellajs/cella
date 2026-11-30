@@ -2,8 +2,8 @@ import { getColumns, getTableName } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
-import { channelTables } from '#/db/channel-tables';
-import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables';
+import { channelTables } from '#/db/channel-tables.app';
+import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables.app';
 import type { PartitionConfig, SweepRule } from '#/tables';
 
 type PeriodOf = { period: RetentionKey; anchor: RetentionAnchor };
@@ -20,7 +20,7 @@ const cellaPartitionConfigs: PartitionConfig[] = [
   { name: 'notifications', what: 'Notifications', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
 ];
 
-/** Cella's entries followed by the app's (`appPartitionConfigs` in product-tables.ts); the verify block and parity test read this list. */
+/** Cella's entries followed by the app's (`appPartitionConfigs` in product-tables.app.ts); the verify block and parity test read this list. */
 export const partitionConfigs: PartitionConfig[] = [
   ...cellaPartitionConfigs,
   ...appPartitionConfigs.map(({ table, ...config }) => ({ name: getTableName(table), ...config })),
@@ -55,7 +55,7 @@ export const copyRules = [
 
 /**
  * Plain tables swept row by row by the same procedure: too small to justify partitions, and a plain `id` primary key
- * keeps them referenceable. The app's rules (`appSweepRules` in product-tables.ts) follow cella's.
+ * keeps them referenceable. The app's rules (`appSweepRules` in product-tables.app.ts) follow cella's.
  */
 export const sweepRules: SweepRule[] = [
   {

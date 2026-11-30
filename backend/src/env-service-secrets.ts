@@ -1,4 +1,4 @@
-import { appWorkers } from 'shared/config-builder/app-workers';
+import { appWorkers } from 'shared/config-builder/workers.app';
 
 /** The app's own workers of the backend's bundle (`appWorkers`), by the `SERVICE` value that runs each. */
 export type AppWorkerService = keyof typeof appWorkers;

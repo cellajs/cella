@@ -25,7 +25,7 @@ import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { keyOverlap, keyRotationPeriod, mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { maxMembersPages } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiKeySetUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
-import { ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel';
+import { ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
@@ -73,11 +73,11 @@ import { setTestConfig } from './test-utils';
 
 // The template's answers in the files an app fills: an app's own answers leave these tests as they are. An app may map an
 // LTI role to any role it has: the import keeps an absent person below elevated roles, whatever the mapping.
-vi.mock('#/modules/auth/flows/lti/lti-context-channel', async (importOriginal) => {
+vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
   const template = (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal());
   return { ...template, ltiContextRole: vi.fn(template.ltiContextRole) };
 });
-vi.mock('#/modules/lti-platform/launch-context', async (importOriginal) =>
+vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLaunchContext(await importOriginal()),
 );
 

@@ -7,7 +7,7 @@ import { checkoutRelease } from 'shared/utils/checkout-release';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { defaultCdcSlotName, loadRootEnv, nodeEnvs } from 'shared/utils/worker-env';
 import { z } from 'zod';
-import { appEnvIssues, appEnvShape } from '#/app-env';
+import { appEnvIssues, appEnvShape } from '#/env.app';
 import { missingServiceSecrets, processServices, type ServiceSecret } from '#/env-service-secrets';
 
 loadRootEnv(import.meta.url);

@@ -6,7 +6,7 @@ import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-
 import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
 import { getRouteOrganizationId } from '~/query/basic/org-tenant-ids';
 import { getRouter } from '~/routes/-router-instance';
-import { channelRouteConfig } from '~/routes-config';
+import { channelRouteConfig } from '~/routes-config.app';
 
 /** The menu's organizations, hidden ones included, whichever menu section lists them. */
 export const menuOrganizations = (menu: UserMenu): UserMenuItem[] =>
