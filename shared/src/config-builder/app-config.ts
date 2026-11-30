@@ -129,7 +129,7 @@ if (isLocal) {
 
 // A second checkout of the app runs its stack beside the first: the service ports and the localhost origin move
 // together by one offset. The env origin override below is taken as given.
-const devPortOffset = mode === 'development' || mode === 'tunnel' ? resolveDevPortOffset() : 0;
+const devPortOffset = mode === 'development' || mode === 'tunnel' ? resolveDevPortOffset(Object.values(merged.services)) : 0;
 const configuredHost = new URL(merged.origin).host;
 if (devPortOffset) {
   shiftServicePorts(devPortOffset, devPortOffset);

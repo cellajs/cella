@@ -5,7 +5,6 @@
   "anonymous_account.text": "A guest account has no confirmed email address, so it cannot join anything. Sign up for an account of your own to go on.",
   "anonymous_session_restricted": "Not for a guest",
   "anonymous_session_restricted.text": "A guest account cannot do this. Sign up for an account of your own to go on.",
-  "auth_key_not_found.text": "An authentication key is missing. Contact support.",
   "bad_request_action": "Request not processed",
   "body_too_large": "Too large to save",
   "body_too_large.text": "Shorten it or split it up.",

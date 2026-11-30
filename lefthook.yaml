@@ -9,13 +9,21 @@ output:
   - execution_out
 
 pre-commit:
-  parallel: true
+  # In order, biome first: its rewrites are staged before the typescript command looks for unstaged edits.
+  piped: true
   commands:
     biome:
       glob: '*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}'
       run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
     typescript:
-      # `pnpm sdk` regenerates from the working tree at commit time; stage its output so a
-      # schema-shaping commit cannot record stale sdk/gen while the fresh files sit unstaged.
-      run: pnpm sdk && git add sdk/gen && pnpm ts
+      # `pnpm sdk` regenerates from the working tree, unstaged edits included, and its output is staged with the commit.
+      # A commit that changes the SDK while tracked files outside sdk/gen hold unstaged edits is refused: that SDK may
+      # come from code the commit leaves out.
+      run: |
+        pnpm sdk || exit 1
+        if [ -n "$(git diff --name-only -- sdk/gen; git ls-files --others --exclude-standard -- sdk/gen)" ] && ! git diff --quiet -- . ':!sdk/gen'; then
+          echo 'pnpm sdk changed sdk/gen, and tracked files outside it have unstaged changes it may come from. Stage or stash them, then commit again.' >&2
+          exit 1
+        fi
+        git add sdk/gen && pnpm ts
