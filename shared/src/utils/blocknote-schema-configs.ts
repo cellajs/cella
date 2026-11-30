@@ -54,7 +54,41 @@ export const mediaBlockConfigs = {
 } satisfies Record<MediaBlockType, unknown>;
 
 /** The block types an app's schemas add to or replace in BlockNote's defaults: a schema that lacks one does not compile. */
-export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock';
+export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard';
+
+/** From the page's `og:type`, as the API answers it. */
+export const linkCardTypeValues = ['link', 'article', 'video'] as const;
+
+/** `pending` until the API answers for the editor that made the card; `failed` when the link has no card. */
+const linkCardFetchStatusValues = ['pending', 'ok', 'failed'] as const;
+
+/**
+ * A link shown as a card: what the API read of the page when it was pasted. Every write path checks its props against
+ * `safeLinkCardProps` (validate-block-media-urls) and every render reads them through it: an `image` or `icon` only as
+ * an asset URL, a link only as http(s).
+ */
+export const linkCardConfig = {
+  type: 'linkCard' as const,
+  propSchema: {
+    url: { default: '' as string },
+    title: { default: '' as string },
+    description: { default: '' as string },
+    /** The page's own name for its site, which any page can claim: the card shows the hostname of `url`. */
+    publisher: { default: '' as string },
+    type: { default: linkCardTypeValues[0], values: linkCardTypeValues },
+    /** Asset URL of the preview image, empty without one. */
+    image: { default: '' as string },
+    /** Asset URL of the site's icon, empty without one. */
+    icon: { default: '' as string },
+    /** Pixel size of `image`, 0 when unknown. */
+    width: { default: 0 as number },
+    height: { default: 0 as number },
+    fetchStatus: { default: linkCardFetchStatusValues[0], values: linkCardFetchStatusValues },
+    /** When the API read the page, an ISO date; empty before it answered. */
+    fetchedAt: { default: '' as string },
+  },
+  content: 'none' as const,
+};
 
 /** Presentation lives in the frontend: icons and titles in notify-block, colors in the blocknote styles.css. */
 const notifyTypeValues = ['warning', 'error', 'info', 'success'] as const;

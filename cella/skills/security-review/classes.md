@@ -378,7 +378,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Holds:**
   - `tests/emails/email-escaping`: a sender, org, actor or context name cannot inject a link into invite, mention and digest mail; button text cannot inject markup into the Outlook fallback; subject and preview stay unescaped while the rendered mail escapes once.
   - `tests/emails/brevo-send`: a name cannot open a Brevo template tag, no `|safe` on an undeclared key, typed placeholder text is not filled, digest user text is neither markup nor Brevo syntax.
-  - `block-media-refs`: a document cannot load media from outside the organization (client writes, malformed media block, welcome text, relay writes).
+  - `block-media-refs`: a document cannot load media from outside the organization (client writes, malformed media block, welcome text, relay writes), and a link card loads only asset images and links only to http(s).
   - `profile-image-urls`: an avatar or banner cannot point at another host through a CDN-prefixed URL.
   - `upload-visibility`: an attachment cannot be stored public by choosing the public bucket, no system upload token without the system role, public templates store re-encoded images.
   - `cella-cli:src/infra/tests/unit/caddyfile.test.ts`: Caddy binds the CSP header; `cella-cli:src/infra/tasks/smoke.ts` fails a deploy without it.

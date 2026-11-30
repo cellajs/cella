@@ -1,18 +1,15 @@
 import { isIP } from 'node:net';
 import { z } from '@hono/zod-openapi';
+import { linkCardTypeValues } from 'shared/utils/blocknote-schema-configs';
 import { schemaTags } from '#/core/openapi-helpers';
 import { mockImageAsset } from '#/modules/link-cards/link-cards-mocks';
 import { translatedError, validUrlSchema } from '#/schemas';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
-/** A card's text caps, in characters. */
-export const linkCardTextMax = { title: 300, description: 1000, publisher: 200 } as const;
-
 const imageAssetContentTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
 export type ImageAssetContentType = (typeof imageAssetContentTypes)[number];
 
-const linkCardTypes = ['link', 'article', 'video'] as const;
-export type LinkCardType = (typeof linkCardTypes)[number];
+export type LinkCardType = (typeof linkCardTypeValues)[number];
 
 /** On the default port, without sign-in details, and a host that is a name or a public address. */
 const isLinkUrl = (value: string) => {
@@ -47,7 +44,7 @@ export const imageAssetSchema = z
 
 export const linkCardSchema = z.object({
   url: z.string().describe('The URL that answered: the one requested, or where its redirects ended'),
-  type: z.enum(linkCardTypes).describe("From the page's `og:type`"),
+  type: z.enum(linkCardTypeValues).describe("From the page's `og:type`"),
   title: z.string().describe('Plain text; empty when the page names none'),
   description: z.string().describe('Plain text; empty when the page names none'),
   publisher: z.string().describe("The page's `og:site_name`, or else its hostname"),

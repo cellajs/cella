@@ -19,6 +19,8 @@ const baseBlockNoteTypeToKeys = {
   checklistItem: ['checklistItem'],
   // BlockNote's own check list offers no slash item.
   checkListItem: [],
+  // A link pasted on a line of its own makes a card.
+  linkCard: [],
   file: ['file'],
   image: ['image'],
   video: ['video'],

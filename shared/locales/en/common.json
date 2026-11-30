@@ -791,6 +791,7 @@
   "published": "Published",
   "pull_to_refresh": "Pull to refresh",
   "read_only": "Read only",
+  "reading_link": "Reading the link to {{hostname}}",
   "reason": "Reason",
   "recent_resource": "Recent {{resource, lowercase}}",
   "recommended": "Recommended",

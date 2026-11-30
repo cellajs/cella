@@ -1,6 +1,7 @@
 import { BlockNoteSchema, createCodeBlockSpec, defaultStyleSpecs } from '@blocknote/core';
 import { type CustomBlockType, codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
 import { checklistItemBlock } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
+import { linkCardBlock } from '~/modules/common/blocknote/custom-elements/link-card/link-card-block';
 import { mediaBlocks } from '~/modules/common/blocknote/custom-elements/media/media-blocks';
 import { mentionInlineContent } from '~/modules/common/blocknote/custom-elements/mention/mention-inline-content';
 import { notifyBlock } from '~/modules/common/blocknote/custom-elements/notify/notify-block';
@@ -46,6 +47,7 @@ export const customSchema = BlockNoteSchema.create({ styleSpecs: safeStyleSpecs 
     video: mediaBlocks.video(),
     checklistItem: checklistItemBlock(),
     notify: notifyBlock(),
+    linkCard: linkCardBlock(),
     codeBlock: withLanguageFallback(createCodeBlockSpec(codeBlockConfig)),
   } satisfies Record<CustomBlockType, unknown>,
   inlineContentSpecs: { mention: mentionInlineContent },

@@ -1,5 +1,6 @@
 import { Parser } from 'htmlparser2';
-import { type LinkCardType, linkCardTextMax } from '#/modules/link-cards/link-cards-schema';
+import { linkCardTextMax } from 'shared/utils/validate-block-media-urls';
+import type { LinkCardType } from '#/modules/link-cards/link-cards-schema';
 
 /** What a page's head says about it, as a card shows it: plain text within its caps, absolute URLs. */
 export interface PageHead {

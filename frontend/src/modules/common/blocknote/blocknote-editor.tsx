@@ -17,6 +17,7 @@ import { resolveBlockNoteFileRef } from '~/modules/attachment/helpers/resolve-ur
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { headingLevelsExtension } from '~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension';
+import { linkCardPasteExtension } from '~/modules/common/blocknote/custom-elements/link-card/link-card-paste-extension';
 import { flagBlocks } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { MentionMenu } from '~/modules/common/blocknote/custom-elements/mention/mention-menu';
 import { fileEntryExtension } from '~/modules/common/blocknote/custom-file-panel/file-entry-extension';
@@ -132,12 +133,18 @@ export function BlockNote({
   const upload = appConfig.has.uploads ? media?.upload : undefined;
   const uploadingMedia: UploadingMedia | undefined = media && upload ? { ...media, upload } : undefined;
   const allowedBlockTypes = blockTypes.filter((type) =>
-    isMediaBlockType(type) ? !!upload && !excludeMediaBlockTypes?.includes(type) : !excludeBlockTypes?.includes(type),
+    isMediaBlockType(type)
+      ? !!upload && !excludeMediaBlockTypes?.includes(type)
+      : (type !== 'linkCard' || appConfig.has.linkCards) && !excludeBlockTypes?.includes(type),
   );
 
   // A pasted or dropped file, and long pasted text, become attachment rows; a mode without rows leaves files to the dialog.
   const getAttachmentMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
   const getPastedTextMaxLines = useLatestCallback(() => pastedTextMaxLines);
+  // The API reads a card in the document's organization, which only a document of a tenant has.
+  const getLinkCardScope = useLatestCallback(() =>
+    allowedBlockTypes.includes('linkCard') && media?.tenantId ? { tenantId: media.tenantId, organizationId: media.organizationId } : undefined,
+  );
 
   // Parse initial content once at creation time so the undo history starts clean
   const initialContent = collaborative ? undefined : getParsedContent(defaultValue);
@@ -156,6 +163,7 @@ export function BlockNote({
       headingLevelsExtension({ levels: headingLevels }),
       syntaxHighlighter,
       fileEntryExtension({ getMedia: getAttachmentMedia, getMaxLines: getPastedTextMaxLines }),
+      ...(appConfig.has.linkCards ? [linkCardPasteExtension({ getScope: getLinkCardScope })] : []),
     ],
     // The org context is the fallback for a reference whose attachment is not cached.
     resolveFileUrl: (ref: string) => resolveBlockNoteFileRef(ref, { tenantId: media?.tenantId, organizationId: media?.organizationId }),
