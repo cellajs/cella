@@ -56,7 +56,7 @@
   "features.embedded_propagation": "Embedded data propagation",
   "features.embedded_propagation.text": "Nested data is tricky. Change a source entity once and every embedded copy of it is patched directly in the client's React Query cache wherever it appears.",
   "features.entity_hierarchy": "Entity builder",
-  "features.entity_hierarchy.text": "Declare your entities in one hierarchical config. Channels hold members and roles (organisations, projects), products are the content inside them (tasks, files). It drives guards, permissions, counters and which data syncs. Users and organisations come built in, with invitations and roles you adjust to fit your app.",
+  "features.entity_hierarchy.text": "Declare your entities in one hierarchical config. Channels hold members and roles (organisations, projects), products are the content inside them (tasks, files). Users and organisations come built in.",
   "features.eu_cloud": "EU cloud",
   "features.eu_cloud.text": "100% EU-based hosting for data residency and compliance from day one. Monitoring data goes only where you point it.",
   "features.explicit_routes": "Route conventions enforced",

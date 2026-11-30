@@ -63,14 +63,14 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
-    "@cellajs/cli": "^0.12.1",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@cellajs/cli": "^0.13.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
-    "knip": "^6.48.0",
-    "lefthook": "^2.2.2",
+    "knip": "^6.49.0",
+    "lefthook": "^2.2.4",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.29.0"
 }

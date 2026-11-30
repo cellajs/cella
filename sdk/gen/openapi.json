@@ -1985,14 +1985,7 @@
           "number": 258,
           "organizationId": "8fed4f40-cfd7-4da0-a6a8-c118563b74fa"
         },
-        "x-tags": ["data", "attachments", "cella"],
-        "x-aep-resource": {
-          "type": "cella/attachment",
-          "singular": "attachment",
-          "plural": "attachments",
-          "parents": ["organization"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}"]
-        }
+        "x-tags": ["data", "attachments", "cella"]
       },
       "StxBase": {
         "type": "object",
@@ -2539,13 +2532,7 @@
           "lastSignInAt": "2024-06-15T02:53:22.776Z",
           "lastSeenAt": "2024-06-15T02:53:22.776Z"
         },
-        "x-tags": ["data", "users", "cella"],
-        "x-aep-resource": {
-          "type": "cella/user",
-          "singular": "user",
-          "plural": "users",
-          "patterns": ["users/{userId}"]
-        }
+        "x-tags": ["data", "users", "cella"]
       },
       "StreamChange": {
         "type": "object",
@@ -3049,14 +3036,7 @@
             "thumbnailUrl": null
           }
         },
-        "x-tags": ["data", "lti-platform", "cella"],
-        "x-aep-resource": {
-          "type": "cella/lti-installation",
-          "singular": "lti-installation",
-          "plural": "lti-installations",
-          "parents": ["organization"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}"]
-        }
+        "x-tags": ["data", "lti-platform", "cella"]
       },
       "LtiResourceLink": {
         "type": "object",
@@ -3237,14 +3217,7 @@
             "thumbnailUrl": null
           }
         },
-        "x-tags": ["data", "lti-platform", "cella"],
-        "x-aep-resource": {
-          "type": "cella/lti-resource-link",
-          "singular": "lti-resource-link",
-          "plural": "lti-resource-links",
-          "parents": ["organization"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}"]
-        }
+        "x-tags": ["data", "lti-platform", "cella"]
       },
       "ProtectedResourceMetadata": {
         "type": "object",
@@ -3736,14 +3709,7 @@
           "updatedAt": "2024-10-28T10:38:59.996Z",
           "updatedBy": null
         },
-        "x-tags": ["data", "memberships", "cella"],
-        "x-aep-resource": {
-          "type": "cella/membership",
-          "singular": "membership",
-          "plural": "memberships",
-          "parents": ["organization"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}"]
-        }
+        "x-tags": ["data", "memberships", "cella"]
       },
       "UserBase": {
         "type": "object",
@@ -4259,14 +4225,7 @@
             }
           }
         },
-        "x-tags": ["data", "organizations", "cella"],
-        "x-aep-resource": {
-          "type": "cella/organization",
-          "singular": "organization",
-          "plural": "organizations",
-          "parents": ["tenant"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}"]
-        }
+        "x-tags": ["data", "organizations", "cella"]
       },
       "Request": {
         "type": "object",
@@ -4517,14 +4476,7 @@
           },
           "updatedBy": null
         },
-        "x-tags": ["data", "service-accounts", "cella"],
-        "x-aep-resource": {
-          "type": "cella/service-account",
-          "singular": "service-account",
-          "plural": "service-accounts",
-          "parents": ["organization"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}"]
-        }
+        "x-tags": ["data", "service-accounts", "cella"]
       },
       "ApiKey": {
         "type": "object",
@@ -4642,14 +4594,7 @@
             "thumbnailUrl": null
           }
         },
-        "x-tags": ["data", "service-accounts", "cella"],
-        "x-aep-resource": {
-          "type": "cella/api-key",
-          "singular": "api-key",
-          "plural": "api-keys",
-          "parents": ["service-account"],
-          "patterns": ["tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}"]
-        }
+        "x-tags": ["data", "service-accounts", "cella"]
       },
       "Tenant": {
         "type": "object",
@@ -5002,13 +4947,7 @@
             "entityType": "organization"
           }
         },
-        "x-tags": ["data", "tenants", "cella"],
-        "x-aep-resource": {
-          "type": "cella/tenant",
-          "singular": "tenant",
-          "plural": "tenants",
-          "patterns": ["tenants/{tenantId}"]
-        }
+        "x-tags": ["data", "tenants", "cella"]
       },
       "Connection": {
         "type": "object",
@@ -5271,14 +5210,7 @@
           "createdAt": "2024-07-21T08:06:37.235Z",
           "updatedAt": "2024-07-22T16:57:00.257Z"
         },
-        "x-tags": ["data", "connections", "cella"],
-        "x-aep-resource": {
-          "type": "cella/connection",
-          "singular": "connection",
-          "plural": "connections",
-          "parents": ["tenant"],
-          "patterns": ["tenants/{tenantId}/connections/{connectionId}"]
-        }
+        "x-tags": ["data", "connections", "cella"]
       }
     },
     "parameters": {}
