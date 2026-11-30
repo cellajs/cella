@@ -207,8 +207,7 @@ export const sharedDataTypes: SharedDataType[] = (
  */
 export const retentionRecordLabels: Partial<Record<string, TKey | null>> = {
   'Demo tenants, with everything in them': 'c:retention.demo',
-  'Access, admin and sign-in records': 'c:retention.audit_records',
-  'History of product edits': 'c:retention.product_edits',
+  'Activity history': 'c:retention.activities',
   'Seen marks': 'c:retention.seen_by',
   Notifications: 'c:retention.notifications',
   Sessions: 'c:retention.sessions',

@@ -8,7 +8,7 @@ import type { ActivityContext, ActivityDetails } from '#/modules/activities/acti
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-/** Why an activity is kept and how it is filtered: `content` is a product row change, the rest audit records. */
+/** How an activity is filtered: `content` is a product row change, the rest audit records. */
 export const activityCategories = ['content', 'access', 'admin', 'auth'] as const;
 
 export const activityOutcomes = ['success', 'denied', 'failed'] as const;
@@ -26,11 +26,7 @@ export type ActivityCategory = (typeof activityCategories)[number];
 export type ActivityOutcome = (typeof activityOutcomes)[number];
 export type ProofType = (typeof proofTypes)[number];
 
-/**
- * Append-only CDC log in weekly partitions, kept for `appConfig.retention.auditDays`; the retention run sweeps product
- * row changes (`content`) after `appConfig.retention.activityDays`. LSN-derived IDs make WAL replay idempotent; no
- * foreign keys.
- */
+/** Append-only CDC log in weekly partitions, kept for `appConfig.retention.activityDays`. LSN-derived IDs make WAL replay idempotent; no foreign keys. */
 export const activitiesTable = snakeCase.table(
   'activities',
   {

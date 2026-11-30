@@ -189,11 +189,6 @@ if (merged.retention.deletedItemsDays <= syncAwayMarginDays) {
   throw new Error(`[Config] retention.deletedItemsDays must be more than ${syncAwayMarginDays}.`);
 }
 
-// An activity partition must outlive the sweep of product edits within it, the period the privacy page states.
-if (merged.retention.auditDays < merged.retention.activityDays) {
-  throw new Error('[Config] retention.auditDays must be at least retention.activityDays.');
-}
-
 // A row is created before the host write that names it, and the nightly run must not fall between the two.
 if (merged.retention.unreferencedItemsDays < 1) {
   throw new Error('[Config] retention.unreferencedItemsDays must be at least 1.');

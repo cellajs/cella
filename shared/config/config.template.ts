@@ -142,7 +142,6 @@ export const config = {
    */
   retention: {
     activityDays: 90,
-    auditDays: 400,
     deletedItemsDays: 120,
     unreferencedItemsDays: 30,
     deletedTenantDays: 120,

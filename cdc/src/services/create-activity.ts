@@ -31,7 +31,7 @@ function actorOf(row: Record<string, unknown>, action: ActivityAction): string |
 /** The resources whose rows grant access. */
 const accessResources = new Set<string>(['membership', 'invitation', 'system_role'] satisfies ResourceType[]);
 
-/** A product row change is `content`, kept `activityDays`; every other change an audit record, kept `auditDays`. */
+/** A product row change is `content`; every other change an audit record. */
 function categoryOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityCategory {
   if (tableMeta.kind === 'entity') return h.isProduct(tableMeta.type) ? 'content' : 'admin';
   return accessResources.has(tableMeta.type) ? 'access' : 'admin';

@@ -14,15 +14,7 @@ export const intervalOf = (period: RetentionKey | null) => `interval '${period ?
 // Catalog cloning avoids a duplicate schema definition. The parity test verifies each table,
 // partition-column PK, and required non-null control column against Drizzle metadata.
 const cellaPartitionConfigs: PartitionConfig[] = [
-  // Access, admin and sign-in records live for the partition; a product edit goes earlier, by the sweep rule below.
-  {
-    name: 'activities',
-    what: 'Access, admin and sign-in records',
-    partitionColumn: 'created_at',
-    interval: '1 week',
-    period: 'auditDays',
-    anchor: 'creation',
-  },
+  { name: 'activities', what: 'Activity history', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
   { name: 'seen_by', what: 'Seen marks', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
   // Per-user notification inbox, aligned with seen_by so retention needs no sweep job.
   { name: 'notifications', what: 'Notifications', partitionColumn: 'created_at', interval: '1 week', period: 'activityDays', anchor: 'creation' },
@@ -62,18 +54,10 @@ export const copyRules = [
 ] as const satisfies (PeriodOf & { what: string })[];
 
 /**
- * Rows the same procedure sweeps one by one: plain tables, too small to justify partitions, whose plain `id` primary
- * key keeps them referenceable, and the rows of a partitioned table that go before their partition. The app's rules
- * (`appSweepRules` in product-tables.ts) follow cella's.
+ * Plain tables swept row by row by the same procedure: too small to justify partitions, and a plain `id` primary key
+ * keeps them referenceable. The app's rules (`appSweepRules` in product-tables.ts) follow cella's.
  */
 export const sweepRules: SweepRule[] = [
-  {
-    table: 'activities',
-    what: 'History of product edits',
-    period: 'activityDays',
-    anchor: 'creation',
-    aged: ({ after }) => `category = 'content' AND created_at < now() - ${after}`,
-  },
   {
     table: 'sessions',
     what: 'Sessions',

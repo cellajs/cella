@@ -602,9 +602,9 @@
     "records": [
       {
         "table": "activities",
-        "what": "Access, admin and sign-in records",
-        "period": "auditDays",
-        "days": 400,
+        "what": "Activity history",
+        "period": "activityDays",
+        "days": 90,
         "anchor": "creation",
         "job": "retention",
         "granularityDays": 7
@@ -626,14 +626,6 @@
         "anchor": "creation",
         "job": "retention",
         "granularityDays": 7
-      },
-      {
-        "table": "activities",
-        "what": "History of product edits",
-        "period": "activityDays",
-        "days": 90,
-        "anchor": "creation",
-        "job": "retention"
       },
       {
         "table": "sessions",
