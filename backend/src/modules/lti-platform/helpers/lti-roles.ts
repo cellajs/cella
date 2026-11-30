@@ -2,7 +2,7 @@ import { appConfig, buildSubjectFromEntity, type ChannelEntityType, checkAccess,
 import type { ActorBinding } from '#/core/context';
 import { isLisRole } from '#/lib/lti-vocabulary';
 import { linkContext } from '#/modules/lti-platform/helpers/context-channel';
-import { ltiContextTypes, ltiInstitutionRolesFor, ltiRolesFor } from '#/modules/lti-platform/launch-context';
+import { ltiContextTypes, ltiInstitutionRolesFor, ltiRolesFor } from '#/modules/lti-platform/launch-context.app';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
 

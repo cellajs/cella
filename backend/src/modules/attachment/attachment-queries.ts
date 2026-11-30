@@ -4,7 +4,7 @@ import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { appConfig, entityIdColumnName, hierarchy } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
 import { preconditionWhere } from '#/core/preconditions';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 import { imageColumns } from '#/db/storage-columns';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import { exactTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';

@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import '#/modules'; // composition root: registers every backend module, whose route mounts are applied below
+import '#/modules.app'; // composition root: registers every backend module, whose route mounts are applied below
 import { assertMountPath } from '#/core/x-routes';
 import { getBackendRoutes } from '#/lib/module';
 import { baseApp } from '#/server';

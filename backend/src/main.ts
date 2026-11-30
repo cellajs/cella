@@ -7,7 +7,7 @@ import { type AppWorkerService, appWorkerServices, type ProcessService } from '#
 async function startAppWorker(name: AppWorkerService) {
   // Before the modules: tracing patches only a `pg` loaded after it.
   await import('#/lib/tracing');
-  await import('#/modules');
+  await import('#/modules.app');
   const worker = (await import('#/lib/module')).getBackendWorkers().find((candidate) => candidate.name === name);
   if (!worker) throw new Error(`No backend module declares the worker ${name}: give its module a \`worker\` of that name.`);
   const { enabled, port }: AppServiceConfig = appConfig.services[name];

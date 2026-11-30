@@ -1,8 +1,8 @@
 import { createRoute, type z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
-import { appGateExceptions } from '#/core/app-gate-exceptions';
 import type { Env } from '#/core/context';
+import { appGateExceptions } from '#/core/gate-exceptions.app';
 import {
   collectExtensionMiddleware,
   createMetadataExtensions,

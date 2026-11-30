@@ -7,7 +7,7 @@ import { getAdminDb } from '#/db/db';
 import { env } from '#/env';
 import { ensureQueues } from '#/lib/jobs';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
-import '#/modules'; // composition root: the queues to create are declared on the modules
+import '#/modules.app'; // composition root: the queues to create are declared on the modules
 import { durationSuffix, timestamp } from '#/utils/console';
 import { jobsGrantsSql } from '../migrations/10-jobs.migration';
 

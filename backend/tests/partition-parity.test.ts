@@ -1,13 +1,13 @@
 import { getTableName } from 'drizzle-orm';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { appPartitionConfigs } from '#/db/product-tables';
+import { appPartitionConfigs } from '#/db/product-tables.app';
 import { partitionConfigs } from '#/db/retention-rules';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { seenByTable } from '#/modules/seen/seen-by-db';
 
-// App entries carry their Drizzle table, so the map extends itself from product-tables.ts.
+// App entries carry their Drizzle table, so the map extends itself from product-tables.app.ts.
 const drizzleTables: Record<string, PgTable> = {
   activities: activitiesTable,
   seen_by: seenByTable,

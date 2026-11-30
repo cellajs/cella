@@ -20,7 +20,7 @@ import { UserSheetHandler } from '~/modules/user/user-sheet-handler';
 import { useUserStore } from '~/modules/user/user-store';
 import { StreamSync } from '~/query/realtime/stream-sync';
 import { TabCoordinator } from '~/query/realtime/tab-coordinator';
-import { channelRouteConfig } from '~/routes-config';
+import { channelRouteConfig } from '~/routes-config.app';
 import { lazyNamed } from '~/utils/lazy-named';
 import { getSkipPageEnter } from '~/utils/nav-transition';
 

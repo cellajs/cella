@@ -16,7 +16,7 @@ import { keepBrowserKey, setEmbeddedSession } from '#/modules/auth/core/sessions
 import { issueHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { decodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { launchMembershipsUrl } from '#/modules/auth/flows/lti/helpers/platform-memberships';
-import { createLtiContextChannel, type LtiContext, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel';
+import { createLtiContextChannel, type LtiContext, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { ltiFinishFormSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { admitLtiPerson, applyLtiRole, ltiRoleIn, signInKnownLtiMember } from '#/modules/auth/flows/lti/operations/admit-lti-person';

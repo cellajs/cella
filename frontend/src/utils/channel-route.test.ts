@@ -8,7 +8,7 @@ const { getProductDeepLink, getChannelProductRoute, findInCache } = vi.hoisted((
   findInCache: vi.fn((): Record<string, unknown> | undefined => undefined),
 }));
 
-vi.mock('~/routes-config', () => ({
+vi.mock('~/routes-config.app', () => ({
   channelRouteConfig: {
     organization: { path: '/$tenantId/$organizationSlug/organization', paramName: 'organizationSlug' },
     project: { path: '/$tenantId/$organizationSlug/project/$slug', paramName: 'slug' },

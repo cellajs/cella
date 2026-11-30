@@ -1,5 +1,4 @@
 import { appConfig } from 'shared';
-import { appRetentionSteps } from '#/db/app-retention-steps';
 import {
   agedSql,
   type HostReference,
@@ -12,6 +11,7 @@ import {
   unreferencedPeriod,
   unreferencedRules,
 } from '#/db/retention-rules';
+import { appRetentionSteps } from '#/db/retention-steps.app';
 import type { PartitionConfig } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
@@ -67,7 +67,7 @@ const unreferencedBlock =
 const appStepsBlock =
   appRetentionSteps.length === 0
     ? ''
-    : `-- The app's steps, before anything ages out (appRetentionSteps in app-retention-steps.ts).
+    : `-- The app's steps, before anything ages out (appRetentionSteps in retention-steps.app.ts).
   ${appRetentionSteps.map(({ sql }) => `${sql};`).join('\n  ')}
 
   `;

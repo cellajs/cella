@@ -13,7 +13,7 @@ import { getPgBoss, stopPgBoss } from '#/lib/pg-boss';
 import { baseLog } from '#/lib/pino';
 import { registerPostgresMetrics } from '#/lib/postgres-metrics';
 import { otel } from '#/lib/tracing';
-import '#/modules'; // composition root: registers every backend module, whose jobs and queues this worker runs
+import '#/modules.app'; // composition root: registers every backend module, whose jobs and queues this worker runs
 
 /** How long the worker waits for the migrate companion to install the job store before giving up. */
 const installWaitMs = 5 * 60 * 1000;

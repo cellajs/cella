@@ -1,5 +1,5 @@
-import { appWorkers } from './app-workers.ts';
 import type { AppWorker } from './types.ts';
+import { appWorkers } from './workers.app.ts';
 
 type AppWorkers = typeof appWorkers;
 /** Each app worker with a `path`, to that path: what `Object.fromEntries` below builds, keyed by string in its own type. */

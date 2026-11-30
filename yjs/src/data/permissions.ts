@@ -12,7 +12,7 @@ import {
   toTableName,
   type YjsDocScope,
 } from 'shared';
-import { channelTables } from '#/db/channel-tables';
+import { channelTables } from '#/db/channel-tables.app';
 import type { Tx } from '#/db/create-connection';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { getTableColumnNames } from '#/modules/yjs/yjs-queries';

@@ -4,11 +4,11 @@ import { production } from '../../config/config.production.ts';
 import { staging } from '../../config/config.staging.ts';
 import { test } from '../../config/config.test.ts';
 import { tunnel } from '../../config/config.tunnel.ts';
-import { appWorkers } from './app-workers.ts';
 import { resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 import { authPath, servicePaths } from './service-paths.ts';
 import type { AppServiceConfig, CompanyConfig, ConfigMode, DeepPartial, FederationConfig, S3Config, ThemeConfig, WidenScalars } from './types.ts';
 import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
+import { appWorkers } from './workers.app.ts';
 
 /** The default config as readers see it: a literal `true` or `1` of the file is its base type here. */
 type BaseConfig = WidenScalars<typeof defaultConfig>;

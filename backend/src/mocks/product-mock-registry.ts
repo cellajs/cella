@@ -1,6 +1,6 @@
 import { getTableColumns } from 'drizzle-orm';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
-import { appProductMocks } from '#/mocks/app-product-mocks';
+import { appProductMocks } from '#/mocks/product-mocks.app';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
 import { getEntityTable } from '#/tables';
 

@@ -5,10 +5,10 @@ import { getChannelProductRoute, getProductDeepLink } from '~/lib/entity-modules
 import type { AncestorSlugs, EnrichedChannel } from '~/modules/entities/types';
 import type { EntityRoute } from '~/modules/navigation/types';
 import { findInCache } from '~/query/basic/find-in-list-cache';
-import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config';
+import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
 
 /**
- * One entry of `channelRouteConfig` (`routes-config.tsx`, which apps pin and fill with their channels): the one piece of a
+ * One entry of `channelRouteConfig` (`routes-config.app.tsx`, which apps pin and fill with their channels): the one piece of a
  * channel's frontend configuration that stays central, since the router types `to` from the literal `path` strings and a
  * registry filled at runtime hands back a widened `string`. A channel's menu section, list query and members-table
  * defaults live in its own `<name>-module` file; which tabs its page shows, and the one a link opens, come from

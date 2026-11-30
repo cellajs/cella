@@ -10,7 +10,7 @@ The app has one `origin` per mode, and every service serves under a path of it (
 
 `services` in `config/config.default.ts` says which services the app runs and the port each listens on. The same ports are the Vite proxy targets, the deployed containers' ports and the folded workers' ports under `singleVM`. `cella/infra/description.yml` states each port and path again, and the deploy engine refuses one that differs from these.
 
-An app adds a worker of the backend's bundle with one entry in `src/config-builder/app-workers.ts`, a pinned file the template ships empty. The entry's name is its `SERVICE` value and the name of its `services` entry. Its path joins the service paths: it gets a public URL, a dev proxy and a prefix its server strips. The secrets it reads reach its process. Its code is the `worker` of a backend module.
+An app adds a worker of the backend's bundle with one entry in `src/config-builder/workers.app.ts`, a pinned file the template ships empty. The entry's name is its `SERVICE` value and the name of its `services` entry. Its path joins the service paths: it gets a public URL, a dev proxy and a prefix its server strips. The secrets it reads reach its process. Its code is the `worker` of a backend module.
 
 ## Dev ports
 

@@ -54,7 +54,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 - [notification-routes.ts](./notification-routes.ts): the inbox, mark-read, preferences and unsubscribe routes.
 - [notification-handlers.ts](./notification-handlers.ts): the handlers of those routes.
 - [notification-mocks.ts](./notification-mocks.ts): seeded inbox rows, stamped as mailed so no digest sends them.
-- [notification-seed-subjects.ts](./notification-seed-subjects.ts): the products the seed mentions the admin in (app-owned).
+- [notification-seed-subjects.app.ts](./notification-seed-subjects.app.ts): the products the seed mentions the admin in (app-owned).
 - [operations/fan-out.ts](./operations/fan-out.ts): turns one change into inbox rows, signals and pushes, then hands the rows to the instant mail.
 - [operations/send-instant-emails.ts](./operations/send-instant-emails.ts): mails the rows of a mail category and stamps each row sent.
 - [operations/run-digest.ts](./operations/run-digest.ts): the hourly digest pass over the recipients who are due.

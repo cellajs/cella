@@ -21,7 +21,7 @@ import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person'
 import { setsUpLtiContext } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
-import { ltiContextTypes } from '#/modules/lti-platform/launch-context';
+import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -46,11 +46,11 @@ import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // The template's answers in the files an app fills: an app's own answers leave these tests as they are.
-vi.mock('#/modules/auth/flows/lti/lti-context-channel', async (importOriginal) =>
+vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
 );
 // `ltiContextTypes` answers as the template's until a test makes the organization no context.
-vi.mock('#/modules/lti-platform/launch-context', async (importOriginal) => {
+vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
   const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
 });
