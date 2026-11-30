@@ -738,6 +738,18 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          "RateLimit-Policy": {
+            "description": "From a rate limiter: the one that refused, by its key, with its quota and window (`\"read\";q=1000;w=300`).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "RateLimit": {
+            "description": "From a rate limiter: nothing left of its budget until the seconds of `t` have passed (`\"read\";r=0;t=42`).",
+            "schema": {
+              "type": "string"
+            }
           }
         },
         "content": {

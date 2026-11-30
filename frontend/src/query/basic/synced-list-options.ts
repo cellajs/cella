@@ -1,7 +1,7 @@
 import type { QueryClient, QueryKey, QueryMeta, SkipToken } from '@tanstack/react-query';
 import { hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { isRateLimited } from '~/lib/api';
+import { isReadBudgetRefusal } from '~/lib/reported-budgets';
 import { getEntityRangeFetch, rowOutsideRange, seqOf, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/basic/mutate-query';
 import type { ItemData } from '~/query/basic/types';
@@ -207,7 +207,7 @@ async function rereadWhenRefused(read: () => List | Promise<List>): Promise<List
   try {
     return await read();
   } catch (error) {
-    if (isRateLimited(error)) refetchRefusedAfterHold();
+    if (isReadBudgetRefusal(error)) refetchRefusedAfterHold();
     throw error;
   }
 }

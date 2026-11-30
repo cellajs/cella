@@ -121,7 +121,11 @@ export const rateLimiter = <M extends RateLimitMode>(
         const debt = fastPath ? takeDebt(fastKey) : 0;
         const taken = await reserveAttempt(store, rateLimitKey, { points: effectiveBudget, duration }, consumePoints, debt);
         if (fastPath) adoptDbCount(fastKey, taken.state.consumedPoints, taken.state.msBeforeNext, windowMs);
-        if (!taken.granted) return refuseRateLimited(taken.state, refusalType);
+        if (!taken.granted) {
+          // Every refusal names its limiter: a client books the wait to that budget alone.
+          reportBudget(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
+          return refuseRateLimited(taken.state, refusalType);
+        }
 
         await next();
         const { consumedPoints, msBeforeNext } = taken.state;
@@ -129,7 +133,10 @@ export const rateLimiter = <M extends RateLimitMode>(
         return;
       }
 
-      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType);
+      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType).catch((error: unknown) => {
+        if (error instanceof AppError) reportBudget(ctx, key, policy.points, policy.duration, 0, Number(error.meta?.retryAfter) * 1000);
+        throw error;
+      });
 
       // A handler that throws past the error handler leaves the attempt counted.
       await next();

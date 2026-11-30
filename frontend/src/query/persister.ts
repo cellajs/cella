@@ -219,21 +219,22 @@ async function withMigrationLock(migrate: () => Promise<void>) {
   else await migrate();
 }
 
-async function flush() {
+/** Resolves true once the store holds the cache it took. */
+async function flush(): Promise<boolean> {
   const client = pendingClient;
   pendingClient = null;
   // This write takes the newest cache: a throttled one is due no more.
   if (timer) clearTimeout(timer);
   timer = null;
   queueWriteArmed = false;
-  if (!client) return;
+  if (!client) return false;
 
-  if (isBundleStale()) return;
+  if (isBundleStale()) return false;
 
   const db = getLocalUserDb();
-  if (!db) return;
+  if (!db) return false;
   // A teardown's cleared cache, with the database still bound, or a rebind's unrestored one would delete the stored queue.
-  if (restoredEpoch !== epoch) return;
+  if (restoredEpoch !== epoch) return false;
 
   try {
     // A newer bundle may have written the store since this one booted; the broadcast can lose the race to the first write.
@@ -241,7 +242,7 @@ async function flush() {
     if (existing && isStoreAhead(existing)) {
       markBundleStale();
       console.debug('[QueryPersister] A newer bundle wrote the store, persisting disabled');
-      return;
+      return false;
     }
 
     const { queries } = client.clientState;
@@ -309,8 +310,10 @@ async function flush() {
           `${mutationsChanged ? `, ${mutations.length} paused mutations (tab record)` : ''}`,
       );
     }
+    return true;
   } catch (error) {
     console.error('[QueryPersister] Failed to persist client:', error);
+    return false;
   }
 }
 

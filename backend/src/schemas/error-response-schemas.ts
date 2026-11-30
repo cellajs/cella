@@ -26,6 +26,18 @@ const retryAfterHeader = {
   'Retry-After': { description: 'Seconds to wait before trying again, at least 1.', schema: { type: 'integer', minimum: 1 } },
 } satisfies Record<string, HeaderDoc>;
 
+/** What a rate limiter's refusal adds, in the fields of the IETF httpapi draft. */
+const refusedBudgetHeaders = {
+  'RateLimit-Policy': {
+    description: 'From a rate limiter: the one that refused, by its key, with its quota and window (`"read";q=1000;w=300`).',
+    schema: { type: 'string' },
+  },
+  RateLimit: {
+    description: 'From a rate limiter: nothing left of its budget until the seconds of `t` have passed (`"read";r=0;t=42`).',
+    schema: { type: 'string' },
+  },
+} satisfies Record<string, HeaderDoc>;
+
 /** One entry per documented error status: its response component, its short label, the description of its body schema, and its headers beyond `X-Request-Id`. */
 const errorResponseOptions = [
   {
@@ -89,7 +101,7 @@ const errorResponseOptions = [
     description: 'Too many requests',
     schemaDescription:
       "A rate limit refused the request. The `Retry-After` header and the `retryAfter` member say when to try again; an operation's rate limiters show what is counted.",
-    headers: retryAfterHeader,
+    headers: { ...retryAfterHeader, ...refusedBudgetHeaders },
   },
 ] as const;
 

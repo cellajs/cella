@@ -1,6 +1,7 @@
 import { backgroundTierMs } from 'shared/sync-pace';
 import { dbPoolPressure } from '#/db/db';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
+import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 
 /** The topic of a user's own stream events: its membership changes and the end of its sessions. */
 export const userTopic = (userId: string) => `user:${userId}`;
@@ -64,6 +65,18 @@ class StreamSubscriberManager {
 
 /** The open SSE streams of this process, by topic. */
 export const streamSubscriberManager = new StreamSubscriberManager();
+
+/**
+ * Updates the memberships a user's open streams in this process decide every read on: `removedIds` leave them and each
+ * of `added` replaces the one of its id. A write may apply it after its commit: the CDC delivery that follows applies
+ * it again and changes nothing.
+ */
+export function updateStreamMemberships(userId: string, removedIds: string[], added: MembershipBaseModel[] = []): void {
+  const replaced = new Set([...removedIds, ...added.map(({ id }) => id)]);
+  for (const subscriber of streamSubscriberManager.getByTopic(userTopic(userId))) {
+    subscriber.memberships = [...subscriber.memberships.filter(({ id }) => !replaced.has(id)), ...added];
+  }
+}
 
 /** ~20ms of client spread per online org subscriber: 10 users → near-instant, 1500 → the cap. */
 const spreadMsPerSubscriber = 20;

@@ -2,6 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { buildSubjectFromEntity } from 'shared';
 import type { UserContext } from '#/core/context';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { assertRoleGrant } from '#/permissions/role-grant';
@@ -29,7 +30,10 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
   for (const target of targets) assertRoleGrant(ctx, { subject, role: target.role, action: 'delete' });
 
   if (targets.length) {
-    await deleteMembershipsByIds(ctx, { ids: targets.map((target) => target.id) });
+    const deleted = await deleteMembershipsByIds(ctx, { ids: targets.map((target) => target.id) });
+    // A removed member's open streams stop reading through these memberships at the commit; the CDC delivery repeats it.
+    const deletedIds = deleted.map((row) => row.id);
+    for (const userId of new Set(deleted.map((row) => row.userId))) updateStreamMemberships(userId, deletedIds);
     for (const target of targets) invalidateCache.user(target.userId);
     log.info('Memberships deleted', { count: targets.length, userIds: targets.map((target) => target.userId) });
   }

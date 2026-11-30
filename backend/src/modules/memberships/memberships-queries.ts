@@ -116,7 +116,10 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
     .where(eq(membershipsTable.id, id));
 };
 
-/** Deletes memberships by id, only those of the request's organization; an organization membership takes its user's memberships below it along. */
+/**
+ * Deletes memberships by id, only those of the request's organization; an organization membership takes its user's memberships below it along.
+ * @returns Every membership it deleted, those below included.
+ */
 export const deleteMembershipsByIds = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, { ids }: { ids: string[] }) => {
   const { db, organizationId } = ctx.var;
   const ofOrganization = eq(membershipsTable.organizationId, organizationId);
@@ -124,7 +127,10 @@ export const deleteMembershipsByIds = async (ctx: { var: Pick<OrgContext['var'],
     .select({ userId: membershipsTable.userId })
     .from(membershipsTable)
     .where(and(inArray(membershipsTable.id, ids), ofOrganization, eq(membershipsTable.channelType, 'organization')));
-  return db.delete(membershipsTable).where(and(ofOrganization, or(inArray(membershipsTable.id, ids), inArray(membershipsTable.userId, leaving))));
+  return db
+    .delete(membershipsTable)
+    .where(and(ofOrganization, or(inArray(membershipsTable.id, ids), inArray(membershipsTable.userId, leaving))))
+    .returning({ id: membershipsTable.id, userId: membershipsTable.userId });
 };
 
 /**

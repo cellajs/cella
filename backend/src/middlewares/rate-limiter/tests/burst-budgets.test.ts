@@ -346,6 +346,25 @@ describe('a reported budget', () => {
     expect((await route.attempt(ip)).status).toBe(429);
   });
 
+  // A client books a refusal to the budget it names: a refused GET booked to none held every read as the read budget's.
+  it('must not refuse without naming the limiter that refused, one that reports its budget or not, one that counts failures too', async () => {
+    const limits = { points: 1, duration: 60, blockDuration: 0 };
+    const routes = [
+      guardedRoute('limit', 200, limits, { reportsBudget: true }),
+      guardedRoute('limit', 200, limits),
+      guardedRoute('fail', 401, { ...limits, blockDuration: 60 }),
+    ];
+    for (const route of routes) {
+      const ip = randomIp();
+      await route.attempt(ip);
+      const refused = await route.attempt(ip);
+
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get('ratelimit')).toMatch(/^"burst_[\w-]+";r=0;t=[1-9]\d*$/);
+      expect(refused.headers.get('ratelimit-policy')).toMatch(/^"burst_[\w-]+";q=1;w=60$/);
+    }
+  });
+
   it('must not report a budget via a limiter that does not opt in', async () => {
     const route = guardedRoute('limit', 200, { points: 10, duration: 60 * 5, blockDuration: 0 }, { countsInProcess: true });
     const response = await route.attempt(randomIp());
