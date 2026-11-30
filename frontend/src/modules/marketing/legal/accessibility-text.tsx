@@ -82,10 +82,6 @@ export function AccessibilityText() {
             {appName} follows it, also before you sign in.
           </li>
           <li>Move an item in a list without dragging: focus its drag handle and press the arrow keys, then Tab or Escape to go on.</li>
-          <li>
-            Open the menu with Alt + M, search with Ctrl + K and your account with Alt + A (Option and ⌘ on a Mac). Every shortcut needs one of these
-            keys, so typing and voice control do not set one off by accident.
-          </li>
           {whatYouCanDo.map((item) => (
             <li key={item}>{item}</li>
           ))}

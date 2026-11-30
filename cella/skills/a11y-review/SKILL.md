@@ -18,7 +18,7 @@ Hold a testbed for the fix loop (`pnpm testbed`, attached to your session), so p
 
 ## The scope
 
-`cella/a11y.ts` lists the template's pages and states, following steps 2 and 3 of W3C's WCAG-EM: every page type, plus overlays such as dialogs, sheets and menus. It comes with an upgrade, together with the UI it describes. An app lists its own in `cella/a11y.app.ts` (`defineA11yApp` from `@cellajs/cli/a11y`): states it adds, base states it replaces under the same id, ids it removes, placeholders and a `prepare` step. Open a template overlay through the base's helpers (`openAccountSheet`, `openMenuSheet`, `openSearchSheet`), never with a copy of its keystroke: a copy misses the next shortcut change. The openers find buttons by their English names, so an app with another default language changes those names. `forms` marks the states whose form the form probes test.
+`cella/a11y.ts` lists the template's pages and states, following steps 2 and 3 of W3C's WCAG-EM: every page type, plus overlays such as dialogs, sheets and menus. It comes with an upgrade, together with the UI it describes. An app lists its own in `cella/a11y.app.ts` (`defineA11yApp` from `@cellajs/cli/a11y`): states it adds, base states it replaces under the same id, ids it removes, placeholders and a `prepare` step. Open a template overlay through the base's helpers (`openAccountSheet`, `openMenuSheet`, `openSearchSheet`), never with a copy of their steps: a copy misses the next change to the nav. The openers find buttons by their English names. An app with another default language changes those names. `forms` marks the states whose form the form probes test.
 
 ## Patterns for app UI
 
@@ -27,7 +27,7 @@ The template's accessibility fixes arrive through synced files only. An app's ow
 - **Names (1.1.1, 4.1.2)**: an icon-only button, toggle or link has a translated `aria-label`; a custom control states its role and state.
 - **Focus (2.4.7)**: a custom focus target carries `focus-effect`. Never remove the ring (`focus-visible:outline-hidden`, `ring-0`) without another visible indicator.
 - **Dragging (2.5.7)**: every drag (reorder, resize, move) has a button or key that does the same. A reorder moves through `ReorderHandle`, which has both.
-- **Character keys (2.1.4)**: every hotkey needs Ctrl, Alt or Meta (`Mod`), as in `app-nav.tsx`. There is no switch to turn shortcuts off, so a character alone or with Shift is never registered.
+- **Character keys (2.1.4)**: every hotkey needs Ctrl, Alt or Meta (`Mod`), as in `docs-layout.tsx`. A character alone or with Shift is never registered: there is no switch to turn shortcuts off.
 - **Motion (2.2.2)**: animation follows the reduced-motion preference: `motion-safe:` on a start or end transform, `motion-reduce:` on a size transition or a looping keyframe, the root `<MotionConfig reducedMotion="user">` for `motion` components, `scrollBehavior()` for a scroll the app starts.
 - **Dimmed text (1.4.3)**: dim text with a text step (`text-muted-foreground`, `text-faint-foreground`), never with opacity: `opacity-*` or `/70` lowers its contrast below what the token was measured at.
 
