@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { ApiError } from '~/lib/api';
-import { pullYjsDiff, pushYjsDiff } from '~/modules/common/blocknote/query';
-import { applyRemoteUpdate, handshakeProof, type YjsConnection } from '~/modules/common/blocknote/yjs-connections';
+import { pullYjsDiff, pushYjsDiff } from '~/modules/common/yjs/query';
+import { applyRemoteUpdate, handshakeProof, type YjsConnection } from '~/modules/common/yjs/yjs-connections';
 import type { UnsaveableReason } from '~/query/local-user-db';
 
 /** How long the socket may take to sync after starting before HTTP takes over, while the API answers. */

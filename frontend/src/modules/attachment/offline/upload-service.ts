@@ -15,9 +15,9 @@ import { findAttachmentInCache } from '~/modules/attachment/query';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
+import { getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { getLocalUserDb } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
-import { getTenantIdForOrg } from '~/query/realtime/sync-priority';
 
 /** Attempts to link an uploaded blob's keys to its row; a 404 waits for a create still queued offline. */
 const linkAttemptLimit = 10;

@@ -5,7 +5,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import type { YDocWriter } from '~/modules/common/blocknote/yjs-store';
+import type { YDocWriter } from '~/modules/common/yjs/yjs-store';
 import type { UnsaveableYDocRecord } from '~/query/local-user-db';
 
 /** The toasts shown, and the ids closed. */
@@ -29,7 +29,7 @@ vi.mock('~/query/query-client', async () => {
 vi.mock('i18next', () => ({ default: { t: (key: string, opts?: { name?: string }) => (opts?.name ? `${key} [${opts.name}]` : key) } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-const { parkUnsaveable, showUnsaveableNotice } = await import('~/modules/common/blocknote/unsaveable-notices');
+const { parkUnsaveable, showUnsaveableNotice } = await import('~/modules/common/yjs/unsaveable-notices');
 const { getHeadlessEditor } = await import('~/modules/common/blocknote/helpers/blocknote-helpers');
 const { bindLocalUserDb } = await import('~/query/local-user-db');
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');

@@ -34,13 +34,13 @@ const connectionDefaults = {
   deleted: false,
 };
 const connection = { awareness: {}, fragment: {}, ...connectionDefaults };
-vi.mock('~/modules/common/blocknote/yjs-connections', () => ({
+vi.mock('~/modules/common/yjs/yjs-connections', () => ({
   useYjsConnection: (editSessionId: string | undefined) => (editSessionId ? { ...connection } : null),
   useCreatePending: () => false,
 }));
-vi.mock('~/modules/common/blocknote/hooks/use-yjs-token', () => ({ useYjsToken: () => ({ token: 'token', refused: false, deleted: false }) }));
+vi.mock('~/modules/common/yjs/use-yjs-token', () => ({ useYjsToken: () => ({ token: 'token', refused: false, deleted: false }) }));
 vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
-vi.mock('~/modules/common/blocknote/yjs-store', () => ({ isYjsEnabled: () => true, useStoredYDoc: () => ({ stored: false, unsynced: false }) }));
+vi.mock('~/modules/common/yjs/yjs-store', () => ({ isYjsEnabled: () => true, useStoredYDoc: () => ({ stored: false, unsynced: false }) }));
 vi.mock('~/modules/user/user-store', () => ({ useCurrentUser: () => ({ name: 'Editor' }) }));
 vi.mock('~/modules/common/blocknote/custom-file-panel/upload-host', () => ({
   UploadHostProvider: ({ children }: { children: unknown }) => children,
@@ -48,7 +48,7 @@ vi.mock('~/modules/common/blocknote/custom-file-panel/upload-host', () => ({
 vi.mock('~/utils/random-color', () => ({ getRandomColor: () => '#000000' }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
-const { CollaborativeBlockNote } = await import('~/modules/common/blocknote/collaborative-blocknote');
+const { CollaborativeBlockNote } = await import('~/modules/common/description/collaborative-blocknote');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

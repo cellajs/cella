@@ -18,7 +18,7 @@ import { navigationStore, useNavigationStore } from '~/modules/navigation/naviga
 import { SidebarNav } from '~/modules/navigation/sidebar-nav';
 import type { NavItem, NavItemId, TriggerNavItemFn, TriggerOrganizationFn } from '~/modules/navigation/types';
 import { getCurrentUser } from '~/modules/user/user-store';
-import { getRouteOrganizationId } from '~/query/realtime/sync-priority';
+import { getRouteOrganizationId } from '~/query/basic/org-tenant-ids';
 import { scrollBehavior } from '~/utils/reduced-motion';
 
 const { navBar, menu } = appConfig.navigation;

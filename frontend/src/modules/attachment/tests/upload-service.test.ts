@@ -41,7 +41,7 @@ const insertEntitiesIntoHome = vi.fn();
 vi.mock('~/query/basic/apply-entity-to-lists', () => ({ insertEntitiesIntoHome: (...args: unknown[]) => insertEntitiesIntoHome(...args) }));
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
-vi.mock('~/query/realtime/sync-priority', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
+vi.mock('~/query/basic/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 
 import { ApiError } from '~/lib/api';

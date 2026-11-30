@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import type { YjsConnection } from '~/modules/common/blocknote/yjs-connections';
+import type { YjsConnection } from '~/modules/common/yjs/yjs-connections';
 import type { UnsaveableReason, UnsaveableYDocRecord } from '~/query/local-user-db';
 
 /** The browser socket the provider's WebSocket polyfill extends; it records what it sends. */
@@ -137,19 +137,19 @@ vi.mock('~/env', () => ({ isDebugMode: false }));
 
 // The real link, recording the connection each one is built for, so a test can hand it a writer.
 const linked: YjsConnection[] = [];
-let http: typeof import('~/modules/common/blocknote/yjs-http') | undefined;
-vi.mock('~/modules/common/blocknote/yjs-http', () => ({
+let http: typeof import('~/modules/common/yjs/yjs-http') | undefined;
+vi.mock('~/modules/common/yjs/yjs-http', () => ({
   wsSyncDeadlineMs: 5_000,
-  createHttpLink: (...args: Parameters<typeof import('~/modules/common/blocknote/yjs-http').createHttpLink>) => {
+  createHttpLink: (...args: Parameters<typeof import('~/modules/common/yjs/yjs-http').createHttpLink>) => {
     linked.push(args[0]);
     if (!http) throw new Error('the HTTP link module is not loaded');
     return http.createHttpLink(...args);
   },
 }));
-http = await vi.importActual<typeof import('~/modules/common/blocknote/yjs-http')>('~/modules/common/blocknote/yjs-http');
+http = await vi.importActual<typeof import('~/modules/common/yjs/yjs-http')>('~/modules/common/yjs/yjs-http');
 const { httpChunkBytes } = http;
 const { ApiError } = await import('~/lib/api');
-const { useYjsConnection } = await import('~/modules/common/blocknote/yjs-connections');
+const { useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

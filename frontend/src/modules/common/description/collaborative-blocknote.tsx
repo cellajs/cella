@@ -5,10 +5,10 @@ import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { UploadHostProvider } from '~/modules/common/blocknote/custom-file-panel/upload-host';
-import { useYjsToken } from '~/modules/common/blocknote/hooks/use-yjs-token';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
-import { useCreatePending, useYjsConnection } from '~/modules/common/blocknote/yjs-connections';
-import { isYjsEnabled, useStoredYDoc } from '~/modules/common/blocknote/yjs-store';
+import { useYjsToken } from '~/modules/common/yjs/use-yjs-token';
+import { useCreatePending, useYjsConnection } from '~/modules/common/yjs/yjs-connections';
+import { isYjsEnabled, useStoredYDoc } from '~/modules/common/yjs/yjs-store';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { getRandomColor } from '~/utils/random-color';
 

@@ -9,7 +9,7 @@ import { ApiError } from '~/lib/api';
 vi.mock('sdk', () => ({ getYjsToken: vi.fn() }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 
-const { useYjsToken } = await import('~/modules/common/blocknote/hooks/use-yjs-token');
+const { useYjsToken } = await import('~/modules/common/yjs/use-yjs-token');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

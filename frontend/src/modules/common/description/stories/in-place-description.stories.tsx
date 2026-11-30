@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
-import { DescriptionLayers } from '~/modules/common/blocknote/description-layers';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/full-html';
-import { useInPlaceDescription } from '~/modules/common/blocknote/use-in-place-description';
+import { DescriptionLayers } from '~/modules/common/description/description-layers';
+import { useInPlaceDescription } from '~/modules/common/description/use-in-place-description';
 import { withApp } from '~/stories/with-app';
 
 const text = (value: string) => [{ type: 'text', text: value, styles: {} }];
@@ -85,7 +85,7 @@ function InPlaceDescriptionDemo() {
 
 /** The lifecycle of a description shown in place: `useInPlaceDescription` with `<DescriptionLayers>`. */
 const meta = {
-  title: 'common/blocknote/InPlaceDescription',
+  title: 'common/description/InPlaceDescription',
   component: InPlaceDescriptionDemo,
   decorators: [withApp],
   parameters: { layout: 'centered' },

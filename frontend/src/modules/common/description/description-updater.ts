@@ -1,5 +1,5 @@
 import type { ProductEntityType } from 'shared';
-import { deriveDescriptionFields } from '~/modules/common/blocknote/description-derivation';
+import { deriveDescriptionFields } from '~/modules/common/description/description-derivation';
 import { cacheUpdate, writeKeepingMark } from '~/query/basic/cache-mutations';
 import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { findInCache } from '~/query/basic/find-in-list-cache';

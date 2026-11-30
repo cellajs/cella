@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { appConfig, type ProductEntityType, type YjsDocScope } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type * as Y from 'yjs';
-import { warnOnStoragePressure } from '~/modules/common/blocknote/storage-warning';
-import { postTabMessage, yDocKeyString } from '~/modules/common/blocknote/yjs-tab-channel';
+import { warnOnStoragePressure } from '~/modules/common/yjs/storage-warning';
+import { postTabMessage, yDocKeyString } from '~/modules/common/yjs/yjs-tab-channel';
 import {
   getLocalUserDb,
   type LocalUserDatabase,
@@ -717,7 +717,7 @@ function resumeYDocs(): Promise<void> {
     if (!db || !isLeader() || !onlineManager.isOnline() || !isYjsEnabled()) return;
     const queue = await listUnsyncedYDocs(db);
     if (queue.length === 0) return;
-    const { resumeConnection } = await import('~/modules/common/blocknote/yjs-connections');
+    const { resumeConnection } = await import('~/modules/common/yjs/yjs-connections');
     const worker = async () => {
       for (let record = queue.shift(); record; record = queue.shift()) {
         await resumeConnection(record).catch((error) => console.warn('[yjs-store] Resume failed', error));

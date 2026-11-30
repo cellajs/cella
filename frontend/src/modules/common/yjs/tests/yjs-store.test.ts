@@ -6,18 +6,18 @@ import * as Y from 'yjs';
 vi.mock('shared', () => ({ appConfig: { slug: 'test', yjsUrl: 'http://relay.test', services: { yjs: { enabled: true } } } }));
 /** What the tab channel was asked to send, in order. */
 const broadcasts: { key: string; generation: string; update: Uint8Array; rowId: number | null }[] = [];
-vi.mock('~/modules/common/blocknote/yjs-tab-channel', () => ({
+vi.mock('~/modules/common/yjs/yjs-tab-channel', () => ({
   postTabMessage: (msg: (typeof broadcasts)[number]) => broadcasts.push(msg),
   yDocKeyString: (key: { entityType: string; entityId: string }) => `${key.entityType}:${key.entityId}`,
 }));
 const warnOnStoragePressure = vi.fn(async (_opts?: { limitsReached?: boolean }) => {});
-vi.mock('~/modules/common/blocknote/storage-warning', () => ({
+vi.mock('~/modules/common/yjs/storage-warning', () => ({
   warnOnStoragePressure: (opts?: { limitsReached?: boolean }) => warnOnStoragePressure(opts),
 }));
 vi.mock('~/query/realtime/tab-coordinator', () => ({ isLeader: () => true, tabCoordinatorStore: { subscribe: () => () => {} } }));
 
 const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, LocalUserDatabase } = await import('~/query/local-user-db');
-const store = await import('~/modules/common/blocknote/yjs-store');
+const store = await import('~/modules/common/yjs/yjs-store');
 const { createYDocWriter, evictYDocs, flushYjsStore, loadYDoc, parkStoredYDoc, trimYDoc, watchUnsavedYDocs } = store;
 
 type Db = InstanceType<typeof LocalUserDatabase>;

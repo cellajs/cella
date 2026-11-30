@@ -12,10 +12,11 @@ import * as Y from 'yjs';
 import { create } from 'zustand';
 import { useLatestRef } from '~/hooks/use-latest-ref';
 import type { TKey } from '~/lib/i18n-locales';
-import { patchCollaborativeDescription } from '~/modules/common/blocknote/description-updater';
-import { yjsTokenKeys, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/blocknote/query';
-import { forgetParked, parkUnsaveable, showUnsaveableNotice } from '~/modules/common/blocknote/unsaveable-notices';
-import { createHttpLink, type HttpLink, wsSyncDeadlineMs } from '~/modules/common/blocknote/yjs-http';
+import { patchCollaborativeDescription } from '~/modules/common/description/description-updater';
+import { toaster } from '~/modules/common/toaster/toaster';
+import { yjsTokenKeys, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/yjs/query';
+import { forgetParked, parkUnsaveable, showUnsaveableNotice } from '~/modules/common/yjs/unsaveable-notices';
+import { createHttpLink, type HttpLink, wsSyncDeadlineMs } from '~/modules/common/yjs/yjs-http';
 import {
   type AppliedRows,
   createYDocWriter,
@@ -26,9 +27,8 @@ import {
   storageOrigin,
   storeLoadTimeoutMs,
   type YDocWriter,
-} from '~/modules/common/blocknote/yjs-store';
-import { onTabMessage, postTabMessage, type TabMessage, yDocKeyString } from '~/modules/common/blocknote/yjs-tab-channel';
-import { toaster } from '~/modules/common/toaster/toaster';
+} from '~/modules/common/yjs/yjs-store';
+import { onTabMessage, postTabMessage, type TabMessage, yDocKeyString } from '~/modules/common/yjs/yjs-tab-channel';
 import { userStore } from '~/modules/user/user-store';
 import { getLocalUserDb, type UnsaveableReason, type UnsaveableYDocRecord, type YDocKey, type YDocRecord } from '~/query/local-user-db';
 import { createRowsOf } from '~/query/offline/mutation-variables';

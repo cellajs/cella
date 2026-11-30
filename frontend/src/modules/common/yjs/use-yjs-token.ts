@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { YjsDocScope } from 'shared';
-import { yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/blocknote/query';
+import { yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/yjs/query';
 
 /** One entity's Yjs token while `enabled`, shared with the connection layer, and a {@link yjsTokenRefusal} as `denied` (view only) or `deleted`. */
 export function useYjsToken({ enabled, ...scope }: YjsDocScope & { enabled: boolean }) {

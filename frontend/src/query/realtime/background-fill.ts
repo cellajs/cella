@@ -5,10 +5,10 @@ import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import type { UserMenuItem } from '~/modules/me/types';
 import { memberQueryKeys } from '~/modules/memberships/query';
+import { getRouteOrganizationId } from '~/query/basic/org-tenant-ids';
 import { productTypeOf } from '~/query/cache-migration';
 import { queryClient } from '~/query/query-client';
 import { isOpaqueScope } from '~/query/realtime/catchup-processor';
-import { getRouteOrganizationId } from '~/query/realtime/sync-priority';
 import { syncStore } from '~/query/realtime/sync-store';
 import { waitFor, whenVisible } from '~/utils/wait-for';
 
@@ -18,7 +18,7 @@ type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, Q
 const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is SyncInfiniteCall => 'getNextPageParam' in options;
 
 /** Seeds offline caches once the stream is live: the current organization first, then the rest. `signal` cancels on unmount or retrigger. */
-export async function runSyncService(signal: AbortSignal): Promise<void> {
+export async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   // Starts a second after the stream went live, behind the requests of the page itself. After a start over it waits for
   // the refetch's moment, this client's slot in the audience's window, and for the tab to be visible: a hidden tab's
   // fill reads nothing until the tab is shown.
@@ -52,7 +52,7 @@ export async function runSyncService(signal: AbortSignal): Promise<void> {
     await syncWithinBudget(item, signal);
   }
 
-  console.debug(`[SyncService] Complete: ${highPriority.length} high-priority, ${lowPriority.length} low-priority`);
+  console.debug(`[BackgroundFill] Complete: ${highPriority.length} high-priority, ${lowPriority.length} low-priority`);
 }
 
 /**
@@ -63,7 +63,7 @@ export async function runSyncService(signal: AbortSignal): Promise<void> {
 async function syncWithinBudget(item: UserMenuItem, signal: AbortSignal): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const wait = msUntilBudget('read', userReadShare);
-    if (wait) console.debug(`[SyncService] Waiting ${Math.ceil(wait / 1000)}s for the read budget`);
+    if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read budget`);
     await waitFor(wait);
     if (signal.aborted) return;
     if (!(await syncMenuItem(item))) return;

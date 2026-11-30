@@ -4,43 +4,9 @@ import { backgroundTierMs } from 'shared/sync-pace';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { meKeys } from '~/modules/me/query';
 import { findInCache } from '~/query/basic/find-in-list-cache';
+import { getRouteOrganizationId } from '~/query/basic/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import { isObservedChannel } from '~/query/realtime/observed-channels';
-import { getRouter } from '~/routes/-router-instance';
-
-/** Null outside an org layout. */
-export function getRouteOrganizationId(): string | null {
-  for (const match of getRouter().state.matches) {
-    const context = match.context;
-    if (context && 'organizationId' in context) return context.organizationId;
-  }
-  return null;
-}
-
-/** Null outside an org layout. */
-function getRouteTenantId(): string | null {
-  for (const match of getRouter().state.matches) {
-    const context = match.context;
-    if (context && 'tenantId' in context) return context.tenantId;
-  }
-  return null;
-}
-
-type OrgTenantIdSource = { organizationId?: string | null; tenantId?: string | null };
-
-/** Prefers cached entity fields, then the current route. */
-export function resolveQueryOrgTenantIds(cached: OrgTenantIdSource | undefined, resource: string): { organizationId: string; tenantId: string } {
-  const organizationId = cached?.organizationId ?? getRouteOrganizationId();
-  const tenantId = cached?.tenantId ?? getRouteTenantId();
-  if (!organizationId || !tenantId) throw new Error(`Cannot resolve organizationId/tenantId for ${resource} fetch`);
-  return { organizationId, tenantId };
-}
-
-/** The tenant of an organization the user belongs to, from the cached memberships; null before they load. */
-export function getTenantIdForOrg(organizationId: string): string | null {
-  const data = queryClient.getQueryData<ListMyMembershipsResponse>(meKeys.memberships);
-  return data?.results.find((item) => item.organizationId === organizationId)?.tenantId ?? null;
-}
 
 /** How soon this client wants a channel view's changes: the fetch prioritizer clamps the server-spread delay between `min` (0 is live) and `max`. `Infinity` means fetch on open only. */
 export interface SyncTier {

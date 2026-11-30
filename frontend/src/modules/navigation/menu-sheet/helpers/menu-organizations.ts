@@ -4,7 +4,7 @@ import { getMenuSection } from '~/lib/entity-modules';
 import type { UserMenu, UserMenuItem } from '~/modules/me/types';
 import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
-import { getRouteOrganizationId } from '~/query/realtime/sync-priority';
+import { getRouteOrganizationId } from '~/query/basic/org-tenant-ids';
 import { getRouter } from '~/routes/-router-instance';
 import { channelRouteConfig } from '~/routes-config';
 
@@ -56,8 +56,6 @@ export function organizationSections(organization: UserMenuItem, menu: UserMenu)
       entityType === 'organization'
         ? (organization.submenu ?? [])
         : menuItems.filter((item) => item.entityType === entityType && item.membership.organizationId === organization.id);
-    // Nothing to list and nothing to create: the section would hold its empty placeholder only
-    if (!items.length && !options.createAction) return [];
     return [{ options, items }];
   });
 }

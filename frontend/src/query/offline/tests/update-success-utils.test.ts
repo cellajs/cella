@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const { queryClient } = await import('~/query/query-client');
 const { mergeServerResponse } = await import('../update-success-utils');
-const { registerDescriptionColumns } = await import('~/modules/common/blocknote/yjs-owned-fields');
+const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
 
 // The server derives `keywords` from a task's description; 'task' is synthetic, hence the cast.
 const task = 'task' as ProductEntityType;

@@ -6,8 +6,8 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/basic/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { registerDescriptionDerivation } = await import('~/modules/common/blocknote/description-derivation');
-const { patchCollaborativeDescription } = await import('~/modules/common/blocknote/description-updater');
+const { registerDescriptionDerivation } = await import('~/modules/common/description/description-derivation');
+const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
 
 type Row = { id: string; organizationId: string; description: string | null; keywords: string; name: string };
 

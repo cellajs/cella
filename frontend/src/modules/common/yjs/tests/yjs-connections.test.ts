@@ -181,7 +181,7 @@ vi.mock('~/query/query-client', () => ({
     getQueryState: ([, entityId]: string[]) => tokenStates.get(entityId),
   },
 }));
-vi.mock('~/modules/common/blocknote/query', () => ({
+vi.mock('~/modules/common/yjs/query', () => ({
   yjsTokenKeys: { entity: (...key: unknown[]) => key },
   yjsTokenQueryOptions: (params: unknown) => ({ params }),
   // As the token route answers: 404 for a deleted entity, 403 for one the caller may not edit.
@@ -189,7 +189,7 @@ vi.mock('~/modules/common/blocknote/query', () => ({
 }));
 /** What each end for good handed to parking: its reason and scope, the document, and whether it held unsynced edits then. */
 const parked: { reason: string; scope: unknown; doc: unknown; unsynced: boolean }[] = [];
-vi.mock('~/modules/common/blocknote/unsaveable-notices', () => ({
+vi.mock('~/modules/common/yjs/unsaveable-notices', () => ({
   parkUnsaveable: (conn: { yDoc: unknown; unsynced: boolean }, scope: unknown, reason: string) =>
     parked.push({ reason, scope, doc: conn.yDoc, unsynced: conn.unsynced }),
 }));
@@ -197,7 +197,7 @@ vi.mock('~/env', () => ({ isDebugMode: false }));
 // The API never answers here, so the socket alone syncs; yjs-http.test.ts covers the HTTP link. Its handlers are kept, so
 // a test can give the routes' final answer.
 const httpHandlers: { onEnd: (reason: string) => void }[] = [];
-vi.mock('~/modules/common/blocknote/yjs-http', () => ({
+vi.mock('~/modules/common/yjs/yjs-http', () => ({
   wsSyncDeadlineMs: 5_000,
   createHttpLink: (_conn: unknown, handlers: { onEnd: (reason: string) => void }) => {
     httpHandlers.push(handlers);
@@ -206,7 +206,7 @@ vi.mock('~/modules/common/blocknote/yjs-http', () => ({
 }));
 
 const { userStore } = await import('~/modules/user/user-store');
-const { useYjsConnection, watchUnstoredYDocs } = await import('~/modules/common/blocknote/yjs-connections');
+const { useYjsConnection, watchUnstoredYDocs } = await import('~/modules/common/yjs/yjs-connections');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

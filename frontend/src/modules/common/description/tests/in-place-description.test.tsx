@@ -3,8 +3,8 @@ import { act, type RefObject, useEffect, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
-import { DescriptionLayers } from '~/modules/common/blocknote/description-layers';
-import { type InPlaceDescription, useInPlaceDescription } from '~/modules/common/blocknote/use-in-place-description';
+import { DescriptionLayers } from '~/modules/common/description/description-layers';
+import { type InPlaceDescription, useInPlaceDescription } from '~/modules/common/description/use-in-place-description';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

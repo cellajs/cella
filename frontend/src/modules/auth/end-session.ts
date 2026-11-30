@@ -5,7 +5,7 @@ import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
 import { settleOrReport } from '~/lib/tracing';
-import { flushYjsStore } from '~/modules/common/blocknote/yjs-store';
+import { flushYjsStore } from '~/modules/common/yjs/yjs-store';
 import type { MeUser } from '~/modules/me/types';
 import { disablePushSubscription } from '~/modules/notification/use-push-subscription';
 import { seenStore } from '~/modules/seen/seen-store';

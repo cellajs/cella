@@ -144,7 +144,7 @@ vi.mock('~/query/query-client', () => ({
     getMutationCache: () => ({ getAll: () => queuedMutations }),
   },
 }));
-vi.mock('~/modules/common/blocknote/query', () => ({
+vi.mock('~/modules/common/yjs/query', () => ({
   yjsTokenKeys: { entity: (...key: unknown[]) => key },
   yjsTokenQueryOptions: (params: unknown) => ({ params }),
   yjsTokenRefusal: (error: { status?: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
@@ -152,19 +152,19 @@ vi.mock('~/modules/common/blocknote/query', () => ({
 vi.mock('~/env', () => ({ isDebugMode: false }));
 /** Each description a connection wrote into the caches, by entity id. */
 const patchedDescriptions: [string, string][] = [];
-vi.mock('~/modules/common/blocknote/description-updater', () => ({
+vi.mock('~/modules/common/description/description-updater', () => ({
   patchCollaborativeDescription: (_entityType: string, entity: { id: string }, description: string) =>
     patchedDescriptions.push([entity.id, description]),
 }));
 /** The notice for parked edits; its BlockNote clipboard helpers need more of `shared` than this suite mocks. */
 const shownNotices = vi.fn();
-vi.mock('~/modules/common/blocknote/unsaveable-notices', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/common/blocknote/unsaveable-notices')>()),
+vi.mock('~/modules/common/yjs/unsaveable-notices', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/common/yjs/unsaveable-notices')>()),
   showUnsaveableNotice: shownNotices,
 }));
 vi.mock('~/query/realtime/tab-coordinator', () => ({ isLeader: () => false, tabCoordinatorStore: { subscribe: () => () => {} } }));
-vi.mock('~/modules/common/blocknote/yjs-store', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/modules/common/blocknote/yjs-store')>();
+vi.mock('~/modules/common/yjs/yjs-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/modules/common/yjs/yjs-store')>();
   return {
     ...actual,
     loadYDoc: async (key: Parameters<typeof actual.loadYDoc>[0]) => {
@@ -177,8 +177,8 @@ vi.mock('~/modules/common/blocknote/yjs-store', async (importOriginal) => {
 
 const { userStore } = await import('~/modules/user/user-store');
 const { bindLocalUserDb, closeLocalUserDb } = await import('~/query/local-user-db');
-const { createYDocWriter, flushYjsStore } = await import('~/modules/common/blocknote/yjs-store');
-const { findConnection, resumeConnection, useYjsConnection } = await import('~/modules/common/blocknote/yjs-connections');
+const { createYDocWriter, flushYjsStore } = await import('~/modules/common/yjs/yjs-store');
+const { findConnection, resumeConnection, useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
 const { buildYjsSeed, descriptionOf } = await import('shared/utils/yjs-seed');
 const { yjsFragmentName } = await import('shared/utils/yjs-protocol');
 

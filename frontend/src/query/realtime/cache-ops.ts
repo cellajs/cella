@@ -1,7 +1,7 @@
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { isReadBudgetRefusal } from '~/lib/reported-budgets';
-import { guardYjsOwnedFields } from '~/modules/common/blocknote/yjs-owned-fields';
+import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
 import { spliceEntitiesIntoListCaches } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/basic/cache-mutations';
 import { isFilterSegment } from '~/query/basic/create-query-keys';

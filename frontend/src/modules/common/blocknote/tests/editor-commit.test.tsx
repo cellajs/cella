@@ -14,9 +14,9 @@ vi.mock('~/query/query-client', async () => {
 });
 // A collaborative host's relay: online with a token, and the connection a test sets up.
 vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
-vi.mock('~/modules/common/blocknote/hooks/use-yjs-token', () => ({ useYjsToken: () => ({ token: 'token', refused: false }) }));
+vi.mock('~/modules/common/yjs/use-yjs-token', () => ({ useYjsToken: () => ({ token: 'token', refused: false }) }));
 let liveConnection: unknown = null;
-vi.mock('~/modules/common/blocknote/yjs-connections', () => ({
+vi.mock('~/modules/common/yjs/yjs-connections', () => ({
   useYjsConnection: (id: string | undefined) => (id ? liveConnection : null),
   useCreatePending: () => false,
 }));
@@ -28,7 +28,7 @@ vi.mock('~/modules/user/user-store', async (importOriginal) => ({
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { checkedExtension } = await import('~/modules/common/blocknote/custom-elements/checklist/checklist-extension');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { CollaborativeBlockNote } = await import('~/modules/common/blocknote/collaborative-blocknote');
+const { CollaborativeBlockNote } = await import('~/modules/common/description/collaborative-blocknote');
 const { setRouter } = await import('~/routes/-router-instance');
 const { appConfig } = await import('shared');
 

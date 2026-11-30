@@ -3,13 +3,14 @@ import { appConfig, type ProductEntityType } from 'shared';
 import { meKeys } from '~/modules/me/query';
 import { seenKeys } from '~/modules/seen/helpers';
 import { type EntityQueryKeys, getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/realtime/cache-ops';
 import { attachPendingPropagation, enqueueCatchupRange, flushChannelViewNow, resetFetchPrioritizer } from '~/query/realtime/fetch-prioritizer';
 import * as membershipOps from '~/query/realtime/membership-ops';
 import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/realtime/propagation';
 import { handleStreamSignal } from '~/query/realtime/signal-handlers';
-import { getRouteOrganizationId, getSyncTier, getTenantIdForOrg } from '~/query/realtime/sync-priority';
+import { getSyncTier } from '~/query/realtime/sync-priority';
 import { syncStore } from '~/query/realtime/sync-store';
 import { dayMs } from '~/utils/date-mini';
 import { whenVisible } from '~/utils/wait-for';
@@ -55,7 +56,7 @@ async function refetchSyncedCache(): Promise<void> {
 /** The `${organizationId}:${entityType}` scopes the last catchup answered `opaque`: every connection marks their lists again. */
 const opaqueScopes = new Set<string>();
 
-/** Whether the last catchup answered this scope `opaque`, so the sync service leaves its marked lists to be read when opened. */
+/** Whether the last catchup answered this scope `opaque`: the background fill then leaves its marked lists to be read when opened. */
 export const isOpaqueScope = (organizationId: string, entityType: ProductEntityType): boolean => opaqueScopes.has(`${organizationId}:${entityType}`);
 
 /**

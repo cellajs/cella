@@ -7,7 +7,7 @@ async function showParkedNotices() {
   try {
     const records = (await getLocalUserDb()?.unsaveableYDocs.toArray()) ?? [];
     if (!records.length) return;
-    const { showUnsaveableNotice } = await import('~/modules/common/blocknote/unsaveable-notices');
+    const { showUnsaveableNotice } = await import('~/modules/common/yjs/unsaveable-notices');
     await Promise.all(records.map((record) => showUnsaveableNotice(record)));
   } catch (error) {
     console.error('[yjs] Showing parked edits failed:', error);

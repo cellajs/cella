@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { persistQueryClientSubscribe } from '@tanstack/react-query-persist-client';
 import { type ReactNode, useEffect } from 'react';
 import { downloadService } from '~/modules/attachment/offline/download-service';
-import { startYjsStore } from '~/modules/common/blocknote/yjs-store';
+import { startYjsStore } from '~/modules/common/yjs/yjs-store';
 import { initChannelEnrichment } from '~/query/enrichment/init-channel-enrichment';
 // Side-effect import: binds the signed-in user's database, which rehydrates the kv stores and restores the query cache, before any route beforeLoad runs.
 import '~/query/local-user-storage';

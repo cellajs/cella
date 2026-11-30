@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('shared', () => ({ appConfig: { slug: 'test' } }));
 
 const { bindLocalUserDb, closeLocalUserDb, notifyLocalUserChange } = await import('~/query/local-user-db');
-const { onTabMessage, postTabMessage, yDocKeyString } = await import('~/modules/common/blocknote/yjs-tab-channel');
+const { onTabMessage, postTabMessage, yDocKeyString } = await import('~/modules/common/yjs/yjs-tab-channel');
 type TabMessage = Parameters<Parameters<typeof onTabMessage>[0]>[0];
 
 /** Binds `owner`'s database as sign-in does, and tells the local user listeners, as local-user-storage does once bound. */
