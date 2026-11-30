@@ -1,13 +1,11 @@
 import '~/modules/common/match-highlight/match-highlight.css';
 import type { ReactNode } from 'react';
-import { findMatchRanges } from 'shared/utils/text-match';
-import { useMatchScope } from '~/modules/common/match-highlight/match-scope';
+import { useMatchRanges } from '~/modules/common/match-highlight/match-scope';
 import { cn } from '~/utils/cn';
 
 /** `text` with the scope's terms wrapped in `<mark>`; an ancestor with `data-match-current` turns them into the current match. */
 export function HighlightText({ text }: { text: string }): ReactNode {
-  const terms = useMatchScope();
-  const ranges = findMatchRanges(text, terms);
+  const ranges = useMatchRanges(text);
   if (!ranges.length) return text;
 
   const parts: ReactNode[] = [];
@@ -35,8 +33,9 @@ interface MatchReasonProps {
 
 /** Below `md`, a muted line with a match the screen leaves out of view, so a row found by its hidden column shows why. */
 export function MatchReason({ text, shownText, className }: MatchReasonProps) {
-  const terms = useMatchScope();
-  if (!text || !findMatchRanges(text, terms).length || findMatchRanges(shownText, terms).length) return null;
+  const hasMatch = useMatchRanges(text ?? '').length > 0;
+  const isShownMatch = useMatchRanges(shownText).length > 0;
+  if (!text || !hasMatch || isShownMatch) return null;
 
   return (
     <span className={cn('text-muted-foreground block truncate text-xs md:hidden', className)}>
