@@ -4,7 +4,7 @@ This document explains where the services send [OpenTelemetry](https://opentelem
 
 ### TL;DR
 
-Every Node service shares one OpenTelemetry setup and sends traces, metrics and logs to any OTLP endpoint. The browser reports errors and sessions to a DSN. One trace follows a request from a browser click through the API. A second follows a database change from CDC into the API.
+Every Node service shares one OpenTelemetry setup and sends traces, metrics and logs to any OTLP endpoint. The browser reports errors, sessions and page views to a DSN. One trace follows a request from a browser click through the API. A second follows a database change from CDC into the API.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ Every Node service shares one OpenTelemetry setup and sends traces, metrics and 
                                  ▼
                OTLP sink: any OTLP endpoint
 
-    frontend: errors and sessions to a DSN, a local tracer for the devtools
+    frontend: errors, sessions and page views to a DSN, a local tracer for the devtools
           └── traceparent and session.id on API calls ──▶ backend
 ```
 
@@ -48,11 +48,17 @@ On a deployed machine, you set the endpoint and its headers as runtime secrets, 
 
 ### Browser reports
 
-The browser sends errors and one session per page load to a DSN, in the Sentry envelope protocol, through Sentry's browser SDK ([monitoring.ts](../../frontend/src/lib/monitoring.ts)). It has no OTLP export, and without a DSN it sends nothing.
+The browser sends errors, one session per page load and a record per page view to a DSN, in the Sentry envelope protocol, through Sentry's browser SDK ([monitoring.ts](../../frontend/src/lib/monitoring.ts)). It has no OTLP export, and without a DSN it sends nothing.
 
 You name the DSN per mode as `monitoring.dsn` in its config, and a deployed mode's CSP allows its origin. In development and tunnel `VITE_MONITORING_DSN` in `frontend/.env` wins.
 
 An error that reaches any React boundary counts as unhandled, and a failure the app caught and continued from as handled. A session names the signed-in user by id alone. No span, web vital, replay or cookie leaves the browser, and the privacy policy says so.
+
+A page view is a log record named `page_view`, sent each time the router resolves a new path. It names the route's pattern as `url.template` and the boundary of its layout as `page.boundary`, never the address. Every record carries the page load's `session.id`, and the user id when someone is signed in.
+
+The first page view of a page load also names the referring site's host as `page.referrer_host`, and the link's `utm.source`, `utm.medium` and `utm.campaign`, when each is a plain name: an address or free text stays in the browser.
+
+A session's duration is the time its page was visible. Each time the page hides, the session's update carries the visible seconds so far.
 
 ## Add a service
 
@@ -120,9 +126,14 @@ An edit leaves three traces on its way from one tab to another, and its activity
 
 A request span records the page's session as `session.id`, from the request's `baggage`, and who acted and where, as the guards resolve them:
 
-- `user.id`
+- `user.id`, and `proof.type`: `session`, `api_key` or `access_token`
 - `tenant.id`, `tenant.name`, `tenant.kind`
-- `organization.id`, `organization.name`
+- `organization.id`, `organization.name`, `organization.timezone`
+- `user_agent.original`, and the client hints `http.request.header.sec-ch-ua`, `-mobile` and `-platform`
+
+A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. With a user, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization. A request in a tenant whose kind `appConfig.tenantKinds` does not count records its day alone and keeps none.
+
+Each day before is a date, or `none` for a user with no active day before. When the app cannot tell, it records neither: after a failed or slow stamp, or when a stored day lies after the request's, as around midnight or across time zones. It keeps each user's last two active days per organization and overall.
 
 It records an exception only for an answer of 500 or above. A service reads a caller's `baggage` and passes none on.
 

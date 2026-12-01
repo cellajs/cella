@@ -166,6 +166,16 @@ export const sharedDataTypes: SharedDataType[] = (
       storageLocation: 'Primary database (EU)',
     },
     {
+      slug: 'usage_days',
+      name: 'Usage days',
+      purpose: 'Count use per day: each request reported to monitoring names the day you were last active before it.',
+      legalBasis: 'Legitimate interest',
+      dataCategories: ['the last two days you were active, in each organization and in the Service, until your account is deleted'],
+      dataSubjects: ['end users'],
+      storageLocation: 'Primary database (EU)',
+      optional: true,
+    },
+    {
       slug: 'error_data',
       name: 'Monitoring',
       purpose: 'Find and fix errors and failed requests, and count use per organization.',
@@ -173,6 +183,8 @@ export const sharedDataTypes: SharedDataType[] = (
       dataCategories: [
         'errors and log lines',
         'pages visited, clicks and requests',
+        'the site and campaign you came from',
+        'days you were last active',
         'browser, language and time zone',
         'user, organization and workspace ids',
         'sign-in session and page load ids',
