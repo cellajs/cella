@@ -50,10 +50,22 @@ import { createRedactingSpanProcessor } from './tracing/redacting-span-processor
  * A query traces only inside a span, such as a request's: the job store's polling and every other query outside one
  * starts no trace of its own.
  *
+ * The HTTP instrumentation opens an incoming request's server span, except on a port of `tracedPorts`, whose app opens
+ * its own with the route and who the request acts as. There it runs the request with tracing suppressed, which the
+ * app's tracing middleware lifts: a request the middleware never reaches, such as an untraced one, makes no span at all.
+ * A listener on the request's or the response's own events, such as a stream's abort, runs suppressed too: bind it to
+ * the handler's context.
+ *
  * Pino is deliberately absent: `createLogger` in ./pino.ts already stamps trace_id and span_id onto
  * every line through its `mixin`, which is what instrumentation-pino would add.
  */
-const instrumentations = () => [new HttpInstrumentation(), new UndiciInstrumentation(), new PgInstrumentation({ requireParentSpan: true })];
+const instrumentations = (tracedPorts: readonly number[]) => [
+  new HttpInstrumentation({
+    ignoreIncomingRequestHook: ({ socket }) => socket.localPort !== undefined && tracedPorts.includes(socket.localPort),
+  }),
+  new UndiciInstrumentation(),
+  new PgInstrumentation({ requireParentSpan: true }),
+];
 
 // The standard OTLP variables are the one destination.
 const exportOffMsg = '[otel] no OTEL_EXPORTER_OTLP_ENDPOINT set: telemetry export is off';
@@ -128,6 +140,8 @@ export interface OtelSDKOptions {
   flushOnShutdown?: boolean;
   /** Enable the instrumentations `instrumentations()` lists (default: true). Set false for workers without HTTP. */
   autoInstrumentations?: boolean;
+  /** The ports of this process's listeners whose app mounts the Hono tracing middleware (default: none). */
+  tracedPorts?: readonly number[];
   /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */
   spanProcessors?: SpanProcessor[];
   // The pool's connections, which instrumentation-pg miscounts once a process holds two pools.
@@ -169,6 +183,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     metricIntervalMs = appConfig.mode === 'development' ? 5000 : 60_000,
     flushOnShutdown = appConfig.mode !== 'development',
     autoInstrumentations = true,
+    tracedPorts = [],
     spanProcessors = [],
     pool,
   } = options;
@@ -235,7 +250,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   if (otelLogLevel) diag.setLogger(new DiagConsoleLogger(), { logLevel: diagLogLevelFromString(otelLogLevel) });
 
   // Constructed now so they hook module loading before the services import http, undici and pg.
-  const instrumentationList = autoInstrumentations ? instrumentations() : [];
+  const instrumentationList = autoInstrumentations ? instrumentations(tracedPorts) : [];
 
   const tracerProvider = new TracerProvider({
     resource,

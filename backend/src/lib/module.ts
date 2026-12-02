@@ -86,7 +86,10 @@ export interface BackendRoute {
 export interface CrossSiteRequest {
   /** Runs on every request ahead of routing, where `ctx.req.path` is the routed path; it must match nothing else. */
   matches: (ctx: Context<Env>) => boolean;
-  /** Takes no request span and no request log line, for a route whose own span or line would come back to it. */
+  /**
+   * Takes no request log line and no span, its queries' and outgoing calls' included, for a route whose own span or line
+   * would come back to it. An app worker's route keeps the HTTP instrumentation's span unless the worker declares `baseApp`.
+   */
   untraced?: true;
 }
 

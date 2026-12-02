@@ -8,6 +8,7 @@ import type { Env } from '#/core/context';
 import { cdcSecretRefusal, cdcWebSocketServer } from '#/lib/cdc-websocket';
 import { appErrorHandler } from '#/lib/error';
 import { healthApp } from '#/lib/health';
+import { instrumentRequest } from '#/middlewares/app';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { yjsInternalHandlers } from '#/modules/yjs/yjs-internal-handlers';
 import { isPublicPeer } from '#/utils/ip-subnet';
@@ -44,10 +45,12 @@ function internalSourceRefusal(remoteAddress: string | undefined): string | unde
 
 /**
  * The internal listener's routes: the health path, for a private peer such as a co-hosted worker, and the Yjs relay's routes.
- * Every request passes {@link internalSourceRefusal} first; the CDC worker's socket is accepted by the upgrade handler
- * {@link serveInternal} attaches, under the same policy.
+ * Every request passes {@link internalSourceRefusal} ahead of its routes; the CDC worker's socket is accepted by the upgrade
+ * handler {@link serveInternal} attaches, under the same policy.
  */
 export const internalApp = new Hono<Env>();
+// The request's one server span, as the API's routes have it. Mounted ahead of the refusal: a refused request has one too.
+internalApp.use('*', instrumentRequest);
 internalApp.use('*', async (ctx, next) => {
   // A request that reaches the app without its node connection (`app.fetch` in-process) has no peer to admit.
   const peer = ctx.env?.incoming?.socket?.remoteAddress;

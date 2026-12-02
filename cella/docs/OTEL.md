@@ -69,6 +69,7 @@ Give a new service the parts below. CDC is the reference:
 - [index.ts](../../cdc/src/index.ts) starts telemetry, then a graceful shutdown that flushes it when the process is told to stop.
 - A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/health-app.ts)).
 - A service that runs as a `SERVICE` of the backend image starts the backend's SDK from [tracing.ts](../../backend/src/lib/tracing.ts) and imports it on its entry's first line, as a bare import. A `pg` loaded before it makes no query span.
+- A request makes at most one server span. The tracing middleware of `createBaseApp` opens it on a listener whose port [tracing.ts](../../backend/src/lib/tracing.ts) lists, and the HTTP instrumentation on any other. Declaring `baseApp` in `appWorkers` lists the port of an app worker built on `createBaseApp`. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
 
 ### Metrics
 
@@ -94,7 +95,7 @@ Three rules keep names alike across services:
 
 | Family | Emitted by | What it shows |
 | --- | --- | --- |
-| HTTP server, outbound fetch, Postgres query | Backend | Every request, and every query that runs inside a span such as a request's, by the OTel conventions: a request's method, route, path and query, status and the caller's user agent, and a query's text without its values |
+| HTTP server, outbound fetch, Postgres query | Backend | Every request except an untraced one and the favicon as one server span, and every query that runs inside a span such as a request's, by the OTel conventions: a request's method, route, path and query, status and the caller's user agent, and a query's text without its values |
 | `nodejs.eventloop.*`, `v8js.*`, `process.*` | Every service | Event loop delay and use, heap and garbage collection, resident memory against its limit, CPU, uptime |
 | `db.client.connection.*` | Every service | Its main pool's connections in use and idle, its maximum, requests waiting |
 | `postgresql.*` | Jobs service | Sessions against the server's limit, lock waits, the WAL its replication slots hold, and more |
@@ -121,7 +122,7 @@ When you add a token route, add its template to `secretPathTemplates` in scrub-u
 
 An edit leaves three traces on its way from one tab to another, and its activity joins the first two:
 
-- **Request:** the frontend sends `traceparent` on API calls, and the backend's auto-instrumentation continues it.
+- **Request:** the frontend sends `traceparent` on API calls, and the request's server span continues it.
 - **Change:** CDC starts one per change and sends its context as `_trace` with the message. The backend's `sync.activitybus.receive` span continues it. The change's activity keeps the trace id of the request that wrote it.
 - **Stream frame:** the client's `sync.message.process` span starts its own, since a stream frame carries no trace context.
 
