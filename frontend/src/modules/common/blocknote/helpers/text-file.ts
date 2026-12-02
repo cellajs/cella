@@ -149,7 +149,8 @@ const firstMarkdownHeading = (text: string) => {
 
 const firstHtmlTitle = (text: string) => {
   const title = /<(title|h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/i.exec(text.slice(0, nameScanChars))?.[2];
-  return title?.replace(/<[^>]*>/g, '');
+  // An inert document drops the tags and decodes entities such as `&amp;`
+  return title === undefined ? undefined : (new DOMParser().parseFromString(title, 'text/html').body.textContent ?? undefined);
 };
 
 const firstDeclaredName = (text: string) =>

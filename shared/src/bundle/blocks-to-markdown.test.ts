@@ -178,6 +178,17 @@ describe('blocksToMarkdown of a hostile document', () => {
     expect(blocksToMarkdown(link(href))).toBe(expected);
   });
 
+  const tableOf = (cell: Inline[]): DescriptionBlock[] => [
+    { type: 'table', content: { type: 'tableContent', rows: [{ cells: [[t('h')]] }, { cells: [cell] }] } },
+  ];
+
+  it.each([
+    ['raw HTML', '\\|<img src=x onerror=alert(1)>', '`\\\\\\|<img src=x onerror=alert(1)>`'],
+    ['a javascript: link', 'a\\|[x](javascript:alert(1))', '`a\\\\\\|[x](javascript:alert(1))`'],
+  ])('keeps code that spells %s after a backslash and a pipe inside its table cell', (_name, code, expected) => {
+    expect(blocksToMarkdown(tableOf([t(code, { code: true })]))).toBe(`| h |\n| --- |\n| ${expected} |`);
+  });
+
   it('keeps a code language to one word, so the fence holds', () => {
     expect(blocksToMarkdown([block('codeBlock', [t('x')], { language: 'js\n<script>alert(1)</script>' })])).toBe('```js\nx\n```');
     expect(blocksToMarkdown([block('codeBlock', [t('x')], { language: 'a`b' })])).toBe('```a\nx\n```');

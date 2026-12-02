@@ -72,7 +72,7 @@ describe('readManifest', () => {
   ])('refuses a manifest of this version with %s, naming it', (_name, input, field) => {
     expect(readManifest(input)).toMatchObject({
       refusal: 'invalid',
-      issues: [expect.stringMatching(new RegExp(`^${field.replace(/\./g, '\\.')}: `))],
+      issues: [expect.stringMatching(new RegExp(`^${field.replace(/[\\.]/g, '\\$&')}: `))],
     });
   });
 });

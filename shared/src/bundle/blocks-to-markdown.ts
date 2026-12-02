@@ -160,8 +160,12 @@ const tableCells = (row: unknown): DescriptionInline[][] => {
   return cells.map((cell) => (Array.isArray(cell) ? asInlines(cell) : isRecord(cell) ? asInlines(cell.content) : []));
 };
 
+// remark-gfm ends a cell at a pipe after an even run of backslashes, and code text and link targets keep their runs as written.
+// The rest of such a cell would read as Markdown outside its code span.
+const escapeCellPipes = (text: string): string => text.replace(/(\\*)\|/g, (_, run: string) => `${run}${run.length % 2 ? '\\' : ''}\\|`);
+
 const renderTable = (rows: unknown[]): string => {
-  const grid = rows.map((row) => tableCells(row).map((cell) => flatInline(cell).replace(/\|/g, '\\|')));
+  const grid = rows.map((row) => tableCells(row).map((cell) => escapeCellPipes(flatInline(cell))));
   const width = Math.max(0, ...grid.map((row) => row.length));
   if (!width) return '';
   const line = (row: string[]) => `| ${Array.from({ length: width }, (_, index) => row[index] ?? '').join(' | ')} |`;
