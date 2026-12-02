@@ -13,8 +13,9 @@ export const buttonVariants = cva(
   {
     variants: {
       // default, secondary, outline, ghost and the solid hover follow shadcn's base-vega; the neutral hovers take the one
-      // hover tint, which an opaque fill takes premixed. Outline keeps the input edge, rests flat and keeps its opaque page
-      // fill in dark mode, so an edgeless scope, an open state and media behind it leave it intact; link stays underlined.
+      // hover tint, which an opaque fill takes premixed, and ghost and quiet keep it while open. Outline keeps the input
+      // edge, rests flat and keeps its opaque page fill in dark mode: an edgeless scope, an open state and media behind it
+      // leave it intact. Link stays underlined.
       // The intents, `soft`, quiet (a ghost in the muted color of a group label until hovered or focused), glass (over
       // media), cell, input, row and nav are additions.
       variant: {
@@ -26,9 +27,9 @@ export const buttonVariants = cva(
         warning: 'intent-warning',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-muted-hover aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
         outline: 'border-input bg-background hover:bg-background-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
-        ghost: 'hover:bg-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
+        ghost: 'hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         quiet:
-          'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
+          'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         link: 'link-inline text-primary',
         glass: [glassClass, 'hover:border-glass-edge-hover hover:bg-background/60 aria-busy:opacity-100'],
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
