@@ -26,7 +26,6 @@ overrides:
   '@opentelemetry/instrumentation-pg>@types/pg-pool': '-'
   # Tailwind pins lightningcss exactly, one minor behind Vite: a second set of native bindings until it catches up.
   '@tailwindcss/node>lightningcss': ^1.33.0
-  glob@>=9.0.0 <=14.0.1: ^14.0.2
   js-yaml@>=4.0.0 <4.3.0: ^4.3.2
   js-yaml@>=4.0.0 <4.3.1: ^4.3.2
   js-yaml@>=4.0.0 <4.3.2: ^4.3.2
@@ -38,6 +37,9 @@ overrides:
   vitest>@opentelemetry/api: ^1.10.0
   # react-scan's CLI linter (eslint, oxlint, a second TypeScript), declared as "latest"; the app imports only the runtime.
   react-scan>react-doctor: '-'
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  glob@>=13.0.5 <=14.0.5: ^14.0.6
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
 packages:
   - backend
   - cdc

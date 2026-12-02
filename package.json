@@ -15,7 +15,7 @@
   "homepage": "https://cellajs.com",
   "type": "module",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.14.0"
   },
   "publishConfig": {
     "access": "public"
@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
-    "@cellajs/cli": "^0.13.1",
+    "@cellajs/cli": "^0.13.2",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
     "knip": "^6.49.0",
