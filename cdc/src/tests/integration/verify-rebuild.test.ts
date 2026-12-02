@@ -18,6 +18,7 @@ import { answerBooksRequests, rebuildBooks, restoreBooksState, startBooksSchedul
 import { metrics } from '../../services/cdc-metrics';
 import { fence } from '../../services/fence';
 import { replicationState } from '../../services/replication-state';
+import { walLevelProblem } from '../../services/setup-check';
 import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, startCdcPipeline, waitFor } from './pipeline-harness';
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
@@ -25,8 +26,7 @@ const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.
 /** Probe whether the configured DB can support this suite. TEST_MODE gating lives in vitest.config.ts. */
 async function probeReady(): Promise<boolean> {
   try {
-    const wal = await cdcDb.execute<{ wal_level: string }>(sql`SHOW wal_level`);
-    if (wal.rows[0]?.wal_level !== 'logical') return false;
+    if (await walLevelProblem()) return false;
     const pub = await cdcDb.execute<{ ok: number }>(sql`SELECT 1 AS ok FROM pg_publication WHERE pubname = ${cdcPublicationName}`);
     return pub.rows.length > 0;
   } catch {
