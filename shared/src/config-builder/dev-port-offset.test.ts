@@ -54,7 +54,7 @@ describe('claimSlot', () => {
     const latecomer = worktree('late');
     expect(claim(latecomer, (slot) => slot !== 4)).toBe(4);
     expect(claim(latecomer)).toBe(4);
-    // Sharing a running stack's ports would let `pnpm killports` in one worktree end the other's stack.
+    // Sharing a running stack's ports would let `pnpm stop` in one worktree end the other's stack.
     expect(() => claim(owners[3])).toThrow(latecomer);
   });
 });

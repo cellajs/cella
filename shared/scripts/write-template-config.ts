@@ -21,7 +21,7 @@ const slug = '__project_slug__';
 const domain = `${slug}.example.com`;
 
 /** What a new app's config has and the template's does not: identity, fresh-app starting values, and an empty worked example. */
-export const templateLeaves: readonly TemplateLeaf[] = [
+const templateLeaves: readonly TemplateLeaf[] = [
   { path: 'name', value: `'${name}'` },
   { path: 'slug', value: `'${slug}'` },
   { path: 'domain', value: `'${domain}'` },
@@ -142,12 +142,7 @@ export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], fil
   return lines.join('\n');
 }
 
-/** The scaffolder's template: `source`, the default config, with every template leaf applied. */
-export function renderTemplateConfig(source: string): string {
-  return applyLeaves(source, templateLeaves, 'config.default.ts');
-}
-
-/** What the app-shape suite run (check-config-shape.ts) edits in both config files: arranged surfaces, another feature flag. */
+/** What the app-shape suite run (check-config-shape.ts) edits in `config.default.ts`: arranged surfaces, another feature flag, no `sso`. */
 export const appShapeLeaves: readonly TemplateLeaf[] = [
   {
     path: 'surfaces',
@@ -157,10 +152,8 @@ export const appShapeLeaves: readonly TemplateLeaf[] = [
     ],
   },
   { path: 'has.commentEmails', replace: ['commentEmails: false', 'commentEmails: true'] },
+  { path: 'enabledAuthStrategies', replace: [", 'sso'", ''] },
 ];
-
-/** Applied to `config.default.ts` only: the rendered template already drops `sso`. */
-export const appShapeDefaultOnlyLeaves: readonly TemplateLeaf[] = [{ path: 'enabledAuthStrategies', replace: [", 'sso'", ''] }];
 
 /** The one app-shape edit outside the config literal: a stricter member policy. */
 export const appShapePermissionsEdit = {
@@ -170,22 +163,27 @@ export const appShapePermissionsEdit = {
 } as const;
 
 if (import.meta.main) {
-  const configDir = join(import.meta.dirname, '..', 'config');
+  const repoRoot = join(import.meta.dirname, '..', '..');
+  const configDir = join(repoRoot, 'shared/config');
   const templatePath = join(configDir, 'config.template.ts');
   // An app has consumed its template; only the template repo keeps one current.
   if (existsSync(templatePath)) {
     const source = readFileSync(join(configDir, 'config.default.ts'), 'utf8');
-    const rendered = renderTemplateConfig(source);
+    const rendered = applyLeaves(source, templateLeaves, 'config.default.ts');
     if (readFileSync(templatePath, 'utf8') !== rendered) {
       writeFileSync(templatePath, rendered);
       console.info('Wrote shared/config/config.template.ts from config.default.ts.');
     }
     // Render the app shape in memory too, so a moved leaf or anchor fails the PR that moves it, not the release PR.
-    applyLeaves(source, [...appShapeLeaves, ...appShapeDefaultOnlyLeaves], 'config.default.ts');
-    applyLeaves(rendered, appShapeLeaves, 'config.template.ts');
+    applyLeaves(source, appShapeLeaves, 'config.default.ts');
     const permissions = readFileSync(join(configDir, appShapePermissionsEdit.file), 'utf8');
     if (!permissions.includes(appShapePermissionsEdit.from)) {
       throw new Error(`${appShapePermissionsEdit.file} no longer holds \`${appShapePermissionsEdit.from}\`: adjust write-template-config.ts.`);
     }
+    // create-cella edits these paths in a new app: a rename that leaves one behind breaks the scaffolder.
+    const { remove, empty, copy, link, edit } = JSON.parse(readFileSync(join(repoRoot, 'cella/create-cella.json'), 'utf8'));
+    const manifestPaths: string[] = [...remove, ...empty, ...Object.keys(copy), ...Object.keys(link), ...Object.values<string>(edit)];
+    const missing = manifestPaths.filter((path) => !existsSync(join(repoRoot, path)));
+    if (missing.length) throw new Error(`cella/create-cella.json names paths the template lacks: ${missing.join(', ')}.`);
   }
 }
