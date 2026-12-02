@@ -291,6 +291,8 @@
   "resource_name": "{{resource}} naam",
   "revocation_reason.admin_revoke": "Afgemeld door een beheerder",
   "saved_on_this_device": "Opgeslagen op dit apparaat. Anderen zien het zodra het is geüpload.",
+  "select": "Selecteren",
+  "select_all": "Alles selecteren",
   "selected": "Geselecteerd",
   "sign_in_another_way": "Op een andere manier inloggen",
   "sign_in_via_federation": "via {{federation}}",

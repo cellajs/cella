@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { RenderCheckbox } from './cell-renderers';
 import { useHeaderRowSelection, useRowSelection } from './hooks/use-row-selection';
 import type { Column, RenderCellProps, RenderHeaderCellProps } from './types';
@@ -5,11 +6,12 @@ import type { Column, RenderCellProps, RenderHeaderCellProps } from './types';
 export const selectColumnKey = 'rdg-select-column';
 
 function HeaderRenderer(props: RenderHeaderCellProps<unknown>) {
+  const { t } = useTranslation();
   const { isIndeterminate, isRowSelected, onRowSelectionChange } = useHeaderRowSelection();
 
   return (
     <RenderCheckbox
-      aria-label="Select All"
+      aria-label={t('c:select_all')}
       tabIndex={props.tabIndex}
       indeterminate={isIndeterminate}
       checked={isRowSelected}
@@ -19,11 +21,12 @@ function HeaderRenderer(props: RenderHeaderCellProps<unknown>) {
 }
 
 function SelectFormatter(props: RenderCellProps<unknown>) {
+  const { t } = useTranslation();
   const { isRowSelectionDisabled, isRowSelected, onRowSelectionChange } = useRowSelection();
 
   return (
     <RenderCheckbox
-      aria-label="Select"
+      aria-label={t('c:select')}
       tabIndex={props.tabIndex}
       disabled={isRowSelectionDisabled}
       checked={isRowSelected}

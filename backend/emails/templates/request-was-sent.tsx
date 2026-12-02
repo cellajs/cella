@@ -16,7 +16,7 @@ interface RequestResponseStatic {
  */
 export const requestResponseEmail = defineEmailTemplate<RequestResponseStatic>()({
   translate(lng, { kind }) {
-    const subject = i18n.t('backend:email.request.subject', { lng, requestKind: kind, ...plainText });
+    const subject = i18n.t(`backend:email.${kind}_request.subject`, { lng, ...plainText });
     return {
       subject,
       previewText: subject,
