@@ -1,5 +1,9 @@
+import { context, SpanKind } from '@opentelemetry/api';
+import { suppressTracing } from '@opentelemetry/core';
+import { Hono } from 'hono';
 import { createOtelSDK } from 'shared/otel';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { Env } from '#/core/context';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from './fixtures';
 
 type Answer = { status: number; header: string | null; body: Record<string, unknown> };
@@ -13,12 +17,22 @@ describe('request id', () => {
     const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
     otel.start();
     const { baseApp } = await import('#/routes');
+    const { instrumentRequest } = await import('#/middlewares/app');
+    // As the HTTP instrumentation runs a request to a port of `tracedPorts`: the tracing middleware lifts it.
+    const asTracedPort = (send: () => Response | Promise<Response>) => context.with(suppressTracing(context.active()), send);
 
     // Without a session `/me` answers 401 with an error body; the second request brings an id of its own.
     for (const headers of [defaultHeaders, { ...defaultHeaders, 'X-Request-Id': 'caller-chosen-id' }]) {
-      const response = await baseApp.request('/me', { headers });
+      const response = await asTracedPort(() => baseApp.request('/me', { headers }));
       answers.push({ status: response.status, header: response.headers.get('X-Request-Id'), body: await response.json() });
     }
+
+    // A dispatch into the app from inside a request's span, as an MCP tool call makes.
+    const outer = new Hono<Env>().use('*', instrumentRequest).get('/outer', async (ctx) => {
+      await baseApp.request('/me', { headers: defaultHeaders });
+      return ctx.body(null, 204);
+    });
+    await asTracedPort(() => outer.request('/outer'));
     await otel.shutdown();
   });
 
@@ -40,5 +54,14 @@ describe('request id', () => {
   it('records the request id on the request span', () => {
     const recorded = exported.map((span) => span.attributes['http.response.header.x-request-id']);
     expect(recorded).toEqual(expect.arrayContaining(answers.map(({ header }) => header)));
+  });
+
+  it('gives a dispatch from inside a request span an internal span, and no second server span', () => {
+    const traceId = exported.find((span) => span.name === 'GET /outer')?.spanContext().traceId;
+    const spans = exported.filter((span) => span.spanContext().traceId === traceId);
+    expect(spans.map((span) => [span.name, span.kind, span.attributes['http.response.status_code']])).toEqual([
+      ['GET /me', SpanKind.INTERNAL, 401],
+      ['GET /outer', SpanKind.SERVER, 204],
+    ]);
   });
 });

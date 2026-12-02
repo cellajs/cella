@@ -1,4 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
 import { workerAwayPing } from 'shared/stream-ping';
 import type { Env } from '#/core/context';
@@ -127,11 +128,13 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     ensureStreamSessionRecheck();
     log.debug('Stream subscriber registered', { subscriberId: subscriber.id, orgCount: organizationIds.size });
 
-    stream.onAbort(() => {
-      if (isAnonymous) anonymousStreams -= 1;
-      streamSubscriberManager.unregister(subscriber.id);
-      log.debug('Stream subscriber disconnected', { subscriberId: subscriber.id });
-    });
+    stream.onAbort(
+      context.bind(context.active(), () => {
+        if (isAnonymous) anonymousStreams -= 1;
+        streamSubscriberManager.unregister(subscriber.id);
+        log.debug('Stream subscriber disconnected', { subscriberId: subscriber.id });
+      }),
+    );
 
     if (await membershipsChangedSince(user.id, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 

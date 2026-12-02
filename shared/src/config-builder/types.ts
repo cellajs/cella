@@ -161,6 +161,11 @@ export interface AppWorker {
   path?: `/${string}`;
   /** The service-bound secrets it reads (`serviceSecrets` in backend/src/env-service-secrets.ts). */
   reads?: readonly string[];
+  /**
+   * Set for a listener that serves a base app (`createBaseApp`): each request then makes the one server span of the base
+   * app's tracing middleware. On any other listener its requests make no span.
+   */
+  baseApp?: true;
 }
 
 export interface TotpConfig {
