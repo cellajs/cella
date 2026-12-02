@@ -6,9 +6,9 @@ description: Apply pending cella upstream alignments to an app after an upgrade.
 # Aligning an app with upstream cella
 
 Run after a `pnpm cella upgrade`, or whenever its closing line reports open alignments. Alignments
-live upstream; `pnpm cella align` reads them from the upstream commit the app last upgraded to. One
-at a time, oldest first (later ones may assume earlier ones ran): apply, gate, record, next. Open
-alignments are a to-do list, not a gate: one left for later stays listed until it is marked.
+live upstream; `pnpm cella align` reads them from the upstream commit the app last upgraded to. Work
+them oldest first, since a later one assumes an earlier one ran, then gate the batch once and mark
+it. Open alignments are a to-do list, not a gate: one left for later stays listed until it is marked.
 
 ## 1. Inventory
 
@@ -24,6 +24,10 @@ pnpm cella align --json
 files), `codemod`, `roots`, `url` (its README), `pr` and `prUrl` (the upstream PR that added it),
 `sharedCommit` (other alignments from that PR) and `yourFiles` (files that PR changed which the app
 pins, ignores or changed). Empty list: up to date, go to step 5.
+
+Beside the list, `generate` holds the one generate command for the open schema alignments and a
+`git show` command per `data.sql` they ship (null without one), and `upgrade` the upgrade's leads
+for step 5 (null once the upgrade has merged).
 
 ## 2. For each open alignment, oldest first
 
@@ -49,64 +53,71 @@ pnpm cella align show <id>
 - **`caughtBy: nothing`**: a green `pnpm check` proves nothing here. Open every grep hit and the
   app's own queries, parsers and tests near the changed behavior, and fix what still follows the
   old one (an app list query that joins memberships itself, a runtime zod parse of a reshaped
-  field). For `caughtBy: tests`, the root `pnpm test` (full mode) is the check.
+  field). For `caughtBy: tests`, the root `pnpm test` (full mode) is the check, run once for all of
+  them in step 3.
 
-Then run every command and follow-up in the README's **Verify** section (`pnpm generate`,
-`pnpm sdk`, recalculation runbooks, seed steps).
+Then run every follow-up in the README's **Verify** section (`pnpm sdk`, recalculation runbooks,
+seed steps). A `pnpm generate` there waits for the one generate below.
 
-**Several schema alignments in one sync make one migration.** The list groups the open ones with
-`generate: true`. Work the code steps of all of them first, then generate once:
-`cd backend && pnpm tsx scripts/generate.ts --name <name> --hints '<array>'`, where the array joins
-the alignments' hints (an alignment's `hints.json`, or the hint in its steps). drizzle orders the
-statements for the combined diff, not per alignment: move each one's hand-written statements (its
-`data.sql`, or the template's `backend/drizzle/<folder>/migration.sql` at the upstream commit) to
-where its README says, such as after an `ADD COLUMN` and before the `DROP` it feeds. A second
-generate must report no changes.
+**Several schema alignments in one sync make one migration.** Work the code steps of every open
+alignment with `generate: true` first, then run the `generate.command` the list prints once, with
+a name for the migration. It joins the alignments' `hints.json` files; a hint an alignment gives
+only in its steps goes into `--hints` by hand. drizzle orders the statements for the combined diff, not per alignment: move each
+one's hand-written statements (the `generate.dataSql` commands print them) to where its README
+says, such as after an `ADD COLUMN` and before the `DROP` it feeds. A second generate must report no
+changes.
 
 ## 3. Validate
+
+Once the steps of the batch are worked:
 
 ```sh
 pnpm check
 ```
 
-On failure, fix within this alignment's scope (or report the blocker) before recording. Never mark
-an alignment handled over a red check.
+and the root `pnpm test` when one of them is `caughtBy: tests`. On failure, fix within the scope of
+the alignment it belongs to (or report the blocker) before recording. Never mark an alignment
+handled over a red check.
 
 ## 4. Record
 
 ```sh
-pnpm cella align mark <id> --outcome <outcome>
+pnpm cella align mark <id…> --outcome <outcome,…>
 ```
 
-Moves the id from the pending list of `cella/cella.alignments.json` to its marks, with the outcome of
-step 6; `--missed "<text>"` records what the README did not say. Commit that change with the
-alignment's code changes, then return to step 2 for the next one.
+Moves the ids from the pending list of `cella/cella.alignments.json` to its marks, with the outcome of
+step 6; `--missed "<text>"` records what the README did not say. Mark ids that share an outcome
+together. While the merge is staged, commit nothing: the rerun of `pnpm cella upgrade` commits the
+marks and the code changes with it. On a committed upgrade, commit them together.
 
 ## 5. Read the reference modules
 
 An alignment reports what breaks, and an addition breaks nothing: a prop the template's page starts
 to pass, a permission it starts to ask, a helper its query moves to. The app's own product and
 channel modules copied these patterns from `attachment` (product) and `organization` (channel).
-Read every commit of the upgrade that changed those two modules:
+Read every commit of the upgrade that changed those two modules: `upgrade.referenceCommits` lists
+them, and `pnpm cella align` prints the same list.
 
 ```sh
-old=$(git show origin/main:cella/cella.manifest.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).upstream.commit")
 new=$(node -p "require('./cella/cella.manifest.json').upstream.commit")
 repo=$(node -p "require('./cella/cella.manifest.json').upstream.repo")
-git log --reverse --format='%h %s' "$old..$new" -- {backend,frontend}/src/modules/{attachment,organization}
 git show <hash> -- {backend,frontend}/src/modules/{attachment,organization}  # its change
 gh pr view <number> --repo "$repo" --json body --jq .body                    # its why: the (#number) in the subject
 git grep -n <identifier> "$new" -- cella/alignments                          # the alignments that name it
 ```
 
-An empty list ends the step. An app-owned module (`owner: 'app'`) whose entity
+`upgrade.removedStillNamed` lists the operation ids and locale keys the upgrade removed that app
+files still name, each with its hits: every hit is a finding. Two empty lists end the step.
+
+An app-owned module (`owner: 'app'`) whose entity
 `shared/config/hierarchy-config.ts` declares with `.product` is the twin of `attachment`, one
 declared with `.channel` the twin of `organization`; files pair by role with the name swapped
 (`attachment-queries.ts` and `<name>-queries.ts`, `organization-page.tsx` and `<name>-page.tsx`).
 
-- **Order**: commits without `!` in the subject first, since no alignment covers them. Then each `!`
-  commit, for what no alignment names: grep the alignments for each identifier its diff changes. A
-  change a later commit in the range rewrites is checked once, against the template file at `$new`.
+- **Order**: the list puts commits without `!` in the subject first, since no alignment covers
+  them. Then each `!` commit, for what no alignment names: grep the alignments for each identifier
+  its diff changes. A change a later commit in the range rewrites is checked once, against the
+  template file at `$new`.
 - **Skip**: a commit or hunk that changes only tests, stories or comments, and a change with no
   counterpart in the app, such as attachment's file handling or what the organization does as the
   spine (tenants, the lobby).
@@ -122,10 +133,10 @@ declared with `.channel` the twin of `organization`; files pair by role with the
 
 ## 6. Report outcomes
 
-Once the upgrade PR exists, add one table to its description with a row per alignment that arrived
-with this upgrade, handled or not. Upstream reads these tables to learn which alignments were
-precise, so fill it also when every row says `nothing`.
-`pnpm cella align report` prints the table from the marks.
+The upgrade PR's description carries one table with a row per alignment of this upgrade, handled or
+not. It stays when every row says `nothing`: upstream reads these tables to learn which alignments
+were precise. `pnpm -s cella align report` prints it from the marks and the open list, and shipping
+with `pnpm cella upgrade` writes it into the PR it opens.
 
 | Column | Value |
 |---|---|
@@ -137,15 +148,13 @@ Under the table, list the findings of step 5, applied or open, one line each: th
 the template file, the app file and the change. Upstream reads a finding from a `!` commit as a
 step its alignments missed.
 
-The arrived ids are the alignments upstream added between the app's previous upgrade and this
-one. `gh pr edit` does not update a description reliably, and not at all from a cloud session, so
-write it through the REST API:
+A mark made after the PR opened changes the table: replace it with a fresh `align report`, written
+through the REST API. `gh pr edit` does not update a description reliably, and not at all from a
+cloud session.
 
 ```sh
-old=$(git show origin/main:cella/cella.manifest.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).upstream.commit")
-new=$(node -p "require('./cella/cella.manifest.json').upstream.commit")
-git diff --name-only --diff-filter=A "$old" "$new" -- cella/alignments | grep README.md
-gh api repos/{owner}/{repo}/pulls/<number> --jq .body > /tmp/body.md   # then append the table and the findings
+gh api repos/{owner}/{repo}/pulls/<number> --jq .body > /tmp/body.md   # replace the table, add the findings
+pnpm -s cella align report                                              # the table
 gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -F body=@/tmp/body.md
 ```
 
@@ -153,9 +162,8 @@ gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -F body=@/tmp/body.md
 
 - **Idempotency.** Codemods are no-ops on aligned code, so a rerun after a partial failure is
   safe. Manual and SQL steps may not be; read before re-running.
-- **`breaking: false`** alignments an up-to-date app gets for free (compiler-enforced renames, no
-  app-specific code involved) are still marked once `pnpm check` is green, so the list stays
-  accurate.
+- **`breaking: false`**: nothing breaks, and an app that copied the pattern follows where it
+  serves the app. Mark it either way (`nothing` or `code`): an unmarked one stays listed as open.
 - **Before alignments.** An app whose last upgrade predates `cella/alignments/` reads the migration notes
   that preceded them at the commit before they were removed:
   ```sh

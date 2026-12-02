@@ -21,7 +21,7 @@ the upgrade never copies this folder into an app, and apps read them with `pnpm 
 
 | Key | Value | Required |
 |---|---|---|
-| `breaking` | `true` when app-specific code has to follow, `false` when an app that copied nothing gets the change for free | always |
+| `breaking` | `true` when app-specific code has to follow, `false` when nothing breaks and an app that copied the pattern follows where it serves the app | always |
 | `clientCacheBump` | `true` when upstream bumped `clientCacheVersion` or shipped a lens, so an app that sets its own bumps it too | always |
 | `caughtBy` | `compiler` (typecheck flags every app site), `tests` (a test the app inherits fails), `nothing` (a behavior change only reading the app's code finds) | when `breaking: true` |
 | `grep` | comma-separated identifiers, wire fields or config keys that app code may still use | no |
@@ -66,6 +66,22 @@ Ship the alignment in the same PR as the breaking change:
    message answers it when apps have nothing to do.
 6. A reference module (attachment, organization) that starts to call a shared helper another way
    gets a `breaking: false` alignment too: apps copied the old call into their own modules.
+7. In a security, permission or API-contract change, prefer one that leaves the app no step: the
+   primitive enforces it, a check at load refuses the old form, or a test the app inherits fails.
+   A README step is the last choice.
+8. A `caughtBy: nothing` alignment's **Verify** states the result to expect, such as a request and
+   its status or a count that must be zero: a green `pnpm check` proves nothing there.
+9. Each half of a change is its own step with its own expected result: "the schema omits the
+   field" and "every answer goes through `withActorRefs`" are two steps.
 
 A `breaking: true` change without an alignment is what this system exists to prevent; treat it
 like a missing `clientCacheVersion` bump.
+
+### A miss an app reports
+
+An upgrade PR's outcome table names in `missed` what an app had to do that the README did not say.
+Upstream sorts each miss by its cause:
+
+- The template was wrong or had no extension point: fix the template. A README line does not fix it.
+- The README blurred a security, permission or API-contract step, and the miss does not come from that app's shape: while another app has not applied the alignment, its README may gain one generic step or **Verify** line.
+- Anything else leaves the shipped README as it is, and its lesson goes into how the next alignment is written.

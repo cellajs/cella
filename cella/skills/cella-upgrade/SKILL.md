@@ -76,7 +76,8 @@ git log -p "$upstream" -1 --stat # what upstream intended
 ```
 
 For each auto-merged file in an area with `fork:` markers (grep them repo-wide as the map), verify
-the marked lines survived; CI stays green until typecheck when one is dropped.
+the marked lines survived; CI stays green until typecheck when one is dropped. A run that stops on
+conflicts lists the auto-merged files that hold a marker apart from the others: start with those.
 
 Ignored and pinned paths never merge, so upstream changes there arrive only by hand. Read what
 upstream changed since the last upgrade, as a range: `git diff <last upgrade commit>..<upstream> -- shared/config`
@@ -107,7 +108,8 @@ file.
 
 Run the [align skill](../align/SKILL.md). An alignment whose change originated in this app or arrived
 by an earlier upgrade is verified and marked, not re-applied. Its step 5 reads what the upgrade
-changed in the reference modules, which no alignment reports when the change is an addition.
+changed in the reference modules, which no alignment reports when the change is an addition. The
+marks feed `pnpm -s cella align report`, the outcome table of the PR description.
 
 ## 6. Commit, then drift triage
 
@@ -143,5 +145,5 @@ opens the PR). Never ship with plain `git push` + `gh pr create`: that skips the
 net. The same rerun repairs an existing bloated upgrade PR: it rewrites the branch to a single
 commit with identical content and force-pushes with lease.
 
-PR description: upstream range, conflicts and resolution shape, the align skill's outcome table and
-findings, drift delta (before/after analyze counts).
+PR description: upstream range, conflicts and resolution shape, the outcome table (`align report`;
+the shipping run writes it) with the align skill's findings, drift delta (before/after analyze counts).
