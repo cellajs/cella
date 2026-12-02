@@ -316,7 +316,7 @@ export const zUser = z.object({
   mfaRequired: z.boolean(),
   givenName: z.string().max(255).nullable(),
   familyName: z.string().max(255).nullable(),
-  languageCode: z.enum(['en', 'nl']),
+  languageCode: z.enum(['en']),
   newsletter: z.boolean(),
   contrast: z.enum(['system', 'more']),
   userFlags: z.record(z.string(), z.unknown()),
@@ -852,8 +852,8 @@ export const zOrganization = z.object({
   shortName: z.string().max(255).nullable(),
   regionCode: z.string().max(255).nullable(),
   timeZone: z.string().max(255).nullable(),
-  defaultLanguageCode: z.enum(['en', 'nl']),
-  languageCodes: z.array(z.enum(['en', 'nl'])).min(1),
+  defaultLanguageCode: z.enum(['en']),
+  languageCodes: z.array(z.enum(['en'])).min(1),
   notificationEmail: z.string().max(255).nullable(),
   color: z.string().max(255).nullable(),
   websiteUrl: z.string().max(2048).nullable(),
@@ -2766,7 +2766,7 @@ export const zUpdateMeBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .nullish(),
-  languageCode: z.enum(['en', 'nl']).optional(),
+  languageCode: z.enum(['en']).optional(),
   newsletter: z.boolean().optional(),
   thumbnailUrl: z.string().max(2048).nullish(),
   slug: z
@@ -3481,9 +3481,9 @@ export const zUpdateOrganizationBody = z.object({
     .regex(/^[A-Z]{2}$/)
     .nullish(),
   timeZone: z.string().max(255).nullish(),
-  defaultLanguageCode: z.enum(['en', 'nl']).optional(),
+  defaultLanguageCode: z.enum(['en']).optional(),
   languageCodes: z
-    .array(z.enum(['en', 'nl']))
+    .array(z.enum(['en']))
     .min(1)
     .max(64)
     .optional(),
@@ -3911,7 +3911,7 @@ export const zUpdateUserBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .nullish(),
-  languageCode: z.enum(['en', 'nl']).optional(),
+  languageCode: z.enum(['en']).optional(),
   newsletter: z.boolean().optional(),
   thumbnailUrl: z.string().max(2048).nullish(),
   slug: z

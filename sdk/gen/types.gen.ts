@@ -365,7 +365,7 @@ export type User = {
   mfaRequired: boolean;
   givenName: string | null;
   familyName: string | null;
-  languageCode: 'en' | 'nl';
+  languageCode: 'en';
   newsletter: boolean;
   contrast: 'system' | 'more';
   userFlags: {
@@ -1044,8 +1044,8 @@ export type Organization = {
   shortName: string | null;
   regionCode: string | null;
   timeZone: string | null;
-  defaultLanguageCode: 'en' | 'nl';
-  languageCodes: Array<'en' | 'nl'>;
+  defaultLanguageCode: 'en';
+  languageCodes: Array<'en'>;
   notificationEmail: string | null;
   color: string | null;
   websiteUrl: string | null;
@@ -6845,7 +6845,7 @@ export type UpdateMeData = {
     description?: string | null;
     givenName?: string | null;
     familyName?: string | null;
-    languageCode?: 'en' | 'nl';
+    languageCode?: 'en';
     newsletter?: boolean;
     thumbnailUrl?: string | null;
     slug?: string;
@@ -8642,8 +8642,8 @@ export type UpdateOrganizationData = {
      * IANA time zone id.
      */
     timeZone?: string | null;
-    defaultLanguageCode?: 'en' | 'nl';
-    languageCodes?: Array<'en' | 'nl'>;
+    defaultLanguageCode?: 'en';
+    languageCodes?: Array<'en'>;
     notificationEmail?: string | null;
     color?: string | null;
     thumbnailUrl?: string | null;
@@ -9910,7 +9910,7 @@ export type UpdateUserData = {
     description?: string | null;
     givenName?: string | null;
     familyName?: string | null;
-    languageCode?: 'en' | 'nl';
+    languageCode?: 'en';
     newsletter?: boolean;
     thumbnailUrl?: string | null;
     slug?: string;

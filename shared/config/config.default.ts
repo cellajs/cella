@@ -270,7 +270,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 56,
+  clientCacheVersion: 57,
 
   // Authentication
 
@@ -446,7 +446,7 @@ export const config = {
   // Localization
 
   defaultLanguageCode: 'en' as const,
-  languageCodes: ['en', 'nl'] as const,
+  languageCodes: ['en'] as const,
   commonRegionCodes: ['FR', 'DE', 'NL', 'UA', 'US', 'GB'],
   /** How a date reads in tables and tiles: 'day' as "Today" or "Sep 23" with the time on hover, 'minute' with the time shown. */
   listDatePrecision: 'day' as const,

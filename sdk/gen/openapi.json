@@ -2528,7 +2528,7 @@
           },
           "languageCode": {
             "type": "string",
-            "enum": ["en", "nl"]
+            "enum": ["en"]
           },
           "newsletter": {
             "type": "boolean"
@@ -4478,13 +4478,13 @@
           },
           "defaultLanguageCode": {
             "type": "string",
-            "enum": ["en", "nl"]
+            "enum": ["en"]
           },
           "languageCodes": {
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["en", "nl"]
+              "enum": ["en"]
             },
             "minItems": 1
           },
@@ -15826,7 +15826,7 @@
                   },
                   "languageCode": {
                     "type": "string",
-                    "enum": ["en", "nl"]
+                    "enum": ["en"]
                   },
                   "newsletter": {
                     "type": "boolean"
@@ -15878,7 +15878,7 @@
                   },
                   "languageCode": {
                     "type": "string",
-                    "enum": ["en", "nl"]
+                    "enum": ["en"]
                   },
                   "newsletter": {
                     "type": "boolean"
@@ -19938,13 +19938,13 @@
                   },
                   "defaultLanguageCode": {
                     "type": "string",
-                    "enum": ["en", "nl"]
+                    "enum": ["en"]
                   },
                   "languageCodes": {
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["en", "nl"]
+                      "enum": ["en"]
                     },
                     "minItems": 1,
                     "maxItems": 64
@@ -20088,13 +20088,13 @@
                   },
                   "defaultLanguageCode": {
                     "type": "string",
-                    "enum": ["en", "nl"]
+                    "enum": ["en"]
                   },
                   "languageCodes": {
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["en", "nl"]
+                      "enum": ["en"]
                     },
                     "minItems": 1,
                     "maxItems": 64
@@ -22418,7 +22418,7 @@
                   },
                   "languageCode": {
                     "type": "string",
-                    "enum": ["en", "nl"]
+                    "enum": ["en"]
                   },
                   "newsletter": {
                     "type": "boolean"
@@ -22462,7 +22462,7 @@
                   },
                   "languageCode": {
                     "type": "string",
-                    "enum": ["en", "nl"]
+                    "enum": ["en"]
                   },
                   "newsletter": {
                     "type": "boolean"

@@ -431,7 +431,7 @@ export const config = {
   // Localization
 
   defaultLanguageCode: 'en' as const,
-  languageCodes: ['en', 'nl'] as const,
+  languageCodes: ['en'] as const,
   commonRegionCodes: ['FR', 'DE', 'NL', 'UA', 'US', 'GB'],
   /** How a date reads in tables and tiles: 'day' as "Today" or "Sep 23" with the time on hover, 'minute' with the time shown. */
   listDatePrecision: 'day' as const,
