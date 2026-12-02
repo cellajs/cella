@@ -146,7 +146,7 @@ A request span records the page's session as `session.id`, from the request's `b
 
 A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. When a user acts by a session or an access token, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization.
 
-Three kinds of request record their day alone and keep none: one answered 400 or above, one by an API key, and one in a tenant whose kind `appConfig.tenantKinds` does not count. A monitor counts no request answered 400 or above as usage.
+Any other request records its day alone and keeps none: one without a user's session or access token, an API key's among them, one answered 400 or above, and one in a tenant whose kind `appConfig.tenantKinds` does not count. A monitor counts no request answered 400 or above as usage.
 
 Each day before is a date, or `none` for a user with no active day before. The app records each one it knows. After a failed or slow stamp, it records neither. A stored day after the request's leaves out that day before alone, as around midnight or across time zones. A user just active in an organization ahead in time then has no `usage.previous_project_day` in one behind, and keeps `usage.previous_day`.
 
