@@ -14,6 +14,22 @@ function expectedRowFilter(table: string): string | null {
 }
 
 /**
+ * Whether the server can decode its WAL. From Postgres 19, which has `effective_wal_level`, a `wal_level` of 'replica'
+ * also serves: the first logical slot raises it to logical, and the worker makes its slot after this check.
+ * @returns What is wrong in a sentence, or null when the server can decode its WAL.
+ */
+export async function walLevelProblem(db: Executor = cdcDb): Promise<string | null> {
+  const [settings] = (
+    await db.execute<{ wal_level: string; effective_wal_level: string | null }>(
+      sql`SELECT current_setting('wal_level') AS wal_level, current_setting('effective_wal_level', true) AS effective_wal_level`,
+    )
+  ).rows;
+  const accepted = settings.effective_wal_level === null ? ['logical'] : ['replica', 'logical'];
+  if (accepted.includes(settings.wal_level)) return null;
+  return `wal_level is '${settings.wal_level}': logical replication needs ${accepted.map((level) => `'${level}'`).join(' or ')}`;
+}
+
+/**
  * What the stream depends on: `wal_level`, a publication that holds exactly the tables of the worker's registry, each
  * with its row filter (the draft boundary: no draft of a product reaches the worker), replica identity FULL on each
  * (the worker diffs old and new rows, and a delete needs the old one), and a role that may read the slot and write past
@@ -26,8 +42,8 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
   const problems: string[] = [];
   const tracked = [...tableRegistry.keys()].sort();
 
-  const walLevel = (await db.execute<{ wal_level: string }>(sql`SHOW wal_level`)).rows[0]?.wal_level;
-  if (walLevel !== 'logical') problems.push(`wal_level is '${walLevel}': logical replication needs 'logical'`);
+  const walProblem = await walLevelProblem(db);
+  if (walProblem) problems.push(walProblem);
 
   const publishedFilters = new Map(
     (
