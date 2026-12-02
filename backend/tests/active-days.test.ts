@@ -2,15 +2,18 @@ import { context, TraceFlags, trace } from '@opentelemetry/api';
 import { and, eq, sql } from 'drizzle-orm';
 import { listAttachments } from 'sdk';
 import { createOtelSDK } from 'shared/otel';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb } from '#/db/db';
 import { type ActiveDays, calendarDay, nextActiveDays, noDayBefore, stampActiveDays, usageDays } from '#/middlewares/active-days';
+import type { ProofType } from '#/modules/activities/activities-db';
 import { activeDaysTable } from '#/modules/actors/active-days-db';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { log } from '#/utils/logger';
-import { collectingExporter, defaultHeaders, type ExportedSpan, memberRole } from './fixtures';
+import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan, memberRole } from './fixtures';
 import { createOrganizationAdminUser, createTestOrganization, createTestSession, insertOrgMembership } from './helpers';
+import { bearerHeaders, serviceAccountWithKey } from './oauth-helpers';
+import { createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 import { clearDatabase } from './test-utils';
 
@@ -132,19 +135,8 @@ describe('stampActiveDays', () => {
   it.each(cases)('answers and stores $name in one statement', async ({ stored, day, sends, stores }) => {
     const { userId, organizationId } = await seed(stored);
 
-    expect(await stampActiveDays(ctx, { userId, organizationId, day })).toEqual(sends ? { previousDay: sends, previousProjectDay: sends } : null);
+    expect(await stampActiveDays(ctx, { userId, organizationId, day })).toEqual({ previousDay: sends, previousProjectDay: sends });
     expect(await storedPairs(userId, organizationId)).toEqual({ organization: stores, user: stores });
-  });
-
-  it('names neither day before when one pair lies after the day', async () => {
-    const { userId, organizationId } = await seed({ last: '2026-12-01', previous: null });
-    await baseDb.update(actorsTable).set({ lastActiveDay: '2026-12-03', previousActiveDay: '2026-12-02' }).where(eq(actorsTable.id, userId));
-
-    expect(await stampActiveDays(ctx, { userId, organizationId, day: '2026-12-02' })).toBeNull();
-    expect(await storedPairs(userId, organizationId)).toEqual({
-      organization: { last: '2026-12-02', previous: '2026-12-01' },
-      user: { last: '2026-12-03', previous: '2026-12-02' },
-    });
   });
 
   /** Two processes: the first stamp holds its row locks in a transaction until the second statement waits on them. */
@@ -170,10 +162,10 @@ describe('stampActiveDays', () => {
 
   /**
    * How often the spans count a user in a range from `from`: on a day whose day before is `none` or earlier than
-   * `from`. A span that names neither counts nowhere: the monitor reads that day from its own rows.
+   * `from`. A span that names no day before counts nowhere: the monitor reads that day from its own rows.
    */
-  const timesCounted = (spans: { day: string; before: { previousDay: string } | null | undefined }[], from: string) =>
-    spans.filter(({ day, before }) => day >= from && before && (before.previousDay === noDayBefore || before.previousDay < from)).length;
+  const timesCounted = (spans: { day: string; previousDay?: string }[], from: string) =>
+    spans.filter(({ day, previousDay }) => day >= from && previousDay && (previousDay === noDayBefore || previousDay < from)).length;
 
   it.each([
     ['the earlier day first', '2026-12-01', '2026-12-02', { last: '2026-12-02', previous: '2026-12-01' }],
@@ -183,8 +175,8 @@ describe('stampActiveDays', () => {
     const [first, second] = await stampAtOnce({ userId, organizationId }, firstDay, secondDay);
 
     const spans = [
-      { day: firstDay, before: first },
-      { day: secondDay, before: second },
+      { day: firstDay, ...first },
+      { day: secondDay, ...second },
     ];
     for (const from of ['2026-08-02', '2026-12-01', '2026-12-02']) expect(timesCounted(spans, from), `from ${from}`).toBe(1);
     expect(await storedPairs(userId, organizationId)).toEqual({ organization: stores, user: stores });
@@ -206,17 +198,42 @@ describe('stampActiveDays', () => {
 
 describe('usageDays', () => {
   const at = new Date('2026-12-02T12:00:00Z');
-  const request = ({ userId, organizationId }: { userId: string; organizationId: string }, kind: 'live' | 'test' = 'live') => ({
+  const request = (
+    { userId, organizationId }: { userId: string; organizationId: string },
+    { kind = 'live', proof = 'session', timeZone = null }: { kind?: 'live' | 'test'; proof?: ProofType; timeZone?: string | null } = {},
+  ) => ({
     tenant: { kind },
-    organization: { id: organizationId, timeZone: null },
+    organization: { id: organizationId, timeZone },
     user: { id: userId },
+    proof: { type: proof },
   });
 
-  it('names the day alone in a tenant whose kind is not counted, and stamps none', async () => {
+  it.each([
+    ['in a tenant whose kind is not counted', { kind: 'test' }],
+    ['for an API key', { proof: 'api_key' }],
+  ] as const)('names the day alone %s, and stamps none', async (_name, scope) => {
     const seeded = await seed();
 
-    expect(await usageDays(request(seeded, 'test'), at)).toEqual({ day: '2026-12-02' });
+    expect(await usageDays(request(seeded, scope), at)).toEqual({ day: '2026-12-02' });
     expect(await storedPairs(seeded.userId, seeded.organizationId)).toEqual({ organization: undefined, user: { last: null, previous: null } });
+  });
+
+  // A request in a zone ahead moves the user's pair to a day the organization behind has not reached.
+  it("names the organization's day before alone when the user was last active on a later day in another zone", async () => {
+    const ahead = await seed({ last: '2026-12-01', previous: null });
+    const behind = { userId: ahead.userId, organizationId: (await createTestOrganization()).id };
+    await baseDb.insert(activeDaysTable).values({ ...behind, lastDay: '2026-11-30' });
+
+    expect(await usageDays(request(ahead, { timeZone: 'Pacific/Kiritimati' }), at)).toEqual({
+      day: '2026-12-03',
+      previousDay: '2026-12-01',
+      previousProjectDay: '2026-12-01',
+    });
+    expect(await usageDays(request(behind, { timeZone: 'America/Los_Angeles' }), at)).toEqual({ day: '2026-12-02', previousDay: '2026-11-30' });
+    expect(await storedPairs(behind.userId, behind.organizationId)).toEqual({
+      organization: { last: '2026-12-02', previous: '2026-11-30' },
+      user: { last: '2026-12-03', previous: '2026-12-01' },
+    });
   });
 
   it('names the day alone when the stamp fails', async () => {
@@ -238,39 +255,73 @@ describe('usageDays', () => {
       expect(Date.now() - started).toBeLessThan(1_000);
     });
 
-    const before = { previousDay: '2026-12-01', previousProjectDay: '2026-12-01' };
-    await vi.waitFor(async () => expect(await usageDays(request(seeded), at)).toEqual({ day: '2026-12-02', before }));
+    const answer = { day: '2026-12-02', previousDay: '2026-12-01', previousProjectDay: '2026-12-01' };
+    await vi.waitFor(async () => expect(await usageDays(request(seeded), at)).toEqual(answer));
   });
 });
 
-describe('a request span', () => {
+describe('a request span', async () => {
+  const exported: ExportedSpan[] = [];
+  const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
+  const call = await createAppClient();
+
+  beforeAll(() => otel.start());
+  afterAll(() => otel.shutdown());
+
+  // A parent span that is not sampled leaves the request's own span recording nothing.
+  const unsampled = trace.wrapSpanContext({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: TraceFlags.NONE });
+  const unrecorded = <T>(send: () => Promise<T>) => context.with(trace.setSpan(context.active(), unsampled), send);
+
+  /** The UTC days before and after `send`, which answers 200: its span names one of them. */
+  const daysAround = async (send: () => Promise<{ response: Response }>) => {
+    const days = [calendarDay(new Date(), 'UTC')];
+    expect((await send()).response.status).toBe(200);
+    return [...days, calendarDay(new Date(), 'UTC')];
+  };
+
+  const spansIn = async (organizationId: string) => {
+    await otel.tracerProvider?.forceFlush();
+    return exported.filter((span) => span.attributes['organization.id'] === organizationId);
+  };
+
   it('stamps a day only where the span records, and names the days on it', async () => {
-    const exported: ExportedSpan[] = [];
-    const otel = createOtelSDK({ serviceName: 'test-api', traceExporter: collectingExporter(exported), autoInstrumentations: false });
-    otel.start();
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
-    const call = await createAppClient();
-    let days: string[] = [];
 
-    try {
-      // A parent span that is not sampled leaves the request's own span recording nothing.
-      const unsampled = trace.wrapSpanContext({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: TraceFlags.NONE });
-      await context.with(trace.setSpan(context.active(), unsampled), () => call(listAttachments, { path, headers }));
-      expect(await storedPairs(user.id, organization.id)).toEqual({ organization: stored, user: stored });
+    await unrecorded(() => call(listAttachments, { path, headers }));
+    expect(await storedPairs(user.id, organization.id)).toEqual({ organization: stored, user: stored });
 
-      days = [calendarDay(new Date(), 'UTC')];
-      expect((await call(listAttachments, { path, headers })).response.status).toBe(200);
-      days.push(calendarDay(new Date(), 'UTC'));
-    } finally {
-      await otel.shutdown();
-    }
-
-    const spans = exported.filter((span) => span.attributes['organization.id'] === organization.id);
+    const days = await daysAround(() => call(listAttachments, { path, headers }));
+    const spans = await spansIn(organization.id);
     expect(spans).toHaveLength(1);
     expect(days).toContain(spans[0].attributes['usage.day']);
     expect(spans[0].attributes).toMatchObject({ 'usage.previous_day': '2020-01-02', 'usage.previous_project_day': '2020-01-02' });
+  });
+
+  // A monitor counts a user active through a person's proof alone.
+  it('names the day alone for a request by an API key, and stamps none', async () => {
+    const organization = await createTestOrganization({ timeZone: 'UTC' });
+    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const key = await unrecorded(async () => {
+      const admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'key-admin', adminRole);
+      return serviceAccountWithKey(organization, admin.sessionCookie);
+    });
+
+    const days = await daysAround(() => call(listAttachments, { path, headers: bearerHeaders(key.clientSecret) }));
+    const spans = await spansIn(organization.id);
+    expect(spans).toHaveLength(1);
+    expect(spans[0].attributes['proof.type']).toBe('api_key');
+    expect(days).toContain(spans[0].attributes['usage.day']);
+    expect(spans[0].attributes['usage.previous_day']).toBeUndefined();
+    expect(spans[0].attributes['usage.previous_project_day']).toBeUndefined();
+
+    expect(await baseDb.select().from(activeDaysTable).where(eq(activeDaysTable.organizationId, organization.id))).toEqual([]);
+    const [account] = await baseDb
+      .select({ last: actorsTable.lastActiveDay, previous: actorsTable.previousActiveDay })
+      .from(actorsTable)
+      .where(eq(actorsTable.id, key.clientId));
+    expect(account).toEqual({ last: null, previous: null });
   });
 });

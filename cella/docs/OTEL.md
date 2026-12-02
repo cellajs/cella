@@ -104,11 +104,12 @@ Three rules keep names alike across services:
 | `yjs.*` | Yjs | Open connections, documents and clients |
 | `sync.message.process`, `client.*` | Frontend, devtools only | A sync message handled, a failure the app caught and continued from, which the browser also reports as a handled error |
 
-A log record carries the trace and span it was written in. Three rules map a log line onto it:
+A log record carries the trace and span it was written in. Four rules map a log line onto it:
 
 - The line's fields become the record's attributes.
 - A logged error also becomes `exception.type`, `exception.message` and `exception.stacktrace`.
 - The request line's body is its method, route, status and duration, never the path. The path and query, without secrets, are an attribute beside the user id and the sign-in session's id.
+- Any other line written in a request names its `requestId` and the ids its guards have set: `userId`, `sessionId`, `organizationId`, and `tenantId` with the tenant's kind as `tenant.kind`. A line outside a request, such as a job's, names none.
 
 ## Redaction
 
@@ -131,9 +132,11 @@ A request span records the page's session as `session.id`, from the request's `b
 - `organization.id`, `organization.name`, `organization.timezone`
 - `user_agent.original`, and the client hints `http.request.header.sec-ch-ua`, `-mobile` and `-platform`
 
-A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. With a user, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization. A request in a tenant whose kind `appConfig.tenantKinds` does not count records its day alone and keeps none.
+A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. When a user acts by a session or an access token, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization. A request by an API key, and one in a tenant whose kind `appConfig.tenantKinds` does not count, records its day alone and keeps none.
 
-Each day before is a date, or `none` for a user with no active day before. When the app cannot tell, it records neither: after a failed or slow stamp, or when a stored day lies after the request's, as around midnight or across time zones. It keeps each user's last two active days per organization and overall.
+Each day before is a date, or `none` for a user with no active day before. The app records each one it knows. After a failed or slow stamp, it records neither. A stored day after the request's leaves out that day before alone, as around midnight or across time zones. A user just active in an organization ahead in time then has no `usage.previous_project_day` in one behind, and keeps `usage.previous_day`.
+
+To know the days before, the app keeps each user's last two active days per organization and overall.
 
 It records an exception only for an answer of 500 or above. A service reads a caller's `baggage` and passes none on.
 

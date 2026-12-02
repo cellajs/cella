@@ -14,11 +14,12 @@ browser now send to monitoring.
 
 ## What & why
 
-A request span in an organization names `usage.day`, `usage.previous_day` and `usage.previous_project_day`, with
-`organization.timezone`, `proof.type`, `user_agent.original` and the client hints. The app keeps each user's last two
-active days per organization (`active_days`) and overall (`actors`). The browser sends a `page_view` log record per
-route and the visible time as the session's duration. The point: a monitor counts users over any range without keeping
-a person's days.
+A request span in an organization names `usage.day`. For a user's session or access token it also names
+`usage.previous_day` and `usage.previous_project_day`, each when the app knows it. The span carries
+`organization.timezone`, `proof.type`, `user_agent.original` and the client hints. A log line written in a request
+names `tenant.kind` beside `tenantId`. The app keeps each user's last two active days per organization (`active_days`)
+and overall (`actors`). The browser sends a `page_view` log record per route and the visible time as the session's
+duration. The point: a monitor counts users over any range without keeping a person's days.
 
 ## Blast radius
 

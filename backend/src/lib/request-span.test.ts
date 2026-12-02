@@ -10,7 +10,7 @@ describe('requestSpanAttributes', () => {
       user: { id: 'user-1' },
       proof: { type: 'session' },
       userAgent: 'Mozilla/5.0',
-      usage: { day: '2026-12-01', before: { previousDay: '2026-11-28', previousProjectDay: '2026-11-30' } },
+      usage: { day: '2026-12-01', previousDay: '2026-11-28', previousProjectDay: '2026-11-30' },
     });
     expect(attributes).toEqual({
       'tenant.id': 'tenant-1',
@@ -28,21 +28,25 @@ describe('requestSpanAttributes', () => {
     });
   });
 
-  it('names a first day in an organization as none', () => {
-    const attributes = requestSpanAttributes({
-      organization: { id: 'org-1', name: 'Org', timeZone: null },
-      usage: { day: '2026-12-01', before: { previousDay: 'none', previousProjectDay: '2026-11-30' } },
-    });
-    expect(attributes).toMatchObject({ 'usage.previous_day': 'none', 'usage.previous_project_day': '2026-11-30' });
-  });
-
-  // A failed stamp or a stored day after the request's: "first seen" would be a guess.
-  it('names no zone it lacks, and neither day before that it does not know', () => {
+  // A day before the app does not know is left out: "first seen" would be a guess. `none` says there is no day before.
+  it.each([
+    [
+      'a first day in the organization as none',
+      { previousDay: 'none', previousProjectDay: '2026-11-30' },
+      { 'usage.previous_day': 'none', 'usage.previous_project_day': '2026-11-30' },
+    ],
+    [
+      "the organization's day before alone, where the user's last day lies after this one",
+      { previousDay: '2026-11-28' },
+      { 'usage.previous_day': '2026-11-28' },
+    ],
+    ['no day before after a failed stamp, and no zone it lacks', {}, {}],
+  ])('names %s', (_name, before, named) => {
     const attributes = requestSpanAttributes({
       organization: { id: 'org-1', name: 'Org', timeZone: null },
       user: { id: 'user-1' },
       proof: { type: 'access_token' },
-      usage: { day: '2026-12-01' },
+      usage: { day: '2026-12-01', ...before },
     });
     expect(attributes).toEqual({
       'organization.id': 'org-1',
@@ -50,6 +54,7 @@ describe('requestSpanAttributes', () => {
       'user.id': 'user-1',
       'proof.type': 'access_token',
       'usage.day': '2026-12-01',
+      ...named,
     });
   });
 

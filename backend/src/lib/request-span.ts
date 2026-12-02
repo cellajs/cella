@@ -19,7 +19,7 @@ interface RequestScope {
 /**
  * Who a request acts as and where, as its span's attributes, for a monitor's usage per organization and users-affected
  * counts, with the caller's `User-Agent` and the days the request counts on. The user is its opaque id alone; a field
- * no guard set adds no attribute. The days before come both or neither: neither means unknown, `none` means no day.
+ * no guard set adds no attribute. Each day before comes when the app knows it: absent means unknown, `none` no day.
  */
 export const requestSpanAttributes = ({
   tenant,
@@ -36,7 +36,8 @@ export const requestSpanAttributes = ({
   ...(proof && { 'proof.type': proof.type }),
   ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
   ...(usage && { 'usage.day': usage.day }),
-  ...(usage?.before && { 'usage.previous_day': usage.before.previousDay, 'usage.previous_project_day': usage.before.previousProjectDay }),
+  ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
+  ...(usage?.previousProjectDay && { 'usage.previous_project_day': usage.previousProjectDay }),
 });
 
 /**
@@ -49,6 +50,6 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
   if (!span?.isRecording()) return;
 
   const { tenant, organization, user, proof }: RequestScope = ctx.var;
-  const usage = organization && tenant && (await usageDays({ tenant, organization, user }, at));
+  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof }, at));
   span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, userAgent: ctx.req.header('user-agent'), usage }));
 };

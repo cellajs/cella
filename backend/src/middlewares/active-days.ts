@@ -3,6 +3,7 @@ import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { TTLCache } from '#/lib/ttl-cache';
+import type { ProofType } from '#/modules/activities/activities-db';
 import { activeDaysTable } from '#/modules/actors/active-days-db';
 import { actorsTable } from '#/modules/actors/actors-db';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
@@ -23,20 +24,25 @@ export interface ActiveDays {
 export const noDayBefore = 'none';
 
 /**
- * The user's active day before a request's day in its organization and in any organization: each a `YYYY-MM-DD` or
- * `noDayBefore`. Known for both or for neither.
+ * The user's active day before a request's day in its organization (`previousDay`) and in any organization
+ * (`previousProjectDay`): each a `YYYY-MM-DD`, `noDayBefore`, or absent when unknown.
  */
 interface DaysBefore {
-  previousDay: string;
-  previousProjectDay: string;
+  previousDay?: string;
+  previousProjectDay?: string;
 }
 
-/** The days a request counts on: its calendar day in the organization, `YYYY-MM-DD`, and the days before it when known. */
-export interface UsageDays {
+/**
+ * The days a request counts on: its calendar day in the organization, `YYYY-MM-DD`, and each day before it that the app
+ * knows. A day before is unknown when its pair's last day lies after `day`. Both are absent without a person's proof,
+ * in a tenant kind not counted, and after a failed or late stamp.
+ */
+export interface UsageDays extends DaysBefore {
   day: string;
-  /** Absent without a user, in a tenant kind not counted, and when unknown: a failed or late stamp, a stored day after `day`. */
-  before?: DaysBefore;
 }
+
+/** The proofs a person acts with: an API key acts for a service account. */
+const personProofs = new Set<ProofType>(['session', 'access_token']);
 
 /**
  * The rule of the two days, for a request on `day` and the pair stored before it. A later day moves the pair on, and
@@ -89,9 +95,9 @@ interface StampOpts {
  * and answers the days before it. Each write applies `nextActiveDays` to the latest row under its lock and returns the
  * row it leaves; a write that moves nothing leaves the row as it was. The answer comes from those rows: a concurrent
  * stamp, of the same day or another, has either moved the row before this one locks it or waits for this one.
- * @returns The days before `day`; null when either is unknown.
+ * @returns The days before `day`, each absent when unknown.
  */
-export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, day }: StampOpts): Promise<DaysBefore | null> => {
+export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, day }: StampOpts): Promise<DaysBefore> => {
   const { rows } = await ctx.var.db.execute<{
     last: string;
     previous: string | null;
@@ -116,10 +122,11 @@ export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, 
       to_char(stamp_user.previous_active_day, 'YYYY-MM-DD') AS "userPrevious"
     FROM stamp, stamp_user`);
   const [left] = rows;
-  if (!left) return null;
-  const previousDay = nextActiveDays({ last: left.last, previous: left.previous }, day).previousDay;
-  const previousProjectDay = nextActiveDays({ last: left.userLast, previous: left.userPrevious }, day).previousDay;
-  return previousDay && previousProjectDay ? { previousDay, previousProjectDay } : null;
+  if (!left) return {};
+  return {
+    previousDay: nextActiveDays({ last: left.last, previous: left.previous }, day).previousDay,
+    previousProjectDay: nextActiveDays({ last: left.userLast, previous: left.userPrevious }, day).previousDay,
+  };
 };
 
 /**
@@ -134,17 +141,22 @@ const answered = new TTLCache<DaysBefore | null>({ maxSize: 50_000, defaultTtl: 
  */
 const stampWaitMs = 250;
 
+interface UsageScope {
+  tenant: Pick<TenantModel, 'kind'>;
+  organization: { id: string; timeZone: string | null };
+  user?: { id: string };
+  proof?: { type: ProofType };
+}
+
 /**
- * The days a request at `at` counts on in `organization`. A request with a user in a tenant whose kind is counted
- * waits for the user's first stamp of the day in this process, for `stampWaitMs` at most. A stamp that fails or takes
- * longer, and a tenant kind that is not counted, leave the request its day alone. A late stamp answers the next request.
+ * The days a request at `at` counts on in `organization`. A user's request with a person's proof, in a tenant whose
+ * kind is counted, waits for the user's first stamp of the day in this process, for `stampWaitMs` at most. Any other
+ * request names its day alone and stamps none. A stamp that fails or takes longer leaves the request its day alone, and
+ * a late stamp answers the next request.
  */
-export const usageDays = async (
-  { tenant, organization, user }: { tenant: Pick<TenantModel, 'kind'>; organization: { id: string; timeZone: string | null }; user?: { id: string } },
-  at: Date,
-): Promise<UsageDays> => {
+export const usageDays = async ({ tenant, organization, user, proof }: UsageScope, at: Date): Promise<UsageDays> => {
   const day = calendarDay(at, organization.timeZone);
-  if (!user || !appConfig.tenantKinds[tenant.kind].counted) return { day };
+  if (!user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) return { day };
 
   const opts = { userId: user.id, organizationId: organization.id, day };
   const key = `${opts.userId}:${opts.organizationId}:${day}`;
@@ -162,5 +174,5 @@ export const usageDays = async (
     }),
     stampWaitMs,
   );
-  return before ? { day, before } : { day };
+  return { day, ...before };
 };
