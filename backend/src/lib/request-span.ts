@@ -1,26 +1,55 @@
 import { type Attributes, trace } from '@opentelemetry/api';
+import type { Context } from 'hono';
 import type { Env } from '#/core/context';
+import { type UsageDays, usageDays } from '#/middlewares/active-days';
 
 type Variables = Env['Variables'];
+
+/** Characters of the `User-Agent` header a span keeps; a real browser's stays well below. */
+const userAgentMaxLength = 512;
 
 /** The request variables the guards set of who a request acts as and where; a guard that never ran leaves its field unset. */
 interface RequestScope {
   tenant?: Pick<Variables['tenant'], 'id' | 'name' | 'kind'>;
-  organization?: Pick<Variables['organization'], 'id' | 'name'>;
+  organization?: Pick<Variables['organization'], 'id' | 'name' | 'timeZone'>;
   user?: Pick<Variables['user'], 'id'>;
+  proof?: Pick<NonNullable<Variables['proof']>, 'type'>;
 }
 
 /**
  * Who a request acts as and where, as its span's attributes, for a monitor's usage per organization and users-affected
- * counts. The user is its opaque id alone; a field no guard set adds no attribute.
+ * counts, with the caller's `User-Agent` and the days the request counts on. The user is its opaque id alone; a field
+ * no guard set adds no attribute. Each day before comes when the app knows it: absent means unknown, `none` no day.
  */
-export const requestSpanAttributes = ({ tenant, organization, user }: RequestScope): Attributes => ({
+export const requestSpanAttributes = ({
+  tenant,
+  organization,
+  user,
+  proof,
+  userAgent,
+  usage,
+}: RequestScope & { userAgent?: string; usage?: UsageDays }): Attributes => ({
   ...(tenant && { 'tenant.id': tenant.id, 'tenant.name': tenant.name, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
+  ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
   ...(user && { 'user.id': user.id }),
+  ...(proof && { 'proof.type': proof.type }),
+  ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
+  ...(usage && { 'usage.day': usage.day }),
+  ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
+  ...(usage?.previousProjectDay && { 'usage.previous_project_day': usage.previousProjectDay }),
 });
 
-/** Sets attributes on the active span, which inside the tracing middleware's `next` is the request's server span. */
-export const setRequestSpanAttributes = (attributes: Attributes): void => {
-  trace.getActiveSpan()?.setAttributes(attributes);
+/**
+ * Sets the request's attributes on the active span, which inside the tracing middleware's `next` is the request's
+ * server span. A span that records nothing stamps no active day: a day the monitor never received is no day before.
+ * @param at - When the request started, which picks its day.
+ */
+export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Promise<void> => {
+  const span = trace.getActiveSpan();
+  if (!span?.isRecording()) return;
+
+  const { tenant, organization, user, proof }: RequestScope = ctx.var;
+  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof }, at));
+  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, userAgent: ctx.req.header('user-agent'), usage }));
 };

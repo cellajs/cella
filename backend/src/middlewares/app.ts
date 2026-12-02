@@ -7,7 +7,7 @@ import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
-import { requestSpanAttributes, setRequestSpanAttributes } from '#/lib/request-span';
+import { setRequestSpanAttributes } from '#/lib/request-span';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { clientVersionMiddleware } from '#/middlewares/client-version';
 import { compressResponse } from '#/middlewares/compress';
@@ -41,21 +41,25 @@ app.use(
 
 const requestIdHeader = 'X-Request-Id';
 
-// The span records the request id from the response header, so a trace is searchable by the id a user quotes.
+// The span records the request id from the response header: a trace is searchable by the id a user quotes. It also
+// records the browser's low-entropy client hints: its brand, its platform and whether it is a phone.
 const instrumentRequest = httpInstrumentationMiddleware({
   serviceName: appConfig.name,
   serviceVersion: env.RELEASE_SHA,
+  captureRequestHeaders: ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'],
   captureResponseHeaders: [requestIdHeader],
 });
 const isUntraced = (ctx: Context<Env>) => getCrossSiteRequests().some((request) => request.untraced && request.matches(ctx));
 
-// The span also names the tenant, organization and user the guards set, read before the tracing middleware ends it.
+// The span also names the tenant, organization and user the guards set and the days the request counts on, read before
+// the tracing middleware ends it. The day is the one the request started on.
 app.use('*', (ctx, next) =>
   isUntraced(ctx)
     ? next()
     : instrumentRequest(ctx, async () => {
+        const startedAt = new Date();
         await next();
-        setRequestSpanAttributes(requestSpanAttributes(ctx.var));
+        await setRequestSpanAttributes(ctx, startedAt);
       }),
 );
 

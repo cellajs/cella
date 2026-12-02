@@ -16,19 +16,21 @@ const requestStorage = new AsyncLocalStorage<Context<Env>>();
 
 /**
  * Binds the request to everything its handler runs, installed per request by the global middleware chain: the log
- * facade reads its ids, `ambientRequest` the request itself. It follows await chains, not event emitters or timers, so
- * code invoked from detached callbacks runs outside it.
+ * facade reads its ids, `ambientRequest` the request itself. Promises and timers the request starts keep it; an event
+ * listener runs in the context of the code that emits.
  */
 export const runWithLogContext = <T>(ctx: Context<Env>, fn: () => T): T => requestStorage.run(ctx, fn);
 
 /** The request this code runs in; null in a job, a CDC listener or a detached callback. */
 export const ambientRequest = (): Context<Env> | null => requestStorage.getStore() ?? null;
 
-const extractBase = (ctx: Context<Env> | null) => {
+/** The request's ids for a line, and the tenant's kind beside its id unless the line's own fields name another tenant. */
+const extractBase = (ctx: Context<Env> | null, meta?: LogMeta) => {
   if (!ctx) return {};
   // Pino leaves undefined values out of the line, so unset ids need no guard.
-  const { tenantId, user, organizationId, requestId, session } = ctx.var;
-  return { tenantId, userId: user?.id, organizationId, requestId, sessionId: session?.id };
+  const { tenantId, tenant, user, organizationId, requestId, session } = ctx.var;
+  const ownTenant = !meta || !('tenantId' in meta) || meta.tenantId === tenantId;
+  return { tenantId, ...(ownTenant && { 'tenant.kind': tenant?.kind }), userId: user?.id, organizationId, requestId, sessionId: session?.id };
 };
 
 const logAt =
@@ -41,7 +43,7 @@ const logAt =
     const isError = severity === 'error' || severity === 'fatal';
     if (!isError && ctx && isBenchTraffic(ctx.var.user?.id, ctx.var.tenantId)) return;
 
-    baseLog[severity](msg, { ...extractBase(ctx), ...meta });
+    baseLog[severity](msg, { ...extractBase(ctx, meta), ...meta });
   };
 
 /** Log facade: `log.warn('msg', { err, ...meta })`, binding ids from the ambient request. */

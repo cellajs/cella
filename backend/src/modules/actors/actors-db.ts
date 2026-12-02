@@ -1,4 +1,4 @@
-import { snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { date, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
@@ -26,5 +26,9 @@ export const actorsTable = snakeCase.table('actors', {
   lastSeenAt: isoTimestamp(),
   /** The user's last completed sign-in; null until the first, which picks the welcome redirect and skips the new-device notice. */
   lastSignInAt: isoTimestamp(),
+  /** A user's last active day in any organization, as `active_days` keeps it per organization; null for a service account. */
+  lastActiveDay: date({ mode: 'string' }),
+  /** The user's active day before `lastActiveDay`; null until a second. */
+  previousActiveDay: date({ mode: 'string' }),
   createdAt: timestampColumns.createdAt,
 });
