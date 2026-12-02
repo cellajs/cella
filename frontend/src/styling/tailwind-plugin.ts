@@ -18,21 +18,11 @@ const typography = typographyPlugin() as unknown as { handler: (api: PluginApi) 
 
 /**
  * The parts of the Tailwind setup that CSS can't express, loaded by `@plugin` in tailwind.css: breakpoints from
- * `appConfig.theme.screenSizes` (use-breakpoints reads the same object at runtime), the `focus-ring` variant built on
- * the `sm` one, and the typography plugin with class selectors for not-prose.
+ * `appConfig.theme.screenSizes` (use-breakpoints reads the same object at runtime), and the typography plugin with
+ * class selectors for not-prose. Variants are CSS: tailwind.css declares them and reads the `sm` breakpoint from here.
  */
 export default plugin(
   (api) => {
-    // Where focus draws a ring: from `sm` up, and at any width with a fine pointer. A narrow touch screen draws none, like
-    // a native app; a desktop zoomed to 400% is a 320px viewport and still has to show keyboard focus.
-    api.addVariant('focus-ring', `@media (width >= ${appConfig.theme.screenSizes.sm}), (pointer: fine)`);
-    // That narrow touch screen: no ring needs room between rows, so a dense list trades its gaps for taller tap targets.
-    api.addVariant('no-focus-ring', `@media (width < ${appConfig.theme.screenSizes.sm}) and (pointer: coarse)`);
-
-    // Increased contrast, asked for by the OS or stored on the user. The tokens carry almost all of it (tailwind.css
-    // raises --border, --input and --sidebar-border); this is for the few places that draw no edge at all by default.
-    api.addVariant('more-contrast', ['@media (prefers-contrast: more)', ':root[data-contrast="more"] &']);
-
     typography.handler({
       ...api,
       addVariant: (name, variant) => api.addVariant(name, rewriteNotProse(variant) as never),

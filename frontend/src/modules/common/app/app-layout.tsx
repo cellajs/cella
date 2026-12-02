@@ -59,7 +59,13 @@ function AppContent() {
             <DebugCrash site="content" />
           </Suspense>
         </main>
-        {showCurtain && <div key={channelKey} className="page-enter-curtain" aria-hidden />}
+        {showCurtain && (
+          <div
+            key={channelKey}
+            className="animate-page-enter-curtain bg-background pointer-events-none absolute inset-0 z-90 motion-reduce:animate-none motion-reduce:opacity-0"
+            aria-hidden
+          />
+        )}
       </div>
     </ErrorBoundary>
   );

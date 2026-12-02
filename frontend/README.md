@@ -90,9 +90,11 @@ A text field, select or field-shaped button keeps its resting edge under the poi
 - A local `tw` constant: one file, where the copies must change together or the name says what they cannot.
 - A small component: the same element and behavior in several files.
 - A variant, size or default of the `ui/` primitive that callers override the same way.
-- An `@utility` in [tailwind.css](src/styling/tailwind.css), or in [app-utilities.css](src/styling/app-utilities.css) for an app's own: one style concept across files, when no base or caller class on the element sets the same property.
+- An `@utility` in [tailwind.css](src/styling/tailwind.css), or in [tailwind.app.css](src/styling/tailwind.app.css) for an app's own: one style concept across files, when no base or caller class on the element sets the same property.
 
 A custom utility sorts before plain ones and `cn` cannot drop a base class it overrides, which is the reason for that last condition. Only a primitive's own classes that a sibling primitive shares are exported.
+
+**Stylesheets**: `main.tsx` loads [tailwind.app.css](src/styling/tailwind.app.css), the app's own, which imports the template's [tailwind.css](src/styling/tailwind.css) and comes after it. A `@theme` key there replaces the template's, and a plain rule outranks every utility. CSS that one component needs and classes cannot express sits in a `.css` file beside it, which the component imports: plain CSS that reads tokens through `var()` and loads with the component.
 
 **Motion** has one home per kind of change, and timing comes from [motion-presets.ts](src/modules/common/motion-presets.ts), the motion utilities in [tailwind.css](src/styling/tailwind.css) or a named constant at the top of the file, never a number in JSX:
 

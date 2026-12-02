@@ -7,7 +7,7 @@ import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { Themer } from '~/modules/common/themer';
-import '~/styling/tailwind.css';
+import '~/styling/tailwind.app.css';
 import '~/lib/i18n';
 import '~/lib/otel';
 import '~/modules'; // Composition root: registers every frontend module before first render

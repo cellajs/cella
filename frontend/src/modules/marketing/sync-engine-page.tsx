@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { AboutSection, AboutStatement } from '~/modules/marketing/about/section';
 import { SyncDiagram } from '~/modules/marketing/about/sync-diagram';
+import '~/modules/marketing/glow.css';
 import { InfoGrid } from '~/modules/marketing/info-grid';
 import { MarketingLayout } from '~/modules/marketing/layout';
 import { syncCategoryIcons, syncPageItems } from '~/modules/marketing/marketing-config';
