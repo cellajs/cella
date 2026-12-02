@@ -1164,15 +1164,12 @@ export const zListAttachmentsQuery = z.object({
   q: z.string().max(255).optional(),
   afterSeq: z.int().gte(0).optional(),
   untilSeq: z.int().gte(0).optional(),
+  afterId: z.uuid().optional(),
   orderBy: z
     .enum(['name', 'name asc', 'name desc', 'createdAt', 'createdAt asc', 'createdAt desc', 'contentType', 'contentType asc', 'contentType desc'])
     .optional()
     .default('createdAt desc'),
   channelId: z.uuid().optional(),
-  exactTotal: z
-    .union([z.enum(['true', 'false']), z.boolean()])
-    .optional()
-    .default('false'),
 });
 
 /**
@@ -2061,6 +2058,7 @@ export const zListBundlesQuery = z.object({
   q: z.string().max(255).optional(),
   afterSeq: z.int().gte(0).optional(),
   untilSeq: z.int().gte(0).optional(),
+  afterId: z.uuid().optional(),
   orderBy: z.enum(['name', 'name asc', 'name desc', 'createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt desc'),
 });
 

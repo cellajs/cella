@@ -1407,6 +1407,10 @@ export type ListAttachmentsData = {
      */
     untilSeq?: number;
     /**
+     * Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.
+     */
+    afterId?: string;
+    /**
      * A field to order by, then `asc` or `desc`; ascending when left out.
      */
     orderBy?:
@@ -1420,10 +1424,6 @@ export type ListAttachmentsData = {
       | 'contentType asc'
       | 'contentType desc';
     channelId?: string;
-    /**
-     * Counts the rows for `totalSize`. Without it an organization-wide read without a filter reports a counter the change stream keeps: it leaves out a row the stream has not processed yet and still holds one deleted meanwhile.
-     */
-    exactTotal?: 'true' | 'false' | boolean;
   };
   url: '/tenants/{tenantId}/organizations/{organizationId}/attachments';
 };
@@ -1477,7 +1477,7 @@ export type ListAttachmentsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
+     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
      */
     totalSize: number;
     /**
@@ -4541,6 +4541,10 @@ export type ListBundlesData = {
      */
     untilSeq?: number;
     /**
+     * Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.
+     */
+    afterId?: string;
+    /**
      * A field to order by, then `asc` or `desc`; ascending when left out.
      */
     orderBy?: 'name' | 'name asc' | 'name desc' | 'createdAt' | 'createdAt asc' | 'createdAt desc';
@@ -4593,7 +4597,7 @@ export type ListBundlesResponses = {
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
+     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
      */
     totalSize: number;
     /**

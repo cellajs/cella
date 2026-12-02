@@ -9,7 +9,6 @@ import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { placementFieldsSchema, validatePlacement } from '#/permissions/product-placement';
 import {
   batchResponseSchema,
-  exactTotalSchema,
   maxLength,
   orderByQuerySchema,
   productListQuerySchema,
@@ -122,7 +121,6 @@ export const attachmentListQuerySchema = productListQuerySchema({
   orderBy: orderByQuerySchema(attachmentSortKeys.options, 'createdAt desc'),
   /** Narrows the list to the rows homed at or below one channel; omitted or the organization itself reads org-wide. */
   channelId: validUuidSchema.optional(),
-  exactTotal: exactTotalSchema,
 });
 
 /** Selectable stored-file variants: the cloud variants of the frontend `BlobVariant`. */

@@ -167,37 +167,4 @@ describe('List pages', async () => {
     await adminDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
     await cleanupEntityHierarchy(adminDb, plan);
   });
-
-  // The counter trails the change stream: an export that trusts it misses a row the stream has not processed, or fails on
-  // one deleted meanwhile. `exactTotal` counts the rows.
-  it('counts the rows for exactTotal, whether the counter runs behind or ahead', async () => {
-    const tenant = await createTestTenant(call, 'list-pages-exact');
-    const organization = tenant.organization;
-    const plan = await seedAttachmentHome({ id: organization.id, tenantId: tenant.tenantId }, tenant.user.id);
-    const ids = [generateId(), generateId(), generateId()];
-    for (const id of ids) {
-      await insertAttachmentIn(plan, { id, tenantId: tenant.tenantId, createdBy: tenant.user.id });
-    }
-
-    const totalOf = async (exactTotal: boolean) => {
-      const { data } = await call(listAttachments, {
-        path: { tenantId: tenant.tenantId, organizationId: organization.id },
-        query: { maxPageSize: 1, ...(exactTotal && { exactTotal }) },
-        headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
-      });
-      return (data as Page).totalSize;
-    };
-    for (const counted of [1, 50]) {
-      const counts = { 'e:c:attachment': counted };
-      await adminDb
-        .insert(channelCountersTable)
-        .values({ channelKey: organization.id, counts })
-        .onConflictDoUpdate({ target: channelCountersTable.channelKey, set: { counts } });
-      expect({ counted, total: await totalOf(false), exact: await totalOf(true) }).toEqual({ counted, total: counted, exact: 3 });
-    }
-
-    await adminDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
-    await adminDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
-    await cleanupEntityHierarchy(adminDb, plan);
-  });
 });

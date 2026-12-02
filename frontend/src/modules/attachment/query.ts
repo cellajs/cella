@@ -61,13 +61,8 @@ const keys = {
   },
 };
 // A narrowed range fetch names the channel that covers the due views; org-wide passes none.
-registerEntityQueryKeys(
-  'attachment',
-  keys,
-  ({ organizationId, tenantId, channelId, query, rangeKey }) =>
-    listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId }, headers: { 'x-range-key': rangeKey } }),
-  ({ organizationId, tenantId, channelId, query }) =>
-    listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId, orderBy: 'createdAt asc', exactTotal: true } }),
+registerEntityQueryKeys('attachment', keys, ({ organizationId, tenantId, channelId, query, rangeKey }) =>
+  listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId }, headers: { 'x-range-key': rangeKey } }),
 );
 export const attachmentQueryKeys = keys;
 
