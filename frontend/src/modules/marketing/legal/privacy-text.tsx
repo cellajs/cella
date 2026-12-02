@@ -1,9 +1,8 @@
 import { appConfig } from 'shared';
 import { monitoringEnabled } from '~/lib/monitoring';
-import { copyDays } from '~/lib/retention-schedule';
 import { LegalContact, SupportEmailLink } from '~/modules/marketing/legal/legal-contact';
 import { LegalSection } from '~/modules/marketing/legal/legal-section';
-import { ProcessedDataTypes, RetentionTable, Subprocessors } from '~/modules/marketing/legal/legal-tables';
+import { ProcessedDataTypes, RetentionSchedule, RetentionSummary, Subprocessors } from '~/modules/marketing/legal/legal-tables';
 
 export function PrivacyText() {
   const appName = appConfig.name;
@@ -12,7 +11,7 @@ export function PrivacyText() {
 
   return (
     <div id="privacy-content">
-      <LegalSection subject="privacy" id="overview" lastUpdated="December 1, 2026">
+      <LegalSection subject="privacy" id="overview" lastUpdated="December 2, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
@@ -52,11 +51,8 @@ export function PrivacyText() {
       </LegalSection>
 
       <LegalSection subject="privacy" id="retention">
-        <RetentionTable />
-        <p>
-          We back up the database daily and keep each backup, in the EU, for {copyDays} days, to recover from a disaster and for nothing else. Earlier
-          versions of stored files are kept as long.
-        </p>
+        <RetentionSummary />
+        <RetentionSchedule />
       </LegalSection>
 
       <LegalSection subject="privacy" id="data-processing">
