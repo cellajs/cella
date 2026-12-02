@@ -3,13 +3,16 @@ import {
   browserSessionIntegration,
   browserTracingCoreIntegration,
   captureException,
+  captureSession,
   type ErrorEvent,
   fetchTracingIntegration,
   getIsolationScope,
   init,
+  logger,
+  setAttribute,
   setUser,
 } from '@sentry/browser';
-import { isNotFound, isRedirect } from '@tanstack/react-router';
+import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import type { CleanSpanAttributes } from 'shared/tracing';
@@ -18,16 +21,17 @@ import { monitoringDsn } from 'shared/utils/monitoring-dsn';
 import { scrubUrl } from 'shared/utils/scrub-url';
 import { env } from '~/env';
 import { ApiError } from '~/lib/api';
+import { boundaryOf } from '~/lib/boundary';
 import { useUserStore } from '~/modules/user/user-store';
 
 /**
- * The DSN this page reports its errors and sessions to, in the Sentry envelope protocol. In development and tunnel
- * `VITE_MONITORING_DSN` wins when this machine sets it; without it, and in every other mode, the mode's config names the
- * DSN (`monitoringDsn`). A build machine's variable never redirects a deployed page. Empty, nothing is sent.
+ * The DSN this page reports its errors, sessions and page views to, in the Sentry envelope protocol. In development and
+ * tunnel `VITE_MONITORING_DSN` wins when this machine sets it; without it, and in every other mode, the mode's config
+ * names the DSN (`monitoringDsn`). A build machine's variable never redirects a deployed page. Empty, nothing is sent.
  */
 const dsn = (appConfig.mode === 'development' || appConfig.mode === 'tunnel' ? env.VITE_MONITORING_DSN : undefined) ?? monitoringDsn;
 
-/** Whether the browser reports its errors and sessions. */
+/** Whether the browser reports its errors, sessions and page views. */
 export const monitoringEnabled = !!dsn;
 
 /** Names the signed-in user by their opaque id and nothing else, or nobody; a session keeps the user it started with. */
@@ -69,6 +73,64 @@ const scrubBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {
   return breadcrumb;
 };
 
+/** The host name a URL names, without its port; empty for no URL, such as an empty `document.referrer`. */
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+};
+
+/** A host name a record may carry. */
+const plainHost = /^[A-Za-z0-9.-]{1,253}$/;
+
+/** A campaign value a record may carry: short and plain, so an address or free text stays in the browser. */
+const plainCampaign = /^[A-Za-z0-9._~+-]{1,100}$/;
+
+/**
+ * Where a page load came from, which its first page view carries: the referring site's host name and the link's
+ * campaign. A referrer on the page's own host is a reload or a link inside the app, and counts as none.
+ */
+export const arrivalOf = (referrer: string, page: Pick<Location, 'hostname' | 'search'>): Record<string, string> => {
+  const arrival: Record<string, string> = {};
+  const referrerHost = hostOf(referrer);
+  if (plainHost.test(referrerHost) && referrerHost !== page.hostname) arrival['page.referrer_host'] = referrerHost;
+  const search = new URLSearchParams(page.search);
+  for (const key of ['source', 'medium', 'campaign']) {
+    const value = search.get(`utm_${key}`);
+    if (value && plainCampaign.test(value)) arrival[`utm.${key}`] = value;
+  }
+  return arrival;
+};
+
+/**
+ * Sums the time the page is visible and, each time it hides, sends the sum in seconds as the session's duration. No
+ * update the SDK sends of its own carries one: the session starts ignoring its duration.
+ */
+const trackVisibleTime = () => {
+  let visibleMs = 0;
+  let shownAt = document.visibilityState === 'visible' ? performance.now() : undefined;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      shownAt ??= performance.now();
+      return;
+    }
+    if (shownAt === undefined) return;
+    visibleMs += performance.now() - shownAt;
+    shownAt = undefined;
+    const session = getIsolationScope().getSession();
+    if (!session) return;
+    session.duration = visibleMs / 1000;
+    // An update says when it was sent, as the SDK's own updates do.
+    session.timestamp = Date.now() / 1000;
+    captureSession();
+  });
+};
+
+/** What the page load's first page view adds, read before the router rewrites the address; undefined once it is sent. */
+let arrival: Record<string, string> | undefined;
+
 if (monitoringEnabled) {
   // Set before the session starts: a page loaded signed in names its user in the session's first update.
   let userId = useUserStore.getState().user?.id ?? null;
@@ -107,7 +169,30 @@ if (monitoringEnabled) {
     setSessionBaggage(request.headers);
     return request;
   });
+
+  // Every log record names the page load's session, as every API request does.
+  const sessionId = pageSessionId();
+  if (sessionId) setAttribute('session.id', sessionId);
+  arrival = arrivalOf(document.referrer, window.location);
+  trackVisibleTime();
 }
+
+/**
+ * Sends a `page_view` log record each time the router resolves a new path: the route's pattern and the boundary of
+ * its layout, never the address. An address no route matches and a route that answers not found send none.
+ */
+export const trackPageViews = (router: AnyRouter) => {
+  if (!monitoringEnabled) return;
+  router.subscribe('onResolved', ({ pathChanged }) => {
+    if (!pathChanged) return;
+    const { matches } = router.state;
+    const route = matches.at(-1);
+    if (!route || matches.some((match) => match.status === 'notFound' || match._notFound)) return;
+    const boundary = boundaryOf(matches.map((match) => match.staticData));
+    logger.info('page_view', { 'url.template': route.fullPath, ...(boundary && { 'page.boundary': boundary }), ...arrival });
+    arrival = undefined;
+  });
+};
 
 /**
  * Reports an ok API response the SDK refused because it does not match the spec: a handler bug, or an older client

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { requestSpanAttributes } from '#/lib/request-span';
 
-// The attribute names a monitor reads from a request span to count usage per organization and the users an error reached.
+// The attribute names a monitor reads from a request span to count usage per organization and day and the users an error reached.
 describe('requestSpanAttributes', () => {
-  it('names the tenant, the organization and the user', () => {
+  it('names the tenant, the organization, the user, the proof, the browser and the days', () => {
     const attributes = requestSpanAttributes({
       tenant: { id: 'tenant-1', name: 'Tenant one', kind: 'live' },
-      organization: { id: 'org-1', name: 'Org' },
+      organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam' },
       user: { id: 'user-1' },
+      proof: { type: 'session' },
+      userAgent: 'Mozilla/5.0',
+      usage: { day: '2026-12-01', previousDay: '2026-11-28', previousProjectDay: '2026-11-30' },
     });
     expect(attributes).toEqual({
       'tenant.id': 'tenant-1',
@@ -15,7 +18,43 @@ describe('requestSpanAttributes', () => {
       'tenant.kind': 'live',
       'organization.id': 'org-1',
       'organization.name': 'Org',
+      'organization.timezone': 'Europe/Amsterdam',
       'user.id': 'user-1',
+      'proof.type': 'session',
+      'user_agent.original': 'Mozilla/5.0',
+      'usage.day': '2026-12-01',
+      'usage.previous_day': '2026-11-28',
+      'usage.previous_project_day': '2026-11-30',
+    });
+  });
+
+  // A day before the app does not know is left out: "first seen" would be a guess. `none` says there is no day before.
+  it.each([
+    [
+      'a first day in the organization as none',
+      { previousDay: 'none', previousProjectDay: '2026-11-30' },
+      { 'usage.previous_day': 'none', 'usage.previous_project_day': '2026-11-30' },
+    ],
+    [
+      "the organization's day before alone, where the user's last day lies after this one",
+      { previousDay: '2026-11-28' },
+      { 'usage.previous_day': '2026-11-28' },
+    ],
+    ['no day before after a failed stamp, and no zone it lacks', {}, {}],
+  ])('names %s', (_name, before, named) => {
+    const attributes = requestSpanAttributes({
+      organization: { id: 'org-1', name: 'Org', timeZone: null },
+      user: { id: 'user-1' },
+      proof: { type: 'access_token' },
+      usage: { day: '2026-12-01', ...before },
+    });
+    expect(attributes).toEqual({
+      'organization.id': 'org-1',
+      'organization.name': 'Org',
+      'user.id': 'user-1',
+      'proof.type': 'access_token',
+      'usage.day': '2026-12-01',
+      ...named,
     });
   });
 

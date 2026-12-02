@@ -1,5 +1,6 @@
 import { createRouter } from '@tanstack/react-router';
 import { type BoundaryType, boundaryOf } from '~/lib/boundary';
+import { trackPageViews } from '~/lib/monitoring';
 import type { PlacementDescriptor, Slot } from '~/lib/placements';
 import { sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { PageSpinner } from '~/modules/common/spinner';
@@ -35,6 +36,7 @@ export const router = createRouter({
 });
 
 setRouter(router);
+trackPageViews(router);
 
 const cleanupOnBoundaryChange = (current?: BoundaryType, pending?: BoundaryType) => {
   if (!current || !pending || current === pending) return;

@@ -64,6 +64,7 @@ export function classifyRlsTables(): {
     'notifications',
     'notification_preferences',
     'push_subscriptions',
+    'active_days',
     'product_counters',
     'connections',
     'tenants',
