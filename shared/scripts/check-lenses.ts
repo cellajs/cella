@@ -23,9 +23,10 @@ const reservedFields = new Set<string>([
   'createdBy',
   'updatedAt',
   'updatedBy',
-  // CDC counter logic reads (cdc/src/utils/count-deltas.ts)
-  'role',
-  'declinedAt',
+  // What the CDC counters read on an entity row (cdc/src/utils/count-deltas.ts): liveness, the stamp and the home channel
+  'deletedAt',
+  'publishedAt',
+  ...appConfig.channelEntityTypes.map((type) => appConfig.entityIdColumnKeys[type]),
   // Declared entity-embedding host columns
   ...appConfig.productEmbeddings.map((embedding) => embedding.hostColumn),
 ]);

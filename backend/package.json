@@ -15,7 +15,7 @@
     "ts": "cd .. && tsgo -p backend/tsconfig.json --pretty --checkers 2",
     "tsperf": "tsgo --incremental false --extendedDiagnostics",
     "build": "cross-env NODE_ENV=production rolldown -c",
-    "stop": "tsx scripts/stop-database.ts",
+    "docker:down": "tsx scripts/stop-database.ts",
     "seed": "tsx scripts/seeds.ts",
     "bench:seed": "tsx bench/data-setup.ts",
     "bench:teardown": "tsx bench/data-setup.ts --teardown",
