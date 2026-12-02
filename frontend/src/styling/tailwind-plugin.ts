@@ -19,7 +19,7 @@ const typography = typographyPlugin() as unknown as { handler: (api: PluginApi) 
 /**
  * The parts of the Tailwind setup that CSS can't express, loaded by `@plugin` in tailwind.css: breakpoints from
  * `appConfig.theme.screenSizes` (use-breakpoints reads the same object at runtime), the `focus-ring` variant built on
- * the `sm` one, the container's 1400px cap, and the typography plugin with class selectors for not-prose.
+ * the `sm` one, and the typography plugin with class selectors for not-prose.
  */
 export default plugin(
   (api) => {
@@ -43,7 +43,6 @@ export default plugin(
     theme: {
       ...typography.config.theme,
       screens: appConfig.theme.screenSizes,
-      container: { screens: { '2xl': '1400px' } },
     },
   },
 );

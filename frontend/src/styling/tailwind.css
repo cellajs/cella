@@ -4,7 +4,7 @@
 @import "./app.css" layer(app); /* App-owned styles, ranked last */
 @import "./app-utilities.css"; /* App-owned utilities and variants, which a layered import refuses */
 
-/* Breakpoints, the container cap and typography: the parts that need JS. */
+/* Breakpoints and typography: the parts that need JS. */
 @plugin "./tailwind-plugin.ts";
 
 /* `:is` keeps the specificity of the `.dark` ancestor; v4's documented `:where` form would drop it. */
@@ -17,8 +17,12 @@
 @theme {
   /* Where running text breaks, read by `max-w-measure`: one right edge across descriptions, help text and long values. */
   --container-measure: 48rem;
-  /* Where a settings layout stops, read by `max-w-form`: the page column's cap, in px as that cap is (tailwind-plugin.ts). */
-  --container-form: 1400px;
+  /* The page column, gutters included: `container` stops here. A page splits it into an aside and content (AsideLayout). */
+  --container-page: 87.5rem;
+  --container-aside: 20rem;
+  /* The content beside an aside at full page width, less two 1rem gutters and the 1rem gap. A page without an aside
+     centers its content at this width. It resolves on :root: an app overrides page or aside there, never on one page. */
+  --container-content: calc(var(--container-page) - var(--container-aside) - 3rem);
   --font-sans:
     "Inter Variable", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Noto Color Emoji";
@@ -523,6 +527,12 @@
   }
 }
 
+/* Extends Tailwind's container: this max-width comes after its breakpoint steps and replaces them. */
+@utility container {
+  @apply mx-auto px-3 sm:px-4;
+  max-width: var(--container-page);
+}
+
 @utility no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -1023,10 +1033,6 @@
   [contenteditable],
   textarea {
     @apply text-wrap;
-  }
-
-  .container {
-    @apply max-w-400 w-full px-3 sm:px-4 mx-auto;
   }
 
   /* In focus view, a scope (app or docs main) shows only the focus-view-container and its ancestors */
