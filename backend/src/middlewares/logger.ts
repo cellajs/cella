@@ -17,7 +17,8 @@ export const loggerMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   const status = ctx.res.status;
   const responseTime = Date.now() - start;
   const { user, tenantId, requestId, session } = ctx.var;
-  const userId = user?.id || 'na';
+  // Absent without a user: an exported `user.id` is a user's id.
+  const userId = user?.id;
   const sessionId = session?.id;
 
   // Outside production, bench traffic logs its server errors alone.

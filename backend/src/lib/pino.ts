@@ -29,7 +29,7 @@ export const requestLogger = createLogger({
     colorize: false,
     singleLine: false,
     ignore: 'pid,hostname,level',
-    messageFormat: '{method} {status} {url} ({responseTime}ms) @{userId}',
+    messageFormat: '{method} {status} {url} ({responseTime}ms){if userId} @{userId}{end}',
     hideObject: true,
   },
 });

@@ -177,8 +177,11 @@ if (monitoringEnabled) {
   trackVisibleTime();
 }
 
+/** A page view's name, as the record's body and its `event.name`: a monitor knows the record by the attribute. */
+const pageViewEvent = 'page.viewed';
+
 /**
- * Sends a `page_view` log record each time the router resolves a new path: the route's pattern and the boundary of
+ * Sends a `page.viewed` log record each time the router resolves a new path: the route's pattern and the boundary of
  * its layout, never the address. An address no route matches and a route that answers not found send none.
  */
 export const trackPageViews = (router: AnyRouter) => {
@@ -189,7 +192,12 @@ export const trackPageViews = (router: AnyRouter) => {
     const route = matches.at(-1);
     if (!route || matches.some((match) => match.status === 'notFound' || match._notFound)) return;
     const boundary = boundaryOf(matches.map((match) => match.staticData));
-    logger.info('page_view', { 'url.template': route.fullPath, ...(boundary && { 'page.boundary': boundary }), ...arrival });
+    logger.info(pageViewEvent, {
+      'event.name': pageViewEvent,
+      'url.template': route.fullPath,
+      ...(boundary && { 'page.boundary': boundary }),
+      ...arrival,
+    });
     arrival = undefined;
   });
 };

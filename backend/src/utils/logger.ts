@@ -29,8 +29,10 @@ const extractBase = (ctx: Context<Env> | null, meta?: LogMeta) => {
   if (!ctx) return {};
   // Pino leaves undefined values out of the line, so unset ids need no guard.
   const { tenantId, tenant, user, organizationId, requestId, session } = ctx.var;
-  const ownTenant = !meta || !('tenantId' in meta) || meta.tenantId === tenantId;
-  return { tenantId, ...(ownTenant && { 'tenant.kind': tenant?.kind }), userId: user?.id, organizationId, requestId, sessionId: session?.id };
+  // Either spelling: the export names a line's `tenantId` as `tenant.id`.
+  const namesOtherTenant = (key: string) => !!meta && key in meta && meta[key] !== tenantId;
+  const ownTenant = !namesOtherTenant('tenantId') && !namesOtherTenant('tenant.id');
+  return { tenantId, ...(ownTenant && { tenantKind: tenant?.kind }), userId: user?.id, organizationId, requestId, sessionId: session?.id };
 };
 
 const logAt =

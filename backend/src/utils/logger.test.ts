@@ -13,7 +13,7 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-// A monitor that counts named log records leaves demo and test tenants out by the record's `tenant.kind`.
+// A monitor that counts named log records leaves demo and test tenants out by the kind a record names.
 describe('log', () => {
   it("names the request tenant's kind beside its id alone", async () => {
     const [{ id }] = await adminDb.insert(tenantsTable).values({ name: 'Test tenant', kind: 'test' }).returning({ id: tenantsTable.id });
@@ -21,7 +21,7 @@ describe('log', () => {
     if (!tenant) throw new Error('The tenant row did not load');
     const lines: Record<string, unknown>[] = [];
     vi.spyOn(baseLog, 'info').mockImplementation((_msg, meta) => {
-      lines.push({ tenantId: meta?.tenantId, kind: meta?.['tenant.kind'] });
+      lines.push({ tenantId: meta?.['tenant.id'] ?? meta?.tenantId, kind: meta?.tenantKind });
     });
 
     const app = new Hono<Env>();
@@ -31,6 +31,7 @@ describe('log', () => {
       ctx.set('tenant', tenant);
       log.info('In the tenant');
       log.info('Of another tenant', { tenantId: 'other1' });
+      log.info('Of another tenant, named as the export names it', { 'tenant.id': 'other2' });
       return ctx.body(null, 204);
     });
     expect((await app.request('/')).status).toBe(204);
@@ -39,6 +40,7 @@ describe('log', () => {
     expect(lines).toEqual([
       { tenantId: id, kind: 'test' },
       { tenantId: 'other1', kind: undefined },
+      { tenantId: 'other2', kind: undefined },
       { tenantId: undefined, kind: undefined },
     ]);
   });

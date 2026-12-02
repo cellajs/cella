@@ -187,7 +187,7 @@ export const sharedDataTypes: SharedDataType[] = (
         'days you were last active',
         'browser, language and time zone',
         'user, organization and workspace ids',
-        'sign-in session and page load ids',
+        'page load ids',
         'organization and workspace names',
       ],
       dataSubjects: ['end users'],

@@ -39,9 +39,8 @@ export function PrivacyText() {
           When our servers report to a monitoring service, they send a record of each request they handle: its time, route, address without secrets,
           status and duration, your browser, your user id, the kind of proof it carried (a sign-in session, an API key or an access token), the id and
           name of your organization and of its workspace, your organization's time zone, and, when our error monitoring runs in your browser, the
-          random id of the page load that made it. Their log lines carry your user id, the id of your sign-in session, and an error's message and
-          stack. These records leave out your IP address, passwords and sign-in tokens, and the database queries in them carry none of the values you
-          entered.
+          random id of the page load that made it. Their log lines carry your user id and an error's message and stack. These records leave out your
+          IP address, passwords and sign-in tokens, and the database queries in them carry none of the values you entered.
         </p>
         <p>
           A request in your organization also names the day it falls on there, and the day you were last active before it, in your organization and
