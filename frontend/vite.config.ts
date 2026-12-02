@@ -97,10 +97,10 @@ const thumbnailHash = createHash('sha256')
   .digest('hex');
 const thumbnailUrl = new URL(`/thumbnail.jpg?v=${thumbnailHash.slice(0, 8)}`, frontendUrl).href;
 
-/** The tagline the thumbnail shows, in English: `common.json` with the app's `app.json` over it. */
+/** The tagline the thumbnail shows, in English: `common.json` with the app's `common.app.json` over it. */
 const tagline = (() => {
   const read = (file: string) => JSON.parse(readFileSync(path.resolve(repoRoot, `shared/locales/en/${file}.json`), 'utf8'));
-  return { ...read('common'), ...read('app') }['tagline.text'];
+  return { ...read('common'), ...read('common.app') }['tagline.text'];
 })();
 
 // Tunnel mode: frontendUrl is the public ngrok origin (no port); Vite still listens locally.

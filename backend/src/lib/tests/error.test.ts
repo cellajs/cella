@@ -1,6 +1,7 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { DatabaseError } from 'pg';
+import { toRuntimeNamespaces } from 'shared/utils/locale-namespaces';
 import { describe, expect, it } from 'vitest';
 import { AppError, type ErrorKey } from '#/core/error';
 import { toClientError } from '#/lib/error';
@@ -116,11 +117,12 @@ describe('AppError', () => {
   });
 
   it("reads a type from the app's own texts first, so an app adds types and can reword a template one", () => {
-    i18n.addResourceBundle('en', 'appError', {
-      label_mode_locked: 'Mode is fixed',
-      'label_mode_locked.text': 'A primary label keeps its mode.',
-      slug_exists: 'Handle taken',
+    const errorTexts = { ...i18n.getResourceBundle('en', 'error') };
+    const { error } = toRuntimeNamespaces({
+      error: errorTexts,
+      'error.app': { label_mode_locked: 'Mode is fixed', 'label_mode_locked.text': 'A primary label keeps its mode.', slug_exists: 'Handle taken' },
     });
+    i18n.addResourceBundle('en', 'error', error, true, true);
 
     try {
       const refusal = new AppError(409, 'label_mode_locked' as ErrorKey, 'warn');
@@ -129,7 +131,8 @@ describe('AppError', () => {
 
       expect(toClientError(new AppError(409, 'slug_exists', 'warn')).title).toBe('Handle taken');
     } finally {
-      i18n.removeResourceBundle('en', 'appError');
+      i18n.removeResourceBundle('en', 'error');
+      i18n.addResourceBundle('en', 'error', errorTexts);
     }
   });
 });

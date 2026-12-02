@@ -11,7 +11,7 @@ const initOptions: InitOptions = {
   // secrets: importing `env` here would fail their boot on its validation.
   // biome-ignore lint/style/noProcessEnv: see above
   debug: process.env.DEBUG === 'true',
-  ns: ['backend', 'c', 'error', 'appError'],
+  ns: ['backend', 'c', 'error'],
   supportedLngs: appConfig.languageCodes,
   load: 'languageOnly',
   fallbackLng: appConfig.defaultLanguageCode,

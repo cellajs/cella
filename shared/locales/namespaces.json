@@ -1,3 +1,4 @@
 {
-  "c": ["common", "app"]
+  "c": ["common", "common.app"],
+  "error": ["error", "error.app"]
 }

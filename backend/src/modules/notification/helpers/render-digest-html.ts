@@ -35,7 +35,7 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
 }
 
 /**
- * One digest line as HTML, from `c:email.digest_line.<kind>` (apps add theirs to `app.json`) with the
+ * One digest line as HTML, from `c:email.digest_line.<kind>` (apps add theirs to `common.app.json`) with the
  * generic line as fallback. Kept short: the email links through and never reproduces the thread.
  * The title is interpolated escaped; any markup around it lives in the translation string.
  * @param kind - Notification kind, selecting the line's translation key.

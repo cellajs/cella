@@ -37,7 +37,13 @@ const writeIfChanged = async (file: string, content: string) => {
  */
 export const writeLocaleTypes = async (srcDir: string) => {
   const files = await readLanguage(srcDir, typesLanguage);
-  const identifier = (file: string) => `${typesLanguage}${file.charAt(0).toUpperCase()}${file.slice(1)}`;
+  // `common.app` imports as `enCommonApp`
+  const identifier = (file: string) =>
+    typesLanguage +
+    file
+      .split('.')
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('');
   const imports = Object.keys(files)
     .sort()
     .map((file) => `import type ${identifier(file)} from './${typesLanguage}/${file}.json';`);

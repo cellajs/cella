@@ -12,7 +12,7 @@ import { formErrorMessage } from '~/utils/form-error-message';
 const initOptions: InitOptions = {
   resources: locales,
   debug: env.VITE_DEBUG_I18N,
-  ns: ['c', 'about', 'error', 'appError'],
+  ns: ['c', 'about', 'error'],
   partialBundledLanguages: true,
   supportedLngs: appConfig.languageCodes,
   load: 'languageOnly',

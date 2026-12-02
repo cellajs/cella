@@ -102,7 +102,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
           />
         )}
       </span>
-      {/* One `c:notification.<kind>` sentence per vocabulary kind, and one without its channel; apps add theirs to app.json */}
+      {/* One `c:notification.<kind>` sentence per vocabulary kind, and one without its channel; apps add theirs to common.app.json */}
       <span className="group-data-read/notification:text-muted-foreground min-w-0 text-sm wrap-break-word">
         {t(hasChannel ? `c:notification.${notification.kind}` : `c:notification.${notification.kind}.no_channel`, {
           actor: actor?.givenName || actor?.name || t('c:someone'),
