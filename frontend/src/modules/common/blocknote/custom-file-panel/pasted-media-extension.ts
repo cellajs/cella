@@ -10,12 +10,10 @@ import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-
 import { flagUploading, isFlaggedUploading } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
 import { mediaAsLines, mediaLine, pictureTaker, type TakenPicture } from '~/modules/common/blocknote/helpers/pasted-media';
-import type { InsertedBlocks } from '~/modules/common/blocknote/helpers/text-file';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { AnyBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 const pluginKey = new PluginKey('pasted-media');
 
-// Both read per paste: a host's media changes between renders
 interface PastedMediaExtensionOptions {
   getOrganizationId: () => string | undefined;
   getMedia: () => AttachmentMedia | undefined;
@@ -64,7 +62,7 @@ interface WrittenLine {
   href?: string;
 }
 
-const writtenLine = (block: InsertedBlocks[number]): WrittenLine => {
+const writtenLine = (block: InsertedBlock): WrittenLine => {
   const parts: unknown[] = Array.isArray(block.content) ? block.content : [];
   const texts = (list: unknown[]): string =>
     list
@@ -103,7 +101,7 @@ const keepWritten = (state: EditorState, written: ReadonlyMap<string, WrittenLin
 interface BroughtPicture extends TakenPicture {
   // The block that holds the picture's place until its upload's own block takes it
   id: string;
-  block: InsertedBlocks[number];
+  block: InsertedBlock;
 }
 
 // One upload for the pictures of a paste: their blocks go in after the first place, then each moves to its own, which its upload fills in by id
@@ -168,14 +166,14 @@ export const pastedMediaExtension = createExtension(({ editor, options }: Extens
             const media = options.getMedia();
             const take = pictureTaker(maxFilesPerUpload);
             const brought: BroughtPicture[] = [];
-            const placeOf = (block: InsertedBlocks[number]) => {
+            const placeOf = (block: InsertedBlock) => {
               const picture = take(block);
               if (!picture) return undefined;
               const id = crypto.randomUUID();
               brought.push({ ...picture, id, block });
               return [{ id, type: 'image', props: { name: picture.name } }];
             };
-            const record = (line: InsertedBlocks[number] & { id: string }) => written.set(line.id, writtenLine(line));
+            const record = (line: InsertedBlock & { id: string }) => written.set(line.id, writtenLine(line));
             const attachmentAt = (url: string) => attachmentAtAddress(url, ctx.organizationId);
             const converted = convertSlice(slice, ctx, (blocks) =>
               mediaAsLines(blocks, { ...ctx, bringIn: media && placeOf, written: record, attachmentAt }),

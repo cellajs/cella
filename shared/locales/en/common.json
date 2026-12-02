@@ -370,7 +370,6 @@
   "export.files_unavailable.text": "This server cannot pack files.",
   "export.go_to_exports": "Go to exports",
   "export.handed_over.text": "Packing on the server. You will get a notification.",
-  "export.keep_exporting": "Continue",
   "export.level": "Include",
   "export.level.data": "Data",
   "export.level.data.text": "The raw data.",

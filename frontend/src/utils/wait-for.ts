@@ -1,5 +1,19 @@
 export const waitFor = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** `promise`, or a rejection with the signal's reason once the signal aborts. */
+export const abortable = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+};
+
+/** A wait of `ms`, or a rejection with the signal's reason once it aborts. */
+export const pause = (ms: number, signal?: AbortSignal) => abortable(ms > 0 ? waitFor(ms) : Promise.resolve(), signal);
+
 /**
  * How long a caller waits for a step before it goes on without it, in ms: the short one for a step whose loss costs
  * little, the long one where giving up costs the person something (their session, a question, the stored cache).

@@ -28,7 +28,6 @@ interface PendingPaste {
   /** The anchor's height before the paste, to tell how much the paste added. */
   anchorHeight: number;
   viewOf?: (anchor: Element) => ScrollView;
-  /** The anchor's start showed before the paste. */
   startInView: boolean;
   /** The caret line's top before the paste, while it showed. */
   caretTop?: number;

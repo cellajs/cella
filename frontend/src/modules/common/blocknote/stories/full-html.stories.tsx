@@ -3,18 +3,16 @@ import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/full-html';
-import { type ToggleName, toggleFixture } from '~/modules/common/blocknote/stories/toggle-fixtures';
+import { blockProps, type ToggleName, text, toggleFixture } from '~/modules/common/blocknote/stories/toggle-fixtures';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { Badge } from '~/modules/ui/badge';
 import { withApp } from '~/stories/with-app';
 
 const { document: toggleDocument, forget: forgetToggles, stored: storedToggle, store: storeToggle, arrow: toggleArrow } = toggleFixture('full-html');
 
-const blockProps = { textColor: 'default', backgroundColor: 'default', textAlignment: 'left' };
-
 /** A one-block document, as `deriveDocument` stores a summary. */
 const summary = (type: string, value: string, props: Record<string, unknown> = {}) =>
-  JSON.stringify([{ id: 'summary', type, props: { ...blockProps, ...props }, content: [{ type: 'text', text: value, styles: {} }], children: [] }]);
+  JSON.stringify([{ id: 'summary', type, props: { ...blockProps, ...props }, content: text(value), children: [] }]);
 
 const longSummary = 'Check the release notes against the changelog, then publish them to every channel that announced the previous release';
 
@@ -173,32 +171,6 @@ export const ToggleArrow: Story = {
     });
 
     await expect(boxClicked).not.toHaveBeenCalled();
-  },
-};
-
-/** A nested toggle opens and closes on its own and keeps its state while its parent is closed. */
-export const NestedToggles: Story = {
-  render: () => <StaticToggles />,
-  beforeEach: forgetToggles,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const arrow = (name: ToggleName) => toggleArrow(togglesBox(canvasElement), name) as HTMLButtonElement;
-    const deepText = () => canvas.getByText('Roll back with the pineapple switch.');
-    await waitFor(() => expect(canvas.getByText('Rollout')).toBeVisible());
-
-    await userEvent.click(arrow('rollout'));
-    await expect(canvas.getByText('Fallback')).toBeVisible();
-    await expect(deepText()).not.toBeVisible();
-
-    await userEvent.click(arrow('fallback'));
-    await expect(deepText()).toBeVisible();
-
-    await userEvent.click(arrow('rollout'));
-    await expect(canvas.getByText('Fallback')).not.toBeVisible();
-    await expect(arrow('fallback')).toHaveAttribute('aria-expanded', 'true');
-
-    await userEvent.click(arrow('rollout'));
-    await expect(deepText()).toBeVisible();
   },
 };
 

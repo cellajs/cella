@@ -11,31 +11,20 @@ import { sizeOf, stringProp } from '~/modules/common/blocknote/custom-elements/m
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { formatList } from '~/utils/format-list';
+import { abortable } from '~/utils/wait-for';
 
 export interface GroupDownloadOptions {
   /** The zip's name without `.zip`; without one it is named by the date. */
   zipName?: string;
-  signal?: AbortSignal;
+  signal: AbortSignal;
   /** Called with the bytes fetched so far. */
-  onProgress?: (bytes: number) => void;
+  onProgress: (bytes: number) => void;
 }
 
 type FetchedFile = ZipFile & { bytes: Uint8Array<ArrayBuffer>; type: string };
 
 // Of what a group holds, only SVG shrinks under deflate: pictures, video, PDF and Office files are compressed already
 const deflates = (name: string, mimeType: string) => mimeType === 'image/svg+xml' || (!mimeType && /\.svg$/i.test(name));
-
-/** `promise`, or its rejection with the signal's reason once the signal aborts. */
-const unlessAborted = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> =>
-  signal
-    ? Promise.race([
-        promise,
-        new Promise<never>((_, reject) => {
-          if (signal.aborted) reject(signal.reason);
-          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-        }),
-      ])
-    : promise;
 
 /** A body's bytes in one buffer, each chunk's length reported as it arrives. */
 async function readBody(body: ReadableStream<Uint8Array<ArrayBuffer>>, onChunk: (length: number) => void) {
@@ -57,21 +46,21 @@ async function readBody(body: ReadableStream<Uint8Array<ArrayBuffer>>, onChunk: 
 }
 
 /** A file's bytes and the content type it was served with; null when it cannot be fetched. An abort throws. */
-async function fetchFile(url: string, signal: AbortSignal | undefined, onChunk: (length: number) => void) {
+async function fetchFile(url: string, signal: AbortSignal, onChunk: (length: number) => void) {
   try {
     const response = await fetch(url, { signal });
     if (!response.ok) return null;
     const bytes = response.body ? await readBody(response.body, onChunk) : new Uint8Array(0);
     return { bytes, type: response.headers.get('content-type') ?? '' };
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (signal.aborted) throw error;
     return null;
   }
 }
 
 const saveAsItself = (file: FetchedFile) => downloadFile(file.path, new Blob([file.bytes], { type: file.type }));
 
-async function saveFromMemory(files: AsyncGenerator<FetchedFile>, fileName: string, signal?: AbortSignal) {
+async function saveFromMemory(files: AsyncGenerator<FetchedFile>, fileName: string, signal: AbortSignal) {
   const opening: FetchedFile[] = [];
   for (let count = 0; count < 2; count++) {
     const next = await files.next();
@@ -102,11 +91,7 @@ async function saveEach(files: AsyncIterable<FetchedFile>) {
 }
 
 /** Saves a file group as one zip and a lone file as itself, naming in a toast each file it could not fetch. */
-export async function downloadGroupFiles(
-  blocks: readonly CustomBlock[],
-  media: RefContext,
-  { zipName, signal, onProgress }: GroupDownloadOptions = {},
-) {
+export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: RefContext, { zipName, signal, onProgress }: GroupDownloadOptions) {
   const files = blocks.filter(isMediaBlock);
   if (files.length === 0) return;
   const fileName = safeFileName(`${zipName || defaultExportName({ name: i18n.t('c:file_other') })}.zip`);
@@ -120,13 +105,13 @@ export async function downloadGroupFiles(
     if (target === null) return;
 
     // All at once: the presigned URLs then come in one request
-    const urls = await unlessAborted(Promise.all(files.map(({ props }) => resolveOriginalFileUrl(props, media))), signal);
+    const urls = await abortable(Promise.all(files.map(({ props }) => resolveOriginalFileUrl(props, media))), signal);
     const missing: string[] = [];
     const taken = takenPaths();
     let fetchedBytes = 0;
     const reportChunk = (length: number) => {
       fetchedBytes += length;
-      onProgress?.(fetchedBytes);
+      onProgress(fetchedBytes);
     };
     async function* fetchFiles(): AsyncGenerator<FetchedFile> {
       for (const [index, { props }] of files.entries()) {
@@ -156,11 +141,11 @@ export async function downloadGroupFiles(
     // Without a save picker the zip would not fit in memory
     else saved = await saveEach(fetchFiles());
 
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
     if (saved === 0) toaster.error(i18n.t('error:download_failed'));
     else if (missing.length > 0) toaster.warning(i18n.t('c:files_not_downloaded', { count: missing.length }), { description: formatList(missing) });
   } catch {
     await target?.abort().catch(() => undefined);
-    if (!signal?.aborted) toaster.error(i18n.t('error:download_failed'));
+    if (!signal.aborted) toaster.error(i18n.t('error:download_failed'));
   }
 }

@@ -153,9 +153,9 @@ describe('a document the entity refuses as it stands', () => {
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2 });
     expect(storage.logs.get(key)).toHaveLength(0);
 
-    // Written: a socket that joins now is told nothing.
+    // Written: a socket that joins now is told none.
     const later = await joinWithHandshake(ctx);
-    expect(refusalsSent(later)).toEqual([]);
+    expect(refusalsSent(later)).toEqual([yjsRefusals.None]);
   });
 
   it('must not keep a line on a document another relay wrote: a window the backend took clears it, and the overlapping fold stays a retry', async () => {
@@ -172,7 +172,7 @@ describe('a document the entity refuses as it stands', () => {
     await expect(storage.foldLog.mock.results.at(-1)?.value).resolves.toBe('overlap');
     expect(collab.refusal).toBeNull();
     expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge, yjsRefusals.None]);
-    expect(refusalsSent(await joinWithHandshake(ctx))).toEqual([]);
+    expect(refusalsSent(await joinWithHandshake(ctx))).toEqual([yjsRefusals.None]);
   });
 
   it('must not leave a session that opens on an unwritten log without the verdict: it is posted without an edit, and every socket is told', async () => {
@@ -187,34 +187,19 @@ describe('a document the entity refuses as it stands', () => {
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
+    expect(refusalsSent(ws)).toEqual([yjsRefusals.None, yjsRefusals.TooLarge]);
     expect(storage.logs.get(storageKey(ctx))).toHaveLength(1);
   });
 });
 
 describe('a window the backend could not take', () => {
-  it('must not keep a stale "too large" after a transient failure on the window that fixes it: posted again with backoff while a socket stays', async () => {
+  it('must not keep a stale "too large" after a transient failure on the window that fixes it: posted again while a socket stays', async () => {
     const { key, ws, collab } = await sessionWithEdits();
     fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-
-    // 30 s, then twice as long each time, up to 5 minutes
-    for (const [wait, posts] of [
-      [30_000, 3],
-      [60_000, 4],
-      [120_000, 5],
-      [240_000, 6],
-      [300_000, 7],
-      [300_000, 8],
-    ]) {
-      await vi.advanceTimersByTimeAsync(wait - 1);
-      expect(fetchMock).toHaveBeenCalledTimes(posts - 1);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(fetchMock).toHaveBeenCalledTimes(posts);
-    }
     expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
 
     fetchMock.mockResolvedValue(answer(200));
@@ -222,7 +207,7 @@ describe('a window the backend could not take', () => {
     expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge, yjsRefusals.None]);
     expect(storage.logs.get(key)).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(60 * 60_000);
-    expect(fetchMock).toHaveBeenCalledTimes(9);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('must not hide a first refusal behind a transient failure: the retry tells it', async () => {

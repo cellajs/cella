@@ -17,7 +17,6 @@ The template ships `bundle`, an export an organization admin stores on the serve
 The export dialog (`frontend/src/modules/bundle`) zips a channel in the browser or, with its files, on the server through
 Transloadit. A stored export is a `bundles` row under the organization that only its creator reads and deletes. Retention
 removes it `bundleDaysAfterReady` days after it is ready, or `unfinishedBundleDays` after it stalls.
-`table-writer.app.ts` arrives as a stub that writes CSV tables.
 
 ## Blast radius
 
@@ -37,8 +36,6 @@ No script: manual.
 5. `backend/src/modules.app.ts`: `import '#/modules/bundle/bundle-module';` (`modules.test.ts` fails without it).
 6. `frontend/src/entity-sync-queries.app.ts`, in the organization case: push `bundlesCanonicalOptions({ tenantId, organizationId: targetEntityId })` when `isSwitchOn({ product: 'bundle' }) && mayCreateBundleIn(targetEntityId)`. Nothing flags a missing entry: the exports card then reads its list only when it opens.
 7. `pnpm generate`: the `bundles` table, then a side-effects migration with its RLS, retention and counter rules. No hand-written SQL.
-8. Optional: `frontend/src/modules/bundle/table-writer.app.ts` stays `undefined` for CSV tables; `null` writes none; a loader sets the app's own writer.
-
 ## Verify
 
 ```sh

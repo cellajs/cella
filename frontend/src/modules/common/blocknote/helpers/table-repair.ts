@@ -175,7 +175,7 @@ const repairTable = (table: HTMLTableElement) => {
 
 /** Pasted HTML with each table written as a browser lays it out, for BlockNote to build what was shown, layout tables (`isLayoutTable`) as their cells' content; the same string where nothing needs it. */
 export const repairTables = (html: string) => {
-  if (!/<table[\s>]/i.test(html) || typeof DOMParser === 'undefined') return html;
+  if (!/<table[\s>]/i.test(html)) return html;
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   const layout = new Set<HTMLTableElement>();
   const inDataCells: HTMLTableElement[] = [];

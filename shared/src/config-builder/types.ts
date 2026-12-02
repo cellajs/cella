@@ -229,9 +229,9 @@ export interface RetentionConfig {
    * one that ever signed in stays.
    */
   unlaunchedLtiAccountDays: number;
-  /** An export archive and its zips, from when it is ready to download. */
+  /** An export and its zips, from when it is ready to download. */
   bundleDaysAfterReady: number;
-  /** An export archive that never became ready, building or failed, from its creation. */
+  /** An export that never became ready, building or failed, from its last change, or its creation when it never changed. */
   unfinishedBundleDays: number;
   /**
    * Every copy outside the live data, from when it is made: the daily database backups, the backup and dump before a

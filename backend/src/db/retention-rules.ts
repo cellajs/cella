@@ -198,20 +198,20 @@ export const sweepRules: SweepRule[] = [
 
 /**
  * Product rows that end as tombstones on a date of their own (`ExpiryRule`), before the tombstones of the deleted-items
- * period are removed. An export archive counts from when it was ready; one that never was, from its last change. No
- * volume starts after `bundleStartWindowMs`, and a packing job ends within hours: a zip lands before the queue reads its key.
+ * period are removed. An export counts from when it was ready; one that never was, from its last change. No volume
+ * starts after `bundleStartWindowMs`, and a packing job ends within hours: a zip is stored before the queue reads its key.
  */
 export const expiryRules: ExpiryRule[] = [
   {
     entityType: 'bundle',
-    what: 'Export archives and their zips',
+    what: 'Exports and their zips',
     period: 'bundleDaysAfterReady',
     anchor: 'completion',
     aged: ({ after }) => `status = 'ready' AND ready_at < now() - ${after}`,
   },
   {
     entityType: 'bundle',
-    what: 'Export archives that never became ready',
+    what: 'Exports that never became ready',
     period: 'unfinishedBundleDays',
     anchor: 'lastChange',
     aged: ({ after }) => `status <> 'ready' AND coalesce(updated_at, created_at) < now() - ${after}`,

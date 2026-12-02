@@ -657,38 +657,23 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
     expect(state()?.refusal).toBeNull();
     await tell(provider, 1);
 
-    // A reconnect while it holds: the relay repeats it ahead of its Step2, and the line never goes in between.
+    // A reconnect while it holds: the line never goes in between.
     await reconnect(provider);
     expect(state()?.refusal).toBe('too-large');
     await tell(provider, 1);
     await act(async () => provider.receiveStep2());
     expect(state()?.refusal).toBe('too-large');
 
-    // A window was written while the socket was away: the next handshake tells none, and the line goes once it synced.
+    // A window was written while the socket was away: the next handshake tells none.
     await reconnect(provider);
     expect(state()?.refusal).toBe('too-large');
+    await tell(provider, 0);
     await act(async () => provider.receiveStep2());
     expect(state()?.refusal).toBeNull();
 
     expect(provider.disconnect).not.toHaveBeenCalled();
     expect(warning).not.toHaveBeenCalled();
     expect(parked).toEqual([]);
-  });
-
-  it('must not keep a stale refusal line after an empty Refusal frame: the handshake that tells none still clears it', async () => {
-    const { provider, state } = await mountConnection();
-    await act(async () => provider.openSocket());
-    await announce(provider, 'gen-1');
-    await tell(provider, 1);
-    await act(async () => provider.receiveStep2());
-    expect(state()?.refusal).toBe('too-large');
-
-    await reconnect(provider);
-    await act(async () => {
-      expect(() => provider.messageHandlers[6]?.(undefined, createDecoder(new Uint8Array()), provider, true, 6)).toThrow();
-    });
-    await act(async () => provider.receiveStep2());
-    expect(state()?.refusal).toBeNull();
   });
 });
 

@@ -49,9 +49,9 @@ export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string
       LIMIT ${tombstoneBatchSize}
     )`;
 
-/** One owned embedding's loop inside the procedure, a commit between batches as for the tombstones. */
-const generateUnreferencedSql = (rule: UnreferencedRule): string => `LOOP
-    ${unreferencedBatchSql(rule)};
+/** A loop inside the procedure that runs `statement` until it touches no row, a commit between batches. */
+const batchLoop = (statement: string): string => `LOOP
+    ${statement};
     GET DIAGNOSTICS removed = ROW_COUNT;
     EXIT WHEN removed = 0;
     IF commit_batches THEN COMMIT; END IF;
@@ -62,7 +62,7 @@ const unreferencedBlock =
   unreferencedRules.length === 0
     ? ''
     : `-- Owned embedded rows: one no live host names is soft-deleted past the unreferenced-items period, a batch at a time.
-  ${unreferencedRules.map(generateUnreferencedSql).join('\n  ')}
+  ${unreferencedRules.map((rule) => batchLoop(unreferencedBatchSql(rule))).join('\n  ')}
 
   `;
 
@@ -97,16 +97,7 @@ const expiryBlock =
   expiryRules.length === 0
     ? ''
     : `-- Rows that end on a date of their own become tombstones, their stored files queued for the cleanup, a batch at a time.
-  ${expiryRules
-    .map(
-      (rule) => `LOOP
-    ${expiryBatchSql(rule)};
-    GET DIAGNOSTICS removed = ROW_COUNT;
-    EXIT WHEN removed = 0;
-    IF commit_batches THEN COMMIT; END IF;
-  END LOOP;`,
-    )
-    .join('\n  ')}
+  ${expiryRules.map((rule) => batchLoop(expiryBatchSql(rule))).join('\n  ')}
 
   `;
 
@@ -214,16 +205,12 @@ const configRow = (c: PartitionConfig): string =>
   `('${c.name}', '${c.partitionColumn}', interval '${c.interval}', ${c.period ? intervalOf(c.period) : 'NULL::interval'})`;
 
 /** One product table's tombstone loop inside the procedure. */
-const generateTombstoneSql = (table: string): string => `LOOP
-    DELETE FROM ${table} t USING (
+const generateTombstoneSql = (table: string): string =>
+  batchLoop(`DELETE FROM ${table} t USING (
       SELECT d.ctid FROM ${table} d
       WHERE d.deleted_at < now() - ${intervalOf(tombstonePeriod.period)}
       LIMIT ${tombstoneBatchSize}
-    ) due WHERE t.ctid = due.ctid;
-    GET DIAGNOSTICS removed = ROW_COUNT;
-    EXIT WHEN removed = 0;
-    IF commit_batches THEN COMMIT; END IF;
-  END LOOP;`;
+    ) due WHERE t.ctid = due.ctid`);
 
 /**
  * The retention procedure: first the app's steps (`appRetentionSteps`), whose failure ends the call. Then it drops

@@ -1,15 +1,10 @@
 import type { YjsDocKey, YjsDocScope } from 'shared';
+import type { YjsRefusal } from 'shared/utils/yjs-protocol';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 import type { YjsMaterializeRequest } from '#/modules/yjs/yjs-schema';
 import { docKey } from '../constants';
 import { env } from '../env';
 import { log } from '../lib/pino';
-
-/**
- * Why the backend refuses the document as it stands, whoever sends it and whenever: past the size it takes (413), or
- * nested past its depth bound (400 `nested_too_deep`). Only an edit of the document can change the answer.
- */
-export type MaterializeRefusal = 'too-large' | 'too-deep';
 
 /**
  * Outcome of one materialize attempt. Only `ok` lets compaction fold the log into the base.
@@ -18,9 +13,9 @@ export type MaterializeRefusal = 'too-large' | 'too-deep';
  *   log, so a finish and the sweep delete the document's rows.
  * - `retry`: the backend is unavailable or refused this write; the log stays, so the next window,
  *   the finish or the sweep tries again.
- * - a `MaterializeRefusal`: the log stays as for a retry, and the session tells its editors.
+ * - a `YjsRefusal` (413, or 400 `nested_too_deep`): the log stays as for a retry, and the session tells its editors.
  */
-export type MaterializeResult = 'ok' | 'gone' | 'retry' | MaterializeRefusal;
+export type MaterializeResult = 'ok' | 'gone' | 'retry' | YjsRefusal;
 
 /** How long a materialize request may take before it counts as a retry: the caller holds the document lock. */
 const materializeTimeoutMs = 10_000;
@@ -65,7 +60,7 @@ export async function postMaterialize(
       return 'gone';
     }
 
-    const refusal: MaterializeRefusal | null =
+    const refusal: YjsRefusal | null =
       res.status === 413 ? 'too-large' : res.status === 400 && (await problemType(res)) === 'nested_too_deep' ? 'too-deep' : null;
     log.warn(`Materialize refused for ${docKey(scope)}`, { status: res.status, refusal });
     return refusal ?? 'retry';

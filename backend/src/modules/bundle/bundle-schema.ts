@@ -22,6 +22,7 @@ import { auditShape, tombstoneShape } from '#/schemas/entity-base';
 const bundlePathMaxLength = 1024;
 
 const bundleScopeSchema = z.object({ entityType: channelEntityTypeSchema, id: validUuidSchema, name: z.string().max(maxLength.field) });
+export type BundleScope = z.infer<typeof bundleScopeSchema>;
 
 const bundleVolumeSchema = z.object({
   state: z.enum(bundleVolumeStates),
@@ -32,6 +33,7 @@ const bundleVolumeSchema = z.object({
   failure: z.enum(bundleFailures).nullable(),
   startedAt: z.string().nullable(),
 });
+export type BundleVolumeState = z.infer<typeof bundleVolumeSchema>;
 
 const bundleFieldDescriptions = {
   status: '`draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.',
@@ -42,7 +44,7 @@ const bundleFieldDescriptions = {
   filesMissing:
     'Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile.',
   totalBytes: 'The planned size until the bundle is ready, then the stored size of its zips.',
-  expiresAt: 'When the archive and its zips are deleted.',
+  expiresAt: 'When the bundle and its zips are deleted.',
   failure: 'Why the bundle failed; null otherwise.',
 } as const;
 
@@ -51,7 +53,7 @@ const bundleSelectSchema = describeFields(createSelectSchema(bundlesTable, refin
 
 export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShape, ...tombstoneShape, stx: stxBaseSchema }).openapi('Bundle', {
   description:
-    "An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
+    "The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
   example: mockBundleResponse(),
   'x-tags': schemaTags('data', 'bundles', 'cella'),
 });
@@ -113,8 +115,9 @@ export const bundleDownloadSchema = z.object({
   url: z.string().describe('A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
 });
 
-/** Transloadit's notification: the Assembly status as JSON text and its signature, as form fields. */
+/** The packer's callback: the Assembly status as JSON text and its signature, as form fields. */
 export const bundleNotifyFormSchema = z.object({
+  /** As sent: the signature covers these exact characters. */
   transloadit: z.string().max(1_000_000),
   signature: z.string().max(maxLength.field),
 });

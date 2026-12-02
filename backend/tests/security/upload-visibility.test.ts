@@ -7,7 +7,7 @@ import { env } from '#/env';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { defaultHeaders, overrideConfig } from '../fixtures';
+import { defaultHeaders, overrideConfig, transloaditTestKeys } from '../fixtures';
 import { adminDb, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
@@ -56,7 +56,7 @@ describe('Upload visibility', async () => {
 
   beforeAll(async () => {
     // Tokens carry signed store params only when Transloadit is configured.
-    overrideConfig(env, { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: 'test-transloadit-secret' });
+    overrideConfig(env, transloaditTestKeys);
     tenant = await createTestTenant(call, 'upload-visibility');
   });
 

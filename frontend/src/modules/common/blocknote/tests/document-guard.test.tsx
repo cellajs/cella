@@ -5,11 +5,11 @@ import { Fragment, type Node as PMNode, Slice } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
-import { bracketDepth } from 'shared/utils/nests-too-deep';
+import { bracketDepth, documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
+import { editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 vi.mock('~/query/query-client', async () => {
@@ -27,28 +27,11 @@ vi.mock('i18next', async (importOriginal) => {
   return { ...actual, t, default: { ...actual.default, t } };
 });
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles }));
-// jsdom has none, and ProseMirror's own paste of HTML makes one
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-vi.stubGlobal(
-  'ResizeObserver',
-  globalThis.ResizeObserver ??
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-);
-// The paste's scroll measures the caret after layout, which jsdom has none of
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { changeWithinLimit, replaceBlock, requestBytes } = await import('~/modules/common/blocknote/helpers/text-file');
 const { settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
-const { measureDocument } = await import('~/modules/common/blocknote/document-guard-extension');
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const { changeWithinLimit, measureDocument, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
 
 type Block = { id?: string; type: string; props?: Record<string, unknown>; content?: unknown; children?: Block[] };
 type Editor = CustomBlockNoteEditor;
@@ -60,11 +43,6 @@ const para = (text: string, children: Block[] = []): Block => ({ id: crypto.rand
 /** Paragraphs of prose whose request bytes come to about `bytes`. */
 const proseOf = (bytes: number) => Array.from({ length: Math.max(1, Math.floor((bytes - 2) / 410)) }, (_, i) => para(prose(30, i)));
 
-const media = {
-  organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
-  tenantId: 'tenant-1',
-  upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() },
-};
 const headless = BlockNoteEditor.create({ schema: customSchema, _headless: true });
 
 let container: HTMLDivElement;
@@ -91,11 +69,10 @@ const renderEditor = async (props: {
       createElement(BlockNote, { id: 'doc', updateData: () => {}, media: props.withMedia ? media : undefined, pastedTextMaxLines: 40, ...props }),
     ),
   );
-  type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: Editor } } } };
-  return container.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as Editor;
+  return editorIn(container);
 };
 
-const bytesOf = (editor: Editor) => requestBytes(docToBlocks(editor.prosemirrorState.doc));
+const bytesOf = (editor: Editor) => documentRequestBytes(JSON.stringify(docToBlocks(editor.prosemirrorState.doc)));
 const levelsOf = (blocks: { children: unknown[] }[]): number =>
   blocks.reduce((max, block) => Math.max(max, 1 + levelsOf(block.children as { children: unknown[] }[])), 0);
 const textsOf = (blocks: { content?: unknown; children: unknown[] }[]): string[] =>
@@ -129,12 +106,7 @@ const type = (editor: Editor, text: string, at = 3) =>
     view.dispatch(view.state.tr.insertText(text, endOfBlock(view.state.doc, at)));
   });
 
-const paste = (editor: Editor, data: Record<string, string>) =>
-  act(async () => {
-    const event = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'clipboardData', { value: { types: Object.keys(data), getData: (kind: string) => data[kind] ?? '' } });
-    editor.prosemirrorView?.dom.dispatchEvent(event);
-  });
+const paste = (editor: Editor, data: Record<string, string>) => act(async () => pasteEvent(editor, data));
 
 const tab = (editor: Editor) =>
   act(async () => void editor.prosemirrorView?.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
@@ -247,23 +219,13 @@ describe('the document guard, standalone', () => {
     await fillTo(editor, limit - 420);
     await act(async () => editor.setTextCursorPosition(editor.document[2], 'end'));
     await paste(editor, { 'text/plain': Array.from({ length: 50 }, (_, i) => prose(8, i)).join('\n') });
-    await act(async () => {
-      const event = new Event('paste', { bubbles: true, cancelable: true });
-      const file = new File(['notes'], 'notes.txt', { type: 'text/plain' });
-      Object.defineProperty(event, 'clipboardData', { value: { types: ['Files'], files: [file], getData: () => '' } });
-      editor.prosemirrorView?.dom.dispatchEvent(event);
-    });
+    await pasteFiles(editor, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
     expect(bytesOf(editor)).toBe(limit - 420);
     expect(uploadAttachmentFiles).not.toHaveBeenCalled();
     expect(titles(toaster.warning)).toEqual(['c:paste_too_large', 'c:paste_too_large']);
   });
 
-  const pasteFiles = (editor: Editor, files: File[]) =>
-    act(async () => {
-      const event = new Event('paste', { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: { types: ['Files'], files, getData: () => '' } });
-      editor.prosemirrorView?.dom.dispatchEvent(event);
-    });
+  const pasteFiles = (editor: Editor, files: File[]) => act(async () => pasteEvent(editor, {}, files));
   const uploaded = (files: File[]) =>
     files.map((file, index) => ({
       id: `0199a1b2-c3d4-7e5f-8a6b-00000000000${index}`,
@@ -415,7 +377,6 @@ describe('the document guard, standalone', () => {
 });
 
 describe('the document guard, across editors', () => {
-  type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: Editor } } } };
   const mounted: { root: Root; element: HTMLDivElement }[] = [];
   afterEach(async () => {
     for (const { root: other, element } of mounted.splice(0)) {
@@ -428,7 +389,7 @@ describe('the document guard, across editors', () => {
     const other = createRoot(element);
     mounted.push({ root: other, element });
     await act(async () => other.render(createElement(BlockNote, { id, updateData: () => {}, defaultValue: JSON.stringify(blocks) })));
-    return element.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as Editor;
+    return editorIn(element);
   };
   const blockAt = (editor: Editor, text: string) => {
     const { doc } = editor.prosemirrorView!.state;

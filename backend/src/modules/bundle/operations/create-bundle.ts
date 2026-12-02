@@ -8,7 +8,7 @@ import { tenantContext } from '#/db/tenant-context';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { type BundleVolumeState, bundlesTable, type InsertBundleModel } from '#/modules/bundle/bundle-db';
+import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countLiveBundlesOf, insertBundle, withoutAssemblies } from '#/modules/bundle/bundle-queries';
 import { bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
 import { assertBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
@@ -22,12 +22,8 @@ import { log } from '#/utils/logger';
 
 type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
 
-const pendingVolume: BundleVolumeState = { state: 'pending', fileCount: 0, textCount: 0, filesMissing: 0, bytes: 0, failure: null, startedAt: null };
-
 /**
- * Creates a bundle as a draft of `volumeCount` pending volumes, within the tenant's quota and the creator's own cap. Its
- * scope must be the organization or one of its channels the caller reads. A create sent again answers with the row its
- * first attempt wrote.
+ * Creates a bundle as a draft of `volumeCount` pending volumes.
  * @returns The bundle, and `created` when this request inserted it.
  * @throws AppError 404 for a scope the caller does not read or outside the organization; 503 `bundle_unavailable` on a
  * server that cannot pack or store a bundle; 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past

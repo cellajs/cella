@@ -5,9 +5,7 @@ import { type MediaRefContext, mediaStorageOrigins } from 'shared/utils/media-re
 import { otherHost } from 'shared/utils/url-origin';
 import { isRefusedMediaBlock } from 'shared/utils/validate-block-media-urls';
 import { fileBaseName } from '~/modules/common/blocknote/helpers/pasted-text';
-import type { InsertedBlocks } from '~/modules/common/blocknote/helpers/text-file';
-
-type InsertedBlock = InsertedBlocks[number];
+import type { InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 /** Where pasted media goes: the document's organization decides which references are its own. */
 export interface PastedMediaOptions extends MediaRefContext {

@@ -30,6 +30,23 @@ const install = () => {
       for (const element of this.querySelectorAll('img, video, audio, source')) notice(element, element.getAttribute('src') ?? '');
     },
   });
+  // A media element a parse made in a document of its own fetches once a node of the page takes it in
+  const insertions: [object, string[]][] = [
+    [Node.prototype, ['appendChild', 'insertBefore', 'replaceChild']],
+    [Element.prototype, ['append', 'prepend', 'after', 'before', 'replaceWith', 'insertAdjacentElement']],
+  ];
+  for (const [prototype, names] of insertions)
+    for (const name of names) {
+      const insert = Reflect.get(prototype, name);
+      Reflect.set(prototype, name, function (this: Node, ...args: unknown[]) {
+        const adopted = (name === 'insertAdjacentElement' ? [args[1]] : args).flatMap((node) =>
+          node instanceof Element && node.ownerDocument !== document ? [node, ...node.querySelectorAll('img, video, audio, source')] : [],
+        );
+        const result = insert.apply(this, args);
+        for (const element of adopted) notice(element, element.getAttribute('src') ?? '');
+        return result;
+      });
+    }
 };
 
 /** Every address matching `matching` that a media element of the page document is given from now on, each a request; empty the list to start over. */

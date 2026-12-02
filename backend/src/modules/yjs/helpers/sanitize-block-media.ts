@@ -1,3 +1,4 @@
+import { parseBlocks } from 'shared/blocknote';
 import type { MediaRefContext } from 'shared/utils/media-ref';
 import { blankMediaReference, findRefusedMediaBlocks } from 'shared/utils/validate-block-media-urls';
 
@@ -12,14 +13,8 @@ export function sanitizeBlockMediaUrls(
   description: string,
   ctx: MediaRefContext,
 ): { description: string; sanitized: boolean; blankedBlocks: number } {
-  let blocks: unknown;
-  try {
-    blocks = JSON.parse(description);
-  } catch {
-    blocks = undefined;
-  }
-  // Persist an empty document when the content is not a block list and cannot be sanitized.
-  if (!Array.isArray(blocks)) return { description: '[]', sanitized: true, blankedBlocks: 0 };
+  const blocks = parseBlocks(description);
+  if (!blocks) return { description: '[]', sanitized: true, blankedBlocks: 0 };
 
   const refused = findRefusedMediaBlocks(blocks, ctx);
   if (refused.length === 0) return { description, sanitized: false, blankedBlocks: 0 };

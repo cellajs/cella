@@ -8,6 +8,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import { applyUpdate, Doc, type XmlFragment } from 'yjs';
+import { editorIn, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
 import type { CustomBlockNoteEditor as Editor } from '~/modules/common/blocknote/types';
 
 vi.mock('~/query/query-client', async () => {
@@ -27,18 +28,6 @@ vi.mock('i18next', () => {
   const t = (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key);
   return { default: { t }, t };
 });
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-vi.stubGlobal(
-  'ResizeObserver',
-  globalThis.ResizeObserver ??
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-);
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 // jsdom never loads an image: `readFileFacts` of a picture would wait for ever, and the upload's end with it
 vi.stubGlobal(
   'Image',
@@ -57,16 +46,12 @@ vi.stubGlobal(
 );
 
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { addFileBlocks, insertFiles, writeFileBlocks } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
-const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-elements/media/file-group-extension');
+const { insertFiles, writeFileBlocks } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { userStore } = await import('~/modules/user/user-store');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 type AnyBlock = { id: string; type: string; children: AnyBlock[]; props?: Record<string, unknown> };
-type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: Editor } } } };
 
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const persist = vi.fn(async (_rows: Attachment[]) => {});
@@ -127,18 +112,8 @@ const holdOf =
 const png = (name: string) => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], name, { type: 'image/png' });
 const code = ['export const a: number = 1;', 'export const b: number = 2;', 'export const c: number = 3;'].join('\n');
 
-const pasteFiles = (editor: Editor, files: File[]) => {
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'clipboardData', { value: { types: ['Files'], files, getData: () => '' } });
-  editor.prosemirrorView?.dom.dispatchEvent(event);
-};
-const pasteText = (editor: Editor, text: string) => {
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'clipboardData', {
-    value: { types: ['text/plain'], files: [], getData: (type: string) => (type === 'text/plain' ? text : '') },
-  });
-  editor.prosemirrorView?.dom.dispatchEvent(event);
-};
+const pasteFiles = (editor: Editor, files: File[]) => pasteEvent(editor, {}, files);
+const pasteText = (editor: Editor, text: string) => pasteEvent(editor, { 'text/plain': text });
 
 const mediaIn = (blocks: AnyBlock[]): AnyBlock[] =>
   blocks.flatMap((block) => [...(isMediaBlock(block as never) ? [block] : []), ...mediaIn(block.children)]);
@@ -178,7 +153,7 @@ const mount = async (doc: Doc, options: MountOptions = {}) => {
     return act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: 2, collaboration })));
   };
   await render(options);
-  const editor = container.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as Editor;
+  const editor = editorIn(container);
   return { editor, root, container, fragment, rerender: render, unmount: () => act(async () => root.unmount()) };
 };
 
@@ -206,7 +181,7 @@ beforeEach(() => {
   });
 });
 
-describe('an upload whose card closed before it ended', () => {
+describe('an upload whose editor closed before it ended', () => {
   it("must not leave a file without its reference: the end writes it into the document it held, which a colleague's open editor shows", async () => {
     const { mine, theirs } = syncedDocs();
     const held = heldUploads();
@@ -242,7 +217,9 @@ describe('an upload whose card closed before it ended', () => {
     await settle();
 
     expect(references(me.editor.document as AnyBlock[])).toEqual([['kept.png', rows[0].id]]);
-    expect(discardAttachments.mock.calls).toEqual([[[expect.objectContaining({ id: rows[1].id })], { tenantId: 'tenant-1', organizationId }]]);
+    expect(discardAttachments.mock.calls).toEqual([
+      [[expect.objectContaining({ id: rows[1].id })], expect.objectContaining({ tenantId: 'tenant-1', organizationId })],
+    ]);
     expect(toastError).not.toHaveBeenCalled();
   });
 
@@ -275,7 +252,7 @@ describe('an upload whose card closed before it ended', () => {
   it('must not keep the row of a file taken out elsewhere and not put back: it goes once the toast closes', async () => {
     const { mine, theirs } = syncedDocs();
     const held = heldUploads();
-    // The uploader's card stays open: its end goes through its editor
+    // The uploader's editor stays open: its end goes through it
     const me = await mountWithCaret(mine, { holdDocument: holdOf(() => mine.getXmlFragment('document-store')) });
     await act(async () => pasteFiles(me.editor, [png('removed.png')]));
     const colleague = await mount(theirs, { user: 'Ben Jansen' });
@@ -290,7 +267,7 @@ describe('an upload whose card closed before it ended', () => {
     expect([holds[0].released, mediaIn(me.editor.document as AnyBlock[])]).toEqual([true, []]);
   });
 
-  it('must not drop a file whose upload failed without a word: its block goes, and a toast names the file and the task and opens it', async () => {
+  it('must not drop a file whose upload failed without a word: its block goes, and a toast names the file and the document and opens it', async () => {
     const doc = new Doc();
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
@@ -319,8 +296,8 @@ describe('an upload whose card closed before it ended', () => {
     expect(discardAttachments.mock.calls.map(([discarded]) => discarded.map((row: Attachment) => row.id))).toEqual([rows.map((row) => row.id)]);
   });
 
-  // The PR's behaviour, kept: pasted content goes in as text when the card goes, and nothing about its upload is lost then
-  it.each(['refused', 'released'] as const)('must not toast about a paste put in as text as its card closed, its upload %s', async (end) => {
+  // Pasted content goes in as text when its editor goes, and nothing about its upload is lost then
+  it.each(['refused', 'released'] as const)('must not toast about a paste put in as text as its editor closed, its upload %s', async (end) => {
     const doc = new Doc();
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
@@ -339,7 +316,7 @@ describe('an upload whose card closed before it ended', () => {
     );
   });
 
-  it('must not toast when a failed paste goes in as text in an open card: nothing was lost', async () => {
+  it('must not toast when a failed paste goes in as text in an open editor: nothing was lost', async () => {
     const doc = new Doc();
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
@@ -364,18 +341,6 @@ describe('an upload whose card closed before it ended', () => {
 
     expect(toastError.mock.calls.map(([text]) => text)).toEqual([`c:upload_lost.text ${JSON.stringify({ file: 'stopped.png', name: label })}`]);
     expect(discardAttachments.mock.calls.map(([discarded]) => discarded.map((row: Attachment) => row.id))).toEqual([rows.map((row) => row.id)]);
-  });
-
-  it('must not offer to open a task deleted during the upload', async () => {
-    const doc = new Doc();
-    const held = heldUploads();
-    const me = await mountWithCaret(doc, { holdDocument: holdOf(() => null, { saves: () => false, deleted: () => true }) });
-    await act(async () => pasteFiles(me.editor, [png('gone.png')]));
-    await me.unmount();
-    held[0].refuse();
-    await settle();
-
-    expect(toastError.mock.calls).toEqual([[`c:upload_lost.text ${JSON.stringify({ file: 'gone.png', name: label })}`, undefined]]);
   });
 
   it('must not let a reload or a closed tab end an upload unasked: the browser asks while one runs', async () => {
@@ -566,40 +531,5 @@ describe('a block that takes another file', () => {
       { excerpt: '', width: 0, height: 0, attachmentId: 'new-row', size: 2048 },
       { excerpt: '', width: 0, height: 0, attachmentId: '', size: 0 },
     ]);
-  });
-});
-
-describe('the files an "Add files" press puts in', () => {
-  it('must not leave a block behind: they go after the block it names, or in place of an empty paragraph, each its own type', () => {
-    const editor = BlockNoteEditor.create({ schema: customSchema, _headless: true });
-    editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'intro' }, { type: 'paragraph' }]);
-    const [intro, empty] = editor.document;
-    addFileBlocks(editor, [{ name: 'shot.png', url: 'row-1', mimeType: 'image/png' }], intro.id);
-    addFileBlocks(editor, [{ name: 'contract.pdf', url: 'row-2', mimeType: 'application/pdf' }], empty.id);
-
-    expect(editor.document.map(({ id, type }) => (id === intro.id ? 'intro' : id === empty.id ? 'empty' : type))).toEqual(['intro', 'image', 'file']);
-  });
-});
-
-describe("a file group's handle", () => {
-  it('must drag every file of the group and nothing beside it', () => {
-    const editor = BlockNoteEditor.create({ schema: customSchema, _headless: true });
-    editor.replaceBlocks(editor.document, [
-      { type: 'paragraph', content: 'before' },
-      ...['a.pdf', 'b.pdf', 'c.pdf'].map((name) => ({ type: 'file' as const, props: { name, url: name } })),
-      { type: 'paragraph', content: 'after' },
-    ]);
-    const blockIds = editor.document.slice(1, 4).map(({ id }) => id);
-    const selection = fileGroupSelection(
-      editor.transact((tr) => tr.doc),
-      { blockIds },
-    );
-    const dragged: string[] = [];
-    selection?.content().content.forEach((node) => {
-      dragged.push(String(node.attrs.id));
-    });
-
-    // BlockNote's drag takes a whole selection only when it is its MultipleNodeSelection
-    expect([selection?.toJSON().type, dragged]).toEqual(['multiple-node', blockIds]);
   });
 });

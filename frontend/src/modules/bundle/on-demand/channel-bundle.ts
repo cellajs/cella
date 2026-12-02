@@ -1,37 +1,25 @@
 import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn, type ProductEntityType } from 'shared';
-import { jsonLinesParts } from 'shared/bundle/csv';
+import { csvValue, spreadsheetCsv } from 'shared/bundle/csv';
 import {
   type BundleEntry,
   type BundleFileEntry,
   type BundleFileVariant,
-  bundlePathKey,
   isFileEntry,
   safeFileName,
   safePath,
-  type TakenPaths,
   takenPaths,
   uniquePath,
 } from 'shared/bundle/entries';
-import { bundleReservedPaths } from 'shared/bundle/finish-bundle';
+import { jsonLinesParts } from 'shared/bundle/finish-bundle';
 import { dataPartBytes } from 'shared/bundle/limits';
-import type { BundleManifest, BundleManifestContent } from 'shared/bundle/manifest';
-import { type BundleTable, type BundleTableFile, type BundleTableWriter, csvTableWriter } from 'shared/bundle/tables';
-import { isUnpublishedDraft } from 'shared/published-rows';
+import { type BundleManifest, type BundleManifestContent, bundleReservedPaths } from 'shared/bundle/manifest';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { isSignableFile } from 'shared/utils/storage-key';
 import { ApiError } from '~/lib/api';
 import { getChannelListQuery, getChannelReader } from '~/lib/entity-modules';
 import { fetchAttachment } from '~/modules/attachment/query';
-import { readAllRows } from '~/modules/bundle/on-demand/read-all-rows';
-import {
-  defaultBundleSection,
-  defaultChannelBundleSection,
-  documentFolders,
-  fileIdsOf,
-  getBundleSection,
-  getChannelBundleSection,
-} from '~/modules/bundle/sections';
-import { tableWriter as appTableWriter } from '~/modules/bundle/table-writer.app';
+import { isGone, readAllRows } from '~/modules/bundle/on-demand/read-all-rows';
+import { defaultBundleSection, defaultChannelBundleSection, fileIdsOf, getBundleSection, getChannelBundleSection } from '~/modules/bundle/sections';
 import type {
   BundleManifestChannel,
   BundleSection,
@@ -47,7 +35,7 @@ import type { ItemData } from '~/query/basic/types';
 import { queryClient } from '~/query/query-client';
 import type { ChannelListQuery, PageParam, QueryData } from '~/query/types';
 
-export type ChannelBundleOptions = Pick<RowsBundleOptions, 'includeFiles' | 'includeDocuments' | 'signal'> & {
+type ChannelBundleOptions = Pick<RowsBundleOptions, 'includeFiles' | 'includeDocuments' | 'signal'> & {
   onProgress?: (progress: ChannelBundleProgress) => void;
 };
 
@@ -68,7 +56,10 @@ const stringField = (row: object, key: string) => {
 
 const fileKey = (attachmentId: string, variant: BundleFileVariant) => `${attachmentId}:${variant}`;
 
-const channelTypesFrom = (entityType: ChannelEntityType) => [entityType, ...hierarchy.getOrderedDescendants(entityType).filter(hierarchy.isChannel)];
+const channelTypesBelow = (entityType: ChannelEntityType) => hierarchy.getOrderedDescendants(entityType).filter(hierarchy.isChannel);
+
+// `data/` holds the records and `files/` the attachments: documents in either would mix with them
+const reservedFolders = new Set(['data', 'files', ...bundleReservedPaths.map((path) => path.split('/')[0])]);
 
 /** Whether the server signs the attachment's `variant`, by the predicate its volume start applies. */
 const isPackable = (row: ItemData, variant: BundleFileVariant, organizationId: string) => {
@@ -99,8 +90,8 @@ async function readChannelList(listQuery: ChannelListQuery, organizationId: stri
   const pages: QueryData<EnrichedChannel>[] = [];
   const pageParams: PageParam[] = [];
   for (let pageParam: PageParam | null | undefined = initialPageParam; pageParam !== undefined && pageParam !== null; ) {
-    signal.throwIfAborted();
-    const page = await queryFn({ client: queryClient, queryKey, meta, signal, pageParam, direction: 'forward' });
+    const request = { client: queryClient, queryKey, meta, signal, pageParam, direction: 'forward' as const };
+    const page = await readRequest(async () => queryFn(request), signal);
     pages.push(page);
     pageParams.push(pageParam);
     pageParam = getNextPageParam(page, pages, pageParam, pageParams);
@@ -128,7 +119,7 @@ async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal
   const channels = new Map<string, ChannelRead>([
     [scope.id, { channel: { entityType: scope.entityType, id: scope.id, name: scope.name, parentId: null }, row: scopeRow }],
   ]);
-  for (const entityType of hierarchy.getOrderedDescendants(scope.entityType).filter(hierarchy.isChannel)) {
+  for (const entityType of channelTypesBelow(scope.entityType)) {
     const listQuery = getChannelListQuery(entityType);
     if (!listQuery) continue;
     const parentType = hierarchy.getParent(entityType);
@@ -146,14 +137,14 @@ async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal
   return channels;
 }
 
-/** The listed channels, and every channel at or below the scope a row names, such as a project an organization admin reads without being its member. */
+/** The listed channels, and every channel at or below the scope a row names, such as one an organization admin reads without being its member. */
 async function manifestChannels(
   scope: ChannelBundleScope,
   rowsByType: ReadonlyMap<ProductEntityType, readonly ItemData[]>,
   signal: AbortSignal,
 ): Promise<ChannelRead[]> {
   const channels = await readListedChannels(scope, signal);
-  const below = new Set<string>(hierarchy.getOrderedDescendants(scope.entityType).filter(hierarchy.isChannel));
+  const below = new Set<string>(channelTypesBelow(scope.entityType));
   const unnamed = new Map<string, { entityType: ChannelEntityType; parentId: string | null }>();
   for (const [productType, rows] of rowsByType) {
     const channelTypes = hierarchy.getOrderedAncestors(productType).filter((type) => hierarchy.isChannel(type) && below.has(type));
@@ -177,7 +168,7 @@ async function manifestChannels(
 const filesByIdLimit = 10;
 
 /** The live attachment rows among `ids` that the caller reads, wherever in the organization they are homed. */
-export async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<ItemData[]> {
+async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<ItemData[]> {
   const wanted = new Set(ids);
   if (wanted.size > filesByIdLimit)
     return (await readAllRows('attachment', { tenantId, organizationId }, { signal })).filter(({ id }) => wanted.has(id));
@@ -186,7 +177,7 @@ export async function readAttachmentRows({ tenantId, organizationId }: ChannelBu
     signal.throwIfAborted();
     // Null when it is gone, denied or the read failed: the export counts it as left out
     const row = await fetchAttachment(tenantId, organizationId, attachmentId);
-    if (row && !row.deletedAt && !isUnpublishedDraft(asRecord(row))) rows.push(row);
+    if (row && !isGone(row)) rows.push(row);
   }
   return rows;
 }
@@ -222,13 +213,13 @@ export async function* channelBundleEntries(
     } catch (error) {
       if (!isForbidden(error)) throw error;
       skipped.push({ entityType, reason: 'forbidden' });
-      onProgress?.({ entityType, rows: 0, skipped: 'forbidden' });
+      onProgress?.({ entityType, rows: 0 });
     }
   }
   return yield* rowsBundleEntries(scope, rowsByType, { createdAt, skipped, includeFiles, includeDocuments, signal });
 }
 
-export interface RowsBundleOptions {
+interface RowsBundleOptions {
   /**
    * The manifest's channels, the scope first, which the export holds no rows of; without them, the scope's lists and every
    * channel at or below it a row names, each with its row as a section of its channel type where one was read.
@@ -236,22 +227,21 @@ export interface RowsBundleOptions {
   channels?: BundleManifestChannel[];
   /** Product types the caller left out of `rowsByType`, and why. */
   skipped?: BundleManifestContent['skipped'];
-  /** False leaves every file out: documents then show a file by its name. Defaults to true. */
+  /** False leaves every file out: documents then show a file by its name. */
   includeFiles?: boolean;
-  /** False writes the records and tables alone: no documents, and no files. Defaults to true. */
+  /** False writes the records and tables alone: no documents, and no files. */
   includeDocuments?: boolean;
-  /** When the first read began: every change before it is in the export. Defaults to now. */
+  /** When the first read began: every change before it is in the export. */
   createdAt?: string;
-  /** Reads the attachment rows that rows name and `rowsByType` lacks, such as a moved task's file; files on only. Defaults to `readAttachmentRows`. */
-  readFiles?: (ids: string[], signal: AbortSignal) => Promise<ItemData[]>;
   signal?: AbortSignal;
 }
 
 /** Each row once, its last read winning, in id order: creation order for UUID v7, so two exports of the same rows read alike. */
 const uniqueRows = (rows: readonly ItemData[]) => [...new Map(rows.map((row) => [row.id, row])).values()].sort(byId);
 
-const tableRows = (table: BundleSectionTable, rows: readonly ItemData[], context: BundleSectionContext, failed: Set<string>) =>
-  rows.flatMap((row) => {
+/** The table's CSV text: a row whose cells throw is left out and added to `failed`. */
+const tableCsv = (table: BundleSectionTable, rows: readonly ItemData[], context: BundleSectionContext, failed: Set<string>) => {
+  const cells = rows.flatMap((row) => {
     try {
       return [table.cells(row, context)];
     } catch {
@@ -259,42 +249,14 @@ const tableRows = (table: BundleSectionTable, rows: readonly ItemData[], context
       return [];
     }
   });
-
-// A writer that breaks its contract fails the export: skipping its tables would save a zip that silently lacks them
-class TableWriterError extends Error {
-  name = 'TableWriterError';
-}
-
-const loadWriter = async (signal: AbortSignal): Promise<BundleTableWriter> => {
-  signal.throwIfAborted();
-  if (!appTableWriter) return csvTableWriter;
-  const writer: unknown = await appTableWriter();
-  if (typeof writer !== 'function') throw new TableWriterError("The app's table writer loader resolved to no function");
-  return writer as BundleTableWriter;
-};
-
-const placeTables = (files: readonly BundleTableFile[], tables: readonly BundleTable[], taken: TakenPaths) => {
-  const given = new Set(tables.map(({ name }) => name));
-  const proposed = new Set<string>();
-  const places = new Map<string, { table: string; sheet?: string }>();
-  const entries = files.map(({ entry, tables: held }) => {
-    const key = bundlePathKey(safePath(entry.path));
-    if (proposed.has(key)) throw new TableWriterError(`The table writer proposed ${entry.path} for two files`);
-    proposed.add(key);
-    const path = uniquePath(safePath(entry.path), taken);
-    for (const name of held) {
-      if (!given.has(name)) throw new TableWriterError(`The table writer named a table it was not given: ${name}`);
-      if (places.has(name)) throw new TableWriterError(`The table writer put the ${name} table in two files`);
-      places.set(name, { table: path, ...(held.length > 1 && { sheet: name }) });
-    }
-    return { ...entry, path };
-  });
-  for (const name of given) if (!places.has(name)) throw new TableWriterError(`The table writer wrote no file for the ${name} table`);
-  return { entries, places };
+  return spreadsheetCsv(
+    table.columns,
+    cells.map((row) => row.map(csvValue)),
+  );
 };
 
 const channelSectionRows = (scope: ChannelBundleScope, reads: readonly ChannelRead[]): SectionRows[] =>
-  channelTypesFrom(scope.entityType).flatMap((entityType) => {
+  [scope.entityType, ...channelTypesBelow(scope.entityType)].flatMap((entityType) => {
     const rows = uniqueRows(reads.flatMap(({ channel, row }) => (row && channel.entityType === entityType ? [row] : [])));
     return rows.length > 0 ? [{ entityType, rows, section: getChannelBundleSection(entityType), fallback: defaultChannelBundleSection }] : [];
   });
@@ -309,7 +271,6 @@ export async function* rowsBundleEntries(
     includeFiles: filesAsked = true,
     includeDocuments = true,
     createdAt = new Date().toISOString(),
-    readFiles = (ids, signal) => readAttachmentRows(scope, ids, signal),
     signal = new AbortController().signal,
   }: RowsBundleOptions = {},
 ): AsyncGenerator<BundleEntry, BundleManifestContent> {
@@ -317,18 +278,12 @@ export async function* rowsBundleEntries(
   const includeFiles = filesAsked && includeDocuments;
   const rowsByType = new Map([...givenRows].map(([entityType, rows]) => [entityType, uniqueRows(rows)]));
 
-  // Loaded before any read here: a writer that cannot load fails the export before its rows are worked through
-  const declaresTable =
-    [...rowsByType].some(([entityType, rows]) => rows.length > 0 && getBundleSection(entityType).table) ||
-    channelTypesFrom(scope.entityType).some((entityType) => getChannelBundleSection(entityType).table);
-  const writeTables = appTableWriter !== null && declaresTable ? await loadWriter(signal) : null;
-
   // The documents of a row whose file is homed elsewhere link it once it is read here
   if (includeFiles) {
     const known = new Set((rowsByType.get('attachment') ?? []).map(({ id }) => id));
     const named = [...rowsByType].flatMap(([entityType, rows]) => rows.flatMap((row) => fileIdsOf(entityType, row)));
     const missing = [...new Set(named.filter((id) => !known.has(id)))];
-    const read = missing.length > 0 ? await readFiles(missing, signal) : [];
+    const read = missing.length > 0 ? await readAttachmentRows(scope, missing, signal) : [];
     if (read.length > 0) rowsByType.set('attachment', uniqueRows([...(rowsByType.get('attachment') ?? []), ...read]));
   }
 
@@ -339,28 +294,23 @@ export async function* rowsBundleEntries(
 
   const taken = takenPaths();
   for (const path of bundleReservedPaths) uniquePath(path, taken);
+  const folders = takenPaths();
+  for (const name of reservedFolders) uniquePath(name, folders);
 
   // A file the export holds is one of its attachment rows: the packer refuses any other
   const attachments = new Map(includeFiles ? (rowsByType.get('attachment') ?? []).map((row) => [row.id, row]) : []);
   const files = new Map<string, BundleFileEntry>();
   // Each file asked for and not packed: no row the caller reads, or one the server cannot sign
   const leftOut = new Set<string>();
-  const rowOf = (attachmentId: string, variant: BundleFileVariant) => {
-    const row = attachments.get(attachmentId);
-    if (!row && includeFiles) leftOut.add(fileKey(attachmentId, variant));
-    return row;
-  };
-  const packable = (row: ItemData, variant: BundleFileVariant) => {
-    if (isPackable(row, variant, organizationId)) return true;
-    leftOut.add(fileKey(row.id, variant));
-    return false;
-  };
   const file: BundleSectionContext['file'] = (attachmentId, variant = 'original') => {
     const key = fileKey(attachmentId, variant);
     const known = files.get(key);
     if (known) return known;
-    const row = rowOf(attachmentId, variant);
-    if (!row || !packable(row, variant)) return null;
+    const row = attachments.get(attachmentId);
+    if (!row || !isPackable(row, variant, organizationId)) {
+      if (includeFiles) leftOut.add(key);
+      return null;
+    }
     const { size } = asRecord(row);
     const entry: BundleFileEntry = {
       path: uniquePath(`files/${safeFileName(stringField(row, 'filename') ?? row.id)}`, taken),
@@ -375,13 +325,8 @@ export async function* rowsBundleEntries(
 
   const people = new Map<string, ManifestPerson>();
   const sections: BundleManifestContent['sections'] = [];
-  // Each table with rows, and the index of its section: one writer call takes them all, as a workbook holds them in one file
-  const tables: { section: number; table: BundleTable }[] = [];
-  const tableNames = takenPaths();
   const yieldedFiles = new Set<string>();
-
   const channel: BundleSectionContext['channel'] = (id) => channelsById.get(id) ?? null;
-  const folderOf = documentFolders();
 
   const productSections = [...rowsByType].map(
     ([entityType, rows]): SectionRows => ({
@@ -410,13 +355,13 @@ export async function* rowsBundleEntries(
     }));
     yield* data;
 
-    const context = { entityType, scope, folder: folderOf(entityType, section), file, channel };
-    if (section.table && rows.length > 0 && writeTables) {
-      // Two sections naming one table write two: the second is numbered, as a second CSV at one path always was
-      const name = uniquePath(section.table.name, tableNames);
-      const { columns } = section.table;
-      tables.push({ section: sections.length, table: { name, entityType, columns, rows: tableRows(section.table, rows, context, failed) } });
-    }
+    const context = { entityType, scope, folder: uniquePath(safeFileName(section.folder ?? entityType), folders), file, channel };
+    // Two sections naming one table write two files, the second numbered
+    const table =
+      section.table && rows.length > 0
+        ? { path: uniquePath(safePath(`${section.table.name}.csv`), taken), text: tableCsv(section.table, rows, context, failed) }
+        : null;
+    if (table) yield table;
 
     for (const row of rows) addPeople(row, people);
     for (const row of includeDocuments ? rows : []) {
@@ -434,14 +379,12 @@ export async function* rowsBundleEntries(
           yield { path: uniquePath(safePath(entry.path), taken), text: entry.text };
           continue;
         }
-        const variant = entry.variant ?? 'original';
-        const key = fileKey(entry.attachmentId, variant);
-        const attachment = rowOf(entry.attachmentId, variant);
-        if (!attachment || yieldedFiles.has(key) || !packable(attachment, variant)) continue;
+        // Only a file entry that `file` placed is packed
+        const key = fileKey(entry.attachmentId, entry.variant ?? 'original');
+        const placed = files.get(key);
+        if (!placed || yieldedFiles.has(key)) continue;
         yieldedFiles.add(key);
-        const known = files.get(key) ?? { ...entry, path: uniquePath(safePath(entry.path), taken) };
-        files.set(key, known);
-        yield known;
+        yield placed;
       }
     }
     sections.push({
@@ -449,23 +392,9 @@ export async function* rowsBundleEntries(
       version: section.version,
       count: rows.length,
       data: data.map(({ path }) => path),
+      ...(table && { table: table.path }),
       ...(failed.size > 0 && { failedRows: failed.size }),
     });
-  }
-
-  const tablePlaces = new Map<number, { table: string; sheet?: string }>();
-  if (writeTables && tables.length > 0) {
-    const given = tables.map(({ table }) => table);
-    signal.throwIfAborted();
-    // A copy: the checks hold the writer to the tables it was given, whatever it does to its array
-    const files = await writeTables([...given], { signal });
-    signal.throwIfAborted();
-    const { entries, places } = placeTables(files, given, taken);
-    for (const { section, table } of tables) {
-      const place = places.get(table.name);
-      if (place) tablePlaces.set(section, place);
-    }
-    yield* entries;
   }
 
   return {
@@ -473,12 +402,7 @@ export async function* rowsBundleEntries(
     scope: { entityType: scope.entityType, id: scope.id, name: scope.name },
     channels,
     people: [...people.values()],
-    // Keys in the order the schema lists them: `table` and `sheet` before `failedRows`
-    sections: sections.map(({ failedRows, ...section }, index) => ({
-      ...section,
-      ...tablePlaces.get(index),
-      ...(failedRows !== undefined && { failedRows }),
-    })),
+    sections,
     skipped,
     ...(leftOut.size > 0 && { filesLeftOut: leftOut.size }),
     ...(!includeDocuments && { dataOnly: true }),

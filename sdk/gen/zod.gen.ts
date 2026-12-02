@@ -327,7 +327,7 @@ export const zUser = z.object({
 });
 
 /**
- * An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
+ * The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
  */
 export const zBundle = z.object({
   id: z.uuid(),

@@ -1,7 +1,7 @@
 import { Zip, ZipDeflate } from 'fflate';
-import { type BundleEntry, bundlePathKey, isFileEntry, isSafeBundlePath, utf8Length } from 'shared/bundle/entries';
+import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } from 'shared/bundle/entries';
 import { bundleLimits } from 'shared/bundle/limits';
-import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
+import type { ZipTarget } from '~/modules/bundle/zip-target';
 
 /** Writes entries into `target` one after the other, each awaited so a slow disk holds the writer back. */
 function createZipWriter(target: ZipTarget) {
@@ -70,45 +70,32 @@ function createZipTally(target: ZipTarget) {
   };
 }
 
-export interface ZipToDiskOptions {
-  signal?: AbortSignal;
-  /** Called after each entry with the entries and their UTF-8 bytes written so far. */
-  onProgress?: (progress: { entries: number; bytes: number }) => void;
-}
-
-/** Writes text entries into a zip, into a target opened before or one it opens for a file name; null when the user closed the picker. */
+/** Writes text entries into a zip in `target`; `onProgress` hears the count of entries written so far. */
 export async function zipToDisk(
-  entries: Iterable<BundleEntry> | AsyncIterable<BundleEntry>,
-  fileNameOrTarget: string | ZipTarget,
-  { signal, onProgress }: ZipToDiskOptions = {},
-): Promise<{ entries: number; bytes: number } | null> {
-  // First, ahead of the entries' reads: the save picker needs the user gesture
-  const target = typeof fileNameOrTarget === 'string' ? await openZipTarget(fileNameOrTarget) : fileNameOrTarget;
-  if (!target) return null;
-
+  entries: readonly BundleTextEntry[],
+  target: ZipTarget,
+  { signal, onProgress }: { signal: AbortSignal; onProgress: (written: number) => void },
+): Promise<void> {
   const writer = createZipWriter(target);
   const tally = createZipTally(target);
   try {
-    for await (const entry of entries) {
-      signal?.throwIfAborted();
-      if (isFileEntry(entry)) throw new ZipRefusedError('file_entry', entry.path);
-      const { path, text } = entry;
+    for (const { path, text } of entries) {
+      signal.throwIfAborted();
       // Refused, never rewritten: a document's links name the path it was given
       tally.add(path, utf8Length(text));
       await writer.add(path, new TextEncoder().encode(text), 6);
-      onProgress?.({ ...tally.written });
+      onProgress(tally.written.entries);
     }
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
     await writer.finish();
   } catch (error) {
     // The file is dropped whatever ended the write
     await target.abort().catch(() => undefined);
     throw error;
   }
-  return tally.written;
 }
 
-/** A file the browser holds, for `zipFiles`. */
+/** A file the browser holds, to write into a zip. */
 export interface ZipFile {
   path: string;
   bytes: Uint8Array;

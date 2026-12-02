@@ -6,7 +6,6 @@ import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useL
 import { createPortal, flushSync } from 'react-dom';
 import { attachmentIdOf } from 'shared/blocknote';
 import type { MediaRefContext } from 'shared/utils/media-ref';
-import { findMatchRanges } from 'shared/utils/text-match';
 import { childNodes, isDocumentNode, isRefusedMediaBlock } from 'shared/utils/validate-block-media-urls';
 import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
 import { updateAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
@@ -26,7 +25,8 @@ import {
 import { findClickedMediaBlockId, getHeadlessEditor, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openMediaCarousel } from '~/modules/common/blocknote/helpers/open-attachment';
 import {
-  isToggleStoredOpen,
+  openedByMatch,
+  showToggles,
   storeToggleOpen,
   subscribeToggleStates,
   toggleBlockId,
@@ -154,39 +154,6 @@ interface BlockNoteFullHtmlProps extends Pick<CommonBlockNoteProps, 'id' | 'clas
   onReady?: () => void;
 }
 
-const toggleChildrenSelector = '.bn-toggle-frame > .bn-toggle-slot > .bn-block-group';
-
-/** Whether a toggle's children hold a match for the terms: closed, it would hide one. */
-const hidesMatch = (button: Element, terms: string[]) => {
-  if (!terms.length) return false;
-  const children = button.parentElement?.querySelector(':scope > .bn-toggle-slot > .bn-block-group');
-  return !!children && findMatchRanges(children.textContent ?? '', terms).length > 0;
-};
-
-/**
- * Shows each toggle of a static render open or closed: open when stored open, or when its children hold a match for the
- * terms that the reader has not closed (`dismissed`).
- */
-const showToggles = (container: Element, { terms, dismissed }: { terms: string[]; dismissed: Set<string> }) => {
-  for (const button of container.querySelectorAll(toggleButtonSelector)) {
-    const blockId = toggleBlockId(button);
-    if (!blockId) continue;
-    const open = isToggleStoredOpen(blockId) || (!dismissed.has(blockId) && hidesMatch(button, terms));
-    button.setAttribute('aria-expanded', String(open));
-  }
-};
-
-/** The toggles around a target that show open for a match alone, stored closed. */
-const openedByMatch = (target: Element): string[] => {
-  const ids: string[] = [];
-  for (let group = target.closest(toggleChildrenSelector); group; group = group.parentElement?.closest(toggleChildrenSelector) ?? null) {
-    const button = group.parentElement?.parentElement?.querySelector(':scope > .bn-toggle-button');
-    const blockId = button ? toggleBlockId(button) : undefined;
-    if (button && blockId && button.getAttribute('aria-expanded') === 'true' && !isToggleStoredOpen(blockId)) ids.push(blockId);
-  }
-  return ids;
-};
-
 async function resolveMediaBlocks(
   blocks: CustomBlock[],
   context: RefContext,
@@ -268,7 +235,6 @@ export function BlockNoteFullHtml({
 
   useMentionLinks(containerRef, renderState.html);
 
-  // A one-block summary keeps its toggle as the HTML draws it.
   const hasToggles = !inline;
   const terms = useMatchScope();
   const termsKey = terms.join(' ');
@@ -488,9 +454,8 @@ interface PlayingVideo {
 }
 
 /**
- * Starts lone videos in place, and keeps them playing when the HTML renders again (a late preview, an upload that
- * arrived): each moves into its new tile before the browser pauses a media element taken out of the page. One whose
- * file joined a group, or left the document, stops.
+ * Starts lone videos in place and keeps them playing when the HTML renders again: each moves into its new tile before the
+ * browser pauses a media element taken out of the page. One whose file joined a group, or left the document, stops.
  */
 function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html: string) {
   const playingRef = useRef(new Map<string, PlayingVideo>());

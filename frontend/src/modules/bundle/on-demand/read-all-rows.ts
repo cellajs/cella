@@ -4,15 +4,14 @@ import { asRecord } from 'shared/utils/as-record';
 import { getEntityListFetch, getEntityRangeFetch, rowOutsideRange, seqOf, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { readRequest, readWholeList } from '~/query/basic/read-whole-list';
 import type { ItemData } from '~/query/basic/types';
+import type { QueryOrgContext } from '~/query/types';
 
-export interface RowScope {
-  tenantId: string;
-  organizationId: string;
+type RowScope = QueryOrgContext & {
   /** Narrows the read to this channel's subtree; none reads the whole organization. */
   channelId?: string;
-}
+};
 
-export interface ReadAllRowsOptions {
+interface ReadAllRowsOptions {
   signal?: AbortSignal;
   /** Called after each chunk and each list page with the number of live rows read so far. */
   onProgress?: (rows: number) => void;
@@ -25,19 +24,15 @@ const maxChunks = 1000;
 const endOfRange = Number.MAX_SAFE_INTEGER;
 
 /** A deleted row, or a draft: an export holds what others read too. */
-const isGone = (row: ItemData) => {
+export const isGone = (row: ItemData) => {
   const { deletedAt } = asRecord(row);
   return (typeof deletedAt === 'string' && deletedAt.length > 0) || isUnpublishedDraft(asRecord(row));
 };
 
 /**
- * Every live row of `entityType` the caller reads in `scope`, without touching the query cache. The range read in `seq`
- * order is the main read: a row edited meanwhile comes again at its new position. A row CDC has not stamped holds `seq`
- * 0, which no range reaches: after the list's total (which must be an exact count, `ListFetch`), the range is read on
- * from where it ended, and when fewer rows of the first range read are still live than the list counts, the list is
- * read whole (`readWholeList`) and the rows it adds are merged in. A row deleted after the range read passed it and
- * before the total, whose deletion CDC has not stamped when the range is read on, still counts as live and can hide an
- * unstamped row.
+ * Every live row of `entityType` the caller reads in `scope`, without touching the query cache: a range read in `seq`
+ * order, which misses a row CDC has not stamped (`seq` 0), then the whole list (`readWholeList`) when fewer of its rows
+ * are live than the list's exact total. A deletion CDC has not stamped by then still counts as live and can hide such a row.
  * @throws IncompleteReadError or ShiftedReadError from the list's read.
  */
 export async function readAllRows(
@@ -75,8 +70,7 @@ export async function readAllRows(
 
   const end = await readRange(0);
   const { totalSize } = await readRequest(() => listFetch({ ...scope, query: { maxPageSize: 1 } }), signal);
-  // The total counts the rows live when it was read. Reading on drops a row deleted before then, and adds rows that may
-  // be created after: only rows of the first read count against the total
+  // Only rows of the first read count against the total: reading on drops rows deleted before it and adds rows created after
   const firstRead = [...rows.keys()];
   await readRange(end);
   if (firstRead.filter((id) => rows.has(id)).length >= totalSize) return [...rows.values()];

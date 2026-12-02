@@ -3,23 +3,24 @@ import { appConfig } from 'shared';
 import { collectBundle, finishBundle } from 'shared/bundle/finish-bundle';
 import { browserZipLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
-import type { BundleTable, BundleTableWriter } from 'shared/bundle/tables';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BundleSection, TableWriterSetting } from '~/modules/bundle/types';
+import type { BundleSection } from '~/modules/bundle/types';
 import type { ItemData } from '~/query/basic/types';
 
 const rows: Record<string, Record<string, unknown>[]> = {};
-/** What the app's pinned `tableWriter` holds: a test sets it as an app would. */
-const appSetting: { tableWriter: TableWriterSetting } = { tableWriter: undefined };
 const declared: Record<string, BundleSection> = {};
 const declaredChannels: Record<string, BundleSection> = {};
 /** The row a read of the organization answers, a 404 without one, after the failures it answers first, by status. */
-const organizationRead: { row: Record<string, unknown> | null; failures: (403 | 429 | 500)[] } = { row: null, failures: [] };
+const organizationRead: { row: Record<string, unknown> | null; failures: (403 | 500)[] } = { row: null, failures: [] };
 
-vi.mock('~/utils/wait-for', () => ({ waitFor: () => Promise.resolve() }));
+vi.mock('~/utils/wait-for', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
+  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+});
 vi.mock('~/query/query-client', async () => ({ queryClient: new (await import('@tanstack/react-query')).QueryClient() }));
-vi.mock('~/modules/bundle/on-demand/read-all-rows', () => ({
+vi.mock('~/modules/bundle/on-demand/read-all-rows', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   readAllRows: async (entityType: string) => (rows[entityType] ?? []).map((row) => ({ ...row })),
 }));
 vi.mock('~/query/basic/entity-query-registry', async (importOriginal) => {
@@ -44,12 +45,6 @@ vi.mock('~/lib/entity-modules', () => ({
           return { ...organizationRead.row };
         }
       : undefined,
-}));
-
-vi.mock('~/modules/bundle/table-writer.app', () => ({
-  get tableWriter() {
-    return appSetting.tableWriter;
-  },
 }));
 
 const { channelBundleEntries, rowsBundleEntries } = await import('~/modules/bundle/on-demand/channel-bundle');
@@ -133,30 +128,17 @@ describe('channelBundleEntries of hostile rows', () => {
   });
 });
 
-// A section's table is what a spreadsheet opens: Excel reads its text right only after a byte order mark.
-describe('channelBundleEntries tables', () => {
-  it('writes one CSV per section with rows, leaves out and counts a row whose cells fail, and keeps the readme path free', async () => {
+describe('channelBundleEntries reserved paths', () => {
+  it('numbers a document at the readme path in any letter case, and writes no part or table for a type without rows', async () => {
     rows.attachment = [row('a1', 'Breaks', '[]'), row('a2', 'Works, "quoted"', '[]')];
     declared.attachment = {
       version: 1,
       record: (attachment) => ({ id: attachment.id }),
       documents: (attachment) => [{ path: 'readme.md', text: String(attachment.id) }],
-      table: {
-        name: 'attachments',
-        columns: ['Name', 'Tags'],
-        cells: (attachment) => {
-          if (attachment.id === 'a1') throw new TypeError('section bug');
-          return [String(asRecord(attachment).name), ['a', 'b']];
-        },
-      },
+      table: { name: 'attachments', columns: ['Name'], cells: (attachment) => [String(asRecord(attachment).name)] },
     };
 
-    const { entries, content } = await collectBundle(channelBundleEntries(scope));
-    expect(entries.find(({ path }) => path === 'attachments.csv')).toEqual({
-      path: 'attachments.csv',
-      text: '﻿Name,Tags\n"Works, ""quoted""","a, b"',
-    });
-    expect(sectionOf(content, 'attachment')).toMatchObject({ table: 'attachments.csv', failedRows: 1 });
+    const { entries } = await collectBundle(channelBundleEntries(scope));
     // On a case-insensitive file system `readme.md` is the bundle's own README.md
     expect(pathsIn(entries, 'readme')).toEqual(['readme (2).md', 'readme (3).md']);
 
@@ -205,27 +187,6 @@ describe('channelBundleEntries channel sections', () => {
     expect(lines && 'text' in lines && JSON.parse(lines.text)).toEqual({ id: 'o', name: 'Acme', createdBy: cleo });
     expect(content.sections[0]).toEqual({ entityType: 'organization', version: 1, count: 1, data: ['data/organization.jsonl'] });
     expect(content.people).toContainEqual({ id: 'u-cleo', name: 'Cleo' });
-  });
-
-  it("holds the scope's row written by the section its module declares, after waiting out a rate limit", async () => {
-    organizationRead.row = { id: 'o', name: 'Acme' };
-    organizationRead.failures = [429];
-    declaredChannels.organization = {
-      version: 3,
-      record: (organization) => ({ id: organization.id }),
-      documents: () => [],
-      table: { name: 'organizations', columns: ['Name'], cells: (organization) => [String(asRecord(organization).name)] },
-    };
-
-    const { entries, content } = await collectBundle(channelBundleEntries(scope));
-    expect(content.sections[0]).toEqual({
-      entityType: 'organization',
-      version: 3,
-      count: 1,
-      data: ['data/organization.jsonl'],
-      table: 'organizations.csv',
-    });
-    expect(entries.find(({ path }) => path === 'organizations.csv')).toEqual({ path: 'organizations.csv', text: '﻿Name\nAcme' });
   });
 
   it('writes no row of a scope it may not read, still under its name, and fails on any other failure', async () => {
@@ -283,9 +244,8 @@ describe('channelBundleEntries document folders', () => {
   });
 });
 
-// A section declares its table as values; the writer decides the format: a CSV each by default, one file an app's writer
-// chooses, or none. The manifest and the readme name whatever it wrote, and an answer that loses a table fails the export.
-describe('rowsBundleEntries table writers', () => {
+// A section declares its table as values, written as a CSV each; the manifest and the readme name each file.
+describe('rowsBundleEntries tables', () => {
   const bom = String.fromCharCode(0xfeff);
   const created = new Date('2026-11-01T09:00:00Z');
   const cells = vi.fn((row: ItemData) => {
@@ -298,29 +258,14 @@ describe('rowsBundleEntries table writers', () => {
     documents: () => [],
     table: { name, columns: ['Name', 'Created', 'Open'], cells },
   });
-  const bundleRows = () => new Map([['attachment' as const, [row('a1', 'Brief', '[]'), row('a2', 'Breaks', '[]')]]]);
-  const exportWith = async (options: { signal?: AbortSignal; readFiles?: () => Promise<ItemData[]> } = {}) => {
-    const { entries, content } = await collectBundle(rowsBundleEntries(scope, bundleRows(), options));
+  const exportRows = async () => {
+    const bundleRows = new Map([['attachment' as const, [row('a1', 'Brief', '[]'), row('a2', 'Breaks', '[]')]]]);
+    const { entries, content } = await collectBundle(rowsBundleEntries(scope, bundleRows));
     const finished = finishBundle(entries, content);
     if ('refusal' in finished) throw new Error(finished.refusal);
     const readme = finished.volumes[0].textEntries.find(({ path }) => path === 'README.md')?.text ?? '';
     return { entries, sections: finished.manifest.sections, readme };
   };
-  const useWriter = (writer: BundleTableWriter) => {
-    const load = vi.fn(async () => writer);
-    appSetting.tableWriter = load;
-    return load;
-  };
-  // Every table a sheet of one text file at `path`: a text format, as entries are text until binary ones exist
-  const oneFileWriter = (path: string) =>
-    vi.fn<BundleTableWriter>((tables) => [
-      { entry: { path, text: tables.map(({ name, rows }) => `${name}: ${rows.length}`).join('\n') }, tables: tables.map(({ name }) => name) },
-    ]);
-  const failure = (promise: Promise<unknown>) =>
-    promise.then(
-      () => null,
-      (error: unknown) => error as Error,
-    );
 
   // Two tables: the organization's own row, which its read answers, and its attachments
   beforeEach(() => {
@@ -329,12 +274,9 @@ describe('rowsBundleEntries table writers', () => {
     declared.attachment = tableSection('attachments');
     cells.mockClear();
   });
-  afterEach(() => {
-    appSetting.tableWriter = undefined;
-  });
 
-  it('writes a CSV per table where the app sets no writer, a row whose cells throw left out and counted', async () => {
-    const { entries, sections, readme } = await exportWith();
+  it('writes a CSV per table, a row whose cells throw left out and counted', async () => {
+    const { entries, sections, readme } = await exportRows();
     expect(entries.find(({ path }) => path === 'attachments.csv')).toEqual({
       path: 'attachments.csv',
       text: `${bom}Name,Created,Open\nBrief,2026-11-01 09:00:00,yes`,
@@ -349,179 +291,10 @@ describe('rowsBundleEntries table writers', () => {
 
   it('numbers a table name two sections share, each section naming its own file', async () => {
     declared.attachment = tableSection('organizations');
-    const { entries, sections, readme } = await exportWith();
+    const { entries, sections, readme } = await exportRows();
     expect(sections.map(({ table }) => table)).toEqual(['organizations.csv', 'organizations (2).csv']);
     expect((entries.find(({ path }) => path === 'organizations (2).csv') as { text: string }).text).toContain('Brief');
     expect(readme).toContain('- `organizations (2).csv`: the attachment rows as a spreadsheet.');
     expect(readme).not.toContain('other file');
-  });
-
-  it("loads the app's writer when an export runs, hands it every table in one call with the signal, and names each sheet", async () => {
-    const writer = oneFileWriter('tables.txt');
-    const load = useWriter(writer);
-    expect(load).not.toHaveBeenCalled();
-
-    const { entries, sections, readme } = await exportWith();
-    expect(load).toHaveBeenCalledOnce();
-    expect(writer).toHaveBeenCalledOnce();
-    expect(writer).toHaveBeenCalledWith(
-      [
-        { name: 'organizations', entityType: 'organization', columns: ['Name', 'Created', 'Open'], rows: [['Acme', created, true]] },
-        { name: 'attachments', entityType: 'attachment', columns: ['Name', 'Created', 'Open'], rows: [['Brief', created, true]] },
-      ],
-      { signal: expect.any(AbortSignal) },
-    );
-    expect(entries.filter(({ path }) => !path.startsWith('data/'))).toEqual([{ path: 'tables.txt', text: 'organizations: 1\nattachments: 1' }]);
-    expect(sections.map(({ table, sheet, failedRows }) => [table, sheet, failedRows])).toEqual([
-      ['tables.txt', 'organizations', undefined],
-      ['tables.txt', 'attachments', 1],
-    ]);
-    expect(readme).toContain(
-      '- `tables.txt`: a spreadsheet with a sheet for each: the organization rows in `organizations`, the attachment rows in `attachments`.\n- `data/organization.jsonl`',
-    );
-    // Only a known spreadsheet kind is said to open in one
-    expect(readme).not.toContain('opens in a spreadsheet');
-  });
-
-  it('places each table by the file that names it, whatever order the writer answers in', async () => {
-    useWriter((tables) =>
-      [...tables].sort((a, b) => a.name.localeCompare(b.name)).map(({ name }) => ({ entry: { path: `${name}.txt`, text: name }, tables: [name] })),
-    );
-    const { sections } = await exportWith();
-    expect(sections.map(({ entityType, table, sheet }) => [entityType, table, sheet])).toEqual([
-      ['organization', 'organizations.txt', undefined],
-      ['attachment', 'attachments.txt', undefined],
-    ]);
-  });
-
-  it('makes a path the writer proposes safe and unique, a reserved one included', async () => {
-    useWriter(oneFileWriter('README.md'));
-    const { entries, sections } = await exportWith();
-    expect(entries.map(({ path }) => path)).toContain('README (2).md');
-    expect(sections.map(({ table }) => table)).toEqual(['README (2).md', 'README (2).md']);
-  });
-
-  it.each([
-    ['a table in no file', () => [{ entry: { path: 'a.txt', text: '' }, tables: ['organizations'] }], 'wrote no file for the attachments table'],
-    [
-      'a table in two files',
-      () => [
-        { entry: { path: 'a.txt', text: '' }, tables: ['organizations', 'attachments'] },
-        { entry: { path: 'b.txt', text: '' }, tables: ['attachments'] },
-      ],
-      'put the attachments table in two files',
-    ],
-    [
-      'a table it was not given',
-      () => [{ entry: { path: 'a.txt', text: '' }, tables: ['organizations', 'attachments', 'people'] }],
-      'not given: people',
-    ],
-    [
-      'one path for two files',
-      () => [
-        { entry: { path: 'Sheet.txt', text: '' }, tables: ['organizations'] },
-        { entry: { path: 'sheet.txt', text: '' }, tables: ['attachments'] },
-      ],
-      'proposed sheet.txt for two files',
-    ],
-  ])('fails the export, named, on an answer with %s', async (_, answer, message) => {
-    useWriter(answer as BundleTableWriter);
-    const error = await failure(exportWith());
-    expect(error).toMatchObject({ name: 'TableWriterError' });
-    expect(error?.message).toContain(message);
-  });
-
-  // The checks hold the writer to the tables it was given, whatever it does to the array it receives
-  it.each([
-    [
-      'drops a table it skips from its array',
-      ((tables) => {
-        const list = tables as BundleTable[];
-        list.splice(1);
-        return list.map(({ name }) => ({ entry: { path: `${name}.txt`, text: '' }, tables: [name] }));
-      }) satisfies BundleTableWriter,
-      'wrote no file for the attachments table',
-    ],
-    [
-      'pushes a table into its array',
-      ((tables) => {
-        const list = tables as BundleTable[];
-        list.push({ name: 'extra', entityType: 'attachment', columns: [], rows: [] });
-        return list.map(({ name }) => ({ entry: { path: `${name}.txt`, text: '' }, tables: [name] }));
-      }) satisfies BundleTableWriter,
-      'not given: extra',
-    ],
-  ])('fails the export when the writer %s', async (_, writer, message) => {
-    useWriter(writer);
-    const error = await failure(exportWith());
-    expect(error).toMatchObject({ name: 'TableWriterError' });
-    expect(error?.message).toContain(message);
-  });
-
-  it('fails the export when the writer throws', async () => {
-    useWriter(() => {
-      throw new Error('writer broke');
-    });
-    await expect(exportWith()).rejects.toThrow('writer broke');
-  });
-
-  it('loads the writer before any read, and fails there on a loader that rejects or gives no function', async () => {
-    const readFiles = vi.fn(async () => []);
-    appSetting.tableWriter = () => Promise.reject(new Error('chunk failed'));
-    await expect(exportWith({ readFiles })).rejects.toThrow('chunk failed');
-    expect(readFiles).not.toHaveBeenCalled();
-
-    appSetting.tableWriter = (async () => ({ default: oneFileWriter('a.txt') })) as never;
-    const error = await failure(exportWith({ readFiles }));
-    expect(error).toMatchObject({ name: 'TableWriterError', message: expect.stringContaining('no function') });
-    expect(readFiles).not.toHaveBeenCalled();
-  });
-
-  it('runs neither the loader on a stopped export nor the writer once it stops', async () => {
-    const writer = oneFileWriter('a.txt');
-    const load = useWriter(writer);
-    const stopped = new AbortController();
-    stopped.abort();
-    await expect(exportWith({ signal: stopped.signal })).rejects.toThrow();
-    expect(load).not.toHaveBeenCalled();
-
-    const stopping = new AbortController();
-    cells.mockImplementationOnce((row: ItemData) => {
-      stopping.abort();
-      return [String(asRecord(row).name), created, true];
-    });
-    await expect(exportWith({ signal: stopping.signal })).rejects.toThrow();
-    expect(writer).not.toHaveBeenCalled();
-  });
-
-  it('never loads the writer for an export without tables', async () => {
-    const load = useWriter(oneFileWriter('a.txt'));
-    delete declaredChannels.organization;
-    delete declared.attachment;
-    await exportWith();
-    expect(load).not.toHaveBeenCalled();
-  });
-
-  it('hands over a table whose every row failed its cells, with no rows', async () => {
-    cells.mockImplementation(() => {
-      throw new TypeError('section bug');
-    });
-    const { entries, sections } = await exportWith();
-    cells.mockReset();
-    expect(entries.find(({ path }) => path === 'organizations.csv')).toEqual({ path: 'organizations.csv', text: `${bom}Name,Created,Open` });
-    expect(sections[0]).toMatchObject({ table: 'organizations.csv', failedRows: 1 });
-  });
-
-  it('writes no spreadsheet when the app turns the writer off', async () => {
-    appSetting.tableWriter = null;
-    const { entries, sections, readme } = await exportWith();
-    expect(entries.map(({ path }) => path)).toEqual(['data/organization.jsonl', 'data/attachment.jsonl']);
-    // No spreadsheet row to miss: the cells never run, and no row fails on them
-    expect(cells).not.toHaveBeenCalled();
-    expect(sections).toEqual([
-      { entityType: 'organization', version: 1, count: 1, data: ['data/organization.jsonl'] },
-      { entityType: 'attachment', version: 1, count: 2, data: ['data/attachment.jsonl'] },
-    ]);
-    expect(readme).not.toContain('spreadsheet');
   });
 });

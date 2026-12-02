@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
 import { generateMockEntityChannelIdColumns, mockPaginated, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
 import type { BundleModel } from '#/modules/bundle/bundle-db';
+import { bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
 /** A ready bundle of one volume, as stored. */
@@ -32,7 +33,7 @@ export const mockBundle = (key = 'bundle:default'): BundleModel =>
       ],
       assemblies: {},
       bucketName: appConfig.s3.privateBucketName,
-      keys: { '1': `${channelIds.organizationId}/${product.createdBy}/bundles/${product.id}/volume-1.zip` },
+      keys: { '1': bundleVolumeKey({ ...product, ...channelIds }, 1) },
       fileCount,
       filesMissing: 0,
       totalBytes: bytes,

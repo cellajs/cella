@@ -53,7 +53,6 @@ const putInActions: Record<TextFormat['type'], { icon: IconComponent; label: TKe
 interface MediaActionsProps {
   block: FileRef;
   editor: AnyBlockNoteEditor;
-  /** Opens the inline field for the file's name or its caption. */
   onEdit: (field: 'name' | 'caption') => void;
   /**
    * On a tile: a download button beside the menu, which hover or focus shows and a touch screen leaves to the menu. In a
@@ -75,11 +74,7 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
     editable && block.props.size <= putInLimits.bytes ? textFormatOf(block.props.name, block.props.mimeType, block.props.excerpt) : undefined;
   const putInAction = format && putInActions[format.type];
 
-  const downloadFile = async () => {
-    const url = await resolveOriginalFileUrl(block.props, media);
-    if (url) await download(url, block.props.name);
-    else toaster.error(t('error:download_failed'));
-  };
+  const downloadFile = () => download(resolveOriginalFileUrl(block.props, media), block.props.name);
 
   const openMenu = (trigger: HTMLButtonElement) => {
     let edit: 'name' | 'caption' | null = null;
@@ -124,7 +119,7 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
   };
 
   return (
-    // A text file keeps its actions in view: "Put in" is the way back for pasted content the editor made a file of.
+    // A text file keeps its actions in view.
     <div className="bn-file-actions" data-pinned={!!format || undefined} contentEditable={false}>
       {format && putInAction && (
         <button type="button" className="bn-file-action" aria-label={t(putInAction.label)} onClick={() => void putIn(editor, block, format, media)}>

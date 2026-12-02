@@ -29,6 +29,7 @@ class FakeSocket {
 }
 vi.stubGlobal('WebSocket', FakeSocket);
 
+// A connection types its awareness as y-protocols' class, which this mock replaces: a test reads it back with `as unknown as MockAwareness`.
 class MockAwareness {
   setLocalStateField = vi.fn();
   destroy = vi.fn();
@@ -788,7 +789,7 @@ describe('yjs connection with the store: offline seed', () => {
     const textsOf = (doc: Y.Doc) =>
       (JSON.parse(descriptionOf(doc)) as { content: { text: string }[] }[]).map((b) => b.content.map(({ text }) => text).join(''));
 
-    /** A task edited online since the server seeded it: its document's generation is the original text's, its row holds the edit. */
+    /** An attachment edited online since the server seeded it: its document's generation is the original text's, its row holds the edit. */
     const editedOnServer = (entityId: string, change?: (doc: Y.Doc) => void) => {
       const server = new Y.Doc();
       Y.applyUpdate(server, seedOf(entityId, twoBlocks('Original', 'Second')).state);
@@ -819,7 +820,7 @@ describe('yjs connection with the store: offline seed', () => {
       return { fresh, state, conn };
     }
 
-    it('saves offline edits to a task edited online since its document was seeded, with no notice: a reload kept parking them', async () => {
+    it('saves offline edits to an attachment edited online since its document was seeded, with no notice: a reload kept parking them', async () => {
       const entityId = 'rebase-1';
       const { server, cached } = editedOnServer(entityId);
       shownNotices.mockClear();

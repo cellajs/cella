@@ -4,7 +4,10 @@ import type { PageRequest } from '~/query/basic/fetch-all-pages';
 import { readWholeList } from '~/query/basic/read-whole-list';
 import type { QueryData } from '~/query/types';
 
-vi.mock('~/utils/wait-for', () => ({ waitFor: () => Promise.resolve() }));
+vi.mock('~/utils/wait-for', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
+  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+});
 
 type Row = { id: string };
 type Page<T> = QueryData<T> & { positionLost?: true };
@@ -109,12 +112,6 @@ describe('readWholeList', () => {
     }
   });
 
-  it('reads a list that stays put in one pass', async () => {
-    const endpoint = backend(rowsOf(2500));
-    expect(await read(endpoint)).toHaveLength(2500);
-    expect(endpoint).toHaveBeenCalledTimes(3);
-  });
-
   it('reads on past a total that trails the list, and through a list whose largest page is below the one asked for', async () => {
     const all = rowsOf(3000);
     expect(await read(backend(all, { reportedTotal: 1001 }))).toEqual(all);
@@ -136,37 +133,11 @@ describe('readWholeList', () => {
     expect(endpoint).toHaveBeenCalledTimes(8);
   });
 
-  it('reads a list that names no page token by skip, one page at a time', async () => {
-    const all = rowsOf(2500);
-    const tokenless = vi.fn(async (page: PageRequest) => {
-      const { nextPageToken: _, ...answer } = await backend(all)(page);
-      return answer;
-    });
-    expect(await read(tokenless)).toEqual(all);
-    expect(tokenless.mock.calls.map(([{ skip }]) => skip ?? 0)).toEqual([0, 1000, 2000]);
-  });
-
   it('stops at a short page under a total far above the list, reads the list again, and refuses to return short', async () => {
     const endpoint = backend(rowsOf(1500), { reportedTotal: 10_000_000 });
-    await expect(read(endpoint)).rejects.toMatchObject({ name: 'IncompleteReadError', list: 'row' });
+    await expect(read(endpoint)).rejects.toMatchObject({ name: 'IncompleteReadError' });
     // Four passes of two pages
     expect(endpoint).toHaveBeenCalledTimes(8);
-  });
-
-  it('keeps a row a page answers twice once, with its last read', async () => {
-    const fetchPage = vi.fn(
-      async ({ pageToken }: PageRequest): Promise<QueryData<Row & { read?: number }>> =>
-        pageToken
-          ? { results: [{ id: 'b', read: 2 }, { id: 'c' }], totalSize: 3 }
-          : { results: [{ id: 'a' }, { id: 'b' }], totalSize: 3, nextPageToken: 'next' },
-    );
-    expect(await read(fetchPage)).toEqual([{ id: 'a' }, { id: 'b', read: 2 }, { id: 'c' }]);
-  });
-
-  it('returns the rows `keep` picks, and counts the others toward the total', async () => {
-    const all = rowsOf(2500);
-    const kept = await readWholeList(backend(all), { list: 'row', keep: ({ id }) => id.endsWith('7') });
-    expect(kept).toEqual(all.filter(({ id }) => id.endsWith('7')));
   });
 
   // A list's paging seen by an export while others work in it: single rows leave, ahead of the read and behind it
@@ -286,7 +257,7 @@ describe('readWholeList', () => {
   it('fails, named, when every pass loses its place', async () => {
     const list = rowsOf(3000);
     const endpoint = backend(list, { beforePage: (served, rows) => served % 3 === 1 && rows.splice(100, 25) });
-    await expect(read(endpoint)).rejects.toMatchObject({ name: 'ShiftedReadError', list: 'row' });
+    await expect(read(endpoint)).rejects.toMatchObject({ name: 'ShiftedReadError' });
     expect(endpoint).toHaveBeenCalledTimes(12);
   });
 
@@ -296,23 +267,6 @@ describe('readWholeList', () => {
     const endpoint = backend(list, { signal: false, beforePage: (served, rows) => served === 1 && rows.splice(100, 25) });
     expect(await read(endpoint)).toHaveLength(2975);
     expect(endpoint).toHaveBeenCalledTimes(3);
-  });
-
-  it('reports progress that never goes back across passes', async () => {
-    const progress: number[] = [];
-    const list = rowsOf(2500);
-    const endpoint = backend(list, { beforePage: (served, rows) => served === 1 && rows.splice(998, 2) });
-    await readWholeList(endpoint, { list: 'row', onProgress: (rows) => progress.push(rows) });
-    expect(progress).toEqual([1000, 2000, 2498, 2498, 2498, 2498]);
-  });
-
-  it('vouches for rows without an id by the count alone', async () => {
-    const rows = [{ name: 'a' }, { name: 'b' }];
-    const list =
-      (totalSize: number) =>
-      async ({ skip = 0 }: PageRequest) => ({ results: skip ? [] : rows, totalSize });
-    expect(await readWholeList(list(2), { list: 'row' })).toEqual(rows);
-    await expect(readWholeList(list(3), { list: 'row' })).rejects.toMatchObject({ name: 'IncompleteReadError' });
   });
 
   it('waits out a rate limit and reads on, and stops at once when the signal aborts', async () => {

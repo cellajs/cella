@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appConfig, type YjsDocScope } from 'shared';
 import { toWsUrl } from 'shared/utils/ws-url';
 import {
+  type YjsRefusal,
   type YjsUploadsClaim,
   yjsCloseCodes,
   yjsFragmentName,
@@ -19,6 +20,7 @@ import { Awareness } from 'y-protocols/awareness';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
 import { create } from 'zustand';
+import { warnBeforeUnload } from '~/hooks/use-before-unload';
 import { useLatestRef } from '~/hooks/use-latest-ref';
 import type { TKey } from '~/lib/i18n-locales';
 import { patchCollaborativeDescription } from '~/modules/common/description/description-updater';
@@ -96,8 +98,6 @@ interface SocketLedger {
   generationSeen: boolean;
   /** The relay saved the handshake's Step2, so it holds every edit the document held when the Step2 went out. */
   handshakeProven: boolean;
-  /** The socket was told the entity's verdict on the document: the relay repeats a refusal ahead of each handshake's Step2. */
-  refusalTold: boolean;
   /** Re-evaluates the connection once the ledger changed; bound with the provider. */
   onChange: () => void;
   /** Runs as the handshake's Step2 goes out, before the relay can answer it. */
@@ -110,19 +110,15 @@ const freshLedger: Omit<SocketLedger, 'onChange' | 'onHandshakeSent'> = {
   handshakeAt: 0,
   generationSeen: false,
   handshakeProven: false,
-  refusalTold: false,
 };
 
 /** The transport syncing a connection's document: the relay's socket, the API's HTTP routes, or none yet. */
 type YjsTransport = 'none' | 'ws' | 'http';
 
-/** Why the entity refuses the document as it stands, its edits kept in the relay's log; `other` for a reason a later relay names. */
-export type YjsRefusal = 'too-large' | 'too-deep' | 'other';
-
-const refusalOfCode: Record<number, YjsRefusal> = {
-  [yjsRefusals.TooLarge]: 'too-large',
-  [yjsRefusals.TooDeep]: 'too-deep',
-};
+const refusalOfCode: ReadonlyMap<number, YjsRefusal> = new Map<number, YjsRefusal>([
+  [yjsRefusals.TooLarge, 'too-large'],
+  [yjsRefusals.TooDeep, 'too-deep'],
+]);
 
 /** One entity's collaborative document and everything that syncs, stores and shows it. */
 export interface YjsConnection {
@@ -202,8 +198,11 @@ interface SessionSync {
   deleted: boolean;
   /** True once storing the document failed for good: its edits live only in this tab until saved. */
   storageFailed: boolean;
-  /** Set while the relay reports the entity refuses the document as it stands; it stays across a switch to HTTP, which cannot tell. */
-  refusal: YjsRefusal | null;
+  /**
+   * Set while the relay reports the entity refuses the document as it stands, its edits kept in the relay's log; `other`
+   * for a reason a later relay names. It stays across a switch to HTTP, which cannot tell.
+   */
+  refusal: YjsRefusal | 'other' | null;
   /** True while the relay's socket is synced: presence reaches this tab only then. */
   presence: boolean;
 }
@@ -231,11 +230,6 @@ function patchSession(conn: YjsConnection, patch: Partial<SessionSync>) {
   // A destroyed connection's writer still reports its last flush, which must not reach the document's next session.
   if (connections.get(entityId) !== conn) return;
   useYjsSyncStore.setState(({ sessions }) => ({ sessions: { ...sessions, [entityId]: { ...(sessions[entityId] ?? initialSession), ...patch } } }));
-}
-
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (appConfig.mode === 'development') return console.info('[yjs] Beforeunload warning is triggered but not shown in dev mode.');
-  event.preventDefault();
 }
 
 let unloadGuarded = false;
@@ -694,8 +688,6 @@ function bindProvider(conn: YjsConnection) {
     patchSession(conn, { presence: isSynced });
     if (!isSynced) return;
     refusedTokens.clear();
-    // The handshake's Step2 follows any refusal the relay holds: one that came without it finds the document written.
-    if (!ledger.refusalTold && sessionOf(conn).refusal) patchSession(conn, { refusal: null });
     startStoring(conn, conn.unsynced);
     settle();
   });
@@ -752,12 +744,11 @@ function bindProvider(conn: YjsConnection) {
     settle();
   };
 
-  // Dropped before the socket's `Generation`, as sync frames are: a broadcast can arrive there, and the answer repeats a refusal that holds.
+  // Dropped before the socket's `Generation`, as sync frames are: a broadcast can arrive there.
   provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
     if (!ledger.generationSeen) return;
     const code = decoding.readVarUint(decoder);
-    ledger.refusalTold = true;
-    patchSession(conn, { refusal: code === yjsRefusals.None ? null : (refusalOfCode[code] ?? 'other') });
+    patchSession(conn, { refusal: code === yjsRefusals.None ? null : (refusalOfCode.get(code) ?? 'other') });
   };
 
   // An update with the provider as origin (the relay, an HTTP pull, another tab) is no edit of this tab. A local edit

@@ -34,10 +34,10 @@ import { linkCardPasteExtension } from '~/modules/common/blocknote/custom-elemen
 import { fileGroupDropPosition, fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { FileGroupFooters } from '~/modules/common/blocknote/custom-elements/media/file-group-footer';
 import {
-  mediaUploadsExtension,
   setAddAt,
   setPresenceLive,
   setUploadsDocument,
+  uploadsStore,
   watchUploadsElsewhere,
 } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { MentionMenu } from '~/modules/common/blocknote/custom-elements/mention/mention-menu';
@@ -50,6 +50,7 @@ import { CustomFormattingToolbar } from '~/modules/common/blocknote/custom-forma
 import { CustomSideMenu } from '~/modules/common/blocknote/custom-side-menu/side-menu';
 import { CustomSlashMenu } from '~/modules/common/blocknote/custom-slash-menu/slash-menu';
 import { type DocumentFill, documentGuardExtension } from '~/modules/common/blocknote/document-guard-extension';
+import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { findClickedMediaBlockId, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 import { pastedTextMaxLines as defaultPastedTextMaxLines } from '~/modules/common/blocknote/helpers/pasted-text';
@@ -61,7 +62,6 @@ import { useUntrustedMediaWarning } from '~/modules/common/blocknote/hooks/use-u
 import { useYjsUndoManagerFix } from '~/modules/common/blocknote/hooks/use-yjs-undo-manager-fix';
 import { type PasteContext, pasteByKind } from '~/modules/common/blocknote/paste-handler';
 import { pasteScrollExtension } from '~/modules/common/blocknote/paste-scroll-extension';
-import { SyncStatus } from '~/modules/common/blocknote/sync-status';
 import { syntaxHighlighter } from '~/modules/common/blocknote/syntax-highlighter';
 import { type CommonBlockNoteProps, type CustomBlockNoteEditor, type CustomBlockTypes, isMediaBlockType } from '~/modules/common/blocknote/types';
 import { undoSelectionExtension } from '~/modules/common/blocknote/undo-selection-extension';
@@ -313,7 +313,7 @@ export function BlockNote({
     if (pendingWriteRef.current) writeNow(editor);
   });
 
-  // At once when no pasted content waits, when a paste starts or ends waiting, and while the form holds no write of this editor: a form's first change makes it dirty, which its draft needs
+  // A form's first change goes at once: it makes the form dirty, which its draft needs
   const handleChange = (editor: CustomBlockNoteEditor) => {
     const waiting = waitingFallbackIds(editor).join();
     const waitingChanged = waiting !== waitingRef.current;
@@ -327,7 +327,7 @@ export function BlockNote({
     pendingWriteRef.current = { since, timer: setTimeout(writePending, settleDelays.pauseMs) };
   };
 
-  // Before BlockNoteView unmounts the editor, as above; on a hidden page ahead of the form's own flush, also after the editor remounted
+  // A layout cleanup writes while the editor is still mounted; on a hidden page the write goes ahead of the form's own flush, also after the editor remounted
   useLayoutEffect(() => writePending, [writePending]);
   useEffect(() => (commitOnEveryChange ? onPageHide(writePending, { first: true }) : undefined), [commitOnEveryChange, writePending]);
 
@@ -403,8 +403,8 @@ export function BlockNote({
       addFiles,
       discardPendingWrite,
       uploadsSettled: () => {
-        const store = editor.getExtension(mediaUploadsExtension)?.store;
-        if (!store?.state.uploading.size) return undefined;
+        const store = uploadsStore(editor);
+        if (!store.state.uploading.size) return undefined;
         return new Promise<void>((resolve) => {
           const unsubscribe = store.subscribe(({ currentVal }) => {
             if (currentVal.uploading.size) return;
@@ -512,7 +512,7 @@ const fillTexts: Record<DocumentFill, TKey> = {
 function DocumentFillStatus({ editor }: { editor: CustomBlockNoteEditor }) {
   const { t } = useTranslation();
   const fill = useExtensionState(documentGuardExtension, { editor, selector: (state) => state.fill });
-  return fill ? <SyncStatus text={t(fillTexts[fill])} /> : null;
+  return fill ? <EditorStatus text={t(fillTexts[fill])} /> : null;
 }
 
 /** The panel a media block opens: the upload dialog while the editor uploads, else none. */
