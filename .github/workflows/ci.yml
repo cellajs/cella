@@ -129,7 +129,7 @@ jobs:
 
       # What merging owes an operator, said without a key (cella-cli:src/infra/tasks/privileged-check.ts): the base and the head each render, under mocks, the
       # identities and the privileged resources they declare, and the job summary lists what an Owner moment or an apply must write before the
-      # next deploy. It holds no secret and passes either way; a head the render cannot read fails it, and `ci-passed` with it. Last in the
+      # next deploy. It holds no secret and passes either way; a head or a base the render cannot read fails it, and `ci-passed` with it. Last in the
       # job: the base checkout lands inside the workspace the checks above scan.
       - name: Checkout the base
         if: ${{ !cancelled() }}
@@ -139,11 +139,10 @@ jobs:
           path: .base
           persist-credentials: false
 
-      # `infra...` selects the engine's packages of a base from before the move to cella/infra/, where the package `cella-tools` is missing.
       - name: Install the base
         if: ${{ !cancelled() }}
         working-directory: .base
-        run: pnpm install --frozen-lockfile --filter cella-tools... --filter infra... --filter shared...
+        run: pnpm install --frozen-lockfile --filter cella-tools... --filter shared...
 
       - name: Say what the change owes
         if: ${{ !cancelled() }}

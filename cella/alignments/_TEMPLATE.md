@@ -10,9 +10,9 @@ roots: backend/src, frontend/src
 Copy this file to `<YYYYMMDDThhmm>-<slug>/README.md`, fill every section and delete this comment.
 The timestamp is UTC, minute precision, from when the breaking change merges (`date -u +%Y%m%dT%H%M`).
 Frontmatter keys and their values: the table in README.md. `caughtBy` is required when
-`breaking: true`; drop `grep` when the compiler finds every app site, `generate` unless the
-change needs `pnpm generate`, and `roots` unless the folder ships a codemod (the one non-test `.ts`
-file in it).
+`breaking: true`; drop `grep` when the compiler finds every app site and no name lives in a string
+(an operation id in a `vi.mock` factory, a locale key, raw SQL), `generate` unless the change needs
+`pnpm generate`, and `roots` unless the folder ships a codemod (the one non-test `.ts` file in it).
 Keep the title, the summary paragraph and the five headings below in this order: `pnpm cella
 align`, the style check and agents rely on the shape.
 Word caps: What & why 80, Blast radius 50, Manual steps one line per step, Verify commands only.
@@ -57,4 +57,5 @@ an app that works several schema alignments generates once. Omit the section onl
 ## Verify
 
 <The exact gates to run, ending in `pnpm check`. List any follow-up like `pnpm generate`,
-`pnpm sdk`, or a recalculation runbook. For `caughtBy: nothing`, say what to read or try by hand.>
+`pnpm sdk`, or a recalculation runbook. For `caughtBy: nothing`, say what to read or try by hand
+and the result to expect.>

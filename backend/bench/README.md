@@ -137,11 +137,12 @@ The summary at the end has a row per endpoint, the scenario's own numbers, every
 
 ## Baselines and logs
 
-A baseline shows whether a change made a scenario slower. Three rules decide what a run compares with:
+A baseline shows whether a change made a scenario slower. Four rules decide what a run compares with:
 
 - A passing full run appends to `baselines/<scenario>.json`.
 - The next run compares its `primary` latency with it, by default the p95 response time. A scenario can pick another, such as `yjs-typing`'s peer latency.
-- A run with `--rtt` compares only with runs of the same round trip.
+- A run with `--rtt` compares only with runs of the same round trip, and an `--isolated` run only with testbed runs.
+- An entry an older runner wrote stays in the file and is never compared: after a CLI upgrade that changes what a run measures, the first full run writes the new baseline.
 
 Say you add a check to the guard chain and run `get-me`, which measures what the guard chain alone costs. The summary shows the check's cost as the change in p95 response time from the baseline.
 
