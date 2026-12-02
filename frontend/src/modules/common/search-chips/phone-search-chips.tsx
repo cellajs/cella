@@ -35,6 +35,7 @@ export function PhoneSearchChips({
   chips,
   recents = [],
   onSearchEnd,
+  fold,
   syntax,
   compactOnPhone,
   edgeless,
@@ -299,7 +300,7 @@ export function PhoneSearchChips({
               >
                 <ComboboxList className="h-full max-h-none overflow-visible p-0">
                   <SearchOptionsList
-                    {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, resultCount }}
+                    {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, resultCount, fold }}
                     isResultPending={isSearching || search.isPending}
                   />
                 </ComboboxList>

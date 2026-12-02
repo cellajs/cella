@@ -31,7 +31,7 @@ export interface GuardedRequest {
   url: URL;
   /** The address to connect to: the host is never resolved again. */
   target: ResolvedAddress;
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   headers: Record<string, string>;
   body?: string;
   signal: AbortSignal;
@@ -41,7 +41,7 @@ export interface GuardedRequest {
 export type GuardedTransport = (request: GuardedRequest) => Promise<Response>;
 
 export interface GuardedFetchInit {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   headers?: Record<string, string>;
   body?: string;
   /** Ends the request before its own time limit does. */
@@ -154,8 +154,11 @@ const addressesOf = async (url: URL, resolve: HostResolver): Promise<ResolvedAdd
   });
 };
 
-/** Reads the body up to the cap; past it the stream is cancelled, which closes the connection. */
-const readCapped = async (response: Response, maxBytes: number): Promise<Buffer> => {
+/**
+ * Reads the body up to the cap; past it the stream is cancelled, which closes the connection.
+ * @throws AppError 400 `outbound_request_failed` past `maxBytes`.
+ */
+export const readCapped = async (response: Response, maxBytes: number): Promise<Buffer> => {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];

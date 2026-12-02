@@ -1,6 +1,7 @@
 import { PaperclipIcon } from 'lucide-react';
 import { appConfig, isSwitchOn } from 'shared';
 import { defineFrontendModule } from '~/lib/module';
+import { attachmentBundleSection } from '~/modules/attachment/bundle-section';
 import { attachmentDialogParam } from '~/modules/attachment/dialog/params';
 import { lazyNamed } from '~/utils/lazy-named';
 // Registers the mutation defaults before the cache restore, so a queued attachment mutation replays after a reload
@@ -16,7 +17,7 @@ defineFrontendModule({
   description: 'UI for managing file attachments, images, PDFs, and documents linked to entities.',
   // Which products get a per-member stat column comes from `appConfig.memberStatProductTypes`; the icon is this module's.
   // `deepLinkParam` is the one this module's `attachmentsRouteSearchParamsSchema` declares, so a notification opens the dialog.
-  product: { entityType: 'attachment', memberStatIcon: PaperclipIcon, deepLinkParam: attachmentDialogParam },
+  product: { entityType: 'attachment', memberStatIcon: PaperclipIcon, deepLinkParam: attachmentDialogParam, bundleSection: attachmentBundleSection },
   tools:
     appConfig.localBlobStorage.enabled && isSwitchOn({ product: 'attachment' })
       ? [

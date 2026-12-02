@@ -103,6 +103,8 @@ export interface SearchChipsFieldProps extends SearchFilters {
   onSearch: (value: string, typingWord: string) => void;
   /** Clears the words and every filter. */
   onReset: () => void;
+  /** How typed words meet the options and recent searches, for a search that folds more than `foldText` (task search leaves out hyphens and apostrophes). */
+  fold?: (text: string) => string;
   /** Accessible name, and the placeholder. */
   label: string;
   /** The phone dialog's name and placeholder, for one that can say more than the closed field, such as what it searches; else the label. */

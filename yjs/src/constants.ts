@@ -14,6 +14,10 @@ export const yjsCompactDebounceMs = 3000;
  * restart the debounce: bounds how far non-editing viewers fall behind, and the log, while someone types without pause.
  */
 export const yjsCompactMaxWaitMs = 10_000;
+/** First wait before a live session posts again a window the backend could not take; each retry doubles it, up to yjsCompactRetryMaxMs. */
+export const yjsCompactRetryMs = 30_000;
+/** Longest wait between two retries: during a backend outage, one post per live session every 5 minutes. */
+export const yjsCompactRetryMaxMs = 5 * 60 * 1000;
 /**
  * How long a relay collects its committed appends before it announces them, one notice per document in one statement.
  * A notifying commit holds a cluster-wide lock through its WAL flush, so one per keystroke serialized every append and

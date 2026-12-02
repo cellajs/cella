@@ -1,4 +1,4 @@
-import { type MouseEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useLatestRef } from '~/hooks/use-latest-ref';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
 
@@ -90,6 +90,7 @@ export interface InPlaceDescription {
  * editing ends and both views; `<DescriptionLayers>` stacks them. The hook cools idle editors itself: never without
  * edit rights, none in a hidden tab, a reason after 30 s idle, and at most two per tab outside editing. The hook places
  * and focuses the cursor itself, so its editor takes no `autoFocus`: that focuses the start after the hook's cursor.
+ * An editor left while a file uploads stays until the upload settles.
  */
 export function useInPlaceDescription({
   editing,
@@ -113,6 +114,9 @@ export function useInPlaceDescription({
   const clickPointRef = useRef<Point | null>(null);
   const pendingTogglesRef = useRef<string[]>([]);
   const idleTimersRef = useRef(new Map<string, number>());
+  // A ref, set in the render that leaves editing: a state update there can be lost to another pending update of that state.
+  const uploadsSettlingRef = useRef<Promise<void> | null>(null);
+  const [, uploadsSettled] = useReducer((count: number) => count + 1, 0);
   const optionsRef = useLatestRef({ editing, canEdit, description, cursorAtPoint });
 
   // During render, so the editor never unmounts for a frame between the two views.
@@ -128,6 +132,9 @@ export function useInPlaceDescription({
       const content = holdOnExit ? apiRef.current?.getContent() : undefined;
       setHandoff(content !== undefined && content !== description ? { content, base: description } : null);
       setHolding(holdOnExit);
+      // In this render already: the editor writes a file's reference only while it is mounted
+      const settling = canEdit ? apiRef.current?.uploadsSettled() : undefined;
+      if (settling) uploadsSettlingRef.current = settling;
     }
   } else if (handoff && (description === handoff.content || description !== handoff.base)) {
     // The cache has the content, or moved past the value it replaced: a newer write, a rollback.
@@ -190,6 +197,11 @@ export function useInPlaceDescription({
     }
     cool(toggleReason);
   }, [cool, optionsRef]);
+
+  // A warm editor drew its toggles before the static opened or closed any: it takes their state before it shows.
+  useLayoutEffect(() => {
+    if (editing) apiRef.current?.syncToggles();
+  }, [editing]);
 
   // An editor warm before editing started is ready already: the cursor goes once it is in the layout.
   useEffect(() => {
@@ -258,8 +270,22 @@ export function useInPlaceDescription({
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [hasReasons, coolReasons]);
 
-  // The cap counts warm editors only: never one editing, held, or waiting to apply a queued toggle.
-  const capped = isWarm && !editing && !holding && !reasons.has(toggleReason);
+  const uploadsSettling = canEdit ? uploadsSettlingRef.current : null;
+  useEffect(() => {
+    if (!uploadsSettling) return;
+    let current = true;
+    void uploadsSettling.then(() => {
+      if (!current || uploadsSettlingRef.current !== uploadsSettling) return;
+      uploadsSettlingRef.current = null;
+      uploadsSettled();
+    });
+    return () => {
+      current = false;
+    };
+  }, [uploadsSettling]);
+
+  // The cap counts warm editors only: never one editing, held, waiting to apply a queued toggle or for its uploads.
+  const capped = isWarm && !editing && !holding && !reasons.has(toggleReason) && !uploadsSettling;
   useEffect(() => {
     if (!capped) return;
     return registerWarm(instanceKey, () => coolReasons((reason) => reason !== toggleReason));
@@ -281,7 +307,7 @@ export function useInPlaceDescription({
     warm,
     cool,
     onClickCapture,
-    editorMounted: isWarm || editing || holding,
+    editorMounted: isWarm || !!uploadsSettling || editing || holding,
     editorInFlow: editing || holding,
     staticMounted: !editing,
     holding,

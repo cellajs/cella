@@ -105,16 +105,18 @@ interface SearchSuggestionsProps {
   recents: SearchRecent[];
   result?: string;
   isResultPending: boolean;
+  fold: (text: string) => string;
 }
 
-function SearchSuggestions({ word, groups, recents, result, isResultPending }: SearchSuggestionsProps) {
+function SearchSuggestions({ word, groups, recents, result, isResultPending, fold }: SearchSuggestionsProps) {
   const { t } = useTranslation();
-  const terms = [foldText(word)];
+  const folded = foldText(word);
+  const terms = [fold(folded) || folded];
 
   const optionMatches = groups.flatMap((group) =>
-    group.options.filter((option) => matchesTerms([foldText(option.label)], terms)).map((option) => ({ group, option })),
+    group.options.filter((option) => matchesTerms([fold(option.label)], terms)).map((option) => ({ group, option })),
   );
-  const recentMatches = recents.filter((recent) => matchesTerms([foldText(recent.text)], terms) && foldText(recent.text) !== terms[0]).slice(0, 2);
+  const recentMatches = recents.filter((recent) => matchesTerms([fold(recent.text)], terms) && fold(recent.text) !== terms[0]).slice(0, 2);
 
   return (
     <div className="p-1">
@@ -133,7 +135,7 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending }: S
           <Kbd className="max-sm:hidden">Enter</Kbd>
         </span>
       </ComboboxItem>
-      <MatchScope terms={terms}>
+      <MatchScope terms={terms} fold={fold}>
         {optionMatches.length > 0 && <ComboboxSeparator />}
         {optionMatches.map(({ group, option }) => (
           <ComboboxItem
@@ -177,6 +179,7 @@ interface SearchOptionsListProps {
   resultCount?: ResultCount;
   /** The count is for an earlier search. */
   isResultPending: boolean;
+  fold?: (text: string) => string;
   headingsBeside?: boolean;
 }
 
@@ -190,6 +193,7 @@ export function SearchOptionsList({
   hasChips,
   resultCount,
   isResultPending,
+  fold = foldText,
   headingsBeside,
 }: SearchOptionsListProps) {
   const { t } = useTranslation();
@@ -203,7 +207,7 @@ export function SearchOptionsList({
 
   if (typingWord) {
     const result = resultCount && countText(t, resultCount, { found: true });
-    return <SearchSuggestions word={typingWord} groups={groups} recents={recents} result={result} isResultPending={isResultPending} />;
+    return <SearchSuggestions word={typingWord} groups={groups} recents={recents} result={result} isResultPending={isResultPending} fold={fold} />;
   }
 
   const latestRecent = recents.at(0);

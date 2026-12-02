@@ -1,3 +1,4 @@
+import { nestsTooDeep } from 'shared/utils/nests-too-deep';
 import { uuidv7 } from 'uuidv7';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -24,7 +25,8 @@ interface MaterializeDescriptionResult {
 /**
  * Persists a Yjs collab description; called by the Yjs relay on the internal listener. The tenant and organization come
  * from the entity row: a row missing from the named tenant is gone (410, so the relay deletes the document's rows),
- * and another organization is refused (403). The write is credited to the newest editor who may still update the
+ * another organization is refused (403), and a description nested past the depth bound too (400 `nested_too_deep`),
+ * which the relay tells its editors. The write is credited to the newest editor who may still update the
  * entity, through the entity's materializer, which runs the normal update operation and its permission check. When
  * no editor may, or the tenant is suspended or archived, the write is refused (403) and the relay keeps the edits. A server-origin row of the document's log
  * outside `serverRowIds` is an outside write committed after the relay read its window: the write is refused (409), so
@@ -42,9 +44,11 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   if (row.organizationId !== input.organizationId) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { reason: 'Organization does not match the entity' } });
   }
+  // Named for the relay, which takes any other 400 for one that can pass, and before the walk below recurses once per level.
+  if (nestsTooDeep(input.description)) throw new AppError(400, 'nested_too_deep', 'warn', { entityType });
 
-  const { description, sanitized, invalidUrls } = sanitizeBlockMediaUrls(input.description, { organizationId: row.organizationId });
-  if (sanitized) log.warn('Yjs materialization sanitized untrusted media URLs', { entityType, entityId: input.entityId, invalidUrls });
+  const { description, sanitized, blankedBlocks } = sanitizeBlockMediaUrls(input.description, { organizationId: row.organizationId });
+  if (sanitized) log.warn('Yjs materialization sanitized untrusted media URLs', { entityType, entityId: input.entityId, blankedBlocks });
 
   const [users, memberships, tenant, organization] = await Promise.all([
     findUserModelsByIds(dbCtx, { ids: input.editors }),

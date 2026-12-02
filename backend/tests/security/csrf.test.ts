@@ -56,6 +56,13 @@ describe('cross-site form posts', async () => {
         refuses: ['/auth/lti/finish'],
       },
     ],
+    bundles: [
+      {
+        proof: "Transloadit's notification carries no Origin; its signature with the account secret and the volume's token prove it",
+        admits: ['/tenants/t1/organizations/o1/bundles:notify'],
+        refuses: ['/tenants/t1/organizations/o1/bundles/b1:refresh'],
+      },
+    ],
   };
 
   it("examines every cross-site request the template's modules declare: a new one is examined here before it ships", () => {

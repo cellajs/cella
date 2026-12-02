@@ -5,16 +5,10 @@ import { linkCardBlock } from '~/modules/common/blocknote/custom-elements/link-c
 import { mediaBlocks } from '~/modules/common/blocknote/custom-elements/media/media-blocks';
 import { mentionInlineContent } from '~/modules/common/blocknote/custom-elements/mention/mention-inline-content';
 import { notifyBlock } from '~/modules/common/blocknote/custom-elements/notify/notify-block';
+import { supportedLanguage } from '~/modules/common/blocknote/helpers/code-language';
 
 // Drop color inline styles so pasted content cannot carry colors that render invisible against the app theme.
 const { textColor: _textColor, backgroundColor: _backgroundColor, ...safeStyleSpecs } = defaultStyleSpecs;
-
-/** The `supportedLanguages` key a language id names by key or alias, matched as BlockNote matches a typed fence. */
-const supportedLanguage = (language: string) => {
-  const id = language.trim().toLowerCase();
-  const entry = Object.entries(codeBlockConfig.supportedLanguages).find(([key, { aliases }]) => key === id || aliases.includes(id));
-  return entry?.[0] ?? codeBlockConfig.defaultLanguage;
-};
 
 /**
  * A VS Code paste or a typed fence stores any language id, and a pasted Markdown or HTML fence stores its alias (`ts`). Outside the

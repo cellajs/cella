@@ -1,5 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo } from 'shared';
+import { isSignableKey, variantKeyOf } from 'shared/utils/storage-key';
 import type { ActorBinding, ActorContext } from '#/core/context';
 import { publicTenantRead, tenantRead } from '#/db/tenant-context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
@@ -10,7 +11,6 @@ import type {
   attachmentVariantSchema,
 } from '#/modules/attachment/attachment-schema';
 import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
-import { isSignableKey } from '#/modules/attachment/helpers/storage-key';
 import { accessFrom } from '#/permissions/access';
 
 type PresignedUrlsBody = z.infer<typeof attachmentPresignedUrlsBodySchema>;
@@ -22,8 +22,16 @@ interface PresignedUrlsResult {
   rejectedIds: string[];
 }
 
-/** Resolved from the row, never client input; an ungenerated variant falls back to `original`. */
-const variantKeyOf = (attachment: AttachmentModel, variant: AttachmentVariant): string => attachment.keys[variant] ?? attachment.keys.original;
+/**
+ * The ids of the `rows` that `access` may read, in one permission check: a draft reads for its uploader alone. The access
+ * carries the system-admin bypass, so the set is the final verdict.
+ */
+export function readableAttachmentIds(access: Access<ActorBinding>, rows: AttachmentModel[]): Set<string> {
+  const actorId = 'visitor' in access ? null : access.actorId;
+  const subjects = rows.filter((row) => draftVisibleTo(row, actorId)).map((row) => buildSubjectFromEntity('attachment', row));
+  const results = checkAccessBatch(access, 'read', subjects);
+  return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
+}
 
 /**
  * The declared type of the object a variant resolves to: the row's for an original or a converted file; a preview or
@@ -55,11 +63,7 @@ async function signReadable(access: Access<ActorBinding>, rows: AttachmentModel[
   for (const { attachmentId, variant } of items) pairs.set(`${attachmentId}:${variant}`, { attachmentId, variant });
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
-
-  // A draft signs for its uploader alone. The access carries the system-admin bypass: `allowed` is the final verdict.
-  const actorId = 'visitor' in access ? null : access.actorId;
-  const subjects = rows.filter((row) => draftVisibleTo(row, actorId)).map((row) => buildSubjectFromEntity('attachment', row));
-  const results = checkAccessBatch(access, 'read', subjects);
+  const readable = readableAttachmentIds(access, rows);
 
   // A row naming storage outside its organization is refused like a denied one, whatever wrote it: an id is signed
   // for every requested variant or rejected whole.
@@ -67,11 +71,11 @@ async function signReadable(access: Access<ActorBinding>, rows: AttachmentModel[
     [...pairs.values()]
       .filter(({ attachmentId, variant }) => {
         const row = rowById.get(attachmentId);
-        return row && !isSignableKey(variantKeyOf(row, variant), row.bucketName, row.organizationId);
+        return row && !isSignableKey(variantKeyOf(row.keys, variant), row.bucketName, row.organizationId);
       })
       .map(({ attachmentId }) => attachmentId),
   );
-  const isSignable = (id: string) => rowById.has(id) && results.get(id)?.allowed === true && !unsignableIds.has(id);
+  const isSignable = (id: string) => readable.has(id) && !unsignableIds.has(id);
 
   const allowedPairs = [...pairs.values()].flatMap((pair) => {
     const row = rowById.get(pair.attachmentId);
@@ -81,7 +85,7 @@ async function signReadable(access: Access<ActorBinding>, rows: AttachmentModel[
 
   const signed = await Promise.all(
     allowedPairs.map(async ({ attachmentId, variant, row }) => {
-      const url = await getSignedUrlFromKey(variantKeyOf(row, variant), {
+      const url = await getSignedUrlFromKey(variantKeyOf(row.keys, variant), {
         bucketName: row.bucketName,
         contentType: declaredTypeOf(row, variant),
         filename: filenameOf(row, variant),

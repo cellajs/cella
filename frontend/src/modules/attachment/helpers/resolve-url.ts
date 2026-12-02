@@ -1,4 +1,5 @@
 import type { Attachment } from 'sdk';
+import { attachmentIdOf } from 'shared/blocknote';
 import { parseMediaRef } from 'shared/utils/media-ref';
 import { systemUploadPrefix } from 'shared/utils/upload-visibility';
 import { type CloudFileVariant, getCloudUrl, getPublicFileUrl, getVariantKey } from '~/modules/attachment/file-url';
@@ -8,6 +9,7 @@ import { downloadService } from '~/modules/attachment/offline/download-service';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { getPresignedUrlBatched, PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { fetchAttachment, findAttachmentInCache } from '~/modules/attachment/query';
+import { useUserStore } from '~/modules/user/user-store';
 
 interface ResolvedUrl {
   url: string;
@@ -56,10 +58,52 @@ export async function resolveAttachmentUrl(
 }
 
 /** Org context a block reference falls back to when the attachment isn't in cache. */
-interface RefContext {
+export interface RefContext {
   tenantId?: string;
   /** The document's media prefix: an organization id, or `systemUploadPrefix`, which names no organization. */
   organizationId?: string;
+}
+
+const signingScope = (cached: AttachmentMeta | undefined, ctx: RefContext) => {
+  const tenantId = cached?.tenantId ?? ctx.tenantId;
+  const organizationId = cached?.organizationId ?? (ctx.organizationId === systemUploadPrefix ? undefined : ctx.organizationId);
+  return tenantId && organizationId ? { tenantId, organizationId } : null;
+};
+
+// A row without the variant asked is signed as its original, with the original's response type pinned.
+const servesImage = (url: string) => {
+  try {
+    return new URL(url).searchParams.get('response-content-type')?.startsWith('image/') ?? false;
+  } catch {
+    return false;
+  }
+};
+
+/** The image the upload made of a file (a document's first page, a video's poster); null for a row gone or denied, not uploaded yet, or without one. */
+export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext = {}): Promise<string | null> {
+  const row = findAttachmentInCache(attachmentId);
+  if (row && (!row.keys.preview || isPendingUpload(row))) return null;
+  // No fallback: the stage after `preview` is the file itself, which an image cannot show.
+  const local = await attachmentStorage.getSharedBlobUrl(attachmentId, 'preview', false);
+  if (local) return local;
+  if (row) return getCloudUrl(row, 'preview').catch(() => null);
+  // An uncached row is not read: a visitor may not, and a file group would read one row per file.
+  const scope = signingScope(undefined, ctx);
+  const signed = scope && (await getPresignedUrlBatched(attachmentId, 'preview', scope.tenantId, scope.organizationId).catch(() => null));
+  return signed && servesImage(signed) ? signed : null;
+}
+
+/** The URL of a block's file as it was uploaded, never one of its display variants, which hold other bytes; '' when there is none. */
+export async function resolveOriginalFileUrl(props: { url: string; attachmentId?: string }, ctx: RefContext = {}): Promise<string> {
+  const attachmentId = attachmentIdOf(props);
+  if (!attachmentId) return resolveBlockNoteFileRef(props.url, ctx).catch(() => '');
+  // The shared URL: a caller here saves or reads the file once and has no moment to revoke one of its own
+  const local = await attachmentStorage.getSharedBlobUrl(attachmentId, 'original', true);
+  if (local) return local;
+  const resolved = await resolveAttachmentUrl(attachmentId, null, { preferredVariant: 'original' }).catch(() => null);
+  if (resolved || findAttachmentInCache(attachmentId)) return resolved?.url ?? '';
+  const scope = signingScope(undefined, ctx);
+  return scope ? getPresignedUrlBatched(attachmentId, 'original', scope.tenantId, scope.organizationId).catch(() => '') : '';
 }
 
 /**
@@ -90,16 +134,18 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {})
     return '';
   }
 
-  const tenantId = cached?.tenantId ?? ctx.tenantId;
-  const organizationId = cached?.organizationId ?? (ctx.organizationId === systemUploadPrefix ? undefined : ctx.organizationId);
-  if (!tenantId || !organizationId) {
+  const scope = signingScope(cached, ctx);
+  if (!scope) {
     console.error('[BlockNote] Cannot resolve private file URL: no tenantId/organizationId for id:', media.id);
     return '';
   }
+  const { tenantId, organizationId } = scope;
 
   // A row that is gone or denied renders nothing, as an invalid reference does; a failed request stays an error.
   return getPresignedUrlBatched(media.id, variant, tenantId, organizationId).catch(async (error) => {
     if (!(error instanceof PresignRejectedError)) throw error;
+    // Signed out, no row is readable: the read would answer 401.
+    if (!useUserStore.getState().user) return '';
     // An uncached row may be readable but not uploaded yet: the permission-checked read tells it apart from gone or denied.
     const row = await fetchAttachment(tenantId, organizationId, media.id);
     if (row && isPendingUpload(row)) markPendingUpload(media.id, row.createdBy);

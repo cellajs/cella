@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { readTextUpTo } from '~/modules/attachment/helpers/read-text';
 import type { MediaPlayerProps } from '~/modules/attachment/render/attachment-render';
 import { Spinner } from '~/modules/common/spinner';
 import { cn } from '~/utils/cn';
@@ -16,13 +17,10 @@ export function RenderText({ src, className }: MediaPlayerProps) {
   useEffect(() => {
     let active = true;
     fetch(src)
-      .then(async (response) => {
-        const blob = response.ok ? await response.blob() : null;
-        return blob && blob.size <= maxTextBytes ? blob.text() : null;
-      })
-      .catch(() => null)
+      .then((response) => (response.ok ? readTextUpTo(response, maxTextBytes) : undefined))
+      .catch(() => undefined)
       .then((text) => {
-        if (active) setLoaded({ src, text });
+        if (active) setLoaded({ src, text: text ?? null });
       });
     return () => {
       active = false;

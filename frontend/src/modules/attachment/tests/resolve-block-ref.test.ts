@@ -14,10 +14,10 @@ vi.mock('~/modules/attachment/offline/download-service', () => ({ downloadServic
 type Row = { id: string; keys: { original: string }; createdBy: { id: string; name: string } | null };
 const cachedRows = new Map<string, Row>();
 const fetchedRows = new Map<string, Row>();
-vi.mock('~/modules/attachment/query', () => ({
-  findAttachmentInCache: (id: string) => cachedRows.get(id),
-  fetchAttachment: async (_tenantId: string, _organizationId: string, id: string) => fetchedRows.get(id) ?? null,
-}));
+const fetchAttachment = vi.fn(async (_tenantId: string, _organizationId: string, id: string) => fetchedRows.get(id) ?? null);
+vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: (id: string) => cachedRows.get(id), fetchAttachment }));
+let signedIn = true;
+vi.mock('~/modules/user/user-store', () => ({ useUserStore: { getState: () => ({ user: signedIn ? { id: 'user-1' } : null }) } }));
 
 const { resolveBlockNoteFileRef } = await import('~/modules/attachment/helpers/resolve-url');
 const { getPendingUpload } = await import('~/modules/attachment/helpers/pending-uploads');
@@ -31,6 +31,8 @@ const ownKey = `${organizationId}/user-1/photo.webp`;
 describe('resolveBlockNoteFileRef', () => {
   beforeEach(() => {
     getPresignedUrlBatched.mockClear();
+    fetchAttachment.mockClear();
+    signedIn = true;
     cachedRows.clear();
     fetchedRows.clear();
   });
@@ -94,6 +96,15 @@ describe('resolveBlockNoteFileRef', () => {
       getPresignedUrlBatched.mockRejectedValueOnce(new PresignRejectedError(goneId));
       expect(await resolveBlockNoteFileRef(goneId, ctx)).toBe('');
       expect(getPendingUpload(goneId)).toBeUndefined();
+    });
+
+    it('must not read a refused row signed out: the read answers a visitor 401, which the app shows as a sign-in toast', async () => {
+      signedIn = false;
+      const pendingId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b04';
+      fetchedRows.set(pendingId, localRow(pendingId));
+      getPresignedUrlBatched.mockRejectedValueOnce(new PresignRejectedError(pendingId));
+      expect(await resolveBlockNoteFileRef(pendingId, ctx)).toBe('');
+      expect(fetchAttachment).not.toHaveBeenCalled();
     });
   });
 });

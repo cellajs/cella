@@ -191,6 +191,13 @@ export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
  */
 export const fullResponseQuerySchema = z.object({ fullResponse: booleanTransformSchema.optional() });
 
+/** A list's `exactTotal`: the one way to an exact `totalSize` on a list that may otherwise report a counter. */
+export const exactTotalSchema = booleanTransformSchema
+  .optional()
+  .describe(
+    'Counts the rows for `totalSize`. Without it an organization-wide read without a filter reports a counter the change stream keeps: it leaves out a row the stream has not processed yet and still holds one deleted meanwhile.',
+  );
+
 const includeOptions = ['counts', 'membership', 'members', 'mfa'] as const;
 export type IncludeOption = (typeof includeOptions)[number];
 

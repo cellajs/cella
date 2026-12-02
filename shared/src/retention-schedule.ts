@@ -5,8 +5,9 @@ export type RetentionKey = keyof RetentionConfig;
 
 /**
  * What a period counts from. `end` is a revocation or else the expiry, `lastMail` the last mail or else the creation,
- * `removal` the removal of the row a record belongs to, `cap` a per-user cap beyond which the least recent rows go, and
- * `replacement` the moment a newer version or a delete replaces a stored copy.
+ * `removal` the removal of the row a record belongs to, `cap` a per-user cap beyond which the least recent rows go,
+ * `replacement` the moment a newer version or a delete replaces a stored copy, `completion` the moment work the row
+ * tracks finished, such as an export ready to download, and `lastChange` its last write or else its creation.
  */
 export type RetentionAnchor =
   | 'creation'
@@ -21,7 +22,9 @@ export type RetentionAnchor =
   | 'windowEnd'
   | 'removal'
   | 'cap'
-  | 'replacement';
+  | 'replacement'
+  | 'completion'
+  | 'lastChange';
 
 export interface RetentionPeriod {
   /** Null for a rule bound to its anchor alone: a row's own expiry, a cap, the removal of what it belongs to. */

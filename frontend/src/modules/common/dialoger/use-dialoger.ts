@@ -33,6 +33,8 @@ export type DialogData = {
   title?: ReactNode;
   titleContent?: ReactNode;
   onClose?: (isCleanup?: boolean) => void;
+  /** Asked when the user dismisses the dialog (Escape, an outside press, the close button, a swipe); true keeps it open. */
+  keepOpen?: () => boolean;
 };
 
 /** `containerElement` and `layer` are read from the DOM once, when the dialog is created. */

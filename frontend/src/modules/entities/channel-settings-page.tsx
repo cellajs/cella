@@ -2,7 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, Suspense } from 'react';
 import { appConfig, type ChannelEntityType } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
-import { type ChannelEntityContext, channelSlotConfig, getTools, type PlacementDescriptor, resolvePlacementList } from '~/lib/placements';
+import {
+  type ChannelEntityContext,
+  channelSlotConfig,
+  getTools,
+  type PlacementDescriptor,
+  type PlacementGrant,
+  resolvePlacementList,
+} from '~/lib/placements';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
 import { heldContextRoles } from '~/modules/entities/context-roles';
@@ -28,9 +35,10 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
 
   const can = useCan();
   const canIgnoringArchive = useCan({ ignoreArchive: true });
-  const grants = [
+  const grants: PlacementGrant[] = [
     ...appConfig.entityActions.filter((action) => can(action, channelType, entity)),
     ...(canIgnoringArchive('update', channelType, entity) ? (['archive'] as const) : []),
+    ...appConfig.productEntityTypes.filter((type) => can('create', type, entity)).map((type) => `create:${type}` as const),
   ];
 
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
@@ -49,9 +57,10 @@ interface ChannelSettingsPageProps<C extends ChannelEntityType> {
 export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: ChannelSettingsPageProps<C>) {
   const sections = useChannelSettingsSections(entity);
 
-  // Focus view lets the page column span the window, and the layout with it
+  // Focus view lets the page column span the window, and the layout with it. `w-full`: in the flex-column page
+  // container, `mx-auto` alone would shrink the layout to its content.
   return (
-    <div className="focus-view:max-w-none max-w-form mx-auto my-4 gap-4 md:flex">
+    <div className="focus-view:max-w-none max-w-form mx-auto my-4 w-full gap-4 md:flex">
       <div className="max-md:hidden md:w-3/10 md:min-w-48">
         <div className="sticky top-15 z-10 max-h-[calc(100dvh-3.75rem)] overflow-y-auto p-1 md:mt-2">
           <PageAside tabs={sections} className="pb-2" />

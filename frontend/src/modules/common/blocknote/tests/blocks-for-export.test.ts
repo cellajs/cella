@@ -2,6 +2,7 @@
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { blocksForExport, getHeadlessEditor } from '~/modules/common/blocknote/helpers/blocknote-helpers';
+import { watchPageMedia } from '~/modules/common/blocknote/tests/page-media';
 import type { CustomBlock } from '~/modules/common/blocknote/types';
 
 const organizationId = '11111111-1111-4111-8111-111111111111';
@@ -10,14 +11,16 @@ const unlinkedId = '1b8e0c43-7c3c-4b1e-9a77-2f5f0c1d2e3f';
 const fileLink = (id: string) => (id === linkedId ? 'https://example.com/2ddgijh/a7' : null);
 
 const text = (value: string) => [{ type: 'text', text: value, styles: {} }];
-const block = (type: string, props: Record<string, unknown>, content?: unknown) => ({
+const block = (type: string, props: Record<string, unknown>, content?: unknown, children: unknown[] = []) => ({
   id: `${type}-${Math.random()}`,
   type,
   props,
   content,
-  children: [],
+  children,
 });
 const media = (type: string, url: string, name: string, caption = '') => block(type, { url, name, caption, attachmentId: url });
+
+const fetched = watchPageMedia(/outside\.test/);
 
 const markdownOf = (blocks: ReturnType<typeof block>[]) =>
   getHeadlessEditor().blocksToMarkdownLossy(blocksForExport(blocks as unknown as CustomBlock[], { organizationId, fileLink }));
@@ -72,5 +75,48 @@ describe('blocksForExport', () => {
 
     expect(markdown).toContain('Ping @Jane');
     expect(markdown).toMatch(/\| a +\| b +\|\n\| -+ \| -+ \|\n\| 1 +\| 2 +\|/);
+  });
+});
+
+// A copy, a cut and a drag build each media block's export in the page, as do "Copy" and Start: a picture of another host
+// was fetched there, which told that host who copied it and when
+describe('media from another site in an export', () => {
+  it('must not build it as media in the page: it is a link, named by it or else by its host', () => {
+    fetched.length = 0;
+    const html = getHeadlessEditor().blocksToHTMLLossy([
+      media('image', 'https://outside.test/chart.png', 'Release chart'),
+      media('image', '//outside.test/pixel.png', ''),
+      media('video', 'https://outside.test/clip.mp4', 'clip.mp4'),
+      media('audio', 'https://outside.test/talk.mp3', ''),
+    ] as never);
+
+    const { body } = new DOMParser().parseFromString(html, 'text/html');
+    const links = [...body.querySelectorAll('a')].map((link) => [link.getAttribute('href'), link.textContent]);
+    expect([links, body.querySelectorAll('img, video, audio').length, fetched]).toEqual([
+      [
+        ['https://outside.test/chart.png', 'Release chart'],
+        ['//outside.test/pixel.png', 'outside.test'],
+        ['https://outside.test/clip.mp4', 'clip.mp4'],
+        ['https://outside.test/talk.mp3', 'outside.test'],
+      ],
+      0,
+      [],
+    ]);
+  });
+
+  it('must not keep the address of a picture nested under a file in a copy: it is its name, as a top-level one is', () => {
+    fetched.length = 0;
+    const file = block('file', { url: unlinkedId, name: 'log.txt', attachmentId: unlinkedId }, undefined, [
+      media('image', 'https://outside.test/nested.png', 'nested.png'),
+    ]);
+    const markdown = markdownOf([file]);
+
+    expect([markdown.includes('nested.png'), markdown.includes('outside.test'), fetched]).toEqual([true, false, []]);
+  });
+
+  it("keeps the app's own public picture an image", () => {
+    const key = `${organizationId}/user/key.webp`;
+    const html = getHeadlessEditor().blocksToHTMLLossy(blocksForExport([media('image', key, 'public.webp')] as never, { organizationId }));
+    expect(new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.getAttribute('src')).toBe(`${appConfig.s3.publicCDNUrl}/${key}`);
   });
 });

@@ -82,8 +82,9 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
 /**
  * One page of a list (AEP-158): opens `pageToken`, moves `skip` further, and reads one row more than `maxPageSize` to
  * learn whether more follow, sealing the next position in `nextPageToken` when they do. A page read by token without a
- * skip starts after the previous page's last row while that row is within `anchorReach` of the token's offset, so rows
- * that left the list before it skip none; rows that entered before it repeat on the page, which the client shows once.
+ * skip starts after the last of the previous page's last rows that it finds within `anchorReach` rows before the
+ * token's offset, or at the offset when it finds none. Unless it finds all of them there, next to each other and in
+ * their order, it sets `positionLost`: rows that left, entered or moved meanwhile may have shifted live rows past it.
  * A range read (`afterSeq` and `untilSeq`) is a sync chunk: it reads from its lower bound and returns no token. Members
  * of the read besides `items` and `total` stay on the page.
  * @param ctx the request, whose path a token is bound to
@@ -107,16 +108,27 @@ export async function readListPage<T, E extends object = object>(
   const start = position.offset + skip - reach;
   const { items, total, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
 
-  const anchorIndex = items.slice(0, reach).findLastIndex((row) => {
+  const isAnchor = (row: unknown) => {
     const id = idOf(row);
     return id !== undefined && position.anchors.includes(id);
-  });
+  };
+  const lookBack = items.slice(0, reach);
+  const anchorIndex = lookBack.findLastIndex(isAnchor);
   const from = anchorIndex >= 0 ? anchorIndex + 1 : reach;
+  const firstAnchor = anchorIndex - position.anchors.length + 1;
+  const placed = anchorIndex >= 0 && position.anchors.every((id, index) => idOf(lookBack[firstAnchor + index]) === id);
+  const positionLost = reach > 0 && !placed;
   const page = items.slice(from, from + maxPageSize + 1);
   const results = page.slice(0, maxPageSize);
   const anchors = results.slice(-anchorCount).flatMap((row) => idOf(row) ?? []);
   const next = { offset: start + from + results.length, anchors };
-  return { ...rest, results, nextPageToken: page.length > maxPageSize ? sealPageToken(next, purpose) : undefined, totalSize: total };
+  return {
+    ...rest,
+    results,
+    nextPageToken: page.length > maxPageSize ? sealPageToken(next, purpose) : undefined,
+    totalSize: total,
+    ...(positionLost && { positionLost: true as const }),
+  };
 }
 
 /** The window of rows a list holds in memory, for a list too small to read from the database page by page. */

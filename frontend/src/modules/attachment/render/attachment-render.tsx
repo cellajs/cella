@@ -3,8 +3,10 @@ import { type MouseEvent, Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { useDownloader } from '~/hooks/use-downloader';
+import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
 import { getFileIcon, isTextFile } from '~/modules/attachment/file-placeholder';
 import { type PendingUpload, pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
+import { resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { PageSpinner, Spinner } from '~/modules/common/spinner';
 import { Button } from '~/modules/ui/button';
@@ -25,7 +27,7 @@ export interface MediaPlayerProps {
   className?: string;
 }
 
-interface AttachmentRenderProps {
+interface AttachmentRenderProps extends Pick<CarouselItemData, 'original'> {
   type: string;
   url: string;
   pendingUpload?: PendingUpload;
@@ -46,6 +48,7 @@ export function AttachmentRender({
   pendingUpload,
   type,
   filename,
+  original,
   alt,
   showButtons,
   imagePanZoom,
@@ -79,8 +82,12 @@ export function AttachmentRender({
   const downloadPlaceholder = (
     // A click beside it in a dialog reaches the backdrop, as one beside an image does.
     <ContentPlaceholder icon={getFileIcon(type)} title="c:download_to_view" className={onBackdropClick ? 'size-auto' : undefined}>
-      {/* The URL is a CDN or presigned URL online, a local blob URL offline. */}
-      <Button variant="secondary" className="mt-4" disabled={isInProgress} onClick={() => download(url, filename)}>
+      <Button
+        variant="secondary"
+        className="mt-4"
+        disabled={isInProgress}
+        onClick={() => download(original ? resolveOriginalFileUrl(original, original.context) : url, filename)}
+      >
         {isInProgress ? <Spinner size="sm" noDelay /> : <DownloadIcon />}
         <span>{t('c:download')}</span>
       </Button>

@@ -22,7 +22,7 @@ type GetAttachmentsInput = z.infer<typeof attachmentListQuerySchema>;
  */
 export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInput, { offset, limit }: PageWindow) {
   const organizationId = ctx.var.organization.id;
-  const { q, orderBy, channelId } = input;
+  const { q, orderBy, channelId, exactTotal } = input;
   const range = seqRangeOf(input);
 
   const access = accessFrom(ctx);
@@ -46,6 +46,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
         organizationId,
         filters,
         orgWide: readFilter.orgWide && !narrowed,
+        exactTotal,
         q,
         ...orderBy,
         limit,

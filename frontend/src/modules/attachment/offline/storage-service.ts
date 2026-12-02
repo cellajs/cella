@@ -43,10 +43,14 @@ function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budget }: Off
   return dropped;
 }
 
-/** Fallback chain for blob resolution, in lookup order. */
-const displayFallbackChain: BlobVariant[] = ['converted', 'original', 'raw'];
-const previewFallbackChain: BlobVariant[] = ['preview', 'original', 'raw'];
-const thumbnailFallbackChain: BlobVariant[] = ['thumbnail', 'preview', 'original', 'raw'];
+// The original falls back to no display variant: a download or "Put in" of one hands out other bytes under its name.
+const fallbackChains: Record<BlobVariant, readonly BlobVariant[]> = {
+  thumbnail: ['thumbnail', 'preview', 'original', 'raw'],
+  preview: ['preview', 'original', 'raw'],
+  converted: ['converted', 'original', 'raw'],
+  original: ['original', 'raw'],
+  raw: ['raw'],
+};
 
 class AttachmentStorageService {
   /** Blob URLs keyed by attachment id + variant; the service revokes them when the attachment's blobs change, so consumers must not. */
@@ -57,13 +61,7 @@ class AttachmentStorageService {
     variant: BlobVariant,
     useFallback = false,
   ): Promise<{ blob: AttachmentBlob; actualVariant: BlobVariant } | null> {
-    const chain = !useFallback
-      ? [variant]
-      : variant === 'thumbnail'
-        ? thumbnailFallbackChain
-        : variant === 'preview'
-          ? previewFallbackChain
-          : displayFallbackChain;
+    const chain = useFallback ? fallbackChains[variant] : [variant];
 
     for (const candidate of chain) {
       const blob = await this.getBlob(makeBlobKey(attachmentId, candidate));
@@ -100,6 +98,12 @@ class AttachmentStorageService {
     const url = URL.createObjectURL(result.blob.blob);
     this.sharedBlobUrls.set(key, url);
     return url;
+  }
+
+  /** The attachment a shared blob URL of this page shows, where this service made it. */
+  attachmentOfSharedBlobUrl(url: string): string | undefined {
+    for (const [key, shared] of this.sharedBlobUrls) if (shared === url) return key.slice(0, key.indexOf('::'));
+    return undefined;
   }
 
   /** Revoke and drop every cached shared blob URL for an attachment; call whenever its blobs change. */

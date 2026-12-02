@@ -11,7 +11,15 @@ export const yjsMessageTypes = {
    * as covered by a pending reply.
    */
   Saved: 5,
+  /**
+   * One varUint of `yjsRefusals`, to every socket of the session when the entity's verdict on the document as it stands
+   * changes, and right after the `Generation` of each handshake answer while a refusal holds.
+   */
+  Refusal: 6,
 } as const;
+
+/** Why the entity refuses the document as it stands; `None` once a later window was written. */
+export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;
 
 /** y-protocols' sync subtypes: the handshake's two steps and a live update. */
 export const yjsSyncSubtypes = { Step1: 0, Step2: 1, Update: 2 } as const;
@@ -27,3 +35,16 @@ export const yjsCloseCodes = {
 
 /** The fragment a collaborative editor binds in its document, and the one the server converts descriptions through. */
 export const yjsFragmentName = 'document-store';
+
+/** The presence field naming the blocks a client uploads files into (a `YjsUploadsClaim`): other editors show them as uploading. */
+export const yjsUploadsField = 'uploads';
+
+/** The blocks a claim lists at most: the relay drops a presence state past 4 KB whole, its cursor and name with it. */
+export const yjsMaxClaimedBlocks = 40;
+
+/** A client's uploads: its user's id, the first blocks they go into, and `more` when it uploads into blocks past those. */
+export interface YjsUploadsClaim {
+  by: string | null;
+  blocks: string[];
+  more?: true;
+}

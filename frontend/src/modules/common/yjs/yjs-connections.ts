@@ -4,7 +4,16 @@ import * as decoding from 'lib0/decoding';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appConfig, type YjsDocScope } from 'shared';
 import { toWsUrl } from 'shared/utils/ws-url';
-import { yjsCloseCodes, yjsFragmentName, yjsMessageTypes, yjsSyncSubtypes } from 'shared/utils/yjs-protocol';
+import {
+  type YjsUploadsClaim,
+  yjsCloseCodes,
+  yjsFragmentName,
+  yjsMaxClaimedBlocks,
+  yjsMessageTypes,
+  yjsRefusals,
+  yjsSyncSubtypes,
+  yjsUploadsField,
+} from 'shared/utils/yjs-protocol';
 import { buildYjsSeed, descriptionOf, rebaseSeedEdits, type YjsSeed } from 'shared/utils/yjs-seed';
 import { Awareness } from 'y-protocols/awareness';
 import { WebsocketProvider } from 'y-websocket';
@@ -16,6 +25,7 @@ import { patchCollaborativeDescription } from '~/modules/common/description/desc
 import { toaster } from '~/modules/common/toaster/toaster';
 import { yjsTokenKeys, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/yjs/query';
 import { forgetParked, parkUnsaveable, showUnsaveableNotice } from '~/modules/common/yjs/unsaveable-notices';
+import { firstLineOf, yDocLabel } from '~/modules/common/yjs/ydoc-label';
 import { createHttpLink, type HttpLink, wsSyncDeadlineMs } from '~/modules/common/yjs/yjs-http';
 import {
   type AppliedRows,
@@ -35,6 +45,10 @@ import { createRowsOf } from '~/query/offline/mutation-variables';
 import { queryClient } from '~/query/query-client';
 
 const gracePeriodMs = 30_000;
+// An upload's end waits this long for a rebuilt document to sync; past it the file counts as lost
+const editableWaitMs = 30_000;
+// A peer that joined or reconnected ignores a presence state at a clock it already holds: a claim is said again this often
+const claimRenewMs = 2_000;
 const maxBackoffMs = 30_000;
 /** Distinct tokens the relay refused, with no synced connection between them, before the connection stops for good. */
 const maxTokenFailures = 5;
@@ -82,6 +96,8 @@ interface SocketLedger {
   generationSeen: boolean;
   /** The relay saved the handshake's Step2, so it holds every edit the document held when the Step2 went out. */
   handshakeProven: boolean;
+  /** The socket was told the entity's verdict on the document: the relay repeats a refusal ahead of each handshake's Step2. */
+  refusalTold: boolean;
   /** Re-evaluates the connection once the ledger changed; bound with the provider. */
   onChange: () => void;
   /** Runs as the handshake's Step2 goes out, before the relay can answer it. */
@@ -94,10 +110,19 @@ const freshLedger: Omit<SocketLedger, 'onChange' | 'onHandshakeSent'> = {
   handshakeAt: 0,
   generationSeen: false,
   handshakeProven: false,
+  refusalTold: false,
 };
 
 /** The transport syncing a connection's document: the relay's socket, the API's HTTP routes, or none yet. */
 type YjsTransport = 'none' | 'ws' | 'http';
+
+/** Why the entity refuses the document as it stands, its edits kept in the relay's log; `other` for a reason a later relay names. */
+export type YjsRefusal = 'too-large' | 'too-deep' | 'other';
+
+const refusalOfCode: Record<number, YjsRefusal> = {
+  [yjsRefusals.TooLarge]: 'too-large',
+  [yjsRefusals.TooDeep]: 'too-deep',
+};
 
 /** One entity's collaborative document and everything that syncs, stores and shows it. */
 export interface YjsConnection {
@@ -139,6 +164,9 @@ export interface YjsConnection {
   restoreDescription?: boolean;
   /** True from a local edit until the server saved every edit; the connection outlives its grace period, and an end parks the edits. */
   unsynced: boolean;
+  /** The blocks uploads of this tab write their files into once they end: the presence names them, also after a rebuild. */
+  uploading: Set<string>;
+  claimTimer?: ReturnType<typeof setInterval>;
   graceTimer?: ReturnType<typeof setTimeout>;
   unsubscribeOnline?: () => void;
   unsubscribeToken?: () => void;
@@ -174,6 +202,10 @@ interface SessionSync {
   deleted: boolean;
   /** True once storing the document failed for good: its edits live only in this tab until saved. */
   storageFailed: boolean;
+  /** Set while the relay reports the entity refuses the document as it stands; it stays across a switch to HTTP, which cannot tell. */
+  refusal: YjsRefusal | null;
+  /** True while the relay's socket is synced: presence reaches this tab only then. */
+  presence: boolean;
 }
 
 const initialSession: SessionSync = {
@@ -185,6 +217,8 @@ const initialSession: SessionSync = {
   unsynced: false,
   deleted: false,
   storageFailed: false,
+  refusal: null,
+  presence: false,
 };
 
 /** Each connection's session, by its entity id. */
@@ -657,8 +691,11 @@ function bindProvider(conn: YjsConnection) {
   // Tokens refused since the last sync: the relay closes an unusable token right after the handshake, so an open socket proves nothing.
   const refusedTokens = new Set<string>();
   provider.on('sync', (isSynced: boolean) => {
+    patchSession(conn, { presence: isSynced });
     if (!isSynced) return;
     refusedTokens.clear();
+    // The handshake's Step2 follows any refusal the relay holds: one that came without it finds the document written.
+    if (!ledger.refusalTold && sessionOf(conn).refusal) patchSession(conn, { refusal: null });
     startStoring(conn, conn.unsynced);
     settle();
   });
@@ -713,6 +750,14 @@ function bindProvider(conn: YjsConnection) {
       handshake = null;
     }
     settle();
+  };
+
+  // Dropped before the socket's `Generation`, as sync frames are: a broadcast can arrive there, and the answer repeats a refusal that holds.
+  provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
+    if (!ledger.generationSeen) return;
+    const code = decoding.readVarUint(decoder);
+    ledger.refusalTold = true;
+    patchSession(conn, { refusal: code === yjsRefusals.None ? null : (refusalOfCode[code] ?? 'other') });
   };
 
   // An update with the provider as origin (the relay, an HTTP pull, another tab) is no edit of this tab. A local edit
@@ -799,7 +844,8 @@ function rebuildConnection(conn: YjsConnection) {
     pendingRebase,
     restoreDescription: unsynced,
   });
-  patchSession(conn, { ready: false, transport: 'none', rebuilds: sessionOf(conn).rebuilds + 1 });
+  patchSession(conn, { ready: false, transport: 'none', rebuilds: sessionOf(conn).rebuilds + 1, refusal: null, presence: false });
+  if (conn.uploading.size) announceUploads(conn);
   bindProvider(conn);
   startConnection(conn);
   // Held only to put the description back: it goes after a grace period, synced or not.
@@ -854,7 +900,16 @@ function acquireConnection(scope: YjsDocScope, offlineSeed?: YjsConnection['offl
     return existing;
   }
 
-  const conn: YjsConnection = { scope, ...openDoc(scope), refCount: 1, stopped: false, generation: null, unsynced: false, offlineSeed };
+  const conn: YjsConnection = {
+    scope,
+    ...openDoc(scope),
+    refCount: 1,
+    stopped: false,
+    generation: null,
+    unsynced: false,
+    uploading: new Set(),
+    offlineSeed,
+  };
   bindProvider(conn);
   connections.set(scope.entityId, conn);
   loadConnection(conn);
@@ -880,6 +935,96 @@ function destroyConnection(conn: YjsConnection) {
 function reapConnection(conn: YjsConnection) {
   if (conn.refCount > 0 || conn.graceTimer || conn.unsynced) return;
   destroyConnection(conn);
+}
+
+/** A connection an upload holds from its start to its end: that end writes the file into the document with no editor left. */
+export interface DocumentHold {
+  /** The document to write into: at once while it can be edited, after a rebuild once the fresh one synced; null once the connection stopped. */
+  fragment: () => Promise<Y.XmlFragment | null>;
+  /** The document as the connection holds it now, ready or not; null once the connection went. */
+  fragmentNow: () => Y.XmlFragment | null;
+  /** False once the connection stopped: nothing written into the document reaches a server. */
+  saves: () => boolean;
+  /** True once the entity went with its document: nothing is left to open. */
+  deleted: () => boolean;
+  /** How a toast names the document. */
+  label: () => string;
+  /** Ends the hold once the server saved what the upload wrote: until then the presence keeps claiming its blocks. */
+  release: () => void;
+}
+
+function announceUploads(conn: YjsConnection) {
+  const blocks = [...conn.uploading];
+  const claim: YjsUploadsClaim | null = blocks.length
+    ? {
+        by: userStore.getState().user?.id ?? null,
+        blocks: blocks.slice(0, yjsMaxClaimedBlocks),
+        ...(blocks.length > yjsMaxClaimedBlocks && { more: true }),
+      }
+    : null;
+  conn.awareness.setLocalStateField(yjsUploadsField, claim);
+  if (claim && !conn.claimTimer) conn.claimTimer = setInterval(() => announceUploads(conn), claimRenewMs);
+  if (!claim) {
+    clearInterval(conn.claimTimer);
+    conn.claimTimer = undefined;
+  }
+}
+
+// The relay passes presence on at once and a document update once stored: a claim that goes with the write arrives first
+function whenSaved(conn: YjsConnection, run: () => void) {
+  const saved = () => !conn.unsynced || conn.stopped || connections.get(conn.scope.entityId) !== conn;
+  if (saved()) return run();
+  const unsubscribe = useYjsSyncStore.subscribe(() => {
+    if (!saved()) return;
+    unsubscribe();
+    run();
+  });
+}
+
+// Its editor could edit it: at once while ready, after a rebuild once the fresh document synced
+function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
+  const answer = () => (conn.stopped || connections.get(conn.scope.entityId) !== conn ? null : conn.ready ? conn.fragment : undefined);
+  const now = answer();
+  if (now !== undefined) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    let unsubscribe = () => {};
+    const done = (fragment: Y.XmlFragment | null) => {
+      unsubscribe();
+      clearTimeout(timer);
+      resolve(fragment);
+    };
+    const timer = setTimeout(() => done(null), editableWaitMs);
+    unsubscribe = useYjsSyncStore.subscribe(() => {
+      const next = answer();
+      if (next !== undefined) done(next);
+    });
+  });
+}
+
+// A stopped connection takes no hold: nothing written into it could be saved
+function holdConnection(conn: YjsConnection, blockIds: string[]): DocumentHold | null {
+  const { scope } = conn;
+  if (conn.stopped || connections.get(scope.entityId) !== conn) return null;
+  acquireConnection(scope);
+  for (const id of blockIds) conn.uploading.add(id);
+  announceUploads(conn);
+  let released = false;
+  return {
+    fragment: () => editableFragment(conn),
+    fragmentNow: () => (connections.get(scope.entityId) === conn ? conn.fragment : null),
+    saves: () => !conn.stopped && connections.get(scope.entityId) === conn,
+    deleted: () => sessionOf(conn).deleted,
+    label: () => yDocLabel({ entityId: scope.entityId, entityType: scope.entityType, firstLine: firstLineOf(conn.fragment) }),
+    release: () => {
+      if (released) return;
+      released = true;
+      whenSaved(conn, () => {
+        for (const id of blockIds) conn.uploading.delete(id);
+        announceUploads(conn);
+        if (connections.get(scope.entityId) === conn) releaseConnection(scope.entityId);
+      });
+    },
+  };
 }
 
 /** Unsynced edits a connection holds in memory only: no database stores them, or storing them failed. */
@@ -993,5 +1138,6 @@ export function useYjsConnection({
     ...session,
     /** Opened for editing: the editor calls it on focus, so a warm editor, never focused, stores nothing. */
     markStored: () => markStored(conn),
+    holdDocument: (blockIds: string[]) => holdConnection(conn, blockIds),
   };
 }

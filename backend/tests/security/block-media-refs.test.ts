@@ -3,11 +3,12 @@ import { updateAttachment, updateOrganization } from 'sdk';
 import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-description';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
+import { log } from '#/utils/logger';
 import { defaultHeaders } from '../fixtures';
 import { adminDb, expectRefusal } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
@@ -116,6 +117,19 @@ describe('Block media references', async () => {
       }
     });
 
+    it('must not write the outside address of a refused client write to the log', async () => {
+      const outside = 'https://outside.test/tracking-pixel.png?recipient=someone';
+      const logged = (['info', 'warn', 'error'] as const).map((level) => vi.spyOn(log, level));
+      try {
+        const { error, response } = await putDescription(documentOf(outside));
+        await expectRefusal({ response, error }, 400, 'invalid_request');
+        expect(logged.some((spy) => spy.mock.calls.length > 0)).toBe(true);
+        expect(JSON.stringify(logged.map((spy) => spy.mock.calls))).not.toContain('outside.test');
+      } finally {
+        for (const spy of logged) spy.mockRestore();
+      }
+    });
+
     it('must not store a malformed media block via a client write', async () => {
       const malformed = [
         [{ id: generateId(), type: 'image', props: 'https://evil.example/pixel.png', content: [], children: [] }],
@@ -132,7 +146,7 @@ describe('Block media references', async () => {
     // The walkers over a document recurse once per level: 400,000 levels pass the stack.
     it('must not answer a server error to a description nested past the depth cap', async () => {
       const { error, response } = await putDescription(`${'['.repeat(400_000)}${']'.repeat(400_000)}`);
-      await expectRefusal({ response, error }, 400, 'invalid_request');
+      await expectRefusal({ response, error }, 400, 'nested_too_deep');
       expect(await storedDescription()).toBe(original);
     });
 

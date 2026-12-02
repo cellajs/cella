@@ -5,9 +5,10 @@ import { appNotificationKinds } from '#/schemas/schemas.app';
  * Template-owned kinds. `mention` is addressed to you personally, so it survives a muted channel
  * and mails instantly by default; `comment` and `reply` are thread activity an app's
  * `resolveRecipients` classifies, delivered in-app and by digest, and mailed instantly only when
- * the app sets `has.commentEmails` and the recipient turns comment emails on.
+ * the app sets `has.commentEmails` and the recipient turns comment emails on. `bundle.ready` and `bundle.failed` tell an
+ * export's creator how its packing ended, in-app, by push and in the digest.
  */
-const templateNotificationKinds = ['mention', 'comment', 'reply'] as const;
+const templateNotificationKinds = ['mention', 'comment', 'reply', 'bundle.ready', 'bundle.failed'] as const;
 
 /**
  * Notification vocabulary: the template kinds plus the app's `appNotificationKinds` (pinned

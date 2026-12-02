@@ -6,22 +6,37 @@ import { env } from '../env';
 import { log } from '../lib/pino';
 
 /**
+ * Why the backend refuses the document as it stands, whoever sends it and whenever: past the size it takes (413), or
+ * nested past its depth bound (400 `nested_too_deep`). Only an edit of the document can change the answer.
+ */
+export type MaterializeRefusal = 'too-large' | 'too-deep';
+
+/**
  * Outcome of one materialize attempt. Only `ok` lets compaction fold the log into the base.
  * - `ok`: durable, safe to compact.
  * - `gone` (410): the entity no longer exists in the document's tenant; nothing can receive the
  *   log, so a finish and the sweep delete the document's rows.
  * - `retry`: the backend is unavailable or refused this write; the log stays, so the next window,
  *   the finish or the sweep tries again.
+ * - a `MaterializeRefusal`: the log stays as for a retry, and the session tells its editors.
  */
-export type MaterializeResult = 'ok' | 'gone' | 'retry';
+export type MaterializeResult = 'ok' | 'gone' | 'retry' | MaterializeRefusal;
 
 /** How long a materialize request may take before it counts as a retry: the caller holds the document lock. */
 const materializeTimeoutMs = 10_000;
 
+/** The problem `type` of an error body; null for a body that names none. */
+const problemType = (res: Response): Promise<unknown> =>
+  res.json().then(
+    (body: unknown) => (body && typeof body === 'object' && 'type' in body ? body.type : null),
+    () => null,
+  );
+
 /**
  * POST blocks JSON to the materialize route on the backend's internal listener, authenticated by the relay secret.
  * `editors` are the window's senders, newest first; `serverRowIds` the server-origin rows its merge holds, none
- * usually. The backend answers 409 when the log holds a server row the merge lacks: a retry.
+ * usually. The backend answers 409 when the log holds a server row the merge lacks: a retry. A 400 is a refusal of
+ * the document only when its body names the depth: the route answers 400 for any body it does not take.
  */
 export async function postMaterialize(
   scope: YjsDocScope,
@@ -50,8 +65,10 @@ export async function postMaterialize(
       return 'gone';
     }
 
-    log.warn(`Materialize refused for ${docKey(scope)}`, { status: res.status });
-    return 'retry';
+    const refusal: MaterializeRefusal | null =
+      res.status === 413 ? 'too-large' : res.status === 400 && (await problemType(res)) === 'nested_too_deep' ? 'too-deep' : null;
+    log.warn(`Materialize refused for ${docKey(scope)}`, { status: res.status, refusal });
+    return refusal ?? 'retry';
   } catch (err) {
     log.warn(`Materialize unreachable for ${docKey(scope)}`, { err });
     return 'retry';

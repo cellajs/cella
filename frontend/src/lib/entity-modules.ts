@@ -1,5 +1,6 @@
 import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';
 import { onFrontendModuleRegister } from '~/lib/module';
+import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
 import type { ChannelListParams, ChannelListQuery, ChannelListQueryMap, ChannelListQueryOptions, QueryOptionsWithKey } from '~/query/types';
@@ -19,7 +20,13 @@ export interface ChannelModuleConfig {
   productRoute?: (location: ProductLocation) => ChannelRoute | undefined;
   /** Keeps this channel's member-count column out of the members table until a user toggles it on. */
   hiddenMemberCount?: boolean;
+  /** Reads one channel by id, for one a list leaves out, such as a project its reader is no member of, and for an export's scope. */
+  readOne?: (params: ChannelReadParams) => Promise<{ id: string; name: string }>;
+  /** How an export writes these rows; without one they take `defaultChannelBundleSection`. */
+  bundleSection?: BundleSection;
 }
+
+export type ChannelReadParams = { tenantId: string; organizationId: string; id: string };
 
 /** A product entity's frontend registration, declared by its module. */
 export interface ProductModuleConfig {
@@ -36,7 +43,14 @@ export interface ProductModuleConfig {
   deepLinkParam?: string;
   /** Product that hosts this one on screen (a comment in its item); a deep link opens that host, at the notification's context id. */
   deepLinkHost?: ProductEntityType;
+  /** How an export writes these rows; without one they take `defaultBundleSection`. */
+  bundleSection?: BundleSection;
+  /** The page that lists these rows when it is not their channel's own, such as a settings card its `hash` names; a deep link opens it. */
+  pageRoute?: (location: ProductLocation) => ProductPageRoute;
 }
+
+/** A product's own page, and the section of it a link scrolls to. */
+export type ProductPageRoute = ChannelRoute & { hash?: string };
 
 const channels = new Map<ChannelEntityType, ChannelModuleConfig>();
 const products = new Map<ProductEntityType, ProductModuleConfig>();
@@ -85,6 +99,9 @@ export function getChannelListQueries(): ChannelListQueryMap {
   return map;
 }
 
+/** The single read of a channel, undefined when its module offers none. */
+export const getChannelReader = (entityType: ChannelEntityType) => channels.get(entityType)?.readOne;
+
 /** The page products homed in this channel open on, undefined when its module names none. */
 export const getChannelProductRoute = (entityType: ChannelEntityType) => channels.get(entityType)?.productRoute;
 
@@ -99,6 +116,12 @@ export function getProductDeepLink(entityType: ProductEntityType): { param?: str
   const host = product?.deepLinkHost ?? ownedHost(entityType);
   return { param: product?.deepLinkParam, hostParam: host ? products.get(host)?.deepLinkParam : undefined };
 }
+
+export const getDeclaredBundleSection = (entityType: ProductEntityType): BundleSection | undefined => products.get(entityType)?.bundleSection;
+
+export const getDeclaredChannelBundleSection = (entityType: ChannelEntityType): BundleSection | undefined => channels.get(entityType)?.bundleSection;
+
+export const getProductPageRoute = (entityType: ProductEntityType) => products.get(entityType)?.pageRoute;
 
 /** Icon for a product's per-member stat column; the members table falls back to a generic one. */
 export const getMemberStatIcon = (entityType: ProductEntityType): IconComponent | undefined => products.get(entityType)?.memberStatIcon;

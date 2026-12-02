@@ -6,6 +6,7 @@ export {
   cookieSchema,
   csvQuerySchema,
   entityTypeSchema,
+  exactTotalSchema,
   /** @public */
   fullResponseQuerySchema,
   type IncludeOption,

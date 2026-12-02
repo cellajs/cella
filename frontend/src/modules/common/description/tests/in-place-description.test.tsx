@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, type RefObject, useEffect, useImperativeHandle } from 'react';
+import { act, type RefObject, startTransition, useEffect, useImperativeHandle } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
@@ -18,8 +19,11 @@ const api = {
     editorDocument = `${editorDocument}+${checkboxId}`;
     return true;
   }),
+  syncToggles: vi.fn(),
   commit: vi.fn(),
   addFiles: vi.fn(),
+  uploadsSettled: vi.fn((): Promise<void> | undefined => undefined),
+  discardPendingWrite: vi.fn(),
 } satisfies BlockNoteContentApi;
 
 interface EditorProps {
@@ -62,14 +66,15 @@ interface CardProps {
   description?: string | null;
   synced?: boolean;
   cursorOnMount?: boolean;
+  holdOnExit?: boolean;
 }
 
 const descriptions: Record<string, InPlaceDescription> = {};
 const cardClicks = vi.fn();
 
 /** An app card around the description: it owns `editing` and applies the override to its one static. */
-function Card({ id = 'a', editing = false, description = 'stored', synced = true, cursorOnMount }: CardProps) {
-  const inPlace = useInPlaceDescription({ editing, canEdit: true, description, cursorOnMount });
+function Card({ id = 'a', editing = false, description = 'stored', synced = true, cursorOnMount, holdOnExit }: CardProps) {
+  const inPlace = useInPlaceDescription({ editing, canEdit: true, description, cursorOnMount, holdOnExit });
   descriptions[id] = inPlace;
 
   return (
@@ -266,5 +271,31 @@ describe('safety cooling', () => {
     await render({ id: 'a' }, { id: 'b' }, { id: 'c' });
     await hideTab();
     expect(isHolding('a')).toBe(true);
+  });
+});
+
+describe('an upload when editing ends', () => {
+  // The card's close button collapses without a hold, and an upload may outlast the 30 s a warm reason lasts
+  it.each([true, false])('keeps the editor that writes the file reference until the upload settles (hold: %s)', async (holdOnExit) => {
+    let settle = () => {};
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    await render({ editing: true });
+    await warm('hover');
+    api.uploadsSettled.mockReturnValue(settled);
+    // The pointer's leave lands in a later lane than the click that ends editing, still pending as that renders
+    await act(() => {
+      startTransition(() => descriptions.a.cool('hover'));
+      flushSync(() => root.render([<Card key="a" holdOnExit={holdOnExit} />]));
+    });
+    if (holdOnExit) act(() => staticReady());
+    expect(isWarm()).toBe(true);
+    await advance(10 * 60_000);
+    expect(isWarm()).toBe(true);
+
+    api.uploadsSettled.mockReturnValue(undefined);
+    await act(async () => settle());
+    expect(isCold()).toBe(true);
   });
 });

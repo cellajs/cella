@@ -2,6 +2,7 @@ import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { generateId } from 'shared/utils/entity-id';
+import { splitFileName } from 'shared/utils/file-kind';
 import { uploadStorage } from 'shared/utils/upload-visibility';
 import type { UploadResults } from '~/modules/common/uploader/types';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
@@ -60,8 +61,7 @@ export const parseUploadedAttachments = (
     const { size, mime, original_name, user_meta } = file;
 
     const filename = original_name || user_meta?.name || 'file';
-    const extIndex = filename.lastIndexOf('.');
-    const name = extIndex > 0 ? filename.substring(0, extIndex) : filename;
+    const { base: name } = splitFileName(filename);
 
     // Schema defaults, including the placeholder tx.
     const attachment = createOptimisticEntity(zAttachment, {

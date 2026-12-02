@@ -1,0 +1,126 @@
+import { z } from '@hono/zod-openapi';
+import { bundleLimits } from 'shared/bundle/limits';
+import { schemaTags } from '#/core/openapi-helpers';
+import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
+import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
+import { bundleFailures, bundlesTable, bundleVolumeStates } from '#/modules/bundle/bundle-db';
+import { mockBundleResponse } from '#/modules/bundle/bundle-mocks';
+import {
+  channelEntityTypeSchema,
+  maxLength,
+  orderByQuerySchema,
+  productListQuerySchema,
+  stxBaseSchema,
+  tenantOrgParamSchema,
+  validIdSchema,
+  validNameSchema,
+  validUuidSchema,
+} from '#/schemas';
+import { auditShape, tombstoneShape } from '#/schemas/entity-base';
+
+/** The longest path of an entry inside a bundle's zip. */
+const bundlePathMaxLength = 1024;
+
+const bundleScopeSchema = z.object({ entityType: channelEntityTypeSchema, id: validUuidSchema, name: z.string().max(maxLength.field) });
+
+const bundleVolumeSchema = z.object({
+  state: z.enum(bundleVolumeStates),
+  fileCount: z.number().int(),
+  textCount: z.number().int(),
+  filesMissing: z.number().int(),
+  bytes: z.number().int(),
+  failure: z.enum(bundleFailures).nullable(),
+  startedAt: z.string().nullable(),
+});
+
+const bundleFieldDescriptions = {
+  status: '`draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.',
+  scope: 'What was exported: the organization or one of its channels, which its creator read when the bundle was made.',
+  volumes:
+    'One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.',
+  keys: 'Object key of each started volume, by volume number.',
+  filesMissing:
+    'Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile.',
+  totalBytes: 'The planned size until the bundle is ready, then the stored size of its zips.',
+  expiresAt: 'When the archive and its zips are deleted.',
+  failure: 'Why the bundle failed; null otherwise.',
+} as const;
+
+const refinements = { scope: bundleScopeSchema, volumes: z.array(bundleVolumeSchema), keys: z.record(z.string(), z.string()) };
+const bundleSelectSchema = describeFields(createSelectSchema(bundlesTable, refinements), bundleFieldDescriptions);
+
+export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShape, ...tombstoneShape, stx: stxBaseSchema }).openapi('Bundle', {
+  description:
+    "An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
+  example: mockBundleResponse(),
+  'x-tags': schemaTags('data', 'bundles', 'cella'),
+});
+
+const bundleCreateBodySchema = z.object({
+  id: validUuidSchema,
+  name: validNameSchema,
+  scope: bundleScopeSchema,
+  volumeCount: z.number().int().min(1).max(bundleLimits.volumesPerBundle),
+  fileCount: z
+    .number()
+    .int()
+    .min(0)
+    .max(bundleLimits.filesPerVolume * bundleLimits.volumesPerBundle),
+  totalBytes: z
+    .number()
+    .int()
+    .min(0)
+    .max(bundleLimits.bytesPerVolume * bundleLimits.volumesPerBundle),
+});
+
+export const bundleContract = evolutionContract.product('bundle', { createItem: bundleCreateBodySchema, updateOps: {} });
+
+export const bundleCreateBodyStxSchema = bundleContract.createItemSchema;
+
+/** The path of one bundle in its organization. */
+export const bundleParamSchema = tenantOrgParamSchema.extend({ bundleId: validIdSchema });
+
+const bundleSortKeys = bundleSelectSchema.keyof().extract(['name', 'createdAt']);
+
+export const bundleListQuerySchema = productListQuerySchema({ orderBy: orderByQuerySchema(bundleSortKeys.options, 'createdAt desc') });
+
+const bundleVolumeNumberSchema = z.number().int().min(1).max(bundleLimits.volumesPerBundle);
+
+export const bundleStartVolumeBodySchema = z.object({
+  volume: bundleVolumeNumberSchema,
+  files: z
+    .array(
+      z.object({
+        attachmentId: validUuidSchema,
+        path: z.string().max(bundlePathMaxLength),
+        variant: z.enum(['original', 'converted']).default('original'),
+      }),
+    )
+    .max(bundleLimits.filesPerVolume),
+  textCount: z.number().int().min(0).max(bundleLimits.textEntriesPerVolume),
+  textBytes: z.number().int().min(0).max(bundleLimits.textBytesPerVolume),
+});
+
+export const bundleUploadTargetSchema = z.object({
+  tusUrl: z.string().describe("Where the browser uploads the volume's text entries with tus, one upload each."),
+  assemblyUrl: z.string().describe('The packing job that takes them: each upload names it in its `assembly_url` metadata.'),
+  bundle: bundleSchema.describe('The bundle as the start left it, its volume uploading.'),
+});
+
+export const bundleDownloadBodySchema = z.object({ volume: bundleVolumeNumberSchema });
+
+export const bundleDownloadSchema = z.object({
+  url: z.string().describe('A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
+});
+
+/** Transloadit's notification: the Assembly status as JSON text and its signature, as form fields. */
+export const bundleNotifyFormSchema = z.object({
+  transloadit: z.string().max(1_000_000),
+  signature: z.string().max(maxLength.field),
+});
+
+export const bundleNotifyQuerySchema = z.object({
+  bundleId: validUuidSchema,
+  volume: z.coerce.number().int().min(1).max(bundleLimits.volumesPerBundle),
+  token: z.string().max(maxLength.field),
+});

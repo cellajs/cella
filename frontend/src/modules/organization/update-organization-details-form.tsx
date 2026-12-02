@@ -65,6 +65,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
     );
 
   const discardChanges = () => {
+    editorApiRef.current?.discardPendingWrite();
     form.reset();
     setEditorKey((key) => key + 1);
   };

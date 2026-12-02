@@ -229,6 +229,10 @@ export interface RetentionConfig {
    * one that ever signed in stays.
    */
   unlaunchedLtiAccountDays: number;
+  /** An export archive and its zips, from when it is ready to download. */
+  bundleDaysAfterReady: number;
+  /** An export archive that never became ready, building or failed, from its creation. */
+  unfinishedBundleDays: number;
   /**
    * Every copy outside the live data, from when it is made: the daily database backups, the backup and dump before a
    * reset or a teardown, and an uploaded file's earlier versions. Infra applies it; backups serve disasters only.

@@ -47,11 +47,25 @@ describe('postMaterialize', () => {
     });
   });
 
-  it('must not let a refusal cost the log: every answer but 410 is a retry', async () => {
-    // An editor who lost access, a 409 naming an outside write the merge lacks, a body the route rejects, an outage.
-    for (const status of [400, 401, 403, 404, 409, 413, 429, 503]) {
-      fetchMock.mockResolvedValueOnce({ ok: false, status });
-      expect(await postMaterialize(ctx, ['user-1'], '[]', []), `status ${status}`).toBe('retry');
+  it('tells a document the entity refuses as it stands from a refusal that can pass: 413, or a 400 that names the depth', async () => {
+    const answers: [number, unknown, string][] = [
+      [413, { type: 'body_too_large' }, 'too-large'],
+      // A proxy in front of the listener answers its own 413, with no problem body.
+      [413, null, 'too-large'],
+      [400, { type: 'nested_too_deep' }, 'too-deep'],
+      // A body the route rejects for another reason, an editor who lost access, an outside write the merge lacks, an outage.
+      [400, { type: 'invalid_request' }, 'retry'],
+      [400, null, 'retry'],
+      [401, { type: 'unauthorized' }, 'retry'],
+      [403, { type: 'forbidden' }, 'retry'],
+      [404, { type: 'not_found' }, 'retry'],
+      [409, { type: 'field_conflict' }, 'retry'],
+      [429, { type: 'too_many_requests' }, 'retry'],
+      [503, null, 'retry'],
+    ];
+    for (const [status, body, result] of answers) {
+      fetchMock.mockResolvedValueOnce({ ok: false, status, json: async () => body ?? Promise.reject(new SyntaxError('not JSON')) });
+      expect(await postMaterialize(ctx, ['user-1'], '[]', []), `${status} ${JSON.stringify(body)}`).toBe(result);
     }
   });
 

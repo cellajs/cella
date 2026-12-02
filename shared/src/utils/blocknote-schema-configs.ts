@@ -111,17 +111,17 @@ export const mentionConfig = {
   content: 'none' as const,
 };
 
-/** Shared so the `language` attribute behaves identically everywhere. */
+/** Shared so the `language` attribute behaves identically everywhere. Aliases also name VS Code modes and file extensions, which a pasted block stores as their key. */
 export const codeBlockConfig = {
   indentLineWithTab: true,
   defaultLanguage: 'text' as const,
   supportedLanguages: {
-    text: { name: 'Plain Text', aliases: ['text', 'txt', 'plain'] },
+    text: { name: 'Plain Text', aliases: ['text', 'txt', 'plain', 'plaintext'] },
     html: { name: 'HTML', aliases: ['htm'] },
-    javascript: { name: 'JavaScript', aliases: ['javascript', 'js'] },
+    javascript: { name: 'JavaScript', aliases: ['javascript', 'js', 'jsx', 'mjs', 'cjs', 'javascriptreact'] },
     json: { name: 'JSON', aliases: ['json'] },
     jsonc: { name: 'JSON with Comments', aliases: ['jsonc'] },
     markdown: { name: 'Markdown', aliases: ['markdown', 'md'] },
-    typescript: { name: 'TypeScript', aliases: ['typescript', 'ts'] },
+    typescript: { name: 'TypeScript', aliases: ['typescript', 'ts', 'tsx', 'typescriptreact'] },
   },
 } satisfies Partial<CodeBlockOptions>;

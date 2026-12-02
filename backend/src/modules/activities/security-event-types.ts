@@ -15,6 +15,9 @@ export interface SecurityEventTypes {
   'auth.factor_removed': true;
   'auth.step_up': true;
   'authz.denied': true;
+  'bundle.requested': true;
+  'bundle.downloaded': true;
+  'bundle.deleted': true;
 }
 
 export type SecurityEventType = keyof SecurityEventTypes;

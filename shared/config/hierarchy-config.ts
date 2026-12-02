@@ -23,4 +23,5 @@ export const hierarchy = createEntityHierarchy(roles)
   // gives every member of that sub-channel the role's product grants in all its siblings.
   .organization({ roles: roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
   .product('attachment', { parent: 'organization' })
+  .product('bundle', { parent: 'organization' })
   .build();

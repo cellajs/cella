@@ -32,6 +32,8 @@ export type MediaUpload =
       mediaMode: 'public-attachment' | 'private-attachment';
       /** Creates the rows of the uploaded files. The editor awaits it before a block names a row. */
       persist: (attachments: Attachment[]) => void | Promise<void>;
+      /** Opens the entity whose description this is, from the toast about a file that did not reach it once its editor is gone. */
+      openEntity?: () => void;
     };
 
 /** Where a document's files live. */
@@ -75,10 +77,11 @@ export type CommonBlockNoteProps = {
   /** The members the `@` menu offers; without any there is no `@` menu. */
   members?: Member[];
   media?: EditorMedia;
-  /**
-   * Pasted text that would add more lines than this becomes a file in the document, counted at the editor's current
-   * width; structured data (JSON) always does. Only with an attachment upload mode. Default `pastedTextMaxLines`.
-   */
+  /** The name, without `.zip`, a file group downloads as; without one it is named by the date. */
+  zipName?: string;
+  /** Tells this document's file groups from another's that start with the same block id; one document's editor and read-only render pass the same. */
+  documentKey?: string;
+  /** Pasted content past this many lines at the editor's width (a table by its rows) becomes a file of its type, with an attachment upload mode only. Default `pastedTextMaxLines`. */
   pastedTextMaxLines?: number;
   onFocus?: () => void;
   /** Called on Escape, after the commit. */
@@ -87,6 +90,8 @@ export type CommonBlockNoteProps = {
   onCmdEnter?: () => void;
   /** Runs before a route loads, once the user changed the document since the editor mounted. */
   onBeforeLoad?: (editor: CustomBlockNoteEditor) => void;
+  /** Whether an editable editor says above its document that the description is nearly full or full. Default true. */
+  fillStatus?: boolean;
 };
 
 export interface CustomBlockNoteMenuProps {

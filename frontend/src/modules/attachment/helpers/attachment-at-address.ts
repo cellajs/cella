@@ -1,0 +1,27 @@
+import { mediaStorageOrigins } from 'shared/utils/media-ref';
+import { isOriginIn } from 'shared/utils/url-origin';
+import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
+import { findAttachmentInCache } from '~/modules/attachment/query';
+
+const storageKey = (url: string) => {
+  try {
+    return decodeURIComponent(new URL(url).pathname).replace(/^\//, '');
+  } catch {
+    return undefined;
+  }
+};
+
+/** The cached attachment of `organizationId` an address shows: its storage behind a signature, or this page's blob URL of it. */
+export const attachmentAtAddress = (url: string, organizationId: string | null | undefined): string | undefined => {
+  if (!organizationId) return undefined;
+  if (/^blob:/i.test(url)) {
+    const id = attachmentStorage.attachmentOfSharedBlobUrl(url);
+    return id && findAttachmentInCache(id)?.organizationId === organizationId ? id : undefined;
+  }
+  const key = isOriginIn(url, mediaStorageOrigins()) ? storageKey(url) : undefined;
+  if (!key?.startsWith(`${organizationId}/`)) return undefined;
+  return findAttachmentInCache(
+    (attachment) =>
+      attachment.organizationId === organizationId && Object.values(attachment.keys).some((stored) => stored?.replace(/^\//, '') === key),
+  )?.id;
+};

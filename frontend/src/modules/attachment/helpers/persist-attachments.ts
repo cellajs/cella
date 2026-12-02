@@ -1,7 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
-import { attachmentCreateOptions } from '~/modules/attachment/query';
-import { createStxForCreate } from '~/query/offline/stx-utils';
+import { attachmentCreateOptions, attachmentQueryKeys } from '~/modules/attachment/query';
+import { prepareProductDelete } from '~/query/offline/prepare-delete';
+import { createStxForCreate, createStxForDelete } from '~/query/offline/stx-utils';
 import { queryClient } from '~/query/query-client';
 
 /** Persists attachments through the upload table's queued create, so a block's id never points at no row; resolves once created, or at once while offline. */
@@ -29,4 +30,17 @@ export function persistAttachments(
   created.catch(() => {});
   // Offline the create waits paused for its replay: queued is as far as a caller waits
   return onlineManager.isOnline() ? created : Promise.resolve();
+}
+
+/** Deletes rows no document took through the queued delete, its defaults as the attachment module sets them: a create still on the device goes without a request. */
+export function discardAttachments(attachments: Attachment[], { tenantId, organizationId }: { tenantId: string; organizationId: string }) {
+  const prepared = prepareProductDelete(queryClient, attachmentQueryKeys, attachmentQueryKeys.list.org(organizationId), attachments, (rows) => ({
+    tenantId,
+    organizationId,
+    rows,
+    stx: createStxForDelete(),
+  }));
+  if (prepared.kind !== 'run') return;
+  const mutation = queryClient.getMutationCache().build(queryClient, { mutationKey: attachmentQueryKeys.delete });
+  mutation.execute(prepared.vars).catch(() => {});
 }

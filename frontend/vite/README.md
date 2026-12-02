@@ -26,6 +26,4 @@ A function that must stay uncompiled states `'use no memo'` as its first stateme
 
 The dev server transforms the static import graph of `src/main.tsx` at startup (`server.warmup`), so the first page load after `pnpm dev` finds it done. `@serwist/window` is listed in `optimizeDeps.include` because only `virtual:serwist` imports it, and the dependency scan cannot follow a virtual module: found at runtime, it would re-bundle every dependency mid-load and reload the page.
 
-`jspdf-optional-stub.ts` is what jspdf's `.html()` and SVG image paths import: the table export uses neither, so their packages (`canvg`, `html2canvas`) are not installed and `vite.config.ts` aliases them here.
-
 `index-html.ts` fills the `<%= key %>` placeholders in `index.html` from appConfig. `precompress.ts` writes a Brotli copy beside each built asset, which the deploy serves as-is. `stop-vite.ts` is `pnpm stop` for this checkout's dev server. `sdk-static.ts` serves the API docs files at `/static/` and emits them there in a build: `openapi.json`, `zod.gen.ts` and `types.gen.ts` from `sdk/gen`, and `docs.gen/`, which it derives from that spec.

@@ -1,4 +1,4 @@
-import { appConfig, hierarchy } from 'shared';
+import { appConfig, getEntityPolicies, getPolicyPermissions, hierarchy, policyMatrix } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -109,11 +109,19 @@ describe('Deleted rows in range reads', async () => {
     const listPath = read.path.replace('{tenantId}', organization.tenantId).replace('{organizationId}', organization.id);
     const request = (url: string, cookie: string) => baseApp.request(url, { headers: { ...defaultHeaders, Cookie: cookie } });
 
+    // A product its creator alone reads hands another reader neither row; its creator, the writer, still gets the tombstone.
+    const creatorOnly = getPolicyPermissions(getEntityPolicies(policyMatrix, entityType), 'organization', adminRole)?.read === 'own';
+
     // The writer, who saw the row live, gets the same tombstone: the projection is per row, not per viewer.
     for (const cookie of [reader.sessionCookie, writer.sessionCookie]) {
       const response = await request(`${listPath}?afterSeq=0&untilSeq=2&maxPageSize=100`, cookie);
       expect(response.status).toBe(200);
       const { results: items } = (await response.json()) as { results: Row[] };
+      if (creatorOnly && cookie === reader.sessionCookie) {
+        expect(items.map((item) => item.id)).not.toEqual(expect.arrayContaining([liveId]));
+        expect(items.map((item) => item.id)).not.toEqual(expect.arrayContaining([deletedId]));
+        continue;
+      }
       const live = items.find((item) => item.id === liveId) ?? {};
       const tombstone = items.find((item) => item.id === deletedId) ?? {};
 

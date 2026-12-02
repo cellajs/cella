@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables.app';
 import { appPartitionConfigs, appSweepRules, productTables } from '#/db/product-tables.app';
-import type { PartitionConfig, SweepRule } from '#/tables';
+import type { ExpiryRule, PartitionConfig, SweepRule } from '#/tables';
 
 type PeriodOf = { period: RetentionKey; anchor: RetentionAnchor };
 
@@ -195,6 +195,31 @@ export const sweepRules: SweepRule[] = [
   },
   ...appSweepRules,
 ];
+
+/**
+ * Product rows that end as tombstones on a date of their own (`ExpiryRule`), before the tombstones of the deleted-items
+ * period are removed. An export archive counts from when it was ready; one that never was, from its last change. No
+ * volume starts after `bundleStartWindowMs`, and a packing job ends within hours: a zip lands before the queue reads its key.
+ */
+export const expiryRules: ExpiryRule[] = [
+  {
+    entityType: 'bundle',
+    what: 'Export archives and their zips',
+    period: 'bundleDaysAfterReady',
+    anchor: 'completion',
+    aged: ({ after }) => `status = 'ready' AND ready_at < now() - ${after}`,
+  },
+  {
+    entityType: 'bundle',
+    what: 'Export archives that never became ready',
+    period: 'unfinishedBundleDays',
+    anchor: 'lastChange',
+    aged: ({ after }) => `status <> 'ready' AND coalesce(updated_at, created_at) < now() - ${after}`,
+  },
+];
+
+/** The table an expiry rule soft-deletes in. */
+export const expiryTableOf = ({ entityType }: ExpiryRule) => getTableName(productTables[entityType]());
 
 /** A sweep rule's condition, rendered from the period and the cap it names. */
 export const agedSql = ({ period, cap, aged }: SweepRule): string => aged({ after: intervalOf(period), cap: cap ? appConfig[cap] : 0 });

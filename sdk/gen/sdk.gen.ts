@@ -32,6 +32,9 @@ import type {
   BatchDeleteAttachmentsData,
   BatchDeleteAttachmentsErrors,
   BatchDeleteAttachmentsResponses,
+  BatchDeleteBundlesData,
+  BatchDeleteBundlesErrors,
+  BatchDeleteBundlesResponses,
   BatchDeleteMembersData,
   BatchDeleteMembersErrors,
   BatchDeleteMembersResponses,
@@ -70,6 +73,9 @@ import type {
   CreateApiKeyData,
   CreateApiKeyErrors,
   CreateApiKeyResponses,
+  CreateBundleData,
+  CreateBundleErrors,
+  CreateBundleResponses,
   CreateConnectionData,
   CreateConnectionErrors,
   CreateConnectionResponses,
@@ -130,6 +136,9 @@ import type {
   DeleteTotpData,
   DeleteTotpErrors,
   DeleteTotpResponses,
+  DownloadBundleData,
+  DownloadBundleErrors,
+  DownloadBundleResponses,
   FinishLtiLaunchData,
   FinishLtiLaunchErrors,
   GeneratePasskeyChallengeData,
@@ -150,6 +159,9 @@ import type {
   GetAuthHealthData,
   GetAuthHealthErrors,
   GetAuthHealthResponses,
+  GetBundleData,
+  GetBundleErrors,
+  GetBundleResponses,
   GetLtiKeySetData,
   GetLtiKeySetErrors,
   GetLtiKeySetResponses,
@@ -244,6 +256,9 @@ import type {
   ListAttachmentsData,
   ListAttachmentsErrors,
   ListAttachmentsResponses,
+  ListBundlesData,
+  ListBundlesErrors,
+  ListBundlesResponses,
   ListConnectedAppsData,
   ListConnectedAppsErrors,
   ListConnectedAppsResponses,
@@ -309,6 +324,9 @@ import type {
   MarkSeenResponses,
   MicrosoftCallbackData,
   MicrosoftCallbackErrors,
+  NotifyBundleData,
+  NotifyBundleErrors,
+  NotifyBundleResponses,
   OpenUnsubscribeLinkData,
   OpenUnsubscribeLinkErrors,
   PresignAttachmentUrlsData,
@@ -341,6 +359,9 @@ import type {
   RedeemLtiHandoffData,
   RedeemLtiHandoffErrors,
   RedeemLtiHandoffResponses,
+  RefreshBundleData,
+  RefreshBundleErrors,
+  RefreshBundleResponses,
   RegisterLtiPlatformData,
   RegisterLtiPlatformErrors,
   RegisterLtiPlatformResponses,
@@ -394,6 +415,9 @@ import type {
   SignOutResponses,
   SsoCallbackData,
   SsoCallbackErrors,
+  StartBundleVolumeData,
+  StartBundleVolumeErrors,
+  StartBundleVolumeResponses,
   StartGithubOAuthData,
   StartGithubOAuthErrors,
   StartGoogleOAuthData,
@@ -467,6 +491,7 @@ import {
   zBatchCreateAttachmentsResponse,
   zBatchCreateOrganizationsResponse,
   zBatchDeleteAttachmentsResponse,
+  zBatchDeleteBundlesResponse,
   zBatchDeleteMembersResponse,
   zBatchDeleteOrganizationsResponse,
   zBatchDeleteRequestsResponse,
@@ -479,6 +504,7 @@ import {
   zConfirmInvitationAddressResponse,
   zCountSystemInvitationsResponse,
   zCreateApiKeyResponse,
+  zCreateBundleResponse,
   zCreateConnectionResponse,
   zCreateDemoResponse,
   zCreateLtiRegistrationLinkResponse,
@@ -498,12 +524,14 @@ import {
   zDeleteMeResponse,
   zDeletePasskeyResponse,
   zDeleteTotpResponse,
+  zDownloadBundleResponse,
   zGeneratePasskeyChallengeResponse,
   zGenerateStepUpPasskeyChallengeResponse,
   zGenerateTotpKeyResponse,
   zGetApiProtectedResourceMetadataResponse,
   zGetAttachmentResponse,
   zGetAuthHealthResponse,
+  zGetBundleResponse,
   zGetLtiKeySetResponse,
   zGetMcpProtectedResourceMetadataResponse,
   zGetMeResponse,
@@ -529,6 +557,7 @@ import {
   zLinkAttachmentKeysResponse,
   zListApiKeysResponse,
   zListAttachmentsResponse,
+  zListBundlesResponse,
   zListConnectedAppsResponse,
   zListConnectionsResponse,
   zListInvitationsResponse,
@@ -550,6 +579,7 @@ import {
   zListUsersResponse,
   zMarkNotificationsReadResponse,
   zMarkSeenResponse,
+  zNotifyBundleResponse,
   zPresignAttachmentUrlsResponse,
   zPresignPublicAttachmentUrlsResponse,
   zPublishOrganizationResponse,
@@ -557,6 +587,7 @@ import {
   zPushYjsUpdateResponse,
   zRedeemLinkTokenResponse,
   zRedeemLtiHandoffResponse,
+  zRefreshBundleResponse,
   zRemovePushSubscriptionResponse,
   zRemoveUserFactorResponse,
   zResendInvitationResponse,
@@ -573,6 +604,7 @@ import {
   zSignInWithPasskeyResponse,
   zSignInWithTotpResponse,
   zSignOutResponse,
+  zStartBundleVolumeResponse,
   zStartLtiLaunchResponse,
   zStartLtiToolRegistrationResponse,
   zStartOAuthConnectResponse,
@@ -629,6 +661,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {integer=} options.query.untilSeq - `integer` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
+ * @param {enum | boolean=} options.query.exactTotal - `enum | boolean` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listAttachments = <ThrowOnError extends boolean = true>(
@@ -1998,6 +2031,233 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/lti-contexts',
     ...options,
+  });
+
+/**
+ * Get bundles
+ *
+ * Returns a paginated list of the caller's own export archives in the organization: nobody else reads them.
+ *
+ * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [listBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
+ *
+ * @param {listBundlesData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string=} options.query.pageToken - `string` (optional)
+ * @param {integer=} options.query.maxPageSize - `integer` (optional)
+ * @param {integer=} options.query.skip - `integer` (optional)
+ * @param {string=} options.query.q - `string` (optional)
+ * @param {integer=} options.query.afterSeq - `integer` (optional)
+ * @param {integer=} options.query.untilSeq - `integer` (optional)
+ * @param {enum=} options.query.orderBy - `enum` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const listBundles = <ThrowOnError extends boolean = true>(
+  options: Options<ListBundlesData, ThrowOnError>,
+): RequestResult<ListBundlesResponses, ListBundlesErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<ListBundlesResponses, ListBundlesErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zListBundlesResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles',
+    ...options,
+  });
+
+/**
+ * Create bundle
+ *
+ * Creates an export archive as a draft of pending volumes, within the tenant quota and the caller's own cap of live archives. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
+ *
+ * @param {createBundleData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.body.id - `string`
+ * @param {string} options.body.name - `string`
+ * @param {object} options.body.scope - `object`
+ * @param {integer} options.body.volumeCount - `integer`
+ * @param {integer} options.body.fileCount - `integer`
+ * @param {integer} options.body.totalBytes - `integer`
+ * @param {StxBase} options.body.stx - `StxBase`
+ * @returns Possible status codes: 200, 201, 400, 401, 403, 404, 409, 413, 415, 429
+ */
+export const createBundle = <ThrowOnError extends boolean = true>(
+  options: Options<CreateBundleData, ThrowOnError>,
+): RequestResult<CreateBundleResponses, CreateBundleErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CreateBundleResponses, CreateBundleErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zCreateBundleResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get bundle
+ *
+ * Returns one of the caller's export archives by ID.
+ *
+ * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}** ·· [getBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}) ·· _bundles · cella · product_
+ *
+ * @param {getBundleData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.bundleId - `string`
+ * @returns Possible status codes: 200, 304, 400, 401, 403, 404, 412, 429
+ */
+export const getBundle = <ThrowOnError extends boolean = true>(
+  options: Options<GetBundleData, ThrowOnError>,
+): RequestResult<GetBundleResponses, GetBundleErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<GetBundleResponses, GetBundleErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetBundleResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}',
+    ...options,
+  });
+
+/**
+ * Start bundle volume
+ *
+ * Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed links and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume** ·· [startBundleVolume](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume) ·· _bundles · cella · product_
+ *
+ * @param {startBundleVolumeData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.bundleId - `string`
+ * @param {integer} options.body.volume - `integer`
+ * @param {object[]} options.body.files - `object[]`
+ * @param {integer} options.body.textCount - `integer`
+ * @param {integer} options.body.textBytes - `integer`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
+ */
+export const startBundleVolume = <ThrowOnError extends boolean = true>(
+  options: Options<StartBundleVolumeData, ThrowOnError>,
+): RequestResult<StartBundleVolumeResponses, StartBundleVolumeErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<StartBundleVolumeResponses, StartBundleVolumeErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zStartBundleVolumeResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Refresh bundle
+ *
+ * Asks the packer how each volume still packing stands and records the outcome, for a notification that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh** ·· [refreshBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh) ·· _bundles · cella · product_
+ *
+ * @param {refreshBundleData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.bundleId - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 429
+ */
+export const refreshBundle = <ThrowOnError extends boolean = true>(
+  options: Options<RefreshBundleData, ThrowOnError>,
+): RequestResult<RefreshBundleResponses, RefreshBundleErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<RefreshBundleResponses, RefreshBundleErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zRefreshBundleResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh',
+    ...options,
+  });
+
+/**
+ * Download bundle volume
+ *
+ * Signs a link to one zip of a ready bundle, valid for five minutes. Each download is recorded as a security event.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download** ·· [downloadBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download) ·· _bundles · cella · product_
+ *
+ * @param {downloadBundleData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.bundleId - `string`
+ * @param {integer} options.body.volume - `integer`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
+ */
+export const downloadBundle = <ThrowOnError extends boolean = true>(
+  options: Options<DownloadBundleData, ThrowOnError>,
+): RequestResult<DownloadBundleResponses, DownloadBundleErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<DownloadBundleResponses, DownloadBundleErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDownloadBundleResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Notify bundle volume
+ *
+ * The packer's notification that a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A notification sent again changes nothing.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
+ *
+ * @param {notifyBundleData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.query.bundleId - `string`
+ * @param {integer} options.query.volume - `integer`
+ * @param {string} options.query.token - `string`
+ * @param {string} options.body.transloadit - `string`
+ * @param {string} options.body.signature - `string`
+ * @returns Possible status codes: 204, 400, 401, 404, 413, 415, 429
+ */
+export const notifyBundle = <ThrowOnError extends boolean = true>(
+  options: Options<NotifyBundleData, ThrowOnError>,
+): RequestResult<NotifyBundleResponses, NotifyBundleErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<NotifyBundleResponses, NotifyBundleErrors, ThrowOnError, 'data'>({
+    ...urlSearchParamsBodySerializer,
+    responseValidator: async (data) => await zNotifyBundleResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:notify',
+    ...options,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete bundles
+ *
+ * Deletes export archives by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
+ *
+ * @param {batchDeleteBundlesData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string[]} options.body.ids - `string[]`
+ * @param {object=} options.body.stx - `object` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
+  options: Options<BatchDeleteBundlesData, ThrowOnError>,
+): RequestResult<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zBatchDeleteBundlesResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**

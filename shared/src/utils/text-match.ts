@@ -2,6 +2,7 @@
 export type MatchRange = [start: number, end: number];
 
 const combiningMarks = /[\u0300-\u036f]/g;
+const isCombiningMark = (code: number) => code >= 0x300 && code <= 0x36f;
 
 /** A fold of text for matching, such as `foldText` or the rule of a store that folds otherwise. The painters apply it one code point at a time. */
 export type TextFold = (text: string) => string;
@@ -54,8 +55,16 @@ export const findMatchRanges = (text: string, terms: string[], fold: TextFold = 
     if (!term) continue;
     for (let at = folded.indexOf(term); at !== -1; at = folded.indexOf(term, at + 1)) {
       const start = offsets[at];
-      const end = offsets[at + term.length];
-      if (start !== undefined && end !== undefined) found.push([start, end]);
+      const last = offsets[at + term.length - 1];
+      let end = offsets[at + term.length];
+      if (start === undefined || last === undefined || end === undefined) continue;
+      // Past the last matched letter only its accents are painted, not a hyphen or apostrophe a list's fold drops
+      const lastEnd = last + ((text.codePointAt(last) ?? 0) > 0xffff ? 2 : 1);
+      if (end > lastEnd) {
+        end = lastEnd;
+        while (isCombiningMark(text.charCodeAt(end))) end++;
+      }
+      found.push([start, end]);
     }
   }
   found.sort((a, b) => a[0] - b[0] || a[1] - b[1]);

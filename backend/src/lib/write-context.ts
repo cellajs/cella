@@ -15,6 +15,15 @@ const jobStorage = new AsyncLocalStorage<string>();
 /** Runs a job's work as the ambient job `name`: each write it makes records the job as its source. */
 export const runAsJob = <T>(name: string, fn: () => T): T => jobStorage.run(name, fn);
 
+const serverWrites = new AsyncLocalStorage<true>();
+
+/**
+ * Runs writes the server makes on its own account inside a request, such as settling outside work the caller only
+ * asked about: their context names the request but no actor or proof. The row's writer column then stands, null for a
+ * server write, and the fan-out tells the row's creator as it would after a webhook.
+ */
+export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
+
 /** One GeoIP lookup per request, however many transactions it writes. */
 const ipLookups = new WeakMap<Context<Env>, ReturnType<typeof lookupIp>>();
 
@@ -48,9 +57,11 @@ const requestOrigin = async (ctx: Context<Env>, actorId: string | null): Promise
 export const currentWriteContext = async (actorOverride?: string): Promise<WriteContext | null> => {
   const ctx = ambientRequest();
   if (ctx) {
-    const { actor, proof, requestId } = ctx.var;
+    const { actor, requestId } = ctx.var;
+    const serverWrite = serverWrites.getStore() === true;
+    const proof = serverWrite ? undefined : ctx.var.proof;
     // A route no guard proves, such as a sign-in, has no actor: the row's writer then stands.
-    const actorId = actorOverride ?? actor?.id ?? null;
+    const actorId = serverWrite ? (actorOverride ?? null) : (actorOverride ?? actor?.id ?? null);
     return {
       source: 'request',
       actorId,

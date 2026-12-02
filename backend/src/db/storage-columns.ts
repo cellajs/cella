@@ -12,6 +12,6 @@ export const imageColumns = ['thumbnail_url', 'banner_url'] as const;
  */
 export const storageColumnsOf = (tableName: string): readonly string[] => {
   if (tableName === 'users' || Object.values(channelTables).some((table) => getTableName(table()) === tableName)) return imageColumns;
-  if (tableName === 'attachments') return ['bucket_name', 'keys'];
+  if (tableName === 'attachments' || tableName === 'bundles') return ['bucket_name', 'keys'];
   return [];
 };

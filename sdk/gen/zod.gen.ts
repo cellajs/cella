@@ -12,7 +12,7 @@ export const zApiError = z.object({
   detail: z.string(),
   instance: z.string().optional(),
   severity: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']),
-  entityType: z.enum(['user', 'organization', 'attachment']).optional(),
+  entityType: z.enum(['user', 'organization', 'attachment', 'bundle']).optional(),
   version: z.string().optional(),
   path: z.string().optional(),
   method: z.string().optional(),
@@ -327,11 +327,109 @@ export const zUser = z.object({
 });
 
 /**
+ * An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
+ */
+export const zBundle = z.object({
+  id: z.uuid(),
+  entityType: z.enum(['bundle']),
+  tenantId: z.string().max(24),
+  name: z.string().max(255),
+  createdAt: z.string(),
+  createdBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  updatedAt: z.string().nullable(),
+  updatedBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  stx: zStxBase,
+  description: z.string().max(1000000).nullable(),
+  keywords: z.string().max(1000000),
+  deletedAt: z.string().nullable(),
+  deletedBy: z
+    .union([
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['user']),
+        slug: z.string(),
+      }),
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        thumbnailUrl: z.string().nullable(),
+        kind: z.enum(['service']),
+        slug: z.null(),
+      }),
+    ])
+    .nullable(),
+  public: z.boolean(),
+  seq: z.int().gte(-9007199254740991).lte(9007199254740991),
+  status: z.enum(['draft', 'building', 'ready', 'failed']),
+  scope: z.object({
+    entityType: z.enum(['organization']),
+    id: z.uuid(),
+    name: z.string().max(255),
+  }),
+  volumes: z.array(
+    z.object({
+      state: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
+      fileCount: z.int(),
+      textCount: z.int(),
+      filesMissing: z.int(),
+      bytes: z.int(),
+      failure: z.enum(['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing']).nullable(),
+      startedAt: z.string().nullable(),
+    }),
+  ),
+  bucketName: z.string().max(255),
+  keys: z.record(z.string(), z.string()),
+  fileCount: z.int().gte(-2147483648).lte(2147483647),
+  filesMissing: z.int().gte(-2147483648).lte(2147483647),
+  totalBytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+  readyAt: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+  failure: z.enum(['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing']).nullable(),
+  organizationId: z.uuid(),
+});
+
+/**
  * A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
  */
 export const zStreamChange = z.object({
   action: z.enum(['create', 'update', 'delete', 'moveOut']),
-  productType: z.enum(['attachment']),
+  productType: z.enum(['attachment', 'bundle']),
   organizationId: z.string(),
   tenantId: z.string(),
   channelId: z.string().nullable(),
@@ -359,7 +457,7 @@ export const zStreamChange = z.object({
   spreadWindow: z.int().nullable(),
   propagation: z
     .object({
-      embeddedProductType: z.enum(['attachment']),
+      embeddedProductType: z.enum(['attachment', 'bundle']),
       update: z.array(z.string()),
       remove: z.array(z.string()),
     })
@@ -413,8 +511,12 @@ export const zLtiInstallation = z.object({
   claims: z.array(z.string()),
   requestedFields: z.array(z.enum(['name', 'email', 'picture'])),
   releasedFields: z.array(z.enum(['name', 'email', 'picture'])),
-  requestedScopes: z.array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'user:read'])),
-  grantedScopes: z.array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'user:read'])),
+  requestedScopes: z.array(
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+  ),
+  grantedScopes: z.array(
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+  ),
   channelTypes: z.array(z.enum(['organization'])),
   status: z.enum(['pending', 'active', 'disabled']),
   approvedAt: z.string().nullable(),
@@ -771,12 +873,18 @@ export const zOrganization = z.object({
         }),
         entities: z.object({
           attachment: z.number(),
+          bundle: z.number(),
         }),
         entitiesSelf: z.object({
           attachment: z.number(),
+          bundle: z.number(),
         }),
         activity: z.object({
           attachment: z.object({
+            created: z.number().nullable(),
+            updated: z.number().nullable(),
+          }),
+          bundle: z.object({
             created: z.number().nullable(),
             updated: z.number().nullable(),
           }),
@@ -869,7 +977,9 @@ export const zApiKey = z.object({
   name: z.string().max(255),
   prefix: z.string().max(255),
   last4: z.string().max(4),
-  scopes: z.array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write'])).nullable(),
+  scopes: z
+    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write']))
+    .nullable(),
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
   createdBy: z
@@ -908,6 +1018,7 @@ export const zTenant = z.object({
       user: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       organization: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       attachment: z.union([z.int().gte(0), z.enum(['unlimited'])]),
+      bundle: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       serviceAccount: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       apiKey: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       ltiConnection: z.union([z.int().gte(0), z.enum(['unlimited'])]),
@@ -1058,6 +1169,10 @@ export const zListAttachmentsQuery = z.object({
     .optional()
     .default('createdAt desc'),
   channelId: z.uuid().optional(),
+  exactTotal: z
+    .union([z.enum(['true', 'false']), z.boolean()])
+    .optional()
+    .default('false'),
 });
 
 /**
@@ -1079,6 +1194,7 @@ export const zListAttachmentsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zPresignAttachmentUrlsBody = z.object({
@@ -1930,6 +2046,204 @@ export const zListLtiContextsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
+});
+
+export const zListBundlesPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+export const zListBundlesQuery = z.object({
+  pageToken: z.string().max(2048).optional(),
+  maxPageSize: z.int().gte(0).optional(),
+  skip: z.int().gte(0).optional().default(0),
+  q: z.string().max(255).optional(),
+  afterSeq: z.int().gte(0).optional(),
+  untilSeq: z.int().gte(0).optional(),
+  orderBy: z.enum(['name', 'name asc', 'name desc', 'createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt desc'),
+});
+
+/**
+ * Bundles
+ */
+export const zListBundlesResponse = z.object({
+  results: z.array(
+    z.union([
+      zBundle,
+      z.object({
+        id: z.uuid(),
+        createdAt: z.string(),
+        seq: z.int().gte(-9007199254740991).lte(9007199254740991),
+        organizationId: z.uuid(),
+        deletedAt: z.string(),
+      }),
+    ]),
+  ),
+  nextPageToken: z.string().optional(),
+  totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
+});
+
+export const zCreateBundleBody = z.object({
+  id: z.uuid(),
+  name: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
+  scope: z.object({
+    entityType: z.enum(['organization']),
+    id: z.uuid(),
+    name: z.string().max(255),
+  }),
+  volumeCount: z.int().gte(1).lte(10),
+  fileCount: z.int().gte(0).lte(5000),
+  totalBytes: z.int().gte(0).lte(40000000000),
+  stx: zStxBase,
+});
+
+export const zCreateBundlePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Created before
+ *
+ * An earlier attempt of this create inserted the bundle; this one inserted nothing.
+ */
+export const zCreateBundleResponse = zBundle;
+
+export const zGetBundleHeaders = z.object({
+  'If-None-Match': z.string().max(255).optional(),
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zGetBundlePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  bundleId: z.string().max(50),
+});
+
+/**
+ * Bundle
+ */
+export const zGetBundleResponse = zBundle;
+
+export const zStartBundleVolumeBody = z.object({
+  volume: z.int().gte(1).lte(10),
+  files: z
+    .array(
+      z.object({
+        attachmentId: z.uuid(),
+        path: z.string().max(1024),
+        variant: z.enum(['original', 'converted']).optional().default('original'),
+      }),
+    )
+    .max(500),
+  textCount: z.int().gte(0).lte(2000),
+  textBytes: z.int().gte(0).lte(67108864),
+});
+
+export const zStartBundleVolumeHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zStartBundleVolumePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  bundleId: z.string().max(50),
+});
+
+/**
+ * Upload target
+ */
+export const zStartBundleVolumeResponse = z.object({
+  tusUrl: z.string(),
+  assemblyUrl: z.string(),
+  bundle: zBundle.and(z.unknown()),
+});
+
+export const zRefreshBundleHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zRefreshBundlePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  bundleId: z.string().max(50),
+});
+
+/**
+ * Bundle
+ */
+export const zRefreshBundleResponse = zBundle;
+
+export const zDownloadBundleBody = z.object({
+  volume: z.int().gte(1).lte(10),
+});
+
+export const zDownloadBundleHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zDownloadBundlePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  bundleId: z.string().max(50),
+});
+
+/**
+ * Download link
+ */
+export const zDownloadBundleResponse = z.object({
+  url: z.string(),
+});
+
+export const zNotifyBundleBody = z.object({
+  transloadit: z.string().max(1000000),
+  signature: z.string().max(255),
+});
+
+export const zNotifyBundlePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+export const zNotifyBundleQuery = z.object({
+  bundleId: z.uuid(),
+  volume: z.int().gte(1).lte(10),
+  token: z.string().max(255),
+});
+
+/**
+ * Recorded
+ */
+export const zNotifyBundleResponse = z.void();
+
+export const zBatchDeleteBundlesBody = z.object({
+  ids: z.array(z.string().max(50)).min(1).max(50),
+  stx: z
+    .object({
+      mutationId: z.string().max(36),
+      sourceId: z.string().max(64),
+    })
+    .optional(),
+});
+
+export const zBatchDeleteBundlesPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Success
+ */
+export const zBatchDeleteBundlesResponse = z.object({
+  results: z.array(z.unknown()).max(0),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zCheckSlugBody = z.object({
@@ -2006,7 +2320,7 @@ export const zCatchUpMyStreamBody = z.object({
     .array(
       z.object({
         organizationId: z.string().max(50),
-        productType: z.enum(['attachment']),
+        productType: z.enum(['attachment', 'bundle']),
         cursor: z.int().gte(0),
       }),
     )
@@ -2025,7 +2339,7 @@ export const zCatchUpMyStreamResponse = z.object({
       propagation: z
         .array(
           z.object({
-            embeddedProductType: z.enum(['attachment']),
+            embeddedProductType: z.enum(['attachment', 'bundle']),
             update: z.array(z.string()),
             remove: z.array(z.string()),
             overflow: z.boolean().optional(),
@@ -2039,7 +2353,7 @@ export const zCatchUpMyStreamResponse = z.object({
   views: z.array(
     z.object({
       organizationId: z.string(),
-      productType: z.enum(['attachment']),
+      productType: z.enum(['attachment', 'bundle']),
       status: z.enum(['ok', 'opaque', 'forbidden']),
       frontier: z.int().optional(),
     }),
@@ -2140,6 +2454,7 @@ export const zListLtiInstallationsResponse = z.object({
   results: z.array(zLtiInstallation),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zListLtiInstallationTabsPath = z.object({
@@ -2183,6 +2498,7 @@ export const zListLtiInstallationTabsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zApproveLtiInstallationPath = z.object({
@@ -2213,8 +2529,8 @@ export const zUpdateLtiInstallationBody = z.object({
     .max(3)
     .optional(),
   grantedScopes: z
-    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'user:read']))
-    .max(5)
+    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']))
+    .max(7)
     .optional(),
   channelTypes: z
     .array(z.enum(['organization']))
@@ -2280,6 +2596,7 @@ export const zListLtiTabsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zListLtiResourceLinksPath = z.object({
@@ -2303,6 +2620,7 @@ export const zListLtiResourceLinksResponse = z.object({
   results: z.array(zLtiResourceLink),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateLtiResourceLinkBody = z.object({
@@ -2518,6 +2836,7 @@ export const zListMyInvitationsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zAcceptInvitationPath = z.object({
@@ -2573,6 +2892,7 @@ export const zListMyMembershipsResponse = z.object({
   results: z.array(zMembershipBase),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zListConnectedAppsQuery = z.object({
@@ -2598,6 +2918,7 @@ export const zListConnectedAppsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zDeleteConnectedAppPath = z.object({
@@ -2799,6 +3120,7 @@ export const zListMembersResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zListInvitationsPath = z.object({
@@ -2833,6 +3155,7 @@ export const zListInvitationsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zResendInvitationPath = z.object({
@@ -2884,8 +3207,8 @@ export const zListNotificationsResponse = z.object({
       id: z.uuid(),
       createdAt: z.string(),
       actorId: z.uuid().nullable(),
-      kind: z.enum(['mention', 'comment', 'reply']),
-      productType: z.enum(['attachment']),
+      kind: z.enum(['mention', 'comment', 'reply', 'bundle.ready', 'bundle.failed']),
+      productType: z.enum(['attachment', 'bundle']),
       subjectId: z.uuid(),
       contextId: z.uuid(),
       channelId: z.uuid(),
@@ -2923,6 +3246,7 @@ export const zListNotificationsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
   unreadCount: z.int().gte(0),
 });
 
@@ -3031,6 +3355,7 @@ export const zListOrganizationsResponse = z.object({
   results: z.array(zOrganization),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zBatchCreateOrganizationsBody = z
@@ -3080,12 +3405,18 @@ export const zBatchCreateOrganizationsResponse = z.object({
                 }),
                 entities: z.object({
                   attachment: z.number(),
+                  bundle: z.number(),
                 }),
                 entitiesSelf: z.object({
                   attachment: z.number(),
+                  bundle: z.number(),
                 }),
                 activity: z.object({
                   attachment: z.object({
+                    created: z.number().nullable(),
+                    updated: z.number().nullable(),
+                  }),
+                  bundle: z.object({
                     created: z.number().nullable(),
                     updated: z.number().nullable(),
                   }),
@@ -3294,6 +3625,7 @@ export const zListRequestsResponse = z.object({
   results: z.array(zRequest),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateRequestBody = z.object({
@@ -3363,6 +3695,7 @@ export const zListServiceAccountsResponse = z.object({
   results: z.array(zServiceAccount),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateServiceAccountBody = z.object({
@@ -3382,9 +3715,9 @@ export const zCreateServiceAccountBody = z.object({
       scopes: z.union([
         z.enum(['all']),
         z
-          .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write']))
+          .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write']))
           .min(1)
-          .max(5),
+          .max(7),
       ]),
       expiresAt: z.iso.datetime().max(64).optional(),
     })
@@ -3450,6 +3783,7 @@ export const zListApiKeysResponse = z.object({
   results: z.array(zApiKey),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateApiKeyBody = z.union([
@@ -3471,9 +3805,9 @@ export const zCreateApiKeyBody = z.union([
     scopes: z.union([
       z.enum(['all']),
       z
-        .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write']))
+        .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write']))
         .min(1)
-        .max(5),
+        .max(7),
     ]),
     expiresAt: z.iso.datetime().max(64).optional(),
   }),
@@ -3636,6 +3970,7 @@ export const zListTenantsResponse = z.object({
   results: z.array(zTenant),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateTenantBody = z.object({
@@ -3672,6 +4007,7 @@ export const zUpdateTenantBody = z.object({
           user: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           organization: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           attachment: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
+          bundle: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           serviceAccount: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           apiKey: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           ltiConnection: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
@@ -3719,6 +4055,7 @@ export const zListConnectionsResponse = z.object({
   results: z.array(zConnection),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateConnectionBody = z.object({
@@ -3815,6 +4152,7 @@ export const zListLtiConnectionsResponse = z.object({
   results: z.array(zConnection),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zCreateLtiRegistrationLinkPath = z.object({
@@ -3890,6 +4228,7 @@ export const zListUsersResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zGetYjsTokenPath = z.object({
@@ -3898,7 +4237,7 @@ export const zGetYjsTokenPath = z.object({
 });
 
 export const zGetYjsTokenQuery = z.object({
-  entityType: z.enum(['attachment']),
+  entityType: z.enum(['attachment', 'bundle']),
   entityId: z.string().max(50),
 });
 
@@ -3910,7 +4249,7 @@ export const zGetYjsTokenResponse = z.object({
 });
 
 export const zPullYjsDocumentBody = z.object({
-  entityType: z.enum(['attachment']),
+  entityType: z.enum(['attachment', 'bundle']),
   entityId: z.string().max(50),
   stateVector: z.string().max(262144),
 });
@@ -3930,7 +4269,7 @@ export const zPullYjsDocumentResponse = z.object({
 });
 
 export const zPushYjsUpdateBody = z.object({
-  entityType: z.enum(['attachment']),
+  entityType: z.enum(['attachment', 'bundle']),
   entityId: z.string().max(50),
   generation: z.uuid(),
   update: z.string().max(699051),

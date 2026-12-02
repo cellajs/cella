@@ -168,7 +168,12 @@ export function TableBarShell<TRow extends object>({
         }
         controls={
           <>
-            <ViewMenu sort={sort} columns={columns} setColumns={setColumns} export={exportOptions} />
+            <ViewMenu
+              sort={sort}
+              columns={columns}
+              setColumns={setColumns}
+              export={exportOptions && { ...exportOptions, count: shownTotal === null ? undefined : { count: shownTotal, resource: label } }}
+            />
             {controls}
             {focusView && <FocusView iconOnly />}
           </>

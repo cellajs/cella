@@ -79,8 +79,6 @@
         "src/utils/date-full.ts",
         "src/utils/is-in-range.ts",
         "src/utils/stable-array.ts",
-        // vite.config.ts aliases jspdf's optional packages to it.
-        "vite/jspdf-optional-stub.ts",
         // The service worker, which @serwist/vite builds from vite.config.ts.
         "src/lib/sw.ts"
       ],

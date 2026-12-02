@@ -16,6 +16,11 @@ export const { policyMatrix, publicReadGrants, accessScopes } = configurePermiss
       // 'own': members manage what they created; admins manage everything
       channels.organization.member({ create: 1, read: 1, update: 'own', delete: 'own' });
       break;
+    case 'bundle':
+      // An archive is its creator's alone: it can hold everything they were able to read.
+      channels.organization.admin({ create: 1, read: 'own', delete: 'own' });
+      channels.organization.member({});
+      break;
     case 'user':
       // Whom a role sees: the people whose membership rows lie where it reads. Both roles see the whole organization.
       channels.organization.admin({ read: 1 });

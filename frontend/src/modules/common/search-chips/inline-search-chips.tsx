@@ -63,6 +63,7 @@ export function InlineSearchChips({
   chips,
   recents = [],
   onSearchEnd,
+  fold,
   syntax,
   headingsBeside,
   className,
@@ -371,7 +372,7 @@ export function InlineSearchChips({
           {isConnected && (
             <ComboboxList className="max-h-[min(24rem,60dvh)] border-t p-0 [--search-icon-start:1rem]">
               <SearchOptionsList
-                {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, headingsBeside }}
+                {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, fold, headingsBeside }}
                 // A count in the field is already in view above the rows
                 resultCount={isCountInField ? undefined : resultCount}
                 isResultPending={isSearching || search.isPending}

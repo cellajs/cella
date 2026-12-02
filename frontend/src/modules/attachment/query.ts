@@ -1,6 +1,7 @@
 import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
+import { useSyncExternalStore } from 'react';
 import { type Attachment, getAttachment, type ListAttachmentsData, listAttachments } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
@@ -60,9 +61,14 @@ const keys = {
   },
 };
 // A narrowed range fetch names the channel that covers the due views; org-wide passes none.
-registerEntityQueryKeys('attachment', keys, ({ organizationId, tenantId, channelId, query, rangeKey }) => {
-  return listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId }, headers: { 'x-range-key': rangeKey } });
-});
+registerEntityQueryKeys(
+  'attachment',
+  keys,
+  ({ organizationId, tenantId, channelId, query, rangeKey }) =>
+    listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId }, headers: { 'x-range-key': rangeKey } }),
+  ({ organizationId, tenantId, channelId, query }) =>
+    listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId, orderBy: 'createdAt asc', exactTotal: true } }),
+);
 export const attachmentQueryKeys = keys;
 
 // The columns `update-attachment.ts` stores from a description, and the derivation it runs on every description write.
@@ -135,6 +141,15 @@ export const attachmentQueryOptions = (tenantId: string, organizationId: string,
   });
 
 export const findAttachmentInCache = createCacheFinder<Attachment>('attachment');
+
+const subscribeToAttachments = (onChange: () => void) =>
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.query.queryKey[0] === 'attachment') onChange();
+  });
+
+/** The stored key of a cached attachment's file variant, current as its row reaches or changes in the cache. */
+export const useCachedAttachmentKey = (attachmentId: string | undefined, variant: keyof Attachment['keys']) =>
+  useSyncExternalStore(subscribeToAttachments, () => (attachmentId ? (findAttachmentInCache(attachmentId)?.keys[variant] ?? null) : null));
 
 /** An attachment by id from the cache, else from the permission-checked endpoint; null when it is gone or denied. */
 export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>

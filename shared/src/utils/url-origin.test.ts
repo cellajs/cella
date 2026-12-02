@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOriginIn } from './url-origin.ts';
+import { isOriginIn, otherHost } from './url-origin.ts';
 
 const cdn = 'https://files.example.test';
 
@@ -49,5 +49,34 @@ describe('isOriginIn', () => {
   it('skips allowed origins that do not parse', () => {
     expect(isOriginIn(`${cdn}/a.png`, ['', 'not a url'])).toBe(false);
     expect(isOriginIn(`${cdn}/a.png`, ['not a url', cdn])).toBe(true);
+  });
+});
+
+// A copy builds a media block's export in the page: a picture whose address a browser loads from another host tells it who copied
+describe('otherHost', () => {
+  // biome-ignore format: one case a line reads as a table
+  it.each([
+    ['an absolute address', 'https://evil.example/pixel.png', 'evil.example'],
+    ['http', 'http://evil.example/pixel.png', 'evil.example'],
+    ['a protocol-relative one', '//evil.example/pixel.png', 'evil.example'],
+    ['capitals and spaces around it', '  HTTPS://Evil.Example/pixel.png ', 'evil.example'],
+    ['backslashes for slashes', '\\\\evil.example\\pixel.png', 'evil.example'],
+    ['a backslash after the first slash', '/\\evil.example/pixel.png', 'evil.example'],
+    ['a tab inside the scheme', 'ht\ttps://evil.example/pixel.png', 'evil.example'],
+    ['a port', 'https://evil.example:8443/pixel.png', 'evil.example:8443'],
+    ['the allowed origin as userinfo', `${cdn}@evil.example/pixel.png`, 'evil.example'],
+    ['a subdomain sharing its prefix', `${cdn}.evil.example/pixel.png`, 'files.example.test.evil.example'],
+    ['the allowed origin itself', `${cdn}/avatars/a.png`, undefined],
+    ['an attachment id', '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c', undefined],
+    ['a storage key', '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b/user/photo.webp', undefined],
+    ['a path on this origin', '/photo.png', undefined],
+    ['a data address', 'data:image/png;base64,iVBORw0KGgo=', undefined],
+    ['a blob address', 'blob:https://evil.example/0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c', undefined],
+    ['a file on this computer', 'file:///C:/Users/ana/clip_image002.png', undefined],
+    ["a mail's part", 'cid:ii_lq1a2b3c0', undefined],
+    ['a script', 'javascript:alert(1)', undefined],
+    ['nothing', '', undefined],
+  ])('names the host a browser fetches %s from', (_name, url, host) => {
+    expect(otherHost(url, [cdn])).toBe(host);
   });
 });

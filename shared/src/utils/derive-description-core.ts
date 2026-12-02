@@ -20,6 +20,9 @@ const emptyDescriptionCounts = (): DescriptionCounts => ({
   attachments: [],
 });
 
+/** Blocks nested deeper than this are not counted. */
+const maxBlockDepth = 100;
+
 /**
  * One depth-first walk gathering every count-based derived property, shared by backend and
  * frontend derivation so the two cannot drift. `attachmentCount` counts media blocks with any
@@ -30,8 +33,10 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
   counts.expandable = blocks.length > 1;
   const seen = new Set<string>();
 
-  const walk = (items: DescriptionBlock[]) => {
+  const walk = (items: DescriptionBlock[], depth: number) => {
     for (const block of items) {
+      // Parsed JSON: an entry may be anything, and nesting may be deep enough to overflow the stack
+      if (!isRecord(block)) continue;
       if (block.type === 'checklistItem') {
         counts.checkboxCount++;
         if (block.props?.checked) counts.checkedCount++;
@@ -45,10 +50,10 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
           counts.attachments.push(attachmentId);
         }
       }
-      if (block.children?.length) walk(block.children);
+      if (Array.isArray(block.children) && depth < maxBlockDepth) walk(block.children, depth + 1);
     }
   };
-  walk(blocks);
+  walk(blocks, 0);
   return counts;
 };
 

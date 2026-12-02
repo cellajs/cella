@@ -48,6 +48,10 @@ const isAssetUrl = (ref: string): boolean => {
   return ref === `${url.origin}${url.pathname}` && assetPathPattern.test(url.pathname);
 };
 
+/** The origins the app keeps media on: its storage's public and private addresses and the asset origin. */
+export const mediaStorageOrigins = () =>
+  [appConfig.s3.publicCDNUrl, appConfig.s3.privateCDNUrl, appConfig.mediaAssetOrigin].filter((origin): origin is string => !!origin);
+
 /** Classifies a media block reference for the document described by `ctx`. */
 export const parseMediaRef = (ref: string, ctx: MediaRefContext): MediaRef => {
   if (isUuid(ref)) return { kind: 'attachment', id: ref };

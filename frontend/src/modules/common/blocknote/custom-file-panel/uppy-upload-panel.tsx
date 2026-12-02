@@ -1,5 +1,5 @@
 import { FilePanelExtension } from '@blocknote/core/extensions';
-import { useBlockNoteEditor, useExtension } from '@blocknote/react';
+import { useBlockNoteEditor, useExtension, useExtensionState } from '@blocknote/react';
 import type { AssemblyResponse } from '@uppy/transloadit';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,8 +9,9 @@ import { isSystemUploadTemplate, maxFilesPerUpload } from 'shared/utils/upload-v
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { flagBlocks, isFlagged } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
+import { mediaUploadsExtension, setAddAt } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import {
+  addFileBlocks,
   attachmentBlockProps,
   type FileBlockProps,
   readFileFacts,
@@ -40,6 +41,12 @@ const basicBlockTypes: Record<CustomBlockMediaTypes, { allowedFileTypes: string[
 /** An editor's media that uploads: what the upload dialog works from. */
 export type UploadingMedia = EditorMedia & { upload: MediaUpload };
 
+/** Where the dialog's files go: into an empty media block, the first filling it, or, for an "Add files" press, in at a block (`addFileBlocks`). */
+export interface UploadTarget {
+  blockId: string;
+  adds: boolean;
+}
+
 /** Files a template without an attachment row stored: each block keeps the stored key of the exported image, with the id its facts were read under. */
 const storedFileBlockProps = (results: Partial<UploadResults<UploadTemplateId>>, templateId: UploadTemplateId) => {
   const [exported] = uploadTemplates[templateId].use;
@@ -49,29 +56,21 @@ const storedFileBlockProps = (results: Partial<UploadResults<UploadTemplateId>>,
   }));
 };
 
-/** The block's media kind, which fixes the upload restrictions: `file` for a block of another kind or one gone. */
-const mediaKindOf = (editor: CustomBlockNoteEditor, blockId: string): CustomBlockMediaTypes => {
-  const block = editor.getBlock(blockId);
+/** The media kind the dialog takes, which fixes its restrictions: the block's own, or `file` for added files and a block gone. */
+const mediaKindOf = (editor: CustomBlockNoteEditor, { blockId, adds }: UploadTarget): CustomBlockMediaTypes => {
+  const block = adds ? undefined : editor.getBlock(blockId);
   return block && isMediaBlock(block) ? block.type : 'file';
-};
-
-/** Takes out the empty block an "Add files" press made, once its dialog closed without a file. */
-const removeUnusedAddedBlock = (editor: CustomBlockNoteEditor, blockId: string) => {
-  if (!isFlagged(editor, 'added', blockId)) return;
-  flagBlocks(editor, 'added', [blockId], false);
-  const block = editor.getBlock(blockId);
-  if (block && isMediaBlock(block) && !block.props.url) editor.removeBlocks([blockId]);
 };
 
 interface UppyFilePanelProps {
   media: UploadingMedia;
-  blockId: string;
+  target: UploadTarget;
   editor: CustomBlockNoteEditor;
   /** Called once the dialog has closed: reset the editor's file-panel state, refocus, and drop any host request. */
   onClose: () => void;
 }
 
-export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanelProps) {
+export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
   const { upload, organizationId } = media;
@@ -79,20 +78,21 @@ export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanel
   const keepsRows = 'persist' in upload;
   const templateId = keepsRows ? 'attachment' : upload.templateId;
 
-  // Read once per target block: a remounted editor may no longer hold it, and a changed kind rebuilds Uppy.
-  const [target, setTarget] = useState(() => ({ blockId, kind: mediaKindOf(editor, blockId) }));
-  if (target.blockId !== blockId) setTarget({ blockId, kind: mediaKindOf(editor, blockId) });
-  const blockType = target.kind;
+  const targetKey = `${target.adds ? 'add' : 'fill'}:${target.blockId}`;
+  // Read once per target: a remounted editor may no longer hold its block, and a changed kind rebuilds Uppy.
+  const [kindFor, setKindFor] = useState(() => ({ targetKey, kind: mediaKindOf(editor, target) }));
+  if (kindFor.targetKey !== targetKey) setKindFor({ targetKey, kind: mediaKindOf(editor, target) });
+  const blockType = kindFor.kind;
 
   // What each file itself tells (an image's pixel size, a text file's first characters), read while it uploads, by attachment id.
   const factsRef = useRef(new Map<string, Partial<FileBlockProps>>());
 
   const [uppy, setUppy] = useState<CustomUppy | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
-  // Another block opens the dialog again; the Uppy instance stays while the block kind does.
+  // Another target opens the dialog again; the Uppy instance stays while the block kind does.
   const [closedFor, setClosedFor] = useState<string | null>(null);
-  const open = closedFor !== blockId;
-  const close = () => setClosedFor(blockId);
+  const open = closedFor !== targetKey;
+  const close = () => setClosedFor(targetKey);
 
   const handleUploadError = useEffectEvent((error: Error) => {
     console.error('Upload error:', error);
@@ -102,17 +102,14 @@ export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanel
   const handleAssemblyComplete = useEffectEvent(async (assembly: AssemblyResponse) => {
     // A failed assembly reaches the error listener, which closes the panel
     if (assembly.error) return;
-
-    // Before the dialog has closed: the block an "Add files" press made is about to be filled, and takes its type from the file.
-    const typeFromContent = isFlagged(editor, 'added', blockId);
-    flagBlocks(editor, 'added', [blockId], false);
     close();
 
+    const { blockId, adds } = target;
+    const write = (files: FileBlockProps[]) => (adds ? addFileBlocks : writeFileBlocks)(editor, files, blockId);
     const results = uploadResultsOf(assembly);
     const facts = factsRef.current;
     if (!keepsRows) {
-      const files = storedFileBlockProps(results, templateId).map(({ props, factsId }) => ({ ...props, ...(factsId && facts.get(factsId)) }));
-      return writeFileBlocks(editor, files, blockId, typeFromContent);
+      return write(storedFileBlockProps(results, templateId).map(({ props, factsId }) => ({ ...props, ...(factsId && facts.get(factsId)) })));
     }
 
     // Parse once so the block reference and the persisted entity share the same id.
@@ -123,8 +120,7 @@ export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanel
       () => false,
     );
     if (!persisted) return;
-    const files = attachments.map((attachment) => ({ ...attachmentBlockProps(attachment, upload.mediaMode), ...facts.get(attachment.id) }));
-    writeFileBlocks(editor, files, blockId, typeFromContent);
+    write(attachments.map((attachment) => ({ ...attachmentBlockProps(attachment, upload.mediaMode), ...facts.get(attachment.id) })));
   });
 
   useEffect(() => {
@@ -148,7 +144,7 @@ export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanel
           .on('file-added', async (file) => {
             // Read during upload, so an image block reserves its box before the image loads.
             if (!file.meta.attachmentId || !(file.data instanceof Blob)) return;
-            factsRef.current.set(file.meta.attachmentId, await readFileFacts(file.data, file.type));
+            factsRef.current.set(file.meta.attachmentId, await readFileFacts(file.data, file.type, file.name));
           })
           .on('transloadit:complete', (assembly) => void handleAssemblyComplete(assembly));
 
@@ -169,16 +165,13 @@ export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanel
     };
   }, [blockType, organizationId, templateId, keepsRows]);
 
-  const handleClosed = () => {
-    removeUnusedAddedBlock(editor, blockId);
-    onClose();
-  };
-
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && close()} onOpenChangeComplete={(isOpen) => !isOpen && handleClosed()}>
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && close()} onOpenChangeComplete={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="md:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="h-6 min-w-0 truncate leading-6">{t('c:upload_resource', { resource: t(`c:${blockType}`) })}</DialogTitle>
+          <DialogTitle className="h-6 min-w-0 truncate leading-6">
+            {t('c:upload_resource', { resource: t(`c:${blockType}`, { count: keepsRows ? maxFilesPerUpload : 1 }) })}
+          </DialogTitle>
         </DialogHeader>
         <DialogDescription className="hidden">{isOnline ? t('c:loading') : t('c:offline')}</DialogDescription>
 
@@ -196,18 +189,25 @@ export function UppyFilePanel({ media, blockId, editor, onClose }: UppyFilePanel
 }
 
 /** File panel rendered inside the editor subtree, used when no upload host is present. */
-export function InlineUppyFilePanel({ media, blockId }: { media: UploadingMedia; blockId: string }) {
+export function InlineUppyFilePanel({ media, target }: { media: UploadingMedia; target: UploadTarget }) {
   const editor = useBlockNoteEditor(customSchema);
   const filePanel = useExtension(FilePanelExtension);
   return (
     <UppyFilePanel
       media={media}
-      blockId={blockId}
+      target={target}
       editor={editor}
       onClose={() => {
         filePanel.closeMenu();
+        setAddAt(editor, null);
         focusEditor(editor);
       }}
     />
   );
+}
+
+/** The dialog of an "Add files" press, inside the editor subtree, used when no upload host is present. */
+export function InlineAddFilesPanel({ media }: { media: UploadingMedia }) {
+  const addAt = useExtensionState(mediaUploadsExtension, { selector: (state) => state.addAt });
+  return addAt === null ? null : <InlineUppyFilePanel media={media} target={{ blockId: addAt, adds: true }} />;
 }
