@@ -1,17 +1,11 @@
-import { CornerDownRightIcon } from 'lucide-react';
+import { ChevronDownIcon, CornerDownRightIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
-import { useTranslation } from 'react-i18next';
-import type { RetentionAnchor, RetentionEntity, RetentionRecord } from 'shared/retention-schedule';
-import {
-  entitiesOfKind,
-  entityRemovedHours,
-  hoursUntilRemoved,
-  lastCopyHours,
-  retentionAnchorLabels,
-  retentionRecords,
-  unreferencedRemovedHours,
-} from '~/lib/retention-schedule';
+import { Trans, useTranslation } from 'react-i18next';
+import type { RetentionAnchor, RetentionRecord } from 'shared/retention-schedule';
+import { cleanupWaitHours, copyDays, entitiesOfKind, recordOfPeriod, retentionAnchorLabels, retentionRecords } from '~/lib/retention-schedule';
 import { retentionRecordLabels, sharedDataTypes, subprocessors } from '~/modules/marketing/legal/legal-config';
+import { Button } from '~/modules/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/modules/ui/table';
 import { cn } from '~/utils/cn';
 
@@ -106,32 +100,74 @@ export function ProcessedDataTypes() {
   );
 }
 
+/** A summary sentence's subject, which its translation wraps in `<strong>`. */
+const subject = { strong: <strong /> };
+
+/** The periods a person asks about, a sentence each. A sentence shows only while the schedule holds its periods. */
+export function RetentionSummary() {
+  const { t } = useTranslation();
+  const [tenantHold, productHold] = (['tenant', 'product'] as const).map((kind) => entitiesOfKind(kind)[0]?.hold);
+  const sessions = recordOfPeriod('sessionDaysAfterExpiry');
+  const devices = recordOfPeriod('deviceDaysSinceSignIn');
+  const history = recordOfPeriod('activityDays');
+  const requests = recordOfPeriod('requestDays');
+
+  return (
+    <ul>
+      <li>
+        <Trans t={t} i18nKey="c:retention.summary_in_use" components={subject} />
+      </li>
+      {tenantHold && productHold && (
+        <li>
+          <Trans
+            t={t}
+            i18nKey="c:retention.summary_deleted"
+            values={{ contentDays: productHold.days, organizationDays: tenantHold.days }}
+            components={subject}
+          />
+        </li>
+      )}
+      {sessions && devices && (
+        <li>
+          <Trans t={t} i18nKey="c:retention.summary_sign_in" values={{ sessionDays: sessions.days, deviceDays: devices.days }} components={subject} />
+        </li>
+      )}
+      {history && (
+        <li>
+          <Trans
+            t={t}
+            i18nKey="c:retention.summary_history"
+            values={{ from: history.days, to: history.days + (history.granularityDays ?? 0) }}
+            components={subject}
+          />
+        </li>
+      )}
+      {requests && (
+        <li>
+          <Trans t={t} i18nKey="c:retention.summary_requests" count={requests.days} components={subject} />
+        </li>
+      )}
+      <li>
+        <Trans t={t} i18nKey="c:retention.summary_backups" count={copyDays} components={subject} />
+      </li>
+    </ul>
+  );
+}
+
 interface RetentionRow {
   key: string;
   data: string;
-  /** The hold between a delete and the removal; empty for a record. */
+  /** The hold between a delete and the removal; absent for a record. */
   before?: string;
-  /** One line per rule, aligned with `lastCopy`. */
+  /** One line per rule. */
   removed: string[];
-  lastCopy: string[];
 }
 
-/** Lines of a retention cell, a block each when there are several. */
-function RetentionLines({ lines }: { lines: string[] }) {
-  return lines.map((line) => (
-    <span key={line} className={cn(lines.length > 1 && 'block')}>
-      {line}
-    </span>
-  ));
-}
-
-/** How long each kind of data lives, a row per entity kind and per record of the retention schedule, in whole days. */
-export function RetentionTable() {
+/** The whole retention schedule, closed until asked for: a row per entity kind and per record, in whole days. */
+export function RetentionSchedule() {
   const { t } = useTranslation();
   const anchor = (from: RetentionAnchor) => t(retentionAnchorLabels[from]);
   const daysAfter = (count: number, from: RetentionAnchor) => t('c:retention.days_after', { count, anchor: anchor(from) });
-  const lastCopy = (entities: RetentionEntity[], removedHours: (entity: RetentionEntity) => number, from: RetentionAnchor) =>
-    daysAfter(Math.round(Math.max(...entities.map((entity) => lastCopyHours(removedHours(entity), entity.storage))) / 24), from);
   const removed = (record: RetentionRecord) => {
     if (record.cap) return t('c:retention.beyond_cap', { count: record.cap.count });
     if (!record.period) return t('c:retention.at_anchor', { anchor: anchor(record.anchor) });
@@ -141,14 +177,7 @@ export function RetentionTable() {
 
   const rows: RetentionRow[] = [];
   const [accounts, tenants, channels, products] = (['account', 'tenant', 'channel', 'product'] as const).map(entitiesOfKind);
-  if (accounts.length) {
-    rows.push({
-      key: 'account',
-      data: t('c:retention.account'),
-      removed: [t('c:retention.account_removed')],
-      lastCopy: [lastCopy(accounts, entityRemovedHours, 'delete')],
-    });
-  }
+  if (accounts.length) rows.push({ key: 'account', data: t('c:retention.account'), removed: [t('c:retention.account_removed')] });
   const tenantHold = tenants[0]?.hold;
   if (tenantHold) {
     rows.push({
@@ -156,17 +185,9 @@ export function RetentionTable() {
       data: t('c:retention.tenant'),
       before: t('c:retention.tenant_hold', { count: tenantHold.days }),
       removed: [daysAfter(tenantHold.days, tenantHold.anchor)],
-      lastCopy: [lastCopy(tenants, entityRemovedHours, tenantHold.anchor)],
     });
   }
-  if (channels.length) {
-    rows.push({
-      key: 'channel',
-      data: t('c:retention.channel'),
-      removed: [t('c:retention.channel_removed')],
-      lastCopy: [lastCopy(channels, entityRemovedHours, 'delete')],
-    });
-  }
+  if (channels.length) rows.push({ key: 'channel', data: t('c:retention.channel'), removed: [t('c:retention.channel_removed')] });
   const productHold = products[0]?.hold;
   if (productHold) {
     rows.push({
@@ -174,62 +195,69 @@ export function RetentionTable() {
       data: t('c:retention.product'),
       before: t('c:retention.product_hold', { count: productHold.days }),
       removed: [daysAfter(productHold.days, productHold.anchor)],
-      lastCopy: [lastCopy(products, entityRemovedHours, productHold.anchor)],
     });
   }
-  const owned = products.filter((entity) => entity.unreferenced);
-  const unreferenced = owned[0]?.unreferenced;
+  const unreferenced = products.find((entity) => entity.unreferenced)?.unreferenced;
   if (unreferenced && productHold) {
     rows.push({
       key: 'unreferenced',
       data: t('c:retention.unreferenced'),
       before: t('c:retention.unreferenced_hold', { count: unreferenced.days }),
       removed: [daysAfter(unreferenced.days + productHold.days, unreferenced.anchor)],
-      lastCopy: [lastCopy(owned, unreferencedRemovedHours, unreferenced.anchor)],
     });
   }
   for (const record of retentionRecords) {
-    const lastCopyLine = daysAfter(Math.round(lastCopyHours(hoursUntilRemoved(record)) / 24), record.anchor);
     const previous = rows.at(-1);
     // A cap names itself and limits the rows of the record before it: it is a line of that record's row.
     if (record.cap && previous?.key.startsWith(`${record.table}:`)) {
       previous.removed.push(removed(record));
-      previous.lastCopy.push(lastCopyLine);
       continue;
     }
     const label = retentionRecordLabels[record.what];
     if (label === null) continue;
-    rows.push({ key: `${record.table}:${record.what}`, data: label ? t(label) : record.what, removed: [removed(record)], lastCopy: [lastCopyLine] });
+    rows.push({ key: `${record.table}:${record.what}`, data: label ? t(label) : record.what, removed: [removed(record)] });
   }
 
   return (
-    <Table role="table" className="mt-2 max-sm:block">
-      <TableHeader role="rowgroup" className="max-sm:sr-only">
-        <TableRow role="row">
-          <TableHead role="columnheader">{t('c:retention.data')}</TableHead>
-          <TableHead role="columnheader">{t('c:retention.before_removal')}</TableHead>
-          <TableHead role="columnheader">{t('c:retention.removed')}</TableHead>
-          <TableHead role="columnheader">{t('c:retention.last_copy_gone')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody role="rowgroup" className="max-sm:block">
-        {rows.map((row) => (
-          <TableRow key={row.key} role="row" className="max-sm:block max-sm:py-3.5">
-            <TableCell role="cell" className="whitespace-normal max-sm:block max-sm:p-0">
-              <strong>{row.data}</strong>
-            </TableCell>
-            <LegalFieldCell label={t('c:retention.before_removal')} className={cn(!row.before && 'max-sm:hidden')}>
-              {row.before}
-            </LegalFieldCell>
-            <LegalFieldCell label={t('c:retention.removed')}>
-              <RetentionLines lines={row.removed} />
-            </LegalFieldCell>
-            <LegalFieldCell label={t('c:retention.last_copy_gone')} className={cn(!row.lastCopy.length && 'max-sm:hidden')}>
-              <RetentionLines lines={row.lastCopy} />
-            </LegalFieldCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <Collapsible>
+      <CollapsibleTrigger
+        nativeButton
+        render={
+          <Button variant="ghost" size="sm" className="group/retention-schedule -ml-3 gap-2 aria-expanded:not-hover:bg-transparent">
+            <span>{t('c:retention.full_schedule')}</span>
+            <ChevronDownIcon className="opacity-40 transition-transform duration-200 group-hover/retention-schedule:opacity-70 group-data-panel-open/retention-schedule:rotate-180" />
+          </Button>
+        }
+      />
+      {/* Found by the browser's page search while closed, which opens it */}
+      <CollapsibleContent hiddenUntilFound>
+        <Table role="table" className="mt-2 max-sm:block">
+          <TableHeader role="rowgroup" className="max-sm:sr-only">
+            <TableRow role="row">
+              <TableHead role="columnheader">{t('c:retention.data')}</TableHead>
+              <TableHead role="columnheader">{t('c:retention.removed')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody role="rowgroup" className="max-sm:block">
+            {rows.map((row) => (
+              <TableRow key={row.key} role="row" className="max-sm:block max-sm:py-3.5">
+                <TableCell role="cell" className="whitespace-normal max-sm:block max-sm:p-0">
+                  <strong>{row.data}</strong>
+                </TableCell>
+                <TableCell role="cell" className="whitespace-normal max-sm:mt-1 max-sm:block max-sm:p-0">
+                  {row.removed.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                  {row.before && <span className="text-muted-foreground block">{row.before}</span>}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <p className="text-muted-foreground text-sm">{t('c:retention.cleanup_wait', { count: cleanupWaitHours })}</p>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

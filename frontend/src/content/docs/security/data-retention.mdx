@@ -35,3 +35,5 @@ Database backups are kept in another region and serve disaster recovery only. Up
 A raised period changes the privacy page at the next deploy, and the policy promises two weeks' notice of a material change: announce a raised period before it ships. A lowered period needs no notice. The `sdk/gen/openapi.json` diff of a pull request shows every change.
 
 The privacy page words each record through `retentionRecordLabels` in `frontend/src/modules/marketing/legal/legal-config.ts`, keyed by its `what`. A record missing there shows its `what`, and `null` keeps a record off the page. A processor's own period shows in the subprocessors table.
+
+Above that schedule the page states the periods a person asks about in sentences, the `c:retention.summary_*` keys. A period of the app's own that belongs there gets a sentence in the app's privacy text, with its number read from the schedule.

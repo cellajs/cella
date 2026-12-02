@@ -1,6 +1,6 @@
 import { retentionSchedule } from 'virtual:retention-schedule';
 import { appConfig } from 'shared';
-import type { RetentionAnchor, RetentionEntity, RetentionRecord, RetentionRule } from 'shared/retention-schedule';
+import type { RetentionAnchor, RetentionEntity, RetentionKey, RetentionRecord, RetentionRule } from 'shared/retention-schedule';
 import type { TKey } from '~/lib/i18n-locales';
 
 export { retentionSchedule };
@@ -49,3 +49,9 @@ export const entitiesOfKind = (kind: RetentionEntity['kind']) => entities.filter
 
 /** The records of the schedule in schedule order, the demo period only while demos are on. */
 export const retentionRecords = retentionSchedule.records.filter((record) => record.period !== 'demoTenantDays' || appConfig.has.demos);
+
+/** The first record under a period of `appConfig.retention`; undefined once no code applies that period. */
+export const recordOfPeriod = (period: RetentionKey) => retentionRecords.find((record) => record.period === period);
+
+/** Hours a row can outlive its period: the longest wait between two runs of a job. */
+export const cleanupWaitHours = Math.max(0, ...Object.values(jobs).map(({ everyHours }) => everyHours));
