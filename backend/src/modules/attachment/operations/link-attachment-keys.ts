@@ -4,9 +4,11 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { assertNoWriteBetween } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef } from '#/modules/actors/actor-refs';
+import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import { type AttachmentKeys, type attachmentLinkKeysBodySchema, attachmentVariantSchema } from '#/modules/attachment/attachment-schema';
 import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
@@ -60,5 +62,5 @@ export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys
 
   log.info('Attachment keys linked', { attachmentId: linkedRecord.id });
 
-  return withActorRef(ctx, linkedRecord);
+  return withActorRef(ctx, servedRow(attachmentsTable, linkedRecord));
 }

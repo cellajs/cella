@@ -176,7 +176,6 @@ export type Attachment = {
     | null;
   stx: StxBase;
   description: string | null;
-  keywords: string;
   deletedAt: string | null;
   deletedBy:
     | {
@@ -424,7 +423,6 @@ export type Bundle = {
     | null;
   stx: StxBase;
   description: string | null;
-  keywords: string;
   deletedAt: string | null;
   deletedBy:
     | {

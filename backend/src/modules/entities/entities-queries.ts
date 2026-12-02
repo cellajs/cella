@@ -167,8 +167,8 @@ interface ResolveEntityOpts<T extends EntityType> {
 /**
  * @internal Never call this from a route handler: it runs no permission check. Use the
  * `getValidChannel` / `getValidProduct` wrappers there, and this only in internal utilities
- * such as slug availability, or self-operations on the caller's own data. The row comes without
- * its `secretColumns`, since a response may spread it.
+ * such as slug availability, or self-operations on the caller's own data. The row comes as
+ * served (`servedColumns`), since a response may spread it.
  */
 export const resolveEntity = async <T extends EntityType>(
   ctx: DbContext,

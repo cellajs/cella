@@ -5,11 +5,12 @@ import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { buildStx } from '#/core/stx';
 import { tenantContext } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
-import { countLiveBundlesOf, insertBundle, withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import { countLiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
 import { bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
 import { assertBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
@@ -34,7 +35,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   const { organization } = ctx.var;
 
   const [replayed] = await checkIdempotency(ctx, bundlesTable, [input.id]);
-  if (replayed) return { bundle: await withActorRef(ctx, withoutAssemblies(replayed)), created: false };
+  if (replayed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, replayed)), created: false };
 
   assertBundlesAvailable();
   const { scope } = input;
@@ -71,7 +72,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   if (!inserted) {
     // An attempt running at the same time committed it first; any other row with this id is not the caller's to answer with.
     const [committed] = await checkIdempotency(ctx, bundlesTable, [input.id]);
-    if (committed) return { bundle: await withActorRef(ctx, withoutAssemblies(committed)), created: false };
+    if (committed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, committed)), created: false };
     throw new AppError(409, 'resource_already_exists', 'warn', { entityType: 'bundle' });
   }
 
@@ -90,5 +91,5 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
     },
   });
 
-  return { bundle: await withActorRef(ctx, withoutAssemblies(inserted)), created: true };
+  return { bundle: await withActorRef(ctx, servedRow(bundlesTable, inserted)), created: true };
 }

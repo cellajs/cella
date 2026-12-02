@@ -43,7 +43,7 @@ type TaskRow = {
   projectId: string;
   name: string;
   description: string | null;
-  keywords?: string;
+  summary?: string;
   stx: { mutationId: string; sourceId: string; fieldTimestamps: Record<string, string> };
 };
 
@@ -171,16 +171,16 @@ describe('Yjs-owned fields on a server row', () => {
   });
 
   it('guards a derived field by the description stamp', async () => {
-    registerDescriptionColumns(task, ['keywords']);
-    seedCaches(row('patched', { keywords: 'patched words' }));
-    serverReturns(row('older', { keywords: 'older words' }));
+    registerDescriptionColumns(task, ['summary']);
+    seedCaches(row('patched', { summary: 'patched summary' }));
+    serverReturns(row('older', { summary: 'older summary' }));
 
     await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
-    expect(homeRow()).toMatchObject({ description: 'patched', keywords: 'patched words' });
+    expect(homeRow()).toMatchObject({ description: 'patched', summary: 'patched summary' });
 
-    serverReturns(row('saved', { keywords: 'saved words', stx: written({ description: 'T2' }) }));
+    serverReturns(row('saved', { summary: 'saved summary', stx: written({ description: 'T2' }) }));
     await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 5, untilSeq: 6 }, keys);
-    expect(homeRow()).toMatchObject({ description: 'saved', keywords: 'saved words' });
-    expect(detail()).toMatchObject({ description: 'saved', keywords: 'saved words' });
+    expect(homeRow()).toMatchObject({ description: 'saved', summary: 'saved summary' });
+    expect(detail()).toMatchObject({ description: 'saved', summary: 'saved summary' });
   });
 });

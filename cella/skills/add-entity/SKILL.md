@@ -121,7 +121,10 @@ and the renderers.
     calls `splitDeleteByPermission`, then `tombstoneProducts` with the ids it keeps.
   - **Single read** (`get-attachment.ts`).
 - `<name>-queries.ts`, `<name>-handlers.ts`, and `<name>-mocks.ts`: an insert mock, a response mock
-  under `withFakerSeed`, and the request-body mocks the route examples use.
+  under `withFakerSeed`, and the request-body mocks the route examples use. A select whose rows only
+  answer takes `servedColumns(<name>sTable)`, and a row read or written whole for the server's own use
+  answers through `servedRow(<name>sTable, row)`, as attachment's create does. Both leave out the
+  secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too.
 - `<name>-routes.ts`: `createXRoutes(['<name>s', 'app', 'product'], { … })` with attachment's paths
   and methods (`/`, `/~batch-create`, `/~batch-update`, `/~batch-delete`, `/{<name>Id}` with a `patch`
   update), the path params from `tenantOrgParamSchema.extend({ <name>Id: validIdSchema })`, every route with
@@ -270,9 +273,10 @@ exist need a data migration that gives them the new id column.
 
 ## 6. Optional capabilities
 
-- **Collaborative description**: a `description` in `blockFields`, `yjsMaterializer: update<Name>Op`
-  in the backend module, and in `query.ts` `registerDescriptionColumns` plus
-  `registerDescriptionDerivation` for the columns derived from it, as attachment does. Model:
+- **Collaborative description**: a `description` in `blockFields` and `yjsMaterializer: update<Name>Op`
+  in the backend module. A served column the update derives from it, such as a title, registers in
+  `query.ts` through `registerDescriptionColumns` plus `registerDescriptionDerivation`; the search
+  column `keywords` reaches no client and registers nowhere. Model:
   [Sync engine](../../docs/SYNC_ENGINE.md#yjs).
 - **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#drafts)): spread `...publishedColumn`
   (`backend/src/db/utils/published-column.ts`) into the table and generate again. Publishing is a

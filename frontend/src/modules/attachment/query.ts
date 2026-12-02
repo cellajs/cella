@@ -5,7 +5,6 @@ import { useSyncExternalStore } from 'react';
 import { type Attachment, getAttachment, type ListAttachmentsData, listAttachments } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
-import { deriveDocument } from 'shared/utils/derive-description-core';
 import type { ApiError } from '~/lib/api';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import type {
@@ -23,8 +22,6 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
-import { registerDescriptionDerivation } from '~/modules/common/description/description-derivation';
-import { registerDescriptionColumns } from '~/modules/common/description/yjs-owned-fields';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, cacheUpdate, cancelKeepingMark, removeDetailQueriesById, writeKeepingMark } from '~/query/basic/cache-mutations';
@@ -65,10 +62,6 @@ registerEntityQueryKeys('attachment', keys, ({ organizationId, tenantId, channel
   listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId }, headers: { 'x-range-key': rangeKey } }),
 );
 export const attachmentQueryKeys = keys;
-
-// The columns `update-attachment.ts` stores from a description, and the derivation it runs on every description write.
-registerDescriptionColumns('attachment', ['keywords']);
-registerDescriptionDerivation('attachment', (description) => ({ keywords: deriveDocument(description).keywords }));
 
 const handleError = createResourceError('attachment');
 

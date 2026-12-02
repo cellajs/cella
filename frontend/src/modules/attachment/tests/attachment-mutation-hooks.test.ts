@@ -54,13 +54,13 @@ describe('attachment mutation hooks', () => {
     expect(detail(att1)).toMatchObject({ name: 'Renamed', _optimistic: true });
 
     batchCreateAttachments.mockImplementation(async ({ body }) => ({
-      results: (body as Attachment[]).map(({ id, name }) => attachment(id, { name, keywords: 'stored' })),
+      results: (body as Attachment[]).map(({ id, name }) => attachment(id, { name, bucketName: 'stored' })),
       rejectedIds: [],
     }));
     await goOnline();
     await vi.waitFor(() => expect(mutationsOf('attachment', 'create').every(({ state }) => state.status === 'success')).toBe(true));
 
-    expect(homeList()).toContainEqual(attachment(att1, { name: 'Renamed', keywords: 'stored' }));
-    expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', keywords: 'stored' }));
+    expect(homeList()).toContainEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
+    expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
   });
 });

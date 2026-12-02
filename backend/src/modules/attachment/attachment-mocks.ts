@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
 import { formatHlc } from 'shared/utils/hlc';
+import { servedRow } from '#/db/utils/served-columns';
 import {
   generateMockEntityChannelIdColumns,
   mockBatchResponse,
@@ -10,7 +11,7 @@ import {
   mockStx,
   withFakerSeed,
 } from '#/mocks';
-import type { AttachmentModel } from '#/modules/attachment/attachment-db';
+import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
 export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
@@ -37,7 +38,7 @@ export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
 
 /** Attachment wire response with its writer ids resolved to actor references. */
 export const mockAttachmentResponse = (key = 'attachment:default') => {
-  const attachment = mockAttachment(key);
+  const attachment = servedRow(attachmentsTable, mockAttachment(key));
   return {
     ...attachment,
     ...mockActorRefs(attachment, key),

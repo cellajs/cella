@@ -7,6 +7,7 @@ import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { assertNoWriteBetween, preconditionWhere } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { type CreatedAssembly, cancelAssembly, createBundleAssembly, TransloaditError } from '#/lib/transloadit';
@@ -15,7 +16,7 @@ import { findAttachmentsByIds } from '#/modules/attachment/attachment-queries';
 import { getFetchUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import { readableAttachmentIds } from '#/modules/attachment/operations/get-presigned-urls';
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
-import { findBundleStorage, lockBundle, updateBundle, withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleVolumeState, bundleContract, type bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
 import { assertBundlesAvailable, bundleRequestRefused, bundleStateRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
@@ -209,7 +210,7 @@ export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, inp
   assertFiles(files);
 
   const claim = await claimVolume(ctx, bundleId, input);
-  if ('target' in claim) return { ...claim.target, bundle: await withActorRef(ctx, withoutAssemblies(claim.target.bundle)) };
+  if ('target' in claim) return { ...claim.target, bundle: await withActorRef(ctx, servedRow(bundlesTable, claim.target.bundle)) };
 
   let assembly: CreatedAssembly;
   try {
@@ -244,5 +245,5 @@ export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, inp
   }
 
   log.info('Bundle volume started', { bundleId, volume, files: files.length, textCount });
-  return { tusUrl: assembly.tusUrl, assemblyUrl: assembly.statusUrl, bundle: await withActorRef(ctx, withoutAssemblies(recorded)) };
+  return { tusUrl: assembly.tusUrl, assemblyUrl: assembly.statusUrl, bundle: await withActorRef(ctx, servedRow(bundlesTable, recorded)) };
 }

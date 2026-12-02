@@ -1,7 +1,8 @@
 import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
+import { servedRow } from '#/db/utils/served-columns';
 import { generateMockEntityChannelIdColumns, mockPaginated, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
-import type { BundleModel } from '#/modules/bundle/bundle-db';
+import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
@@ -43,9 +44,9 @@ export const mockBundle = (key = 'bundle:default'): BundleModel =>
     };
   });
 
-/** Bundle wire response with its writer ids resolved to actor references, without the server's Assembly details. */
+/** Bundle wire response with its writer ids resolved to actor references. */
 export const mockBundleResponse = (key = 'bundle:default') => {
-  const { assemblies: _assemblies, ...bundle } = mockBundle(key);
+  const bundle = servedRow(bundlesTable, mockBundle(key));
   return { ...bundle, ...mockActorRefs(bundle, key), deletedBy: null };
 };
 

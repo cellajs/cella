@@ -1,10 +1,11 @@
 import { appSecretColumns, appSecretLookingColumns } from '#/db/secret-columns.app';
+import type { productColumns } from '#/db/utils/product-columns';
 
 /**
  * Secret-bearing columns, by table name: the one declaration that three consumers derive from. `createSelectSchema`
  * omits them from every response schema, the log redaction list censors them in backend and worker logs, and the CDC
- * worker strips them from the row image before it leaves the worker. A leaf module on purpose: it imports only the
- * app's leaf, so every consumer can read it without a cycle.
+ * worker strips them from the row image before it leaves the worker. A leaf module on purpose, which every consumer
+ * reads without a cycle: at runtime it imports only the app's leaf.
  *
  * A test fails when a column anywhere in the schema matches `secretColumnPattern` and is listed in neither map, so a
  * new secret column cannot reach the wire or the logs by being forgotten.
@@ -38,6 +39,15 @@ export const secretLookingColumns = {
   signing_keys: ['publicJwk'],
   ...appSecretLookingColumns,
 } as const satisfies Record<string, readonly string[]>;
+
+/**
+ * Product columns only the server reads: `productColumns` gives every product table these search columns, which its SQL
+ * filters on. Response schemas, `servedColumns` and `servedRow` leave them out, and the CDC worker strips them from the
+ * row image. They hold no secret, and logs keep them.
+ */
+export const serverOnlyColumns = ['keywords'] as const satisfies readonly (keyof ReturnType<typeof productColumns>)[];
+
+export type ServerOnlyColumn = (typeof serverOnlyColumns)[number];
 
 /** A column name that ends like a stored secret. `tokenId` and `hashedAt` are references and stamps and do not match. */
 export const secretColumnPattern = /(hash|secret|jwk|token|password)$/i;

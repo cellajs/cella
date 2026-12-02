@@ -13,7 +13,7 @@ import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secre
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { adminRole, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, insertTestSession, rawJsonRequest, testTotpSecret } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, insertTestSession, keysNamed, rawJsonRequest, testTotpSecret } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -55,16 +55,6 @@ async function storedSecrets() {
     );
   }
   return stored;
-}
-
-/** The path of every key, at any depth of `body`, that `names` holds. */
-function keysNamed(body: unknown, names: readonly string[], path = 'body'): string[] {
-  if (Array.isArray(body)) return body.flatMap((item, index) => keysNamed(item, names, `${path}[${index}]`));
-  if (body === null || typeof body !== 'object') return [];
-  return Object.entries(body).flatMap(([key, value]) => [
-    ...(names.includes(key) ? [`${path}.${key}`] : []),
-    ...keysNamed(value, names, `${path}.${key}`),
-  ]);
 }
 
 interface Case {

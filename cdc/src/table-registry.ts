@@ -2,6 +2,7 @@ import { getColumns, getTableName } from 'drizzle-orm';
 import { isChannel, isProduct, typedEntries } from 'shared';
 import { auditedColumns, channelAuditedColumns } from '#/db/audited-columns';
 import { secretColumnsOf } from '#/db/secret-columns';
+import { unservedColumnsOf } from '#/db/utils/served-columns';
 import { entityTables, resourceTables } from '#/tables';
 import type { TableMeta } from './types';
 
@@ -39,7 +40,7 @@ function buildTableRegistry(): Map<string, TableMeta> {
     const columns = Object.entries(getColumns(meta.table));
     const columnNameMap = new Map(columns.map(([key, column]) => [column.name, key]));
     const longKeys = columns.filter(([, column]) => column.length !== undefined && column.length >= cdcExcludeColumnLengthThreshold);
-    const strippedKeys = new Set([...longKeys.map(([key]) => key), ...secretColumnsOf(tableName)]);
+    const strippedKeys = new Set([...longKeys.map(([key]) => key), ...unservedColumnsOf(meta.table)]);
     const audited = auditedColumnsOf(meta.type, tableName, [...columnNameMap.values()]);
     registry.set(tableName, { ...meta, columnNameMap, strippedKeys, auditedColumns: audited });
   }
