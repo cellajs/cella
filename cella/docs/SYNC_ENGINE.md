@@ -187,7 +187,7 @@ The attachment module sends a tab's writes in order. Updates queued one behind a
 
 ### Merge metadata
 
-Synced tables store the latest `stx` and a hybrid logical clock (HLC) timestamp per scalar field. The merge is deterministic last-writer-wins, not a causal clock. Array fields merge `{ add, remove }` deltas.
+Synced tables store the latest `stx` and a hybrid logical clock (HLC) timestamp per scalar field. The merge is deterministic last-writer-wins. Array fields merge `{ add, remove }` deltas.
 
 - **Online write:** a device clock that runs behind cannot lose an edit, since the server stamps a fresh HLC.
 - **Replayed write:** loses to an edit made elsewhere while it was queued, since it keeps its intent time.
