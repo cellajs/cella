@@ -17,26 +17,23 @@ const everyKind: TKey[] = [...kindTypes.map(([kind]) => kind), 'c:file_other'];
 
 const kindOf = (type: string) => kindTypes.find(([, types]) => types.includes(type))?.[0] ?? 'c:file_other';
 
-const formatKinds = (kinds: TKey[], type: Intl.ListFormatType) =>
-  formatList(
-    kinds.map((kind) => t(kind)),
-    type,
-  );
-
-/** The Dashboard note: the file kinds, the number of files and the size each may have. */
+/** The Dashboard note: one label per restriction (file kinds, number of files, size each), apart by a dot. */
 const generateRestrictionNote = ({ allowedFileTypes, maxNumberOfFiles, maxFileSize }: Partial<CustomUppyOptions['restrictions']>) => {
   const kinds = allowedFileTypes?.includes('*/*') ? everyKind : [...new Set((allowedFileTypes ?? []).map(kindOf))];
 
-  const parts: string[] = [];
-  if (kinds.length === everyKind.length) parts.push(formatKinds(kinds, 'unit'));
-  else if (kinds.length) parts.push(t('c:upload_note.only', { kinds: formatKinds(kinds, 'conjunction') }));
-  if (maxNumberOfFiles != null) parts.push(t('c:upload_note.max_files', { count: maxNumberOfFiles }));
+  const labels: string[] = [];
+  // Every kind restricts nothing
+  if (kinds.length && kinds.length < everyKind.length) {
+    const names = kinds.map((kind) => t('c:upload_note.kind', { kind: t(kind) }));
+    labels.push(t('c:upload_note.only', { kinds: formatList(names, 'conjunction') }));
+  }
+  if (maxNumberOfFiles != null) labels.push(t('c:upload_note.max_files', { count: maxNumberOfFiles }));
   if (maxFileSize != null) {
     const size = new Intl.NumberFormat(i18n.resolvedLanguage, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
-    parts.push(t('c:upload_note.max_size', { size: size.format(maxFileSize / 1024 / 1024) }));
+    labels.push(t('c:upload_note.max_size', { size: size.format(maxFileSize / 1024 / 1024) }));
   }
 
-  return parts.length ? `${parts.join(', ')}.` : '';
+  return labels.join(' · ');
 };
 
 /** The Uppy Dashboard in the app's color mode, with a note on the restrictions its Uppy instance enforces. */
