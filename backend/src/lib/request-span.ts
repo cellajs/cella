@@ -43,6 +43,8 @@ export const requestSpanAttributes = ({
 /**
  * Sets the request's attributes on the active span, which inside the tracing middleware's `next` is the request's
  * server span. A span that records nothing stamps no active day: a day the monitor never received is no day before.
+ * It runs after `next()`, when `ctx.res` is the response the client gets, the error handler's included. Its status is
+ * the one the tracing middleware records.
  * @param at - When the request started, which picks its day.
  */
 export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Promise<void> => {
@@ -50,6 +52,6 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
   if (!span?.isRecording()) return;
 
   const { tenant, organization, user, proof }: RequestScope = ctx.var;
-  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof }, at));
+  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status }, at));
   span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, userAgent: ctx.req.header('user-agent'), usage }));
 };
