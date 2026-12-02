@@ -1,9 +1,10 @@
-import { type DefaultSuggestionItem, filterSuggestionItems } from '@blocknote/core/extensions';
+import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
-import { useEffect, useRef } from 'react';
+import { createContext, use, useEffect, useRef } from 'react';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { getChecklistSlashItem } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
 import { getNotifySlashItem } from '~/modules/common/blocknote/custom-elements/notify/notify-block';
+import { arrangeSlashItems } from '~/modules/common/blocknote/custom-slash-menu/slash-menu.app';
 import type { CustomBlockNoteEditor, CustomBlockNoteMenuProps, CustomBlockTypes, SlashItemKeys } from '~/modules/common/blocknote/types';
 import { Separator } from '~/modules/ui/separator';
 
@@ -29,14 +30,20 @@ const baseBlockNoteTypeToKeys = {
   divider: ['divider'],
 } satisfies Record<CustomBlockTypes, SlashItemKeys[]>;
 
-/** The slash items a digit key picks, in order: at most nine. */
-const customSlashIndexedItems: CustomBlockTypes[] = ['image', 'video', 'file', 'bulletListItem', 'numberedListItem', 'checklistItem', 'notify'];
+/** A slash item the editor allows. */
+export type SlashItem = DefaultReactSuggestionItem & { key: SlashItemKeys };
+
+/** The slash menu as an app arranges it: `indexed` first, picked by the digit keys (at most nine), then `rest`. */
+export interface SlashMenuArrangement {
+  indexed: SlashItem[];
+  rest: SlashItem[];
+}
 
 const getSlashMenuItems = (
   editor: CustomBlockNoteEditor,
   allowedTypes: CustomBlockTypes[],
   headingLevels: CustomBlockNoteMenuProps['headingLevels'],
-): DefaultReactSuggestionItem[] => {
+): SlashMenuArrangement => {
   const baseItems = [...getDefaultReactSlashMenuItems(editor), getNotifySlashItem(editor), getChecklistSlashItem(editor)];
 
   const { heading, ...restTypeToKeys } = baseBlockNoteTypeToKeys;
@@ -47,53 +54,40 @@ const getSlashMenuItems = (
   });
 
   const allowedTypeToKeys = { ...restTypeToKeys, heading: filteredHeading };
+  const allowedKeys: Set<string> = new Set(allowedTypes.flatMap((type) => allowedTypeToKeys[type]));
 
-  const filteredTypeToKeys = Object.fromEntries(allowedTypes.map((type) => [type, allowedTypeToKeys[type]]));
-
-  const allowedKeys: Set<string> = new Set(Object.values(filteredTypeToKeys).flat());
-
-  const sortOrder = new Map<string, number>(
-    customSlashIndexedItems
-      .filter((type) => allowedTypes.includes(type))
-      .flatMap((type, index) => filteredTypeToKeys[type].map((key) => [key, index] as const)),
-  );
-
-  return baseItems
-    .filter((item): item is DefaultSuggestionItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key))
-    .sort(({ key: first }, { key: second }) => {
-      const firstIndex = sortOrder.get(first) ?? Number.POSITIVE_INFINITY;
-      const secondIndex = sortOrder.get(second) ?? Number.POSITIVE_INFINITY;
-      return firstIndex - secondIndex;
-    });
+  const items = baseItems.filter((item): item is SlashItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key));
+  return arrangeSlashItems(items, editor);
 };
 
-export function CustomSlashMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
-  const slashMenuItems = getSlashMenuItems(editor, allowedTypes, headingLevels);
+const SlashMenuCounts = createContext({ itemCount: 0, indexedCount: 0 });
 
+export function CustomSlashMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
+  const { indexed, rest } = getSlashMenuItems(editor, allowedTypes, headingLevels);
+  const items: DefaultReactSuggestionItem[] = [...indexed, ...rest];
+
+  // An inline component would be a new type per render: React would remount the list and lose its scroll.
   return (
-    <SuggestionMenuController
-      triggerCharacter="/"
-      getItems={async (query) => filterSuggestionItems(slashMenuItems, query)}
-      suggestionMenuComponent={(props) => <SlashMenuList {...props} originalItemCount={slashMenuItems.length} allowedTypes={allowedTypes} />}
-    />
+    <SlashMenuCounts value={{ itemCount: items.length, indexedCount: indexed.length }}>
+      <SuggestionMenuController
+        triggerCharacter="/"
+        getItems={async (query) => filterSuggestionItems(items, query)}
+        suggestionMenuComponent={SlashMenuList}
+      />
+    </SlashMenuCounts>
   );
 }
 
-interface SlashMenuListProps extends SuggestionMenuProps<DefaultReactSuggestionItem> {
-  originalItemCount: number;
-  allowedTypes: CustomBlockTypes[];
-}
-
-function SlashMenuList({ items, loadingState, selectedIndex, onItemClick, originalItemCount, allowedTypes }: SlashMenuListProps) {
+function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: SuggestionMenuProps<DefaultReactSuggestionItem>) {
+  const { itemCount, indexedCount } = use(SlashMenuCounts);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const menuRef = useRef<HTMLDivElement>(null);
-  const indexedItemCount = customSlashIndexedItems.filter((type) => allowedTypes.includes(type)).length;
-  const hasDigitShortcuts = items.length === originalItemCount;
+  const hasDigitShortcuts = items.length === itemCount;
 
   const handleKeyDown = (event: KeyboardEvent) => {
     const itemIndex = Number.parseInt(event.key, 10) - 1;
 
-    if (!hasDigitShortcuts || Number.isNaN(itemIndex) || itemIndex < 0 || itemIndex >= indexedItemCount) return;
+    if (!hasDigitShortcuts || Number.isNaN(itemIndex) || itemIndex < 0 || itemIndex >= indexedCount) return;
 
     const item = items[itemIndex];
     if (!item) return;
@@ -127,7 +121,7 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick, origin
     >
       {items.map((item, index) => (
         <div key={item.title}>
-          {hasDigitShortcuts && index === indexedItemCount && <Separator className="my-1" />}
+          {hasDigitShortcuts && index === indexedCount && <Separator className="my-1" />}
           <button
             ref={(element) => {
               itemRefs.current[index] = element;
@@ -144,7 +138,7 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick, origin
               {item.icon}
               {item.title}
             </span>
-            {hasDigitShortcuts && index < indexedItemCount && (
+            {hasDigitShortcuts && index < indexedCount && (
               <span className="text-faint-foreground flex min-w-4 py-0.5 pl-1 text-[0.8rem]">{index + 1}</span>
             )}
           </button>

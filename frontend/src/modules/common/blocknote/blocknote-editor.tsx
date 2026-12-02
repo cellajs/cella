@@ -200,9 +200,11 @@ export function BlockNote({
   // Without an upload the menus offer no media blocks: BlockNote's own panel only embeds a URL, which the media grammar refuses.
   const upload = appConfig.has.uploads ? media?.upload : undefined;
   const uploadingMedia: UploadingMedia | undefined = media && upload ? { ...media, upload } : undefined;
+  // A boolean, not `upload`: a host builds its media anew per render, and a new object would rebuild the menus' items.
+  const canUpload = !!upload;
   const allowedBlockTypes = blockTypes.filter((type) =>
     isMediaBlockType(type)
-      ? !!upload && !excludeMediaBlockTypes?.includes(type)
+      ? canUpload && !excludeMediaBlockTypes?.includes(type)
       : (type !== 'linkCard' || appConfig.has.linkCards) && !excludeBlockTypes?.includes(type),
   );
 
