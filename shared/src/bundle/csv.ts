@@ -1,4 +1,4 @@
-import { utf8Length } from './entries.ts';
+import type { BundleTableCell } from './tables.ts';
 
 /** Text a spreadsheet runs as a formula (CWE-1236); one character alone, such as the `-` of a missing value, runs nothing. */
 const formulaStart = /^[=+\-@\t\r]./s;
@@ -15,31 +15,20 @@ const csvCell = (value: unknown): string => {
 };
 
 /** A CSV document of a header row and body rows, one line each; a missing value is an empty cell. */
-export const rowsToCsv = (header: readonly unknown[], rows: readonly (readonly unknown[])[]): string =>
+const rowsToCsv = (header: readonly unknown[], rows: readonly (readonly unknown[])[]): string =>
   [header, ...rows].map((cells) => cells.map(csvCell).join(',')).join('\n');
 
 /** `rowsToCsv` after a byte order mark: Excel reads a CSV without one in the system's legacy code page. */
-export const spreadsheetCsv = (header: readonly unknown[], rows: readonly (readonly unknown[])[]): string => `\uFEFF${rowsToCsv(header, rows)}`;
+export const spreadsheetCsv = (header: readonly unknown[], rows: readonly (readonly unknown[])[]): string => `﻿${rowsToCsv(header, rows)}`;
 
-/** JSON Lines: one JSON value per line, each line ending in a line break. */
-export const jsonLines = (rows: readonly unknown[]): string => rows.map((row) => `${JSON.stringify(row)}\n`).join('');
+// `YYYY-MM-DD HH:mm:ss` in UTC: a spreadsheet opens it as a date and time
+const csvDateTime = (moment: Date) => (Number.isNaN(moment.getTime()) ? null : moment.toISOString().slice(0, 19).replace('T', ' '));
 
-/** JSON Lines in parts of at most `maxPartBytes` UTF-8 bytes each, a longer line alone in its part; none for no rows. */
-export const jsonLinesParts = (rows: readonly unknown[], maxPartBytes: number): string[] => {
-  const parts: string[] = [];
-  let lines: string[] = [];
-  let bytes = 0;
-  for (const row of rows) {
-    const line = `${JSON.stringify(row)}\n`;
-    const lineBytes = utf8Length(line);
-    if (lines.length && bytes + lineBytes > maxPartBytes) {
-      parts.push(lines.join(''));
-      lines = [];
-      bytes = 0;
-    }
-    lines.push(line);
-    bytes += lineBytes;
-  }
-  if (lines.length) parts.push(lines.join(''));
-  return parts;
+/** A table cell as `spreadsheetCsv` takes it: a date as its UTC time, a boolean as `yes` or `no`. */
+export const csvValue = (cell: BundleTableCell) => {
+  if (cell instanceof Date) return csvDateTime(cell);
+  if (typeof cell === 'boolean') return cell ? 'yes' : 'no';
+  // `NaN` or `Infinity` in a cell reads as text a spreadsheet cannot count with
+  if (typeof cell === 'number' && !Number.isFinite(cell)) return null;
+  return cell;
 };

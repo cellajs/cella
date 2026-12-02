@@ -1,16 +1,17 @@
 import { type ComponentProps, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { YjsDocScope } from 'shared';
+import type { YjsRefusal } from 'shared/utils/yjs-protocol';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { settledDocument } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
 import { UploadHostProvider } from '~/modules/common/blocknote/custom-file-panel/upload-host';
+import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
-import { SyncStatus } from '~/modules/common/blocknote/sync-status';
 import { useYjsToken } from '~/modules/common/yjs/use-yjs-token';
-import { useCreatePending, useYjsConnection, type YjsRefusal } from '~/modules/common/yjs/yjs-connections';
+import { useCreatePending, useYjsConnection } from '~/modules/common/yjs/yjs-connections';
 import { isYjsEnabled, useStoredYDoc } from '~/modules/common/yjs/yjs-store';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { getRandomColor } from '~/utils/random-color';
@@ -35,7 +36,7 @@ type CollaborativeHostProps = PassthroughProps &
 /** How long a connection may take before the static says it is connecting: a quick one shows no notice, so its swap to the editor does not reflow. */
 const connectingNoticeMs = 1_000;
 
-const refusalTexts: Record<YjsRefusal, TKey> = {
+const refusalTexts: Record<YjsRefusal | 'other', TKey> = {
   'too-large': 'c:description_too_large.text',
   'too-deep': 'c:description_too_deep.text',
   other: 'c:description_refused.text',
@@ -147,7 +148,7 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
   if (!connection?.ready || deleted || denied || stopReason === 'refused') {
     return (
       <>
-        {status && <SyncStatus text={status} />}
+        {status && <EditorStatus text={status} />}
         {staticView}
       </>
     );
@@ -155,9 +156,9 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
 
   return (
     <>
-      {status && <SyncStatus text={status} />}
-      {connection.refusal && !stopped && <SyncStatus text={t(refusalTexts[connection.refusal])} />}
-      {connection.storageFailed && <SyncStatus text={t('c:storage_unavailable.text')} />}
+      {status && <EditorStatus text={status} />}
+      {connection.refusal && !stopped && <EditorStatus text={t(refusalTexts[connection.refusal])} />}
+      {connection.storageFailed && <EditorStatus text={t('c:storage_unavailable.text')} />}
       <BlockNote
         // New per rebuilt document, so the editor binds the fresh fragment.
         key={connection.rebuilds}

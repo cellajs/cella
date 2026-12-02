@@ -10,38 +10,40 @@ import { uploadAttachmentFiles } from '~/modules/attachment/helpers/upload-file'
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import {
   flagUploading,
-  mediaUploadsExtension,
   setUploadFallbacks,
   trackUpload,
+  uploadsStore,
 } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
-import { documentGuardKey, documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
-import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
 import {
   applyChanges,
   changeWithinLimit,
   type DocumentChange,
+  documentGuardKey,
+  documentRoom,
   documentState,
-  excerptOf,
-  type InsertedBlocks,
+  fileBlockRoom,
   replaceBlock,
-  textFormatOf,
   withinDocumentLimit,
-} from '~/modules/common/blocknote/helpers/text-file';
+} from '~/modules/common/blocknote/document-guard-extension';
+import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
+import { excerptOf, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 import {
   type BlockNoteMediaMode,
   type CustomBlock,
   type CustomBlockMediaTypes,
   type CustomBlockNoteEditor,
   type EditorMedia,
+  type InsertedBlocks,
   isMediaBlock,
   type MediaUpload,
 } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
 /** An editor's media in an attachment upload mode: every file it adds becomes a row. */
-export type AttachmentMedia = EditorMedia & { upload: Extract<MediaUpload, { persist: unknown }> };
+export type AttachmentMedia = EditorMedia & { tenantId: string; upload: Extract<MediaUpload, { persist: unknown }> };
 
-export const isAttachmentMedia = (media: EditorMedia | undefined): media is AttachmentMedia => !!media?.upload && 'persist' in media.upload;
+export const isAttachmentMedia = (media: EditorMedia | undefined): media is AttachmentMedia =>
+  !!media?.tenantId && !!media.upload && 'persist' in media.upload;
 
 /** What a media block holds once its file is known. */
 export interface FileBlockProps {
@@ -194,11 +196,11 @@ export const settledDocument = (editor: CustomBlockNoteEditor): CustomBlock[] =>
   const current = editor.document;
   const waiting = waitingBlocks(editor, current);
   if (waiting.length === 0) return current;
-  const fallbacks = editor.getExtension(mediaUploadsExtension)?.store.state.fallbacks;
+  const { fallbacks } = uploadsStore(editor).state;
   // Applied, never dispatched: the editor's own document stays as it is
-  let settled = documentState(editor);
+  let settled = documentState(editor.prosemirrorState);
   for (const id of waiting) {
-    const fallback = fallbacks?.get(id)?.();
+    const fallback = fallbacks.get(id)?.();
     settled = (fallback && withinDocumentLimit(settled, [replaceBlock(id, fallback)])) || applyChanges(settled, [replaceBlock(id, [])]);
   }
   return docToBlocks<typeof customSchema.blockSchema, typeof customSchema.inlineContentSchema, typeof customSchema.styleSchema>(settled.doc);
@@ -207,22 +209,22 @@ export const settledDocument = (editor: CustomBlockNoteEditor): CustomBlock[] =>
 const waitsForUpload = (uploading: ReadonlySet<string>, block: CustomBlock) => uploading.has(block.id) && isMediaBlock(block) && !block.props.url;
 
 const waitingBlocks = (editor: CustomBlockNoteEditor, blocks: CustomBlock[]) => {
-  const uploading = editor.getExtension(mediaUploadsExtension)?.store.state.uploading;
+  const { uploading } = uploadsStore(editor).state;
   const waiting: string[] = [];
   const collect = (list: CustomBlock[]) => {
     for (const block of list) {
-      if (uploading && waitsForUpload(uploading, block)) waiting.push(block.id);
+      if (waitsForUpload(uploading, block)) waiting.push(block.id);
       collect(block.children);
     }
   };
-  if (uploading?.size) collect(blocks);
+  if (uploading.size) collect(blocks);
   return waiting;
 };
 
 /** The ids of the waiting blocks `settledDocument` puts pasted content in for, what makes it cost, in the order their uploads started: found by id, without reading the whole document. */
 export const waitingFallbackIds = (editor: CustomBlockNoteEditor): string[] => {
-  const state = editor.getExtension(mediaUploadsExtension)?.store.state;
-  if (!state?.fallbacks.size) return [];
+  const { state } = uploadsStore(editor);
+  if (!state.fallbacks.size) return [];
   return [...state.uploading].filter((id) => {
     const block = state.fallbacks.has(id) && editor.getBlock(id);
     return !!block && waitsForUpload(state.uploading, block);
@@ -244,8 +246,8 @@ const putInFallback = (editor: CustomBlockNoteEditor, id: string, fallback: Inse
 
 /** Puts in each waiting block's fallback as a failed upload does, without a toast; a block without one, or past the limit, stays. */
 export const settleUploads = (editor: CustomBlockNoteEditor) => {
-  const fallbacks = editor.getExtension(mediaUploadsExtension)?.store.state.fallbacks;
-  for (const id of waitingBlocks(editor, editor.document)) putInFallback(editor, id, fallbacks?.get(id)?.());
+  const { fallbacks } = uploadsStore(editor).state;
+  for (const id of waitingBlocks(editor, editor.document)) putInFallback(editor, id, fallbacks.get(id)?.());
 };
 
 // Not the origin of an editor's binding, which its undo tracks: an undo never takes back a file an upload's end wrote in
@@ -308,7 +310,6 @@ const appendFileBlocks = (fragment: XmlFragment, files: FileBlockProps[]) => {
   if (!(group instanceof XmlElement)) return false;
   const blocks = files.map((props) => {
     const content = new XmlElement(mediaTypeOf(props.name, props.mimeType));
-    // y-prosemirror keeps numbers as numbers, as `writeBlockProps` writes them
     const attributes: XmlElement<Record<string, string | number>> = content;
     for (const [key, value] of Object.entries(props)) if (value !== undefined) attributes.setAttribute(key, value);
     const container = new XmlElement('blockContainer');
@@ -342,7 +343,7 @@ const watchRemovals = (fragment: XmlFragment | null, blockIds: string[]) => {
   return { removed, stop: () => doc.off('afterTransaction', check) };
 };
 
-// Only a lost file, and one taken out elsewhere, is named in a toast: a gone block was removed in this tab (an undo, a Remove, a paste put in as text as its editor went)
+// Only a lost file, and one taken out elsewhere, is named in a toast: a gone block was removed in this tab (an undo, a Remove, a paste put in as text as its editor went), or its row's create failed and showed its own error
 type BlockEnd = 'filled' | 'text' | 'gone' | 'removed' | 'lost';
 
 /** Adds a block per file at once and fills each in as one upload sends them all, outside the history: one undo takes a block out. */
@@ -393,8 +394,8 @@ export async function insertFiles(
   }
   if (!at) placeCaretAfter(editor, blockIds[blockIds.length - 1]);
 
-  const uploads = () => editor.getExtension(mediaUploadsExtension)?.store.state;
-  const hold = uploads()?.holdDocument(blockIds) ?? null;
+  const uploads = () => uploadsStore(editor).state;
+  const hold = uploads().holdDocument(blockIds);
   const removals = watchRemovals(hold?.fragmentNow() ?? null, blockIds);
   const endTracking = trackUpload();
   const removedFiles: { attachment: Attachment; props: FileBlockProps }[] = [];
@@ -413,7 +414,7 @@ export async function insertFiles(
   // Once its editor unmounted, the end goes into the held document; null where nothing written reaches a server, undefined where a standalone editor took its document along
   const endDocument = () => {
     if (hold && !hold.saves()) return null;
-    if (!uploads()?.unmounted) return 'editor';
+    if (!uploads().unmounted) return 'editor';
     return hold ? hold.fragment() : undefined;
   };
 
@@ -426,7 +427,7 @@ export async function insertFiles(
       lost.length === 1
         ? i18n.t('c:upload_lost.text', { file: lost[0].name, name })
         : i18n.t('c:upload_lost_counted.text', { count: lost.length, name });
-    const open = uploads()?.unmounted && !hold.deleted() && media.upload.openEntity;
+    const open = uploads().unmounted && !hold.deleted() && media.upload.openEntity;
     toaster.error(text, open ? { actionProps: { children: i18n.t('c:open'), onClick: open } } : undefined);
   };
 
@@ -441,8 +442,12 @@ export async function insertFiles(
     const [uploaded, read] = await Promise.all([uploadAttachmentFiles(files, media.organizationId), facts]);
     // The upload stores a slug of each name; the row and the block keep the name the file came with.
     const attachments = uploaded.map((attachment, index) => ({ ...attachment, name: splitFileName(files[index].name).base || attachment.name }));
-    // A block names its row only once the row exists: a host keeps only the ids of rows it finds.
-    await media.upload.persist(attachments);
+    // A failed create reports itself: its blocks go as a failed upload's, named in no second toast
+    const created = await Promise.resolve(media.upload.persist(attachments)).then(
+      () => true,
+      () => false,
+    );
+    if (!created) return (await endWithoutFiles()).map((end) => (end === 'lost' ? 'gone' : end));
     const props = attachments.map((attachment, index) => {
       const { name: _slug, ...blockProps } = attachmentBlockProps(attachment, media.upload.mediaMode);
       return { ...blockProps, ...read[index] };
@@ -459,7 +464,7 @@ export async function insertFiles(
       return 'removed';
     });
     const unused = attachments.filter((_, index) => ends[index] !== 'filled' && ends[index] !== 'removed');
-    if (unused.length && media.tenantId) discardAttachments(unused, { tenantId: media.tenantId, organizationId: media.organizationId });
+    if (unused.length) discardAttachments(unused, media);
     return ends;
   };
 
@@ -489,7 +494,7 @@ export async function insertFiles(
       closed = true;
       void (putBack ?? Promise.resolve(false)).then((wrote) => {
         const rows = removedFiles.map(({ attachment }) => attachment);
-        if (!wrote && media.tenantId) discardAttachments(rows, { tenantId: media.tenantId, organizationId: media.organizationId });
+        if (!wrote) discardAttachments(rows, media);
         hold.release();
       });
     };
@@ -507,8 +512,12 @@ export async function insertFiles(
     return true;
   };
 
-  const fail = async (error: unknown): Promise<BlockEnd[]> => {
+  const fail = (error: unknown) => {
     console.error('Upload error:', error);
+    return endWithoutFiles();
+  };
+
+  const endWithoutFiles = async (): Promise<BlockEnd[]> => {
     // Put in for real below: a stored document must not hold them twice meanwhile
     setUploadFallbacks(editor, blockIds);
     const end = endDocument();

@@ -23,6 +23,9 @@ export type PastedContent =
   | { type: 'html'; html: string; text: string }
   | { type: 'text'; text: string };
 
+/** Pasted content that goes into a document: what the editor makes blocks or a file of. */
+export type InsertedContent = Exclude<PastedContent, { type: 'internal' | 'none' }>;
+
 type ClipboardData = Pick<DataTransfer, 'types' | 'getData'>;
 
 const maxNameLength = 60;
@@ -40,7 +43,6 @@ export const fileBaseName = (name: string | undefined) => {
   return cut.replace(/^[.\s]+|[.\s]+$/g, '') || undefined;
 };
 
-/** Text with `\n` line ends, from CRLF or CR. */
 export const unixLines = (text: string) => text.replace(/\r\n?/g, '\n');
 
 const parseJson = (text: string): unknown => {
@@ -227,7 +229,7 @@ const visibleText = (node: Node) => (node.textContent ?? '').replace(/\s+/g, '')
 
 // A code editor copies code as formatted text that shows one preformatted block alone (JetBrains).
 const soleElement = (html: string): Extract<PastedContent, { type: 'table' | 'code' }> | undefined => {
-  if (!/<(table|pre)[\s>]/i.test(html) || typeof DOMParser === 'undefined') return undefined;
+  if (!/<(table|pre)[\s>]/i.test(html)) return undefined;
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   for (const element of body.querySelectorAll('style, script, template, title, meta, link')) element.remove();
   const sole = (selector: string) => {

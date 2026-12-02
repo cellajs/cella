@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { BlockNoteEditor } from '@blocknote/core';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +30,8 @@ vi.mock('~/modules/attachment/query', () => ({
 
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { BlockNoteFullHtml } = await import('~/modules/common/blocknote/full-html');
+const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-elements/media/file-group-extension');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -162,5 +165,28 @@ describe('file groups', () => {
     await act(async () => readOnly.root.render(<BlockNote {...props} editable />));
     await vi.waitFor(() => expect(signed).toHaveBeenCalledWith(hiddenImageId));
     await act(async () => readOnly.root.unmount());
+  });
+});
+
+describe("a file group's handle", () => {
+  it('must drag every file of the group and nothing beside it', () => {
+    const editor = BlockNoteEditor.create({ schema: customSchema, _headless: true });
+    editor.replaceBlocks(editor.document, [
+      { type: 'paragraph', content: 'before' },
+      ...['a.pdf', 'b.pdf', 'c.pdf'].map((name) => ({ type: 'file' as const, props: { name, url: name } })),
+      { type: 'paragraph', content: 'after' },
+    ]);
+    const blockIds = editor.document.slice(1, 4).map(({ id }) => id);
+    const selection = fileGroupSelection(
+      editor.transact((tr) => tr.doc),
+      { blockIds },
+    );
+    const dragged: string[] = [];
+    selection?.content().content.forEach((node) => {
+      dragged.push(String(node.attrs.id));
+    });
+
+    // BlockNote's drag takes a whole selection only when it is its MultipleNodeSelection
+    expect([selection?.toJSON().type, dragged]).toEqual(['multiple-node', blockIds]);
   });
 });

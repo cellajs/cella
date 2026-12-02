@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
 import type { Bundle } from 'sdk';
-import { zUser } from 'sdk/zod.gen';
+import { zBundle, zUser } from 'sdk/zod.gen';
 import { expect, userEvent, within } from 'storybook/test';
 import { locales } from '~/lib/i18n-locales';
 import { BundlesCard } from '~/modules/bundle/on-demand/bundles-card';
@@ -29,33 +29,14 @@ const volume = (state: Volume['state'], fields: Partial<Volume> = {}): Volume =>
 });
 
 const bundle = (id: string, name: string, fields: Partial<Bundle>): Bundle => ({
+  ...getSchemaDefaults(zBundle),
   id,
-  entityType: 'bundle',
+  name,
   tenantId: 't',
   organizationId: 'o',
-  name,
   createdAt: hourAgo,
   createdBy: me,
-  updatedAt: null,
-  updatedBy: null,
-  stx: { mutationId: id, sourceId: 'story', fieldTimestamps: {} },
-  description: null,
-  keywords: '',
-  deletedAt: null,
-  deletedBy: null,
-  public: false,
-  seq: 1,
-  status: 'draft',
   scope: { entityType: 'organization', id: 'o', name: 'Acme' },
-  volumes: [volume('pending')],
-  bucketName: 'private',
-  keys: {},
-  fileCount: 240,
-  filesMissing: 0,
-  totalBytes: 104_000_000,
-  readyAt: null,
-  expiresAt: null,
-  failure: null,
   ...fields,
 });
 
@@ -81,6 +62,8 @@ const bundles = [
   bundle('b3', 'Acme 2026-11-28', {
     status: 'ready',
     volumes: [volume('stored')],
+    fileCount: 120,
+    totalBytes: 52_000_000,
     readyAt: hourAgo,
     expiresAt: inAWeek,
   }),

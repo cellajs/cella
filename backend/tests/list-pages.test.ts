@@ -59,28 +59,28 @@ describe('List pages', async () => {
     }
   });
 
-  /** Six requests `paged-a` to `paged-f`, read two to a page by email, and a reader of one page by the token before it. */
-  const pagedRequests = async () => {
+  /** `count` requests from `paged-00`, two pages of `pageSize` read by email, and a reader of one page by the token after them. */
+  const pagedRequests = async (count: number, pageSize: number) => {
     await clearSecurityTestData();
     const admin = await createSystemAdminUser('pages-admin@example.com');
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    const emails = ['a', 'b', 'c', 'd', 'e', 'f'].map((letter) => `paged-${letter}@example.com`);
+    const emails = Array.from({ length: count }, (_, index) => `paged-${String(index).padStart(2, '0')}@example.com`);
     await adminDb.insert(requestsTable).values(emails.map((email) => ({ email, kind: 'waitlist' as const })));
     const read = async (pageToken?: string) => {
-      const query = { q: 'paged', orderBy: 'email asc' as const, maxPageSize: 2, ...(pageToken && { pageToken }) };
+      const query = { q: 'paged', orderBy: 'email asc' as const, maxPageSize: pageSize, ...(pageToken && { pageToken }) };
       const { data } = await call(listRequests, { query, headers });
       const page = data as { results: { email: string }[]; nextPageToken?: string; positionLost?: true };
       return { emails: page.results.map(({ email }) => email), nextPageToken: page.nextPageToken, positionLost: page.positionLost };
     };
     const first = await read();
     const second = await read(first.nextPageToken);
-    expect([...first.emails, ...second.emails]).toEqual(emails.slice(0, 4));
+    expect([...first.emails, ...second.emails]).toEqual(emails.slice(0, 2 * pageSize));
     return { emails, read, token: second.nextPageToken };
   };
 
   // A paged table removed rows of a page it had read: the next page started that many rows late, so rows went missing until a refetch.
   it('starts the next page after the last row of the previous one when rows before it left the list', async () => {
-    const { emails, read, token } = await pagedRequests();
+    const { emails, read, token } = await pagedRequests(6, 2);
     await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(0, 2)));
     expect(await read(token)).toEqual({ emails: emails.slice(4), nextPageToken: undefined, positionLost: undefined });
     await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails));
@@ -90,10 +90,10 @@ describe('List pages', async () => {
   it.each([
     ['both left the list', { gone: [2, 3] }, []],
     ['the last one left the list', { gone: [3] }, [4, 5]],
-    ['the two swapped places', { renamed: 'paged-dz@example.com' }, [4, 5]],
-    ['rows entered before them, past the look-back', { entered: ['paged-a1@example.com', 'paged-a2@example.com', 'paged-a3@example.com'] }, null],
+    ['the two swapped places', { renamed: 'paged-03z@example.com' }, [4, 5]],
+    ['rows entered before them, past the look-back', { entered: ['paged-00a@example.com', 'paged-00b@example.com', 'paged-00c@example.com'] }, null],
   ] as const)('sets positionLost when the rows the token anchors on: %s', async (_name, write, rest) => {
-    const { emails, read, token } = await pagedRequests();
+    const { emails, read, token } = await pagedRequests(6, 2);
     if ('gone' in write)
       await adminDb.delete(requestsTable).where(
         inArray(
@@ -116,28 +116,16 @@ describe('List pages', async () => {
 
   // The page's last row renamed two rows on, after three rows of the page left: the next page skips two live rows
   it('sets positionLost when rows of the previous page left and its last row moved further on', async () => {
-    await clearSecurityTestData();
-    const admin = await createSystemAdminUser('moved-admin@example.com');
-    const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    const emails = Array.from({ length: 30 }, (_, i) => `rv-${String(i).padStart(2, '0')}@example.com`);
-    await adminDb.insert(requestsTable).values(emails.map((email) => ({ email, kind: 'waitlist' as const })));
-    const read = async (pageToken?: string) => {
-      const { data } = await call(listRequests, {
-        query: { q: 'rv-', orderBy: 'email asc', maxPageSize: 10, ...(pageToken && { pageToken }) },
-        headers,
-      });
-      return data as { results: { email: string }[]; nextPageToken?: string; positionLost?: true };
-    };
-    const first = await read();
-    await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(0, 3)));
+    const { emails, read, token } = await pagedRequests(30, 10);
+    await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(10, 13)));
     await adminDb
       .update(requestsTable)
-      .set({ email: 'rv-11z@example.com' })
-      .where(inArray(requestsTable.email, [emails[9]]));
-    const second = await read(first.nextPageToken);
-    expect(second.positionLost).toBe(true);
-    expect(second.results.map(({ email }) => email)).not.toContain(emails[10]);
-    await adminDb.delete(requestsTable).where(like(requestsTable.email, 'rv-%'));
+      .set({ email: 'paged-21z@example.com' })
+      .where(inArray(requestsTable.email, [emails[19]]));
+    const third = await read(token);
+    expect(third.positionLost).toBe(true);
+    expect(third.emails).not.toContain(emails[20]);
+    await adminDb.delete(requestsTable).where(like(requestsTable.email, 'paged-%'));
   });
 
   // A counter total above the real rows kept a paged list requesting the same offset in a loop until the rate limiter blocked the user.

@@ -28,9 +28,9 @@ export type CompactionResult = 'empty' | 'retired' | 'reseeded' | MaterializeRes
 /** What a live session learns from its compaction: the window read, before any of it folds, and the rows that left the log. */
 export interface CompactionObserver {
   /** The rows the merge holds, oldest first: the session relays the ones its sockets lack before they fold into the base. */
-  read(rows: readonly LogRow[]): void;
+  read?(rows: readonly LogRow[]): void;
   /** Rows deleted from the log: folded into the base, or discarded because no merge accepts them. */
-  removed(ids: number[]): void;
+  removed?(ids: number[]): void;
   /** The backend took the window: the entity holds the document, also when the fold then overlaps another relay's and is a retry. */
   written?(): void;
 }
@@ -73,10 +73,10 @@ export async function compactDocument(scope: YjsDocScope, generation: string | n
     }
     const discarded = rejected.map((row) => row.id);
     await discardLogRows(scope, discarded);
-    observer?.removed(discarded);
+    observer?.removed?.(discarded);
   }
   if (rows.length === 0 || !state) return 'empty';
-  observer?.read(rows);
+  observer?.read?.(rows);
   const ids = rows.map((row) => row.id);
 
   const serverRows = rows.filter((row) => row.userId === null);
@@ -93,7 +93,7 @@ export async function compactDocument(scope: YjsDocScope, generation: string | n
       const batchIds = batch.map((row) => row.id);
       const folded = merged ? await foldLog(scope, merged, batchIds, document.generation) : 'ok';
       if (folded !== 'ok') return folded === 'overlap' ? 'retry' : folded;
-      observer?.removed(batchIds);
+      observer?.removed?.(batchIds);
       return compactDocument(scope, document.generation, observer);
     }
     const json = stateToBlocksJsonOrNull(state, scope);
@@ -111,6 +111,6 @@ export async function compactDocument(scope: YjsDocScope, generation: string | n
     return 'retry';
   }
   if (folded === 'retired' || folded === 'reseeded') return folded;
-  observer?.removed(ids);
+  observer?.removed?.(ids);
   return 'ok';
 }

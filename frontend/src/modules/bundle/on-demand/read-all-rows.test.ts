@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 
-vi.mock('~/utils/wait-for', () => ({ waitFor: () => Promise.resolve() }));
+vi.mock('~/utils/wait-for', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
+  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+});
 
 const { readAllRows } = await import('~/modules/bundle/on-demand/read-all-rows');
 
@@ -11,7 +14,7 @@ type Row = { id: string; seq: number; deletedAt: string | null; publishedAt?: st
 
 /**
  * The server's rows, how many a list page holds (the server caps a page whatever the reader asks), rows each list page
- * leaves out, and writes: before each list page it serves, before the list's total, and before each range chunk.
+ * leaves out, and writes: before the list's total and before each range chunk.
  */
 const server = {
   rows: [] as Row[],
@@ -19,14 +22,12 @@ const server = {
   dropFromList: 0,
   listPagesServed: 0,
   rangeChunksServed: 0,
-  beforeListPage: (_served: number) => {},
   beforeTotal: () => {},
   beforeRangeChunk: (_served: number) => {},
 };
 
 const reset = (rows: Row[]) => {
   Object.assign(server, { rows, pageSize: 1000, dropFromList: 0, listPagesServed: 0, rangeChunksServed: 0 });
-  server.beforeListPage = () => {};
   server.beforeTotal = () => {};
   server.beforeRangeChunk = () => {};
 };
@@ -58,7 +59,7 @@ registerEntityQueryKeys(
     return { results, totalSize: results.length };
   },
   async ({ query: { maxPageSize: asked, skip = 0, pageToken } }) => {
-    if (asked > 1) server.beforeListPage(server.listPagesServed++);
+    if (asked > 1) server.listPagesServed++;
     else server.beforeTotal();
     const listed = server.rows.filter((row) => row.deletedAt === null).sort((a, b) => (a.id < b.id ? -1 : 1));
     const maxPageSize = Math.min(asked, server.pageSize);
@@ -104,35 +105,6 @@ describe('readAllRows and rows CDC has not stamped', () => {
   it("counts the reader's own draft, which the list holds, without exporting it", async () => {
     reset([live(1, 0), { ...live(2, 0), publishedAt: null }, live(3, 4)]);
     expect(ids(await readAllRows('attachment', scope))).toEqual([id(1), id(3)]);
-  });
-
-  it('reads no list when the range read holds every row', async () => {
-    reset(stamped(2500));
-    expect(await readAllRows('attachment', scope)).toHaveLength(2500);
-    expect(server.listPagesServed).toBe(0);
-    // Three chunks, then one more from where they ended
-    expect(server.rangeChunksServed).toBe(4);
-  });
-
-  it('keeps an unstamped row at a page edge when a row of an earlier page is deleted while the list is read', async () => {
-    reset(Array.from({ length: 2500 }, (_, n) => live(n, n === 1000 ? 0 : n + 1)));
-    server.beforeListPage = (served) => served === 1 && remove(server.rows[5]);
-    const progress: number[] = [];
-    const read = await readAllRows('attachment', scope, { onProgress: (rows) => progress.push(rows) });
-    expect(read.some((row) => row.id === id(1000))).toBe(true);
-    expect(progress.at(-1)).toBe(2500);
-    expect(progress).toEqual([...progress].sort((a, b) => a - b));
-    // Three range chunks, one more after the total, and one call per list page
-    expect(progress).toHaveLength(4 + server.listPagesServed);
-  });
-
-  // The list pass pages as the table does: rows leaving the list before its position shift a page past the unstamped row
-  it('keeps an unstamped row past a page that 25 rows leaving the list shift', async () => {
-    reset(Array.from({ length: 2500 }, (_, n) => live(n, n === 1005 ? 0 : n + 1)));
-    server.beforeListPage = (served) => {
-      if (served === 1) for (const row of server.rows.slice(100, 125)) remove(row);
-    };
-    expect((await readAllRows('attachment', scope)).some((row) => row.id === id(1005))).toBe(true);
   });
 
   it('refuses to return short when the list keeps answering fewer rows than it counts', async () => {

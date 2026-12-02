@@ -3,9 +3,7 @@ import { BlockNoteEditor } from '@blocknote/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { headingLevelsExtension } from '~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension';
-
-// jsdom has no ClipboardEvent, which ProseMirror's pasteHTML creates
-if (!('ClipboardEvent' in globalThis)) Object.assign(globalThis, { ClipboardEvent: class extends Event {} });
+import '~/modules/common/blocknote/tests/editor-harness';
 
 const mounted: { unmount: () => void }[] = [];
 

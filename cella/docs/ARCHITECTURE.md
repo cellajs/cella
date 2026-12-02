@@ -98,6 +98,7 @@ The permission engine is in `shared/` so that different parts of the web app can
 What a delete or an archive does depends on the entity:
 
 - **Product**: a hidden tombstone until the deleted-items period ends.
+- **Product with an end date**: becomes such a tombstone on a date of its own, as an export does a few days after it is ready.
 - **Organization**: deleting it marks its tenant deleted and ends access at once.
 - **Deleted tenant**: removed with everything in it after the deleted-tenant period, restorable until then.
 - **Nested channel**: removed at once, with the channels and products in it.

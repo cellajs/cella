@@ -126,13 +126,5 @@ export const blankMediaReference = ({ block }: RefusedMediaBlock): void => {
   block.props = block.type === linkCardType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
 };
 
-type ValidationResult = { valid: true } | { valid: false; invalidUrls: string[] };
-
-/** The refused media references of a document, or `valid` when there are none. */
-export const validateBlockMediaUrls = (blocks: unknown[], ctx: MediaRefContext): ValidationResult => {
-  const invalidUrls = findRefusedMediaBlocks(blocks, ctx).map(({ url }) => url);
-  return invalidUrls.length === 0 ? { valid: true } : { valid: false, invalidUrls };
-};
-
 /** Whether any media block of a document holds a reference the grammar refuses. */
 export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRefusedMediaBlocks(blocks, ctx).length > 0;

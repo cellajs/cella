@@ -28,13 +28,13 @@ import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { expiryBatchSql } from '../../scripts/migrations/10-retention.migration';
-import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
+import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
 import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-const secret = 'test-transloadit-secret';
+const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 
@@ -102,20 +102,11 @@ describe('Bundles', async () => {
 
   /** The answer Transloadit gives to the next Assembly create. */
   const answerCreate = (assemblyId = `asm-${generateId()}`) => {
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          ok: 'ASSEMBLY_UPLOADING',
-          assembly_id: assemblyId,
-          assembly_ssl_url: `https://api2.transloadit.com/assemblies/${assemblyId}`,
-          tus_url: 'https://api2.transloadit.com/resumable/files/',
-        }),
-      ),
-    );
+    vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedAnswer(assemblyId));
     return assemblyId;
   };
 
-  /** The params text and the notification token of the Assembly creates sent in this test, in order. */
+  /** The params text and the callback token of the Assembly creates sent in this test, in order. */
   const sentAssemblies = () =>
     vi
       .mocked(fetch)
@@ -136,7 +127,7 @@ describe('Bundles', async () => {
 
   const fileOf = (attachmentId: string, filePath = `files/${attachmentId}.pdf`) => ({ attachmentId, path: filePath, variant: 'original' as const });
 
-  /** Creates a bundle and starts each of its volumes with one file; returns the id and each volume's Assembly and token. */
+  /** Creates a bundle and starts each of its volumes with one file; returns the id, each volume's Assembly and token, and the first's. */
   const started = async (volumeCount = 1) => {
     const { id } = await create(creator, volumeCount);
     const assemblies: { assemblyId: string; token: string }[] = [];
@@ -146,10 +137,12 @@ describe('Bundles', async () => {
       expect(response.status).toBe(200);
       assemblies.push({ assemblyId, token: sentAssemblies().at(-1)?.token ?? '' });
     }
-    return { id, assemblies };
+    const [volume] = assemblies;
+    if (!volume) throw new Error('A bundle starts one volume at least');
+    return { id, assemblies, volume };
   };
 
-  /** Transloadit's notification of a volume's Assembly, as a signed form post. */
+  /** Transloadit's callback for a volume's Assembly, as a signed form post. */
   const notify = (bundleId: string, volume: number, token: string, status: Record<string, unknown>, signWith = secret) => {
     const transloadit = JSON.stringify(status);
     const signature = crypto.createHmac('sha1', signWith).update(transloadit).digest('hex');
@@ -176,7 +169,7 @@ describe('Bundles', async () => {
   });
 
   beforeAll(async () => {
-    restoreEnv = overrideConfig(env, { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: secret });
+    restoreEnv = overrideConfig(env, transloaditTestKeys);
     organization = await createTestOrganization();
     creator = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-creator', adminRole);
     otherAdmin = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-other-admin', adminRole);
@@ -383,22 +376,19 @@ describe('Bundles', async () => {
     expect((await rowOf(id))?.keys).toEqual({ '1': keyOf(id) });
   });
 
-  it('must not settle a volume by a notification with a forged signature, a wrong token, or the Assembly of another bundle', async () => {
+  it('must not settle a volume by a callback with a forged signature, a wrong token, or the Assembly of another bundle', async () => {
     const x = await started();
     const y = await started();
-    const [xVolume] = x.assemblies;
-    const [yVolume] = y.assemblies;
-    if (!xVolume || !yVolume) throw new Error('Both bundles started a volume');
 
-    await expectRefusal(await notify(x.id, 1, xVolume.token, completed(xVolume.assemblyId), 'guessed-secret'), 401, 'unauthorized', 'forged');
-    await expectRefusal(await notify(x.id, 1, yVolume.token, completed(xVolume.assemblyId)), 401, 'unauthorized', 'wrong token');
-    await expectRefusal(await notify(y.id, 1, xVolume.token, completed(xVolume.assemblyId)), 401, 'unauthorized', "x's post at y");
-    await expectRefusal(await notify(y.id, 1, yVolume.token, completed(xVolume.assemblyId)), 401, 'unauthorized', "x's Assembly for y");
+    await expectRefusal(await notify(x.id, 1, x.volume.token, completed(x.volume.assemblyId), 'guessed-secret'), 401, 'unauthorized', 'forged');
+    await expectRefusal(await notify(x.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', 'wrong token');
+    await expectRefusal(await notify(y.id, 1, x.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's post at y");
+    await expectRefusal(await notify(y.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's Assembly for y");
     expect((await rowOf(x.id))?.volumes[0]?.state).toBe('uploading');
     expect((await rowOf(y.id))?.volumes[0]?.state).toBe('uploading');
 
-    // Positive control: the volume's own notification settles it.
-    expect((await notify(x.id, 1, xVolume.token, completed(xVolume.assemblyId))).status).toBe(204);
+    // Positive control: the volume's own callback settles it.
+    expect((await notify(x.id, 1, x.volume.token, completed(x.volume.assemblyId))).status).toBe(204);
     expect((await rowOf(x.id))?.volumes[0]?.state).toBe('stored');
   });
 
@@ -422,10 +412,8 @@ describe('Bundles', async () => {
     expect(days).toBe(appConfig.retention.bundleDaysAfterReady);
   });
 
-  it('answers a notification for a deleted bundle as done, and changes nothing', async () => {
-    const { id, assemblies } = await started();
-    const [volume] = assemblies;
-    if (!volume) throw new Error('The volume started');
+  it('answers a callback for a deleted bundle as done, and changes nothing', async () => {
+    const { id, volume } = await started();
     expect((await call(batchDeleteBundles, { path: path(), body: { ids: [id] }, headers: as(creator) })).response.status).toBe(200);
     const deleted = await rowOf(id);
 
@@ -434,9 +422,7 @@ describe('Bundles', async () => {
   });
 
   it('tells the creator a bundle settled, though its settle names no writer', async () => {
-    const { id, assemblies } = await started();
-    const [volume] = assemblies;
-    if (!volume) throw new Error('The volume started');
+    const { id, volume } = await started();
     await notify(id, 1, volume.token, completed(volume.assemblyId));
 
     const row: ActivityRow = {
@@ -466,9 +452,7 @@ describe('Bundles', async () => {
   });
 
   it('must not sign a download of a bundle that is not ready, and signs a short one once it is', async () => {
-    const { id, assemblies } = await started();
-    const [volume] = assemblies;
-    if (!volume) throw new Error('The volume started');
+    const { id, volume } = await started();
     const download = () => call(downloadBundle, { path: { ...path(), bundleId: id }, body: { volume: 1 }, headers: as(creator) });
 
     await expectRefusal(await download(), 409, 'bundle_state');
@@ -481,7 +465,7 @@ describe('Bundles', async () => {
   });
 
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
-    const { id, assemblies } = await started();
+    const { id, volume } = await started();
     const stored = (await rowOf(id))?.assemblies['1'];
     if (!stored) throw new Error('The volume started');
     await adminDb
@@ -491,7 +475,7 @@ describe('Bundles', async () => {
 
     const { data } = await call(refreshBundle, { path: { ...path(), bundleId: id }, headers: as(creator) });
     expect(data).toMatchObject({ status: 'failed', failure: 'timeout', volumes: [{ state: 'failed', failure: 'timeout' }] });
-    expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${assemblies[0]?.assemblyId}`]);
+    expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${volume.assemblyId}`]);
   });
 
   it('fails the volumes that never started of a building bundle nothing changed for an hour', async () => {

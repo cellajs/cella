@@ -1,11 +1,10 @@
 import { createExtension, createStore } from '@blocknote/core';
-import { appConfig } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';
 import { getFirstName } from 'shared/utils/get-first-name';
 import { type YjsUploadsClaim, yjsMaxClaimedBlocks, yjsUploadsField } from 'shared/utils/yjs-protocol';
 import type { Awareness } from 'y-protocols/awareness';
-import type { InsertedBlocks } from '~/modules/common/blocknote/helpers/text-file';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import { warnBeforeUnload } from '~/hooks/use-before-unload';
+import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
 import { userStore } from '~/modules/user/user-store';
 
@@ -21,7 +20,7 @@ export interface Uploader {
 interface MediaUploadsState {
   /** Blocks whose file is uploading from this editor: each shows its file name and a spinner until the upload ends. */
   uploading: ReadonlySet<string>;
-  /** While an "Add files" dialog is open, the block its files go in after, or in place of when it is an empty paragraph (`addFileBlocks`). */
+  /** While an "Add files" dialog is open, the block its files go in at (`addFileBlocks`). */
   addAt: string | null;
   /** What an uploading block holds in a stored document until its file is in: the pasted content it was made from. */
   fallbacks: ReadonlyMap<string, Fallback>;
@@ -55,8 +54,15 @@ export const mediaUploadsExtension = createExtension(() => ({
   }),
 }));
 
+/** The editor's uploads store, which every editor of the custom schema registers with its media blocks. */
+export const uploadsStore = (editor: AnyBlockNoteEditor) => {
+  const extension = editor.getExtension(mediaUploadsExtension);
+  if (!extension) throw new Error('The editor has no media uploads extension');
+  return extension.store;
+};
+
 export const flagUploading = (editor: AnyBlockNoteEditor, blockIds: string[], on: boolean) => {
-  editor.getExtension(mediaUploadsExtension)?.store.setState((state) => {
+  uploadsStore(editor).setState((state) => {
     const uploading = new Set(state.uploading);
     for (const id of blockIds) {
       if (on) uploading.add(id);
@@ -66,17 +72,16 @@ export const flagUploading = (editor: AnyBlockNoteEditor, blockIds: string[], on
   });
 };
 
-export const isFlaggedUploading = (editor: AnyBlockNoteEditor, blockId: string): boolean =>
-  editor.getExtension(mediaUploadsExtension)?.store.state.uploading.has(blockId) ?? false;
+export const isFlaggedUploading = (editor: AnyBlockNoteEditor, blockId: string): boolean => uploadsStore(editor).state.uploading.has(blockId);
 
 /** Opens the upload dialog for files that go in at `blockId` (`addAt`); null ends it. */
 export const setAddAt = (editor: AnyBlockNoteEditor, blockId: string | null) => {
-  editor.getExtension(mediaUploadsExtension)?.store.setState((state) => (state.addAt === blockId ? state : { ...state, addAt: blockId }));
+  uploadsStore(editor).setState((state) => (state.addAt === blockId ? state : { ...state, addAt: blockId }));
 };
 
 /** Sets the fallback blocks of uploading blocks, by their index in `blockIds`; without `fallbackOf` drops them. */
 export const setUploadFallbacks = (editor: AnyBlockNoteEditor, blockIds: string[], fallbackOf?: (index: number) => Fallback) => {
-  editor.getExtension(mediaUploadsExtension)?.store.setState((state) => {
+  uploadsStore(editor).setState((state) => {
     const next = new Map(state.fallbacks);
     for (const [index, id] of blockIds.entries()) {
       if (fallbackOf) next.set(id, fallbackOf(index));
@@ -88,11 +93,11 @@ export const setUploadFallbacks = (editor: AnyBlockNoteEditor, blockIds: string[
 
 /** Where the editor's uploads end: in it while it is mounted, then through `holdDocument`. */
 export const setUploadsDocument = (editor: AnyBlockNoteEditor, document: Pick<MediaUploadsState, 'unmounted' | 'holdDocument'>) => {
-  editor.getExtension(mediaUploadsExtension)?.store.setState((state) => ({ ...state, ...document }));
+  uploadsStore(editor).setState((state) => ({ ...state, ...document }));
 };
 
 export const setPresenceLive = (editor: AnyBlockNoteEditor, presenceLive: boolean) => {
-  editor.getExtension(mediaUploadsExtension)?.store.setState((state) => (state.presenceLive === presenceLive ? state : { ...state, presenceLive }));
+  uploadsStore(editor).setState((state) => (state.presenceLive === presenceLive ? state : { ...state, presenceLive }));
 };
 
 const sameEntries = (a: ReadonlyMap<string, Uploader>, b: ReadonlyMap<string, Uploader>) =>
@@ -118,7 +123,7 @@ export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awa
         clientId === awareness.clientID ? { by: 'tab', name: '' } : you ? { by: 'you', name: '' } : { by: 'colleague', name };
       for (const id of claim.blocks) if (typeof id === 'string') elsewhere.set(id, uploader);
     }
-    editor.getExtension(mediaUploadsExtension)?.store.setState((state) => {
+    uploadsStore(editor).setState((state) => {
       if (sameEntries(state.elsewhere, elsewhere) && state.claimsComplete === claimsComplete) return state;
       const unseen = [...elsewhere.keys()].filter((id) => !state.everClaimed.has(id));
       const everClaimed = unseen.length ? new Set([...state.everClaimed, ...unseen]) : state.everClaimed;
@@ -136,18 +141,13 @@ export const uploadStartOf = (blockId: string) =>
 
 let runningUploads = 0;
 
-function askBeforeUnload(event: BeforeUnloadEvent) {
-  if (appConfig.mode === 'development') return console.info('[uploads] An upload runs: a reload or a closed tab would ask, but not in dev mode.');
-  event.preventDefault();
-}
-
 /** Counts an upload of this tab until the returned end runs: while one runs, the browser asks before a reload or a closed tab. */
 export const trackUpload = () => {
-  if (runningUploads++ === 0) window.addEventListener('beforeunload', askBeforeUnload);
+  if (runningUploads++ === 0) window.addEventListener('beforeunload', warnBeforeUnload);
   let ended = false;
   return () => {
     if (ended) return;
     ended = true;
-    if (--runningUploads === 0) window.removeEventListener('beforeunload', askBeforeUnload);
+    if (--runningUploads === 0) window.removeEventListener('beforeunload', warnBeforeUnload);
   };
 };

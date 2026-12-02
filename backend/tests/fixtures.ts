@@ -39,5 +39,19 @@ export function overrideConfig<T extends object>(target: T, overrides: { [K in k
   };
 }
 
+/** Transloadit keys a test sets on `env` with `overrideConfig`; a test signs as Transloadit with the secret. */
+export const transloaditTestKeys = { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: 'test-transloadit-secret' };
+
+/** Transloadit's answer to an Assembly create: the job, uploading. */
+export const assemblyCreatedAnswer = (assemblyId: string) =>
+  new Response(
+    JSON.stringify({
+      ok: 'ASSEMBLY_UPLOADING',
+      assembly_id: assemblyId,
+      assembly_ssl_url: `https://api2.transloadit.com/assemblies/${assemblyId}`,
+      tus_url: 'https://api2.transloadit.com/resumable/files/',
+    }),
+  );
+
 export type ExportedSpan = Parameters<NonNullable<OtelSDKOptions['traceExporter']>['export']>[0][number];
 export { collectingExporter } from 'shared/testing/telemetry';

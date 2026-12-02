@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/full-html';
-import { toggleFixture } from '~/modules/common/blocknote/stories/toggle-fixtures';
+import { blockProps, text, toggleFixture } from '~/modules/common/blocknote/stories/toggle-fixtures';
 import { DescriptionLayers } from '~/modules/common/description/description-layers';
 import { useInPlaceDescription } from '~/modules/common/description/use-in-place-description';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
@@ -11,8 +11,6 @@ import { withApp } from '~/stories/with-app';
 
 const { document: toggleDocument, forget: forgetToggles, stored: storedToggle, arrow: toggleArrow } = toggleFixture('in-place');
 
-const text = (value: string) => [{ type: 'text', text: value, styles: {} }];
-const blockProps = { textColor: 'default', backgroundColor: 'default', textAlignment: 'left' };
 const checklistItem = (checkboxId: string, value: string, checked: boolean) => ({
   id: checkboxId,
   type: 'checklistItem',

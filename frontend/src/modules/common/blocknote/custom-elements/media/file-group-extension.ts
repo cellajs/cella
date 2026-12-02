@@ -13,7 +13,7 @@ import {
   placedFileGroups,
   sameFileGroups,
 } from '~/modules/common/blocknote/custom-elements/media/file-groups';
-import { mediaUploadsExtension } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
+import { uploadsStore } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 /** A tile of a group, a lone document's tile, or a lone picture or video in its own shape. */
@@ -44,7 +44,7 @@ const pluginKey = new PluginKey<PluginState>('fileGroups');
 const membersOf = (groups: readonly FileGroup[]): ReadonlyMap<string, MemberLayout> =>
   new Map(groups.flatMap(({ blockIds, spans }) => blockIds.map((id) => [id, spans ? (blockIds.length > 1 ? 'tile' : 'lone') : 'ownShape'])));
 
-const topLevelBlocks = (doc: EditorState['doc'], uploading: (id: string) => boolean) => {
+const topLevelBlocks = (doc: EditorState['doc'], uploading?: (id: string) => boolean) => {
   const blocks: (GroupedBlock & { from: number; to: number })[] = [];
   doc.firstChild?.forEach((container, offset) => {
     const from = offset + 1;
@@ -55,7 +55,7 @@ const topLevelBlocks = (doc: EditorState['doc'], uploading: (id: string) => bool
       type: content?.type.name ?? '',
       props: content?.attrs ?? {},
       hasChildren: container.childCount > 1,
-      uploading: uploading(id),
+      uploading: uploading?.(id),
       from,
       to: from + container.nodeSize,
     });
@@ -74,7 +74,6 @@ export const fileGroupExtension = createExtension(({ editor }) => {
     previews: new Map(),
     media: {},
   });
-  const uploadsStore = () => editor.getExtension(mediaUploadsExtension)?.store;
   // The footer UI portals into one element per group. It lasts as long as the group, through edits elsewhere.
   const footers = new Map<string, HTMLElement>();
 
@@ -87,8 +86,8 @@ export const fileGroupExtension = createExtension(({ editor }) => {
   };
 
   const read = (doc: EditorState['doc'], previous: readonly FileGroup[]): PluginState => {
-    const uploads = uploadsStore()?.state;
-    const blocks = topLevelBlocks(doc, (id) => !!uploads && (uploads.uploading.has(id) || uploads.elsewhere.has(id)));
+    const { uploading, elsewhere } = uploadsStore(editor).state;
+    const blocks = topLevelBlocks(doc, (id) => uploading.has(id) || elsewhere.has(id));
     const placed = placedFileGroups(blocks);
     const decorations = placed.flatMap(({ group, start }) => {
       const members = blocks.slice(start, start + group.blockIds.length);
@@ -135,11 +134,11 @@ export const fileGroupExtension = createExtension(({ editor }) => {
         // Only a mounted editor has a view: the headless one is filled by `renderWithFileGroups`.
         view: (view) => {
           publish(pluginKey.getState(view.state)?.groups ?? []);
-          const unsubscribe = uploadsStore()?.subscribe(({ currentVal, prevVal }) => {
+          const unsubscribe = uploadsStore(editor).subscribe(({ currentVal, prevVal }) => {
             const changed = currentVal.uploading !== prevVal.uploading || currentVal.elsewhere !== prevVal.elsewhere;
             if (changed && !view.isDestroyed) view.dispatch(view.state.tr.setMeta(pluginKey, true));
           });
-          return { update: (updated) => publish(pluginKey.getState(updated.state)?.groups ?? []), destroy: () => unsubscribe?.() };
+          return { update: (updated) => publish(pluginKey.getState(updated.state)?.groups ?? []), destroy: unsubscribe };
         },
       }),
     ],
@@ -166,14 +165,9 @@ export const fileGroupDropPosition = ({ view, defaultPosition }: ComputeDropPosi
 
 /** The group's blocks as one selection, which a drag from a handle carries whole; null when they are no longer at the top level. */
 export const fileGroupSelection = (doc: ProseMirrorNode, { blockIds }: Pick<FileGroup, 'blockIds'>): Selection | null => {
-  const [first, last] = [blockIds[0], blockIds[blockIds.length - 1]];
-  let anchor: number | undefined;
-  let head: number | undefined;
-  doc.firstChild?.forEach((container, offset) => {
-    const id = String(container.attrs.id);
-    if (id === first) anchor = offset + 1;
-    if (id === last) head = offset + 1 + container.nodeSize;
-  });
+  const blocks = topLevelBlocks(doc);
+  const anchor = blocks.find(({ id }) => id === blockIds[0])?.from;
+  const head = blocks.find(({ id }) => id === blockIds[blockIds.length - 1])?.to;
   if (anchor === undefined || head === undefined) return null;
   // BlockNote's MultipleNodeSelection, which it registers under this id but does not export: its drag takes every node it spans
   return Selection.fromJSON(doc, { type: 'multiple-node', anchor, head });

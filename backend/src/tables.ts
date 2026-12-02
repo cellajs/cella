@@ -104,7 +104,7 @@ export interface SweepRule {
 export interface ExpiryRule {
   entityType: ProductEntityType;
   what: string;
-  period: RetentionKey | null;
+  period: RetentionKey;
   anchor: RetentionAnchor;
   aged: (limits: { after: string }) => string;
 }

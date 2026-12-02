@@ -3,6 +3,7 @@ import { BlockNoteEditor } from '@blocknote/core';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { editorIn, media, pasteEvent, textOf, uncaughtIn } from '~/modules/common/blocknote/tests/editor-harness';
 import { watchPageMedia } from '~/modules/common/blocknote/tests/page-media';
 
 vi.mock('~/query/query-client', async () => {
@@ -12,21 +13,6 @@ vi.mock('~/query/query-client', async () => {
 const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
-// jsdom has none, and ProseMirror's own paste of HTML makes one
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-vi.stubGlobal(
-  'ResizeObserver',
-  globalThis.ResizeObserver ??
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-);
-// The paste's scroll measures the caret after layout, which jsdom has none of
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // The host of a pasted picture learns of every paste that builds it in the page
 const fetched = watchPageMedia(/outside\.test/);
@@ -35,16 +21,11 @@ const { customSchema } = await import('~/modules/common/blocknote/blocknote-sche
 const { settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
 const { pastedMediaExtension } = await import('~/modules/common/blocknote/custom-file-panel/pasted-media-extension');
-const { blocksForText, changeWithinLimit, replaceBlock } = await import('~/modules/common/blocknote/helpers/text-file');
+const { blocksForText } = await import('~/modules/common/blocknote/helpers/text-file');
+const { changeWithinLimit, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
 const { repairTables } = await import('~/modules/common/blocknote/helpers/table-repair');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
-
-const media = {
-  organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
-  tenantId: 'tenant-1',
-  upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() },
-};
 
 /** A mounted editor whose pastes past `maxLines` lines become files; pictures of other sites come in as lines, as in the app's editor. */
 const createPastingEditor = (maxLines: number) => {
@@ -59,25 +40,9 @@ const createPastingEditor = (maxLines: number) => {
 };
 type Editor = ReturnType<typeof createPastingEditor>;
 
-/** A paste as a browser dispatches it, and what it threw out of the paste listener. */
-const paste = (editor: Editor, text: string, html?: string, more: Record<string, string> = {}) => {
-  const uncaught: unknown[] = [];
-  const onError = (event: ErrorEvent) => {
-    event.preventDefault();
-    uncaught.push(event.error);
-  };
-  window.addEventListener('error', onError);
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  const data: Record<string, string> = { 'text/plain': text, ...(html && { 'text/html': html }), ...more };
-  Object.defineProperty(event, 'clipboardData', { value: { types: Object.keys(data), getData: (type: string) => data[type] ?? '' } });
-  editor.prosemirrorView?.dom.dispatchEvent(event);
-  window.removeEventListener('error', onError);
-  return uncaught;
-};
+const paste = (editor: Editor, text: string, html?: string, more: Record<string, string> = {}) =>
+  uncaughtIn(() => pasteEvent(editor, { 'text/plain': text, ...(html && { 'text/html': html }), ...more }));
 
-type Inline = { type?: string; text?: string; content?: Inline[] };
-const textOf = (content: unknown): string =>
-  Array.isArray(content) ? content.map((part: Inline) => part.text ?? textOf(part.content)).join('') : typeof content === 'string' ? content : '';
 type Cell = string | { content: unknown; props?: { colspan?: number; rowspan?: number } };
 const cellLabel = (cell: Cell) => {
   if (typeof cell === 'string') return cell;
@@ -210,8 +175,7 @@ describe("a picture in an email's layout", () => {
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);
     await act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: 40 })));
-    type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: Editor } } } };
-    const editor = container.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as Editor;
+    const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
     fetched.length = 0;
     const picture = '<img alt="Banner" src="https://outside.test/banner.png" width="564">';

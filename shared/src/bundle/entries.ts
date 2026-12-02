@@ -81,9 +81,8 @@ export const withoutControls = (text: string): string =>
     .filter((char) => !isControl(char.codePointAt(0) ?? 0))
     .join('');
 
-/** One path segment any system unpacks as written, NFC and within the caps, the extension kept; `file` when nothing is left. */
+/** One path segment any system unpacks as written, NFC and within the caps, the extension kept; `file` when nothing is left. A name it made comes back unchanged. */
 export const safeFileName = (name: string): string => {
-  // A name it made comes back unchanged: `isSafeBundlePath` depends on that
   // Stripped before NFC: a control removed after it would leave a letter and its accent uncomposed
   const cleaned = withoutControls(name)
     .normalize('NFC')
@@ -134,12 +133,6 @@ export const uniquePath = (path: string, taken: TakenPaths): string => {
   }
   taken.keys.add(bundlePathKey(candidate));
   return candidate;
-};
-
-/** The paths in order, each one that repeats an earlier one in any letter case made unique by `uniquePath`. */
-export const uniquePaths = (paths: readonly string[]): string[] => {
-  const taken = takenPaths();
-  return paths.map((path) => uniquePath(path, taken));
 };
 
 /** The href from the document at `fromPath` to `toPath`, both bundle paths, each segment URI-encoded. */

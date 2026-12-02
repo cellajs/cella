@@ -63,6 +63,8 @@ const boxStyle = ({ width, height }: MediaProps): CSSProperties | undefined =>
 /** A reference the static render's second pass has turned into a URL; an attachment id or a storage key loads nothing. */
 const isLoadableUrl = (url: string) => /^(https?:|blob:)/.test(url);
 
+const kindOf = (block: MediaBlockShape) => fileKindOf(block.props.mimeType || (block.type === 'file' ? undefined : block.type), block.props.name);
+
 function MediaElement({ block, src }: { block: MediaBlockShape; src: string | undefined }) {
   const { name } = block.props;
   if (block.type === 'image') return <img className="bn-visual-media" src={src} alt={name} style={boxStyle(block.props)} draggable={false} />;
@@ -87,10 +89,9 @@ interface FileRowProps {
   live?: boolean;
 }
 
-/** A file as a row: the icon of its kind, its name and actions, then its kind and size, and a text file's first lines. */
 function FileRow({ block, state, actions, note, live = false }: FileRowProps) {
   const { name, mimeType, size, excerpt } = block.props;
-  const kind = getFileKind(mimeType || (block.type === 'file' ? undefined : block.type), name);
+  const kind = fileKindView(kindOf(block));
   const Icon = kind.icon;
   return (
     <div className="bn-file-row">
@@ -99,10 +100,10 @@ function FileRow({ block, state, actions, note, live = false }: FileRowProps) {
         <span className="bn-file-row-name">{name}</span>
         {actions}
       </div>
-      <span className="bn-file-row-meta">
+      <span className="bn-file-meta bn-file-row-meta">
         {[textFormatName(name, mimeType, excerpt) ?? i18n.t(kind.label), size > 0 && formatBytes(size)].filter(Boolean).join(' · ')}
       </span>
-      {note && <span className="bn-file-row-meta">{note}</span>}
+      {note && <span className="bn-file-meta bn-file-row-meta">{note}</span>}
       {excerpt && <FilePreview name={name} mimeType={mimeType} excerpt={excerpt} size={size} live={live} />}
     </div>
   );
@@ -158,8 +159,10 @@ const ownShapeStyle = (block: MediaBlockShape, view: TileView, resizedWidth?: nu
 interface FileTileProps {
   block: MediaBlockShape;
   view: TileView;
-  /** A lone picture or video, in its box (`ownShapeStyle`); any other tile takes its row's height (media-styles.css). */
-  ownShape?: { style: CSSProperties | undefined };
+  /** A lone picture or video, in its own box; any other tile takes its row's height. */
+  ownShape?: boolean;
+  /** In pixels: a lone picture's or video's stored or dragged width. */
+  resizedWidth?: number;
   /** Opens the file from the focused tile: in a mounted editor a tile takes focus. */
   onOpen?: () => void;
   /** A lone video's own play button, which plays it in place. */
@@ -170,12 +173,14 @@ interface FileTileProps {
   children?: ReactNode;
 }
 
-function FileTile({ block, view, ownShape, onOpen, play, editingCaption = false, children }: FileTileProps) {
-  const { name, mimeType, caption, size } = block.props;
-  const kind = fileKindOf(mimeType || (block.type === 'file' ? undefined : block.type), name);
+function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, editingCaption = false, children }: FileTileProps) {
+  const { name, caption, size } = block.props;
+  const kind = kindOf(block);
   const Icon = fileKindView(kind).icon;
+  const style = ownShape ? ownShapeStyle(block, view, resizedWidth) : undefined;
+  const natural = ownShape && !style?.aspectRatio;
   // A lone picture keeps its caption under it; a picture in a group shows its caption on a bar, and its name while it cannot show itself
-  const captionBelow = !!ownShape && block.type === 'image';
+  const captionBelow = ownShape && block.type === 'image';
   const label = (!captionBelow && caption) || (block.type === 'image' && shows(view) ? '' : splitFileName(name).base || name);
   const mark = block.type === 'image' ? undefined : kindMarkOf(name);
   const openOnKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -187,12 +192,12 @@ function FileTile({ block, view, ownShape, onOpen, play, editingCaption = false,
   const tile = (
     <div
       className="bn-file-tile"
-      style={ownShape?.style}
+      style={style}
       data-type={block.type}
       data-view={view.type}
       data-scrim={(block.type === 'video' && shows(view)) || undefined}
       data-own-shape={ownShape ? '' : undefined}
-      data-natural={(ownShape && !ownShape.style?.aspectRatio) || undefined}
+      data-natural={natural ? (resizedWidth ? 'resized' : '') : undefined}
     >
       <div className="bn-file-tile-face" title={name} {...(onOpen && { role: 'button', tabIndex: 0, 'aria-label': name, onKeyDown: openOnKey })}>
         {view.type === 'image' && (
@@ -237,7 +242,7 @@ function FileTile({ block, view, ownShape, onOpen, play, editingCaption = false,
           onClick={(event) => event.stopPropagation()}
         />
       )}
-      {view.type !== 'playing' && play}
+      {play}
       {children}
     </div>
   );
@@ -296,9 +301,8 @@ function StaticTile({ block, layout, preview, hidden }: StaticTileProps) {
   // The first pass holds only references, which load nothing: an image or a video shows in the second.
   const src = !hidden && isLoadableUrl(block.props.url) ? block.props.url : undefined;
   const view: TileView = hidden ? { type: 'icon' } : pending ? pendingView(pending, layout !== 'tile') : tileView(block, src, preview);
-  const style = ownShape ? { style: ownShapeStyle(block, view, block.props.previewWidth) } : undefined;
   const play = ownShape && block.type === 'video' && src ? <PlayButton src={src} /> : undefined;
-  return <FileTile block={block} view={view} ownShape={style} play={play} />;
+  return <FileTile block={block} view={view} ownShape={ownShape} resizedWidth={block.props.previewWidth} play={play} />;
 }
 
 // Resolves again when the row's preview key arrives, as it does after a file uploaded elsewhere.
@@ -368,7 +372,8 @@ function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: 
     <FileTile
       block={block}
       view={view}
-      ownShape={ownShape ? { style: ownShapeStyle(block, view, dragWidth ?? block.props.previewWidth) } : undefined}
+      ownShape={ownShape}
+      resizedWidth={dragWidth ?? block.props.previewWidth}
       onOpen={() => void openAttachment(editor, block.id)}
       play={plays ? <PlayButton onClick={() => setPlaying(true)} /> : undefined}
       editingCaption={editing === 'caption'}
@@ -416,7 +421,7 @@ interface InlineFieldProps {
   onCancel: () => void;
 }
 
-/** One line of text edited in place on the file: its name or its caption. Enter and leaving the field save, Escape cancels. */
+/** One line of text edited in place on the file: its name or its caption. */
 function InlineField({ label, value, onSave, onCancel }: InlineFieldProps) {
   const [draft, setDraft] = useState(value);
   return (
@@ -697,10 +702,7 @@ function ExternalMedia({ block }: MediaRenderProps) {
 
 const extensions = [mediaUploadsExtension(), fileGroupExtension()];
 
-/**
- * The four file-carrying blocks, drawn by the app: BlockNote's node names and props (shared with the Yjs relay through
- * `mediaBlockConfigs`), its parse rules and class names, with a file's kind, size, upload state and actions on the block.
- */
+/** The four file-carrying blocks, drawn by the app: BlockNote's node names, props (shared with the Yjs relay), parse rules and class names. */
 export const mediaBlocks = {
   audio: createReactBlockSpec(
     mediaBlockConfigs.audio,

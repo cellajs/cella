@@ -3,7 +3,14 @@ import { onFrontendModuleRegister } from '~/lib/module';
 import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
-import type { ChannelListParams, ChannelListQuery, ChannelListQueryMap, ChannelListQueryOptions, QueryOptionsWithKey } from '~/query/types';
+import type {
+  ChannelListParams,
+  ChannelListQuery,
+  ChannelListQueryMap,
+  ChannelListQueryOptions,
+  QueryOptionsWithKey,
+  QueryOrgContext,
+} from '~/query/types';
 import type { ChannelRoute, ProductLocation } from '~/utils/channel-route';
 
 /** A channel entity's frontend registration, declared by its module: an app adding a channel edits no central map. */
@@ -26,7 +33,7 @@ export interface ChannelModuleConfig {
   bundleSection?: BundleSection;
 }
 
-export type ChannelReadParams = { tenantId: string; organizationId: string; id: string };
+export type ChannelReadParams = QueryOrgContext & { id: string };
 
 /** A product entity's frontend registration, declared by its module. */
 export interface ProductModuleConfig {

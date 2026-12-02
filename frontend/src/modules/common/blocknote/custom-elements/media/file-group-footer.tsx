@@ -22,7 +22,7 @@ interface FileGroupFooterProps {
   group: FileGroup;
   /** Scopes the group's run to its document; without one the run belongs to this footer alone. */
   documentKey?: string;
-  onDownload: (run: Required<Pick<GroupDownloadOptions, 'signal' | 'onProgress'>>) => Promise<void>;
+  onDownload: (run: Pick<GroupDownloadOptions, 'signal' | 'onProgress'>) => Promise<void>;
   /** Opens the upload dialog for files after the group; without it nothing can be added. */
   onAdd?: () => void;
 }
@@ -52,7 +52,7 @@ export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileG
   const label = !run ? t(count > 1 ? 'c:download_all' : 'c:download') : percent ? t('c:stop_download_progress', { percent }) : t('c:stop_download');
   return (
     <>
-      <span className="bn-file-group-summary">
+      <span className="bn-file-meta bn-file-group-summary">
         {[t('c:file_count', { count }), group.size !== null && formatBytes(group.size)].filter(Boolean).join(' · ')}
       </span>
       {onAdd && (
@@ -71,7 +71,6 @@ export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileG
 
 interface FileGroupFootersProps {
   editor: CustomBlockNoteEditor;
-  /** Whether "Add" shows: the editor is editable and uploads. */
   canAdd: boolean;
   /** What a group's zip is called, without `.zip`. */
   zipName?: string;

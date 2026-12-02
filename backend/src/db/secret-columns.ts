@@ -11,7 +11,7 @@ import { appSecretColumns, appSecretLookingColumns } from '#/db/secret-columns.a
  */
 export const secretColumns = {
   api_keys: ['hash'],
-  // An Assembly's status URL shows every signed file link of its volume, and its notification token.
+  // An Assembly's status URL shows every signed file link of its volume, and its callback token.
   bundles: ['assemblies'],
   connections: ['privateJwk'],
   oauth_clients: ['secretHash'],

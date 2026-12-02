@@ -17,7 +17,7 @@ export const { policyMatrix, publicReadGrants, accessScopes } = configurePermiss
       channels.organization.member({ create: 1, read: 1, update: 'own', delete: 'own' });
       break;
     case 'bundle':
-      // An archive is its creator's alone: it can hold everything they were able to read.
+      // An export is its creator's alone: it can hold everything they were able to read.
       channels.organization.admin({ create: 1, read: 'own', delete: 'own' });
       channels.organization.member({});
       break;

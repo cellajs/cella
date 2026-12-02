@@ -406,8 +406,7 @@ async function handleSyncStep1(ctx: SocketContext, collab: CollabSession, ws: We
     if (!doc || ws.readyState !== ws.OPEN) return;
 
     ws.send(encodeGeneration(doc.generation));
-    // Ahead of the Step2: a client clears a refusal its socket's handshake did not repeat.
-    if (collab.refusal) ws.send(encodeRefusal(collab.refusal));
+    ws.send(encodeRefusal(collab.refusal));
     ctx.awaitingReply = true;
     if (!doc.state) {
       ws.send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));

@@ -3,6 +3,7 @@ import { BlockNoteEditor } from '@blocknote/core';
 import i18n from 'i18next';
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { TKey } from '~/lib/i18n-locales';
+import { media, pasteEvent, textOf, uncaughtIn } from '~/modules/common/blocknote/tests/editor-harness';
 
 vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
@@ -14,8 +15,6 @@ const toaster = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: v
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
 // A shape the repair does not reach, as BlockNote then meets it
 vi.mock('~/modules/common/blocknote/helpers/table-repair', () => ({ repairTables: (html: string) => html, isLayoutTable: () => false }));
-// jsdom has none, and ProseMirror's own paste of HTML makes one
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
 
 const { locales } = await import('~/lib/i18n-locales');
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
@@ -26,12 +25,6 @@ const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 
 beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c', 'error'], defaultNS: 'c' }));
 
-const media = {
-  organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
-  tenantId: 'tenant-1',
-  upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() },
-};
-
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({ schema: customSchema, pasteHandler: (context) => pasteByKind(context, media, maxLines) });
   editor.mount(document.body.appendChild(document.createElement('div')));
@@ -40,25 +33,9 @@ const createPastingEditor = (maxLines: number) => {
 };
 type Editor = ReturnType<typeof createPastingEditor>;
 
-/** A paste as a browser dispatches it, and what it threw out of the paste listener. */
-const paste = (editor: Editor, text: string, html?: string) => {
-  const uncaught: unknown[] = [];
-  const onError = (event: ErrorEvent) => {
-    event.preventDefault();
-    uncaught.push(event.error);
-  };
-  window.addEventListener('error', onError);
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  const data: Record<string, string> = { 'text/plain': text, ...(html && { 'text/html': html }) };
-  Object.defineProperty(event, 'clipboardData', { value: { types: Object.keys(data), getData: (type: string) => data[type] ?? '' } });
-  editor.prosemirrorView?.dom.dispatchEvent(event);
-  window.removeEventListener('error', onError);
-  return uncaught;
-};
+const paste = (editor: Editor, text: string, html?: string) =>
+  uncaughtIn(() => pasteEvent(editor, { 'text/plain': text, ...(html && { 'text/html': html }) }));
 
-type Inline = { text?: string; content?: Inline[] };
-const textOf = (content: unknown): string =>
-  Array.isArray(content) ? content.map((part: Inline) => part.text ?? textOf(part.content)).join('') : typeof content === 'string' ? content : '';
 /** A document as a person reads it: each table its rows of cell texts, every other block its text. */
 const shown = (blocks: { type: string; content?: unknown }[]) =>
   blocks

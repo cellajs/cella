@@ -1,7 +1,10 @@
 import '~/query/tests/query-client-env';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('~/utils/wait-for', () => ({ waitFor: () => Promise.resolve() }));
+vi.mock('~/utils/wait-for', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
+  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+});
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { matches: [] } }) }));
 
 type Row = { id: string; seq: number; deletedAt: string | null };

@@ -1,4 +1,4 @@
-import { mediaStorageOrigins } from 'shared/utils/media-ref';
+import { isOrganizationKey, mediaStorageOrigins } from 'shared/utils/media-ref';
 import { isOriginIn } from 'shared/utils/url-origin';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { findAttachmentInCache } from '~/modules/attachment/query';
@@ -19,7 +19,7 @@ export const attachmentAtAddress = (url: string, organizationId: string | null |
     return id && findAttachmentInCache(id)?.organizationId === organizationId ? id : undefined;
   }
   const key = isOriginIn(url, mediaStorageOrigins()) ? storageKey(url) : undefined;
-  if (!key?.startsWith(`${organizationId}/`)) return undefined;
+  if (!key || !isOrganizationKey(key, organizationId)) return undefined;
   return findAttachmentInCache(
     (attachment) =>
       attachment.organizationId === organizationId && Object.values(attachment.keys).some((stored) => stored?.replace(/^\//, '') === key),

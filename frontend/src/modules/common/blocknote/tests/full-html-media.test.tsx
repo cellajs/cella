@@ -30,6 +30,7 @@ vi.mock('~/modules/attachment/query', () => ({
 }));
 vi.mock('~/modules/attachment/dialog/open-attachment-dialog', () => ({ openAttachmentDialog: vi.fn() }));
 
+const { watchPageMedia } = await import('~/modules/common/blocknote/tests/page-media');
 const { BlockNoteFullHtml, precomputeDocumentHtml } = await import('~/modules/common/blocknote/full-html');
 const { useStaticDocumentsReady } = await import('~/modules/common/blocknote/lazy-full-html');
 const { clearStoredUploads } = await import('~/modules/attachment/helpers/pending-uploads');
@@ -43,6 +44,8 @@ const otherOrganizationId = '0199a1b2-c3d4-7e5f-8a6b-000000000000';
 const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 const cdn = appConfig.s3.publicCDNUrl;
 const ownKey = `${organizationId}/user-1/photo.webp`;
+// Media from another site or another organization, which a test empties before its render
+const outsideMedia = watchPageMedia(new RegExp(`evil\\.example|imgur|${otherOrganizationId}`));
 
 // With the file's own type and size, as an upload writes them: the block's element still names the block type.
 const image = (url: string, id: string) => ({
@@ -58,21 +61,6 @@ const paragraph = (text: string) => ({
   content: [{ type: 'text', text, styles: {} }],
   children: [],
 });
-
-/** Every `<img>` src the render ever placed in the DOM, first pass included. */
-const watchImageSources = (root: HTMLElement) => {
-  const sources: (string | null)[] = [];
-  const collect = (node: Node) => {
-    if (!(node instanceof Element)) return;
-    const images = node.matches('img') ? [node] : [...node.querySelectorAll('img')];
-    for (const img of images) sources.push(img.getAttribute('src'));
-  };
-  const observer = new MutationObserver((records) => {
-    for (const record of records) record.addedNodes.forEach(collect);
-  });
-  observer.observe(root, { childList: true, subtree: true });
-  return { sources, stop: () => observer.disconnect() };
-};
 
 describe('BlockNoteFullHtml media', () => {
   const container = document.createElement('div');
@@ -93,7 +81,7 @@ describe('BlockNoteFullHtml media', () => {
       image(attachmentId, 'attachment'),
       paragraph('text survives'),
     ]);
-    const watcher = watchImageSources(container);
+    outsideMedia.length = 0;
 
     const sourcesNow = () => [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'));
     // A refused reference renders nothing at all: no image, no empty file placeholder.
@@ -108,12 +96,11 @@ describe('BlockNoteFullHtml media', () => {
     // The resolved pass swaps in the presigned URL, the last source to arrive.
     await act(async () => releasePresign());
     await vi.waitFor(() => expect(sourcesNow()).toContain(`https://signed.example.test/${attachmentId}`));
-    watcher.stop();
 
     expect(sourcesNow()).toEqual([`${cdn}/${ownKey}`, `https://signed.example.test/${attachmentId}`]);
     expect(imageBlockCount()).toBe(2);
-    // No render pass, first or resolved, ever held an <img> for a refused reference.
-    expect(watcher.sources.filter((src) => bypasses.some((ref) => src?.includes(ref)))).toEqual([]);
+    // No render pass, first or resolved, ever gave a media element a refused reference.
+    expect(outsideMedia).toEqual([]);
   });
 
   // What a client writes through Yjs reaches every open editor before the relay blanks it; each render reads the card through the same check.
@@ -130,13 +117,12 @@ describe('BlockNoteFullHtml media', () => {
       card('script', { url: 'javascript:alert(1)', image: asset }),
       paragraph('text survives'),
     ]);
-    const watcher = watchImageSources(container);
+    outsideMedia.length = 0;
 
     await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} organizationId={organizationId} />));
     await vi.waitFor(() => expect(container.textContent).toContain('text survives'));
-    watcher.stop();
 
-    expect(watcher.sources.filter((src) => src?.includes('evil.example'))).toEqual([]);
+    expect(outsideMedia).toEqual([]);
     expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([asset]);
     const links = [...container.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]);
     expect(links).toEqual([['https://www.example.com/post', '_blank', 'noopener noreferrer']]);
@@ -186,14 +172,13 @@ describe('BlockNoteFullHtml media', () => {
       { ...paragraph('children not a list'), id: 'odd-children', children: 'not a list' },
       paragraph('text survives'),
     ]);
-    const watcher = watchImageSources(container);
+    outsideMedia.length = 0;
 
     await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} tenantId="tenant-1" organizationId={organizationId} />));
     await vi.waitFor(() => expect(container.textContent).toContain('text survives'));
-    watcher.stop();
 
     expect(container.textContent).toContain('children not a list');
-    expect(watcher.sources.filter((src) => src?.includes('evil.example'))).toEqual([]);
+    expect(outsideMedia).toEqual([]);
   });
 });
 
@@ -217,6 +202,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
     precomputeDocumentHtml(document, organizationId);
     act(() => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} tenantId="tenant-1" organizationId={organizationId} />));
   };
+  const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-row-meta`)?.textContent;
 
   it('shows a table file as a table and Markdown formatted in its first pass, without a row the excerpt cut', () => {
     renderFirstPass(
@@ -234,7 +220,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
     expect(container.querySelector('[data-id="md"] li')?.textContent).toBe('Faster load');
   });
 
-  it('must name the format of each text file a paste makes on its size line: a Markdown file says "Markdown", not "Text"', () => {
+  it('must name the format of each text file on its size line: a pasted Markdown file says "Markdown", not "Text", and a .yml file "YAML"', () => {
     const made = {
       markdown: pastedFile({ type: 'markdown', text: '# Release notes\n\n- Faster load\n' }),
       table: pastedFile({ type: 'table', html: '', rows: [['Name', 'Owner']], listedRows: 1 }),
@@ -244,17 +230,19 @@ describe('BlockNoteFullHtml: text file previews', () => {
       text: pastedFile({ type: 'text', text: 'first\nsecond\n' }),
     };
     renderFirstPass(
-      JSON.stringify(
-        Object.entries(made).map(([id, file]) => ({
+      JSON.stringify([
+        ...Object.entries(made).map(([id, file]) => ({
           id,
           type: 'file',
           props: { url: attachmentId, name: file.name, mimeType: file.type, size: 2048, excerpt: 'first line\n' },
           children: [],
         })),
-      ),
+        // A language by any of its extensions
+        textFile('yml', 'compose.yml', 'services:\n', 2048),
+        textFile('yaml', 'compose.yaml', 'services:\n', 2048),
+      ]),
     );
 
-    const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-row-meta`)?.textContent;
     expect(Object.fromEntries(Object.keys(made).map((id) => [id, sizeLine(id)]))).toEqual({
       markdown: 'Markdown · 2 KB',
       table: 'CSV · 2 KB',
@@ -263,11 +251,6 @@ describe('BlockNoteFullHtml: text file previews', () => {
       json: 'JSON · 2 KB',
       text: 'Text · 2 KB',
     });
-  });
-
-  it('must name a language by any of its extensions on the size line: a .yml file says "YAML", as a .yaml one does', () => {
-    renderFirstPass(JSON.stringify([textFile('yml', 'compose.yml', 'services:\n', 2048), textFile('yaml', 'compose.yaml', 'services:\n', 2048)]));
-    const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-row-meta`)?.textContent;
     expect([sizeLine('yml'), sizeLine('yaml')]).toEqual(['YAML · 2 KB', 'YAML · 2 KB']);
   });
 
@@ -287,7 +270,6 @@ describe('BlockNoteFullHtml: text file previews', () => {
       ]),
     );
 
-    const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-row-meta`)?.textContent;
     expect([
       sizeLine('formatted'),
       container.querySelector('[data-id="formatted"] .bn-file-preview h2')?.textContent,
@@ -299,56 +281,53 @@ describe('BlockNoteFullHtml: text file previews', () => {
     ]).toEqual(['Formatted text · 2 KB', 'Freeze plan', 'Monday', false, 'HTML · 2 KB', true]);
   });
 
-  it('must not run, load, link or style anything a hostile excerpt of formatted text holds', async () => {
-    const hostile = [
-      formattedHeader,
-      '<h2 onclick="window.pwned=1" style="position:fixed">Title</h2>',
-      '<script>window.pwned = 2</script><img src="https://evil.example/pixel.png" onerror="window.pwned=3">',
-      '<p><a href="javascript:window.pwned=4">link</a> <iframe src="https://evil.example/frame"></iframe></p>',
-      '',
-    ].join('\n');
-    const watcher = watchImageSources(container);
-    renderFirstPass(JSON.stringify([textFile('hostile', 'Notes.html', hostile, new TextEncoder().encode(hostile).length)]));
+  it.each([
+    [
+      'formatted text',
+      'Notes.html',
+      'h2',
+      [
+        formattedHeader,
+        '<h2 onclick="window.pwned=1" style="position:fixed">Title</h2>',
+        '<script>window.pwned = 2</script><img src="https://evil.example/pixel.png" onerror="window.pwned=3">',
+        '<p><a href="javascript:window.pwned=4">link</a> <iframe src="https://evil.example/frame"></iframe></p>',
+        '',
+      ],
+    ],
+    [
+      'Markdown',
+      'notes.md',
+      'h1',
+      [
+        '# Title<img src=x onerror="window.pwned=1">',
+        '<script>window.pwned = 2</script>',
+        '<style>body { display: none }</style>',
+        '[link](javascript:window.pwned=3) ![pixel](https://evil.example/pixel.png)',
+        '<iframe src="https://evil.example/frame"></iframe>',
+        '<a href="https://evil.example" style="position: fixed; inset: 0">overlay</a>',
+        '<svg><image href="https://evil.example/svg.png" /></svg>',
+        '<p class="bn-file-actions" data-pinned id="x" onclick="window.pwned=4">plain</p>',
+        '',
+        '| a | b |',
+        '| - | - |',
+        '| <img src=//evil.example/cell.png> | `code` |',
+        '',
+      ],
+    ],
+  ])('must not run, load, link or style anything a hostile excerpt of %s holds', async (_format, name, heading, lines) => {
+    const hostile = lines.join('\n');
+    outsideMedia.length = 0;
+    renderFirstPass(JSON.stringify([textFile('hostile', name, hostile, new TextEncoder().encode(hostile).length)]));
     await act(async () => releasePresign());
-    watcher.stop();
 
     const preview = container.querySelector('[data-id="hostile"] .bn-file-preview');
     expect([
-      preview?.querySelector('h2')?.textContent,
-      preview?.querySelectorAll('img, script, style, iframe, a, link, meta').length,
+      preview?.querySelector(heading)?.textContent,
+      preview?.querySelectorAll('img, script, style, iframe, svg, image, a, link, meta').length,
       [...(preview?.querySelectorAll('*') ?? [])].filter((element) => element.attributes.length > 0),
-      watcher.sources,
+      outsideMedia,
       (window as { pwned?: number }).pwned,
     ]).toEqual(['Title', 0, [], [], undefined]);
-  });
-
-  it('must not run, load, link or style anything a hostile Markdown excerpt holds', async () => {
-    const hostile = [
-      '# Title<img src=x onerror="window.pwned=1">',
-      '<script>window.pwned = 2</script>',
-      '<style>body { display: none }</style>',
-      '[link](javascript:window.pwned=3) ![pixel](https://evil.example/pixel.png)',
-      '<iframe src="https://evil.example/frame"></iframe>',
-      '<a href="https://evil.example" style="position: fixed; inset: 0">overlay</a>',
-      '<svg><image href="https://evil.example/svg.png" /></svg>',
-      '<p class="bn-file-actions" data-pinned id="x" onclick="window.pwned=4">plain</p>',
-      '',
-      '| a | b |',
-      '| - | - |',
-      '| <img src=//evil.example/cell.png> | `code` |',
-      '',
-    ].join('\n');
-    const watcher = watchImageSources(container);
-    renderFirstPass(JSON.stringify([textFile('hostile', 'notes.md', hostile, new TextEncoder().encode(hostile).length)]));
-    await act(async () => releasePresign());
-    watcher.stop();
-
-    const preview = container.querySelector('[data-id="hostile"] .bn-file-preview');
-    expect(preview?.querySelector('h1')?.textContent).toBe('Title');
-    expect(preview?.querySelectorAll('img, script, style, iframe, svg, image, a, link')).toHaveLength(0);
-    expect([...(preview?.querySelectorAll('*') ?? [])].filter((element) => element.attributes.length > 0)).toEqual([]);
-    expect(watcher.sources).toEqual([]);
-    expect((window as { pwned?: number }).pwned).toBeUndefined();
   });
 
   it('must not crash on a file name or a code language that names a member of Object.prototype', async () => {

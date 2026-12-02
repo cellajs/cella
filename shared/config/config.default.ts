@@ -99,7 +99,7 @@ export const config = {
       organization: 1,
       user: 1000,
       attachment: 100,
-      // Archives expire, so this bounds how many a tenant holds at once.
+      // Exports expire, so this bounds how many a tenant holds at once.
       bundle: 50,
       serviceAccount: 20,
       apiKey: 100,

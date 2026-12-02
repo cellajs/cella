@@ -2036,7 +2036,7 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
 /**
  * Get bundles
  *
- * Returns a paginated list of the caller's own export archives in the organization: nobody else reads them.
+ * Returns a paginated list of the caller's own bundles in the organization: nobody else reads them.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [listBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -2065,7 +2065,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
 /**
  * Create bundle
  *
- * Creates an export archive as a draft of pending volumes, within the tenant quota and the caller's own cap of live archives. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
+ * Creates a bundle as a draft of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -2098,7 +2098,7 @@ export const createBundle = <ThrowOnError extends boolean = true>(
 /**
  * Get bundle
  *
- * Returns one of the caller's export archives by ID.
+ * Returns one of the caller's bundles by ID.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}** ·· [getBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}) ·· _bundles · cella · product_
  *
@@ -2152,7 +2152,7 @@ export const startBundleVolume = <ThrowOnError extends boolean = true>(
 /**
  * Refresh bundle
  *
- * Asks the packer how each volume still packing stands and records the outcome, for a notification that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.
+ * Asks the packer how each volume still packing stands and records the outcome, for a callback that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh** ·· [refreshBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh) ·· _bundles · cella · product_
  *
@@ -2175,7 +2175,7 @@ export const refreshBundle = <ThrowOnError extends boolean = true>(
 /**
  * Download bundle volume
  *
- * Signs a link to one zip of a ready bundle, valid for five minutes. Each download is recorded as a security event.
+ * Signs a link to one zip of a ready bundle. Each download is recorded as a security event.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download** ·· [downloadBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download) ·· _bundles · cella · product_
  *
@@ -2203,7 +2203,7 @@ export const downloadBundle = <ThrowOnError extends boolean = true>(
 /**
  * Notify bundle volume
  *
- * The packer's notification that a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A notification sent again changes nothing.
+ * The packer's callback once a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A callback sent again changes nothing.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
  *
@@ -2235,7 +2235,7 @@ export const notifyBundle = <ThrowOnError extends boolean = true>(
 /**
  * Delete bundles
  *
- * Deletes export archives by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.
+ * Deletes bundles by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
  *

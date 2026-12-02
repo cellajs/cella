@@ -3,29 +3,21 @@ import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
 import { isNetworkError } from '~/query/offline/network-retry';
 import type { QueryData } from '~/query/types';
-import { waitFor } from '~/utils/wait-for';
+import { abortable, pause } from '~/utils/wait-for';
 
 /** A read whose last pass held fewer rows than `passTotal`: a pass the reader returns holds at least that many. */
 class IncompleteReadError extends Error {
-  /** What was read, such as an entity type. */
-  list: string;
-
   constructor(list: string, read: number, total: number) {
     super(`Read ${read} of the ${total} rows ${list} lists`);
     this.name = 'IncompleteReadError';
-    this.list = list;
   }
 }
 
 /** A read whose last pass held `passTotal` rows but had a page that lost its place in the list (`positionLost`). */
 class ShiftedReadError extends Error {
-  /** What was read, such as an entity type. */
-  list: string;
-
   constructor(list: string, passes: number) {
     super(`${list} kept changing under its read: ${passes} passes over it each lost their place or fell short`);
     this.name = 'ShiftedReadError';
-    this.list = list;
   }
 }
 
@@ -46,19 +38,6 @@ const fallbackRetryMs = 5000;
 
 const isTransient = (error: unknown) =>
   isRateLimited(error) || (error instanceof ApiError && gatewayStatuses.has(error.status)) || isNetworkError(error);
-
-const abortable = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
-  if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(signal.reason);
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
-  });
-};
-
-/** A wait of `ms`, or a rejection with the signal's reason once it aborts. */
-export const pause = (ms: number, signal?: AbortSignal) => abortable(ms > 0 ? waitFor(ms) : Promise.resolve(), signal);
 
 const retryAfterMs = (error: unknown) => {
   const seconds = error instanceof ApiError ? Number(error.retryAfter) : Number.NaN;
@@ -84,9 +63,7 @@ type ListPage<T> = QueryData<T> & { positionLost?: true };
 type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ListPage<T>>;
 
 /**
- * One pass over a list: its pages in order, each read once the one before is in, by the token that page names. A list
- * that names no token while its first page holds fewer rows than its total is read on by `skip` past the rows read so
- * far. The pass ends at a page that names no next page and is short, empty, or past the total.
+ * One pass over a list, a page at a time by the token the page before names, or by `skip` for a list that names none.
  * @throws the signal's reason once it aborts; a request's error after its retries.
  */
 async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): AsyncGenerator<ListPage<T>> {
@@ -113,7 +90,7 @@ const passTotal = (first: number, last: number) => Math.min(first, last);
 
 const idOf = (row: unknown) => (typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string' ? row.id : null);
 
-export interface ReadWholeListOptions<T> {
+interface ReadWholeListOptions<T> {
   /** Names the list in the error a failed read throws. */
   list: string;
   signal?: AbortSignal;
@@ -124,16 +101,10 @@ export interface ReadWholeListOptions<T> {
 }
 
 /**
- * The rows of a list by `listPages`: each row with a string `id` once and as last read, in the order first read (a row
- * that `keep` drops and then keeps again takes its later place), then each row without one as often as it came. A pass
- * is returned when no page of it carried `positionLost` and it holds at least `passTotal` rows; any other pass is read
- * again, up to `listPasses`. Paged by `readListPage` in an order no edit changes, such as creation time, a returned pass
- * lacks no row that was live throughout; in an order an edit changes, a row the edit moved behind the read can be
- * missing. A list whose pages never carry `positionLost`, as one read by `skip` or an endpoint that pages without
- * `readListPage`, is judged by its count alone: a pass whose pages a shift moved past live rows still meets it when the
- * rows that left were read before they left.
- * @throws IncompleteReadError when the last pass holds fewer rows than `passTotal`; ShiftedReadError when it holds them
- * but lost its place; the signal's reason once it aborts.
+ * Every row of a list, each row with an `id` once and as last read, from the first of up to `listPasses` passes that
+ * holds `passTotal` rows with no page that lost its place. Paged by `readListPage` in an order no edit changes, such as
+ * creation time, it lacks no row live throughout; a list without `positionLost` is judged by its count alone.
+ * @throws IncompleteReadError or ShiftedReadError when the last pass fails; the signal's reason once it aborts.
  */
 export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, keep, onProgress }: ReadWholeListOptions<T>): Promise<T[]> {
   let reported = 0;

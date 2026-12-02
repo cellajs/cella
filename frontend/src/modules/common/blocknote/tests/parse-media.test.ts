@@ -1,39 +1,18 @@
 // @vitest-environment jsdom
 import { BlockNoteEditor } from '@blocknote/core';
 import { describe, expect, it, vi } from 'vitest';
+import { pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
+import { watchPageMedia } from '~/modules/common/blocknote/tests/page-media';
 
 vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
   return { queryClient: new QueryClient() };
 });
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+const fetched = watchPageMedia(/outside\.test/);
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
-
-// A media element fetches its file once it belongs to the page's document. One moved there from the document a parse
-// reads in tells its host about the content
-const movedIn: string[] = [];
-const record = (target: Node, nodes: unknown[]) => {
-  if ((target.nodeType === Node.DOCUMENT_NODE ? target : target.ownerDocument) !== document) return;
-  for (const node of nodes)
-    if (node instanceof Element && node.ownerDocument !== document)
-      for (const element of [node, ...node.querySelectorAll('img, video, audio, source')])
-        if (/^(IMG|VIDEO|AUDIO|SOURCE)$/.test(element.tagName)) movedIn.push(element.getAttribute('src') ?? '');
-};
-const watch = (prototype: object, names: string[]) => {
-  for (const name of names) {
-    const original = Reflect.get(prototype, name) as (...args: unknown[]) => unknown;
-    Reflect.set(prototype, name, function (this: Node, ...args: unknown[]) {
-      record(this, name === 'insertAdjacentElement' ? [args[1]] : args);
-      return original.apply(this, args);
-    });
-  }
-};
-watch(Node.prototype, ['appendChild', 'insertBefore', 'replaceChild']);
-watch(Element.prototype, ['append', 'prepend', 'after', 'before', 'replaceWith', 'insertAdjacentElement']);
 
 const editor = BlockNoteEditor.create({ schema: customSchema, pasteHandler: (context) => pasteByKind(context, undefined, 40) });
 editor.mount(document.body.appendChild(document.createElement('div')));
@@ -41,9 +20,7 @@ editor.mount(document.body.appendChild(document.createElement('div')));
 const paste = (text: string) => {
   editor.replaceBlocks(editor.document, [{ type: 'paragraph' }]);
   editor.setTextCursorPosition(editor.document[0], 'end');
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'clipboardData', { value: { types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? text : '') } });
-  editor.prosemirrorView?.dom.dispatchEvent(event);
+  pasteEvent(editor, { 'text/plain': text });
   return editor.document;
 };
 
@@ -66,8 +43,8 @@ describe('BlockNote parsing pasted content', () => {
     ['an image in a list item, pasted', () => paste(listItemMarkdown), 'bulletListItem'],
     ['an image in a toggle, pasted', () => paste(toggleMarkdown), 'toggleListItem'],
   ])('must not move media into the page: %s', (_name, parse, type) => {
-    movedIn.length = 0;
+    fetched.length = 0;
     const types: string[] = parse().map((block) => block.type);
-    expect([types.includes(type), movedIn]).toEqual([true, []]);
+    expect([types.includes(type), fetched]).toEqual([true, []]);
   });
 });

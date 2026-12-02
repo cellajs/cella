@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { fileKindOf, splitFileName, textFileTypeOf } from 'shared/utils/file-kind';
 import { describe, expect, it, vi } from 'vitest';
 import { getFileKind, isTextFile } from '~/modules/attachment/file-placeholder';
@@ -5,6 +6,8 @@ import { codeBlockLanguage, extensionLanguage, languageExtension, supportedLangu
 import { fromCsv, toCsv } from '~/modules/common/blocknote/helpers/csv';
 import { classifyPaste } from '~/modules/common/blocknote/helpers/pasted-text';
 import {
+  excerptOf,
+  formattedTextHeader,
   nameFromContent,
   pastedFile,
   putInLimits,
@@ -164,6 +167,42 @@ describe('the format of a text file', () => {
     ['a PDF', 'report.pdf', 'application/pdf', undefined],
   ] as [string, string, string, TextFormat | undefined][])('%s', (_name, name, mimeType, format) => {
     expect(textFormatOf(name, mimeType)).toEqual(format);
+  });
+});
+
+describe('the excerpt of a file of formatted text', () => {
+  // A cut inside an item's tag kept the item, closed again with nothing in it: an empty bullet ended the preview
+  it('must not end the excerpt of a long first element with an empty element where it is cut', () => {
+    const items = Array.from({ length: 12 }, (_, item) => `<li><p>Item ${item} of the list</p></li>`).join('');
+    const excerpt = excerptOf(`${formattedTextHeader}\n<ul>${items}</ul>\n`, { type: 'code', language: 'html' });
+    const { body } = new DOMParser().parseFromString(excerpt, 'text/html');
+    expect([
+      body.querySelectorAll('li').length > 5,
+      [...body.querySelectorAll('li, p')].filter((element) => !element.textContent?.trim()).length,
+    ]).toEqual([true, 0]);
+  });
+
+  // The cut's clean-up of empty elements took every line break of the cut element, which holds no text: Slack's lines ran together
+  it('must not run the lines of a cut first element together: its line breaks stay', () => {
+    const lines = Array.from({ length: 30 }, (_, line) => `Line ${line} of the chat`).join('<br>');
+    const excerpt = excerptOf(`${formattedTextHeader}\n<p>${lines}</p>\n`, { type: 'code', language: 'html' });
+    expect([(excerpt.match(/<br>/g)?.length ?? 0) > 5, excerpt.includes('Line 0 of the chat<br>Line 1')]).toEqual([true, true]);
+  });
+
+  // A cut between the two halves of a character left half of it, which no text holds, in the stored excerpt
+  it('must not cut a character in two in the excerpt of a long first element', () => {
+    const excerpt = excerptOf(`${formattedTextHeader}\n<p>${'🎉'.repeat(300)}</p>\n`, { type: 'code', language: 'html' });
+    expect([excerpt.includes('🎉'), /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(excerpt)]).toEqual([true, false]);
+  });
+
+  // An `.html` anyone may upload kept script and style text in the excerpt the description stores, and bare text kept none
+  // biome-ignore format: one case a line reads as a table
+  it.each([
+    ['script, style and a template', '<script>steal()</script><style>p{color:red}</style><template><p>t</p></template><title>title</title><p>Real text</p>', 'Real text', /steal|color:red|<template|title/],
+    ['bare text', 'Just some words a person wrote', 'Just some words a person wrote', /<script/],
+  ])('must keep in the excerpt of an .html what it shows and nothing else: %s', (_name, body, kept, left) => {
+    const excerpt = excerptOf(`${formattedTextHeader}\n${body}\n`, { type: 'code', language: 'html' });
+    expect([excerpt.includes(kept), left.test(excerpt)]).toEqual([true, false]);
   });
 });
 

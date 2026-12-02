@@ -11,6 +11,11 @@ export const bundleManifestPath = 'manifest.json';
 /** The list of the bundle's files, one JSON line each (`BundleFileLine`). */
 export const bundleFileListPath = 'data/files.jsonl';
 
+export const bundleReadmePath = 'README.md';
+
+/** The paths `finishBundle` writes into volume 1: an entry that takes one, in any letter case, is refused. */
+export const bundleReservedPaths = [bundleManifestPath, bundleFileListPath, bundleReadmePath] as const;
+
 const id = z.string().min(1).max(255);
 // UTF-16 units: 255 characters of emoji take 510
 const name = z.string().max(1000);
@@ -21,25 +26,19 @@ const entityType = z
 const count = z.int().min(0);
 const bundlePath = z.string().max(600).refine(isSafeBundlePath, 'Not a path a bundle writes');
 
-export const bundleManifestSchema = z.object({
+const bundleManifestSchema = z.object({
   format: z.literal(bundleManifestFormat),
   version: z.literal(bundleManifestVersion),
   app: z.object({ slug: z.string().max(64), name }),
   createdAt: z.iso.datetime({ offset: true }),
-  /**
-   * The channel the bundle exports; `subset` when it holds only part of it, such as a table's selection or filtered rows.
-   * The subset's `entityType` names the product type it narrows; the other sections can still hold all their rows.
-   */
+  /** The channel the bundle exports; `subset` when it holds part of it, its `entityType` the one product type it narrows. */
   scope: z.object({
     entityType,
     id,
     name,
     subset: z.object({ kind: z.enum(['selection', 'filtered']), entityType: entityType.optional() }).optional(),
   }),
-  /**
-   * The scope, the channels below it in the exporter's lists, and every channel an exported row names; the scope's own
-   * `parentId` is null, and so is the `name` of a channel the exporter could not read the name of.
-   */
+  /** The scope with a null `parentId`, the channels below it in the exporter's lists, and every channel a row names; an unread `name` is null. */
   channels: z.array(z.object({ entityType, id, name: name.nullable(), parentId: id.nullable() })).max(100_000),
   /** Everyone the exported rows name. */
   people: z.array(z.object({ id, name })).max(100_000),
@@ -54,10 +53,8 @@ export const bundleManifestSchema = z.object({
         version: z.int().min(1),
         count,
         data: z.array(bundlePath).max(1000),
-        /** The file that holds the section's table, alone or beside other sections'; absent without a table or a spreadsheet writer. */
+        /** The CSV of the section's table; absent for a section that declares none or has no rows. */
         table: bundlePath.optional(),
-        /** The table's sheet in a `table` file that holds several; absent where the file holds this table alone. */
-        sheet: z.string().min(1).max(600).optional(),
         /** Rows the section failed on: the data line may hold the row as stored, and its documents or table row may be missing. */
         failedRows: count.optional(),
       }),
@@ -82,7 +79,7 @@ export type BundleManifestContent = Omit<BundleManifest, 'format' | 'version' | 
 /** One line of `bundleFileListPath`: where a file sits in the bundle, and in which volume (1 first). */
 export type BundleFileLine = { path: string; attachmentId: string; variant: BundleFileVariant; volume: number };
 
-export type ManifestRead = { manifest: BundleManifest } | { refusal: 'not_a_manifest' | 'newer_version' | 'invalid'; issues?: string[] };
+type ManifestRead = { manifest: BundleManifest } | { refusal: 'not_a_manifest' | 'newer_version' | 'invalid'; issues?: string[] };
 
 const parseJson = (text: string): unknown => {
   try {
