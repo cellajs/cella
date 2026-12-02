@@ -10,16 +10,16 @@ interface RequestReceivedStatic extends DeliveryNoteStatic {
   kind: RequestKind;
   email: string;
   message: string | null;
-  subject: string;
 }
 
 /** Notifies the team of a waitlist signup, info request or contact form submission. */
 export const requestReceivedEmail = defineEmailTemplate<RequestReceivedStatic>()({
-  translate(lng, { kind, email, message, subject, deliveryNote }) {
+  translate(lng, { kind, email, message, deliveryNote }) {
+    const subject = i18n.t(`backend:email.received_request.${kind}`, { lng, ...plainText });
     return {
       subject,
       previewText: subject,
-      headerHtml: i18n.t('backend:email.received_request.title', { kind, lng }),
+      headerHtml: i18n.t(`backend:email.received_request.${kind}`, { lng }),
       email,
       message,
       supportText: i18n.t('backend:email.support_email', { lng }),
@@ -46,5 +46,5 @@ export const requestReceivedEmail = defineEmailTemplate<RequestReceivedStatic>()
     };
   },
   requestDetails: true,
-  preview: { statics: { kind: 'contact', email: 'test@example.com', message: 'Hello', subject: 'New contact request' }, recipient: {} },
+  preview: { statics: { kind: 'contact', email: 'test@example.com', message: 'Hello' }, recipient: {} },
 });
