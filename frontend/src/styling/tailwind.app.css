@@ -1,0 +1,5 @@
+/* The app's own stylesheet, and the one main.tsx loads. It imports the template's first, which puts everything below
+   after it: a `@theme` key replaces the template's, an `@utility` or `@custom-variant` joins Tailwind's own, and a plain
+   rule, in no layer, outranks every layered rule and utility. The template ships it with these imports alone. */
+@import "./tailwind.css";
+@import "./gradients.app.css" layer(base); /* The backdrop of the auth, marketing and thumbnail pages */

@@ -1,14 +1,38 @@
+/* The template's stylesheet. The app's own, tailwind.app.css, imports this file and is the one main.tsx loads. */
 @import "tailwindcss";
-@import "./gradients.app.css" layer(base); /* Custom gradients that are not easy to build using tailwind */
-@import "./plus-grain.css" layer(base); /* Dithered + texture echoing the morph animation */
-@import "./app.css" layer(app); /* App-owned styles, ranked last */
-@import "./app-utilities.css"; /* App-owned utilities and variants, which a layered import refuses */
 
 /* Breakpoints and typography: the parts that need JS. */
 @plugin "./tailwind-plugin.ts";
 
 /* `:is` keeps the specificity of the `.dark` ancestor; v4's documented `:where` form would drop it. */
 @custom-variant dark (&:is(.dark *));
+
+/* Where focus draws a ring: from `sm` up, and at any width with a fine pointer. A narrow touch screen draws none, like a
+   native app; a desktop zoomed to 400% is a 320px viewport and still has to show keyboard focus. */
+@custom-variant focus-ring {
+  @media (width >= --theme(--breakpoint-sm)), (pointer: fine) {
+    @slot;
+  }
+}
+
+/* That narrow touch screen. No ring needs room between rows there: a dense list trades its gaps for taller tap targets. */
+@custom-variant no-focus-ring {
+  @media (width < --theme(--breakpoint-sm)) and (pointer: coarse) {
+    @slot;
+  }
+}
+
+/* Increased contrast: asked for by the OS, which needs no script, or stored on the user, which Themer writes as
+   `data-contrast`. The tokens carry almost all of it, through this variant; as a class it is for the few places that draw
+   no edge at all by default. */
+@custom-variant more-contrast {
+  @media (prefers-contrast: more) {
+    @slot;
+  }
+  &:is(:root[data-contrast="more"], :root[data-contrast="more"] *) {
+    @slot;
+  }
+}
 
 /* Vite scans frontend/ on its own. shared/ also carries classes (the avatar placeholder colors); its scripts only feed junk candidates. */
 @source "../../../shared";
@@ -26,7 +50,7 @@
   --font-sans:
     "Inter Variable", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Noto Color Emoji";
-  /* Headings share the sans stack; an app with a heading font sets it here. */
+  /* Headings share the sans stack; an app with a heading font sets this key in its own stylesheet. */
   --font-heading: var(--font-sans);
   /* At least 16px at the 19px mobile root: iOS zooms into a focused field below 16px. */
   --text-md: 0.889rem;
@@ -48,6 +72,18 @@
   --animate-ring-cut: ring-cut 240ms ease-out;
   /* Something landing in a tile: a disc in its status dot's color spreads 12px past the dot and fades, twice */
   --animate-dot-landed: dot-landed 1.2s ease-out 2;
+  /* The curtain over a page while navigation scrolls or restores its position: it holds, then reveals the placed page */
+  --animate-page-enter-curtain: page-enter-curtain 220ms ease-out both;
+
+  @keyframes page-enter-curtain {
+    0%,
+    30% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 
   @keyframes ring-cut {
     from {
@@ -221,30 +257,6 @@
   }
 }
 
-/* Underlines the strong phrases inside with a 1px glow line, painted in their bottom padding, and a blurred copy cut at
-   the line, so the glow only rises into the words. A phrase of several words joins them with a no-break space:
-   `white-space: nowrap` would make Chrome drop `text-wrap: balance` for the whole paragraph. */
-@utility glow-underline {
-  & strong {
-    position: relative;
-    padding-bottom: 5px;
-    background: linear-gradient(90deg, var(--glow-stops)) no-repeat 2px 100% / calc(100% - 4px) 1px;
-  }
-  /* A leading pseudo-element: Chrome's balancing can wrap a trailing out-of-flow one onto the next line, which leaves the phrase an empty second box */
-  & strong::before {
-    content: "";
-    position: absolute;
-    left: 2px;
-    right: 2px;
-    bottom: -1px;
-    height: 4px;
-    background: linear-gradient(90deg, var(--glow-stops));
-    filter: blur(5px);
-    opacity: 0.6;
-    clip-path: inset(-16px -12px 2px -12px);
-  }
-}
-
 /* Sets the color the soft-* utilities mix from: intent-success, intent-destructive, any theme color. */
 @utility intent-* {
   --intent-color: --value(--color-*);
@@ -315,29 +327,6 @@
   border-color: color-mix(in srgb, var(--intent-color) 40%, var(--background));
 }
 
-/* A card in a long list, such as a board, rests one step below full strength, so a title still leads the card, and comes
-   up to full under the pointer or with focus inside. An app sets it only while the card is idle (not current).
-   The `:root &` bump outranks Card's `text-card-foreground`; the transition stays with the card, which may have its own. */
-@utility resting-text {
-  :root & {
-    color: var(--foreground-rest);
-  }
-  @media (hover: hover) {
-    :root &:hover {
-      color: var(--foreground);
-    }
-  }
-  /* On a touch screen only keyboard focus counts: a tap leaves focus behind, which would hold it up */
-  @media (pointer: fine) {
-    :root &:focus-within {
-      color: var(--foreground);
-    }
-  }
-  :root &:is(:focus-visible, :has(:focus-visible)) {
-    color: var(--foreground);
-  }
-}
-
 /* An avatar's color names who or what it is, which a dense list seldom needs: at rest it is grey. A photo turns grayscale.
    An app applies it through a variant that lifts it on hover and focus, such as `pointer-fine:group-[:not(:hover,:focus-visible)]:`,
    with a `pointer-coarse:` twin that leaves out :hover, which a tap would leave on. */
@@ -360,12 +349,12 @@
 }
 
 /* A field framed by what it sits in, such as a filter bar, draws no edge of its own: its edge token turns transparent.
-   Increased contrast leaves it alone, so the edge comes back there. */
+   Increased contrast brings the edge back at its raised value. */
 @utility edgeless {
-  @media not (prefers-contrast: more) {
-    :root:not([data-contrast="more"]) & {
-      --input: transparent;
-    }
+  --input: transparent;
+
+  @variant more-contrast {
+    --input: var(--edge-raised);
   }
 }
 
@@ -491,8 +480,7 @@
 /* The three above on a link that reveals its own underline. A link revealed by a named group's hover writes them out with
    that group's variants, since a utility takes no group name. */
 @utility link-reveal {
-  text-underline-offset: 3px;
-  text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration), transparent);
+  @apply link-decoration;
 
   @media (hover: hover) {
     &:hover {
@@ -501,24 +489,23 @@
   }
 
   &:active {
-    text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
+    @apply link-decoration-strong;
   }
 }
 
 /* A link in running text, where only the underline tells it from the copy around it: always underlined, one tier up
    the scale per state. Keyboard focus takes the hover tier, the one focus cue left where the focus ring is off. */
 @utility link-inline {
+  @apply link-decoration;
   text-decoration-line: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration), transparent);
 
   &:focus-visible {
-    text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
+    @apply link-decoration-strong;
   }
 
   @media (hover: hover) {
     &:hover {
-      text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
+      @apply link-decoration-strong;
     }
   }
 
@@ -542,7 +529,7 @@
   }
 }
 
-/* The ring and its offset draw under `focus-ring` only (tailwind-plugin.ts): a narrow touch screen shows nothing on focus, on purpose.
+/* The ring and its offset draw under `focus-ring` only: a narrow touch screen shows nothing on focus, on purpose.
    outline-hidden keeps the forced-colors outline. */
 @layer components {
   .focus-effect {
@@ -779,9 +766,6 @@
     --foreground: oklch(0.2067 0.01 285.49);
     /* Reading: running text, prose body and resting cards. */
     --foreground-soft: oklch(0.37 0.013 285.8);
-    /* Resting: a card in a long list (resting-text), at reading's step in both modes. Lower in dark, a phone board read
-       grey: a touch screen has no hover to lift a card. */
-    --foreground-rest: oklch(0.37 0.013 285.8);
     /* Support: group labels, column headers, keys, descriptions, metadata. */
     --muted-foreground: oklch(0.4571 0.0112 285.63);
     /* Hint: placeholders, empty states, counts, separators, the required star. */
@@ -850,8 +834,6 @@
     /* An app's identity color for special buttons, defaulting to each mode's primary; an app may set it apart. */
     --brand: var(--primary);
     --brand-foreground: var(--primary-foreground);
-    /* The glow gradient of the install command on /about (glow-button.css) and of glow-underline */
-    --glow-stops: rgba(151, 53, 255, 1) -10%, rgba(251, 204, 38, 1) 60%, rgba(210, 35, 82, 1) 100%;
     /* The scrim behind every dialog, sheet and drawer, never blurred, so the page stays readable under it. */
     --overlay: oklch(0 0 0 / 0.5);
     /* Chart series: shadcn's neutral ramp on cella's zinc hue (zinc-300/500/600/700/800), shared by both modes. */
@@ -869,11 +851,12 @@
     --sidebar-ring: var(--ring);
   }
 
+  /* A token that reads another is declared again here: a custom property resolves where it is declared, and a .dark
+     scope inside a light page needs its own. */
   .dark {
     --background: oklch(0.1963 0.0092 285.53);
     --foreground: oklch(0.9627 0 0);
     --foreground-soft: oklch(0.871 0.006 286.3);
-    --foreground-rest: oklch(0.871 0.006 286.3);
     --muted-foreground: oklch(0.72 0.0128 285.86);
     /* 4.5:1 on --muted, --secondary and --accent too, where a highlighted row puts a hint. */
     --faint-foreground: oklch(0.68 0.0128 285.86);
@@ -899,6 +882,7 @@
     --avatar-rest: oklch(0.37 0.013 285.805);
     --avatar-rest-foreground: oklch(0.871 0.006 286.286);
     --edge-raised: oklch(0.54 0.011 285.63);
+    --input-hover: var(--edge-raised);
     --edge-overlay: oklch(1 0 0 / 0.06);
     --ring: oklch(0.86 0.0096 285.72);
     --success: oklch(0.72 0.2 142.5);
@@ -921,13 +905,15 @@
     --sidebar-accent: oklch(0.269 0.0098 285.6);
     --sidebar-accent-foreground: var(--foreground);
     --sidebar-border: oklch(0.269 0.0098 285.6);
+    --sidebar-ring: var(--ring);
   }
 
-  /* Increased contrast (WCAG 1.4.11): every edge steps up together, since raising only the fields is what made
-     them read as a different family. Link underlines step up one tier. Soft text reads at full strength and hints at the
-     support step; status and the other text tokens never move. */
-  @media (prefers-contrast: more) {
-    :root {
+  /* Increased contrast (WCAG 1.4.11): every edge steps up together, since raising only the fields made them read as a
+     different family. Link underlines step up one tier, soft text reads at full strength and hints at the support step;
+     status and the other text tokens never move. On .dark too: a dark scope in a light page declares its own edges. */
+  :root,
+  .dark {
+    @variant more-contrast {
       --border: var(--edge-raised);
       --input: var(--edge-raised);
       --input-hover: var(--foreground);
@@ -937,32 +923,12 @@
       --edge-overlay: var(--edge-raised);
       --edge-floating: 30%;
       --foreground-soft: var(--foreground);
-      --foreground-rest: var(--foreground);
       --panel-edge: var(--edge-raised);
       --avatar-rest-foreground: var(--foreground);
       --faint-foreground: var(--muted-foreground);
       --link-decoration: 65%;
       --link-decoration-strong: 100%;
     }
-  }
-
-  /* What Themer writes for a stored choice; the query above serves the OS setting even if no script runs. */
-  :root[data-contrast="more"] {
-    --border: var(--edge-raised);
-    --input: var(--edge-raised);
-    --input-hover: var(--foreground);
-    --glass-edge: var(--edge-raised);
-    --glass-edge-hover: var(--foreground);
-    --sidebar-border: var(--edge-raised);
-    --edge-overlay: var(--edge-raised);
-    --edge-floating: 30%;
-    --foreground-soft: var(--foreground);
-    --foreground-rest: var(--foreground);
-    --panel-edge: var(--edge-raised);
-    --avatar-rest-foreground: var(--foreground);
-    --faint-foreground: var(--muted-foreground);
-    --link-decoration: 65%;
-    --link-decoration-strong: 100%;
   }
 }
 
@@ -1044,34 +1010,5 @@
   .tsqd-open-btn-container,
   .TanStackRouterDevtools > button {
     display: none !important;
-  }
-}
-
-/* Cover content while navigation scrolls or restores position, then reveal the placed page.
-   The curtain excludes sidebar navigation. */
-@keyframes page-enter-curtain {
-  0% {
-    opacity: 1;
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.page-enter-curtain {
-  position: absolute;
-  inset: 0;
-  z-index: 90;
-  background: var(--background);
-  pointer-events: none;
-  animation: page-enter-curtain 220ms ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-enter-curtain {
-    animation: none;
-    opacity: 0;
   }
 }

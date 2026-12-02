@@ -1,7 +1,7 @@
 import type { Preview } from '@storybook/react-vite';
 import { LucideProvider } from 'lucide-react';
 import { appConfig } from 'shared';
-import '../src/styling/tailwind.css';
+import '../src/styling/tailwind.app.css';
 
 const preview: Preview = {
   decorators: [

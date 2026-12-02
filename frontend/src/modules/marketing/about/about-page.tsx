@@ -12,7 +12,7 @@ import { Hero } from '~/modules/marketing/about/hero';
 import { InfoCards } from '~/modules/marketing/about/info-cards';
 // import { Pricing } from '~/modules/marketing/about/pricing';
 import { Showcase } from '~/modules/marketing/about/showcase';
-import '~/modules/marketing/about/glow-button.css';
+import '~/modules/marketing/glow.css';
 import { AboutSection } from '~/modules/marketing/about/section';
 import { Standards } from '~/modules/marketing/about/standards';
 import { Why } from '~/modules/marketing/about/why';

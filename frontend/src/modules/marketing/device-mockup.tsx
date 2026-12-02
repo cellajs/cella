@@ -2,6 +2,7 @@ import { useInView } from '~/hooks/use-in-view';
 import { AttachmentsCarousel, type CarouselItemData } from '~/modules/attachment/attachments-carousel';
 import { DeviceMockupFrame, type DeviceType } from '~/modules/marketing/device-mockup-frame';
 import { useUIStore } from '~/modules/ui/ui-store';
+import '~/styling/plus-grain.css';
 import { cn } from '~/utils/cn';
 
 interface DeviceMockupProps {

@@ -40,8 +40,6 @@ export default defineConfig({
     'frontend/public/static/common/logo',
     'frontend/src/modules/common/logo-art.tsx',
     'frontend/src/modules/common/morph-animation',
-    'frontend/src/styling/app.css',
-    'frontend/src/styling/app-utilities.css',
     // Content: docs pages, the app's translations, and the routes of the app-owned marketing module
     'frontend/src/content',
     'shared/locales/en/app.json',

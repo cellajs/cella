@@ -1,3 +1,4 @@
+/* No part of the global stylesheet: a file that paints the grain imports this one. */
 :root {
   /* the + pixel language of the morph animation as an irregular 8x8 mask tile: a grain in
      every cell, varied in size and cut depth so the texture reads organic, never a raster;
@@ -15,15 +16,4 @@
     100% 100%;
   mask-repeat: repeat, no-repeat;
   mask-composite: intersect;
-}
-
-/* Inverted dither on the element itself (an img, an icon): it stays solid and full-color,
-   with the + grains punched out of it, like the animation's dissolving body */
-.plus-dither {
-  mask-image: linear-gradient(black, black), var(--grain-tile);
-  mask-size:
-    100% 100%,
-    calc(var(--grain-size, 5px) * 8) calc(var(--grain-size, 5px) * 8);
-  mask-repeat: no-repeat, repeat;
-  mask-composite: exclude;
 }
