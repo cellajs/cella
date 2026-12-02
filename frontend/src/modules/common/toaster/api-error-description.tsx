@@ -25,7 +25,7 @@ export function ApiErrorDescription({ message, cause, report }: ApiErrorDescript
       [t('c:request_id'), report.instance],
       [t('c:type'), report.type],
       [t('c:http_status'), report.status],
-      [t('c:request'), [report.method, report.path].filter(Boolean).join(' ')],
+      [t('c:docs.request'), [report.method, report.path].filter(Boolean).join(' ')],
       [t('c:timestamp'), report.timestamp],
     ];
     copyToClipboard(
