@@ -6,6 +6,6 @@ declare module 'i18next' {
     // Matches the runtime option: a dot is part of a key, never a path into nested objects
     keySeparator: false;
     parseInterpolation: false;
-    resources: Pick<LocaleResources, 'appError' | 'backend' | 'c' | 'error'>;
+    resources: Pick<LocaleResources, 'backend' | 'c' | 'error'>;
   }
 }

@@ -40,12 +40,8 @@ export default defineConfig({
     'frontend/public/static/common/logo',
     'frontend/src/modules/common/logo-art.tsx',
     'frontend/src/modules/common/morph-animation',
-    // Content: docs pages, the app's translations, and the routes of the app-owned marketing module
+    // Content: docs pages, the about page's texts, and the routes of the app-owned marketing module
     'frontend/src/content',
-    'shared/locales/en/app.json',
-    'shared/locales/nl/app.json',
-    'shared/locales/en/appError.json',
-    'shared/locales/nl/appError.json',
     'shared/locales/en/about.json',
     'shared/locales/nl/about.json',
     'frontend/src/routes/_public/_marketing',

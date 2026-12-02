@@ -11,7 +11,7 @@
 - translations equal to English
 - interpolations and tags that differ from English
 - plural forms a language lacks or never uses
-- the `common.json` keys `app.json` overrides
+- the template keys an app's `.app.json` file overrides
 
 `pnpm cella i18n unused` lists the keys no code names, here and in the local checkouts of the apps that `cella/cella.config.ts` names. `pnpm cella i18n rename c:old_key c:new_key` renames a key in every language and in the code, and lists the places that build the old key from a value, which it cannot rewrite.
 
@@ -76,13 +76,13 @@ No article or demonstrative stands before a noun slot (`this {{resource}}`): Dut
 | File | Content | Runtime namespace |
 | --- | --- | --- |
 | `common.json` | generic cella texts, frontend and backend, including the backend texts an app adds its own of per type (notification and digest lines), since only `c` takes app overrides | `c` |
-| `app.json` | app-specific texts, kept apart so upgrades never conflict with cella-owned `common.json` | `c` |
+| `common.app.json` | the app's own texts, and its wording of `common.json` keys. The template ships it empty | `c` |
 | `about.json` | marketing 'about' page | `about:` |
 | `error.json` | error texts, frontend and backend | `error:` |
 | `backend.json` | pure backend texts, mostly emails | `backend:` |
-| `appError.json` | the app's own error types, kept apart from cella-owned `error.json`. cella ships it empty and never syncs it. Add `<type>` (the title) and `<type>.text` (the explanation), then throw `new AppError(status, '<type>', severity)`: the type is typed from this file | `appError:`, tried before `error:` (`ns: ['appError', 'error']` in `backend/src/core/error.ts`) |
+| `error.app.json` | the app's own error types, and its wording of `error.json` ones. The template ships it empty. Add `<type>` (the title) and `<type>.text` (the explanation), then throw `new AppError(status, '<type>', severity)`: the type is typed from this file | `error:` |
 
-> [!IMPORTANT] `common.json` and `app.json` are **merged into one `c` namespace** at runtime: every key from either file is `t('c:key')`. No `app:` or `common:` namespace exists; `t('app:key')` resolves to nothing. The backend loads `common.json` under the same `c` namespace.
+> [!IMPORTANT] An app's `.app.json` file **merges into its template file's namespace** at runtime, and its keys win: `common.json` and `common.app.json` are the `c` namespace, `error.json` and `error.app.json` the `error` namespace. No `common:` or `common.app:` namespace exists; `t('common.app:key')` resolves to nothing.
 
 `namespaces.json` holds that merge rule, the files of each merged namespace in merge order with a later file's keys winning, and every other file is a namespace of its own. The frontend, the backend, the generated types and `pnpm cella i18n` all read it.
 

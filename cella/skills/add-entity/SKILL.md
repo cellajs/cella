@@ -35,11 +35,11 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 - **The new module folders** (`backend/src/modules/<name>/`, `frontend/src/modules/<name>/`): both
   module files declare `owner: 'app'`, and the CLI never merges an app module. Where attachment
   writes `'cella'` in a route tag or a schema's `x-tags`, write `'app'`.
-- **App-owned, never merged**: `shared/config/` (hierarchy, config, permissions), `shared/locales/*/app.json`,
-  `backend/drizzle/`.
+- **App-owned, never merged**: `shared/config/` (hierarchy, config, permissions), `backend/drizzle/`.
 - **App files**, pinned by their name, where the app's copy always wins: `backend/src/db/channel-tables.app.ts`,
   `backend/src/db/product-tables.app.ts`, `backend/src/modules.app.ts`, `backend/src/mocks/product-mocks.app.ts`,
-  `backend/src/schemas/schemas.app.ts`, `frontend/src/entity-sync-queries.app.ts`, `frontend/src/routes-config.app.tsx`.
+  `backend/src/schemas/schemas.app.ts`, `frontend/src/entity-sync-queries.app.ts`, `frontend/src/routes-config.app.tsx`,
+  `shared/locales/*/common.app.json`, `shared/locales/*/error.app.json`.
 - **Any other template file**: every change carries a `// fork: <why>` marker, or the next upgrade can
   merge it away. Look for a registration point first, and tell the user about each such edit.
 
@@ -191,7 +191,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
   with its `staticData.navTab`. A product shown inside another page (a panel, a sheet) needs no
   route: its `deepLinkParam` (step 6) opens it.
-- Locale keys in `shared/locales/en/app.json` and each other language the app ships: `<name>`,
+- Locale keys in `shared/locales/en/common.app.json` and each other language the app ships: `<name>`,
   `<name>_other` and the texts its UI shows.
 
 ## 5. Channel entity
@@ -259,7 +259,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   components go in the module's `route-logic.ts` and `route-components.tsx`.
 - `frontend/src/entity-sync-queries.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
   and pushes the canonical options of the products below it.
-- Locale keys in `shared/locales/en/app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
+- Locale keys in `shared/locales/en/common.app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
   tab of its parent, and the texts of its pages.
 
 ### Moving a product under it
@@ -317,7 +317,7 @@ exist need a data migration that gives them the new id column.
   creates and runs them ([Jobs](../../docs/JOBS.md)).
 - **A per-user client store** (recent picks): `idbKvStorage('<base>')` with `skipHydration: true`,
   registered in `frontend/src/query/local-user-stores.app.ts` (pinned).
-- **Error types of its own**: `<type>` and `<type>.text` in `shared/locales/en/appError.json`, thrown as
+- **Error types of its own**: `<type>` and `<type>.text` in `shared/locales/en/error.app.json`, thrown as
   `new AppError(status, '<type>', severity)`.
 - **Accessibility audit and load tests**: the new pages and their states in `cella/a11y.app.ts`
   (the app's own), with a placeholder for the slug; bench rows through `registerBenchSeed` in

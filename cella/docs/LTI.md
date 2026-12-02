@@ -219,7 +219,7 @@ LTI comes from education: its places are courses and groups, and its roles Instr
 
 The template's answers send LIS roles only. You pick your own from the whole LIS vocabulary, which holds Manager, Member and Officer beside the teaching roles. An LTI tool not on the template may read the teaching roles alone, as Moodle's takes a Manager as a learner: send your own choice beside Instructor or Learner.
 
-The template's texts call the place a page, and keep the word LTI for admins. In an education app, you put your own words, such as course and teacher, back through `app.json`.
+The template's texts call the place a page, and keep the word LTI for admins. In an education app, you put your own words, such as course and teacher, back through `common.app.json`.
 
 ## Reading members
 

@@ -6,6 +6,6 @@ declare module 'i18next' {
     // Matches the runtime option: with a separator, a key that is also another key's prefix types as `never`
     keySeparator: false;
     parseInterpolation: false;
-    resources: Pick<LocaleResources, 'about' | 'appError' | 'c' | 'error'>;
+    resources: Pick<LocaleResources, 'about' | 'c' | 'error'>;
   }
 }

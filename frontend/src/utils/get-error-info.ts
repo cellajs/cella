@@ -16,14 +16,14 @@ const statusKeys: Partial<Record<number, TKey>> = {
   429: 'error:too_many_requests',
 };
 
-/** An app's own error types (`appError.json`) are read before the template's (`error.json`), as the backend reads them. */
-const errorNamespaces = ['appError', 'error'];
-
-/** The key with the first namespace that holds it. */
-const findKey = (key: string) => errorNamespaces.map((namespace) => `${namespace}:${key}`).find(isTKey);
+/** The `error:` key, when the namespace holds it. */
+const findKey = (key: string): TKey | undefined => {
+  const namespaced = `error:${key}`;
+  return isTKey(namespaced) ? namespaced : undefined;
+};
 
 /**
- * The keys of the error namespaces that may describe the error, most specific first. An error names itself; the
+ * The keys of the `error` namespace that may describe the error, most specific first. An error names itself; the
  * route's `error` search param names it only when there is none.
  */
 function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): string[] {
