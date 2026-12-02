@@ -43,7 +43,6 @@ export default defineConfig({
     // Content: docs pages, the about page's texts, and the routes of the app-owned marketing module
     'frontend/src/content',
     'shared/locales/en/about.json',
-    'shared/locales/nl/about.json',
     'frontend/src/routes/_public/_marketing',
     'frontend/src/routes/_public/_marketing.tsx',
     // Accessibility results are about one product
