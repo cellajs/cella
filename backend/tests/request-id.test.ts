@@ -56,9 +56,12 @@ describe('request id', () => {
     expect(recorded).toEqual(expect.arrayContaining(answers.map(({ header }) => header)));
   });
 
-  it('opens no second server span for a dispatch from inside a request span', () => {
+  it('gives a dispatch from inside a request span an internal span, and no second server span', () => {
     const traceId = exported.find((span) => span.name === 'GET /outer')?.spanContext().traceId;
-    const servers = exported.filter((span) => span.kind === SpanKind.SERVER && span.spanContext().traceId === traceId);
-    expect(servers.map((span) => span.name)).toEqual(['GET /outer']);
+    const spans = exported.filter((span) => span.spanContext().traceId === traceId);
+    expect(spans.map((span) => [span.name, span.kind, span.attributes['http.response.status_code']])).toEqual([
+      ['GET /me', SpanKind.INTERNAL, 401],
+      ['GET /outer', SpanKind.SERVER, 204],
+    ]);
   });
 });

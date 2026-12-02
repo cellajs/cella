@@ -1,6 +1,6 @@
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { context, createContextKey } from '@opentelemetry/api';
+import { context, createContextKey, type Context as OtelContext, type Span, SpanKind, type SpanOptions, trace } from '@opentelemetry/api';
 import { unsuppressTracing } from '@opentelemetry/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { csrf } from 'hono/csrf';
@@ -45,23 +45,34 @@ const requestIdHeader = 'X-Request-Id';
 
 // The span records the request id from the response header: a trace is searchable by the id a user quotes. It also
 // records the browser's low-entropy client hints: its brand, its platform and whether it is a phone.
-const openRequestSpan = httpInstrumentationMiddleware({
+const requestSpanConfig = {
   serviceName: appConfig.name,
   serviceVersion: env.RELEASE_SHA,
   captureRequestHeaders: ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'],
   captureResponseHeaders: [requestIdHeader],
+};
+const openRequestSpan = httpInstrumentationMiddleware(requestSpanConfig);
+
+// `@hono/otel` opens its span through the four-argument `startActiveSpan`: here that span is an internal one.
+const internalSpans = new Proxy(trace.getTracer('@hono/otel'), {
+  get: (tracer, key, receiver) =>
+    key === 'startActiveSpan'
+      ? (name: string, options: SpanOptions, parent: OtelContext, run: (span: Span) => unknown) =>
+          tracer.startActiveSpan(name, { ...options, kind: SpanKind.INTERNAL }, parent, run)
+      : Reflect.get(tracer, key, receiver),
 });
+const openDispatchSpan = httpInstrumentationMiddleware({ ...requestSpanConfig, tracer: internalSpans });
 
 /** Set in the context of a request's span. */
 const requestSpanKey = createContextKey('backend request span');
 
 /**
  * Opens a request's server span, after lifting the suppression of tracing on a port of `tracedPorts` (`#/lib/tracing`).
- * A request dispatched in process from inside a request's span, such as an MCP tool call, opens none and sets no
- * attributes: its work belongs to that span, whose own attributes stay the request's.
+ * A request dispatched in process from inside one, such as an MCP tool call, gets an internal span with its route,
+ * status and error, and none of the attributes `setRequestSpanAttributes` gives the request.
  */
 export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
-  if (context.active().getValue(requestSpanKey)) return next();
+  if (context.active().getValue(requestSpanKey)) return openDispatchSpan(ctx, next);
   const lifted = unsuppressTracing(context.active()).setValue(requestSpanKey, true);
   return context.with(lifted, () =>
     openRequestSpan(ctx, async () => {

@@ -69,7 +69,7 @@ Give a new service the parts below. CDC is the reference:
 - [index.ts](../../cdc/src/index.ts) starts telemetry, then a graceful shutdown that flushes it when the process is told to stop.
 - A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/health-app.ts)).
 - A service that runs as a `SERVICE` of the backend image starts the backend's SDK from [tracing.ts](../../backend/src/lib/tracing.ts) and imports it on its entry's first line, as a bare import. A `pg` loaded before it makes no query span.
-- A request makes at most one server span. The tracing middleware of `createBaseApp` opens it on a listener whose port [tracing.ts](../../backend/src/lib/tracing.ts) lists, and the HTTP instrumentation on any other. Declaring `baseApp` in `appWorkers` lists the port of an app worker built on `createBaseApp`. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
+- A service built on `createBaseApp` declares `baseApp` in `appWorkers`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
 
 ### Metrics
 

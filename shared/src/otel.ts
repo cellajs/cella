@@ -140,7 +140,10 @@ export interface OtelSDKOptions {
   flushOnShutdown?: boolean;
   /** Enable the instrumentations `instrumentations()` lists (default: true). Set false for workers without HTTP. */
   autoInstrumentations?: boolean;
-  /** The ports of this process's listeners whose app mounts the Hono tracing middleware (default: none). */
+  /**
+   * The ports whose incoming requests the HTTP instrumentation opens no span for (default: none). The app on each lifts
+   * the suppression of tracing and opens the request's span, as the backend's `instrumentRequest` does, or its requests make none.
+   */
   tracedPorts?: readonly number[];
   /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */
   spanProcessors?: SpanProcessor[];
