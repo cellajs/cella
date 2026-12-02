@@ -41,6 +41,7 @@ const cdcMessageSchema = z.union([
     movedFrom: rowDataSchema.nullable().optional(),
     // Optional: a worker of an earlier release sends none, and the live signal then goes without one.
     signalVersions: z.record(z.string(), z.number().int()).optional(),
+    formerMemberIds: z.array(z.string()).optional(),
     _trace: messageTraceSchema.optional(),
   }),
 ]);
@@ -53,7 +54,8 @@ export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 function eventOf(message: CdcMessage): ActivityEvent {
   const trace = message._trace ?? null;
   if ('rows' in message) return { ...message.activity, rows: message.rows, rowData: null, trace };
-  return { ...message.activity, rowData: message.rowData, rows: null, signalVersions: message.signalVersions, trace };
+  const { rowData, signalVersions, formerMemberIds } = message;
+  return { ...message.activity, rowData, rows: null, signalVersions, formerMemberIds, trace };
 }
 
 /** The worker pushes its health report several times within this span, so a connection that sends nothing this long is dead. */

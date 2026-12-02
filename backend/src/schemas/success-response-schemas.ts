@@ -29,7 +29,7 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
     .object({ ...Object.fromEntries(Object.entries(schema.shape).filter(([key]) => kept.has(key))), deletedAt: z.string() })
     .describe('A soft-deleted row: the fields that place it, without its content.');
   const totalSize = totalSizeSchema.describe(
-    "Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.",
+    "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.",
   );
   return paginationSchema(z.union([schema, tombstone]), totalSize);
 };

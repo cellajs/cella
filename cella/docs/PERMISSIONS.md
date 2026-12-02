@@ -134,7 +134,7 @@ A channel has no home: a grant above it counts in full for it.
 
 Say your app makes projects the parent of attachments. An organization member then opens a project's attachments only through a role in that project, and an elevated organization admin opens them all.
 
-A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one.
+A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one. An organization membership at a role `organizationRoles` names ends after the commit that ends its holder's last membership below the organization, a channel's delete included (`memberships-listeners.ts`); one at the organization's most privileged role stays.
 
 You declare a channel's roles from most to least privileged. That order decides who may grant what:
 

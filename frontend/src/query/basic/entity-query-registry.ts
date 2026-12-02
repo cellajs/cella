@@ -1,7 +1,6 @@
 import { type EntityType, isProduct, type ProductEntityType, type SeqRange } from 'shared';
 import { pageSizeCap } from 'shared/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
 import type { ItemData } from '~/query/basic/types';
 
 /** Minimal query keys interface needed by stream handlers. */
@@ -26,16 +25,19 @@ export function seqOf(row: ItemData): number | undefined {
 }
 
 /** The first row a range read answered outside its range: a server that ignored the range answers an ordinary page, with no tombstones. */
-export function rowOutsideRange(rows: ItemData[], { afterSeq, untilSeq }: SeqRange): ItemData | undefined {
+export function rowOutsideRange(rows: ItemData[], { afterSeq, untilSeq, afterId }: SeqRange): ItemData | undefined {
   return rows.find((row) => {
     const seq = seqOf(row);
-    return seq !== undefined && (seq <= afterSeq || seq > untilSeq);
+    if (seq === undefined) return false;
+    // Lowercase uuids compare as text in the order the database compares them
+    const afterStart = seq > afterSeq || (seq === afterSeq && afterId !== undefined && row.id > afterId);
+    return !afterStart || seq > untilSeq;
   });
 }
 
 /**
  * Fetches one sequence range for catchup, optionally narrowed to a subtree. `query` holds the range and the chunk size,
- * ready to spread into the product's list request.
+ * ready to spread whole into the product's list request: a reader of every row also sends `afterId` in it.
  */
 type RangeFetch = (request: {
   organizationId: string;
@@ -46,23 +48,9 @@ type RangeFetch = (request: {
   rangeKey?: string;
 }) => Promise<{ results: ItemData[]; totalSize: number }>;
 
-/**
- * Fetches one page of the product's plain list in a scope, optionally narrowed to a subtree, in an order that holds from
- * page to page. It answers rows a range read cannot reach, such as a row whose sequence position is not stamped yet. Its
- * `totalSize` must be an exact count (`exactTotal` where a list may report a counter): a reader decides by it whether
- * it read every row.
- */
-type ListFetch = (request: {
-  organizationId: string;
-  tenantId: string;
-  channelId?: string;
-  query: PageRequest;
-}) => Promise<{ results: ItemData[]; totalSize: number; nextPageToken?: string }>;
-
 /** Registry decoupling entity modules from stream handlers: modules register keys at load time, stream/cache code looks them up by entityType. */
 const entityQueryKeysRegistry = new Map<EntityType, EntityQueryKeys>();
 const rangeFetchRegistry = new Map<EntityType, RangeFetch>();
-const listFetchRegistry = new Map<EntityType, ListFetch>();
 const equalityFilterKeysRegistry = new Map<EntityType, readonly string[]>();
 
 const sentinelOrg = '__org__';
@@ -93,11 +81,10 @@ function assertKeyContract(entityType: EntityType, keys: EntityQueryKeys): void 
 }
 
 /** Canonical list data must use home keys, because live sync placement and channel observation derive from that shape; hand-written keys fail validation. */
-export function registerEntityQueryKeys(entityType: EntityType, keys: EntityQueryKeys, rangeFetch?: RangeFetch, listFetch?: ListFetch): void {
+export function registerEntityQueryKeys(entityType: EntityType, keys: EntityQueryKeys, rangeFetch?: RangeFetch): void {
   assertKeyContract(entityType, keys);
   entityQueryKeysRegistry.set(entityType, keys);
   if (rangeFetch) rangeFetchRegistry.set(entityType, rangeFetch);
-  if (listFetch) listFetchRegistry.set(entityType, listFetch);
 }
 
 /** Throws if the entity type was not registered. All types must register before stream/cache code runs. */
@@ -119,9 +106,6 @@ export const getRegisteredProductEntityTypes = (): ProductEntityType[] => getReg
 
 /** Undefined when the entity type does not support range fetching. */
 export const getEntityRangeFetch = (entityType: ProductEntityType): RangeFetch | undefined => rangeFetchRegistry.get(entityType);
-
-/** Undefined when the entity type registers no plain list read; a reader of every row then cannot tell it read them all. */
-export const getEntityListFetch = (entityType: ProductEntityType): ListFetch | undefined => listFetchRegistry.get(entityType);
 
 /**
  * Declares list filter keys a row matches only when its field of the same name equals the filter value, as `itemId` on a `{ itemId }`

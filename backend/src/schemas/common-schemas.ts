@@ -35,6 +35,8 @@ const lengthError = (name: string, min: number) => translatedError('error:invali
 
 export const validIdSchema = z.string().max(maxLength.id);
 
+export const validUuidSchema = z.uuid(translatedError('error:invalid_id'));
+
 /** A path parameter of a route that takes `?slug=true`: an id, or a slug as long as the slug column holds. */
 export const validIdOrSlugSchema = z.string().max(maxLength.field);
 
@@ -153,13 +155,22 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
 const seqRangeShape = {
   afterSeq: integerQuerySchema().optional().describe('Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.'),
   untilSeq: integerQuerySchema().optional().describe('Range read for sync: the last sequence position to return. Requires afterSeq.'),
+  afterId: validUuidSchema
+    .optional()
+    .describe(
+      'Range read: start after this row in (seq, id) order, among the rows at `afterSeq` too. A row not stamped yet holds seq 0: from `afterSeq` 0 and the nil uuid a read answers those first, and each next read continues after the last row returned.',
+    ),
 };
 
-type SeqRangeQuery = { afterSeq?: number; untilSeq?: number; q?: string; pageToken?: string; skip: number };
+type SeqRangeQuery = { afterSeq?: number; untilSeq?: number; afterId?: string; q?: string; pageToken?: string; skip: number };
 
-/** A range read pairs both bounds and takes no search, no page token and no skip. */
-const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
-  if (afterSeq === undefined && untilSeq === undefined) return;
+/** A range read pairs both bounds and takes no search, no page token and no skip; `afterId` comes only with a range. */
+const refineSeqRange = ({ afterSeq, untilSeq, afterId, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
+  if (afterSeq === undefined && untilSeq === undefined) {
+    if (afterId !== undefined)
+      ctx.addIssue({ code: 'custom', path: ['afterId'], message: 'afterId continues a range read: it needs afterSeq and untilSeq' });
+    return;
+  }
   if (afterSeq === undefined || untilSeq === undefined) {
     ctx.addIssue({ code: 'custom', path: [afterSeq === undefined ? 'afterSeq' : 'untilSeq'], message: 'A range read needs afterSeq and untilSeq' });
   } else if (afterSeq >= untilSeq) {
@@ -175,9 +186,9 @@ const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuer
 };
 
 /**
- * A product list query: paging, search, `afterSeq` and `untilSeq`, and the product's own params in `shape`. With both
- * bounds it is a range read for sync: the rows stamped with a sequence position in (afterSeq, untilSeq], deleted rows
- * included, in sequence order.
+ * A product list query: paging, search, `afterSeq`, `untilSeq` and `afterId`, and the product's own params in `shape`.
+ * With both bounds it is a range read for sync: the rows stamped with a sequence position in (afterSeq, untilSeq], deleted
+ * rows included, in sequence order; `afterId` moves the start to a row, unstamped ones included.
  */
 export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
   listQuerySchema
@@ -190,13 +201,6 @@ export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
  * @public
  */
 export const fullResponseQuerySchema = z.object({ fullResponse: booleanTransformSchema.optional() });
-
-/** A list's `exactTotal`: the one way to an exact `totalSize` on a list that may otherwise report a counter. */
-export const exactTotalSchema = booleanTransformSchema
-  .optional()
-  .describe(
-    'Counts the rows for `totalSize`. Without it an organization-wide read without a filter reports a counter the change stream keeps: it leaves out a row the stream has not processed yet and still holds one deleted meanwhile.',
-  );
 
 const includeOptions = ['counts', 'membership', 'members', 'mfa'] as const;
 export type IncludeOption = (typeof includeOptions)[number];
@@ -242,8 +246,6 @@ export const refineWithType =
   (val: T, ctx: z.RefinementCtx) => {
     if (!check(val)) ctx.addIssue({ code: 'custom', message: t(`error:${errorType}`), input: val, params: { type: errorType } });
   };
-
-export const validUuidSchema = z.uuid(translatedError('error:invalid_id'));
 
 /** A bounded list of ids that names each row once: the ids a body picks, or the rows a host row relates to. */
 export const uniqueIdsSchema = (maxItems = 50) =>

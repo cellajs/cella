@@ -139,4 +139,9 @@ export type EntityActionType = (typeof appConfig.entityActions)[number];
 export interface SeqRange {
   afterSeq: number;
   untilSeq: number;
+  /**
+   * Starts the read after this row in (seq, id) order, among the rows at `afterSeq` too. A row the change stream has
+   * not stamped holds seq 0: from `afterSeq` 0 and the nil uuid, a read answers those first.
+   */
+  afterId?: string;
 }

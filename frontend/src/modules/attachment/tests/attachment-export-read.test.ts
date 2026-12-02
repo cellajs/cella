@@ -8,29 +8,22 @@ vi.mock('~/utils/wait-for', async (importOriginal) => {
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { matches: [] } }) }));
 
 type Row = { id: string; seq: number; deletedAt: string | null };
-type Query = { afterSeq?: number; untilSeq?: number; maxPageSize: number; skip?: number; exactTotal?: boolean };
+type Query = { afterSeq?: number; untilSeq?: number; afterId?: string; maxPageSize: number };
 
-/**
- * The attachments the server holds, and deletes CDC has not processed yet. The organization-wide list's total is the
- * counter unless `exactTotal` asks for a count: the counter lacks a row CDC has not stamped and still holds those deletes.
- */
-const server = { rows: [] as Row[], unprocessedDeletes: 0 };
+/** The attachments the server holds; a row CDC has not stamped yet holds seq 0. */
+const server = { rows: [] as Row[] };
 
+// The attachments route as it serves a range read: a request that lost `afterId` on its way reads no unstamped row.
 vi.mock('sdk', async (importOriginal) => {
   const actual: object = await importOriginal();
   return {
     ...actual,
-    listAttachments: async ({ query: { afterSeq, untilSeq = 0, maxPageSize, skip = 0, exactTotal } }: { query: Query }) => {
-      if (afterSeq !== undefined) {
-        const results = server.rows
-          .filter((row) => row.seq > afterSeq && row.seq <= untilSeq)
-          .sort((a, b) => a.seq - b.seq)
-          .slice(0, maxPageSize);
-        return { results, totalSize: results.length };
-      }
-      const listed = server.rows.filter((row) => row.deletedAt === null);
-      const counter = listed.filter((row) => row.seq > 0).length + server.unprocessedDeletes;
-      return { results: listed.slice(skip, skip + maxPageSize), totalSize: exactTotal ? listed.length : counter };
+    listAttachments: async ({ query: { afterSeq = 0, untilSeq = 0, afterId, maxPageSize } }: { query: Query }) => {
+      const results = server.rows
+        .filter((row) => (row.seq > afterSeq || (row.seq === afterSeq && afterId !== undefined && row.id > afterId)) && row.seq <= untilSeq)
+        .sort((a, b) => a.seq - b.seq || (a.id < b.id ? -1 : 1))
+        .slice(0, maxPageSize);
+      return { results, totalSize: results.length };
     },
   };
 });
@@ -39,21 +32,18 @@ const { readAllRows } = await import('~/modules/bundle/on-demand/read-all-rows')
 await import('~/modules/attachment/query');
 
 const id = (n: number) => `019a0000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const stamped = (count: number): Row[] => Array.from({ length: count }, (_, n) => ({ id: id(n), seq: n + 1, deletedAt: null }));
 const scope = { tenantId: 't', organizationId: 'o' };
 
-// An export decides by the list's total whether its range read missed a row: a counter that trails the change stream misleads it
-describe('readAllRows of attachments while the organization counter trails', () => {
-  it('reads a row CDC has not stamped, which the counter lacks', async () => {
-    server.rows = [...stamped(500), { id: id(9000), seq: 0, deletedAt: null }];
-    server.unprocessedDeletes = 0;
-    expect((await readAllRows('attachment', scope)).map((row) => row.id)).toContain(id(9000));
-  });
+describe('readAllRows of attachments', () => {
+  it('reads the rows CDC has not stamped through the range fetch the attachment module registers', async () => {
+    const unstamped = Array.from({ length: 1200 }, (_, n): Row => ({ id: id(n), seq: 0, deletedAt: null }));
+    const stamped = Array.from({ length: 300 }, (_, n): Row => ({ id: id(5000 + n), seq: n + 1, deletedAt: null }));
+    server.rows = [...stamped, ...unstamped];
+    stamped[3].deletedAt = '2026-12-01T00:00:00.000Z';
 
-  it('reads every live row while the counter still holds a row deleted meanwhile', async () => {
-    server.rows = stamped(500);
-    server.rows[3].deletedAt = '2026-12-01T00:00:00.000Z';
-    server.unprocessedDeletes = 1;
-    expect(await readAllRows('attachment', scope)).toHaveLength(499);
+    const read = await readAllRows('attachment', scope);
+    expect(read).toHaveLength(1499);
+    expect(new Set(read.map((row) => row.id)).size).toBe(1499);
+    expect(read.map((row) => row.id)).not.toContain(stamped[3].id);
   });
 });

@@ -29,7 +29,7 @@ import type {
   ChannelBundleScope,
 } from '~/modules/bundle/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { getEntityListFetch, getEntityRangeFetch } from '~/query/basic/entity-query-registry';
+import { getEntityRangeFetch } from '~/query/basic/entity-query-registry';
 import { readRequest } from '~/query/basic/read-whole-list';
 import type { ItemData } from '~/query/basic/types';
 import { queryClient } from '~/query/query-client';
@@ -198,8 +198,8 @@ export async function* channelBundleEntries(
   const rowsByType = new Map<ProductEntityType, ItemData[]>();
   const skipped: BundleManifestContent['skipped'] = [];
   for (const entityType of productTypes) {
-    // Without both reads no reader can tell it holds every row: the manifest names the type it left out
-    if (!getEntityRangeFetch(entityType) || !getEntityListFetch(entityType)) {
+    // Without a range read the type's rows cannot be read: the manifest names the type it left out
+    if (!getEntityRangeFetch(entityType)) {
       skipped.push({ entityType, reason: 'unreadable' });
       continue;
     }

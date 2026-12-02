@@ -659,9 +659,9 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {string=} options.query.q - `string` (optional)
  * @param {integer=} options.query.afterSeq - `integer` (optional)
  * @param {integer=} options.query.untilSeq - `integer` (optional)
+ * @param {string=} options.query.afterId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
- * @param {enum | boolean=} options.query.exactTotal - `enum | boolean` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listAttachments = <ThrowOnError extends boolean = true>(
@@ -2049,6 +2049,7 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.q - `string` (optional)
  * @param {integer=} options.query.afterSeq - `integer` (optional)
  * @param {integer=} options.query.untilSeq - `integer` (optional)
+ * @param {string=} options.query.afterId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
