@@ -126,6 +126,7 @@ commit; `--json` lists `{ path, status }` per file). Follow-up triage commits ma
 
 | Finding | Action |
 |---|---|
+| Same as the head of the app's own open upstream PR (`git fetch cella-upstream pull/<n>/head`, then `git diff FETCH_HEAD -- <path>` is empty) | Pending upstream: keep it, and take the PR's copy in a conflict. It clears at the first upgrade after the PR merges; upgrade after that merge where you can. |
 | No fork marker, no known axis | Accidental drift: revert the file to upstream. |
 | Generic improvement the app authored | Contribute upstream; do not protect. Nothing to run in the app: the template maintainers adopt it from the app's trunk with `pnpm cella adopt`, a template-side command that needs `forks` in the config. |
 | App payload inside a cella-owned barrel/registry | Move the payload to a fork-owned file, import it directly, revert the barrel. |

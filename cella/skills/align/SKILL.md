@@ -12,7 +12,8 @@ it. Open alignments are a to-do list, not a gate: one left for later stays liste
 
 ## 1. Inventory
 
-From the repo root:
+From the repo root, after a `pnpm install` when `package.json` changed since the last one. pnpm
+otherwise installs before the script and prints its progress ahead of the JSON.
 
 ```sh
 pnpm cella align --json
