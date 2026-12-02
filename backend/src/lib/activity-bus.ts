@@ -50,6 +50,8 @@ export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, 
   rows: null;
   /** The versions of the signals this change moved, as the worker counted them: empty when it moved none, absent when delivered again. */
   signalVersions?: Record<string, number>;
+  /** On the delete of a channel below the organization: the users whose memberships went with it, which send no event of their own. */
+  formerMemberIds?: string[];
 }
 
 /**

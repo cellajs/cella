@@ -46,6 +46,14 @@ export const resolveOrganizationMembershipRole = (
   return explicit;
 };
 
+/** The organization roles a membership below the organization brings along: those some channel's `organizationRoles` names. */
+export const broughtAlongOrganizationRoles = (hierarchy: EntityHierarchy = appHierarchy): ReadonlySet<string> =>
+  new Set(
+    hierarchy.channelTypes.flatMap((channelType) =>
+      hierarchy.getRoles(channelType).flatMap((role) => hierarchy.getOrganizationRole(channelType, role) ?? []),
+    ),
+  );
+
 /** A channel's parent in `menuStructure`, whose membership one below it brings along. */
 interface MenuParent<C extends string = ChannelEntityType> {
   channelType: C;

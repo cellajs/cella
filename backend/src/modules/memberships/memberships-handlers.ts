@@ -1,5 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
+import '#/modules/memberships/memberships-listeners';
 import { membershipRoutes } from '#/modules/memberships/memberships-routes';
 import { createMembershipsOp } from '#/modules/memberships/operations/create-memberships';
 import { deleteMembershipsOp } from '#/modules/memberships/operations/delete-memberships';

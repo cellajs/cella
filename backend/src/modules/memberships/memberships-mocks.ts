@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, type ChannelEntityType, type EntityIdColumns, type EntityRole, hierarchy } from 'shared';
 import { mockPaginated, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { broughtAlongOrganizationRoles } from '#/modules/memberships/helpers/membership-helpers';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import { mockActorRef, mockUserBase } from '#/schemas/entity-base-mocks';
@@ -57,12 +58,7 @@ type MockMembershipBaseOptions = {
   role?: EntityRole;
 };
 
-/** The organization roles a membership below the organization brings along (`organizationRoles`). */
-const broughtAlongRoles = new Set<string>(
-  appConfig.channelEntityTypes.flatMap((channelType) =>
-    hierarchy.getRoles(channelType).flatMap((role) => hierarchy.getOrganizationRole(channelType, role) ?? []),
-  ),
-);
+const broughtAlongRoles = broughtAlongOrganizationRoles();
 
 /**
  * A random role of a channel type. An organization membership draws no role a channel below it brings along, while
