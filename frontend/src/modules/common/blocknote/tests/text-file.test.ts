@@ -128,6 +128,7 @@ describe('the name content gives its file', () => {
     ['an interface', { type: 'code', language: 'typescript', text: 'import x from "y";\n\ninterface BoardDefaults {\n}' }, 'BoardDefaults'],
     ['a Python function', { type: 'code', language: 'python', text: 'import os\n\ndef main():\n    pass' }, 'main'],
     ['an HTML title', { type: 'code', language: 'html', text: '<html><head><title>Q3 <b>plan</b></title></head></html>' }, 'Q3 plan'],
+    ['an HTML title with entities', { type: 'code', language: 'html', text: '<title>Q&amp;A &lt;draft&gt;</title>' }, 'Q&A draft'],
     ['code that declares nothing', { type: 'code', language: 'typescript', text: 'foo(bar);\nbaz();' }, undefined],
     ['JSON', { type: 'code', language: 'json', text: '{ "const": "x" }' }, undefined],
     ['a Markdown heading', { type: 'markdown', text: 'Intro\n\n## Release notes **0.5.5** ##\n\n# Later' }, 'Release notes 0.5.5'],
