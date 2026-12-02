@@ -28,7 +28,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Each product module's `query.ts` that registers a range fetch: a fourth argument that spreads its `query` into the list request with `orderBy: 'createdAt asc'` and `exactTotal: true`, as `attachment/query.ts` does.
+1. Each product module's `query.ts` that registers a range fetch: a fourth argument that spreads its `query` into the list request with `orderBy: 'createdAt asc'`, as `attachment/query.ts` does, and `exactTotal: true` only where the list route takes it, as the attachments route does: a route that always counts exactly has no such parameter.
 2. Each channel module below the organization: `readOne` on its module config, as `organization-module.tsx` does.
 3. Optional, per module: a `bundleSection` for a table or documents of its rows (`attachment/bundle-section.ts` is the reference).
 
