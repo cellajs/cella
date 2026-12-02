@@ -208,7 +208,7 @@ One name per concept across code and docs:
 | **operator key** | A one-day key of the `<app>-operator` application, or of a member of the `<app>-operators` group, for privileged work: no IAM write. An install's Owner moment makes the first. Later ones are made in the console at each sitting. |
 | **observer key** | The read-only `<app>-observer` key, from any address. Kept in `~/.config/<app>/observer.env`. |
 | **deploy key** | An environment's `<slug>-<mode>-ci-deploy` key, which its main job deploys with. |
-| **uploads key** | An environment's `<slug>-<mode>-uploads` key, which signs the backend's uploads and presigned URLs, kept in the runtime folder. |
+| **uploads key** | An environment's `<slug>-<mode>-uploads` key, which signs the backend's uploads and presigned URLs and lets the jobs service delete the files of deleted rows, kept in the runtime folder. |
 | **Transloadit key** | The app's `<app>-transloadit` key, which only writes objects of the upload buckets. Kept in Transloadit's Template Credentials. |
 | **privileged** | A resource only an apply on the operator key changes. |
 | **boot plan** | JSON cloud-init writes for the agent: role, services, links, agent ports. No key and no secret value. |

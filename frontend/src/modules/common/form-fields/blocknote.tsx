@@ -12,6 +12,8 @@ export type BlockNoteContentFormFieldProps<TFieldValues extends FieldValues> = B
   baseBlockNoteProps: Omit<CommonBlockNoteProps, 'defaultValue'>;
   autoFocus?: boolean;
   containerClassName?: string;
+  /** False drops the input frame (border, focus ring, inset padding), for a host whose own chrome frames the editor. */
+  framed?: boolean;
   /** The editor's handle, for a form's own "Add files" control (`addFiles`). */
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
 };
@@ -28,6 +30,7 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
   disabled,
   autoFocus,
   containerClassName,
+  framed = true,
   contentApiRef,
   baseBlockNoteProps,
 }: BlockNoteContentFormFieldProps<TFieldValues>) {
@@ -58,8 +61,9 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
               {...baseBlockNoteProps}
               // The input frame, ringed while focus is inside; a form sets the side-menu gutter with `--bn-field-inset`
               className={cn(
-                'bn-field focus-within-effect border-input bg-background rounded-md border text-sm',
-                invalid && 'border-destructive',
+                'text-sm',
+                framed && 'bn-field focus-within-effect border-input bg-background rounded-md border',
+                framed && invalid && 'border-destructive',
                 baseBlockNoteProps.className,
               )}
             />

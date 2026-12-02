@@ -43,10 +43,10 @@ interface BaseEntityGridProps<TEntity extends { id: string }> {
 // Total subscriptions need a key unconditionally; this one never matches a cached list.
 const noTotalKey: QueryKey = ['entity-grid', 'no-total'];
 
-function EntityGridSkeleton({ tileHeight = 215 }: { tileHeight?: number }) {
+function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: number; count?: number }) {
   return (
     <div className={cn(entityGridClass, 'mount-fade mb-12 duration-300')}>
-      {Array.from({ length: 6 }).map((_, index) => (
+      {Array.from({ length: count }).map((_, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
         <Skeleton key={index} className="w-full rounded-lg" style={{ height: `${tileHeight}px` }} />
       ))}
@@ -59,7 +59,10 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   const { t } = useTranslation();
   const total = useListQueryTotal(props.queryKey ?? noTotalKey);
 
-  if (props.isLoading || !entities) return <EntityGridSkeleton tileHeight={props.skeletonHeight} />;
+  // The skeleton draws as many tiles as a limited view shows. What follows the grid stays put when they land.
+  if (props.isLoading || !entities) {
+    return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={props.limitedView ? gridPreviewLimit : undefined} />;
+  }
 
   if (!isFetching && !error && entities.length === 0) {
     const resource = t(props.label, { count: 0 });
