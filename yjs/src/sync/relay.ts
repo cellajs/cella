@@ -16,6 +16,8 @@ import {
   yjsAwarenessRateLimit,
   yjsCompactDebounceMs,
   yjsCompactMaxWaitMs,
+  yjsCompactRetryMaxMs,
+  yjsCompactRetryMs,
 } from '../constants';
 import { appendUpdate, findDocument, findLog, seedDocument } from '../data/storage';
 import { log } from '../lib/pino';
@@ -25,10 +27,12 @@ import {
   broadcastToCollab,
   type CollabSession,
   claimAwarenessClient,
+  encodeRefusal,
   endCollab,
   getCollab,
   getCollabs,
   leaveCollab,
+  recordVerdict,
   setUnseenRowHandler,
   withDocumentLock,
 } from './session-manager';
@@ -370,6 +374,8 @@ async function loadDocumentState(collab: CollabSession, ws?: WebSocket): Promise
   if (collab.generation === null) {
     // The session's first load: no socket of it holds any of the document yet, and every handshake answers with all of it.
     for (const row of accepted) collab.seen.add(row.id);
+    // A log an earlier session or the HTTP routes left unwritten is posted without an edit: its verdict reaches the sockets.
+    if (accepted.length > 0) scheduleCompaction(collab);
   } else if (relayRows(collab, accepted, ws) > 0) {
     scheduleCompaction(collab);
   }
@@ -400,6 +406,8 @@ async function handleSyncStep1(ctx: SocketContext, collab: CollabSession, ws: We
     if (!doc || ws.readyState !== ws.OPEN) return;
 
     ws.send(encodeGeneration(doc.generation));
+    // Ahead of the Step2: a client clears a refusal its socket's handshake did not repeat.
+    if (collab.refusal) ws.send(encodeRefusal(collab.refusal));
     ctx.awaitingReply = true;
     if (!doc.state) {
       ws.send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));
@@ -534,7 +542,7 @@ function scheduleCompaction(collab: CollabSession): void {
  */
 export async function runCompaction(collab: CollabSession): Promise<CompactionResult> {
   collab.compactDueAt = undefined;
-  return withDocumentLock(collab, async () => {
+  const outcome = await withDocumentLock(collab, async () => {
     try {
       const result = await compactDocument(collab.scope, collab.generation, {
         // Rows a missed notification left unrelayed reach the sockets before they fold into the base.
@@ -542,12 +550,33 @@ export async function runCompaction(collab: CollabSession): Promise<CompactionRe
         removed: (ids) => {
           for (const id of ids) collab.seen.delete(id);
         },
+        written: () => recordVerdict(collab, 'ok'),
       });
       if (result === 'retired' || result === 'reseeded') endCollab(collab, result);
+      else recordVerdict(collab, result);
       return result;
     } catch (err) {
       log.error(`Compaction failed for ${docKey(collab.scope)}`, { err });
       return 'retry';
     }
   });
+  scheduleRetry(collab, outcome);
+  return outcome;
+}
+
+// Only an edit schedules a window: without a retry the log, and the verdict the sockets were told, wait for one. Without a socket the finish posts.
+function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
+  const live = () => getCollab(collab.scope) === collab && collab.clients.size > 0;
+  if (result !== 'retry' || !live()) {
+    collab.retryDelayMs = undefined;
+    return;
+  }
+  collab.retryDelayMs = Math.min(collab.retryDelayMs === undefined ? yjsCompactRetryMs : collab.retryDelayMs * 2, yjsCompactRetryMaxMs);
+  // An update logged during the run armed its own window, which posts first
+  if (collab.compactTimer) return;
+  collab.compactTimer = setTimeout(() => {
+    collab.compactTimer = undefined;
+    if (live()) void runCompaction(collab);
+    else collab.retryDelayMs = undefined;
+  }, collab.retryDelayMs);
 }

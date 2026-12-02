@@ -9,7 +9,7 @@ import {
   FileTextIcon,
   PresentationIcon,
 } from 'lucide-react';
-import { type FileKindName, fileKindOf } from 'shared/utils/file-kind';
+import { type FileKindName, fileKindOf, textFileTypeOf } from 'shared/utils/file-kind';
 import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
 
@@ -33,16 +33,19 @@ const fileKinds: Record<FileKindName, FileKind> = {
   file: { icon: FileIcon, label: 'c:file' },
 };
 
-/** The icon and word of a file's kind, from its content type; a plain file for an unknown or absent one. */
-export const getFileKind = (contentType?: string): FileKind => fileKinds[fileKindOf(contentType)];
+/** The icon and word of a file's kind, from its content type or a text format's name; a plain file for an unknown or absent one. */
+export const getFileKind = (contentType?: string, name?: string): FileKind => fileKinds[fileKindOf(contentType, name)];
 
 /** The icon and word of a kind of file. */
 export const fileKindView = (kind: FileKindName): FileKind => fileKinds[kind];
 
 export const getFileIcon = (contentType?: string) => getFileKind(contentType).icon;
 
-/** Whether a file's content reads as text: plain text, Markdown, CSV, JSON. */
-export const isTextFile = (contentType?: string) => !!contentType && (contentType.startsWith('text/') || contentType.includes('json'));
+/** Whether a file's content reads as text: plain text, Markdown, CSV, JSON, code. A text format's name decides before the content type. */
+export const isTextFile = (contentType?: string, name?: string) => {
+  const type = textFileTypeOf(name) ?? contentType;
+  return !!type && (type.startsWith('text/') || type.includes('json'));
+};
 
 interface FilePlaceholderProps {
   contentType?: string;

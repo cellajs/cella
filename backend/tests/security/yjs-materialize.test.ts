@@ -8,6 +8,7 @@ import { serviceSecret } from '#/env';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
+import { maxLength } from '#/schemas';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { adminDb, expectRefusal } from '../helpers';
@@ -126,6 +127,22 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
       { ...bodyFor(ownScope(), 'too many row ids'), serverRowIds: Array.from({ length: 10_001 }, (_, i) => i + 1) },
     ];
     for (const refused of bodies) await expectRefusal(await materialize(refused), 400, 'invalid_request', refused.description);
+    expect((await stored())?.description).toBe(original);
+  });
+
+  it('names the refusal of a description the entity never takes as it stands, which the relay shows its editors: 413 past its length, nested_too_deep past its depth', async () => {
+    const long = JSON.stringify([
+      { id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text: 'x'.repeat(maxLength.html), styles: {} }], children: [] },
+    ]);
+    const tooLong = bodyFor(ownScope(), 'too long');
+    // Under the listener's body limit: the route's own cap on the description answers.
+    expect(JSON.stringify({ ...tooLong, description: long }).length).toBeLessThan(appConfig.maxBodySize);
+    await expectRefusal(await materialize({ ...tooLong, description: long }), 413, 'body_too_large');
+
+    let deep: unknown[] = [];
+    for (let level = 0; level < 70; level++) deep = [{ id: generateId(), type: 'bulletListItem', props: {}, content: [], children: deep }];
+    await expectRefusal(await materialize({ ...bodyFor(ownScope(), 'too deep'), description: JSON.stringify(deep) }), 400, 'nested_too_deep');
+
     expect((await stored())?.description).toBe(original);
   });
 

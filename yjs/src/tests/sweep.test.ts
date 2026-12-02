@@ -31,8 +31,8 @@ describe('materializeOrphanedLogs', () => {
 
     expect(compactDocument).toHaveBeenCalledTimes(2);
     // As the system, in the scope the row stored: no user context.
-    expect(compactDocument).toHaveBeenCalledWith(staleRow(), null);
-    expect(compactDocument).toHaveBeenCalledWith(staleRow({ entityId: 'entity-2', organizationId: 'org-2' }), null);
+    expect(compactDocument).toHaveBeenCalledWith(staleRow(), null, expect.anything());
+    expect(compactDocument).toHaveBeenCalledWith(staleRow({ entityId: 'entity-2', organizationId: 'org-2' }), null, expect.anything());
     expect(retireDocument).not.toHaveBeenCalled();
     expect(getCollab(staleRow())).toBeUndefined();
   });
@@ -116,7 +116,7 @@ describe('the periodic sweep', () => {
       await vi.advanceTimersByTimeAsync(yjsFinishDelayMs);
       expect(findStaleDocuments).toHaveBeenCalledTimes(2);
       expect(findStaleDocuments).toHaveBeenLastCalledWith(yjsFinishDelayMs);
-      expect(compactDocument).toHaveBeenCalledWith(doc, null);
+      expect(compactDocument).toHaveBeenCalledWith(doc, null, expect.anything());
     } finally {
       stop();
     }

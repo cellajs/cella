@@ -1,13 +1,13 @@
 import { asc, gt, inArray } from 'drizzle-orm';
 import { appConfig, isProduct, type ProductEntityType } from 'shared';
 import { isOrganizationKey } from 'shared/utils/media-ref';
-import { isLocalStorageKey } from 'shared/utils/storage-key';
+import { isLocalStorageKey, isSignableKey } from 'shared/utils/storage-key';
 import { baseDb } from '#/db/db';
 import { imageColumns } from '#/db/storage-columns';
 import { tenantContextById } from '#/db/tenant-context';
 import { deleteStoredObjects, deleteStoredPrefix, isObjectStorageConfigured } from '#/lib/object-storage';
 import { findLiveAttachmentKeys, findNamedImageKeys } from '#/modules/attachment/attachment-queries';
-import { isSignableKey, publicKeyOf } from '#/modules/attachment/helpers/storage-key';
+import { publicKeyOf } from '#/modules/attachment/helpers/storage-key';
 import { type DeletedStorageModel, deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-documents';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';

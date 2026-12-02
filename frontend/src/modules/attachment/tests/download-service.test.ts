@@ -22,6 +22,7 @@ const { bindLocalUserDb } = await import('~/query/local-user-db');
 const { attachmentsDb } = await import('~/modules/attachment/offline/attachments-db');
 const { downloadService } = await import('~/modules/attachment/offline/download-service');
 const { offlineFilesStore } = await import('~/modules/attachment/offline/offline-files-store');
+const { attachmentStorage } = await import('~/modules/attachment/offline/storage-service');
 const { attachmentQueryKeys, useAttachmentDeleteMutation } = await import('~/modules/attachment/query');
 const { queryClient } = await import('~/query/query-client');
 const { makeAttachment, makeQueueEntry } = await import('~/modules/attachment/tests/test-setup');
@@ -133,5 +134,35 @@ describe('download service', () => {
       { status: 'pending', attempts: 0 },
       { status: 'pending', attempts: 0 },
     ]);
+  });
+
+  // The service stores a file as the viewer shows it (converted) and evicts the uploader's raw copy: "Put in" and a
+  // download of a pasted .ts then read a PDF, of a .png WebP bytes.
+  // biome-ignore format: one case a line reads as a table
+  it.each([
+    ['original', ['converted'], null],
+    ['original', ['converted', 'raw'], 'raw'],
+    ['original', ['converted', 'original'], 'original'],
+    ['converted', ['original'], 'original'],
+    ['preview', ['converted', 'raw'], 'raw'],
+    ['raw', ['converted', 'original'], null],
+  ] as const)('answers a request for %s on a device holding %j with %s, never another file', async (asked, stored, answered) => {
+    for (const variant of stored) {
+      await attachmentsDb.blobs.add({
+        id: `att-chain:${variant}`,
+        attachmentId: 'att-chain',
+        variant,
+        organizationId: ctx.organizationId,
+        blob: new Blob([variant]),
+        size: variant.length,
+        contentType: 'text/plain',
+        source: 'download',
+        uploadStatus: 'uploaded',
+        storedAt: new Date(),
+      });
+    }
+    const found = await attachmentStorage.createBlobUrlWithVariant('att-chain', asked, true);
+    expect(found?.actualVariant ?? null).toBe(answered);
+    if (found) URL.revokeObjectURL(found.url);
   });
 });

@@ -44,7 +44,7 @@ const isDev = appConfig.mode === 'development';
  */
 const FEATURE_LIBS: [name: string, packages: RegExp][] = [
   ['editor', /^(@blocknote|@tiptap|@handlewithcare|prosemirror-[\w-]+|yjs|y-protocols|y-prosemirror|lib0)/],
-  ['pdf', /^(pdfjs-dist|react-pdf|jspdf[\w.-]*)$/],
+  ['pdf', /^(pdfjs-dist|react-pdf)$/],
   ['media', /^(media-chrome|player\.style)$/],
   ['gleap', /^gleap$/],
   ['react-scan', /^react-scan$/],
@@ -484,9 +484,6 @@ const viteConfig = {
       '~': path.resolve(import.meta.dirname, './src'),
       // react-pdf pins pdfjs-dist exactly and pdf.js refuses a worker of another version, so the worker comes from react-pdf's copy.
       '#pdfjs': path.dirname(createRequire(createRequire(import.meta.url).resolve('react-pdf')).resolve('pdfjs-dist/package.json')),
-      // jspdf's optional packages are not installed (ignoredOptionalDependencies); its dynamic imports of them land here.
-      canvg: path.resolve(import.meta.dirname, './vite/jspdf-optional-stub.ts'),
-      html2canvas: path.resolve(import.meta.dirname, './vite/jspdf-optional-stub.ts'),
     },
   },
   define: {

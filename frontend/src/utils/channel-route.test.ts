@@ -2,9 +2,10 @@ import type { ChannelEntityType } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ChannelRoute, getProductRoute, type ProductLocation } from '~/utils/channel-route';
 
-const { getProductDeepLink, getChannelProductRoute, findInCache } = vi.hoisted(() => ({
+const { getProductDeepLink, getChannelProductRoute, getProductPageRoute, findInCache } = vi.hoisted(() => ({
   getProductDeepLink: vi.fn((): { param?: string; hostParam?: string } => ({})),
   getChannelProductRoute: vi.fn((): ((location: ProductLocation) => ChannelRoute | undefined) | undefined => undefined),
+  getProductPageRoute: vi.fn((): ((location: ProductLocation) => ChannelRoute & { hash?: string }) | undefined => undefined),
   findInCache: vi.fn((): Record<string, unknown> | undefined => undefined),
 }));
 
@@ -33,7 +34,7 @@ vi.mock('shared', async (importOriginal) => {
     isProduct: hierarchy.isProduct,
   };
 });
-vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelProductRoute }));
+vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelProductRoute, getProductPageRoute }));
 vi.mock('~/query/basic/find-in-list-cache', () => ({ findInCache }));
 
 /** The test's channel types are the app's, not cella's. */
@@ -63,6 +64,7 @@ describe('getProductRoute', () => {
   beforeEach(() => {
     getProductDeepLink.mockReturnValue({});
     getChannelProductRoute.mockReturnValue(undefined);
+    getProductPageRoute.mockReturnValue(undefined);
     findInCache.mockReturnValue(undefined);
   });
 
@@ -93,5 +95,19 @@ describe('getProductRoute', () => {
     getProductDeepLink.mockReturnValue({ param: 'attachmentDialogId' });
     expect(getProductRoute(location)).toEqual({ ...pageRoute, search: { projectSlug: 'alpha', attachmentDialogId: 'subject-1' } });
     expect(getChannelProductRoute).toHaveBeenCalledWith('project');
+  });
+
+  // A notification about a stored export opens its settings card, whatever page its channel names
+  it("opens the product's own page before its channel's, with the section its hash names", () => {
+    const ownPage = {
+      to: '/$tenantId/$organizationSlug/organization/settings',
+      params: { tenantId: 'tenant1', organizationSlug: 'acme' },
+      search: {},
+      hash: 'exports',
+    } satisfies ChannelRoute & { hash: string };
+    getProductPageRoute.mockReturnValue(() => ownPage);
+    getChannelProductRoute.mockReturnValue(() => ({ to: '/$tenantId/$organizationSlug/organization', params: {}, search: {} }));
+    expect(getProductRoute(location)).toEqual(ownPage);
+    expect(getProductPageRoute).toHaveBeenCalledWith('attachment');
   });
 });

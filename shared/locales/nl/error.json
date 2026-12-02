@@ -5,6 +5,12 @@
   "anonymous_account.text": "Een gastaccount heeft geen bevestigd e-mailadres en kan dus nergens lid van worden. Maak een eigen account aan om verder te gaan.",
   "anonymous_session_restricted": "Niet voor een gast",
   "anonymous_session_restricted.text": "Een gastaccount kan dit niet. Maak een eigen account aan om verder te gaan.",
+  "bundle_limit_reached": "Te veel exports",
+  "bundle_limit_reached.text": "Je zit aan je exportlimiet. Verwijder er eerst een.",
+  "bundle_state": "Nu niet mogelijk",
+  "bundle_state.text": "Dit deel is bezig, mislukt of verlopen. Laad opnieuw, of maak een nieuwe export.",
+  "bundle_unavailable": "Exporteren is niet beschikbaar",
+  "bundle_unavailable.text": "Deze server kan geen exports inpakken of bewaren.",
   "channel_archived": "Gearchiveerd",
   "channel_archived.text": "Wat gearchiveerd is, blijft zoals het is, en niemand nieuw komt erbij.",
   "channel_too_large": "Te veel items om in één keer te wijzigen",
@@ -15,6 +21,7 @@
   "demo_signed_in.text": "Log eerst uit om een demo te starten.",
   "demo_unavailable": "Nu geen demo",
   "demo_unavailable.text": "Alle demo's van vandaag zijn vergeven, of die van jou is afgelopen. Probeer het later opnieuw.",
+  "download_failed": "Downloaden mislukt. Probeer het later opnieuw.",
   "form.choose_option": "Kies een van de opties",
   "form.format": "Controleer de notatie",
   "form.invalid_form": "Het formulier is nog niet geldig.",
@@ -36,6 +43,8 @@
   "home_required": "Geen plek genoemd",
   "home_required.text": "Noem de plek waar dit bij hoort.",
   "invalid_email": "Vul een e-mailadres in zoals naam@voorbeeld.nl",
+  "nested_too_deep": "Te diep genest om op te slaan",
+  "nested_too_deep.text": "Spring minder ver in en probeer het opnieuw.",
   "resource_channel_archived": "{{resource}} gearchiveerd",
   "resource_channel_archived.text": "Er verandert niets in, en niemand nieuw komt erbij.",
   "restrict_by_tenant_kind": "Hier niet beschikbaar",
@@ -55,5 +64,6 @@
   "sso_required": "Log in via je instelling",
   "sso_required.text": "Deze organisatie vereist inloggen via het account van je instelling. Log zo in om verder te gaan; je andere inlogmethoden blijven elders werken.",
   "sso_wrong_institution": "Account van een andere instelling",
-  "sso_wrong_institution.text": "Je bent ingelogd met een account van een instelling die niet aan deze organisatie is gekoppeld. Gebruik je account bij de gekoppelde instelling, of log op een andere manier in als je bent uitgenodigd."
+  "sso_wrong_institution.text": "Je bent ingelogd met een account van een instelling die niet aan deze organisatie is gekoppeld. Gebruik je account bij de gekoppelde instelling, of log op een andere manier in als je bent uitgenodigd.",
+  "untrusted_media_url_dropped": "Media die naar andere sites linkt wordt niet getoond en zonder adres opgeslagen: upload het bestand zelf."
 }

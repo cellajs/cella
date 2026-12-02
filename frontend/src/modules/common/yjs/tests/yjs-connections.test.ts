@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createDecoder } from 'lib0/decoding';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -615,6 +616,80 @@ describe('yjs connection: ending for good', () => {
       expect(provider.destroy).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe('yjs connection: a document the entity refuses as it stands', () => {
+  /** The relay's `Refusal` frame: 0 once a window was written, 1 too large, 2 too deep. */
+  const tell = (provider: MockProvider, code: number) =>
+    act(async () => provider.messageHandlers[6]?.(undefined, createDecoder(Uint8Array.of(code)), provider, true, 6));
+  /** A new socket of the provider, up to its `Generation`. */
+  const reconnect = async (provider: MockProvider) => {
+    await act(async () => provider.dropSocket());
+    await act(async () => provider.openSocket());
+    await announce(provider, 'gen-1');
+  };
+
+  it('reports the refusal the relay tells the current socket, while the edits keep going to the relay, until a window is written or a handshake tells none', async () => {
+    const { provider, state } = await mountConnection();
+    await act(async () => provider.openSocket());
+    // Before the socket's Generation, as a peer's broadcast can arrive: the handshake answer tells it again.
+    await tell(provider, 1);
+    expect(state()?.refusal).toBeNull();
+    await announce(provider, 'gen-1');
+    await tell(provider, 1);
+    await act(async () => {
+      provider.receiveStep2();
+      provider.sendSync(1);
+    });
+    await relaySaved(provider);
+    expect(state()?.refusal).toBe('too-large');
+
+    // The relay still logs each edit: its `Saved` clears them as before.
+    await editLocally(provider);
+    await relaySaved(provider);
+    expect(state()).toMatchObject({ refusal: 'too-large', unsynced: false, stopped: false });
+    await tell(provider, 2);
+    expect(state()?.refusal).toBe('too-deep');
+    // A reason a later relay adds and this client cannot name is still a refusal.
+    await tell(provider, 7);
+    expect(state()?.refusal).toBe('other');
+    await tell(provider, 0);
+    expect(state()?.refusal).toBeNull();
+    await tell(provider, 1);
+
+    // A reconnect while it holds: the relay repeats it ahead of its Step2, and the line never goes in between.
+    await reconnect(provider);
+    expect(state()?.refusal).toBe('too-large');
+    await tell(provider, 1);
+    await act(async () => provider.receiveStep2());
+    expect(state()?.refusal).toBe('too-large');
+
+    // A window was written while the socket was away: the next handshake tells none, and the line goes once it synced.
+    await reconnect(provider);
+    expect(state()?.refusal).toBe('too-large');
+    await act(async () => provider.receiveStep2());
+    expect(state()?.refusal).toBeNull();
+
+    expect(provider.disconnect).not.toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
+    expect(parked).toEqual([]);
+  });
+
+  it('must not keep a stale refusal line after an empty Refusal frame: the handshake that tells none still clears it', async () => {
+    const { provider, state } = await mountConnection();
+    await act(async () => provider.openSocket());
+    await announce(provider, 'gen-1');
+    await tell(provider, 1);
+    await act(async () => provider.receiveStep2());
+    expect(state()?.refusal).toBe('too-large');
+
+    await reconnect(provider);
+    await act(async () => {
+      expect(() => provider.messageHandlers[6]?.(undefined, createDecoder(new Uint8Array()), provider, true, 6)).toThrow();
+    });
+    await act(async () => provider.receiveStep2());
+    expect(state()?.refusal).toBeNull();
+  });
 });
 
 describe('yjs connection: edits no database stores, for the sign-out confirm', () => {

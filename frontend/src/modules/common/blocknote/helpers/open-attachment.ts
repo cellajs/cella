@@ -4,6 +4,7 @@ import type { CarouselItemData } from '~/modules/attachment/attachments-carousel
 import { openAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
 import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
 import { resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
+import { fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { type CustomBlockNoteEditor, isMediaBlock } from '~/modules/common/blocknote/types';
 
 /** Opens the carousel at the item of block `blockId`, else at the first. */
@@ -12,12 +13,13 @@ export const openMediaCarousel = (attachments: CarouselItemData[], blockId?: str
     0,
     attachments.findIndex(({ id }) => id === blockId),
   );
-  openAttachmentDialog({ attachmentIndex, attachments, triggerRef });
+  return openAttachmentDialog({ attachmentIndex, attachments, triggerRef });
 };
 
 /** Opens editor media in a carousel starting at the media of block `blockId`. */
 export const openAttachment = async (editor: CustomBlockNoteEditor, blockId?: string, triggerRef?: RefObject<HTMLDivElement | null>) => {
   const slides: (CarouselItemData & { attachmentId?: string })[] = [];
+  const context = editor.getExtension(fileGroupExtension)?.store.state.media ?? {};
 
   editor.forEachBlock((block) => {
     if (!isMediaBlock(block) || !block.props.url) return true;
@@ -31,6 +33,7 @@ export const openAttachment = async (editor: CustomBlockNoteEditor, blockId?: st
       name: props.name,
       contentType: props.mimeType || type,
       attachmentId: attachmentIdOf(props),
+      original: { url: props.url, attachmentId: props.attachmentId, context },
     });
 
     return true;

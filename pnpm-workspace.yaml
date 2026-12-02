@@ -8,13 +8,9 @@ allowBuilds:
   lefthook: true
   protobufjs: false
 blockExoticSubdeps: true
-# Optional dependencies of code paths the app never runs: jspdf's .html() and SVG rendering (canvg, html2canvas,
-# core-js) and pdfjs's Node canvas (PDFs render in the browser).
+# An optional dependency of a code path the app never runs: pdfjs's Node canvas (PDFs render in the browser).
 ignoredOptionalDependencies:
   - '@napi-rs/canvas'
-  - canvg
-  - core-js
-  - html2canvas
 # A version installs a day after its publish (supply-chain guard), so a release that needs a new create-cella waits for it
 minimumReleaseAge: 1440
 # The deploy engine ships in @cellajs/cli, and an engine fix should reach an app the hour it is released. Its releases
@@ -50,6 +46,11 @@ packages:
   - frontend
   - sdk
   - yjs
+patchedDependencies:
+  # BlockNote's parse of a list item or a toggle moves pasted media into the page, which fetches it (blocknote/tests/parse-media.test.ts).
+  # Its block-id plugin takes time quadratic in the blocks one change inserts, which a long paste's fallback pays at every settle.
+  # Its clean-up of Word and Google Docs HTML is its own paste's alone, and a long paste made a file must read that HTML alike (blocknote/helpers/text-file.ts).
+  '@blocknote/core@0.57.0': patches/@blocknote__core@0.57.0.patch
 updateConfig:
   # Packages that `pnpm outdated`, `pnpm update --latest` and `pnpm cella audit` leave out. `pnpm audit` still checks them.
   ignoreDependencies:

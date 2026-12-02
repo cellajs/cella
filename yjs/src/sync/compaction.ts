@@ -4,7 +4,7 @@ import { mergeLog, mergeState } from '#/modules/yjs/helpers/yjs-state';
 import { docKey } from '../constants';
 import { discardLogRows, findDocument, foldLog } from '../data/storage';
 import { log } from '../lib/pino';
-import { postMaterialize, stateToBlocksJsonOrNull } from './materialize';
+import { type MaterializeResult, postMaterialize, stateToBlocksJsonOrNull } from './materialize';
 
 /** Editors a materialize request names at most, so its size stays bounded however many sockets wrote. */
 const maxEditors = 20;
@@ -23,7 +23,7 @@ function editorsNewestFirst(rows: readonly LogRow[]): string[] {
  * `empty`: nothing was logged since the last compaction, so nothing was written. `retired`: the document row is gone.
  * `reseeded`: the row is of another generation than the session's. The other values are the materialize outcome.
  */
-export type CompactionResult = 'empty' | 'ok' | 'gone' | 'retry' | 'retired' | 'reseeded';
+export type CompactionResult = 'empty' | 'retired' | 'reseeded' | MaterializeResult;
 
 /** What a live session learns from its compaction: the window read, before any of it folds, and the rows that left the log. */
 export interface CompactionObserver {
@@ -31,6 +31,8 @@ export interface CompactionObserver {
   read(rows: readonly LogRow[]): void;
   /** Rows deleted from the log: folded into the base, or discarded because no merge accepts them. */
   removed(ids: number[]): void;
+  /** The backend took the window: the entity holds the document, also when the fold then overlaps another relay's and is a retry. */
+  written?(): void;
 }
 
 /**
@@ -100,6 +102,7 @@ export async function compactDocument(scope: YjsDocScope, generation: string | n
     const serverRowIds = serverRows.map((row) => row.id);
     const result = await postMaterialize(scope, editorsNewestFirst(rows), json, serverRowIds);
     if (result !== 'ok') return result;
+    observer?.written?.();
   }
 
   const folded = await foldLog(scope, state, ids, document.generation);

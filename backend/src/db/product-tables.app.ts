@@ -1,5 +1,6 @@
 import type { ProductEntityType } from 'shared';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import { bundlesTable } from '#/modules/bundle/bundle-db';
 import type { AppPartitionConfig, ResolvableTable, SweepRule } from '#/tables';
 
 /**
@@ -10,7 +11,10 @@ import type { AppPartitionConfig, ResolvableTable, SweepRule } from '#/tables';
  * would be a load-order cycle under drizzle-kit's per-file loading. `satisfies` makes a missing
  * product a compile error.
  */
-export const productTables = { attachment: () => attachmentsTable } satisfies Record<ProductEntityType, () => ResolvableTable>;
+export const productTables = { attachment: () => attachmentsTable, bundle: () => bundlesTable } satisfies Record<
+  ProductEntityType,
+  () => ResolvableTable
+>;
 
 /** App tables to convert to range partitions; merged after cella's own entries in the partition migration. */
 export const appPartitionConfigs: AppPartitionConfig[] = [];

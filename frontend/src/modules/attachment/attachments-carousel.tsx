@@ -12,6 +12,7 @@ import { openAttachmentDialog } from '~/modules/attachment/dialog/open-attachmen
 import { attachmentDialogParam, clearAttachmentDialogFromUrl } from '~/modules/attachment/dialog/params';
 import { FilePlaceholder } from '~/modules/attachment/file-placeholder';
 import type { PendingUpload } from '~/modules/attachment/helpers/pending-uploads';
+import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
 import { CloseButton } from '~/modules/common/close-button';
 import { useDialoger } from '~/modules/common/dialoger/use-dialoger';
@@ -46,6 +47,8 @@ export type CarouselItemData = {
   description?: string | null;
   /** The file is still only on its uploader's device: the slide shows whose, with no url. */
   pendingUpload?: PendingUpload;
+  /** The file as uploaded, which Download saves: a stored reference and where it is signed. Without it, Download saves `url`. */
+  original?: { url: string; attachmentId?: string; context: RefContext };
 };
 
 /** The viewer header's icon buttons: `-my-1` keeps the header at the stage's 3rem inset, `shrink-0` keeps a long title from squeezing them. */
@@ -181,14 +184,17 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
             )}
 
             {/* Download also handles blob URLs; open-in-new-tab stays CDN-only since top-level blob navigation is browser-dependent. */}
-            {(isCDNUrl(currentItem.url) || currentItem.isLocal) && (
+            {(isCDNUrl(currentItem.url) || currentItem.isLocal || (!!currentItem.original && !!currentItem.url)) && (
               <Button
                 variant="ghost"
                 size="icon-xs"
                 disabled={isInProgress}
                 aria-label={t('c:download')}
                 className={headerButtonClass}
-                onClick={() => download(currentItem.url, currentItem.filename)}
+                onClick={() => {
+                  const { url, original, filename } = currentItem;
+                  download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
+                }}
               >
                 {isInProgress ? <Spinner className="text-foreground-soft size-5" noDelay /> : <DownloadIcon className="size-5" />}
               </Button>
@@ -205,7 +211,7 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
       )}
 
       <CarouselContent className="h-full">
-        {items.map(({ id, url, name, filename, contentType = 'image', convertedContentType, pendingUpload }, index) => (
+        {items.map(({ id, url, name, filename, contentType = 'image', convertedContentType, pendingUpload, original }, index) => (
           <CarouselItem
             key={id}
             onClick={() => {
@@ -224,7 +230,7 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
               type={convertedContentType || contentType}
               imagePanZoom={isDialog}
               showButtons={currentItemIndex === index}
-              {...{ url, pendingUpload, filename }}
+              {...{ url, pendingUpload, filename, original }}
               alt={name || filename || t('c:attachment')}
               onBackdropClick={isDialog ? () => removeDialog() : undefined}
             />

@@ -18,5 +18,5 @@ export async function notificationLinkBeforeLoad(search: NotificationLinkSearch)
   await localUserStorageReady();
   await getMenuData();
   const route = getProductRoute(search);
-  throw redirect({ to: route.to, params: route.params, search: route.search, replace: true });
+  throw redirect({ to: route.to, params: route.params, search: route.search, ...(route.hash && { hash: route.hash }), replace: true });
 }

@@ -151,9 +151,11 @@ and the renderers.
 Run `pnpm sdk` first: the module imports its types, client functions and Zod schemas from `sdk`.
 
 - `query.ts` from attachment's:
-  - `createEntityKeys<Filters>('<name>')` and `registerEntityQueryKeys('<name>', keys, rangeFetch)`,
-    where `rangeFetch` spreads the `query` it receives (range and chunk limit) into the list request.
-    Without the registration the first stream event for the type throws.
+  - `createEntityKeys<Filters>('<name>')` and `registerEntityQueryKeys('<name>', keys, rangeFetch, listFetch)`,
+    where `rangeFetch` spreads the `query` it receives (range and chunk limit) into the list request
+    and `listFetch` spreads its page into a plain list request, oldest first with an exact total.
+    Without the registration the first stream event for the type throws; without `listFetch` an
+    export leaves the type out as unreadable.
   - The canonical options (one list per parent channel, which sync keeps fresh, read whole through
     `fetchAllPages`), the list options (`tokenPaging`, whose key holds the table's `orderBy` as the
     route's search holds it, and whose fetch sends it unchanged) and the detail options. The list

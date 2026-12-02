@@ -35,6 +35,8 @@ const pgErrorMap: Record<string, { status: AppErrorStatus; type: ErrorKey; messa
   '22021': { status: 400, type: 'invalid_request', message: 'Malformed identifier or value' },
   // Untranslatable character: the same NUL inside a JSON value
   '22P05': { status: 400, type: 'invalid_request', message: 'Malformed identifier or value' },
+  // String data right truncation: a column derived from a value the request bounds, such as a summary, outgrew its own
+  '22001': { status: 413, type: 'body_too_large', message: 'A value derived from the request is too long to store' },
   // RLS policy violations (insufficient_privilege)
   '42501': { status: 403, type: 'forbidden', message: 'Access denied by security policy' },
   // Serialization failure (concurrent update)

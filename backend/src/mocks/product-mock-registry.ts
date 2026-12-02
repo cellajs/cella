@@ -2,6 +2,7 @@ import { getTableColumns } from 'drizzle-orm';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { appProductMocks } from '#/mocks/product-mocks.app';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
+import { mockBundle } from '#/modules/bundle/bundle-mocks';
 import { getEntityTable } from '#/tables';
 
 /** Produces a fully-populated SELECT-shape row, keyed by a seed so the same key yields the same data. */
@@ -11,7 +12,10 @@ export type ProductMockFn = (key?: string) => Record<string, unknown>;
  * The template registers its own product entities here; apps add theirs in `appProductMocks`.
  * Exhaustive typing and a drift test keep the shared product-seeding suites aligned with app schemas.
  */
-export const productMocksByType = { attachment: mockAttachment, ...appProductMocks } as const satisfies Record<ProductEntityType, ProductMockFn>;
+export const productMocksByType = { attachment: mockAttachment, bundle: mockBundle, ...appProductMocks } as const satisfies Record<
+  ProductEntityType,
+  ProductMockFn
+>;
 
 /** Create an insert-ready product mock by dropping generated columns and applying overrides last. */
 export function buildInsertableProduct(

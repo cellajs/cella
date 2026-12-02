@@ -21,10 +21,12 @@ interface ResolvedAttachmentsResult {
 
 function buildItemData(item: ResolvableItem, url: string, isLocal: boolean): CarouselItemData {
   const cached = findAttachmentInCache(item.id);
+  const row = item.keys ? item : cached;
   return {
     id: item.id,
     url,
     isLocal,
+    original: { url: item.id, attachmentId: item.id, context: { tenantId: row?.tenantId, organizationId: row?.organizationId } },
     name: item.name ?? cached?.name ?? item.filename ?? i18n.t('c:attachment'),
     filename: item.filename ?? cached?.filename,
     contentType: item.contentType ?? cached?.contentType,

@@ -170,9 +170,10 @@ export const OrganizationsExport: Story = {
 
     await userEvent.click(canvasElement.querySelector('.lucide-sliders-horizontal')?.closest('button') as HTMLElement);
     const menu = await body().findByRole('menu');
-    // Full export and selected-rows export; a bar without named columns has no columns section.
-    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(4);
-    await expect(within(menu).getAllByText('2 selected')).toHaveLength(2);
+    // A CSV of every row and one of the selection; a bar without named columns has no columns section.
+    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
+    await expect(within(menu).getAllByText('CSV')).toHaveLength(2);
+    await expect(within(menu).getAllByText('2 selected')).toHaveLength(1);
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -196,7 +197,7 @@ export const RequestsExport: Story = {
 
     await userEvent.click(canvasElement.querySelector('.lucide-sliders-horizontal')?.closest('button') as HTMLElement);
     const menu = await body().findByRole('menu');
-    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
+    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
     await expect(within(menu).queryByText('2 selected')).toBeNull();
     await userEvent.keyboard('{Escape}');
   },

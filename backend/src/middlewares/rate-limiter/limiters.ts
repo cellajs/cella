@@ -81,6 +81,34 @@ export const presignedUrlLimiter = rateLimiter('limit', 'presignedUrl', [['actor
 });
 
 /**
+ * A budget: an export's create and each of its volume starts, eleven for a bundle of ten volumes. A start signs up to
+ * 500 file links and creates a packing job that Transloadit bills.
+ */
+export const bundleLimiter = rateLimiter('limit', 'bundle', [['actorId', 'ip']], {
+  limits: { points: 100, duration: 60 * 60 },
+  name: 'Exports',
+  description: 'Export creates and volume starts for each user or service account.',
+});
+
+/** A pace: an open exports card refreshes a building export now and then, and each refresh reads its packing jobs' status. */
+export const bundleRefreshLimiter = rateLimiter('limit', 'bundleRefresh', ['actorId'], {
+  limits: { points: 120, duration: 60 * 60 },
+  name: 'Export refreshes',
+  description: 'Refreshes of an export for each user or service account.',
+});
+
+/**
+ * Packing job notifications per IP, counted in process, whatever the answer: Transloadit posts every app's notifications
+ * from a few addresses and retries a refused one. The signature is what forging runs into.
+ */
+export const bundleNotifyLimiter = rateLimiter('limit', 'bundleNotify', ['ip'], {
+  limits: { points: 600, duration: 60 },
+  countsInProcess: true,
+  name: 'Export notifications',
+  description: 'Notifications for each IP address, whatever the answer.',
+});
+
+/**
  * A budget: each token signs one assembly of up to `maxFilesPerUpload` files. The uploader asks one as it opens and
  * one per assembly, and the offline upload service one per file it sends.
  */

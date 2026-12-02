@@ -17,7 +17,7 @@ export const getHeadlessEditor = () => {
 export const findClickedMediaBlockId = (target: EventTarget, { includeWrapped = false } = {}): string | null => {
   if (!(target instanceof Element)) return null;
   const media =
-    target.closest('img, video, audio') ??
+    target.closest('img, video, audio, .bn-file-tile-face') ??
     (includeWrapped ? (target.querySelector('img, video, audio') ?? target.closest('.bn-file-block-content-wrapper')) : null);
   return media?.closest('[data-id]')?.getAttribute('data-id') ?? null;
 };
@@ -39,14 +39,16 @@ interface ExportOptions {
 }
 
 /** The image only from a URL serving its bytes, else a file link, else the name; the caption on its own line, which Markdown keeps. */
-const mediaForExport = (block: Extract<CustomBlock, { type: CustomBlockMediaTypes }>, { organizationId, fileLink }: ExportOptions): ExportBlock[] => {
+const mediaForExport = (block: Extract<CustomBlock, { type: CustomBlockMediaTypes }>, options: ExportOptions): ExportBlock[] => {
+  const { organizationId, fileLink } = options;
   const ref = parseMediaRef(block.props.url, { organizationId });
   const fileUrl = ref.kind === 'asset' ? ref.url : ref.kind === 'orgKey' ? getPublicFileUrl(ref.key) : null;
   const url = fileUrl ?? (ref.kind === 'attachment' ? fileLink?.(ref.id) : null) ?? '';
   const preview = block.type === 'file' ? {} : { showPreview: block.type === 'image' && !!fileUrl };
   const caption = block.props.caption;
+  const children = block.children.flatMap((child) => blockForExport(child, options));
   return [
-    { ...block, props: { ...block.props, url, caption: '', ...preview } } as ExportBlock,
+    { ...block, props: { ...block.props, url, caption: '', ...preview }, children } as ExportBlock,
     ...(caption ? [{ type: 'paragraph', content: [{ type: 'text', text: caption, styles: { italic: true } }] } as ExportBlock] : []),
   ];
 };

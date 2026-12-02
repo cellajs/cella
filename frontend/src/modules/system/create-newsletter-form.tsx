@@ -95,6 +95,8 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
             // Newsletter images go to the public bucket under the system prefix, where email clients load them.
             media: { organizationId: systemUploadPrefix, upload: { mediaMode: 'public-no-attachment', templateId: 'newsletter' } },
             excludeMediaBlockTypes: ['video', 'audio', 'file'],
+            // Its line speaks of a description: a newsletter is none
+            fillStatus: false,
           }}
         />
 

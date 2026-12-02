@@ -299,7 +299,7 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### C1 Resource exhaustion by input shape
 - **Gain:** denial of service.
-- **Merges:** unbounded collections (the trigger), a chunked request against `bodyLimit`, JSON depth, compressed JWE, ReDoS (zod 2023, sanitize-html, jspdf, ws), nanoid sizes, and every own cap: `maxPageSize` and `skip`, `include` lists, search terms, Yjs update size, uploads (`max_size`, `max_number_of_files`), SSE subscribers, pg-boss payloads, CDC batches, mail batches.
+- **Merges:** unbounded collections (the trigger), a chunked request against `bodyLimit`, JSON depth, compressed JWE, ReDoS (zod 2023, sanitize-html, ws), nanoid sizes, and every own cap: `maxPageSize` and `skip`, `include` lists, search terms, Yjs update size, uploads (`max_size`, `max_number_of_files`), SSE subscribers, pg-boss payloads, CDC batches, mail batches.
 - **Advisories:** 30 (zod, hono chunked body limit, jose JWE, ws fragments and header count, yaml nesting, node-server aborted handshake, otel baggage).
 - **Files:**
   - `backend/src/middlewares/body-limit.ts`, `backend/src/schemas/common-schemas.ts`, `backend/src/middlewares/rate-limiter/` (`core.ts`, `helpers.ts`, `limiters.ts`, `points-cache.ts`, `tests/`), `backend/src/lib/transloadit.ts`.
@@ -316,7 +316,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/yjs/operations/append-yjs-update.test.ts`: an update over `yjsMaxUpdateBytes`. `yjs/src/tests/upgrade-handler.test.ts`: `yjsPendingQueueCap`.
   - `backend/src/middlewares/rate-limiter/tests/` and `brute-force-limits`: the limiters' budgets (policy per route belongs to E1).
 - **Asks:** one cap table: input dimension -> cap -> where enforced -> test; a chunked body against the limit; `JSON.parse` depth; a regex inventory where user input meets a `RegExp`; the hono, jose and ws version minimums. Request strings in the OpenAPI document without `maxLength`, `enum`, `format` or `pattern` are listed by running the scout over the document (request side, path params excluded).
-- **Not this class:** rate-limit policy per route and budgets belong to E1. SSE fan-out and backpressure correctness belong to B4. SQL cost of `OFFSET` and `ILIKE`/`fold_search` belongs to C3. Outbound fetch size of OAuth client metadata (`oauth-metadata-fetch-limit`) belongs to C5. CDC socket authentication belongs to E3 and B5. XSS in sanitized HTML (sanitize-html, dompurify, jspdf) belongs to C4. The hono CORS ReDoS advisory is unused (no CORS middleware in `backend/src/middlewares/app.ts`) and belongs to C7.
+- **Not this class:** rate-limit policy per route and budgets belong to E1. SSE fan-out and backpressure correctness belong to B4. SQL cost of `OFFSET` and `ILIKE`/`fold_search` belongs to C3. Outbound fetch size of OAuth client metadata (`oauth-metadata-fetch-limit`) belongs to C5. CDC socket authentication belongs to E3 and B5. XSS in sanitized HTML (sanitize-html, dompurify) belongs to C4. The hono CORS ReDoS advisory is unused (no CORS middleware in `backend/src/middlewares/app.ts`) and belongs to C7.
 
 ### C2 Object-shape poisoning
 - **Gain:** code execution in a browser, integrity.
@@ -359,13 +359,13 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### C4 Output encoding: HTML, PDF, email, CSS
 - **Gain:** code execution in a browser on the app origin.
-- **Merges:** the DOMPurify call in `blocknote/full-html.tsx` and its options against the 37 advisories (IN_PLACE, SAFE_FOR_TEMPLATES, custom elements, config pollution, mXSS, open redirect); `sanitize-html` in the backend and its call sites; `escapeValue: false` on both i18n instances; jspdf inputs (table export) and its PDF JavaScript injections; pdf.js executing JavaScript on open in the attachment preview (`attachment/render/pdf.tsx`); `docs/code-viewer.tsx`, `ui/chart.tsx` and `themer.ts` (`--brand: ${color}`) as sinks; email rendering (`neutralizeBrevoTags`, `sanitizeEmailSubject`); SVG and HTML uploads served from the public bucket; Yjs awareness names; `Content-Disposition` on downloads; the Content-Security-Policy of the app origin.
-- **Advisories:** 83 (DOMPurify 37, sanitize-html 17, jspdf 15, react and react-dom 8, i18next 2, react-pdf 2, maplibre 1, i18next-http-backend 1).
+- **Merges:** the DOMPurify call in `blocknote/full-html.tsx` and its options against the 37 advisories (IN_PLACE, SAFE_FOR_TEMPLATES, custom elements, config pollution, mXSS, open redirect); `sanitize-html` in the backend and its call sites; `escapeValue: false` on both i18n instances; the formula guard of every table export and the Markdown escape of an export's documents; pdf.js executing JavaScript on open in the attachment preview (`attachment/render/pdf.tsx`); `docs/code-viewer.tsx`, `ui/chart.tsx` and `themer.ts` (`--brand: ${color}`) as sinks; email rendering (`neutralizeBrevoTags`, `sanitizeEmailSubject`); SVG and HTML uploads served from the public bucket; Yjs awareness names; `Content-Disposition` on downloads; the Content-Security-Policy of the app origin.
+- **Advisories:** 68 (DOMPurify 37, sanitize-html 17, react and react-dom 8, i18next 2, react-pdf 2, maplibre 1, i18next-http-backend 1).
 - **Files:**
   - `frontend/src/modules/common/blocknote/full-html.tsx`: the DOMPurify import, URI regexp and call.
   - `sanitize-html` is a backend dependency with call sites in `backend/emails/components/safe-html.tsx` (`sanitizeEmailHtml`, `SafeHtml`) and `backend/src/lib/mailer.ts` (HTML params).
   - `escapeValue: false`: `frontend/src/lib/i18n.ts` and `backend/src/lib/i18n.ts`; emails use `backend/emails/i18n.ts` with `escapeValue: true` and a `plainText` opt-out.
-  - jspdf: `frontend/src/lib/export.ts`, caller `frontend/src/modules/common/data-table/view-menu.tsx`.
+  - Exports: `spreadsheetCsv` and its formula guard in `shared/src/bundle/csv.ts` (callers `frontend/src/lib/export.ts` and `shared/src/bundle/tables.ts`); `escapeMarkdownText` in `shared/src/bundle/blocks-to-markdown.ts`.
   - pdf.js: `frontend/src/modules/attachment/render/pdf.tsx` (worker bundled from react-pdf's pdfjs copy, see `frontend/vite.config.ts`; `file` comes from `attachment-render.tsx`).
   - `frontend/src/modules/docs/code-viewer.tsx` (shiki `codeToHtml`, used by `docs/viewer-group.tsx`); `frontend/src/modules/ui/chart.tsx` (`<style dangerouslySetInnerHTML>`, used only by stories); `frontend/src/modules/common/themer.ts` (`color` from `appConfig.theme.colors`).
   - Email: `neutralizeBrevoTags` in `backend/src/lib/mailer.ts`; `backend/src/utils/sanitize-email-subject.ts`; templates use `plainText` for subject, preview and greeting (`backend/emails/templates/*.tsx`); `backend/emails/renderer/escape-string.ts`. Other raw sinks: `backend/emails/components/primitives/raw.tsx`, `button.tsx`, `container.tsx`, `backend/emails/renderer/jsx-to-string.ts`.
@@ -383,8 +383,8 @@ One class is one review iteration. The scout verifies every path below at the re
   - `upload-visibility`: an attachment cannot be stored public by choosing the public bucket, no system upload token without the system role, public templates store re-encoded images.
   - `cella-cli:src/infra/tests/unit/caddyfile.test.ts`: Caddy binds the CSP header; `cella-cli:src/infra/tasks/smoke.ts` fails a deploy without it.
   - `cella/tests/proxy-contract.test.ts`: the proxy redirects a share link and the OAuth metadata root locations to the app's own service paths, and never to another origin.
-- **Asks:** sink -> sanitizer options -> version minimum as a table; pdf.js `isEvalSupported` and the worker origin; what user text reaches jspdf; the SVG upload policy; `--brand` validation; the CSP's remaining reach (CSS injection, `img-src https:` beacons, markup injection, the `*.gleap.io` script host).
-- **Not this class:** jsPDF and sanitize-html ReDoS belong to C1. DOMPurify prototype pollution belongs to C2. The i18next-http-backend path traversal and URL injection belong to C5. The jsPDF local file read (Node `fs`) belongs to C5 and C6. Presigned URL shape and storage keys belong to C6. Hono headers and `secureHeaders` defaults belong to C7 and A2.
+- **Asks:** sink -> sanitizer options -> version minimum as a table; pdf.js `isEvalSupported` and the worker origin; the SVG upload policy; `--brand` validation; the CSP's remaining reach (CSS injection, `img-src https:` beacons, markup injection, the `*.gleap.io` script host).
+- **Not this class:** sanitize-html ReDoS belongs to C1. DOMPurify prototype pollution belongs to C2. The i18next-http-backend path traversal and URL injection belong to C5. Presigned URL shape and storage keys belong to C6. Hono headers and `secureHeaders` defaults belong to C7 and A2.
 
 ### C5 Server-side requests and outbound trust
 - **Gain:** secret exposure (cloud metadata), reads of internal services.
@@ -684,7 +684,7 @@ A new advisory enters the class of its first matching rule, read in this order; 
 2. **A tooling package** goes to F2: vite, storybook and `@storybook/*`, vitest and `@vitest/*`, playwright, `@vitejs/*`, `@faker-js/*`, `@hey-api/*`, `@tanstack/router-generator` and `-plugin`, `@rolldown/*`, `@biomejs/*`, knip, tsx, typescript, `@mdx-js/rollup`, rollup-plugin-visualizer.
 3. **A library feature this repo does not mount** (hono's serveStatic, toSSG, JSX and SSR, the Lambda, Cloudflare, Deno and Bun adapters, proxy helper, language middleware, CORS middleware, API gateway, TrieRouter, ErrorBoundary, `cx()`, named path parameters) is n/a, except as a pattern lesson: JWT and JWK middleware A5, cache middleware C8, conninfo and IP spoofing A6, CORS middleware C7.
 4. **By summary**: a hono cookie advisory A2; SSE B4; an `app.mount` prefix advisory C7.
-5. **By package**: dompurify, sanitize-html, maplibre-gl, jspdf, react-pdf, react, react-dom and i18next C4; pg and drizzle-orm C3; ws C1 on a resource CWE (400, 770, 476, 1050, 345) and otherwise B5; jose C1 on CWE-400 or 834 and otherwise A5; nanoid A1; zod C1; dexie and immer C2; yaml E3 on CWE-248 and otherwise C1; i18next-http-backend C5 on CWE-918 and otherwise C4; `@simplewebauthn/*` A3; `@opentelemetry/*` D1 on CWE-532, C1 on CWE-770, otherwise F1; `@hono/node-server` E3 on CWE-755, C1 on CWE-401 or 770, otherwise C7.
+5. **By package**: dompurify, sanitize-html, maplibre-gl, react-pdf, react, react-dom and i18next C4; pg and drizzle-orm C3; ws C1 on a resource CWE (400, 770, 476, 1050, 345) and otherwise B5; jose C1 on CWE-400 or 834 and otherwise A5; nanoid A1; zod C1; dexie and immer C2; yaml E3 on CWE-248 and otherwise C1; i18next-http-backend C5 on CWE-918 and otherwise C4; `@simplewebauthn/*` A3; `@opentelemetry/*` D1 on CWE-532, C1 on CWE-770, otherwise F1; `@hono/node-server` E3 on CWE-755, C1 on CWE-401 or 770, otherwise C7.
 6. **By CWE**, first match over the advisory's CWE list:
 
 | Class | CWEs |

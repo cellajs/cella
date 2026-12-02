@@ -1,0 +1,108 @@
+diff --git a/dist/blocknote.js b/dist/blocknote.js
+index 7cc7f2d11301ebe312955f02efa2af0ec465c711..13520603ba1cf063277116f77d7a7c5823509ac9 100644
+--- a/dist/blocknote.js
++++ b/dist/blocknote.js
+@@ -2,6 +2,7 @@ import { $ as e, A as t, At as n, B as r, Bt as i, Ct as a, Dt as o, Et as s, Ft
+ import { $ as Me, A as Ne, At as Pe, B as Fe, C as Ie, Ct as Le, D as Re, Dt as ze, E as Be, Et as Ve, F as He, Ft as Ue, G as We, H as Ge, I as Ke, It as qe, J as Je, K as Ye, L as Xe, Lt as Ze, M as Qe, Mt as $e, N as et, Nt as tt, O as nt, Ot as rt, P as it, Pt as at, Q as ot, R as st, S as ct, St as lt, T as ut, Tt as dt, U as ft, V as pt, W as mt, X as ht, Y as gt, Z as _t, _ as vt, a as yt, at as bt, b as xt, bt as St, c as Ct, ct as wt, d as Tt, dt as Et, et as Dt, f as Ot, ft as kt, g as At, gt as jt, h as Mt, ht as Nt, i as Pt, it as Ft, j as It, jt as Lt, k as Rt, kt as zt, l as Bt, lt as Vt, m as Ht, mt as Ut, n as Wt, nt as Gt, o as Kt, ot as qt, p as Jt, pt as Yt, q as Xt, r as Zt, rt as Qt, s as $t, st as en, t as tn, tt as nn, u as rn, ut as an, v as on, vt as sn, w as cn, wt as ln, x as un, xt as dn, y as fn, yt as pn, z as mn } from "./blocks-BUX9dXi9.js";
+ import { n as hn, r as gn, t as _n } from "./markGroups-BszXCkX8.js";
+ import { A as vn, C as yn, D as bn, E as xn, M as Sn, N as Cn, O as wn, P as Tn, S as En, T as Dn, _ as On, a as kn, b as An, c as jn, d as Mn, f as Nn, g as Pn, h as Fn, i as In, j as Ln, k as Rn, l as zn, m as Bn, n as Vn, o as Hn, p as Un, r as Wn, s as Gn, t as Kn, u as qn, v as Jn, w as Yn, x as Xn, y as Zn } from "./src-DksfoQmN.js";
++export { normalizeOfficeHTML } from "./src-DksfoQmN.js";
+ import { H as Qn, L as $n, U as er, V as tr, W as nr, b as rr, y as ir, z as ar } from "./extensions-CEgexSyF.js";
+ import { i as or, n as sr, t as cr } from "./BlockNoteExtension-U58cXw1g.js";
+ import { n as lr, t as ur } from "./UserStore-BFv6NXA-.js";
+diff --git a/dist/blocks-BUX9dXi9.js b/dist/blocks-BUX9dXi9.js
+index 59212c3ff00f939b1816c5bd28a01df360031536..e4f079613e36b0e7e420903d34da132fbccedb72 100644
+--- a/dist/blocks-BUX9dXi9.js
++++ b/dist/blocks-BUX9dXi9.js
+@@ -918,7 +918,7 @@ function It(e, t, n) {
+ 			preserveWhitespace: !0
+ 		}).content;
+ 	} else a = x.empty;
+-	let o = document.createElement("div");
++	let o = e.ownerDocument.createElement("div");
+ 	o.setAttribute("data-node-type", "blockGroup");
+ 	let s = !1;
+ 	for (let t of Array.from(e.childNodes)) t.tagName !== "SUMMARY" && (t.nodeType !== 3 || t.textContent?.trim()) && (s = !0, o.appendChild(t.cloneNode(!0)));
+@@ -1211,7 +1211,7 @@ var Bt = (e, t) => ({ editor: n }) => {
+ }));
+ // src/blocks/ListItem/getListItemContent.ts
+ function X(e, t, n) {
+-	let r = b.fromSchema(t), i = e, a = document.createElement("div");
++	let r = b.fromSchema(t), i = e, a = e.ownerDocument.createElement("div");
+ 	a.setAttribute("data-node-type", "blockGroup");
+ 	for (let e of Array.from(i.childNodes)) a.appendChild(e.cloneNode(!0));
+ 	let o = r.parse(a, { topNode: t.nodes.blockGroup.create() });
+diff --git a/dist/getDefaultSlashMenuItems-DfDOr807.js b/dist/getDefaultSlashMenuItems-DfDOr807.js
+index 155c6bbb08de58120ad67f82784dede1b47f5673..4fc93ad811560362b00e776ce769bc052cf7561f 100644
+--- a/dist/getDefaultSlashMenuItems-DfDOr807.js
++++ b/dist/getDefaultSlashMenuItems-DfDOr807.js
+@@ -445,12 +445,13 @@ var w = u.create({
+ 			key: new o("uniqueID"),
+ 			appendTransaction: (e, t, n) => {
+ 				if (!e.some((e) => e.docChanged) || t.doc.eq(n.doc)) return;
+-				let { tr: r } = n, { types: i, generateID: a } = this.options, o = Oe(t.doc, e), { mapping: s } = o;
++				let { tr: r } = n, { types: i, generateID: a } = this.options, o = Oe(t.doc, e), { mapping: s } = o, changed = new Set();
+ 				if (ke(o).forEach(({ newRange: e }) => {
+-					let o = f(n.doc, e, (e) => i.includes(e.type.name)), c = Ne(o.filter(({ node: e }) => !Pe(e)).map(({ node: e }) => e.attrs.id).filter((e) => e !== null));
++					let o = f(n.doc, e, (e) => i.includes(e.type.name)), seen = new Set(), c = new Set();
++					for (let { node: e } of o) Pe(e) || e.attrs.id === null || (seen.has(e.attrs.id) ? c.add(e.attrs.id) : seen.add(e.attrs.id));
+ 					o.forEach(({ node: e, pos: i }) => {
+ 						if (Pe(e)) return;
+-						let o = r.doc.nodeAt(i)?.attrs.id;
++						let o = (changed.has(i) ? r.doc.nodeAt(i) : e)?.attrs.id;
+ 						if (o === null) {
+ 							let o = t.doc.type.createAndFill().content;
+ 							if (t.doc.content.findDiffStart(o) === null) {
+@@ -459,18 +460,18 @@ var w = u.create({
+ 									r.setNodeMarkup(i, void 0, {
+ 										...e.attrs,
+ 										id: "initialBlockId"
+-									});
++									}), changed.add(i);
+ 									return;
+ 								}
+ 							}
+ 							r.setNodeMarkup(i, void 0, {
+ 								...e.attrs,
+ 								id: a()
+-							});
+-						} else c.includes(o) && s.invert().mapResult(i).deleted && r.setNodeMarkup(i, void 0, {
++							}), changed.add(i);
++						} else c.has(o) && s.invert().mapResult(i).deleted && (r.setNodeMarkup(i, void 0, {
+ 							...e.attrs,
+ 							id: a()
+-						});
++						}), changed.add(i));
+ 					});
+ 				}), r.steps.length) return r.setMeta("uniqueID", !0), r;
+ 			},
+diff --git a/dist/src-DksfoQmN.js b/dist/src-DksfoQmN.js
+index f6eb7ee0ec109ce57fb6b6861298584ad0ac43f4..ee26ada5831309dabfa7bfb91d87772c0edc97cc 100644
+--- a/dist/src-DksfoQmN.js
++++ b/dist/src-DksfoQmN.js
+@@ -930,7 +930,7 @@ function qn(e) {
+ 			e.remove();
+ 		}), n.insertAdjacentElement("afterend", e), r.reverse().forEach((t) => {
+ 			if (Kn(t)) return;
+-			let n = document.createElement("li");
++			let n = e.ownerDocument.createElement("li");
+ 			n.append(t), e.insertAdjacentElement("afterend", n);
+ 		}), n.childNodes.length === 0 && n.remove();
+ 	});
+@@ -1785,6 +1785,7 @@ function xi(e) {
+ 	}
+ 	return r.innerHTML;
+ }
++export { xi as normalizeOfficeHTML };
+ // src/api/clipboard/fromClipboard/pasteExtension.ts
+ function Si({ event: e, editor: t, prioritizeMarkdownOverHTML: n, plainTextAsMarkdown: r }) {
+ 	if (t.transact((e) => e.selection.$from.parent.type.spec.code && e.selection.$to.parent.type.spec.code)) {
+diff --git a/types/src/index.d.ts b/types/src/index.d.ts
+index 7b44e0e14a4579e596733b57c1fd1424f386b588..7bfcbb9bf886a383b25a5d45ef1e1802308a71fb 100644
+--- a/types/src/index.d.ts
++++ b/types/src/index.d.ts
+@@ -43,3 +43,4 @@ export * from "./api/parsers/html/parseHTML.js";
+ export * from "./api/parsers/markdown/parseMarkdown.js";
+ export * from "./api/blockManipulation/getBlock/getBlock.js";
+ export * from "./api/positionMapping.js";
++export { normalizeOfficeHTML } from "./api/clipboard/fromClipboard/normalizeOfficeHTML.js";

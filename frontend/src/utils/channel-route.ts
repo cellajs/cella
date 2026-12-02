@@ -1,7 +1,7 @@
 import { type ChannelEntityType, hierarchy, typedEntries } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import type { NotificationLinkSearch } from 'shared/utils/notification-link';
-import { getChannelProductRoute, getProductDeepLink } from '~/lib/entity-modules';
+import { getChannelProductRoute, getProductDeepLink, getProductPageRoute } from '~/lib/entity-modules';
 import type { AncestorSlugs, EnrichedChannel } from '~/modules/entities/types';
 import type { EntityRoute } from '~/modules/navigation/types';
 import { findInCache } from '~/query/basic/find-in-list-cache';
@@ -101,11 +101,14 @@ function getSubjectSearch({ productType, subjectId, contextId }: ProductLocation
 }
 
 /**
- * Route to the page that opens a product: the page its channel's module names (`productRoute`), else the channel's
- * own, with the product opened there.
+ * Route to the page that opens a product: the product's own page (`pageRoute`), else the page its channel's module
+ * names (`productRoute`), else the channel's own, with the product opened there. Only a product's own page has a `hash`.
  */
-export function getProductRoute(location: ProductLocation): EntityRoute {
-  const route = getChannelProductRoute(location.channelType)?.(location) ?? getChannelPageRoute(location);
+export function getProductRoute(location: ProductLocation): EntityRoute & { hash?: string } {
+  const route =
+    (location.productType && getProductPageRoute(location.productType)?.(location)) ||
+    getChannelProductRoute(location.channelType)?.(location) ||
+    getChannelPageRoute(location);
   return { ...route, search: { ...route.search, ...getSubjectSearch(location) } };
 }
 

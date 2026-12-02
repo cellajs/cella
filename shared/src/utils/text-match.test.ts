@@ -53,6 +53,11 @@ describe('findMatchRanges', () => {
     expect(slice('cafe mode', parseTerms('café'))).toEqual(['cafe']);
   });
 
+  it('paints the accent marks after a match, and nothing past them', () => {
+    expect(slice('Café au lait'.normalize('NFD'), ['cafe'])).toEqual(['Café'.normalize('NFD')]);
+    expect(slice('Café-bar'.normalize('NFD'), ['cafe-'])).toEqual(['Café-'.normalize('NFD')]);
+  });
+
   it('keeps offsets right after characters that fold to a different length', () => {
     expect(slice('İstanbul ferry', ['ferry'])).toEqual(['ferry']);
     expect(slice('🚀 launch', ['launch'])).toEqual(['launch']);

@@ -1,6 +1,8 @@
 import { appConfig } from 'shared';
 import {
   agedSql,
+  expiryRules,
+  expiryTableOf,
   type HostReference,
   intervalOf,
   partitionConfigs,
@@ -12,7 +14,8 @@ import {
   unreferencedRules,
 } from '#/db/retention-rules';
 import { appRetentionSteps } from '#/db/retention-steps.app';
-import type { PartitionConfig } from '#/tables';
+import { storageColumnsOf } from '#/db/storage-columns';
+import type { ExpiryRule, PartitionConfig } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 const { retention } = appConfig;
@@ -60,6 +63,50 @@ const unreferencedBlock =
     ? ''
     : `-- Owned embedded rows: one no live host names is soft-deleted past the unreferenced-items period, a batch at a time.
   ${unreferencedRules.map(generateUnreferencedSql).join('\n  ')}
+
+  `;
+
+/**
+ * The soft delete of one batch of the rows an expiry rule ages out, as `unreferencedBatchSql` writes it, and the
+ * queueing of their stored files for the cleanup: a soft delete fires no delete trigger.
+ */
+export const expiryBatchSql = (rule: ExpiryRule): string => {
+  const table = expiryTableOf(rule);
+  const storage = storageColumnsOf(table);
+  const update = `UPDATE ${table} t
+      SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL,
+          stx = t.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'retention')
+      FROM (
+        SELECT d.ctid FROM ${table} d
+        WHERE d.deleted_at IS NULL AND (${rule.aged({ after: intervalOf(rule.period) })})
+        LIMIT ${tombstoneBatchSize}
+      ) due
+      WHERE t.ctid = due.ctid`;
+  if (storage.length === 0) return update;
+  return `WITH expired AS (
+      ${update}
+      RETURNING t.id, t.tenant_id, t.organization_id, ${storage.map((column) => `t.${column}`).join(', ')}
+    )
+    INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
+    SELECT '${rule.entityType}', id, tenant_id, organization_id, jsonb_build_object(${storage.map((column) => `'${column}', ${column}`).join(', ')})
+    FROM expired`;
+};
+
+/** The procedure's block for the expiry rules; empty without one. */
+const expiryBlock =
+  expiryRules.length === 0
+    ? ''
+    : `-- Rows that end on a date of their own become tombstones, their stored files queued for the cleanup, a batch at a time.
+  ${expiryRules
+    .map(
+      (rule) => `LOOP
+    ${expiryBatchSql(rule)};
+    GET DIAGNOSTICS removed = ROW_COUNT;
+    EXIT WHEN removed = 0;
+    IF commit_batches THEN COMMIT; END IF;
+  END LOOP;`,
+    )
+    .join('\n  ')}
 
   `;
 
@@ -184,7 +231,8 @@ const generateTombstoneSql = (table: string): string => `LOOP
  * bound through two intervals ahead.
  * Rows that landed in DEFAULT for a new range are moved out first, because Postgres refuses a
  * partition whose range the DEFAULT partition already holds rows for. Then soft-deletes the rows of an owned embedding
- * that no live host names, removes tombstones past the deleted-items period and ends with the row sweeps. `commit_batches` is false only inside a transaction, where a COMMIT is refused.
+ * that no live host names and the rows the expiry rules age out, removes tombstones past the deleted-items period and
+ * ends with the row sweeps. `commit_batches` is false only inside a transaction, where a COMMIT is refused.
  */
 function generateRetentionProcedureSql(): string {
   return `CREATE OR REPLACE PROCEDURE public.${retentionProcedure}(commit_batches boolean DEFAULT true) LANGUAGE plpgsql AS $proc$
@@ -238,7 +286,7 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  ${unreferencedBlock}-- Tombstones: a deleted product row goes for good after the deleted-items period, a batch at a time.
+  ${unreferencedBlock}${expiryBlock}-- Tombstones: a deleted product row goes for good after the deleted-items period, a batch at a time.
   ${tombstoneTables.map(generateTombstoneSql).join('\n  ')}
 
   -- Plain tables: retention by DELETE
@@ -307,6 +355,9 @@ END $$;
       ...sweepRules.map((rule) => `${rule.table}: swept where ${agedSql(rule).replace(/\s+/g, ' ')}`),
       ...unreferencedRules.map(
         ({ table }) => `${table}: a row no live host names is soft-deleted after ${retention[unreferencedPeriod.period]} days`,
+      ),
+      ...expiryRules.map(
+        (rule) => `${expiryTableOf(rule)}: soft-deleted where ${rule.aged({ after: intervalOf(rule.period) }).replace(/\s+/g, ' ')}`,
       ),
     ],
   };

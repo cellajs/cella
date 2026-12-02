@@ -184,8 +184,6 @@
         "yjs/src/tests/integration/global-setup.ts",
         // `pnpm cella bench` loads each scenario module's default export.
         "backend/bench/scenarios/*.ts",
-        // jspdf calls the default export of the packages this stands in for.
-        "frontend/vite/jspdf-optional-stub.ts",
         // pino calls a transport module's default export.
         "shared/src/otel-log-transport.ts"
       ],

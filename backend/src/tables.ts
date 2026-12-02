@@ -1,5 +1,5 @@
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import type { appConfig, ResourceType } from 'shared';
+import type { appConfig, ProductEntityType, ResourceType } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables.app';
 import { productTables } from '#/db/product-tables.app';
@@ -94,6 +94,19 @@ export interface SweepRule {
   /** For anchor `cap`: the least recent rows beyond it go. */
   cap?: RetentionCap;
   aged: (limits: { after: string; cap: number }) => string;
+}
+
+/**
+ * Live rows of a product table that age out as tombstones: the retention procedure soft-deletes them as the server, a
+ * delete the stream carries, and queues their stored files for the cleanup. The tombstone goes after the deleted-items
+ * period, as every product's does. `aged` renders the condition from the rule's period (`after`).
+ */
+export interface ExpiryRule {
+  entityType: ProductEntityType;
+  what: string;
+  period: RetentionKey | null;
+  anchor: RetentionAnchor;
+  aged: (limits: { after: string }) => string;
 }
 
 /** SQL the retention procedure runs before anything ages out; `what` names the work in the retention schedule. */

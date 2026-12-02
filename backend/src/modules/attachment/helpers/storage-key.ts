@@ -18,13 +18,3 @@ export function namesUploaderStorage(keys: AttachmentKeys, organizationId: strin
   const prefix = `${organizationId}/${userId}`;
   return Object.values(keys).every((key) => key === undefined || (allowLocal && isLocalStorageKey(key)) || isOrganizationKey(key, prefix));
 }
-
-/**
- * Whether the presign boundary may sign `key` in `bucketName` for a row of `organizationId`: only a key under the
- * organization's prefix in an app bucket. A `blob:` key names no stored object and is never signed. The file purge
- * deletes only such keys, so a shared seed object is never removed with a row.
- */
-export function isSignableKey(key: string, bucketName: string, organizationId: string): boolean {
-  const appBuckets = [appConfig.s3.privateBucketName, appConfig.s3.publicBucketName];
-  return appBuckets.includes(bucketName) && isOrganizationKey(key, organizationId);
-}

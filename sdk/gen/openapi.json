@@ -155,6 +155,33 @@
               "duration": 3600
             }
           },
+          "bundleLimiter": {
+            "name": "Exports",
+            "description": "Export creates and volume starts for each user or service account.",
+            "policy": {
+              "mode": "limit",
+              "points": 100,
+              "duration": 3600
+            }
+          },
+          "bundleRefreshLimiter": {
+            "name": "Export refreshes",
+            "description": "Refreshes of an export for each user or service account.",
+            "policy": {
+              "mode": "limit",
+              "points": 120,
+              "duration": 3600
+            }
+          },
+          "bundleNotifyLimiter": {
+            "name": "Export notifications",
+            "description": "Notifications for each IP address, whatever the answer.",
+            "policy": {
+              "mode": "limit",
+              "points": 600,
+              "duration": 60
+            }
+          },
           "uploadTokenLimiter": {
             "name": "Upload tokens",
             "description": "Tokens for each user or service account.",
@@ -426,6 +453,12 @@
       "x-kind": "module"
     },
     {
+      "name": "bundles",
+      "description": "Endpoints for export archives: zips of what a member exported, which only they read and download for a few days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by upload and stores each zip in the private bucket: no file passes through the API.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
       "name": "entities",
       "description": "Endpoints that operate across multiple entity types, such as users and organizations. Entities are identifiable domain objects that may be contextual, hierarchical (with parent/child relations), or actor-like. These routes check slug availability and serve the stream and its catchup, which tell a signed-in client about changes to the entities it may read and send it signals about the rest.",
       "x-parent": "cella",
@@ -597,6 +630,21 @@
           "document": true,
           "job": "deleted-storage-cleanup"
         }
+      },
+      {
+        "entityType": "bundle",
+        "kind": "product",
+        "hold": {
+          "period": "deletedItemsDays",
+          "days": 120,
+          "anchor": "delete",
+          "job": "retention"
+        },
+        "storage": {
+          "files": true,
+          "document": false,
+          "job": "deleted-storage-cleanup"
+        }
       }
     ],
     "records": [
@@ -626,6 +674,22 @@
         "anchor": "creation",
         "job": "retention",
         "granularityDays": 7
+      },
+      {
+        "table": "bundles",
+        "what": "Export archives and their zips",
+        "period": "bundleDaysAfterReady",
+        "days": 7,
+        "anchor": "completion",
+        "job": "retention"
+      },
+      {
+        "table": "bundles",
+        "what": "Export archives that never became ready",
+        "period": "unfinishedBundleDays",
+        "days": 1,
+        "anchor": "lastChange",
+        "job": "retention"
       },
       {
         "table": "sessions",
@@ -835,7 +899,9 @@
               "organization:read": "Read organizations",
               "organization:write": "Create, update and delete organizations",
               "attachment:read": "Read attachments",
-              "attachment:write": "Create, update and delete attachments"
+              "attachment:write": "Create, update and delete attachments",
+              "bundle:read": "Read bundles",
+              "bundle:write": "Create, update and delete bundles"
             }
           },
           "clientCredentials": {
@@ -845,6 +911,8 @@
               "organization:write": "Create, update and delete organizations",
               "attachment:read": "Read attachments",
               "attachment:write": "Create, update and delete attachments",
+              "bundle:read": "Read bundles",
+              "bundle:write": "Create, update and delete bundles",
               "https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly": "Read users"
             }
           }
@@ -1145,7 +1213,7 @@
           },
           "entityType": {
             "type": "string",
-            "enum": ["user", "organization", "attachment"]
+            "enum": ["user", "organization", "attachment", "bundle"]
           },
           "version": {
             "type": "string"
@@ -2534,6 +2602,401 @@
         },
         "x-tags": ["data", "users", "cella"]
       },
+      "Bundle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entityType": {
+            "type": "string",
+            "enum": ["bundle"]
+          },
+          "tenantId": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stx": {
+            "$ref": "#/components/schemas/StxBase"
+          },
+          "description": {
+            "type": ["string", "null"],
+            "maxLength": 1000000
+          },
+          "keywords": {
+            "type": "string",
+            "maxLength": 1000000
+          },
+          "deletedAt": {
+            "type": ["string", "null"]
+          },
+          "deletedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user"]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "thumbnailUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["service"]
+                  },
+                  "slug": {
+                    "type": "null"
+                  }
+                },
+                "required": ["id", "name", "thumbnailUrl", "kind", "slug"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "building", "ready", "failed"],
+            "description": "`draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not."
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "entityType": {
+                "type": "string",
+                "enum": ["organization"]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 255
+              }
+            },
+            "required": ["entityType", "id", "name"],
+            "description": "What was exported: the organization or one of its channels, which its creator read when the bundle was made."
+          },
+          "volumes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": ["pending", "starting", "uploading", "stored", "failed"]
+                },
+                "fileCount": {
+                  "type": "integer"
+                },
+                "textCount": {
+                  "type": "integer"
+                },
+                "filesMissing": {
+                  "type": "integer"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "failure": {
+                  "type": ["string", "null"],
+                  "enum": ["packing_failed", "upload_aborted", "canceled", "timeout", "zip_missing", null]
+                },
+                "startedAt": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["state", "fileCount", "textCount", "filesMissing", "bytes", "failure", "startedAt"]
+            },
+            "description": "One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began."
+          },
+          "bucketName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "keys": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Object key of each started volume, by volume number."
+          },
+          "fileCount": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "filesMissing": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile."
+          },
+          "totalBytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The planned size until the bundle is ready, then the stored size of its zips."
+          },
+          "readyAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "description": "When the archive and its zips are deleted."
+          },
+          "failure": {
+            "type": ["string", "null"],
+            "enum": ["packing_failed", "upload_aborted", "canceled", "timeout", "zip_missing", null],
+            "description": "Why the bundle failed; null otherwise."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "entityType",
+          "tenantId",
+          "name",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy",
+          "stx",
+          "description",
+          "keywords",
+          "deletedAt",
+          "deletedBy",
+          "public",
+          "seq",
+          "status",
+          "scope",
+          "volumes",
+          "bucketName",
+          "keys",
+          "fileCount",
+          "filesMissing",
+          "totalBytes",
+          "readyAt",
+          "expiresAt",
+          "failure",
+          "organizationId"
+        ],
+        "description": "An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
+        "example": {
+          "createdAt": "2024-03-14T17:27:20.475Z",
+          "id": "00b65275-3a8e-4e7b-bd6e-3c642a83da58",
+          "entityType": "bundle",
+          "tenantId": "h6bndh",
+          "name": "Hammes Inc export",
+          "updatedAt": "2024-03-14T17:27:20.475Z",
+          "stx": {
+            "mutationId": "d5e01af3-9ddb-42d0-894c-e0e482d4202e",
+            "sourceId": "334e903c-68c0-4dcb-b883-95498835718e",
+            "fieldTimestamps": {}
+          },
+          "description": null,
+          "keywords": "careo crebro tabernus",
+          "createdBy": {
+            "id": "7155aa98-4a97-4ca4-a648-87955c5841c7",
+            "kind": "user",
+            "name": "Gerry Russel",
+            "slug": "gerry.russel97",
+            "thumbnailUrl": null
+          },
+          "updatedBy": {
+            "id": "7155aa98-4a97-4ca4-a648-87955c5841c7",
+            "kind": "user",
+            "name": "Gerry Russel",
+            "slug": "gerry.russel97",
+            "thumbnailUrl": null
+          },
+          "deletedAt": null,
+          "deletedBy": null,
+          "public": false,
+          "seq": 206,
+          "organizationId": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
+          "status": "ready",
+          "scope": {
+            "entityType": "organization",
+            "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
+            "name": "Corwin - Huels"
+          },
+          "volumes": [
+            {
+              "state": "stored",
+              "fileCount": 29,
+              "textCount": 12,
+              "filesMissing": 0,
+              "bytes": 36503099,
+              "failure": null,
+              "startedAt": "2024-03-14T17:27:20.475Z"
+            }
+          ],
+          "bucketName": "cella-shared-private",
+          "keys": {
+            "1": "14f5eee7-9e4b-49d6-89cc-ed86f7025285/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
+          },
+          "fileCount": 29,
+          "filesMissing": 0,
+          "totalBytes": 36503099,
+          "readyAt": "2024-03-14T17:29:20.475Z",
+          "expiresAt": "2024-03-21T17:29:20.475Z",
+          "failure": null
+        },
+        "x-tags": ["data", "bundles", "cella"]
+      },
       "StreamChange": {
         "type": "object",
         "properties": {
@@ -2544,7 +3007,7 @@
           },
           "productType": {
             "type": "string",
-            "enum": ["attachment"]
+            "enum": ["attachment", "bundle"]
           },
           "organizationId": {
             "type": "string"
@@ -2633,7 +3096,7 @@
             "properties": {
               "embeddedProductType": {
                 "type": "string",
-                "enum": ["attachment"],
+                "enum": ["attachment", "bundle"],
                 "description": "Embedded product type whose change triggered the propagation"
               },
               "update": {
@@ -2836,7 +3299,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
             },
             "description": "The access scopes the LTI tool asked for in its registration, of those the platform knows: what an admin may grant"
           },
@@ -2844,7 +3307,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
             },
             "description": "The access scopes an admin granted: the most the installation's own tokens carry, for the channels it is placed in"
           },
@@ -3256,7 +3719,7 @@
           "resource": "http://localhost:3000/api/tenants/m5jfjs",
           "resource_name": "Cella DEVELOPMENT API",
           "authorization_servers": ["http://localhost:3000/oauth"],
-          "scopes_supported": ["organization:read", "organization:write", "attachment:read", "attachment:write"],
+          "scopes_supported": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write"],
           "bearer_methods_supported": ["header"],
           "resource_documentation": "http://localhost:3000/docs"
         },
@@ -4084,18 +4547,24 @@
                     "properties": {
                       "attachment": {
                         "type": "number"
+                      },
+                      "bundle": {
+                        "type": "number"
                       }
                     },
-                    "required": ["attachment"]
+                    "required": ["attachment", "bundle"]
                   },
                   "entitiesSelf": {
                     "type": "object",
                     "properties": {
                       "attachment": {
                         "type": "number"
+                      },
+                      "bundle": {
+                        "type": "number"
                       }
                     },
-                    "required": ["attachment"]
+                    "required": ["attachment", "bundle"]
                   },
                   "activity": {
                     "type": "object",
@@ -4111,9 +4580,21 @@
                           }
                         },
                         "required": ["created", "updated"]
+                      },
+                      "bundle": {
+                        "type": "object",
+                        "properties": {
+                          "created": {
+                            "type": ["number", "null"]
+                          },
+                          "updated": {
+                            "type": ["number", "null"]
+                          }
+                        },
+                        "required": ["created", "updated"]
                       }
                     },
-                    "required": ["attachment"]
+                    "required": ["attachment", "bundle"]
                   }
                 },
                 "required": ["membership", "entities", "entitiesSelf", "activity"]
@@ -4211,15 +4692,21 @@
                 "total": 93
               },
               "entities": {
-                "attachment": 178
+                "attachment": 178,
+                "bundle": 257
               },
               "entitiesSelf": {
-                "attachment": 119
+                "attachment": 119,
+                "bundle": 105
               },
               "activity": {
                 "attachment": {
                   "created": 1734107615547,
                   "updated": 1734969019663
+                },
+                "bundle": {
+                  "created": 1733968111009,
+                  "updated": null
                 }
               }
             }
@@ -4509,7 +4996,7 @@
             "type": ["array", "null"],
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write"]
             }
           },
           "expiresAt": {
@@ -4672,6 +5159,18 @@
                       }
                     ]
                   },
+                  "bundle": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["unlimited"]
+                      }
+                    ]
+                  },
                   "serviceAccount": {
                     "anyOf": [
                       {
@@ -4709,7 +5208,7 @@
                     ]
                   }
                 },
-                "required": ["user", "organization", "attachment", "serviceAccount", "apiKey", "ltiConnection"],
+                "required": ["user", "organization", "attachment", "bundle", "serviceAccount", "apiKey", "ltiConnection"],
                 "description": "Caps per tenant on entities, service accounts, API keys and LTI connections"
               },
               "rateLimits": {
@@ -4918,6 +5417,7 @@
               "organization": 1,
               "user": 1000,
               "attachment": 100,
+              "bundle": 50,
               "serviceAccount": 20,
               "apiKey": 100,
               "ltiConnection": 3
@@ -5359,6 +5859,25 @@
             "required": false,
             "name": "channelId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "default": "false",
+              "description": "Counts the rows for `totalSize`. Without it an organization-wide read without a filter reports a counter the change stream keeps: it leaves out a row the stream has not processed yet and still holds one deleted meanwhile."
+            },
+            "required": false,
+            "description": "Counts the rows for `totalSize`. Without it an organization-wide read without a filter reports a counter the change stream keeps: it leaves out a row the stream has not processed yet and still holds one deleted meanwhile.",
+            "name": "exactTotal",
+            "in": "query"
           }
         ],
         "x-enabled-by": {
@@ -5524,7 +6043,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search, which counts from the organization's counter and can trail a write by moments. A range read counts its own results."
+                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -10885,6 +11409,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -10903,6 +11432,1280 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          }
+        ],
+        "operationId": "listBundles",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Get bundles",
+        "description": "Returns a paginated list of the caller's own export archives in the organization: nobody else reads them.",
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it."
+            },
+            "required": false,
+            "description": "The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+            },
+            "required": false,
+            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Results to pass over after the page token's position, or from the start without a token."
+            },
+            "required": false,
+            "description": "Results to pass over after the page token's position, or from the start without a token.",
+            "name": "skip",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "description": "Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word."
+            },
+            "required": false,
+            "description": "Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq."
+            },
+            "required": false,
+            "description": "Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.",
+            "name": "afterSeq",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Range read for sync: the last sequence position to return. Requires afterSeq."
+            },
+            "required": false,
+            "description": "Range read for sync: the last sequence position to return. Requires afterSeq.",
+            "name": "untilSeq",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["name", "name asc", "name desc", "createdAt", "createdAt asc", "createdAt desc"],
+              "default": "createdAt desc",
+              "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
+              "example": "createdAt desc"
+            },
+            "required": false,
+            "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
+            "name": "orderBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundles",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "createdAt": "2024-01-05T11:18:13.816Z",
+                      "id": "43315ebe-d4a4-4eac-ab4a-6c0fe212f507",
+                      "entityType": "bundle",
+                      "tenantId": "eyvjbb",
+                      "name": "Predovic, Bahringer and Morar export",
+                      "updatedAt": "2024-01-05T11:18:13.816Z",
+                      "stx": {
+                        "mutationId": "92b8e671-b17b-441e-ae45-6f6f29b747a8",
+                        "sourceId": "7a617f14-4976-405c-ac9f-521e3f100f6d",
+                        "fieldTimestamps": {}
+                      },
+                      "description": null,
+                      "keywords": "arx barba doloribus",
+                      "createdBy": {
+                        "id": "ce85dbd9-1cd8-47f5-84ea-01d336a3f30f",
+                        "kind": "user",
+                        "name": "Agustin Kirlin",
+                        "slug": "agustin_kirlin",
+                        "thumbnailUrl": null
+                      },
+                      "updatedBy": {
+                        "id": "ce85dbd9-1cd8-47f5-84ea-01d336a3f30f",
+                        "kind": "user",
+                        "name": "Agustin Kirlin",
+                        "slug": "agustin_kirlin",
+                        "thumbnailUrl": null
+                      },
+                      "deletedAt": null,
+                      "deletedBy": null,
+                      "public": false,
+                      "seq": 425,
+                      "organizationId": "10af2a4b-700b-463f-920b-c295d29966a0",
+                      "status": "ready",
+                      "scope": {
+                        "entityType": "organization",
+                        "id": "10af2a4b-700b-463f-920b-c295d29966a0",
+                        "name": "Daugherty Inc"
+                      },
+                      "volumes": [
+                        {
+                          "state": "stored",
+                          "fileCount": 28,
+                          "textCount": 19,
+                          "filesMissing": 0,
+                          "bytes": 17609718,
+                          "failure": null,
+                          "startedAt": "2024-01-05T11:18:13.816Z"
+                        }
+                      ],
+                      "bucketName": "cella-shared-private",
+                      "keys": {
+                        "1": "10af2a4b-700b-463f-920b-c295d29966a0/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
+                      },
+                      "fileCount": 28,
+                      "filesMissing": 0,
+                      "totalBytes": 17609718,
+                      "readyAt": "2024-01-05T11:20:13.816Z",
+                      "expiresAt": "2024-01-12T11:20:13.816Z",
+                      "failure": null
+                    },
+                    {
+                      "createdAt": "2024-04-21T04:46:46.267Z",
+                      "id": "757fd00c-c2dc-465b-a1a0-1eb422db6339",
+                      "entityType": "bundle",
+                      "tenantId": "i37syi",
+                      "name": "Crooks, Kuphal and Roob-Blick export",
+                      "updatedAt": "2024-04-21T04:46:46.267Z",
+                      "stx": {
+                        "mutationId": "4d7523c2-ac38-427d-882b-e1935e9d9061",
+                        "sourceId": "5ba7cf4d-e5ed-4e8c-bcfe-f453bf074c2e",
+                        "fieldTimestamps": {}
+                      },
+                      "description": null,
+                      "keywords": "derideo delinquo ustilo",
+                      "createdBy": {
+                        "id": "5065e635-4659-4485-b9fc-3d4ffcd93da6",
+                        "kind": "user",
+                        "name": "Nya Nikolaus",
+                        "slug": "nya_nikolaus",
+                        "thumbnailUrl": null
+                      },
+                      "updatedBy": {
+                        "id": "5065e635-4659-4485-b9fc-3d4ffcd93da6",
+                        "kind": "user",
+                        "name": "Nya Nikolaus",
+                        "slug": "nya_nikolaus",
+                        "thumbnailUrl": null
+                      },
+                      "deletedAt": null,
+                      "deletedBy": null,
+                      "public": false,
+                      "seq": 179,
+                      "organizationId": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
+                      "status": "ready",
+                      "scope": {
+                        "entityType": "organization",
+                        "id": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
+                        "name": "Larkin LLC"
+                      },
+                      "volumes": [
+                        {
+                          "state": "stored",
+                          "fileCount": 11,
+                          "textCount": 16,
+                          "filesMissing": 0,
+                          "bytes": 28641074,
+                          "failure": null,
+                          "startedAt": "2024-04-21T04:46:46.267Z"
+                        }
+                      ],
+                      "bucketName": "cella-shared-private",
+                      "keys": {
+                        "1": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
+                      },
+                      "fileCount": 11,
+                      "filesMissing": 0,
+                      "totalBytes": 28641074,
+                      "readyAt": "2024-04-21T04:48:46.267Z",
+                      "expiresAt": "2024-04-28T04:48:46.267Z",
+                      "failure": null
+                    }
+                  ],
+                  "totalSize": 2
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/Bundle"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "seq": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "organizationId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "deletedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "createdAt", "seq", "organizationId", "deletedAt"],
+                            "description": "A soft-deleted row: the fields that place it, without its content."
+                          }
+                        ]
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Pass as `pageToken` to read the next page. Absent on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:write"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          }
+        ],
+        "operationId": "createBundle",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Create bundle",
+        "description": "Creates an export archive as a draft of pending volumes, within the tenant quota and the caller's own cap of live archives. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "bundleLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "id": "00b65275-3a8e-4e7b-bd6e-3c642a83da58",
+                "name": "Hammes Inc export",
+                "scope": {
+                  "entityType": "organization",
+                  "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
+                  "name": "Corwin - Huels"
+                },
+                "volumeCount": 1,
+                "fileCount": 29,
+                "totalBytes": 36503099,
+                "stx": {
+                  "mutationId": "cdfd0c86-974c-4214-b2a1-b7b12e341cbc",
+                  "sourceId": "5e2a4ed6-dd01-404e-8d2d-d5ab43717f74",
+                  "fieldTimestamps": {}
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
+                  },
+                  "scope": {
+                    "type": "object",
+                    "properties": {
+                      "entityType": {
+                        "type": "string",
+                        "enum": ["organization"]
+                      },
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 255
+                      }
+                    },
+                    "required": ["entityType", "id", "name"]
+                  },
+                  "volumeCount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "fileCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5000
+                  },
+                  "totalBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 40000000000
+                  },
+                  "stx": {
+                    "$ref": "#/components/schemas/StxBase"
+                  }
+                },
+                "required": ["id", "name", "scope", "volumeCount", "fileCount", "totalBytes", "stx"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created before\n\nAn earlier attempt of this create inserted the bundle; this one inserted nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bundle"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Bundle created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bundle"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          }
+        ],
+        "operationId": "getBundle",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Get bundle",
+        "description": "Returns one of the caller's export archives by ID.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "bundleId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
+        "responses": {
+          "200": {
+            "description": "Bundle",
+            "headers": {
+              "ETag": {
+                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bundle"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified\n\nThe resource still has an entity tag `If-None-Match` lists.",
+            "headers": {
+              "ETag": {
+                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:write"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          }
+        ],
+        "operationId": "startBundleVolume",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Start bundle volume",
+        "description": "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed links and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "bundleId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "bundleLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "volume": 1,
+                "files": [
+                  {
+                    "attachmentId": "a9794890-55d0-466a-a652-08c159776b7b",
+                    "path": "files/report.pdf",
+                    "variant": "original"
+                  }
+                ],
+                "textCount": 2,
+                "textBytes": 4096
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "volume": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attachmentId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "path": {
+                          "type": "string",
+                          "maxLength": 1024
+                        },
+                        "variant": {
+                          "type": "string",
+                          "enum": ["original", "converted"],
+                          "default": "original"
+                        }
+                      },
+                      "required": ["attachmentId", "path"]
+                    },
+                    "maxItems": 500
+                  },
+                  "textCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "textBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 67108864
+                  }
+                },
+                "required": ["volume", "files", "textCount", "textBytes"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tusUrl": {
+                      "type": "string",
+                      "description": "Where the browser uploads the volume's text entries with tus, one upload each."
+                    },
+                    "assemblyUrl": {
+                      "type": "string",
+                      "description": "The packing job that takes them: each upload names it in its `assembly_url` metadata."
+                    },
+                    "bundle": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Bundle"
+                        },
+                        {
+                          "description": "The bundle as the start left it, its volume uploading."
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["tusUrl", "assemblyUrl", "bundle"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          }
+        ],
+        "operationId": "refreshBundle",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Refresh bundle",
+        "description": "Asks the packer how each volume still packing stands and records the outcome, for a notification that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "bundleId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "bundleRefreshLimiter"],
+        "responses": {
+          "200": {
+            "description": "Bundle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bundle"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          }
+        ],
+        "operationId": "downloadBundle",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Download bundle volume",
+        "description": "Signs a link to one zip of a ready bundle, valid for five minutes. Each download is recorded as a security event.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "bundleId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "presignedUrlLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "volume": 1
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "volume": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "required": ["volume"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Download link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume."
+                    }
+                  },
+                  "required": ["url"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles:notify": {
+      "post": {
+        "security": [],
+        "operationId": "notifyBundle",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Notify bundle volume",
+        "description": "The packer's notification that a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A notification sent again changes nothing.",
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["bundleNotifyLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bundleId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "required": true,
+            "name": "volume",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "required": true,
+            "name": "token",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "transloadit": {
+                    "type": "string",
+                    "maxLength": 1000000
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": ["transloadit", "signature"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:write"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          }
+        ],
+        "operationId": "batchDeleteBundles",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Delete bundles",
+        "description": "Deletes export archives by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.",
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "ids": ["00b65275-3a8e-4e7b-bd6e-3c642a83da58"],
+                "stx": {
+                  "mutationId": "1170a84b-365f-4dfd-9e2c-b6d916fee1ac",
+                  "sourceId": "3b57d1da-f455-447e-81b5-ff2f909fd3f5"
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "stx": {
+                    "type": "object",
+                    "properties": {
+                      "mutationId": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "description": "Unique mutation ID"
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Tab/instance identifier for echo prevention"
+                      }
+                    },
+                    "required": ["mutationId", "sourceId"]
+                  }
+                },
+                "required": ["ids"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {},
+                      "maxItems": 0
+                    },
+                    "rejectedIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Identifiers of items that could not be processed"
+                    },
+                    "rejectionReasons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Map of reason code to rejected item IDs"
+                    }
+                  },
+                  "required": ["results", "rejectedIds"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -11312,7 +13115,7 @@
                         },
                         "productType": {
                           "type": "string",
-                          "enum": ["attachment"]
+                          "enum": ["attachment", "bundle"]
                         },
                         "cursor": {
                           "type": "integer",
@@ -11368,7 +13171,7 @@
                               "properties": {
                                 "embeddedProductType": {
                                   "type": "string",
-                                  "enum": ["attachment"],
+                                  "enum": ["attachment", "bundle"],
                                   "description": "Embedded product type whose change triggered the propagation"
                                 },
                                 "update": {
@@ -11416,7 +13219,7 @@
                           },
                           "productType": {
                             "type": "string",
-                            "enum": ["attachment"]
+                            "enum": ["attachment", "bundle"]
                           },
                           "status": {
                             "type": "string",
@@ -12065,6 +13868,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -12282,6 +14090,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -12486,9 +14299,17 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
+                      "enum": [
+                        "organization:read",
+                        "organization:write",
+                        "attachment:read",
+                        "attachment:write",
+                        "bundle:read",
+                        "bundle:write",
+                        "user:read"
+                      ]
                     },
-                    "maxItems": 5,
+                    "maxItems": 7,
                     "description": "Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none"
                   },
                   "channelTypes": {
@@ -12520,9 +14341,17 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "user:read"]
+                      "enum": [
+                        "organization:read",
+                        "organization:write",
+                        "attachment:read",
+                        "attachment:write",
+                        "bundle:read",
+                        "bundle:write",
+                        "user:read"
+                      ]
                     },
-                    "maxItems": 5,
+                    "maxItems": 7,
                     "description": "Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none"
                   },
                   "channelTypes": {
@@ -12849,6 +14678,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13027,6 +14861,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13736,7 +15575,7 @@
                   "resource": "http://localhost:3000/mcp/tenants/5pooo8/organizations/8c598ff2-1070-4bfe-af42-de4764db5aba/mcp",
                   "resource_name": "Cella DEVELOPMENT MCP",
                   "authorization_servers": ["http://localhost:3000/oauth"],
-                  "scopes_supported": ["organization:read", "attachment:read"],
+                  "scopes_supported": ["organization:read", "attachment:read", "bundle:read"],
                   "bearer_methods_supported": ["header"],
                   "resource_documentation": "http://localhost:3000/docs"
                 },
@@ -14446,6 +16285,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -14780,6 +16624,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -14925,6 +16774,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -15999,6 +17853,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -16213,6 +18072,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -16509,11 +18373,11 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["mention", "comment", "reply"]
+                            "enum": ["mention", "comment", "reply", "bundle.ready", "bundle.failed"]
                           },
                           "productType": {
                             "type": "string",
-                            "enum": ["attachment"]
+                            "enum": ["attachment", "bundle"]
                           },
                           "subjectId": {
                             "type": "string",
@@ -16651,6 +18515,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     },
                     "unreadCount": {
                       "type": "integer",
@@ -17259,15 +19128,21 @@
                             "total": 50
                           },
                           "entities": {
-                            "attachment": 188
+                            "attachment": 188,
+                            "bundle": 390
                           },
                           "entitiesSelf": {
-                            "attachment": 82
+                            "attachment": 82,
+                            "bundle": 2
                           },
                           "activity": {
                             "attachment": {
                               "created": 1733370282291,
                               "updated": 1735128143248
+                            },
+                            "bundle": {
+                              "created": 1733565564277,
+                              "updated": 1735168180029
                             }
                           }
                         }
@@ -17324,15 +19199,21 @@
                             "total": 157
                           },
                           "entities": {
-                            "attachment": 1
+                            "attachment": 1,
+                            "bundle": 272
                           },
                           "entitiesSelf": {
-                            "attachment": 0
+                            "attachment": 0,
+                            "bundle": 140
                           },
                           "activity": {
                             "attachment": {
                               "created": 1733726254960,
                               "updated": null
+                            },
+                            "bundle": {
+                              "created": 1734360916085,
+                              "updated": 1734642373436
                             }
                           }
                         }
@@ -17358,6 +19239,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -17501,15 +19387,21 @@
                             "total": 101
                           },
                           "entities": {
-                            "attachment": 294
+                            "attachment": 294,
+                            "bundle": 327
                           },
                           "entitiesSelf": {
-                            "attachment": 209
+                            "attachment": 209,
+                            "bundle": 326
                           },
                           "activity": {
                             "attachment": {
                               "created": 1734375421781,
                               "updated": 1734852237831
+                            },
+                            "bundle": {
+                              "created": 1735599495073,
+                              "updated": 1735660940149
                             }
                           }
                         }
@@ -17566,15 +19458,21 @@
                             "total": 144
                           },
                           "entities": {
-                            "attachment": 321
+                            "attachment": 321,
+                            "bundle": 94
                           },
                           "entitiesSelf": {
-                            "attachment": 207
+                            "attachment": 207,
+                            "bundle": 53
                           },
                           "activity": {
                             "attachment": {
                               "created": 1733935270933,
                               "updated": null
+                            },
+                            "bundle": {
+                              "created": 1734373051618,
+                              "updated": 1735009637983
                             }
                           }
                         }
@@ -17628,18 +19526,24 @@
                                         "properties": {
                                           "attachment": {
                                             "type": "number"
+                                          },
+                                          "bundle": {
+                                            "type": "number"
                                           }
                                         },
-                                        "required": ["attachment"]
+                                        "required": ["attachment", "bundle"]
                                       },
                                       "entitiesSelf": {
                                         "type": "object",
                                         "properties": {
                                           "attachment": {
                                             "type": "number"
+                                          },
+                                          "bundle": {
+                                            "type": "number"
                                           }
                                         },
-                                        "required": ["attachment"]
+                                        "required": ["attachment", "bundle"]
                                       },
                                       "activity": {
                                         "type": "object",
@@ -17655,9 +19559,21 @@
                                               }
                                             },
                                             "required": ["created", "updated"]
+                                          },
+                                          "bundle": {
+                                            "type": "object",
+                                            "properties": {
+                                              "created": {
+                                                "type": ["number", "null"]
+                                              },
+                                              "updated": {
+                                                "type": ["number", "null"]
+                                              }
+                                            },
+                                            "required": ["created", "updated"]
                                           }
                                         },
-                                        "required": ["attachment"]
+                                        "required": ["attachment", "bundle"]
                                       }
                                     },
                                     "required": ["membership", "entities", "entitiesSelf", "activity"]
@@ -17726,15 +19642,21 @@
                                 "total": 93
                               },
                               "entities": {
-                                "attachment": 178
+                                "attachment": 178,
+                                "bundle": 257
                               },
                               "entitiesSelf": {
-                                "attachment": 119
+                                "attachment": 119,
+                                "bundle": 105
                               },
                               "activity": {
                                 "attachment": {
                                   "created": 1734107615547,
                                   "updated": 1734969019663
+                                },
+                                "bundle": {
+                                  "created": 1733968111009,
+                                  "updated": null
                                 }
                               }
                             }
@@ -18425,15 +20347,21 @@
                           "total": 93
                         },
                         "entities": {
-                          "attachment": 178
+                          "attachment": 178,
+                          "bundle": 257
                         },
                         "entitiesSelf": {
-                          "attachment": 119
+                          "attachment": 119,
+                          "bundle": 105
                         },
                         "activity": {
                           "attachment": {
                             "created": 1734107615547,
                             "updated": 1734969019663
+                          },
+                          "bundle": {
+                            "created": 1733968111009,
+                            "updated": null
                           }
                         }
                       }
@@ -18950,6 +20878,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -19281,10 +21214,17 @@
                             "type": "array",
                             "items": {
                               "type": "string",
-                              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write"]
+                              "enum": [
+                                "organization:read",
+                                "organization:write",
+                                "attachment:read",
+                                "attachment:write",
+                                "bundle:read",
+                                "bundle:write"
+                              ]
                             },
                             "minItems": 1,
-                            "maxItems": 5
+                            "maxItems": 7
                           }
                         ]
                       },
@@ -19591,6 +21531,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -19857,6 +21802,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -19969,10 +21919,17 @@
                             "type": "array",
                             "items": {
                               "type": "string",
-                              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write"]
+                              "enum": [
+                                "organization:read",
+                                "organization:write",
+                                "attachment:read",
+                                "attachment:write",
+                                "bundle:read",
+                                "bundle:write"
+                              ]
                             },
                             "minItems": 1,
-                            "maxItems": 5
+                            "maxItems": 7
                           }
                         ]
                       },
@@ -20898,6 +22855,7 @@
                           "organization": 1,
                           "user": 1000,
                           "attachment": 100,
+                          "bundle": 50,
                           "serviceAccount": 20,
                           "apiKey": 100,
                           "ltiConnection": 3
@@ -20939,6 +22897,7 @@
                           "organization": 1,
                           "user": 1000,
                           "attachment": 100,
+                          "bundle": 50,
                           "serviceAccount": 20,
                           "apiKey": 100,
                           "ltiConnection": 3
@@ -20988,6 +22947,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -21183,6 +23147,21 @@
                               }
                             ]
                           },
+                          "bundle": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["unlimited"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "serviceAccount": {
                             "anyOf": [
                               {
@@ -21362,6 +23341,21 @@
                               }
                             ]
                           },
+                          "bundle": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["unlimited"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "serviceAccount": {
                             "anyOf": [
                               {
@@ -21523,6 +23517,7 @@
                       "organization": 1,
                       "user": 1000,
                       "attachment": 100,
+                      "bundle": 50,
                       "serviceAccount": 20,
                       "apiKey": 100,
                       "ltiConnection": 3
@@ -21574,6 +23569,7 @@
                       "organization": 1,
                       "user": 1000,
                       "attachment": 100,
+                      "bundle": 50,
                       "serviceAccount": 20,
                       "apiKey": 100,
                       "ltiConnection": 3
@@ -21737,6 +23733,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -22242,6 +24243,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -22619,6 +24625,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -22679,7 +24690,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["attachment"]
+              "enum": ["attachment", "bundle"]
             },
             "required": true,
             "name": "entityType",
@@ -22775,7 +24786,7 @@
                 "properties": {
                   "entityType": {
                     "type": "string",
-                    "enum": ["attachment"]
+                    "enum": ["attachment", "bundle"]
                   },
                   "entityId": {
                     "type": "string",
@@ -22891,7 +24902,7 @@
                 "properties": {
                   "entityType": {
                     "type": "string",
-                    "enum": ["attachment"]
+                    "enum": ["attachment", "bundle"]
                   },
                   "entityId": {
                     "type": "string",

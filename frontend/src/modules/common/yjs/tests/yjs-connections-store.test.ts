@@ -30,6 +30,7 @@ class FakeSocket {
 vi.stubGlobal('WebSocket', FakeSocket);
 
 class MockAwareness {
+  setLocalStateField = vi.fn();
   destroy = vi.fn();
 }
 
@@ -398,6 +399,98 @@ describe('yjs connection with the store: the unload guard', () => {
     bare.provider.wsconnected = false;
     await editLocally(bare.provider, 'in memory');
     expect(unloadAsks()).toBe(true);
+  });
+});
+
+describe('yjs connection with the store: an upload that outlives its editor', () => {
+  it('must not let a document go while an upload into it runs: a hold keeps it past its grace period and names its blocks in the presence', async () => {
+    const { entityId, provider, state, conn } = await mountConnection();
+    await handshake(provider);
+    const held = conn();
+    const presence = held.awareness as unknown as MockAwareness;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const hold = state()?.holdDocument(['block-1', 'block-2']);
+    const claim = { by: null, blocks: ['block-1', 'block-2'] };
+    expect(presence.setLocalStateField).toHaveBeenLastCalledWith('uploads', claim);
+    // A peer that joined or reconnected meanwhile ignores a state it already holds at that clock: the claim is renewed
+    presence.setLocalStateField.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(2_000));
+    expect(presence.setLocalStateField).toHaveBeenCalledWith('uploads', claim);
+
+    await act(async () => root?.unmount());
+    root = undefined;
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect([findConnection(`attachment:${entityId}`), provider.destroy.mock.calls.length]).toEqual([held, 0]);
+    await expect(hold?.fragment()).resolves.toBe(held.fragment);
+
+    hold?.release();
+    expect(presence.setLocalStateField).toHaveBeenLastCalledWith('uploads', null);
+    presence.setLocalStateField.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect([findConnection(`attachment:${entityId}`), provider.destroy.mock.calls.length, presence.setLocalStateField.mock.calls]).toEqual([
+      undefined,
+      1,
+      [],
+    ]);
+  });
+
+  // The relay passes presence on at once and a write only once stored: a claim cleared as the file is written arrives first
+  it("must not clear an upload's claim before the relay saved its write; presence counts only while the relay's socket is synced", async () => {
+    const { provider, state, conn } = await mountConnection();
+    expect(state()?.presence).toBe(false);
+    await handshake(provider);
+    await relaySaved(provider);
+    expect(state()?.presence).toBe(true);
+    const presence = conn().awareness as unknown as MockAwareness;
+    const hold = state()?.holdDocument(['block-1']);
+
+    await editLocally(provider, 'the file written in');
+    hold?.release();
+    expect(presence.setLocalStateField).toHaveBeenLastCalledWith('uploads', { by: null, blocks: ['block-1'] });
+    await relaySaved(provider);
+    expect(presence.setLocalStateField).toHaveBeenLastCalledWith('uploads', null);
+
+    await act(async () => provider.emit('sync', false));
+    expect(state()?.presence).toBe(false);
+  });
+
+  // The relay drops a presence entry past 4,096 bytes whole, the cursor with it: 100 ids took 4,088
+  it('must not announce more blocks than presence carries: past 40 it lists 40 and says there are more', async () => {
+    const { provider, state, conn } = await mountConnection();
+    await handshake(provider);
+    const ids = Array.from({ length: 45 }, () => crypto.randomUUID());
+    const hold = state()?.holdDocument(ids);
+    expect((conn().awareness as unknown as MockAwareness).setLocalStateField).toHaveBeenLastCalledWith('uploads', {
+      by: null,
+      blocks: ids.slice(0, 40),
+      more: true,
+    });
+    hold?.release();
+  });
+
+  it("must not write an upload's end into a document a rebuild replaced: the hold waits for the fresh one to sync, and gives none once it stopped", async () => {
+    const { provider, state, conn } = await mountConnection();
+    await handshake(provider);
+    const hold = state()?.holdDocument(['block-1']);
+    await announce(provider, 'gen-2');
+    const rebuilt = providers.at(-1)!;
+    expect(rebuilt).not.toBe(provider);
+    // The fresh document's presence names the block too
+    expect((conn().awareness as unknown as MockAwareness).setLocalStateField).toHaveBeenLastCalledWith('uploads', { by: null, blocks: ['block-1'] });
+
+    let written: unknown = 'waiting';
+    void hold?.fragment().then((fragment) => {
+      written = fragment;
+    });
+    await settled();
+    expect(written).toBe('waiting');
+    await handshake(rebuilt, 'gen-2');
+    await vi.waitFor(() => expect(written).toBe(rebuilt.doc.getXmlFragment(yjsFragmentName)));
+
+    // Edit rights withdrawn: nothing written now could reach a server
+    await act(async () => rebuilt.emit('connection-close', { code: 4003 }));
+    await expect(hold?.fragment()).resolves.toBeNull();
+    hold?.release();
   });
 });
 

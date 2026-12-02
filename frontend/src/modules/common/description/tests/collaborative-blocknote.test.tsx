@@ -7,6 +7,7 @@ type EditorProps = {
   editable?: boolean;
   collaboration?: { fragment: unknown; provider: { awareness: unknown } };
   updateData: (blocks: string) => void;
+  fillStatus?: boolean;
 };
 
 // The editor records the props it was rendered with, and its mounts; everything around the host is inert.
@@ -32,6 +33,7 @@ const connectionDefaults = {
   rebuilds: 0,
   unsynced: false,
   deleted: false,
+  refusal: null as 'too-large' | 'too-deep' | 'other' | null,
 };
 const connection = { awareness: {}, fragment: {}, ...connectionDefaults };
 vi.mock('~/modules/common/yjs/yjs-connections', () => ({
@@ -127,6 +129,39 @@ describe('CollaborativeBlockNote after the session ends', () => {
     expect(last?.editable).toBe(false);
     expect(editorMounts).toBe(1);
     expect(status()).toBe('error:sync_token_expired.text');
+  });
+});
+
+describe('CollaborativeBlockNote while the entity refuses the document', () => {
+  const statuses = () => [...container.querySelectorAll('[role="status"]')].map((line) => line.textContent);
+
+  it('must not let edits go unstored without a word: a line says why above the same editor, which stays editable so it can be shortened', async () => {
+    await render();
+    expect(statuses()).toEqual([]);
+
+    connection.refusal = 'too-large';
+    await render();
+    expect(statuses()).toEqual(['c:description_too_large.text']);
+    // Alone: the editor's own line that the description is full would ask the same
+    expect(editors.at(-1)?.fillStatus).toBe(false);
+    connection.refusal = 'other';
+    await render();
+    expect(statuses()).toEqual(['c:description_refused.text']);
+    connection.refusal = 'too-deep';
+    await render();
+    expect(statuses()).toEqual(['c:description_too_deep.text']);
+    // Off the relay the line stays beside the transport's: the HTTP routes cannot tell a later write.
+    connection.transport = 'http';
+    await render();
+    expect(statuses()).toEqual(['c:sync_limited.text', 'c:description_too_deep.text']);
+
+    connection.transport = 'ws';
+    connection.refusal = null;
+    await render();
+    expect(statuses()).toEqual([]);
+    expect(editors.at(-1)?.fillStatus).toBe(true);
+    expect(editorMounts).toBe(1);
+    expect(editors.every((editor) => editor.editable)).toBe(true);
   });
 });
 

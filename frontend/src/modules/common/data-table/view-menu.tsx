@@ -3,23 +3,24 @@ import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useEffect
 import { useTranslation } from 'react-i18next';
 import { useCurrentBreakpoint } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
-import { exportToCsv, exportToPdf } from '~/lib/export';
+import { exportToCsv } from '~/lib/export';
 import type { TKey } from '~/lib/i18n-locales';
 import { breakpointOrder } from '~/modules/common/data-grid/utils/breakpoint-utils';
-import { fetchAllRows } from '~/modules/common/data-table/fetch-all-rows';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { DropdownActionGroup, DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
 import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-item';
 import { DropdownToggleItem } from '~/modules/common/dropdowner/dropdown-toggle-item';
 import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { countText } from '~/modules/common/search-chips/count-text';
+import type { ResultCount } from '~/modules/common/search-chips/types';
 import { StatusDot } from '~/modules/common/status-dot';
+import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
-import { uiStore } from '~/modules/ui/ui-store';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
+import { readWholeList } from '~/query/basic/read-whole-list';
 import type { QueryData } from '~/query/types';
-import { getRouter } from '~/routes/-router-instance';
 
 export interface ViewMenuSort {
   options: readonly { name: TKey; value: string; icon: IconComponent }[];
@@ -27,12 +28,26 @@ export interface ViewMenuSort {
   onChange: (value: string) => void;
 }
 
-export interface ViewMenuExport<TRow> {
-  /** Without extension; each format adds its own. */
+interface ViewMenuExportRows<TRow> {
+  selectedRows?: TRow[];
+  /** What the list counts under its filters, the note of the item that exports every row; none while it loads. */
+  count?: ResultCount;
+}
+
+/** A CSV of the rows the columns show, saved at once. */
+interface ViewMenuCsvExport<TRow> extends ViewMenuExportRows<TRow> {
+  /** Without extension. */
   filename: string;
   fetchRows: (page: PageRequest) => Promise<QueryData<TRow>>;
-  selectedRows?: TRow[];
 }
+
+/** An app's own export, such as a zip through the export dialog: `format` names it, and `onExport` receives the selection, or null for every row. */
+interface ViewMenuOwnExport<TRow> extends ViewMenuExportRows<TRow> {
+  format: string;
+  onExport: (selectedRows: TRow[] | null) => void;
+}
+
+export type ViewMenuExport<TRow> = ViewMenuCsvExport<TRow> | ViewMenuOwnExport<TRow>;
 
 interface ViewMenuProps<TRow extends object> {
   sort?: ViewMenuSort;
@@ -44,8 +59,6 @@ interface ViewMenuProps<TRow extends object> {
   /** App rows after the built-in sections, as dropdowner items such as `DropdownToggleItem`. */
   children?: ReactNode;
 }
-
-type ExportFormat = 'csv' | 'pdf';
 
 /** Whether the grid shows `column` at breakpoint index `bp`; a column it hides there has nothing to toggle. */
 function isShownAt<TRow>(column: ColumnOrColumnGroup<TRow>, bp: number) {
@@ -76,37 +89,38 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
   const [isExporting, setIsExporting] = useState(false);
   const exportingRef = useRef(false);
 
-  const download = (format: ExportFormat, rows: TRow[]) => {
-    if (!columns || !exportOptions) return;
-    const file = `${exportOptions.filename}.${format}`;
-    if (format === 'csv') return exportToCsv(columns, rows, file);
-    return exportToPdf(columns, rows, file, getRouter().state.location.pathname, uiStore.getState().mode);
+  const csv = exportOptions && 'fetchRows' in exportOptions ? exportOptions : null;
+  const download = (rows: TRow[]) => {
+    if (columns && csv) exportToCsv(columns, rows, `${csv.filename}.csv`);
   };
   // A promise chain: the React Compiler refuses a `try` without `catch`
-  const downloadAll = (format: ExportFormat) => {
-    if (!exportOptions || exportingRef.current) return;
+  const downloadAll = () => {
+    if (!csv || exportingRef.current) return;
     exportingRef.current = true;
     setIsExporting(true);
-    return fetchAllRows(exportOptions.fetchRows)
-      .then((rows) => download(format, rows))
+    // A short or failed read saves nothing: a CSV that misses rows reads as complete
+    return readWholeList(csv.fetchRows, { list: csv.filename })
+      .then(download, () => toaster.error(t('c:export.stopped.text')))
       .finally(() => {
         exportingRef.current = false;
         setIsExporting(false);
       });
   };
+  const exportRowsOf = (rows: TRow[] | null) => {
+    if (exportOptions && 'onExport' in exportOptions) return exportOptions.onExport(rows);
+    return rows ? download(rows) : downloadAll();
+  };
 
-  // Only online menus offer the full export and the PDF, so neither handler checks the connection
+  // Offline the items stay in view: a CSV of the selection is written from rows in memory, every other export reads from
+  // the server or opens the dialog that does
   const selectedRows = exportOptions?.selectedRows ?? [];
   const exportRows = [
-    ...(isOnline
-      ? (['csv', 'pdf'] as const).map((format) => ({ format, note: t('c:all_rows').toLowerCase(), onSelect: () => downloadAll(format) }))
+    { note: exportOptions?.count ? countText(t, exportOptions.count) : null, rows: null, disabled: !isOnline || exportOptions?.count?.count === 0 },
+    ...(selectedRows.length
+      ? [{ note: t('c:resource_count', { count: selectedRows.length, resource: t('c:selected') }), rows: selectedRows, disabled: !isOnline && !csv }]
       : []),
-    ...(selectedRows.length ? (isOnline ? (['csv', 'pdf'] as const) : (['csv'] as const)) : []).map((format) => ({
-      format,
-      note: t('c:resource_count', { count: selectedRows.length, resource: t('c:selected') }),
-      onSelect: () => download(format, selectedRows),
-    })),
   ];
+  const format = exportOptions && 'format' in exportOptions ? exportOptions.format : 'CSV';
 
   const sections: [string, ReactNode][] = [];
   if (sort) {
@@ -142,14 +156,20 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
       </DropdownActionGroup>,
     ]);
   }
-  if (columns && exportOptions && exportRows.length > 0) {
+  if (exportOptions && (columns || !csv)) {
     sections.push([
       'export',
       <DropdownActionGroup key="export" label={t('c:export')}>
-        {exportRows.map(({ format, note, onSelect }) => (
-          <DropdownActionItem key={`${format}-${note}`} icon={DownloadIcon} onSelect={onSelect} loading={isExporting}>
-            <span>{format.toUpperCase()}</span>
-            <span className="text-muted-foreground text-xs">{note}</span>
+        {exportRows.map(({ note, rows, disabled }) => (
+          <DropdownActionItem
+            key={rows ? 'selected' : 'all'}
+            icon={DownloadIcon}
+            onSelect={() => exportRowsOf(rows)}
+            loading={isExporting}
+            disabled={disabled}
+          >
+            <span>{format}</span>
+            {note && <span className="text-muted-foreground text-xs">{note}</span>}
           </DropdownActionItem>
         ))}
       </DropdownActionGroup>,

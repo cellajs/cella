@@ -99,6 +99,8 @@ export const config = {
       organization: 1,
       user: 1000,
       attachment: 100,
+      // Archives expire, so this bounds how many a tenant holds at once.
+      bundle: 50,
       serviceAccount: 20,
       apiKey: 100,
       // Fewer than the four member imports a jobs worker runs at once: one tenant's platforms never hold them all.
@@ -158,6 +160,8 @@ export const config = {
     pushSubscriptionDaysUnseen: 400,
     pendingLtiConnectionDays: 1,
     unlaunchedLtiAccountDays: 30,
+    bundleDaysAfterReady: 7,
+    unfinishedBundleDays: 1,
     backupDays: 7,
   },
 

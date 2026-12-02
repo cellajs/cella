@@ -6,7 +6,7 @@ import type { ColumnOrColumnGroup as GridColumnOrColumnGroup } from '~/modules/c
 /** Grid columns narrowed to keyed entries for table chrome; the grid filters hidden entries. */
 export type ColumnOrColumnGroup<TData> = GridColumnOrColumnGroup<TData> & {
   key: string;
-  /** The cell a CSV or PDF export writes; without it the export writes the row field named by the key. */
+  /** The cell a CSV export writes; without it the export writes the row field named by the key. */
   exportValue?: (row: TData) => string | number | null | undefined;
 };
 

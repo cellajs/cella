@@ -1060,11 +1060,25 @@ describe('compaction', () => {
     expect(postMaterialize).toHaveBeenCalledTimes(1);
     expect(opened.collab.compactDueAt).toBeUndefined();
 
-    // Quiet for a minute, then typing again: the burst waits ten seconds of its own, not the first one's long-past deadline.
-    await vi.advanceTimersByTimeAsync(60_000);
+    // Quiet for 20 s, inside the retry's first wait, which the burst's first update replaces: the burst waits ten seconds of its own, not the first one's long-past deadline.
+    await vi.advanceTimersByTimeAsync(20_000);
     await typeFor(9, opened);
     expect(postMaterialize).toHaveBeenCalledTimes(1);
     await typeFor(1, opened);
+    expect(postMaterialize).toHaveBeenCalledTimes(2);
+  });
+
+  it("must not post a retry beside the window of a later edit: the edit takes the retry's place, and once written nothing is retried", async () => {
+    const opened = seededSession();
+    vi.mocked(postMaterialize).mockResolvedValueOnce('retry');
+    await typeFor(10, opened);
+    expect(postMaterialize).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(25_000);
+    await typeFor(1, opened);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(postMaterialize).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(postMaterialize).toHaveBeenCalledTimes(2);
   });
 

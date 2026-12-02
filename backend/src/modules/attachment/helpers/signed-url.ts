@@ -35,10 +35,16 @@ function dispositionOf(type: 'inline' | 'attachment', filename: string | null): 
  * as a broken image, never as a page on the bucket's host. A `blob:` key names no stored object, only a browser's local
  * file: it throws, and is never signed.
  * @param filename - The name a browser saves the file under; null saves it under its key.
+ * @param expiresIn - Seconds the link lives; `urlLifetimeSeconds` when absent.
  */
 export async function getSignedUrlFromKey(
   Key: string,
-  { bucketName, contentType, filename }: { bucketName: string; contentType: string | null; filename: string | null },
+  {
+    bucketName,
+    contentType,
+    filename,
+    expiresIn = urlLifetimeSeconds,
+  }: { bucketName: string; contentType: string | null; filename: string | null; expiresIn?: number },
 ): Promise<string> {
   if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key names no stored object to sign' });
 
@@ -47,5 +53,16 @@ export async function getSignedUrlFromKey(
     ? { ResponseContentDisposition: dispositionOf('inline', filename), ResponseContentType: type }
     : { ResponseContentDisposition: dispositionOf('attachment', filename), ResponseContentType: 'application/octet-stream' };
 
-  return s3SignedUrl(getS3Client(), new GetObjectCommand({ Bucket: bucketName, Key, ...response }), { expiresIn: urlLifetimeSeconds });
+  return s3SignedUrl(getS3Client(), new GetObjectCommand({ Bucket: bucketName, Key, ...response }), { expiresIn });
+}
+
+/**
+ * Presigns a two-hour link for a server to fetch an object. It is typed `application/octet-stream`: a browser that
+ * opens it downloads the file and never renders it. It names no disposition, which the fetcher has no use for and every
+ * link of a packing job pays for in bytes. A `blob:` key throws, as for {@link getSignedUrlFromKey}.
+ */
+export async function getFetchUrlFromKey(Key: string, bucketName: string): Promise<string> {
+  if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key names no stored object to sign' });
+  const command = new GetObjectCommand({ Bucket: bucketName, Key, ResponseContentType: 'application/octet-stream' });
+  return s3SignedUrl(getS3Client(), command, { expiresIn: urlLifetimeSeconds });
 }

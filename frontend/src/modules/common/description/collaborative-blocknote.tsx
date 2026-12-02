@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { YjsDocScope } from 'shared';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
+import type { TKey } from '~/lib/i18n-locales';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
+import { settledDocument } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
 import { UploadHostProvider } from '~/modules/common/blocknote/custom-file-panel/upload-host';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
+import { SyncStatus } from '~/modules/common/blocknote/sync-status';
 import { useYjsToken } from '~/modules/common/yjs/use-yjs-token';
-import { useCreatePending, useYjsConnection } from '~/modules/common/yjs/yjs-connections';
+import { useCreatePending, useYjsConnection, type YjsRefusal } from '~/modules/common/yjs/yjs-connections';
 import { isYjsEnabled, useStoredYDoc } from '~/modules/common/yjs/yjs-store';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { getRandomColor } from '~/utils/random-color';
@@ -32,14 +35,11 @@ type CollaborativeHostProps = PassthroughProps &
 /** How long a connection may take before the static says it is connecting: a quick one shows no notice, so its swap to the editor does not reflow. */
 const connectingNoticeMs = 1_000;
 
-/** One line above the description saying why it is read-only, or what happens to its edits. */
-function SyncStatus({ text }: { text: string }) {
-  return (
-    <p role="status" className="text-muted-foreground mb-2 text-sm">
-      {text}
-    </p>
-  );
-}
+const refusalTexts: Record<YjsRefusal, TKey> = {
+  'too-large': 'c:description_too_large.text',
+  'too-deep': 'c:description_too_deep.text',
+  other: 'c:description_refused.text',
+};
 
 /**
  * BlockNote host for an entity description, with one save mode fixed by config: with Yjs on, a collaborative editor that
@@ -57,14 +57,14 @@ export function CollaborativeBlockNote({
   waitingFallback,
   ...blockNoteProps
 }: CollaborativeBlockNoteProps) {
-  const { className, dense, clickOpensPreview, media } = blockNoteProps;
+  const { className, dense, clickOpensPreview, media, zipName, documentKey } = blockNoteProps;
 
   const descriptionHtml = (
     <Suspense fallback={null}>
       <BlockNoteFullHtml
         id={`blocknote-${entityId}-static`}
         defaultValue={description ?? ''}
-        {...{ tenantId, organizationId, className, dense, clickOpensPreview }}
+        {...{ tenantId, organizationId, className, dense, clickOpensPreview, zipName, documentKey }}
       />
     </Suspense>
   );
@@ -87,7 +87,7 @@ export function CollaborativeBlockNote({
       defaultValue={description ?? undefined}
       updateData={(blocks) => void updateData(blocks, false)}
       onBeforeLoad={(editor) => {
-        const strBlocks = JSON.stringify(editor.document);
+        const strBlocks = JSON.stringify(settledDocument(editor));
         if (strBlocks !== description) void updateData(strBlocks, false);
       }}
       {...blockNoteProps}
@@ -156,14 +156,23 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
   return (
     <>
       {status && <SyncStatus text={status} />}
+      {connection.refusal && !stopped && <SyncStatus text={t(refusalTexts[connection.refusal])} />}
       {connection.storageFailed && <SyncStatus text={t('c:storage_unavailable.text')} />}
       <BlockNote
         // New per rebuilt document, so the editor binds the fresh fragment.
         key={connection.rebuilds}
         id={`blocknote-${entityId}`}
         updateData={(blocks) => void updateData(blocks, true)}
-        collaboration={{ provider: { awareness: connection.awareness }, fragment: connection.fragment, user: { name: user.name, color: userColor } }}
+        collaboration={{
+          provider: { awareness: connection.awareness },
+          fragment: connection.fragment,
+          user: { name: user.name, color: userColor },
+          holdDocument: connection.holdDocument,
+          presenceLive: connection.presence,
+        }}
         {...blockNoteProps}
+        // The refusal's line shows alone: both ask to shorten the same description
+        fillStatus={!connection.refusal}
         onFocus={() => {
           connection.markStored();
           blockNoteProps.onFocus?.();

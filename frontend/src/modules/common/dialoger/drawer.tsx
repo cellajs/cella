@@ -17,7 +17,14 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
   );
 
   return (
-    <Drawer open={open} disablePointerDismissal={isDropdownOpen} onOpenChange={closeDialog} onOpenChangeComplete={onOpenChangeComplete}>
+    <Drawer
+      open={open}
+      disablePointerDismissal={isDropdownOpen}
+      onOpenChange={() => {
+        if (!dialog.keepOpen?.()) closeDialog();
+      }}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       {/* Touch keeps Base UI's default, as the sheeter's drawer does */}
       <DrawerContent
         id={String(id)}

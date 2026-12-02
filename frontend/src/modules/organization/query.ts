@@ -17,6 +17,7 @@ import {
 } from 'sdk';
 import { appConfig, type TenantKind } from 'shared';
 import { ApiError } from '~/lib/api';
+import type { ChannelReadParams } from '~/lib/entity-modules';
 import { addMyMembershipCache } from '~/modules/memberships/query-mutations';
 import { organizationsSearchDefaults } from '~/modules/organization/search-params-schemas';
 import type { EnrichedOrganization } from '~/modules/organization/types';
@@ -43,6 +44,9 @@ const findOrganizationInCache = createCacheFinder<Organization>('organization');
 /** Find an organization in cache by id or slug. Slug matches are scoped to the given tenant. */
 export const findOrganizationByIdOrSlug = (idOrSlug: string, tenantId: string) =>
   findOrganizationInCache((org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
+
+/** One organization's row, read past the cache. */
+export const readOrganization = ({ id, tenantId }: ChannelReadParams) => getOrganization({ path: { tenantId, organizationId: id } });
 
 /** Detail query by id: the route resolves a slug only on page load (route-logic.ts), so every later query passes the id. */
 export const organizationQueryOptions = (id: string, tenantId: string) =>

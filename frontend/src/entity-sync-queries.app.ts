@@ -1,5 +1,6 @@
 import { type ChannelEntityType, isSwitchOn } from 'shared';
 import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
+import { bundlesCanonicalOptions, mayCreateBundleIn } from '~/modules/bundle/query';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import type { BuildEntitySyncQueriesParams, EntitySyncQueryOptions } from '~/query/types';
 
@@ -34,6 +35,10 @@ export const buildEntitySyncQueries = ({ targetEntityId, targetEntityType, tenan
       addMembersQuery('organization');
       // A list route of a product that is switched off answers 404.
       if (isSwitchOn({ product: 'attachment' })) syncQueries.push(attachmentsCanonicalOptions({ tenantId, organizationId: targetEntityId }));
+      // A viewer who may not create bundles reads an empty list: the request is left out
+      if (isSwitchOn({ product: 'bundle' }) && mayCreateBundleIn(targetEntityId)) {
+        syncQueries.push(bundlesCanonicalOptions({ tenantId, organizationId: targetEntityId }));
+      }
       break;
     }
 

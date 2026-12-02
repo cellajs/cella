@@ -77,6 +77,8 @@ interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentLis
   filters: SQL[];
   /** The read scope is the whole organization, so an unfiltered total can come from the counter. */
   orgWide: boolean;
+  /** Counts the rows for the total even where the counter could stand in. */
+  exactTotal?: boolean;
   q?: string;
   limit: number;
   offset: number;
@@ -87,11 +89,11 @@ interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentLis
 /**
  * A page of attachments with their audit users and view counts. Normal reads hide deleted rows and every read hides
  * unpublished drafts; a range read passes deleted rows through so caches can drop them. The total is the page length
- * for a range read, the `e:c:attachment` counter for an org-wide read without search, else a COUNT.
+ * for a range read, the `e:c:attachment` counter for an org-wide read without search or `exactTotal`, else a COUNT.
  */
 export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAttachmentsPaginatedOpts) => {
   const { db } = ctx.var;
-  const { organizationId, orgWide, q, sort, order, limit, offset, range } = opts;
+  const { organizationId, orgWide, exactTotal: exactAsked, q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(attachmentsTable, range);
   const filters = [...opts.filters, ...rangeRead.where];
 
@@ -117,7 +119,7 @@ export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAtta
 
   const totalSource: ListTotalSource = range
     ? { kind: 'pageLength' }
-    : orgWide && !search
+    : orgWide && !exactAsked && !search
       ? { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType: 'attachment' }) }
       : exactTotal(db.select({ total: count() }).from(attachmentsTable).where(whereClause));
 

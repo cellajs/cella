@@ -74,7 +74,7 @@ describe('joinCollab / leaveCollab', () => {
 
     await vi.advanceTimersByTimeAsync(grace);
 
-    expect(compactDocument).toHaveBeenCalledWith(ctx, null);
+    expect(compactDocument).toHaveBeenCalledWith(ctx, null, expect.anything());
     expect(retireDocument).not.toHaveBeenCalled();
     expect(collab.compactTimer).toBeUndefined();
     expect(collab.compactDueAt).toBeUndefined();

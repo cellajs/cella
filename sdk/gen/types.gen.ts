@@ -34,7 +34,7 @@ export type ApiError = {
    */
   instance?: string;
   severity: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
-  entityType?: 'user' | 'organization' | 'attachment';
+  entityType?: 'user' | 'organization' | 'attachment' | 'bundle';
   version?: string;
   path?: string;
   method?: string;
@@ -56,6 +56,7 @@ export type ApiError = {
     | 'user'
     | 'organization'
     | 'attachment'
+    | 'bundle'
     | undefined;
 };
 
@@ -380,6 +381,122 @@ export type User = {
 };
 
 /**
+ * An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
+ */
+export type Bundle = {
+  id: string;
+  entityType: 'bundle';
+  tenantId: string;
+  name: string;
+  createdAt: string;
+  createdBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  updatedAt: string | null;
+  updatedBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  stx: StxBase;
+  description: string | null;
+  keywords: string;
+  deletedAt: string | null;
+  deletedBy:
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'user';
+        slug: string;
+      }
+    | {
+        id: string;
+        name: string;
+        thumbnailUrl: string | null;
+        kind: 'service';
+        slug: null;
+      }
+    | null;
+  public: boolean;
+  seq: number;
+  /**
+   * `draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
+   */
+  status: 'draft' | 'building' | 'ready' | 'failed';
+  /**
+   * What was exported: the organization or one of its channels, which its creator read when the bundle was made.
+   */
+  scope: {
+    entityType: 'organization';
+    id: string;
+    name: string;
+  };
+  /**
+   * One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.
+   */
+  volumes: Array<{
+    state: 'pending' | 'starting' | 'uploading' | 'stored' | 'failed';
+    fileCount: number;
+    textCount: number;
+    filesMissing: number;
+    bytes: number;
+    failure: 'packing_failed' | 'upload_aborted' | 'canceled' | 'timeout' | 'zip_missing' | null;
+    startedAt: string | null;
+  }>;
+  bucketName: string;
+  /**
+   * Object key of each started volume, by volume number.
+   */
+  keys: {
+    [key: string]: string;
+  };
+  fileCount: number;
+  /**
+   * Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile.
+   */
+  filesMissing: number;
+  /**
+   * The planned size until the bundle is ready, then the stored size of its zips.
+   */
+  totalBytes: number;
+  readyAt: string | null;
+  /**
+   * When the archive and its zips are deleted.
+   */
+  expiresAt: string | null;
+  /**
+   * Why the bundle failed; null otherwise.
+   */
+  failure: 'packing_failed' | 'upload_aborted' | 'canceled' | 'timeout' | 'zip_missing' | null;
+  organizationId: string;
+};
+
+/**
  * A live change of product rows, naming each row with its sequence position and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
  */
 export type StreamChange = {
@@ -387,7 +504,7 @@ export type StreamChange = {
    * Change kind; moveOut = the row left the channel the receiver read it under (reparent) and is no longer readable there
    */
   action: 'create' | 'update' | 'delete' | 'moveOut';
-  productType: 'attachment';
+  productType: 'attachment' | 'bundle';
   organizationId: string;
   tenantId: string;
   /**
@@ -444,7 +561,7 @@ export type StreamChange = {
     /**
      * Embedded product type whose change triggered the propagation
      */
-    embeddedProductType: 'attachment';
+    embeddedProductType: 'attachment' | 'bundle';
     /**
      * Embedded row IDs whose cached copies in host rows need a refresh
      */
@@ -557,11 +674,15 @@ export type LtiInstallation = {
   /**
    * The access scopes the LTI tool asked for in its registration, of those the platform knows: what an admin may grant
    */
-  requestedScopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'user:read'>;
+  requestedScopes: Array<
+    'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
+  >;
   /**
    * The access scopes an admin granted: the most the installation's own tokens carry, for the channels it is placed in
    */
-  grantedScopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'user:read'>;
+  grantedScopes: Array<
+    'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
+  >;
   /**
    * The channel types an admin allowed it a tab in: only there a channel switches its tab on
    */
@@ -947,12 +1068,18 @@ export type Organization = {
       };
       entities: {
         attachment: number;
+        bundle: number;
       };
       entitiesSelf: {
         attachment: number;
+        bundle: number;
       };
       activity: {
         attachment: {
+          created: number | null;
+          updated: number | null;
+        };
+        bundle: {
           created: number | null;
           updated: number | null;
         };
@@ -1038,7 +1165,7 @@ export type ApiKey = {
   name: string;
   prefix: string;
   last4: string;
-  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write'> | null;
+  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write'> | null;
   expiresAt: string | null;
   revokedAt: string | null;
   createdBy:
@@ -1084,6 +1211,7 @@ export type Tenant = {
       user: number | 'unlimited';
       organization: number | 'unlimited';
       attachment: number | 'unlimited';
+      bundle: number | 'unlimited';
       serviceAccount: number | 'unlimited';
       apiKey: number | 'unlimited';
       ltiConnection: number | 'unlimited';
@@ -1292,6 +1420,10 @@ export type ListAttachmentsData = {
       | 'contentType asc'
       | 'contentType desc';
     channelId?: string;
+    /**
+     * Counts the rows for `totalSize`. Without it an organization-wide read without a filter reports a counter the change stream keeps: it leaves out a row the stream has not processed yet and still holds one deleted meanwhile.
+     */
+    exactTotal?: 'true' | 'false' | boolean;
   };
   url: '/tenants/{tenantId}/organizations/{organizationId}/attachments';
 };
@@ -1345,9 +1477,13 @@ export type ListAttachmentsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
+     * Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -4364,10 +4500,589 @@ export type ListLtiContextsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
 export type ListLtiContextsResponse = ListLtiContextsResponses[keyof ListLtiContextsResponses];
+
+export type ListBundlesData = {
+  body?: never;
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     */
+    pageToken?: string;
+    /**
+     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     */
+    maxPageSize?: number;
+    /**
+     * Results to pass over after the page token's position, or from the start without a token.
+     */
+    skip?: number;
+    /**
+     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     */
+    q?: string;
+    /**
+     * Range read for sync: return the rows stamped after this sequence position. Requires untilSeq.
+     */
+    afterSeq?: number;
+    /**
+     * Range read for sync: the last sequence position to return. Requires afterSeq.
+     */
+    untilSeq?: number;
+    /**
+     * A field to order by, then `asc` or `desc`; ascending when left out.
+     */
+    orderBy?: 'name' | 'name asc' | 'name desc' | 'createdAt' | 'createdAt asc' | 'createdAt desc';
+  };
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles';
+};
+
+export type ListBundlesErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListBundlesError = ListBundlesErrors[keyof ListBundlesErrors];
+
+export type ListBundlesResponses = {
+  /**
+   * Bundles
+   */
+  200: {
+    results: Array<
+      | Bundle
+      | {
+          id: string;
+          createdAt: string;
+          seq: number;
+          organizationId: string;
+          deletedAt: string;
+        }
+    >;
+    /**
+     * Pass as `pageToken` to read the next page. Absent on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Results across all pages, after filters. Exact, except an organization-wide read without a search or `exactTotal` on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
+     */
+    totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListBundlesResponse = ListBundlesResponses[keyof ListBundlesResponses];
+
+export type CreateBundleData = {
+  body: {
+    id: string;
+    name: string;
+    scope: {
+      entityType: 'organization';
+      id: string;
+      name: string;
+    };
+    volumeCount: number;
+    fileCount: number;
+    totalBytes: number;
+    stx: StxBase;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles';
+};
+
+export type CreateBundleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreateBundleError = CreateBundleErrors[keyof CreateBundleErrors];
+
+export type CreateBundleResponses = {
+  /**
+   * Created before
+   *
+   * An earlier attempt of this create inserted the bundle; this one inserted nothing.
+   */
+  200: Bundle;
+  /**
+   * Bundle created
+   */
+  201: Bundle;
+};
+
+export type CreateBundleResponse = CreateBundleResponses[keyof CreateBundleResponses];
+
+export type GetBundleData = {
+  body?: never;
+  headers?: {
+    /**
+     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     */
+    'If-None-Match'?: string;
+    /**
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    bundleId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}';
+};
+
+export type GetBundleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type GetBundleError = GetBundleErrors[keyof GetBundleErrors];
+
+export type GetBundleResponses = {
+  /**
+   * Bundle
+   */
+  200: Bundle;
+};
+
+export type GetBundleResponse = GetBundleResponses[keyof GetBundleResponses];
+
+export type StartBundleVolumeData = {
+  body: {
+    volume: number;
+    files: Array<{
+      attachmentId: string;
+      path: string;
+      variant?: 'original' | 'converted';
+    }>;
+    textCount: number;
+    textBytes: number;
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    bundleId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume';
+};
+
+export type StartBundleVolumeErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type StartBundleVolumeError = StartBundleVolumeErrors[keyof StartBundleVolumeErrors];
+
+export type StartBundleVolumeResponses = {
+  /**
+   * Upload target
+   */
+  200: {
+    /**
+     * Where the browser uploads the volume's text entries with tus, one upload each.
+     */
+    tusUrl: string;
+    /**
+     * The packing job that takes them: each upload names it in its `assembly_url` metadata.
+     */
+    assemblyUrl: string;
+    bundle: Bundle & unknown;
+  };
+};
+
+export type StartBundleVolumeResponse = StartBundleVolumeResponses[keyof StartBundleVolumeResponses];
+
+export type RefreshBundleData = {
+  body?: never;
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    bundleId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh';
+};
+
+export type RefreshBundleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type RefreshBundleError = RefreshBundleErrors[keyof RefreshBundleErrors];
+
+export type RefreshBundleResponses = {
+  /**
+   * Bundle
+   */
+  200: Bundle;
+};
+
+export type RefreshBundleResponse = RefreshBundleResponses[keyof RefreshBundleResponses];
+
+export type DownloadBundleData = {
+  body: {
+    volume: number;
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    bundleId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download';
+};
+
+export type DownloadBundleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DownloadBundleError = DownloadBundleErrors[keyof DownloadBundleErrors];
+
+export type DownloadBundleResponses = {
+  /**
+   * Download link
+   */
+  200: {
+    /**
+     * A link to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.
+     */
+    url: string;
+  };
+};
+
+export type DownloadBundleResponse = DownloadBundleResponses[keyof DownloadBundleResponses];
+
+export type NotifyBundleData = {
+  body: {
+    transloadit: string;
+    signature: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query: {
+    bundleId: string;
+    volume: number;
+    token: string;
+  };
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:notify';
+};
+
+export type NotifyBundleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type NotifyBundleError = NotifyBundleErrors[keyof NotifyBundleErrors];
+
+export type NotifyBundleResponses = {
+  /**
+   * Recorded
+   */
+  204: void;
+};
+
+export type NotifyBundleResponse = NotifyBundleResponses[keyof NotifyBundleResponses];
+
+export type BatchDeleteBundlesData = {
+  body: {
+    ids: Array<string>;
+    stx?: {
+      /**
+       * Unique mutation ID
+       */
+      mutationId: string;
+      /**
+       * Tab/instance identifier for echo prevention
+       */
+      sourceId: string;
+    };
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete';
+};
+
+export type BatchDeleteBundlesErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchDeleteBundlesError = BatchDeleteBundlesErrors[keyof BatchDeleteBundlesErrors];
+
+export type BatchDeleteBundlesResponses = {
+  /**
+   * Success
+   */
+  200: {
+    results: Array<unknown>;
+    /**
+     * Identifiers of items that could not be processed
+     */
+    rejectedIds: Array<string>;
+    /**
+     * Map of reason code to rejected item IDs
+     */
+    rejectionReasons?: {
+      [key: string]: Array<string>;
+    };
+  };
+};
+
+export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof BatchDeleteBundlesResponses];
 
 export type CheckSlugData = {
   body: {
@@ -4611,7 +5326,7 @@ export type CatchUpMyStreamData = {
      */
     views?: Array<{
       organizationId: string;
-      productType: 'attachment';
+      productType: 'attachment' | 'bundle';
       /**
        * Org-sequence position this view has fully ingested (0 = baseline not yet established)
        */
@@ -4668,7 +5383,7 @@ export type CatchUpMyStreamResponses = {
           /**
            * Embedded product type whose change triggered the propagation
            */
-          embeddedProductType: 'attachment';
+          embeddedProductType: 'attachment' | 'bundle';
           /**
            * Embedded row IDs whose cached copies in host rows need a refresh
            */
@@ -4697,7 +5412,7 @@ export type CatchUpMyStreamResponses = {
      */
     views: Array<{
       organizationId: string;
-      productType: 'attachment';
+      productType: 'attachment' | 'bundle';
       status: 'ok' | 'opaque' | 'forbidden';
       /**
        * Newest sequence position of the type in the organization
@@ -5067,6 +5782,10 @@ export type ListLtiInstallationsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -5177,6 +5896,10 @@ export type ListLtiInstallationTabsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -5285,7 +6008,9 @@ export type UpdateLtiInstallationData = {
     /**
      * Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none
      */
-    grantedScopes?: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'user:read'>;
+    grantedScopes?: Array<
+      'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
+    >;
     /**
      * Replaces the channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization. Its tabs in a type taken away stay as they are and stop opening until it is allowed again
      */
@@ -5461,6 +6186,10 @@ export type ListLtiTabsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -5534,6 +6263,10 @@ export type ListLtiResourceLinksResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -6256,6 +6989,10 @@ export type ListMyInvitationsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -6508,6 +7245,10 @@ export type ListMyMembershipsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -6572,6 +7313,10 @@ export type ListConnectedAppsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -7061,6 +7806,10 @@ export type ListMembersResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -7143,6 +7892,10 @@ export type ListInvitationsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -7324,8 +8077,8 @@ export type ListNotificationsResponses = {
       id: string;
       createdAt: string;
       actorId: string | null;
-      kind: 'mention' | 'comment' | 'reply';
-      productType: 'attachment';
+      kind: 'mention' | 'comment' | 'reply' | 'bundle.ready' | 'bundle.failed';
+      productType: 'attachment' | 'bundle';
       subjectId: string;
       contextId: string;
       channelId: string;
@@ -7362,6 +8115,10 @@ export type ListNotificationsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
     unreadCount: number;
   };
 };
@@ -7692,6 +8449,10 @@ export type ListOrganizationsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -7768,12 +8529,18 @@ export type BatchCreateOrganizationsResponses = {
             };
             entities: {
               attachment: number;
+              bundle: number;
             };
             entitiesSelf: {
               attachment: number;
+              bundle: number;
             };
             activity: {
               attachment: {
+                created: number | null;
+                updated: number | null;
+              };
+              bundle: {
                 created: number | null;
                 updated: number | null;
               };
@@ -8309,6 +9076,10 @@ export type ListRequestsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -8589,6 +9360,10 @@ export type ListServiceAccountsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -8600,7 +9375,7 @@ export type CreateServiceAccountData = {
     role: 'admin' | 'member';
     apiKey?: {
       name: string;
-      scopes: 'all' | Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write'>;
+      scopes: 'all' | Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write'>;
       expiresAt?: string;
     };
   };
@@ -8788,6 +9563,10 @@ export type ListApiKeysResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -8802,7 +9581,7 @@ export type CreateApiKeyData = {
       }
     | {
         name: string;
-        scopes: 'all' | Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write'>;
+        scopes: 'all' | Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write'>;
         expiresAt?: string;
       };
   path: {
@@ -9312,6 +10091,10 @@ export type ListTenantsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -9388,6 +10171,7 @@ export type UpdateTenantData = {
         user?: number | 'unlimited' | null;
         organization?: number | 'unlimited' | null;
         attachment?: number | 'unlimited' | null;
+        bundle?: number | 'unlimited' | null;
         serviceAccount?: number | 'unlimited' | null;
         apiKey?: number | 'unlimited' | null;
         ltiConnection?: number | 'unlimited' | null;
@@ -9555,6 +10339,10 @@ export type ListConnectionsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -9815,6 +10603,10 @@ export type ListLtiConnectionsResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -10012,6 +10804,10 @@ export type ListUsersResponses = {
      * Results across all pages, after filters: an exact count.
      */
     totalSize: number;
+    /**
+     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     */
+    positionLost?: true;
   };
 };
 
@@ -10024,7 +10820,7 @@ export type GetYjsTokenData = {
     organizationId: string;
   };
   query: {
-    entityType: 'attachment';
+    entityType: 'attachment' | 'bundle';
     entityId: string;
   };
   url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/token';
@@ -10068,7 +10864,7 @@ export type GetYjsTokenResponse = GetYjsTokenResponses[keyof GetYjsTokenResponse
 
 export type PullYjsDocumentData = {
   body: {
-    entityType: 'attachment';
+    entityType: 'attachment' | 'bundle';
     entityId: string;
     /**
      * The caller's state vector: the answer carries what it lacks
@@ -10140,7 +10936,7 @@ export type PullYjsDocumentResponse = PullYjsDocumentResponses[keyof PullYjsDocu
 
 export type PushYjsUpdateData = {
   body: {
-    entityType: 'attachment';
+    entityType: 'attachment' | 'bundle';
     entityId: string;
     /**
      * The generation the update was made in

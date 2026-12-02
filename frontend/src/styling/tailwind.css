@@ -40,6 +40,7 @@
   --animate-collapsible-down: collapsible-down 0.2s ease-out;
   --animate-collapsible-up: collapsible-up 0.2s ease-out;
   --animate-status-pulse: status-pulse 1.6s ease-out infinite;
+  --animate-progress-indeterminate: progress-indeterminate 1.6s ease-in-out infinite;
   --animate-ring-cut: ring-cut 240ms ease-out;
   /* Something landing in a tile: a disc in its status dot's color spreads 12px past the dot and fades, twice */
   --animate-dot-landed: dot-landed 1.2s ease-out 2;
@@ -89,6 +90,15 @@
     }
     to {
       height: 0;
+    }
+  }
+  /* A third of the track's width, from fully before its start to fully past its end */
+  @keyframes progress-indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
     }
   }
   @keyframes status-pulse {

@@ -68,7 +68,7 @@ export function mockSocketContext(overrides: { userId?: string; requested?: YjsD
 /** The fake storage's key for a document: its tenant, type and id. */
 export const storageKey = ({ tenantId, entityType, entityId }: YjsDocKey) => `${tenantId}:${entityType}:${entityId}`;
 
-const YMessage = { Sync: 0, Awareness: 1, Generation: 4, Saved: 5 } as const;
+const YMessage = { Sync: 0, Awareness: 1, Generation: 4, Saved: 5, Refusal: 6 } as const;
 const YSync = { Step1: 0, Step2: 1, Update: 2 } as const;
 
 /** The relay's `Saved` frame: its message type and no body. */
@@ -99,6 +99,16 @@ export function decodeGeneration(message: Uint8Array): string | null {
   if (decoding.readVarUint(decoder) !== YMessage.Generation) return null;
   return decoding.readVarString(decoder);
 }
+
+/** The refusal code a relay frame carries; null for any other frame. */
+export function decodeRefusal(message: Uint8Array): number | null {
+  const decoder = decoding.createDecoder(message);
+  if (decoding.readVarUint(decoder) !== YMessage.Refusal) return null;
+  return decoding.readVarUint(decoder);
+}
+
+/** The message types of the frames a socket received, in order. */
+export const frameTypes = (sent: Uint8Array[]) => sent.map((frame) => decoding.readVarUint(decoding.createDecoder(frame)));
 
 /** An awareness update as y-protocols encodes it: each entry's client id, clock and JSON state (null removes it). */
 export function awarenessUpdate(...entries: { clientId: number; clock?: number; state?: unknown }[]): Uint8Array {

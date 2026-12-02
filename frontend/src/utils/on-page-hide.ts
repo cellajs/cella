@@ -1,18 +1,20 @@
 /**
  * Calls `flush` when the tab is hidden and when the page unloads (a reload fires only `pagehide`): the last moments a
- * pending write can still commit. Returns the unsubscribe; a no-op outside the browser.
+ * pending write can still commit. `first` runs it ahead of every flush without it. Returns the unsubscribe.
  */
-export function onPageHide(flush: () => void): () => void {
+export function onPageHide(flush: () => void, { first = false } = {}): () => void {
   if (typeof document === 'undefined') return () => {};
 
   const handleVisibilityChange = () => {
     if (document.visibilityState === 'hidden') flush();
   };
-  document.addEventListener('visibilitychange', handleVisibilityChange);
-  window.addEventListener('pagehide', flush);
+  // Captured at the window, which both events reach before a listener on the document or a bubbling one on the window
+  const target = first ? window : document;
+  target.addEventListener('visibilitychange', handleVisibilityChange, first);
+  window.addEventListener('pagehide', flush, first);
 
   return () => {
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
-    window.removeEventListener('pagehide', flush);
+    target.removeEventListener('visibilitychange', handleVisibilityChange, first);
+    window.removeEventListener('pagehide', flush, first);
   };
 }

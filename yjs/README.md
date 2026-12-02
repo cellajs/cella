@@ -44,7 +44,7 @@ Postgres → CDC → SSE → non-editing viewers
 
 The backend counterpart in `backend/src/modules/yjs/` issues tokens and serves the materialize route on its internal listener only. The relay itself is `yjs/src/`, and the editor's side of the protocol is `frontend/src/modules/common/yjs/`.
 
-The socket speaks the update and awareness messages of y-protocols plus two message types the relay adds: a document's seed generation and the confirmation of a saved update. A stock y-websocket client can edit, but it skips the generation check and reports every confirmation as a message it cannot read.
+The socket speaks the update and awareness messages of y-protocols plus three message types the relay adds: a document's seed generation, the confirmation of a saved update, and whether the entity refuses the document as it stands. A stock y-websocket client can edit, but it skips the generation check and reports every confirmation and refusal as a message it cannot read.
 
 ## Who may edit
 
@@ -61,7 +61,7 @@ Your module can close collaborative editing of a row its user may still update, 
 
 ### Presence
 
-Presence shows each editor's cursor and name to the others. It is cosmetic, and three rules keep it so:
+Presence shows each editor's cursor and name to the others, and the blocks a client still uploads a file into, which other editors show as uploading. It is cosmetic, and three rules keep it so:
 
 - **Checked shape.** The relay passes on a cursor only when its colour is a hex colour and its name is short text. Every peer's editor turns a cursor's colour into CSS.
 - **No proof of identity.** The name and colour are whatever the client sends. Every update is logged under the user its token names.
@@ -105,7 +105,7 @@ A client that reaches the API but not the relay keeps working through the API's 
 
 ### Leave
 
-After its last editor disconnects, a collab session stays in memory for a while: a reconnect reuses it. Then it saves and compacts once more and is forgotten. The document stays. A sweep, at boot and periodically, saves the logs no collab session holds, such as those a crash left behind.
+After its last editor disconnects, a collab session stays in memory for a while: a reconnect reuses it. Then it saves and compacts once more and is forgotten. The document stays. A sweep, at boot and periodically, saves the logs no collab session holds, such as those a crash left behind. A collab session that opens on such a log saves it after the first pause, without waiting for an edit.
 
 ### Deletion
 
@@ -121,7 +121,8 @@ A crash loses nothing a client had sent: every update is logged before it is pas
 | The client is offline | A document the user opened for editing is stored per user and stays editable, its unconfirmed edits included. One never stored here opens from the cached description, unless the entity's create is still queued. |
 | The relay is out of reach, the API is not | The editor continues [over HTTP](#over-http) and switches back once the socket works again. |
 | The relay ends a session for good | The client stops reconnecting and the editor turns read-only with a notice. Edits that can no longer be saved are offered to copy before they are discarded. |
-| The backend is unavailable, or refuses the write | The log stays, and materialization is retried at the next save, when the collab session ends and then by every sweep. |
+| The backend is unavailable, or refuses the write | The log stays, and materialization is retried after a growing wait while an editor stays connected, at the next save, when the collab session ends and then by every sweep. |
+| The backend refuses the document as it stands: too large, or nested too deep | The log stays as for a retry. Everyone editing it through the relay sees why above the editor, which stays editable, until a shortened document is written. A client over HTTP is not told. |
 | The relay restarts | Clients reconnect into the same history, and the sweep at boot saves what the crash left. |
 | Access revoked | The socket closes when its token expires and cannot reconnect. When no editor of a pending save may still update the entity, the log stays until a write succeeds. |
 | Entity deleted | Its document is retired: collab sessions end at once and each client stops, offering the edits it never saved to copy. |

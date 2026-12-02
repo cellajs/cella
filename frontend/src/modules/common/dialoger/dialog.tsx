@@ -31,6 +31,7 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
     if (eventDetails.reason === 'outside-press' && (isDropdownOpen() || inline)) return;
+    if (dialog.keepOpen?.()) return;
     dismiss();
   };
 

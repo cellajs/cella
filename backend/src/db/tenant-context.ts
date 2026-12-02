@@ -77,9 +77,10 @@ const requestTransaction = async <T>(
  * scheduled job. Opens with `tenantTransactionOpening` like every tenant transaction, so a policy
  * that starts reading a new `app.*` variable needs no change in background callers. Product read
  * policies are tenant-scoped, so any per-user rule must be applied explicitly by the caller.
+ * `includeDeleted` reads tombstones too.
  */
-export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T> =>
-  tenantTransaction({ tenantId, includeDeleted: false }, true, fn);
+export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>, { includeDeleted = false } = {}): Promise<T> =>
+  tenantTransaction({ tenantId, includeDeleted }, true, fn);
 
 /**
  * Read-only RLS transaction for a public read, on a route without `tenantGuard`: `fn` runs only for a tenant that is

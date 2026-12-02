@@ -22,6 +22,8 @@ interface DropdownActionItemProps {
   /** Selecting turns the menu into this confirmation, whose Cancel steps back. */
   confirm?: { title: ReactNode; content: ReactNode };
   loading?: boolean;
+  /** In view and not selectable, such as an action that needs a connection while offline. */
+  disabled?: boolean;
   initialFocus?: boolean;
 }
 
@@ -36,6 +38,7 @@ export function DropdownActionItem({
   selected,
   confirm,
   loading,
+  disabled,
   initialFocus,
 }: DropdownActionItemProps) {
   const inDrawer = useInDropdownerDrawer();
@@ -58,7 +61,7 @@ export function DropdownActionItem({
         data-autofocus={initialFocus || undefined}
         aria-pressed={selected}
         aria-busy={loading || undefined}
-        disabled={loading}
+        disabled={loading || disabled}
         onClick={select}
         className={cn('data-[variant=destructive]:text-destructive', className)}
       >
@@ -72,7 +75,7 @@ export function DropdownActionItem({
     <DropdownMenuItem
       variant={variant}
       closeOnClick={closes}
-      disabled={loading}
+      disabled={loading || disabled}
       data-autofocus={initialFocus || undefined}
       onClick={handleSelect}
       className={className}

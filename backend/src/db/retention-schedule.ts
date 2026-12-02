@@ -1,7 +1,17 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
 import type { RetentionAnchor, RetentionEntity, RetentionKey, RetentionRecord, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
-import { copyRules, partitionConfigs, sweepRules, tenantPeriods, tombstonePeriod, unreferencedPeriod, unreferencedRules } from '#/db/retention-rules';
+import {
+  copyRules,
+  expiryRules,
+  expiryTableOf,
+  partitionConfigs,
+  sweepRules,
+  tenantPeriods,
+  tombstonePeriod,
+  unreferencedPeriod,
+  unreferencedRules,
+} from '#/db/retention-rules';
 import { appRetentionSteps } from '#/db/retention-steps.app';
 import { storageColumnsOf } from '#/db/storage-columns';
 import { getBackendJobs } from '#/lib/module';
@@ -80,6 +90,7 @@ export function describeRetention(): RetentionSchedule {
     ...partitionConfigs.flatMap(({ name, what, interval, period, anchor }) =>
       period ? [{ table: name, what, ...rule(period, anchor, 'retention'), granularityDays: intervalDays(interval) }] : [],
     ),
+    ...expiryRules.map((expiry) => ({ table: expiryTableOf(expiry), what: expiry.what, ...rule(expiry.period, expiry.anchor, 'retention') })),
     ...sweepRules.map(({ table, what, period, anchor, cap }) => ({
       table,
       what,

@@ -122,10 +122,11 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   return (
     <li>
       {/* Unread rows carry the full accent: accent/30 barely shows on the card in light mode */}
+      {/* After the page-top hint: a product's own page may name a section by its hash */}
       <Link
+        {...pageTopHashNav}
         {...route}
         onClick={openNotification}
-        {...pageTopHashNav}
         draggable={false}
         data-read={!!notification.readAt || undefined}
         className="group/notification focus-effect hover:bg-hover not-data-read:bg-accent not-data-read:hover:bg-muted-hover flex w-full items-start gap-3 rounded-md p-2 text-left"
