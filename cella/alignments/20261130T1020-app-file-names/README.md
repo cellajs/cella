@@ -40,7 +40,7 @@ pnpm cella align run 20261130T1020-app-file-names -- rewrite backend frontend sh
 2. Run the codemod with `rewrite`; add a root for each workspace package of the app's own.
 3. Read `cella/cella.config.ts`: delete a comment left above an entry it no longer describes, and give each entry left in `pinned` a line saying why the app overrides that template file.
 4. A template file the app edited beside an import of a renamed file (`tailwind.css`, `app-layout.tsx`) conflicts: keep the app's edit and the new path.
-5. Give the app's own files in template folders an `.app.` name (`<source>.app.test.ts`, `<what>.app.ts`) and drop their `ignored` entries; a route file keeps its name and its entry.
+5. Leave the app's own files in template folders as they are: `.app.` marks only a file the template reads and the app fills.
 6. Replace `frontend/public/static/common` in `ignored` with its `icons` and `logo` folders, plus `accessibility-conformance-report.pdf` when the app publishes its own report. Never drop the entry alone: the next upgrade would overwrite the app's icons and logo.
 7. `backend/scripts/seeds/showcase.json` is `showcase.app.json`: an app script that reads it by path follows.
 

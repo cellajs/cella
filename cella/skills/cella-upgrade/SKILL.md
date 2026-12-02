@@ -52,7 +52,7 @@ Resolve in this order. Pinned files never conflict (see Vocabulary).
 
 | Conflict shape | Resolution |
 |---|---|
-| Both-added (AA) test or module, ours = upstream + app cases | Take upstream verbatim (`git checkout --theirs`); move the app cases to an app-owned companion beside its source (`<source>.app.test.ts`: the name pins it, and the template's `pnpm cella adopt` never offers it), never inside a cella-owned file. |
+| Both-added (AA) test or module, ours = upstream + app cases | Take upstream verbatim (`git checkout --theirs`); move the app cases to an app-owned companion beside its source with a plain name of its own (`<source>-app.test.ts`), never inside a cella-owned file. |
 | Cella-owned file with fork markers (UU) | Take theirs, grep the pre-merge version (`git show :2:<file> \| grep -n -A2 'fork:'`), re-apply exactly the marked deltas with their markers. |
 | Cella-owned file, no markers, unclear delta | Suspect accidental drift. Diff `:2:` vs `:3:`: no intentional axis on the fork side, take theirs; intentional, re-apply WITH a new `// fork:` marker. |
 | Generated output (sdk/gen, routeTree.gen, openapi cache) | Take either side; regenerate at step 4. |
@@ -127,7 +127,7 @@ commit; `--json` lists `{ path, status }` per file). Follow-up triage commits ma
 | No fork marker, no known axis | Accidental drift: revert the file to upstream. |
 | Generic improvement the app authored | Contribute upstream; do not protect. Nothing to run in the app: the template maintainers adopt it from the app's trunk with `pnpm cella adopt`, a template-side command that needs `forks` in the config. |
 | App payload inside a cella-owned barrel/registry | Move the payload to a fork-owned file, import it directly, revert the barrel. |
-| The app's own file in a cella-owned folder (a seed, a test, a helper in `shared/src`) | Name it `<what>.app.<ext>`. It needs no entry, where a plain name needs one in `ignored` to stay out of `pnpm cella adopt`. A route file cannot take the name (the router reads its dots as path segments): list it in `ignored`. |
+| The app's own file in a cella-owned folder (a seed, a test, a helper in `shared/src`) | Keep its plain name, with no entry: the upgrade merges only what the template ships, and `.app.` marks a file the template reads. |
 | Real fork axis on a cella-owned file | Every delta gets a `// fork:` marker. Pin only after auto-merge has mangled the file at least once. |
 | App identity (brand, locales, release config, root docs) | Add to `ignored` (never merged) or `pinned` (brand files whose upstream fixes you adopt by hand). |
 | Fork axis shared by several files | Extension-point request: ask upstream for an empty `<what>.app.<ext>` stub the fork fills (`env.app.ts`, `product-mocks.app.ts`), then drop the pins it replaces. |
