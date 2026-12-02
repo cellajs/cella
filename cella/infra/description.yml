@@ -98,6 +98,8 @@ services:
     # One pg-boss maintainer per deployment: it never overlaps its predecessor.
     replacementStrategy: stop-first
     reusesImageOf: backend
+    # The hourly cleanup deletes the stored files of deleted rows.
+    s3Access: true
     instanceType: DEV1-S
     coHosted: true
     env: { SERVICE: jobs, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '8' }
