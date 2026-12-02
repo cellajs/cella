@@ -12,6 +12,7 @@ import {
 } from '~/lib/placements';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
+import { AsideLayout } from '~/modules/common/page/aside-layout';
 import { heldContextRoles } from '~/modules/entities/context-roles';
 import { useCan } from '~/modules/entities/use-can';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -57,23 +58,22 @@ interface ChannelSettingsPageProps<C extends ChannelEntityType> {
 export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: ChannelSettingsPageProps<C>) {
   const sections = useChannelSettingsSections(entity);
 
-  // Focus view lets the page column span the window, and the layout with it. `w-full`: in the flex-column page
-  // container, `mx-auto` alone would shrink the layout to its content.
   return (
-    <div className="focus-view:max-w-none max-w-form mx-auto my-4 w-full gap-4 md:flex">
-      <div className="max-md:hidden md:w-3/10 md:min-w-48">
-        <div className="sticky top-15 z-10 max-h-[calc(100dvh-3.75rem)] overflow-y-auto p-1 md:mt-2">
+    <AsideLayout
+      className="my-4"
+      aside={
+        <div className="sticky top-15 z-10 mt-2 max-h-[calc(100dvh-3.75rem)] overflow-y-auto p-1">
           <PageAside tabs={sections} className="pb-2" />
         </div>
-      </div>
-
-      <div className="flex flex-col gap-8 md:w-7/10">
+      }
+    >
+      <div className="flex flex-col gap-8">
         {sections.map((section) => (
           <AsideAnchor key={section.id} id={section.id}>
             <Suspense fallback={null}>{section.render(entity)}</Suspense>
           </AsideAnchor>
         ))}
       </div>
-    </div>
+    </AsideLayout>
   );
 }

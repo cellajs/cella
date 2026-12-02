@@ -8,6 +8,7 @@ import { hierarchy } from 'shared';
 import { getTools, resolvePlacementList } from '~/lib/placements';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { Logo } from '~/modules/common/logo';
+import { AsideLayout } from '~/modules/common/page/aside-layout';
 import { CenteredPage } from '~/modules/common/page/centered-page';
 import { PendingInvitations } from '~/modules/me/pending-invitations';
 import { meInvitationsQueryOptions, myMembershipsQueryOptions } from '~/modules/me/query';
@@ -20,7 +21,7 @@ import { flattenInfiniteData } from '~/query/basic/flatten';
 const slot = 'home.sections';
 const organizationAdminRole = hierarchy.getMostPrivilegedRole('organization');
 
-/** The signed-in home in a column as wide as the create dialog: the app's logo linking to its About page, then one stack of alert rows (MFA for an organization admin, pending invitations, a create prompt for a user without an organization), then the `home.sections` slot apps fill. */
+/** The signed-in home in the content column (`max-w-content`): the app's logo linking to its About page, then one stack of alert rows (MFA for an organization admin, pending invitations, a create prompt for a user without an organization), then the `home.sections` slot apps fill. */
 export function HomePage() {
   const { t } = useTranslation();
   const user = useCurrentUser();
@@ -36,38 +37,40 @@ export function HomePage() {
   const hasInvitations = !!invitations?.results.length;
 
   return (
-    <CenteredPage className="container max-w-2xl">
-      <h1 className="sr-only">{t('c:home')}</h1>
-      <div className="flex justify-center">
-        <Link to="/about" className="focus-effect rounded-md transition-opacity hover:opacity-80">
-          <Logo size="xl" title={t('c:about_app')} />
-        </Link>
-      </div>
-      <div className="mt-8 flex flex-col gap-3 empty:hidden">
-        {isOrganizationAdmin && !user.mfaRequired && (
-          <AlertBanner
-            id="enable_mfa"
-            variant="info"
-            icon={ShieldAlertIcon}
-            title="c:require_mfa"
-            action={
-              <Button variant="info" soft size="sm" className="max-sm:w-full" render={<Link to="/account" hash="authentication" />}>
-                {t('c:setup_resource', { resource: 'MFA' })}
-                <ArrowRightIcon />
-              </Button>
-            }
-          >
-            {t('c:require_mfa.text')}
-          </AlertBanner>
-        )}
-        <PendingInvitations />
-        {hasNoOrganization && <NoOrganizationAlert hasInvitations={hasInvitations} />}
-      </div>
-      {sections.map((tool) => (
-        <Suspense key={tool.id} fallback={null}>
-          {tool.render(user)}
-        </Suspense>
-      ))}
+    <CenteredPage className="container">
+      <AsideLayout>
+        <h1 className="sr-only">{t('c:home')}</h1>
+        <div className="flex justify-center">
+          <Link to="/about" className="focus-effect rounded-md transition-opacity hover:opacity-80">
+            <Logo size="xl" title={t('c:about_app')} />
+          </Link>
+        </div>
+        <div className="mt-8 flex flex-col gap-3 empty:hidden">
+          {isOrganizationAdmin && !user.mfaRequired && (
+            <AlertBanner
+              id="enable_mfa"
+              variant="info"
+              icon={ShieldAlertIcon}
+              title="c:require_mfa"
+              action={
+                <Button variant="info" soft size="sm" className="max-sm:w-full" render={<Link to="/account" hash="authentication" />}>
+                  {t('c:setup_resource', { resource: 'MFA' })}
+                  <ArrowRightIcon />
+                </Button>
+              }
+            >
+              {t('c:require_mfa.text')}
+            </AlertBanner>
+          )}
+          <PendingInvitations />
+          {hasNoOrganization && <NoOrganizationAlert hasInvitations={hasInvitations} />}
+        </div>
+        {sections.map((tool) => (
+          <Suspense key={tool.id} fallback={null}>
+            {tool.render(user)}
+          </Suspense>
+        ))}
+      </AsideLayout>
     </CenteredPage>
   );
 }

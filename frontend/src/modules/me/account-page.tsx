@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { getTools, resolvePlacementList } from '~/lib/placements';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
+import { AsideLayout } from '~/modules/common/page/aside-layout';
 import { SimpleHeader } from '~/modules/common/simple-header';
 import { StickyBox } from '~/modules/common/sticky-box';
 import { useCurrentUser } from '~/modules/user/user-store';
@@ -15,21 +16,22 @@ export function AccountPage() {
   const sections = resolvePlacementList(slot, getTools(slot));
 
   return (
-    <div className="max-w-form container my-4 gap-4 md:mt-8 md:flex">
-      <div className="max-md:hidden md:mt-2 md:w-3/10 md:min-w-48">
-        <StickyBox offsetTop={12} className="group/sticky z-10 max-h-[calc(100dvh-1.5rem)] overflow-y-auto px-1">
+    <AsideLayout
+      className="container my-4 md:mt-8"
+      aside={
+        <StickyBox offsetTop={12} className="group/sticky z-10 mt-2 max-h-[calc(100dvh-1.5rem)] overflow-y-auto px-1">
           <SimpleHeader className="p-3" heading="c:account_settings" text="c:account_settings.text" collapseText />
           <PageAside tabs={sections} className="py-2" autoFocus />
         </StickyBox>
-      </div>
-
-      <div className="flex flex-col gap-8 md:w-7/10">
+      }
+    >
+      <div className="flex flex-col gap-8">
         {sections.map((tool) => (
           <AsideAnchor key={tool.id} id={tool.id}>
             <Suspense fallback={null}>{tool.render(user)}</Suspense>
           </AsideAnchor>
         ))}
       </div>
-    </div>
+    </AsideLayout>
   );
 }
