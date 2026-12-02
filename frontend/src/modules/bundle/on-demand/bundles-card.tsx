@@ -15,9 +15,9 @@ import { DeleteForm } from '~/modules/common/delete-form';
 import { ExpandableTile, ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
 import { countText } from '~/modules/common/search-chips/count-text';
+import { TileConfirm } from '~/modules/common/tile-confirm';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
-import { useCan } from '~/modules/entities/use-can';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
@@ -35,7 +35,6 @@ const newestFirst = (a: Bundle, b: Bundle) => (a.createdAt < b.createdAt ? 1 : a
 /** The viewer's stored exports of the organization, and the button that exports it. */
 export function BundlesCard({ organization }: { organization: Pick<EnrichedOrganization, 'id' | 'tenantId' | 'name' | 'entityType'> }) {
   const { t } = useTranslation();
-  const can = useCan();
   const userId = useUserStore((state) => state.user?.id);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const context = { tenantId: organization.tenantId, organizationId: organization.id };
@@ -47,22 +46,18 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
   });
   useRefreshBuilding(bundles);
 
-  const canCreate = can('create', 'bundle', organization);
-
   const openDialog = () =>
     openExportDialog(channelExportDefinition({ ...context, entityType: 'organization', id: organization.id, name: organization.name }), triggerRef);
 
   return (
     <ToolCard label="c:bundle_other" description={t('c:export.card.text', { days: appConfig.retention.bundleDaysAfterReady })}>
       <div className="flex flex-col gap-4">
-        {canCreate && (
-          <div>
-            <Button ref={triggerRef} variant="secondary" className="max-sm:w-full" onClick={openDialog}>
-              <DownloadIcon />
-              {t('c:export_resource', { resource: t('c:organization') })}
-            </Button>
-          </div>
-        )}
+        <div>
+          <Button ref={triggerRef} variant="secondary" className="max-sm:w-full" onClick={openDialog}>
+            <DownloadIcon />
+            {t('c:export_resource', { resource: t('c:organization') })}
+          </Button>
+        </div>
         {bundles.length === 0 ? (
           <p className="text-faint-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:bundle_other') })}</p>
         ) : (
@@ -102,14 +97,14 @@ function TileMeta({ bundle }: { bundle: Bundle }) {
   const { t } = useTranslation();
   const packing = packingVolume(bundle);
   const since = useRelativeDate(packing.startedAt ?? bundle.createdAt, { ago: true });
-  const parts = bundle.volumes.length;
-  const part = { volume: packing.volume, volumes: parts };
+  const volumes = bundle.volumes.length;
+  const part = { volume: packing.volume, volumes };
 
   if (bundle.status === 'ready') return t('c:export.available_until', { date: dateShort(bundle.expiresAt, 'day') });
   if (bundle.status === 'failed') return t(`c:export.failure.${bundle.failure ?? 'packing_failed'}`);
   if (bundle.status === 'building' && packing.startedAt)
-    return parts > 1 ? t('c:export.packing_part', { ...part, time: since }) : t('c:export.packing', { time: since });
-  if (bundle.status === 'building' && parts > 1) return t('c:export.waiting_part', part);
+    return volumes > 1 ? t('c:export.packing_part', { ...part, time: since }) : t('c:export.packing', { time: since });
+  if (bundle.status === 'building' && volumes > 1) return t('c:export.waiting_part', part);
   return since;
 }
 
@@ -120,7 +115,7 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
   const [confirming, setConfirming] = useState(false);
   const [downloading, setDownloading] = useState<number | null>(null);
   const ready = bundle.status === 'ready';
-  const parts = bundle.volumes.length;
+  const volumes = bundle.volumes.length;
 
   const download = (volume: number) => {
     setDownloading(volume);
@@ -154,15 +149,12 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
       }
       actions={
         confirming ? (
-          <div className="intent-destructive soft-bg soft-border flex w-full flex-col gap-3 rounded-md border p-3">
-            <p className="text-sm">
-              <NamedText i18nKey="c:confirm.delete_resource" name={bundle.name} values={{ resource: t('c:bundle') }} />
-            </p>
+          <TileConfirm question={<NamedText i18nKey="c:confirm.delete_resource" name={bundle.name} values={{ resource: t('c:bundle') }} />}>
             <DeleteForm resource="c:bundle" pending={isPending} onDelete={() => deleteBundles([bundle])} onCancel={() => setConfirming(false)} />
-          </div>
+          </TileConfirm>
         ) : (
           <>
-            {ready && parts > 1 && (
+            {ready && volumes > 1 && (
               <ul aria-label={t('c:export.parts')} className="bg-background w-full rounded-md border">
                 {bundle.volumes.map((volume, index) => {
                   const labelId = `${partsId}-${index}`;
@@ -195,7 +187,7 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
                 })}
               </ul>
             )}
-            {ready && parts === 1 && (
+            {ready && volumes === 1 && (
               <Button size="sm" className="max-sm:w-full" loading={downloading === 1} disabled={downloading !== null} onClick={() => download(1)}>
                 <DownloadIcon />
                 {t('c:download')}

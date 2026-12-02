@@ -29,25 +29,33 @@ const kindMatches: [FileKindName, string[]][] = [
   ['text', ['text']],
 ];
 
-/** Code languages without a code block grammar, by VS Code language id: the name a file of one shows, and its extensions, of which a new file takes the first. */
-export const codeLanguages: Record<string, { name: string; extensions: [string, ...string[]] }> = {
+/**
+ * Code languages by VS Code language id: the name a file of one shows, its extensions, of which a new file takes the
+ * first, and the content type its name gives it, `text/plain` where none is set.
+ */
+export const codeLanguages: Record<string, { name: string; extensions: [string, ...string[]]; contentType?: string }> = {
   bat: { name: 'Batch', extensions: ['bat'] },
   c: { name: 'C', extensions: ['c'] },
   cpp: { name: 'C++', extensions: ['cpp'] },
   csharp: { name: 'C#', extensions: ['cs'] },
-  css: { name: 'CSS', extensions: ['css'] },
+  css: { name: 'CSS', extensions: ['css'], contentType: 'text/css' },
   dart: { name: 'Dart', extensions: ['dart'] },
   diff: { name: 'Diff', extensions: ['diff'] },
   dockerfile: { name: 'Dockerfile', extensions: ['dockerfile'] },
   dotenv: { name: 'Dotenv', extensions: ['env'] },
   go: { name: 'Go', extensions: ['go'] },
   graphql: { name: 'GraphQL', extensions: ['graphql'] },
+  html: { name: 'HTML', extensions: ['html', 'htm'], contentType: 'text/html' },
   ini: { name: 'Ini', extensions: ['ini'] },
   java: { name: 'Java', extensions: ['java'] },
+  javascript: { name: 'JavaScript', extensions: ['js', 'jsx', 'mjs', 'cjs'], contentType: 'text/javascript' },
+  json: { name: 'JSON', extensions: ['json'], contentType: 'application/json' },
+  jsonc: { name: 'JSON with Comments', extensions: ['jsonc'], contentType: 'application/jsonc' },
   kotlin: { name: 'Kotlin', extensions: ['kt'] },
   less: { name: 'Less', extensions: ['less'] },
   lua: { name: 'Lua', extensions: ['lua'] },
   makefile: { name: 'Makefile', extensions: ['mk'] },
+  markdown: { name: 'Markdown', extensions: ['md', 'markdown'], contentType: 'text/markdown' },
   perl: { name: 'Perl', extensions: ['pl'] },
   php: { name: 'PHP', extensions: ['php'] },
   powershell: { name: 'PowerShell', extensions: ['ps1'] },
@@ -61,9 +69,11 @@ export const codeLanguages: Record<string, { name: string; extensions: [string, 
   sql: { name: 'SQL', extensions: ['sql'] },
   svelte: { name: 'Svelte', extensions: ['svelte'] },
   swift: { name: 'Swift', extensions: ['swift'] },
+  text: { name: 'Plain Text', extensions: ['txt'] },
   toml: { name: 'TOML', extensions: ['toml'] },
+  typescript: { name: 'TypeScript', extensions: ['ts', 'tsx'], contentType: 'text/typescript' },
   vue: { name: 'Vue', extensions: ['vue'] },
-  xml: { name: 'XML', extensions: ['xml'] },
+  xml: { name: 'XML', extensions: ['xml'], contentType: 'text/xml' },
   yaml: { name: 'YAML', extensions: ['yaml', 'yml'] },
 };
 
@@ -75,25 +85,11 @@ export const splitFileName = (name: string) => {
 
 // A browser types some text formats by guess or not at all (`.ts` as an MPEG video, `.md` as nothing): their name decides first.
 const textFileTypes: Record<string, string> = {
-  // First, as an entry below gives some code a content type of its own (css, xml)
-  ...Object.fromEntries(Object.values(codeLanguages).flatMap(({ extensions }) => extensions.map((extension) => [extension, 'text/plain']))),
-  txt: 'text/plain',
-  md: 'text/markdown',
-  markdown: 'text/markdown',
+  ...Object.fromEntries(
+    Object.values(codeLanguages).flatMap(({ extensions, contentType = 'text/plain' }) => extensions.map((extension) => [extension, contentType])),
+  ),
   csv: 'text/csv',
   tsv: 'text/tab-separated-values',
-  json: 'application/json',
-  jsonc: 'application/jsonc',
-  ts: 'text/typescript',
-  tsx: 'text/typescript',
-  js: 'text/javascript',
-  jsx: 'text/javascript',
-  mjs: 'text/javascript',
-  cjs: 'text/javascript',
-  html: 'text/html',
-  htm: 'text/html',
-  css: 'text/css',
-  xml: 'text/xml',
 };
 
 /** The content type a file name's extension gives a text format; undefined for any other name. */

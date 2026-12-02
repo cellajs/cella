@@ -20,7 +20,7 @@ const serverWrites = new AsyncLocalStorage<true>();
 /**
  * Runs writes the server makes on its own account inside a request, such as settling outside work the caller only
  * asked about: their context names the request but no actor or proof. The row's writer column then stands, null for a
- * server write, and the fan-out tells the row's creator as it would after a webhook.
+ * server write.
  */
 export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
 

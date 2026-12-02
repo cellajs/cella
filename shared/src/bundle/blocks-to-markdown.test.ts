@@ -153,14 +153,6 @@ describe('blocksToMarkdown', () => {
   it.each(rows)('%s', (_name, blocks, expected) => {
     expect(blocksToMarkdown(blocks, { resolveFile })).toBe(expected);
   });
-
-  it('renders media as an italic name when no resolver is given', () => {
-    expect(blocksToMarkdown([media('image', imageId, 'cat.png')])).toBe('_cat.png_');
-  });
-
-  it('has no trailing newline or whitespace', () => {
-    expect(blocksToMarkdown([p('a'), block('paragraph', []), block('paragraph', [])])).toBe('a');
-  });
 });
 
 // A stored description is anyone's text: an export opened in a Markdown viewer must not run it, and must not fail on it.

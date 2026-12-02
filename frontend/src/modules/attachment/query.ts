@@ -252,7 +252,7 @@ const attachmentUpdateOptions = (
   },
 });
 
-const attachmentDeleteOptions = (
+export const attachmentDeleteOptions = (
   queryClient: QueryClient,
 ): UseMutationOptions<DeleteData, ApiError, DeleteAttachmentVars, { deletedAttachments: Attachment[] }> => ({
   mutationKey: keys.delete,
@@ -326,18 +326,22 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
 };
 
 /** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
+export const prepareAttachmentDelete = (
+  queryClient: QueryClient,
+  { tenantId, organizationId }: { tenantId: string; organizationId: string },
+  attachments: Attachment[],
+): PreparedVars<DeleteAttachmentVars> =>
+  prepareProductDelete(queryClient, keys, keys.list.org(organizationId), attachments, (rows) => ({
+    tenantId,
+    organizationId,
+    rows,
+    stx: createStxForDelete(),
+  }));
+
 export const useAttachmentDeleteMutation = (tenantId: string, organizationId: string) => {
   const queryClient = useQueryClient();
   const mutation = useMutation(attachmentDeleteOptions(queryClient));
-
-  const prepare = (attachments: Attachment[]): PreparedVars<DeleteAttachmentVars> =>
-    prepareProductDelete(queryClient, keys, keys.list.org(organizationId), attachments, (rows) => ({
-      tenantId,
-      organizationId,
-      rows,
-      stx: createStxForDelete(),
-    }));
-
+  const prepare = (attachments: Attachment[]) => prepareAttachmentDelete(queryClient, { tenantId, organizationId }, attachments);
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
 };
 

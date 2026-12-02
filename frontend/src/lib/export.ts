@@ -13,15 +13,13 @@ export const exportDate = (date?: string | number | Date | null) =>
 export function exportToCsv<R extends Row>(columns: ColumnOrColumnGroup<R>[], rows: R[], fileName: string) {
   if (!rows.length) return;
 
-  const { header, body } = toTable(columns, rows);
-  downloadFile(fileName, new Blob([spreadsheetCsv(header, body)], { type: 'text/csv;charset=utf-8;' }));
-}
-
-/** The header row and the body rows of the columns the export shows. */
-const toTable = <R extends Row>(columns: ColumnOrColumnGroup<R>[], rows: R[]) => {
   const shown = columns.filter(isExportedColumn);
-  return { header: shown.map((column) => String(column.name)), body: formatRows(rows, shown) };
-};
+  const csv = spreadsheetCsv(
+    shown.map((column) => String(column.name)),
+    formatRows(rows, shown),
+  );
+  downloadFile(fileName, new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+}
 
 const formatRows = <R extends Row>(rows: R[], columns: ColumnOrColumnGroup<R>[]): (string | number)[][] =>
   rows.map((row) => columns.map((column) => (column.exportValue ? column.exportValue(row) : row[column.key]) ?? '-'));
@@ -38,13 +36,4 @@ export function downloadFile(fileName: string, data: Blob) {
   downloadLink.click();
   // Safari aborts a download whose blob URL is revoked in the same task.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-/** Fetches a URL and saves it as a file (`file` when unnamed); false when the fetch fails. */
-export async function downloadUrl(url: string, fileName?: string) {
-  const blob = await fetch(url)
-    .then((response) => (response.ok ? response.blob() : null))
-    .catch(() => null);
-  if (blob) downloadFile(fileName || 'file', blob);
-  return !!blob;
 }

@@ -1,9 +1,6 @@
 import { escapeMarkdownText } from './blocks-to-markdown.ts';
 import { type BundleEntry, isFileEntry, withoutControls } from './entries.ts';
-import { type BundleManifest, bundleManifestPath } from './manifest.ts';
-
-/** Where `finishBundle` writes the bundle's readme, in volume 1 beside the manifest. */
-export const bundleReadmePath = 'README.md';
+import { type BundleManifest, bundleManifestPath, bundleReadmePath } from './manifest.ts';
 
 const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -54,45 +51,14 @@ const fileFolders = (entries: readonly BundleEntry[]) => {
   return [...folders].sort(byName);
 };
 
-type TableHolder = { entityType: string; sheet?: string };
-
-const tableHolders = (sections: BundleManifest['sections']) => {
-  const holders = new Map<string, TableHolder[]>();
-  for (const { entityType, table, sheet } of sections) if (table) holders.set(table, [...(holders.get(table) ?? []), { entityType, sheet }]);
-  return holders;
+const sectionLines = ({ entityType, count, data, table }: BundleManifest['sections'][number]) => {
+  const rows = counted(count, `${entityType} row`);
+  const lines = table ? [`- ${code(table)}: the ${entityType} rows as a spreadsheet.`] : [];
+  if (data.length === 0) lines.push(`- No ${entityType} rows.`);
+  else if (data.length === 1) lines.push(`- ${code(data[0])}: ${rows}.`);
+  else lines.push(`- ${code(data[0])} to ${code(data[data.length - 1])}: ${rows}, in ${data.length} parts to read in order.`);
+  return lines;
 };
-
-const tableLine = (table: string, holders: readonly TableHolder[]) => {
-  if (holders.length === 1) return `- ${code(table)}: the ${holders[0].entityType} rows as a spreadsheet.`;
-  const sheets = holders.map(({ entityType, sheet }) => (sheet ? `the ${entityType} rows in ${code(sheet)}` : `the ${entityType} rows`));
-  return `- ${code(table)}: a spreadsheet with a sheet for each: ${sheets.join(', ')}.`;
-};
-
-// The files a spreadsheet opens: a writer's file of another kind gets no such promise
-const spreadsheetKinds = new Set(['.csv', '.tsv', '.ods', '.xls', '.xlsx']);
-
-const spreadsheetExtensions = (sections: BundleManifest['sections']) => {
-  const extensions = sections.flatMap(({ table }) => {
-    const name = table?.slice(table.lastIndexOf('/') + 1) ?? '';
-    const dot = name.lastIndexOf('.');
-    const extension = dot > 0 ? name.slice(dot).toLowerCase() : '';
-    return spreadsheetKinds.has(extension) ? [extension] : [];
-  });
-  return [...new Set(extensions)].sort();
-};
-
-// A file several sections share is named once, at the first of them
-const sectionLines =
-  (holders: Map<string, TableHolder[]>) =>
-  ({ entityType, count, data, table }: BundleManifest['sections'][number]) => {
-    const rows = counted(count, `${entityType} row`);
-    const held = table ? holders.get(table) : undefined;
-    const lines = table && held?.[0].entityType === entityType ? [tableLine(table, held)] : [];
-    if (data.length === 0) lines.push(`- No ${entityType} rows.`);
-    else if (data.length === 1) lines.push(`- ${code(data[0])}: ${rows}.`);
-    else lines.push(`- ${code(data[0])} to ${code(data[data.length - 1])}: ${rows}, in ${data.length} parts to read in order.`);
-    return lines;
-  };
 
 /** Per channel type, the channels the manifest lists without a name: an export that could not read them holds no row of them. */
 const unreadChannels = (manifest: BundleManifest) => {
@@ -145,20 +111,21 @@ export function bundleReadme(manifest: BundleManifest, entries: readonly BundleE
   const { scope, app, sections, fileList, fileCount, volumeCount } = manifest;
   const name = plain(scope.name);
   const { folders, atTop } = otherTexts(manifest, entries);
+  const hasTables = sections.some(({ table }) => table);
 
   const intro = [
     `This zip is an export of the ${scope.entityType} ${name || plain(scope.id)} from ${plain(app.name)}, ${madeAt(manifest.createdAt)}.`,
     'It holds what the account that made it could read.',
     subsetSentence(scope.subset),
     manifest.dataOnly &&
-      (sections.some(({ table }) => table)
+      (hasTables
         ? 'It holds the data alone: the records and the spreadsheets, without documents or files.'
         : 'It holds the data alone: the records, without documents or files.'),
   ];
 
   const contents = [
     `- ${code(bundleManifestPath)}: what this export holds. It names the channels and people that rows refer to by id, and has one section per kind of row.`,
-    ...sections.flatMap(sectionLines(tableHolders(sections))),
+    ...sections.flatMap(sectionLines),
     ...folders.map(([folder, { count, markdown }]) => `- ${code(`${folder}/`)}: ${counted(count, markdown ? 'Markdown document' : 'document')}.`),
     ...(atTop > 0 ? [`- ${counted(atTop, 'other file')} at the top of the zip.`] : []),
     ...(fileCount > 0
@@ -169,10 +136,9 @@ export function bundleReadme(manifest: BundleManifest, entries: readonly BundleE
       : [`- ${code(fileList)}: the list of files, empty: this export holds no files.`]),
   ];
 
-  const extensions = spreadsheetExtensions(sections);
   const notes = [
     'Data files are JSON Lines: one JSON object per line.',
-    extensions.length > 0 && `A ${extensions.map(code).join(' or ')} file opens in a spreadsheet.`,
+    hasTables && `A ${code('.csv')} file opens in a spreadsheet.`,
     `Rows refer to each other, and to the channels and people in ${code(bundleManifestPath)}, by id.`,
   ];
 

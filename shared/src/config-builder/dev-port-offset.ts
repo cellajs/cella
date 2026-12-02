@@ -11,7 +11,7 @@ export const shiftLocalPort = (url: string, by: number): string =>
 /**
  * Claims a slot for `worktree`, a git directory path. Each slot is a file in `slotsDir` that holds its holder's path. A
  * worktree keeps its slot between runs. A new one takes the first slot that is free or whose holder is gone from disk,
- * else a slot whose stack is stopped: two stacks on one slot share ports, and `pnpm killports` in either ends both.
+ * else a slot whose stack is stopped: two stacks on one slot share ports, and `pnpm stop` in either ends both.
  * @param isRunning - Whether something listens on a slot's ports; asked only once every slot is held.
  * @throws Error naming the holders when every slot's stack runs.
  */
@@ -36,7 +36,7 @@ export function claimSlot(fs: typeof import('node:fs'), slotsDir: string, worktr
 
   const holders = slots.map((slot) => `  +${slot * slotSize}: ${holderOf(slot)}`).join('\n');
   throw new Error(
-    `Every dev port slot holds a running stack:\n${holders}\nEnd one with \`pnpm killports\` in its worktree, remove a worktree, or set DEV_PORT_OFFSET to ports no stack uses.`,
+    `Every dev port slot holds a running stack:\n${holders}\nEnd one with \`pnpm stop\` in its worktree, remove a worktree, or set DEV_PORT_OFFSET to ports no stack uses.`,
   );
 }
 

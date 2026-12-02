@@ -1,4 +1,3 @@
-// First: a queued bundle delete replays after a reload only when its mutation defaults are set before the cache restore
 import '~/modules/bundle/query';
 import { isSwitchOn } from 'shared';
 import { defineFrontendModule } from '~/lib/module';

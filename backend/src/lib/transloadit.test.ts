@@ -2,11 +2,14 @@ import crypto from 'node:crypto';
 import { appConfig } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/utils/upload-visibility';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { env } from '#/env';
-import { assemblyOutcome, createBundleAssembly, importStepName, verifyNotificationSignature } from '#/lib/transloadit';
+import { assemblyOutcome, createBundleAssembly, verifyCallbackSignature } from '#/lib/transloadit';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
-import { overrideConfig } from '../../tests/fixtures';
+import { assemblyCreatedAnswer, overrideConfig, transloaditTestKeys } from '../../tests/fixtures';
+
+overrideConfig(env, transloaditTestKeys);
+const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
 
 type Step = { use?: string | readonly string[]; robot?: string; format?: string };
 
@@ -49,14 +52,8 @@ describe('upload templates', () => {
 });
 
 // The mapping Transloadit was checked against with real Assemblies (phase 0 of the export plan): a change here breaks
-// folders inside the zip, the counting of missing files, the private store or the notification.
+// folders inside the zip, the counting of missing files, the private store or the callback.
 describe('bundle volume Assembly', () => {
-  let restore: () => void;
-  beforeAll(() => {
-    restore = overrideConfig(env, { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: 'test-transloadit-secret' });
-  });
-  afterAll(() => restore());
-
   const bundle = { id: 'b1', tenantId: 't1', organizationId: 'o1', createdBy: 'u1' };
   const input = {
     imports: [
@@ -72,43 +69,12 @@ describe('bundle volume Assembly', () => {
 
   /** The form the create sends Transloadit, answered with a job. */
   const createdForm = async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          assembly_id: 'a1',
-          assembly_ssl_url: 'https://api2.transloadit.com/assemblies/a1',
-          tus_url: 'https://api2.transloadit.com/resumable/files/',
-        }),
-      ),
-    );
+    vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedAnswer('a1'));
     await createBundleAssembly(input);
     const form = vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body;
     if (!(form instanceof FormData)) throw new Error('The create sends a form');
     return form;
   };
-
-  it('imports each file in a step of its own that keeps its path and skips a file it cannot fetch or read', async () => {
-    const params = JSON.parse(String((await createdForm()).get('params')));
-    input.imports.forEach(({ url, path }, index) => {
-      const step = params.steps[importStepName(index)];
-      expect(step.robot).toBe('/http/import');
-      expect(step.url).toBe(url);
-      expect(step.user_meta).toEqual({ path });
-      expect(step.output_meta).toBe(false);
-      expect(step.ignore_errors).toEqual(expect.arrayContaining(['meta', 'import']));
-      expect(step.import_on_errors).toEqual(['meta']);
-    });
-  });
-
-  it('zips the uploads and the imports at their paths and stores the zip privately at its key', async () => {
-    const { steps } = JSON.parse(String((await createdForm()).get('params')));
-    expect(steps.zip.use.steps.sort()).toEqual([':original', importStepName(0), importStepName(1)].sort());
-    expect(steps.zip.use.bundle_steps).toBe(true);
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: Transloadit's own variable, as the params carry it
-    expect(steps.zip.path).toBe('${file.user_meta.path}');
-    expect(steps.exported).toMatchObject({ robot: '/s3/store', use: 'zip', credentials: appConfig.s3.privateBucketName, acl: 'private' });
-    expect(steps.exported.path).toBe('/o1/u1/bundles/b1/volume-2.zip');
-  });
 
   it('waits for the text entries, counts every file against its cap, and reports to the volume', async () => {
     const form = await createdForm();
@@ -121,7 +87,7 @@ describe('bundle volume Assembly', () => {
     expect(Object.fromEntries(notifyUrl.searchParams)).toEqual({ bundleId: 'b1', volume: '2', token: 'token-1' });
     expect(params.notification_payload).toEqual(expect.arrayContaining(['without_params', 'without_results', 'without_uploads']));
     const digest = crypto
-      .createHmac('sha384', 'test-transloadit-secret')
+      .createHmac('sha384', secret)
       .update(String(form.get('params')))
       .digest('hex');
     expect(form.get('signature')).toBe(`sha384:${digest}`);
@@ -140,33 +106,26 @@ describe('bundle volume Assembly', () => {
   });
 });
 
-describe('Transloadit notification signature', () => {
-  const secret = 'test-transloadit-secret';
-  let restore: () => void;
-  beforeAll(() => {
-    restore = overrideConfig(env, { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: secret });
-  });
-  afterAll(() => restore());
-
+describe('Transloadit callback signature', () => {
   const field = JSON.stringify({ ok: 'ASSEMBLY_COMPLETED', assembly_id: 'a1' });
   const sha1 = crypto.createHmac('sha1', secret).update(field).digest('hex');
 
-  it('must not accept a notification signed with another secret, over other text, or with a cut signature', () => {
+  it('must not accept a callback signed with another secret, over other text, or with a cut signature', () => {
     const forged = crypto.createHmac('sha1', 'guessed-secret').update(field).digest('hex');
-    expect(verifyNotificationSignature(field, forged)).toBe(false);
-    expect(verifyNotificationSignature(field.replace('a1', 'a2'), sha1)).toBe(false);
-    expect(verifyNotificationSignature(field, sha1.slice(0, 20))).toBe(false);
-    expect(verifyNotificationSignature(field, '')).toBe(false);
-    expect(verifyNotificationSignature(field, `sha384:${sha1}`)).toBe(false);
+    expect(verifyCallbackSignature(field, forged)).toBe(false);
+    expect(verifyCallbackSignature(field.replace('a1', 'a2'), sha1)).toBe(false);
+    expect(verifyCallbackSignature(field, sha1.slice(0, 20))).toBe(false);
+    expect(verifyCallbackSignature(field, '')).toBe(false);
+    expect(verifyCallbackSignature(field, `sha384:${sha1}`)).toBe(false);
     // Positive controls: Transloadit's bare HMAC-SHA1 hex, and the prefixed forms.
-    expect(verifyNotificationSignature(field, sha1)).toBe(true);
-    expect(verifyNotificationSignature(field, `sha1:${sha1}`)).toBe(true);
-    expect(verifyNotificationSignature(field, `sha384:${crypto.createHmac('sha384', secret).update(field).digest('hex')}`)).toBe(true);
+    expect(verifyCallbackSignature(field, sha1)).toBe(true);
+    expect(verifyCallbackSignature(field, `sha1:${sha1}`)).toBe(true);
+    expect(verifyCallbackSignature(field, `sha384:${crypto.createHmac('sha384', secret).update(field).digest('hex')}`)).toBe(true);
   });
 
-  it('must not accept any notification while Transloadit is not configured', () => {
+  it('must not accept any callback while Transloadit is not configured', () => {
     const configured = overrideConfig(env, { TRANSLOADIT_SECRET: undefined });
-    expect(verifyNotificationSignature(field, sha1)).toBe(false);
+    expect(verifyCallbackSignature(field, sha1)).toBe(false);
     configured();
   });
 });

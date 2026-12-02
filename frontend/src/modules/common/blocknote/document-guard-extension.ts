@@ -1,21 +1,20 @@
-import { createExtension, createStore, nodeToBlock } from '@blocknote/core';
+import { createExtension, createStore, getBlock, nodeToBlock, removeAndInsertBlocks } from '@blocknote/core';
 import i18n from 'i18next';
 import { Fragment, type Mark, type Node as PMNode, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
-import { bracketDepth, maxBlockDepth } from 'shared/utils/nests-too-deep';
+import { bracketDepth, documentRequestBytes, maxBlockDepth, maxDocumentRequestBytes } from 'shared/utils/document-limits';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
 import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
-/** Levels blocks nest to in the editor, a top-level block being level 1: lists from Google Docs and Word stop at 9 too. */
-export const maxNestingLevels = 9;
+/** Levels blocks nest to in the editor, a top-level block being level 1. */
+const maxNestingLevels = 9;
 
 // Within this of the limit an edit is measured with what plugins append to it (an autolink, a trailing block): they go in or stay out with it
 const boundMarginBytes = 4096;
-// What a tick, a heading level or a mark adds at most. It goes in up to the margin past the limit: a full description stays editable, and the server takes far more.
+// What a tick, a heading level or a mark adds at most. It goes in up to the margin past the limit: a full description stays editable.
 const toggleBytes = 16;
 const nearlyFullBytes = maxDocumentRequestBytes * 0.8;
 const fillDelayMs = 1000;
@@ -31,13 +30,13 @@ const excerptCharBytes = 7;
 export const documentGuardKey = new PluginKey('document-guard');
 
 /** A document against the server's rule: its request bytes (`documentRequestBytes`), its JSON's bracket depth (`bracketDepth`), its block levels. */
-export interface DocumentMeasure {
+interface DocumentMeasure {
   bytes: number;
   brackets: number;
   levels: number;
 }
 
-/** The line an editor shows above its document: nearly full from 80 % of the limit, full past it or once a small edit was refused for its size. */
+/** The line an editor shows above its document: full past the limit or once a small edit was refused for its size. */
 export type DocumentFill = 'nearly-full' | 'full';
 
 type Refusal = 'size' | 'nesting';
@@ -85,6 +84,47 @@ export const measureDocument = (doc: PMNode): DocumentMeasure => {
 
 /** The request bytes an editor's document may still grow by before the server refuses it. */
 export const documentRoom = (editor: AnyBlockNoteEditor) => Math.max(0, maxDocumentRequestBytes - measureDocument(editor.prosemirrorState.doc).bytes);
+
+/** Steps on one transaction of the editor's. */
+export type DocumentChange = (tr: Transaction) => void;
+
+/** Puts `blocks` in place of a block and its nested blocks after them, a level up: text typed under a file stays where the file was. */
+export const replaceBlock =
+  (id: string, blocks: InsertedBlocks): DocumentChange =>
+  (tr) => {
+    const block = getBlock(tr.doc, id);
+    if (block) removeAndInsertBlocks(tr, [id], [...blocks, ...block.children]);
+  };
+
+/** The state with only the plugins that append to a change, which decide the document it leaves: a table filled to its grid, an autolink, the lift. */
+export const documentState = (state: EditorState) => state.reconfigure({ plugins: state.plugins.filter(({ spec }) => spec.appendTransaction) });
+
+/** The state `changes` leave, each a transaction of its own applied as the editor applies one, without dispatching. */
+export const applyChanges = (state: EditorState, changes: DocumentChange[]) =>
+  changes.reduce((next, change) => {
+    const tr = next.tr;
+    change(tr);
+    return next.apply(tr);
+  }, state);
+
+/** The state `changes` leave where its document stays within the request bytes and bracket depth the server takes; undefined past them or where the editor cannot make them. */
+export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[]) => {
+  try {
+    const next = applyChanges(state, changes);
+    const { bytes, brackets } = measureDocument(next.doc);
+    return bytes > maxDocumentRequestBytes || brackets > maxBlockDepth ? undefined : next;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Makes `changes` in the editor, a transaction each, where they pass `withinDocumentLimit`; false where nothing changed. */
+export const changeWithinLimit = (editor: AnyBlockNoteEditor, changes: DocumentChange[]) => {
+  if (!withinDocumentLimit(documentState(editor.prosemirrorState), changes)) return false;
+  // Measured as a whole: the guard would judge the first of them with what the later ones take out still in
+  for (const change of changes) editor.transact((tr) => change(tr.setMeta(documentGuardKey, 'measured')));
+  return true;
+};
 
 // By shape: prosemirror-transform is no dependency of the app, and a minified build renames its classes
 const replaceOf = (step: Step) => {
@@ -276,10 +316,9 @@ export const documentGuardExtension = createExtension(() => {
     if (store.state.fill !== fill) store.setState({ fill });
   };
 
-  // The document a change leaves once the plugins that append to it ran: a table filled to its grid, an autolink, the lift
   const appended = (tr: Transaction, state: EditorState) => {
     try {
-      return measureDocument(state.reconfigure({ plugins: state.plugins.filter(({ spec }) => spec.appendTransaction) }).apply(tr).doc);
+      return measureDocument(documentState(state).apply(tr).doc);
     } catch {
       // The editor's own apply throws the same way
       return undefined;
@@ -399,7 +438,6 @@ export const documentGuardExtension = createExtension(() => {
     key: new PluginKey('nesting-lift'),
     appendTransaction: (transactions, oldState, newState) => {
       const [root] = transactions;
-      // Content that goes in nested past the cap keeps its text at the cap
       if (!root?.docChanged || root.getMeta('appendedTransaction') || !lifts(root)) return null;
       try {
         if (measureDocument(newState.doc).levels <= Math.max(maxNestingLevels, measureDocument(oldState.doc).levels)) return null;

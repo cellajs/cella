@@ -3,7 +3,7 @@ import { defineBackendModule } from '#/lib/module';
 import type { BundleModel } from '#/modules/bundle/bundle-db';
 import { bundleHandlers } from '#/modules/bundle/bundle-handlers';
 
-/** Transloadit's notification of a volume: a form post with no Origin, proved by its signature and the volume's token. */
+/** The packer's callback: a form post with no Origin. */
 const notifyPath = /^\/tenants\/[^/]+\/organizations\/[^/]+\/bundles\/~notify$/;
 
 type BundleSubjectRow = NotificationSubjectRow & Pick<BundleModel, 'status'>;
@@ -12,7 +12,7 @@ defineBackendModule({
   name: 'bundles',
   owner: 'cella',
   scope: ['frontend', 'backend'],
-  description: `Endpoints for export archives: zips of what a member exported, which only they read and download for a few
+  description: `Endpoints for exports: zips of what a member exported, which only they read and download for a few
     days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by
     upload and stores each zip in the private bucket: no file passes through the API.`,
   productEntity: 'bundle',

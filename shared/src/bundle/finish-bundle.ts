@@ -1,5 +1,4 @@
 import { appConfig } from '../config-builder/app-config.ts';
-import { jsonLines } from './csv.ts';
 import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, isFileEntry, utf8Length } from './entries.ts';
 import { type BundleLimits, bundleLimits } from './limits.ts';
 import {
@@ -10,14 +9,35 @@ import {
   bundleManifestFormat,
   bundleManifestPath,
   bundleManifestVersion,
+  bundleReadmePath,
 } from './manifest.ts';
-import { bundleReadme, bundleReadmePath } from './readme.ts';
+import { bundleReadme } from './readme.ts';
 import { type BundleVolume, planVolumes, type VolumePlan } from './volumes.ts';
 
-export type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Extract<VolumePlan, { refusal: unknown }>;
+type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Extract<VolumePlan, { refusal: unknown }>;
 
-/** The paths `finishBundle` writes into volume 1: an entry that takes one, in any letter case, is refused. */
-export const bundleReservedPaths = [bundleManifestPath, bundleFileListPath, bundleReadmePath] as const;
+/** JSON Lines: one JSON value per line, each line ending in a line break. */
+export const jsonLines = (rows: readonly unknown[]): string => rows.map((row) => `${JSON.stringify(row)}\n`).join('');
+
+/** JSON Lines in parts of at most `maxPartBytes` UTF-8 bytes each, a longer line alone in its part; none for no rows. */
+export const jsonLinesParts = (rows: readonly unknown[], maxPartBytes: number): string[] => {
+  const parts: string[] = [];
+  let lines: string[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const line = `${JSON.stringify(row)}\n`;
+    const lineBytes = utf8Length(line);
+    if (lines.length && bytes + lineBytes > maxPartBytes) {
+      parts.push(lines.join(''));
+      lines = [];
+      bytes = 0;
+    }
+    lines.push(line);
+    bytes += lineBytes;
+  }
+  if (lines.length) parts.push(lines.join(''));
+  return parts;
+};
 
 const byPath = (a: BundleFileEntry, b: BundleFileEntry) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 

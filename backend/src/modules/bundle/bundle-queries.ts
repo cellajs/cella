@@ -18,10 +18,7 @@ export const withoutAssemblies = <T extends Pick<BundleModel, 'assemblies'>>({ a
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
 
-/**
- * The live bundle by id in the tenant and organization given, its secret column included, locked until the caller's
- * transaction ends. Only for a transaction that checked the caller, or for a webhook that proved the volume's token.
- */
+/** The live bundle by id, its secret column included, locked until the caller's transaction ends; it checks no access. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select()
@@ -35,6 +32,15 @@ export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId 
       ),
     )
     .for('no key update');
+  return rows.at(0);
+};
+
+/** A bundle's secret column and where its zips are, unlocked; a deleted one only in a transaction that reads deleted rows. */
+export const findBundleStorage = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
+  const rows = await ctx.var.db
+    .select(pick(bundlesTable, ['assemblies', 'bucketName', 'keys', 'deletedAt']))
+    .from(bundlesTable)
+    .where(and(eq(bundlesTable.id, id), eq(bundlesTable.organizationId, organizationId)));
   return rows.at(0);
 };
 

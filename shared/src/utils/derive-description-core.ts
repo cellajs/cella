@@ -1,4 +1,5 @@
 import { isRecord } from './as-record.ts';
+import { maxWalkedBlockLevels } from './document-limits.ts';
 import { isUuid } from './entity-id.ts';
 import { attachmentIdOf, type DescriptionBlock, getInlineTextFromBlock, getSearchableTextFromBlocks, mediaBlockTypes } from './text-from-block.ts';
 
@@ -20,9 +21,6 @@ const emptyDescriptionCounts = (): DescriptionCounts => ({
   attachments: [],
 });
 
-/** Blocks nested deeper than this are not counted. */
-const maxBlockDepth = 100;
-
 /**
  * One depth-first walk gathering every count-based derived property, shared by backend and
  * frontend derivation so the two cannot drift. `attachmentCount` counts media blocks with any
@@ -35,7 +33,7 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
 
   const walk = (items: DescriptionBlock[], depth: number) => {
     for (const block of items) {
-      // Parsed JSON: an entry may be anything, and nesting may be deep enough to overflow the stack
+      // Parsed JSON: an entry may be anything
       if (!isRecord(block)) continue;
       if (block.type === 'checklistItem') {
         counts.checkboxCount++;
@@ -50,7 +48,7 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
           counts.attachments.push(attachmentId);
         }
       }
-      if (Array.isArray(block.children) && depth < maxBlockDepth) walk(block.children, depth + 1);
+      if (Array.isArray(block.children) && depth < maxWalkedBlockLevels) walk(block.children, depth + 1);
     }
   };
   walk(blocks, 0);

@@ -11,37 +11,40 @@ import { useBeforeUnload } from '~/hooks/use-before-unload';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
 import { bundlesPageRoute } from '~/modules/bundle/bundles-page-route';
-import {
-  type ExportLevel,
-  exportLevels,
-  exportName,
-  levelOptions,
-  progressValue,
-  type RunState,
-  runFailedState,
-  runStateOf,
-} from '~/modules/bundle/on-demand/export-run-state';
-import { runExport } from '~/modules/bundle/on-demand/run-export';
+import { type ExportLevel, exportLevels, runExport } from '~/modules/bundle/on-demand/run-export';
 import { useRefreshBuilding } from '~/modules/bundle/on-demand/use-refresh-building';
 import { exportDialogId } from '~/modules/bundle/open-export-dialog';
 import { bundlesCanonicalOptions } from '~/modules/bundle/query';
-import type { ExportDefinition, ExportGaps, ExportProgress, ExportRefusal } from '~/modules/bundle/types';
+import type { ExportDefinition, ExportGaps, ExportOutcome, ExportProgress, ExportRefusal } from '~/modules/bundle/types';
+import { ConfirmForm } from '~/modules/common/confirm-form';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { useCan } from '~/modules/entities/use-can';
 import type { EntityRoute } from '~/modules/navigation/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button, buttonVariants } from '~/modules/ui/button';
+import { FieldContent, FieldDescription, FieldError, FieldLabel, FieldLayout, FieldLegend, FieldSet, FieldTitle } from '~/modules/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input-group';
 import { Label } from '~/modules/ui/label';
 import { Progress } from '~/modules/ui/progress';
 import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
 import { cn } from '~/utils/cn';
 
-/** Server refusals of a request whose caps the export passed: a size the server reckons from the files' own rows. */
-const tooLargeDetails = new Set(['volume_too_large', 'params_too_large']);
+/** Where the dialog is: the form, a run, or how a run ended; a closed save picker and a run the user cancelled show the form as it was. */
+type RunState = { kind: 'idle' } | { kind: 'running'; progress: ExportProgress | null } | { kind: 'stopped' } | ExportOutcome;
+
+/** The zip's name as typed, without a `.zip` of its own: the zip adds one. */
+const exportName = (typed: string) =>
+  typed
+    .trim()
+    .replace(/(\.zip)+$/i, '')
+    .trimEnd();
+
+/** How far a run is, in percent; null while it reads or plans, which no count measures. */
+const progressValue = (progress: ExportProgress | null) =>
+  progress && (progress.phase === 'zipping' || progress.phase === 'uploading') ? (progress.done / Math.max(progress.total, 1)) * 100 : null;
 
 function refusalText(refusal: ExportRefusal, t: TFunction): string {
-  const path = 'path' in refusal ? refusal.path : undefined;
   if (refusal.source === 'server') {
     switch (refusal.reason) {
       case 'bundle_limit_reached':
@@ -58,8 +61,10 @@ function refusalText(refusal: ExportRefusal, t: TFunction): string {
         return t('c:export.refused.file_unreadable.text');
       case 'rate_limited':
         return t('c:export.refused.rate_limited.text');
+      case 'too_large':
+        return t('c:export.refused.too_large.text');
       case 'invalid_request':
-        return t(refusal.detail && tooLargeDetails.has(refusal.detail) ? 'c:export.refused.too_large.text' : 'c:export.refused.invalid.text');
+        return t('c:export.refused.invalid.text');
     }
   }
   switch (refusal.reason) {
@@ -70,7 +75,7 @@ function refusalText(refusal: ExportRefusal, t: TFunction): string {
     case 'too_many_entries':
       return t('c:export.refused.too_many_documents.text');
     case 'file_too_large':
-      return t('c:export.refused.file_too_large.text', { path });
+      return t('c:export.refused.file_too_large.text', { path: refusal.path });
     case 'too_large':
       return t('c:export.refused.browser_memory.text');
     default:
@@ -108,10 +113,6 @@ function phaseText(progress: ExportProgress | null, t: TFunction): string {
 
 const close = () => dialoger.getState().remove(exportDialogId);
 
-function DialogButtons({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap [&>*]:max-sm:w-full">{children}</div>;
-}
-
 function useFilesOff(organizationId: string): TKey | null {
   const can = useCan();
   if (!appConfig.has.uploads || !isSwitchOn({ product: 'bundle' })) return 'c:export.files_unavailable.text';
@@ -126,13 +127,12 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
 
   const [name, setName] = useState(definition.name);
   const [chosenLevel, setLevel] = useState<ExportLevel>('documents');
-  const [run, setRun] = useState<RunState>({ status: 'idle' });
+  const [run, setRun] = useState<RunState>({ kind: 'idle' });
   const [confirmingStop, setConfirmingStop] = useState(false);
-  const running = run.status === 'running';
+  const running = run.kind === 'running';
   const level = chosenLevel === 'files' && filesOff ? 'documents' : chosenLevel;
 
   const controllerRef = useRef<AbortController | null>(null);
-  const runningRef = useRef(false);
   const focusRef = useRef<HTMLElement | null>(null);
   const shownRef = useRef(false);
   const setFocusTarget = (element: HTMLElement | null) => {
@@ -143,53 +143,45 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
 
   // A dismissal while it runs asks first: closing stops the export, which deletes a stored one it began
   useEffect(() => {
-    dialoger.getState().update(exportDialogId, {
-      keepOpen: () => {
-        if (!runningRef.current) return false;
-        setConfirmingStop(true);
-        return true;
-      },
-    });
-    return () => controllerRef.current?.abort();
-  }, []);
-
-  useEffect(() => {
-    runningRef.current = running;
+    const keepOpen = running
+      ? () => {
+          setConfirmingStop(true);
+          return true;
+        }
+      : undefined;
+    dialoger.getState().update(exportDialogId, { keepOpen });
   }, [running]);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
 
   // A new view takes focus at its first line, the dialog's first view excepted
   useEffect(() => {
     if (shownRef.current) focusRef.current?.focus();
     shownRef.current = true;
-  }, [run.status, confirmingStop]);
+  }, [run.kind, confirmingStop]);
 
   const start = (zipName: string) => {
     const controller = new AbortController();
     controllerRef.current = controller;
     setConfirmingStop(false);
-    setRun({ status: 'running', progress: null });
-    // Called in the click's own task: an export without files opens the save picker first
+    setRun({ kind: 'running', progress: null });
     runExport(
       { ...definition, name: zipName },
-      { ...levelOptions(level), signal: controller.signal, onProgress: (progress) => setRun({ status: 'running', progress }) },
-    ).then(
-      (outcome) => setRun(runStateOf(outcome)),
-      () => setRun(runFailedState(controller.signal.aborted)),
-    );
+      { level, signal: controller.signal, onProgress: (progress) => setRun({ kind: 'running', progress }) },
+    ).then(setRun, () => setRun(controller.signal.aborted ? { kind: 'idle' } : { kind: 'stopped' }));
   };
 
   const stopAndClose = () => {
-    runningRef.current = false;
     controllerRef.current?.abort();
     close();
   };
 
   if (running && confirmingStop)
     return <ExportConfirmStop focusRef={setFocusTarget} onStop={stopAndClose} onContinue={() => setConfirmingStop(false)} />;
-  if (run.status === 'running')
+  if (run.kind === 'running')
     return <ExportRunning progress={run.progress} focusRef={setFocusTarget} onCancel={() => controllerRef.current?.abort()} />;
-  if (run.status === 'saved') return <ExportSaved gaps={run} focusRef={setFocusTarget} />;
-  if (run.status === 'handed_over') return <ExportHandedOver definition={definition} bundleId={run.bundleId} gaps={run} focusRef={setFocusTarget} />;
+  if (run.kind === 'saved') return <ExportSaved gaps={run} focusRef={setFocusTarget} />;
+  if (run.kind === 'handed_over') return <ExportHandedOver definition={definition} bundleId={run.bundle.id} gaps={run} focusRef={setFocusTarget} />;
 
   return (
     <ExportForm
@@ -199,7 +191,7 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
       name={name}
       onNameChange={setName}
       isOnline={isOnline}
-      alert={run.refusal ? { refusal: run.refusal } : run.stopped ? { stopped: true } : undefined}
+      alert={run.kind === 'refused' ? { refusal: run.refusal } : run.kind === 'stopped' ? { stopped: true } : undefined}
       focusRef={setFocusTarget}
       onExport={start}
     />
@@ -242,44 +234,39 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
         </Alert>
       )}
 
-      <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend id={legendId} className="text-sm font-medium">
+      <FieldSet>
+        <FieldLegend id={legendId} variant="label">
           {t('c:export.level')}
-        </legend>
-        <RadioGroup value={level} onValueChange={(value: ExportLevel) => onLevelChange(value)} aria-labelledby={legendId} className="mt-2 gap-3">
+        </FieldLegend>
+        <RadioGroup value={level} onValueChange={(value: ExportLevel) => onLevelChange(value)} aria-labelledby={legendId}>
           {exportLevels.map((option) => {
             const disabled = option === 'files' && !!filesOff;
             const titleId = `${fieldId}-${option}-title`;
             const hintId = `${fieldId}-${option}-hint`;
             const hint = disabled && filesOff ? t(filesOff) : t(`c:export.level.${option}.text`, { days });
             return (
-              <Label
-                key={option}
-                htmlFor={`${fieldId}-${option}`}
-                className={cn('items-start gap-3 leading-normal font-normal', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}
-              >
-                {/* Named by its title alone: the label around it holds the hint too, which is its description */}
-                <RadioGroupItem
-                  id={`${fieldId}-${option}`}
-                  value={option}
-                  disabled={disabled}
-                  aria-labelledby={titleId}
-                  aria-describedby={hintId}
-                  className="mt-0.5"
-                />
-                <span className="flex flex-col">
-                  <span id={titleId} className={cn('font-medium', disabled && 'text-muted-foreground')}>
-                    {t(`c:export.level.${option}`)}
-                  </span>
-                  <span id={hintId} className="text-muted-foreground">
-                    {hint}
-                  </span>
-                </span>
-              </Label>
+              <FieldLabel key={option} htmlFor={`${fieldId}-${option}`} className={disabled ? 'cursor-not-allowed' : 'cursor-pointer'}>
+                <FieldLayout orientation="horizontal">
+                  {/* Named by its title alone: the label around it holds the hint too, which is its description */}
+                  <RadioGroupItem
+                    id={`${fieldId}-${option}`}
+                    value={option}
+                    disabled={disabled}
+                    aria-labelledby={titleId}
+                    aria-describedby={hintId}
+                  />
+                  <FieldContent>
+                    <FieldTitle id={titleId} className={cn(disabled && 'text-muted-foreground')}>
+                      {t(`c:export.level.${option}`)}
+                    </FieldTitle>
+                    <FieldDescription id={hintId}>{hint}</FieldDescription>
+                  </FieldContent>
+                </FieldLayout>
+              </FieldLabel>
             );
           })}
         </RadioGroup>
-      </fieldset>
+      </FieldSet>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${fieldId}-name`}>{t('c:name')}</Label>
@@ -287,7 +274,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
           <InputGroupInput
             id={`${fieldId}-name`}
             value={name}
-            maxLength={255}
+            maxLength={zCreateBundleBody.shape.name.maxLength ?? undefined}
             aria-invalid={!nameValid || undefined}
             aria-describedby={nameValid ? undefined : nameErrorId}
             onChange={(event) => onNameChange(event.target.value)}
@@ -296,11 +283,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
             .zip
           </InputGroupAddon>
         </InputGroup>
-        {!nameValid && (
-          <p id={nameErrorId} className="text-destructive text-sm">
-            {t('c:export.name_invalid.text')}
-          </p>
-        )}
+        {!nameValid && <FieldError id={nameErrorId}>{t('c:export.name_invalid.text')}</FieldError>}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -330,7 +313,6 @@ interface FocusProps {
   focusRef?: Ref<HTMLParagraphElement>;
 }
 
-/** A run: one line of what it does, a bar, and the button that stops it. */
 export function ExportRunning({ progress, focusRef, onCancel }: FocusProps & { progress: ExportProgress | null; onCancel: () => void }) {
   const { t } = useTranslation();
   const phase = phaseText(progress, t);
@@ -343,11 +325,11 @@ export function ExportRunning({ progress, focusRef, onCancel }: FocusProps & { p
         {phase}
       </p>
       <Progress value={progressValue(progress)} aria-label={phase} />
-      <DialogButtons>
+      <FormActions>
         <Button variant="secondary" onClick={onCancel}>
           {t('c:cancel')}
         </Button>
-      </DialogButtons>
+      </FormActions>
     </div>
   );
 }
@@ -360,14 +342,15 @@ export function ExportConfirmStop({ focusRef, onStop, onContinue }: FocusProps &
       <p ref={focusRef} tabIndex={-1} className="text-sm outline-none">
         {t('c:export.confirm_stop.text')}
       </p>
-      <DialogButtons>
-        <Button variant="destructive" onClick={onStop}>
-          {t('c:export.stop')}
-        </Button>
-        <Button variant="secondary" onClick={onContinue}>
-          {t('c:export.keep_exporting')}
-        </Button>
-      </DialogButtons>
+      <ConfirmForm
+        variant="destructive"
+        label={t('c:export.stop')}
+        onConfirm={onStop}
+        onCancel={onContinue}
+        cancelLabel="c:continue"
+        pending={false}
+        allowOffline
+      />
     </div>
   );
 }
@@ -391,9 +374,9 @@ export function ExportSaved({ gaps, focusRef }: FocusProps & { gaps: ExportGaps 
   return (
     <div className="flex flex-col gap-4">
       <Outcome icon={<CircleCheckIcon className="text-success size-4 shrink-0" />} text={t('c:export.saved.text')} gaps={gaps} focusRef={focusRef} />
-      <DialogButtons>
+      <FormActions>
         <Button onClick={close}>{t('c:close')}</Button>
-      </DialogButtons>
+      </FormActions>
     </div>
   );
 }
@@ -441,7 +424,7 @@ export function ExportPacked({ status, route, gaps, focusRef }: ExportPackedProp
   return (
     <div className="flex flex-col gap-4">
       <Outcome icon={icon} text={text} gaps={gaps} focusRef={focusRef} live />
-      <DialogButtons>
+      <FormActions>
         {status !== 'unlisted' && (
           <Link {...route} onClick={close} className={buttonVariants({ variant: status === 'ready' ? 'default' : 'secondary' })}>
             {t('c:export.go_to_exports')}
@@ -450,7 +433,7 @@ export function ExportPacked({ status, route, gaps, focusRef }: ExportPackedProp
         <Button variant={status === 'unlisted' ? 'default' : 'ghost'} onClick={close}>
           {t('c:close')}
         </Button>
-      </DialogButtons>
+      </FormActions>
     </div>
   );
 }

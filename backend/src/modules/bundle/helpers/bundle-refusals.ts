@@ -3,12 +3,19 @@ import { isObjectStorageConfigured } from '#/lib/object-storage';
 import { isTransloaditConfigured } from '#/lib/transloadit';
 
 /**
+ * The server cannot pack or store an export now, `reason` naming why when it is no missing key. Not `service_unavailable`:
+ * the client reads that as the API being down and raises its down alert.
+ */
+export const bundleUnavailable = (reason?: string) =>
+  new AppError(503, 'bundle_unavailable', 'warn', { entityType: 'bundle', ...(reason !== undefined && { meta: { reason } }) });
+
+/**
  * Refuses an export on a server that cannot pack or store one.
  * @throws AppError 503 `bundle_unavailable` without Transloadit keys or object storage keys.
  */
 export const assertBundlesAvailable = () => {
   if (isTransloaditConfigured() && isObjectStorageConfigured()) return;
-  throw new AppError(503, 'bundle_unavailable', 'warn', { entityType: 'bundle' });
+  throw bundleUnavailable();
 };
 
 /** A request the bundle's caps or paths refuse, by reason. */

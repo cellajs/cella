@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { jsonLines } from './csv.ts';
 import { type BundleEntry, utf8Length } from './entries.ts';
-import { finishBundle } from './finish-bundle.ts';
+import { finishBundle, jsonLines } from './finish-bundle.ts';
 import type { BundleLimits } from './limits.ts';
-import { type BundleManifestContent, bundleFileListPath, bundleManifestPath, readManifest } from './manifest.ts';
-import { bundleReadmePath } from './readme.ts';
+import { type BundleManifestContent, bundleFileListPath, bundleManifestPath, bundleReadmePath, readManifest } from './manifest.ts';
 
 const limits: BundleLimits = {
   filesPerVolume: 2,

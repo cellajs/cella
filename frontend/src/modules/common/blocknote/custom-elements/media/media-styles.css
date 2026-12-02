@@ -16,19 +16,17 @@
   cursor: pointer;
 }
 
-/* A file as a row: the icon of its kind, its name, then kind and size. */
 .bn-file-row {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  box-sizing: border-box;
   width: 100%;
   padding: 0.5rem 0.625rem 0.625rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg);
   background-color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 /* As tall as the file's actions in it: the static render has none and lays out alike. */
 .bn-file-row-main {
@@ -46,20 +44,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bn-file-row-meta {
-  margin-top: -0.25rem;
+.bn-file-meta {
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   line-height: 1.125rem;
 }
-/* A text file's first lines in kind, in a box of their own: a fade at its end says the file goes on. */
+.bn-file-row-meta {
+  margin-top: -0.25rem;
+}
 .bn-file-row .bn-file-preview {
   position: relative;
-  box-sizing: border-box;
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   background-color: var(--background);
   color: var(--foreground);
   font-size: 0.75rem;
@@ -79,7 +77,6 @@
   width: 100%;
   margin: 0;
   border: 0;
-  border-collapse: collapse;
   table-layout: fixed;
 }
 .bn-file-row .bn-file-preview-table :is(th, td) {
@@ -123,8 +120,8 @@
   font-weight: 600;
 }
 .bn-file-row .bn-file-preview-markdown :is(h1, h2) {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 .bn-file-row .bn-file-preview-markdown h3 {
   font-size: 0.8125rem;
@@ -151,7 +148,7 @@
 }
 .bn-file-row .bn-file-preview-markdown :not(pre) > code {
   padding: 0 0.25rem;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
   background-color: var(--muted);
   color: var(--foreground);
 }
@@ -161,7 +158,6 @@
 }
 .bn-file-row .bn-file-preview-markdown table {
   width: 100%;
-  border-collapse: collapse;
   table-layout: fixed;
 }
 .bn-file-row .bn-file-preview-markdown :is(th, td) {
@@ -205,7 +201,6 @@
   word-break: break-word;
 }
 
-/* A file's own actions. A pointer shows them on hover or focus; a touch screen always does. */
 .bn-file-actions {
   position: absolute;
   top: 0.25rem;
@@ -241,16 +236,16 @@
   height: 1.75rem;
   padding: 0 0.375rem;
   border: 1px solid var(--input);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   background-color: var(--background);
   color: var(--foreground);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
   cursor: pointer;
 }
 @media (hover: hover) {
   .bn-file-action:hover {
-    background-color: var(--hover);
+    background-color: var(--background-hover);
   }
 }
 
@@ -272,22 +267,19 @@
   }
 }
 
-/* The file's name or caption, edited in place. */
 .bn-file-field {
-  box-sizing: border-box;
   width: 100%;
   margin-top: 0.25rem;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--input);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   background-color: var(--background);
   color: var(--foreground);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
   user-select: text;
 }
 
-/* The handles that resize an image or a video show while the pointer is on it. */
 .bn-resize-handle {
   display: none;
   touch-action: none;
@@ -301,9 +293,8 @@
 }
 
 /*
- * A file group (file-groups.ts). Its columns follow the width of the top-level blocks: two from 288px, three from 436px, four
- * from 584px. A tile is an inline block as wide as its span of columns, and the gap is its right margin. The last tile of a
- * row takes the rest of the line as its margin: the next row starts on a line of its own. A lone picture or video keeps its shape.
+ * A file group (file-groups.ts): a tile is an inline block as wide as its span of columns, and the gap is its right margin.
+ * The last tile of a row takes the rest of the line as its margin: the next row starts on a line of its own.
  */
 :is(.bn-editor, .bn-static-editor) > .bn-block-group:has(> .bn-block-outer[data-file-group]) {
   container: bn-file-tiles / inline-size;
@@ -375,7 +366,7 @@
 /* A tile's handle, moved from beside it into the tile's own top left corner. */
 .bn-side-menu [data-inside-tile] {
   transform: translate(1.75rem, 0.5rem);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   background-color: var(--background);
 }
 /* Out of the flow: the side menu stays one handle wide beside the hovered tile. Its transform takes it beside the first. */
@@ -396,8 +387,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.375rem;
-  background-color: rgb(9 9 11 / 0.6);
+  border-radius: var(--radius-md);
+  background-color: var(--overlay);
   color: #fff;
   font-size: 1.375rem;
   font-weight: 600;
@@ -435,14 +426,13 @@
  */
 .bn-file-tile {
   position: relative;
-  box-sizing: border-box;
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   background-color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
   white-space: normal;
   -webkit-user-select: none;
   user-select: none;
@@ -489,11 +479,11 @@
   text-align: center;
 }
 .bn-file-tile-note {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
-/* A lone picture or video in its own shape; one whose size is unknown takes the picture's own, within the same limit. */
+/* A lone picture or video in its own shape; one of unknown size takes its picture's, within `ownShapeLimit` (media-blocks.tsx). */
 .bn-file-tile[data-own-shape],
 .bn-file-own-shape {
   max-width: 100%;
@@ -514,7 +504,7 @@
   max-width: min(100%, 640px);
   max-height: 480px;
 }
-.bn-file-tile[data-natural][style*="width"] .bn-file-tile-image {
+.bn-file-tile[data-natural="resized"] .bn-file-tile-image {
   width: 100%;
   max-width: none;
   max-height: none;
@@ -552,7 +542,6 @@ button.bn-file-tile-play {
 .bn-file-tile-label {
   position: absolute;
   inset: auto 0 0;
-  box-sizing: border-box;
   display: flex;
   align-items: flex-start;
   height: calc(2.75rem + 1px);
@@ -626,10 +615,6 @@ button.bn-file-tile-play {
   }
 }
 
-/*
- * Over a page or a picture the buttons stay white in either theme: dark ones draw the eye from it. On a video they match its
- * see-through bar, and over a kind's icon they follow the theme.
- */
 .bn-file-tile:is([data-type="file"], [data-type="image"])[data-view="image"] .bn-file-action {
   border-color: #e4e4e7;
   background-color: #fff;
@@ -650,7 +635,6 @@ button.bn-file-tile-play {
     background-color: rgb(9 9 11 / 0.75);
   }
 }
-/* A touch screen shows only the round menu button. */
 @media (hover: none) {
   .bn-file-tile .bn-file-action[data-download] {
     display: none;
@@ -686,7 +670,7 @@ button.bn-file-tile-play {
   margin: 0;
 }
 
-/* Under every group and lone file: its count and size, the actions beside them. The static render's stays as tall before its content renders. */
+/* The static render's footer is as tall before its content renders. */
 .bn-file-group-footer {
   display: flex;
   align-items: center;
@@ -697,9 +681,6 @@ button.bn-file-tile-play {
 }
 .bn-file-group-summary {
   margin-right: 0.375rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
 }
 .bn-file-group-footer .bn-file-action {
   border-color: transparent;

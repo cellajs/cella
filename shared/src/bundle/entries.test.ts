@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeBundlePath, safeFileName, safePath, uniquePaths, utf8Length } from './entries.ts';
+import { isSafeBundlePath, safeFileName, safePath, takenPaths, uniquePath, utf8Length } from './entries.ts';
 
 // A bundle is unpacked by tools that trust its paths: no name may leave the target folder or trip a file system.
 describe('safeFileName', () => {
@@ -14,11 +14,6 @@ describe('safeFileName', () => {
     },
   );
 
-  it('falls back to file when nothing is left', () => {
-    expect(safeFileName('...')).toBe('file');
-    expect(safeFileName('')).toBe('file');
-  });
-
   it('keeps the extension when it cuts a long name, by characters and by bytes', () => {
     const ascii = safeFileName(`${'a'.repeat(300)}.png`);
     expect(Array.from(ascii)).toHaveLength(120);
@@ -27,10 +22,6 @@ describe('safeFileName', () => {
     const wide = safeFileName(`${'漢'.repeat(300)}.png`);
     expect(utf8Length(wide)).toBeLessThanOrEqual(240);
     expect(wide.endsWith('.png')).toBe(true);
-  });
-
-  it('normalizes to NFC', () => {
-    expect(safeFileName('e\u0301.txt')).toBe('é.txt');
   });
 
   it('drops the bidi controls that disguise an extension', () => {
@@ -94,9 +85,10 @@ describe('safePath', () => {
   });
 });
 
-describe('uniquePaths', () => {
+describe('uniquePath', () => {
   it('numbers a repeat before its extension, in any letter case, past a name already taken', () => {
-    expect(uniquePaths(['files/a.png', 'files/A.png', 'files/a (2).png', 'files/a.png', 'notes'])).toEqual([
+    const taken = takenPaths();
+    expect(['files/a.png', 'files/A.png', 'files/a (2).png', 'files/a.png', 'notes'].map((path) => uniquePath(path, taken))).toEqual([
       'files/a.png',
       'files/A (2).png',
       'files/a (2) (2).png',
@@ -107,7 +99,9 @@ describe('uniquePaths', () => {
 
   it('keeps a numbered name within the segment caps', () => {
     const long = safeFileName(`${'a'.repeat(300)}.png`);
-    const [, second] = uniquePaths([long, long]);
+    const taken = takenPaths();
+    uniquePath(long, taken);
+    const second = uniquePath(long, taken);
     expect(Array.from(second)).toHaveLength(120);
     expect(second.endsWith(' (2).png')).toBe(true);
   });

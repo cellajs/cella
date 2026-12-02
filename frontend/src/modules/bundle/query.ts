@@ -38,18 +38,15 @@ import type { QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
 const keys = createEntityKeys<Record<string, never>>('bundle');
-registerEntityQueryKeys(
-  'bundle',
-  keys,
-  ({ organizationId, tenantId, query, rangeKey }) => listBundles({ path: { tenantId, organizationId }, query, headers: { 'x-range-key': rangeKey } }),
-  ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query: { ...query, orderBy: 'createdAt asc' } }),
+registerEntityQueryKeys('bundle', keys, ({ organizationId, tenantId, query, rangeKey }) =>
+  listBundles({ path: { tenantId, organizationId }, query, headers: { 'x-range-key': rangeKey } }),
 );
 export const bundleQueryKeys = keys;
 
 const handleError = createResourceError('bundle');
 
 /** `quiet`: a delete an export sends for a bundle of its own it gave up, which reports nothing and takes a bundle gone already for deleted. */
-export type DeleteBundleVars = DeleteVariables<Bundle> & { quiet?: boolean };
+type DeleteBundleVars = DeleteVariables<Bundle> & { quiet?: boolean };
 
 type BundlePath = QueryOrgContext & { bundleId: string };
 
@@ -74,8 +71,7 @@ export function mayCreateBundleIn(organizationId: string): boolean {
   return canAccess(userAccess(user, isSystemAdmin, memberships), 'create', 'bundle', { id: organizationId, entityType: 'organization' });
 }
 
-/** Writes a bundle the server answered with into its list and detail, in place or as a new row. */
-export const writeBundleToCache = (bundle: Bundle) => insertEntitiesIntoHome(queryClient, [bundle]);
+const writeBundleToCache = (bundle: Bundle) => insertEntitiesIntoHome(queryClient, [bundle]);
 
 /** Creates a bundle for the export that goes on to start its volumes, and writes it into the cache: no replay could start them. */
 export async function createBundleOf(context: QueryOrgContext, body: CreateBundleData['body']) {
@@ -91,8 +87,28 @@ export async function startBundleVolumeOf(path: BundlePath, body: StartBundleVol
   return target;
 }
 
-/** Asks the server how a building bundle stands and writes its answer into the cache. */
-export const refreshBundleOf = async (path: BundlePath) => writeBundleToCache(await refreshBundle({ path }));
+const refreshDelaysMs = [15_000, 30_000, 60_000, 120_000];
+
+/**
+ * Asks the server how a building bundle stands, after each delay of `refreshDelaysMs` while the tab is visible, the last
+ * one repeating, and writes its answer into the cache. One query per bundle, whoever observes it: the card and the dialog
+ * over it refresh a bundle once. Its key lies outside the entity keys and `static` keeps it out of any invalidation.
+ */
+export const bundleRefreshOptions = ({ id, tenantId, organizationId }: Pick<Bundle, 'id' | 'tenantId' | 'organizationId'>) =>
+  queryOptions({
+    queryKey: ['bundle-refresh', id],
+    queryFn: async () => {
+      // A refusal, such as the hourly cap, waits for the next turn like any answer
+      await refreshBundle({ path: { tenantId, organizationId, bundleId: id } }).then(writeBundleToCache, () => undefined);
+      return null;
+    },
+    initialData: null,
+    staleTime: 'static',
+    refetchInterval: (query) => refreshDelaysMs[Math.min(query.state.dataUpdateCount, refreshDelaysMs.length - 1)],
+    // Gone once nothing shows the bundle: a bundle seen building again starts at the first delay
+    gcTime: 0,
+    meta: { persist: false },
+  });
 
 /** A signed link to one volume's zip, valid for a few minutes. */
 export const bundleDownloadLink = async (path: BundlePath, volume: number) => (await downloadBundle({ path, body: { volume } })).url;
@@ -151,7 +167,6 @@ const prepareDelete = ({ tenantId, organizationId }: QueryOrgContext, bundles: B
     ...(quiet && { quiet }),
   }));
 
-/** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
 export const useBundleDeleteMutation = (context: QueryOrgContext) => {
   const queryClient = useQueryClient();
   const mutation = useMutation(bundleDeleteOptions(queryClient));
@@ -171,5 +186,4 @@ export function discardBundle(context: QueryOrgContext, bundleId: string): Promi
     .then(() => undefined);
 }
 
-// Mutation defaults (offline persistence): set when the module loads, before the cache restore hydrates a queued delete.
 queryClient.setMutationDefaults(keys.delete, bundleDeleteOptions(queryClient));

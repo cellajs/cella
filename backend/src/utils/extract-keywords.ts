@@ -25,7 +25,7 @@ export const extractKeywords = (...inputs: (string | null | undefined)[]): strin
   const keywords = Array.from(words).join(' ');
   if (keywords.length <= maxLength.html) return keywords;
 
-  // Variants go first: only a query typed with the hyphen or apostrophe needs one. Then the last words of the text.
+  // Variants are cut first: only a query typed with the hyphen or apostrophe needs one. Then the last words of the text.
   const kept: string[] = [];
   let length = -1;
   for (const word of [...Array.from(words).filter((word) => !variants.has(word)), ...variants]) {

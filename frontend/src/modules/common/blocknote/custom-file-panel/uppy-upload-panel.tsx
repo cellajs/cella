@@ -41,7 +41,7 @@ const basicBlockTypes: Record<CustomBlockMediaTypes, { allowedFileTypes: string[
 /** An editor's media that uploads: what the upload dialog works from. */
 export type UploadingMedia = EditorMedia & { upload: MediaUpload };
 
-/** Where the dialog's files go: into an empty media block, the first filling it, or, for an "Add files" press, in at a block (`addFileBlocks`). */
+/** Where the dialog's files go: the media block they fill, or for an "Add files" press the block they go in at. */
 export interface UploadTarget {
   blockId: string;
   adds: boolean;

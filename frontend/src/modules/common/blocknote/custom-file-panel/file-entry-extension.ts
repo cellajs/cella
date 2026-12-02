@@ -6,7 +6,7 @@ import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 const pluginKey = new PluginKey('file-entry');
 
 interface FileEntryOptions {
-  /** The editor's media while files become attachment rows, read per event: a host's `persist` changes between renders. */
+  /** The editor's media while files become attachment rows; undefined in any other mode. */
   getMedia: () => AttachmentMedia | undefined;
 }
 
@@ -17,7 +17,7 @@ const contentFormats = ['blocknote/html', 'text/markdown', 'text/html', 'text/pl
 const isCopiedImage = (data: DataTransfer) => {
   if (!data.types.includes('Files')) return false;
   const [file, ...more] = data.files;
-  if (!file?.type.startsWith('image/') || more.length > 0 || typeof DOMParser === 'undefined') return false;
+  if (!file?.type.startsWith('image/') || more.length > 0) return false;
   if (['blocknote/html', 'text/markdown', 'vscode-editor-data'].some((format) => data.types.includes(format))) return false;
   const { body } = new DOMParser().parseFromString(data.getData('text/html'), 'text/html');
   const [image, ...others] = body.querySelectorAll('img');

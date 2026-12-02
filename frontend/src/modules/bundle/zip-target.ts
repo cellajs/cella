@@ -7,7 +7,6 @@ export interface ZipTarget {
   write: (chunk: Uint8Array<ArrayBuffer>) => Promise<void>;
   /** Ends the file; a target in memory hands the browser its download. */
   close: () => Promise<void>;
-  /** Drops what was written. */
   abort: () => Promise<void>;
 }
 

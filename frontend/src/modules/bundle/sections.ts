@@ -1,8 +1,7 @@
 import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
 import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/blocknote';
 import { blocksToMarkdown, escapeMarkdownText } from 'shared/bundle/blocks-to-markdown';
-import { type BundleEntry, relativeHref, safeFileName, takenPaths, uniquePath } from 'shared/bundle/entries';
-import { bundleReservedPaths } from 'shared/bundle/finish-bundle';
+import { type BundleEntry, relativeHref, safeFileName } from 'shared/bundle/entries';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { countDescriptionBlocks } from 'shared/utils/derive-description-core';
 import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
@@ -51,16 +50,6 @@ const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Rec
 export const fileIdsOf = (entityType: ProductEntityType, row: ItemData): string[] => {
   const fields = asRecord(row);
   return [...heldFileIds(entityType, fields, descriptionBlocks(fields))];
-};
-
-// `data/` holds the records and `files/` the attachments: documents in either would mix with them
-const reservedFolders = new Set(['data', 'files', ...bundleReservedPaths.map((path) => path.split('/')[0])]);
-
-/** Claims each section's document folder in turn: its `folder` or type, numbered where it meets a reserved name or an earlier section's folder. */
-export const documentFolders = () => {
-  const taken = takenPaths();
-  for (const name of reservedFolders) uniquePath(name, taken);
-  return (entityType: BundleSectionContext['entityType'], section: BundleSection) => uniquePath(safeFileName(section.folder ?? entityType), taken);
 };
 
 const documents = (row: ItemData, { folder, entityType, file }: BundleSectionContext): BundleEntry[] => {

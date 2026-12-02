@@ -1,32 +1,16 @@
-import {
-  blockToNode,
-  docToBlocks,
-  getBlock,
-  getColspan,
-  getRowspan,
-  markdownToHTML,
-  normalizeOfficeHTML,
-  removeAndInsertBlocks,
-} from '@blocknote/core';
+import { blockToNode, getColspan, getRowspan, markdownToHTML, normalizeOfficeHTML } from '@blocknote/core';
 import i18n from 'i18next';
-import type { EditorState, Transaction } from 'prosemirror-state';
-import { documentLimitExceeded, documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
+import { mediaBlockTypes } from 'shared/blocknote';
 import { splitFileName, textFileTypeOf } from 'shared/utils/file-kind';
 import type { MediaRefContext } from 'shared/utils/media-ref';
 import { isTextFile } from '~/modules/attachment/file-placeholder';
-import { documentGuardKey } from '~/modules/common/blocknote/document-guard-extension';
+import { changeWithinLimit, replaceBlock } from '~/modules/common/blocknote/document-guard-extension';
 import { codeBlockLanguage, extensionLanguage, languageExtension, languageName } from '~/modules/common/blocknote/helpers/code-language';
 import { fromCsv, toCsv } from '~/modules/common/blocknote/helpers/csv';
 import { mediaAsLines, type PastedMediaOptions } from '~/modules/common/blocknote/helpers/pasted-media';
-import { classifyText, excerptLength, fileBaseName, type PastedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
+import { classifyText, excerptLength, fileBaseName, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { repairTables } from '~/modules/common/blocknote/helpers/table-repair';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
-
-/** Blocks for any editor to insert; a parsed block carries an id of its own. */
-export type InsertedBlocks = Parameters<AnyBlockNoteEditor['insertBlocks']>[0];
-
-/** Pasted content that goes into a document: what the editor makes blocks or a file of. */
-export type InsertedContent = Exclude<PastedContent, { type: 'internal' | 'none' }>;
+import type { AnyBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 /** How a text file goes back into a document: a table, Markdown, formatted text a paste kept as BlockNote's HTML, code kept verbatim in a language, or plain text read for what it is. */
 export type TextFormat = { type: 'table' } | { type: 'markdown' } | { type: 'formatted' } | { type: 'code'; language: string } | { type: 'text' };
@@ -125,7 +109,7 @@ export const excerptOf = (content: string, format: TextFormat) => {
   return text.slice(0, end);
 };
 
-/** An excerpt as its preview shows it, with `\n` line ends. Where the file goes on, a last line without its end is left out: an older excerpt is a fixed number of characters. */
+/** An excerpt as its preview shows it, with `\n` line ends. Where the file goes on, a last line without its end is left out: an excerpt stored as a set number of characters ends inside a line. */
 export const excerptPreview = (excerpt: string, size: number) => {
   const truncated = !size || new TextEncoder().encode(excerpt).length < size;
   const unix = unixLines(withoutBom(excerpt));
@@ -230,7 +214,7 @@ const nestedLossyHtml = (html: string) => {
   return body.innerHTML;
 };
 
-const mediaContentTypes = ['image', 'video', 'audio', 'file'].map((type) => `[data-content-type="${type}"]`).join(', ');
+const mediaContentTypes = [...mediaBlockTypes].map((type) => `[data-content-type="${type}"]`).join(', ');
 
 // BlockNote's full HTML keeps a paragraph's nested blocks, which no plain HTML holds; it also draws the editor: its controls, ids and classes stay out
 const plainFullHtml = (html: string) => {
@@ -291,7 +275,7 @@ const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<
 export const codeBlockHtml = (text: string, language: string) =>
   `<pre><code data-language="${escapeHtml(codeBlockLanguage(language))}">${escapeHtml(codeText(text))}</code></pre>`;
 
-const codeBlock = (text: string, language: string): InsertedBlocks[number] => ({
+const codeBlock = (text: string, language: string): InsertedBlock => ({
   type: 'codeBlock',
   props: { language: codeBlockLanguage(language) },
   content: codeText(text),
@@ -330,7 +314,7 @@ const parsedPaste = (editor: AnyBlockNoteEditor, content: InsertedContent): Inse
 };
 
 /** Whether the editor can make nodes of every block: BlockNote throws on some tables its own parse makes. */
-export const buildable = (editor: AnyBlockNoteEditor, blocks: InsertedBlocks) =>
+const buildable = (editor: AnyBlockNoteEditor, blocks: InsertedBlocks) =>
   blocks.every((block) => {
     try {
       blockToNode(block, editor.pmSchema);
@@ -341,7 +325,7 @@ export const buildable = (editor: AnyBlockNoteEditor, blocks: InsertedBlocks) =>
   });
 
 // Rows filled at their end to the widest: prosemirror-tables fills some short rows at their start
-const tableBlock = (rows: string[][], headerRows = 0): InsertedBlocks[number] => {
+const tableBlock = (rows: string[][], headerRows = 0): InsertedBlock => {
   const width = Math.max(0, ...rows.map((cells) => cells.length));
   return {
     type: 'table',
@@ -372,15 +356,8 @@ export const blocksForPaste = (editor: AnyBlockNoteEditor, content: InsertedCont
   return mediaAsLines(blocks && buildable(editor, blocks) ? blocks : plainBlocks(content), media);
 };
 
-/**
- * What "Put in" and a pasted file's fallback (`pasteByKind`) put into a document at most: `bytes` of the parsed string,
- * `blocks` and `cells` converted, `documentBytes` the document with the result (`requestBytes`), the rule a merge and a
- * combine on the server keep too. A Yjs update holds at most 2 MiB (`yjsMaxUpdateBytes`).
- */
-export const putInLimits = { bytes: 200 * 1024, cells: 1000, blocks: 1000, documentBytes: maxDocumentRequestBytes };
-
-/** The UTF-8 bytes of blocks' JSON as a JSON string inside a request body, without the quotes around it. */
-export const requestBytes = (blocks: unknown) => documentRequestBytes(JSON.stringify(blocks));
+/** The most a file's content puts into a document: `bytes` of the parsed string, `blocks` and `cells` converted. A Yjs update holds at most 2 MiB (`yjsMaxUpdateBytes`). */
+export const putInLimits = { bytes: 200 * 1024, cells: 1000, blocks: 1000 };
 
 const countBlocks = (blocks: InsertedBlocks): number => blocks.reduce((count, block) => count + 1 + countBlocks(block.children ?? []), 0);
 
@@ -417,7 +394,7 @@ const countCells = (blocks: InsertedBlocks): number =>
     return count + tableGrid(rows) + countCells(block.children ?? []);
   }, 0);
 
-// Fresh ids, given once: the measured and the made insertion match, and HTML copied from a card brings that card's block ids.
+// Fresh ids, given once: the measured and the made insertion match, and HTML copied from another document brings its block ids.
 const withIds = (blocks: InsertedBlocks): InsertedBlocks =>
   blocks.map((block) => ({ ...block, id: crypto.randomUUID(), children: withIds(block.children ?? []) }));
 
@@ -434,51 +411,6 @@ export const withinPutInLimits = (source: string, parse: () => InsertedBlocks | 
   }
   if (!parsed || countBlocks(parsed) > putInLimits.blocks || countCells(parsed) > putInLimits.cells) return undefined;
   return withIds(parsed);
-};
-
-/** Steps on one transaction of the editor's. */
-export type DocumentChange = (tr: Transaction) => void;
-
-/** Puts `blocks` in place of a block and its nested blocks after them, a level up: text typed under a file stays where the file was. */
-export const replaceBlock =
-  (id: string, blocks: InsertedBlocks): DocumentChange =>
-  (tr) => {
-    const block = getBlock(tr.doc, id);
-    if (block) removeAndInsertBlocks(tr, [id], [...blocks, ...block.children]);
-  };
-
-/** The editor's state with only the plugins that decide the document a change leaves, such as filling a table's short rows; history, Yjs, highlighting and the document guard, whose refusal would read as a document that fits, are left out. */
-export const documentState = (editor: AnyBlockNoteEditor) => {
-  const state = editor.prosemirrorState;
-  return state.reconfigure({
-    plugins: state.plugins.filter(({ spec }) => (spec.appendTransaction || spec.filterTransaction) && spec.key !== documentGuardKey),
-  });
-};
-
-/** The state `changes` leave, each a transaction of its own applied as the editor applies one, without dispatching. */
-export const applyChanges = (state: EditorState, changes: DocumentChange[]) =>
-  changes.reduce((next, change) => {
-    const tr = next.tr;
-    change(tr);
-    return next.apply(tr);
-  }, state);
-
-/** The state `changes` leave where its document stays within `putInLimits.documentBytes` and the nesting the server takes; undefined past it or where the editor cannot make them. */
-export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[]) => {
-  try {
-    const next = applyChanges(state, changes);
-    return documentLimitExceeded(JSON.stringify(docToBlocks(next.doc))) ? undefined : next;
-  } catch {
-    return undefined;
-  }
-};
-
-/** Makes `changes` in the editor, a transaction each, where they pass `withinDocumentLimit`; false where nothing changed. */
-export const changeWithinLimit = (editor: AnyBlockNoteEditor, changes: DocumentChange[]) => {
-  if (!withinDocumentLimit(documentState(editor), changes)) return false;
-  // Measured as a whole: the guard would judge the first of them with what the later ones take out still in
-  for (const change of changes) editor.transact((tr) => change(tr.setMeta(documentGuardKey, 'measured')));
-  return true;
 };
 
 /** Puts a file's blocks in place of its block (`replaceBlock`) within `withinDocumentLimit`; else why not: a table the editor cannot build, or too large. */

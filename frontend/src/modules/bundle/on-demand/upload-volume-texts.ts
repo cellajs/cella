@@ -1,11 +1,9 @@
+import type { StartBundleVolumeResponse } from 'sdk';
 import type { BundleTextEntry } from 'shared/bundle/entries';
 import { defaultOptions, Upload } from 'tus-js-client';
 
 /** Where one volume's text entries go: the packing job the volume's start created. */
-export interface VolumeUploadTarget {
-  tusUrl: string;
-  assemblyUrl: string;
-}
+type VolumeUploadTarget = Pick<StartBundleVolumeResponse, 'tusUrl' | 'assemblyUrl'>;
 
 /** An upload that failed after its attempts; `cause` is the last attempt's error. */
 export class TextUploadError extends Error {
@@ -125,7 +123,7 @@ export async function uploadVolumeTexts(
 
   let next = 0;
   let done = 0;
-  const worker = async () => {
+  const uploadInTurn = async () => {
     while (next < entries.length) {
       const entry = entries[next++];
       await uploadEntry(target, entry, stop.signal);
@@ -136,7 +134,7 @@ export async function uploadVolumeTexts(
   try {
     await Promise.all(
       Array.from({ length: Math.min(parallelUploads, entries.length) }, () =>
-        worker().catch((error) => {
+        uploadInTurn().catch((error) => {
           stop.abort(error);
           throw error;
         }),

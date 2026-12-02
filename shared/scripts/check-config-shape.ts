@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../config/config.default.ts';
 import { localDatabasePort } from '../src/local-database.ts';
-import { applyLeaves, appShapeDefaultOnlyLeaves, appShapeLeaves, appShapePermissionsEdit } from './write-template-config.ts';
+import { applyLeaves, appShapeLeaves, appShapePermissionsEdit } from './write-template-config.ts';
 
 const mode = process.argv[2];
 if (mode !== 'template' && mode !== 'app') {
@@ -94,16 +94,13 @@ const checkTemplateShape = () => {
   });
 };
 
-/** Runs the core suites with both config files edited to an app's shape; a missing leaf throws after the restore. */
+/** Runs the core suites with the config edited to an app's shape and no template, as an app has none; a missing leaf throws after the restore. */
 const checkAppShape = () => {
   withRestoredPaths(['shared/config'], () => {
     startTestDatabase();
     const defaultPath = join(configDir, 'config.default.ts');
-    writeFileSync(
-      defaultPath,
-      applyLeaves(readFileSync(defaultPath, 'utf8'), [...appShapeLeaves, ...appShapeDefaultOnlyLeaves], 'config.default.ts'),
-    );
-    writeFileSync(templatePath, applyLeaves(readFileSync(templatePath, 'utf8'), appShapeLeaves, 'config.template.ts'));
+    writeFileSync(defaultPath, applyLeaves(readFileSync(defaultPath, 'utf8'), appShapeLeaves, 'config.default.ts'));
+    rmSync(templatePath);
     const permissionsPath = join(configDir, appShapePermissionsEdit.file);
     const permissions = readFileSync(permissionsPath, 'utf8');
     if (!permissions.includes(appShapePermissionsEdit.from)) {

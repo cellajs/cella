@@ -15,7 +15,7 @@ const app = new Hono<Env>();
 /**
  * Persists a compacted collaborative document to its entity. Refusals are `AppError`s as on every route, and the relay
  * reads the status: 410, the entity is gone; 409, the window lacks an outside write. A document too large (413) or
- * nested too deep (400 `nested_too_deep`) is one the entity never takes as it stands: the relay tells its editors.
+ * nested too deep (400 `nested_too_deep`) is one the entity never takes as it stands.
  */
 app.post('/materialize', async (ctx) => {
   const secret = ctx.req.header('x-yjs-relay-secret');

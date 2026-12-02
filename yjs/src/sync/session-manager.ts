@@ -1,12 +1,11 @@
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocScope } from 'shared';
-import { yjsMessageTypes, yjsRefusals } from 'shared/utils/yjs-protocol';
+import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/utils/yjs-protocol';
 import type { WebSocket } from 'ws';
 import { docKey, yjsAwarenessMaxClients, yjsFinishDelayMs, yjsLiveStampMs, yjsMaxBufferedBytes } from '../constants';
 import { retireDocument, stampDocumentLive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
-import type { MaterializeRefusal } from './materialize';
 
 /** A document's collab session: what this relay keeps in memory for it while editors are connected and until its finish. */
 export interface CollabSession {
@@ -49,7 +48,7 @@ export interface CollabSession {
   /** The wait before the next retry of a window the backend could not take; undefined once a run ended otherwise. */
   retryDelayMs?: number;
   /** Why the entity refuses the document as the log holds it, as the last compaction that posted it learned; null before. */
-  refusal: MaterializeRefusal | null;
+  refusal: YjsRefusal | null;
   /** Stamps the document row live every yjsLiveStampMs while the session lasts. */
   liveTimer: ReturnType<typeof setInterval>;
 }
@@ -202,11 +201,7 @@ async function finishCollab(collab: CollabSession): Promise<FinishOutcome> {
 
     let result: CompactionResult;
     try {
-      result = await compactDocument(collab.scope, collab.generation, {
-        read: () => undefined,
-        removed: () => undefined,
-        written: () => recordVerdict(collab, 'ok'),
-      });
+      result = await compactDocument(collab.scope, collab.generation, { written: () => recordVerdict(collab, 'ok') });
     } catch (err) {
       log.error(`Final compaction failed for ${key}`, { err });
       result = 'retry';
@@ -329,7 +324,7 @@ export function claimAwarenessClient(
 const refusalCodes = { 'too-large': yjsRefusals.TooLarge, 'too-deep': yjsRefusals.TooDeep } as const;
 
 /** The `Refusal` frame of `refusal`; `None` for null. */
-export function encodeRefusal(refusal: MaterializeRefusal | null): Uint8Array {
+export function encodeRefusal(refusal: YjsRefusal | null): Uint8Array {
   return encoding.encode((encoder) => {
     encoding.writeVarUint(encoder, yjsMessageTypes.Refusal);
     encoding.writeVarUint(encoder, refusal ? refusalCodes[refusal] : yjsRefusals.None);
@@ -338,7 +333,7 @@ export function encodeRefusal(refusal: MaterializeRefusal | null): Uint8Array {
 
 /**
  * Keeps the entity's verdict a compaction learned and tells every socket of the session when it changed. A refusal
- * holds until a window is written or nothing is left to write; a refusal that can pass, or none to learn, keeps it.
+ * holds until a window is written or nothing is left to write.
  */
 export function recordVerdict(collab: CollabSession, result: CompactionResult): void {
   const refusal = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.refusal;

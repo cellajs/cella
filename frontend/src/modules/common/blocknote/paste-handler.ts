@@ -8,21 +8,19 @@ import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
 import { documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
 import { mediaLine, pictureTaker, readPastedBlobs } from '~/modules/common/blocknote/helpers/pasted-media';
-import { classifyPaste, countRenderedLines, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
+import { classifyPaste, countRenderedLines, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { repairTables } from '~/modules/common/blocknote/helpers/table-repair';
 import {
   blocksForPaste,
   blocksForText,
   codeBlockHtml,
   formattedTextFile,
-  type InsertedBlocks,
-  type InsertedContent,
   markdownBlocks,
   pastedFile,
   plainBlocks,
   withinPutInLimits,
 } from '~/modules/common/blocknote/helpers/text-file';
-import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
 type EditorOptions = BlockNoteEditorOptions<
@@ -42,7 +40,6 @@ const addedLines = (editor: CustomBlockNoteEditor, content: InsertedContent, max
   if (content.type === 'table') return content.listedRows;
   const { block } = editor.getTextCursorPosition();
   const blockElement = editor.domElement?.querySelector<HTMLElement>(`[data-id="${block.id}"] .bn-block-content`);
-  // Formatted text without a plain-text form counts a line per block element
   if (content.type === 'html' && !content.text) return (content.html.match(/<(p|li|h[1-6]|tr|div|br|pre)\b/gi)?.length ?? 0) + 1;
   return countRenderedLines(content.text, blockElement, max);
 };
@@ -114,7 +111,7 @@ const pasteInline = (
 const pasteFormattedAsFiles = (editor: CustomBlockNoteEditor, html: string, media: AttachmentMedia, read: ReadonlyMap<string, Blob | undefined>) => {
   const take = pictureTaker(maxFilesPerUpload - 1, read);
   const pictures: File[] = [];
-  const bringIn = (block: InsertedBlocks[number]) => {
+  const bringIn = (block: InsertedBlock) => {
     const picture = take(block)?.file;
     if (picture instanceof File) pictures.push(picture);
     return picture instanceof File ? [] : undefined;
@@ -140,7 +137,6 @@ const pasteAsFiles = (editor: CustomBlockNoteEditor, content: InsertedContent, m
   void reading.then((read) => pasteFormattedAsFiles(editor, content.html, media, read)).catch((error) => console.error('Paste failed:', error));
 };
 
-// A paste the editor could not build goes in as `plainBlocks` of it, with a toast that says so
 const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'], media: AttachmentMedia | undefined, maxLines: number) => {
   try {
     const data = event.clipboardData;
@@ -162,7 +158,7 @@ const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'],
 };
 
 /**
- * The editor's paste (BlockNote's `pasteHandler`): up to `maxLines` lines go in as blocks of their kind, more as one
+ * The editor's paste: up to `maxLines` lines go in as blocks of their kind, more as one
  * file of its own type where `media` keeps attachment rows, whose blocks go in after all within `putInLimits` if its
  * upload fails. A throw puts in the paste without what failed (`pastePlain`), the browser's paste being prevented
  * already, only while the document is unchanged: after a change it would paste twice.

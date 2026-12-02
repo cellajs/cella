@@ -1,4 +1,4 @@
-import { nestsTooDeep } from 'shared/utils/nests-too-deep';
+import { nestsTooDeep } from 'shared/utils/document-limits';
 import { uuidv7 } from 'uuidv7';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -25,8 +25,8 @@ interface MaterializeDescriptionResult {
 /**
  * Persists a Yjs collab description; called by the Yjs relay on the internal listener. The tenant and organization come
  * from the entity row: a row missing from the named tenant is gone (410, so the relay deletes the document's rows),
- * another organization is refused (403), and a description nested past the depth bound too (400 `nested_too_deep`),
- * which the relay tells its editors. The write is credited to the newest editor who may still update the
+ * another organization is refused (403), and a description nested past the depth bound too (400 `nested_too_deep`).
+ * The write is credited to the newest editor who may still update the
  * entity, through the entity's materializer, which runs the normal update operation and its permission check. When
  * no editor may, or the tenant is suspended or archived, the write is refused (403) and the relay keeps the edits. A server-origin row of the document's log
  * outside `serverRowIds` is an outside write committed after the relay read its window: the write is refused (409), so

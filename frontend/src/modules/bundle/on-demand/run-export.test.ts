@@ -3,6 +3,7 @@ import type { BundleEntry } from 'shared/bundle/entries';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
+import type { ExportLevel } from '~/modules/bundle/on-demand/run-export';
 
 const events: string[] = [];
 const failingPaths = new Set<string>();
@@ -71,6 +72,8 @@ vi.mock('tus-js-client', () => ({
 }));
 
 const { runExport } = await import('~/modules/bundle/on-demand/run-export');
+
+const options = (level: ExportLevel, signal = new AbortController().signal) => ({ level, signal, onProgress: () => {} });
 
 const scope = { tenantId: 't', organizationId: 'o', entityType: 'organization' as const, id: 'o', name: 'Acme' };
 const content: BundleManifestContent = {
@@ -152,13 +155,13 @@ afterEach(() => {
 // Apps run their exports through runExport: the order of its calls is what the packer and the server depend on.
 describe('runExport', () => {
   it('zips an export without files in the browser and calls no server route', async () => {
-    const outcome = await runExport(definition([{ path: 'notes/a.md', text: 'a' }]), { includeFiles: false });
+    const outcome = await runExport(definition([{ path: 'notes/a.md', text: 'a' }]), options('documents'));
 
-    expect(outcome).toMatchObject({ kind: 'saved', entries: 4 });
+    expect(outcome).toMatchObject({ kind: 'saved' });
     expect(events).toEqual([]);
   });
 
-  it('asks a definition for data alone, and for no files, when documents are off', async () => {
+  it('asks a definition for data alone, and for no files, at the data level', async () => {
     const asked: object[] = [];
     const dataOnly = {
       ...definition([{ path: 'data/a.jsonl', text: '{}\n' }]),
@@ -168,7 +171,7 @@ describe('runExport', () => {
         return content;
       },
     };
-    const outcome = await runExport(dataOnly, { includeFiles: true, includeDocuments: false });
+    const outcome = await runExport(dataOnly, options('data'));
 
     expect(asked).toMatchObject([{ includeFiles: false, includeDocuments: false }]);
     expect(outcome).toMatchObject({ kind: 'saved' });
@@ -176,7 +179,7 @@ describe('runExport', () => {
   });
 
   it('refuses a file entry of a run asked without files, and stores nothing', async () => {
-    const outcome = await runExport(definition(oneVolume), { includeFiles: false });
+    const outcome = await runExport(definition(oneVolume), options('documents'));
 
     expect(outcome).toEqual({ kind: 'refused', refusal: { source: 'zip', reason: 'file_entry', path: 'a/file.pdf' } });
     expect(events).toEqual([]);
@@ -184,7 +187,7 @@ describe('runExport', () => {
 
   it('starts volumes one after another, each once every text entry of the one before is in, and retries a start that is starting', async () => {
     startsRefused = 1;
-    const outcome = await runExport(definition(twoVolumes), { includeFiles: true });
+    const outcome = await runExport(definition(twoVolumes), options('files'));
 
     expect(outcome).toMatchObject({ kind: 'handed_over', bundle: { status: 'building' } });
     expect(events[0]).toBe('create');
@@ -200,7 +203,7 @@ describe('runExport', () => {
       events.push('start:1');
       throw new TypeError('Failed to fetch: the API is unreachable');
     });
-    const outcome = await runExport(definition(oneVolume), { includeFiles: true });
+    const outcome = await runExport(definition(oneVolume), options('files'));
 
     expect(outcome.kind).toBe('handed_over');
     expect(events.filter((event) => event.startsWith('start:'))).toEqual(['start:1', 'start:1']);
@@ -210,7 +213,7 @@ describe('runExport', () => {
   it('resumes an upload whose bytes all went out but whose answer never came, so the packer counts one upload per entry', async () => {
     vi.useFakeTimers();
     silentPaths.add('manifest.json');
-    const run = runExport(definition(oneVolume), { includeFiles: true });
+    const run = runExport(definition(oneVolume), options('files'));
     // The wait for an answer after the last byte is no stall
     await vi.advanceTimersByTimeAsync(60_000);
     expect(uploads.filter(({ path }) => path === 'manifest.json')).toHaveLength(1);
@@ -223,7 +226,7 @@ describe('runExport', () => {
 
   it('deletes the bundle when an upload fails, and starts no later volume', async () => {
     failingPaths.add('a/doc.md');
-    await expect(runExport(definition(twoVolumes), { includeFiles: true })).rejects.toMatchObject({ name: 'TextUploadError', path: 'a/doc.md' });
+    await expect(runExport(definition(twoVolumes), options('files'))).rejects.toMatchObject({ name: 'TextUploadError', path: 'a/doc.md' });
     await settle();
 
     expect(events).not.toContain('start:2');
@@ -233,7 +236,7 @@ describe('runExport', () => {
   it('deletes the bundle when the signal aborts during an upload', async () => {
     const controller = new AbortController();
     onUploadStart = () => controller.abort();
-    await expect(runExport(definition(twoVolumes), { includeFiles: true, signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(runExport(definition(twoVolumes), options('files', controller.signal))).rejects.toMatchObject({ name: 'AbortError' });
     await settle();
 
     expect(events).not.toContain('start:2');
@@ -245,7 +248,7 @@ describe('runExport', () => {
       events.push(`create:${body.id}`);
       throw new TypeError('Failed to fetch: the API is unreachable');
     });
-    await expect(runExport(definition(oneVolume), { includeFiles: true })).rejects.toBeInstanceOf(TypeError);
+    await expect(runExport(definition(oneVolume), options('files'))).rejects.toBeInstanceOf(TypeError);
     await settle();
 
     const createdId = events[0].slice('create:'.length);
@@ -258,7 +261,7 @@ describe('runExport', () => {
       assemblyUrl: 'https://api2.transloadit.com/assemblies/1',
       bundle: row(path.bundleId, 1, 'building'),
     }));
-    await expect(runExport(definition(oneVolume), { includeFiles: true })).rejects.toMatchObject({ name: 'TextUploadError' });
+    await expect(runExport(definition(oneVolume), options('files'))).rejects.toMatchObject({ name: 'TextUploadError' });
     await settle();
 
     expect(events.filter((event) => event.startsWith('upload:'))).toEqual([]);

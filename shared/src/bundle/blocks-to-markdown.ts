@@ -1,7 +1,8 @@
 import { isRecord } from '../utils/as-record.ts';
+import { maxWalkedBlockLevels } from '../utils/document-limits.ts';
 import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../utils/text-from-block.ts';
 
-export type BlocksToMarkdownOptions = {
+type BlocksToMarkdownOptions = {
   /** The href of a media block's file (a path inside a zip, or a URL); null when the file is not available. */
   resolveFile?: (attachmentId: string) => string | null;
 };
@@ -43,9 +44,6 @@ const linkHref = (href: string): string | null => {
   // Markdown decodes entities and backslash escapes in a link, which could spell a scheme
   return escapeHref(cleaned.replace(/[&\\]/g, (char) => (char === '&' ? '%26' : '%5C')));
 };
-
-/** Nesting deeper than this is left out: a stored document can nest without end, and each level takes a stack frame. */
-const maxDepth = 100;
 
 const childrenOf = (block: DescriptionBlock): DescriptionBlock[] => (Array.isArray(block.children) ? block.children : []);
 
@@ -96,7 +94,7 @@ const toSegments = (items: DescriptionInline[]): Segment[] => {
 
 /** Inline markup with raw `\n` where the text broke a line; callers turn those into hard breaks or spaces. */
 const renderInline = (items: DescriptionInline[], depth = 0): string =>
-  depth > maxDepth
+  depth > maxWalkedBlockLevels
     ? ''
     : toSegments(items)
         .map((segment) => {
@@ -114,7 +112,7 @@ const renderInline = (items: DescriptionInline[], depth = 0): string =>
         .join('');
 
 const plainInline = (items: DescriptionInline[], depth = 0): string =>
-  depth > maxDepth
+  depth > maxWalkedBlockLevels
     ? ''
     : items
         .map((item) => {
@@ -226,8 +224,7 @@ const renderListItem = (marker: string, list: ListKind, block: DescriptionBlock,
   const head = lines.length ? withHardBreaks(lines, marker, pad) : marker.trimEnd();
   const kids = renderBlocks(childrenOf(block), options, depth + 1);
   if (!kids.length) return { text: head, list };
-  // A list interrupts the item's text only from a bullet or a 1: one from another number would fold into that text, and a
-  // checklist item's box is text too
+  // A numbered list from another number than 1 folds into the item's text, and into a checklist item's box
   const folds = (lines.length > 0 || list === 'check') && kids[0].list === 'numbered' && !kids[0].text.startsWith('1.');
   const tight = kids[0].list !== null && !folds;
   return { text: head + (tight ? '\n' : '\n\n') + indent(join(kids), pad), list };
@@ -298,7 +295,7 @@ const renderBlock = (block: DescriptionBlock, run: number, options: BlocksToMark
 
 const renderBlocks = (blocks: DescriptionBlock[], options: BlocksToMarkdownOptions, depth = 0): Chunk[] => {
   const chunks: Chunk[] = [];
-  if (depth > maxDepth) return chunks;
+  if (depth > maxWalkedBlockLevels) return chunks;
   let run = 0;
   for (const [index, block] of blocks.entries()) {
     // A stored document is parsed JSON: an entry may be anything

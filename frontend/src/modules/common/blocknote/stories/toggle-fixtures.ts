@@ -1,5 +1,7 @@
-const blockProps = { textColor: 'default', backgroundColor: 'default', textAlignment: 'left' };
-const text = (value: string) => [{ type: 'text', text: value, styles: {} }];
+import { toggleButtonSelector } from '~/modules/common/blocknote/helpers/toggle-state';
+
+export const blockProps = { textColor: 'default', backgroundColor: 'default', textAlignment: 'left' };
+export const text = (value: string) => [{ type: 'text', text: value, styles: {} }];
 
 type FixtureBlock = { id: string; type: string; props: Record<string, unknown>; content: unknown; children: FixtureBlock[] };
 
@@ -58,6 +60,6 @@ export const toggleFixture = (scope: string) => {
     store: (name: ToggleName, open: boolean) => localStorage.setItem(key(name), String(open)),
     /** The arrow of a toggle under a container, static or editor. */
     arrow: (container: ParentNode, name: ToggleName) =>
-      container.querySelector<HTMLButtonElement>(`[data-id="${id(name)}"] > .bn-toggle-frame > .bn-toggle-button`),
+      container.querySelector<HTMLButtonElement>(`[data-id="${id(name)}"] > ${toggleButtonSelector}`),
   };
 };

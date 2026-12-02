@@ -10,6 +10,7 @@ import { NamedText } from '~/modules/common/named-text';
 import { RelativeDate } from '~/modules/common/relative-date';
 import { ScopeBadges } from '~/modules/common/scope-badges';
 import { SecretBox } from '~/modules/common/secret-box';
+import { TileConfirm } from '~/modules/common/tile-confirm';
 import { useRevokeApiKeyMutation } from '~/modules/service-accounts/query';
 import { Button } from '~/modules/ui/button';
 import { useOpenUserSheet } from '~/modules/user/use-open-user-sheet';
@@ -112,10 +113,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
       actions={
         isLive &&
         (confirming ? (
-          <div className="intent-destructive soft-bg soft-border flex w-full flex-col gap-3 rounded-md border p-3">
-            <p className="text-sm">
-              <NamedText i18nKey="c:confirm.revoke_api_key" name={apiKey.name} />
-            </p>
+          <TileConfirm question={<NamedText i18nKey="c:confirm.revoke_api_key" name={apiKey.name} />}>
             <DeleteForm
               label="c:revoke"
               icon={UnplugIcon}
@@ -123,7 +121,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
               onDelete={() => revoke({ path: { ...path, serviceAccountId: account.id, apiKeyId: apiKey.id } })}
               onCancel={() => setConfirming(false)}
             />
-          </div>
+          </TileConfirm>
         ) : (
           <Button variant="secondary" size="sm" className="max-sm:w-full" onClick={() => setConfirming(true)}>
             <UnplugIcon />

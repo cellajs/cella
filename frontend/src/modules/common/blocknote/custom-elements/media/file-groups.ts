@@ -144,7 +144,7 @@ export const fileGroupsOf = (blocks: readonly GroupedBlock[]): FileGroup[] => pl
 const sameSpans = (a: TileSpans | null, b: TileSpans | null) =>
   a === b || (!!a && !!b && tileColumnCounts.every((columns) => a[columns].join() === b[columns].join()));
 
-/** Whether two readings of a document hold the same groups: the listeners of the second need not hear of it. */
+/** Whether two readings of a document hold the same groups. */
 export const sameFileGroups = (a: readonly FileGroup[], b: readonly FileGroup[]) =>
   a.length === b.length &&
   a.every(
@@ -199,7 +199,6 @@ export const fileGroupMemberAttributes = (group: FileGroup, index: number): Reco
   return attributes[index];
 };
 
-/** The element a group's footer renders into, after its last block. */
 export const createFileGroupFooter = (document: Document, groupId: string) => {
   const footer = document.createElement('div');
   footer.className = 'bn-file-group-footer';

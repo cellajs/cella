@@ -6,6 +6,7 @@ import {
   createVideoBlockConfig,
   defaultProps,
 } from '@blocknote/core';
+import { codeLanguages } from './file-kind.ts';
 import type { MediaBlockType } from './text-from-block.ts';
 
 export const checklistItemConfig = {
@@ -116,12 +117,12 @@ export const codeBlockConfig = {
   indentLineWithTab: true,
   defaultLanguage: 'text' as const,
   supportedLanguages: {
-    text: { name: 'Plain Text', aliases: ['text', 'txt', 'plain', 'plaintext'] },
-    html: { name: 'HTML', aliases: ['htm'] },
-    javascript: { name: 'JavaScript', aliases: ['javascript', 'js', 'jsx', 'mjs', 'cjs', 'javascriptreact'] },
-    json: { name: 'JSON', aliases: ['json'] },
-    jsonc: { name: 'JSON with Comments', aliases: ['jsonc'] },
-    markdown: { name: 'Markdown', aliases: ['markdown', 'md'] },
-    typescript: { name: 'TypeScript', aliases: ['typescript', 'ts', 'tsx', 'typescriptreact'] },
+    text: { name: codeLanguages.text.name, aliases: ['text', 'txt', 'plain', 'plaintext'] },
+    html: { name: codeLanguages.html.name, aliases: ['htm'] },
+    javascript: { name: codeLanguages.javascript.name, aliases: ['javascript', 'js', 'jsx', 'mjs', 'cjs', 'javascriptreact'] },
+    json: { name: codeLanguages.json.name, aliases: ['json'] },
+    jsonc: { name: codeLanguages.jsonc.name, aliases: ['jsonc'] },
+    markdown: { name: codeLanguages.markdown.name, aliases: ['markdown', 'md'] },
+    typescript: { name: codeLanguages.typescript.name, aliases: ['typescript', 'ts', 'tsx', 'typescriptreact'] },
   },
 } satisfies Partial<CodeBlockOptions>;

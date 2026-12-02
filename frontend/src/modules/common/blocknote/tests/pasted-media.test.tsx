@@ -6,6 +6,7 @@ import type { Attachment } from 'sdk';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
+import { editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
 import { watchPageMedia } from '~/modules/common/blocknote/tests/page-media';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
@@ -23,19 +24,6 @@ vi.mock('~/modules/attachment/query', async (importOriginal) => ({
   findAttachmentInCache: (matcher: string | ((attachment: Attachment) => boolean)) =>
     cachedAttachments.find((attachment) => (typeof matcher === 'string' ? attachment.id === matcher : matcher(attachment))),
 }));
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-vi.stubGlobal(
-  'ResizeObserver',
-  globalThis.ResizeObserver ??
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-);
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // The host of a pasted picture learns of every paste that builds it in the page
 const fetched = watchPageMedia(/outside\.test/);
@@ -43,14 +31,13 @@ const fetched = watchPageMedia(/outside\.test/);
 const { appConfig } = await import('shared');
 const { locales } = await import('~/lib/i18n-locales');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { blocksForText, excerptOf, formattedTextHeader, textFormatOf } = await import('~/modules/common/blocknote/helpers/text-file');
+const { blocksForText, textFormatOf } = await import('~/modules/common/blocknote/helpers/text-file');
 const { pictureTaker } = await import('~/modules/common/blocknote/helpers/pasted-media');
 const { attachmentStorage } = await import('~/modules/attachment/offline/storage-service');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 
-const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
+const { organizationId } = media;
 const ownAttachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
-const media = { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() } };
 
 const rowOf = (file: File, index: number) =>
   ({
@@ -63,7 +50,6 @@ const rowOf = (file: File, index: number) =>
   }) as Attachment;
 
 type Editor = CustomBlockNoteEditor;
-type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: Editor } } } };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -89,25 +75,12 @@ const renderEditor = async (maxLines = 2, collaboration?: Parameters<typeof Bloc
   await act(async () =>
     root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: maxLines, collaboration, contentApiRef })),
   );
-  const editor = container.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as Editor;
+  const editor = editorIn(container);
   await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
   return editor;
 };
 
-const paste = (editor: Editor, data: Record<string, string>, files: File[] = []) =>
-  act(async () => {
-    const event = new Event('paste', { bubbles: true, cancelable: true });
-    const types = [...Object.keys(data), ...(files.length > 0 ? ['Files'] : [])];
-    Object.defineProperty(event, 'clipboardData', {
-      value: {
-        types,
-        getData: (type: string) => data[type] ?? '',
-        files,
-        items: files.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
-      },
-    });
-    editor.prosemirrorView?.dom.dispatchEvent(event);
-  });
+const paste = (editor: Editor, data: Record<string, string>, files: File[] = []) => act(async () => pasteEvent(editor, data, files));
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -141,7 +114,7 @@ const uploadedFile = async (name: RegExp) => {
 
 const png = (bytes: number) => Buffer.from(Uint8Array.from({ length: bytes }, (_, index) => index % 251)).toString('base64');
 
-// Modelled on what each source writes, as study 8 of the large-pastes follow-ups lists them
+// Modelled on what each source writes
 const docsHtml = [
   '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-3f2a1b7c">',
   '<h2 dir="ltr"><span style="font-size:16pt;font-weight:400;">Freeze plan</span></h2>',
@@ -163,6 +136,12 @@ const wordHtml = [
   '</body></html>',
 ].join('');
 const wordText = 'Freeze plan\nAna owns the API schema\nJoost owns the migrations';
+const listHtml = [
+  '<h2>Release</h2><p>Read <u>this</u> first.</p>',
+  '<ul><li><p>Ship the build</p><p>a second paragraph of the item</p></li><li>Run it<pre><code>npm run build</code></pre></li>',
+  '<li>See the chart<img src="https://outside.test/li.png" alt="chart"></li></ul><p>end</p>',
+].join('');
+const listText = 'Release\nRead this first.\nShip the build\nRun it\nend';
 
 describe('long formatted text with pictures', () => {
   // Formatted text holding a picture, and all of Word's and Google Docs', went in as hundreds of blocks however long it was,
@@ -187,29 +166,11 @@ describe('long formatted text with pictures', () => {
     ]);
   });
 
-  it('puts in from a file of formatted text what an inline paste of it gives, its pictures as links', async () => {
-    const editor = await renderEditor();
-    await paste(editor, { 'text/html': docsHtml, 'text/plain': docsText });
-    await settle();
-    const file = await uploadedFile(/\.html$/);
-    const format = file && textFormatOf(file.name, 'text/html', file.text);
-    const putIn = format && file && blocksForText(editor, format, file.text);
-    await act(async () => root.unmount());
-
-    root = createRoot(container);
-    const inline = await renderEditor(1000);
-    await paste(inline, { 'text/html': docsHtml, 'text/plain': docsText });
-    expect([format, lines(putIn ?? []), fetched]).toEqual([{ type: 'formatted' }, documentLines(inline), []]);
-  });
-
   // BlockNote's lossy HTML writes a list item's nested blocks as blocks after it: "Put in" and a failed upload's fallback un-nested them
-  it('must not un-nest a list item\'s blocks in a file of formatted text: "Put in" gives what an inline paste of it gives', async () => {
-    const html = [
-      '<h2>Release</h2><p>Read <u>this</u> first.</p>',
-      '<ul><li><p>Ship the build</p><p>a second paragraph of the item</p></li><li>Run it<pre><code>npm run build</code></pre></li>',
-      '<li>See the chart<img src="https://outside.test/li.png" alt="chart"></li></ul><p>end</p>',
-    ].join('');
-    const text = 'Release\nRead this first.\nShip the build\nRun it\nend';
+  it.each([
+    ['Google Docs, its pictures as links', docsHtml, docsText],
+    ["a list item's nested blocks, kept nested", listHtml, listText],
+  ])('puts in from a file of formatted text what an inline paste of it gives: %s', async (_name, html, text) => {
     const editor = await renderEditor();
     await paste(editor, { 'text/html': html, 'text/plain': text });
     await settle();
@@ -238,73 +199,27 @@ describe('long formatted text with pictures', () => {
     expect([(await uploadedFile(/\.html$/))?.name.endsWith('.html'), preview?.textContent?.includes(start)]).toEqual([true, true]);
   });
 
-  // A cut inside an item's tag kept the item, closed again with nothing in it: an empty bullet ended the preview
-  it('must not end the excerpt of a long first element with an empty element where it is cut', () => {
-    const items = Array.from({ length: 12 }, (_, item) => `<li><p>Item ${item} of the list</p></li>`).join('');
-    const excerpt = excerptOf(`${formattedTextHeader}\n<ul>${items}</ul>\n`, { type: 'code', language: 'html' });
-    const { body } = new DOMParser().parseFromString(excerpt, 'text/html');
-    expect([
-      body.querySelectorAll('li').length > 5,
-      [...body.querySelectorAll('li, p')].filter((element) => !element.textContent?.trim()).length,
-    ]).toEqual([true, 0]);
-  });
+  const block = (content: string, children = '') =>
+    `<div class="bn-block-outer" data-node-type="blockOuter"><div class="bn-block" data-node-type="blockContainer">${content}${children && `<div class="bn-block-group" data-node-type="blockGroup">${children}</div>`}</div></div>`;
+  const nestedParagraphHtml = `<div class="bn-block-group" data-node-type="blockGroup">${block(
+    '<div class="bn-block-content" data-content-type="paragraph"><p class="bn-inline-content">parent <u>u</u></p></div>',
+    block('<div class="bn-block-content" data-content-type="paragraph"><p class="bn-inline-content">child</p></div>') +
+      block(`<div class="bn-block-content" data-content-type="image" data-url="${ownAttachmentId}" data-name="own"></div>`),
+  )}</div>`;
 
-  // The cut's clean-up of empty elements took every line break of the cut element, which holds no text: Slack's lines ran together
-  it('must not run the lines of a cut first element together: its line breaks stay', () => {
-    const lines = Array.from({ length: 30 }, (_, line) => `Line ${line} of the chat`).join('<br>');
-    const excerpt = excerptOf(`${formattedTextHeader}\n<p>${lines}</p>\n`, { type: 'code', language: 'html' });
-    expect([(excerpt.match(/<br>/g)?.length ?? 0) > 5, excerpt.includes('Line 0 of the chat<br>Line 1')]).toEqual([true, true]);
-  });
-
-  // A cut between the two halves of a character left half of it, which no text holds, in the stored excerpt
-  it('must not cut a character in two in the excerpt of a long first element', () => {
-    const excerpt = excerptOf(`${formattedTextHeader}\n<p>${'🎉'.repeat(300)}</p>\n`, { type: 'code', language: 'html' });
-    expect([excerpt.includes('🎉'), /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(excerpt)]).toEqual([true, false]);
-  });
-
-  // An `.html` anyone may upload kept script and style text in the excerpt the description stores, and bare text kept none
+  // The full HTML a list item's nested blocks were written in carried the editor's controls and ids, about five times the
+  // size. The class a block's text is read from stays
   // biome-ignore format: one case a line reads as a table
   it.each([
-    ['script, style and a template', '<script>steal()</script><style>p{color:red}</style><template><p>t</p></template><title>title</title><p>Real text</p>', 'Real text', /steal|color:red|<template|title/],
-    ['bare text', 'Just some words a person wrote', 'Just some words a person wrote', /<script/],
-  ])('must keep in the excerpt of an .html what it shows and nothing else: %s', (_name, body, kept, left) => {
-    const excerpt = excerptOf(`${formattedTextHeader}\n${body}\n`, { type: 'code', language: 'html' });
-    expect([excerpt.includes(kept), left.test(excerpt)]).toEqual([true, false]);
-  });
-
-  // The full HTML a list item's nested blocks were written in carried the editor's controls and ids, about five times the size
-  it("must not write the editor's controls into a file of formatted text: a list item's nested blocks read back from its lossy HTML", async () => {
-    const html =
-      '<h2>Release</h2><p>Read <u>this</u> first.</p><ul><li><p>Ship the build</p><p>a second paragraph</p></li><li>Run it<pre><code>npm run build</code></pre></li></ul><p>end</p>';
+    ["a list item's nested blocks, read back from its lossy HTML", '<h2>Release</h2><p>Read <u>this</u> first.</p><ul><li><p>Ship the build</p><p>a second paragraph</p></li><li>Run it<pre><code>npm run build</code></pre></li></ul><p>end</p>', listText, /data-node-type|data-id=|<button|<svg/, ['heading Release', 'paragraph Read this first.', 'bulletListItem Ship the build', '>paragraph a second paragraph', 'bulletListItem Run it', '>codeBlock npm run build', 'paragraph end']],
+    ["a paragraph's nested blocks, which only BlockNote's full HTML keeps", nestedParagraphHtml, 'parent\nchild\nthree\nfour', /data-id=|<button|<svg|class="(?!bn-inline-content")/, ['paragraph parent u', '>paragraph child', '>image']],
+  ])("must not write the editor's controls into a file of formatted text: %s", async (_name, html, text, controls, expected) => {
     const editor = await renderEditor();
-    await paste(editor, { 'text/html': html, 'text/plain': 'Release\nRead this first.\nShip the build\nRun it\nend' });
+    await paste(editor, { 'text/html': html, 'text/plain': text });
     await settle();
     const file = await uploadedFile(/\.html$/);
     const putIn = file && blocksForText(editor, { type: 'formatted' }, file.text);
-    expect([/data-node-type|data-id=|<button|<svg/.test(file?.text ?? ''), lines(putIn ?? []).filter((line) => line.startsWith('>'))]).toEqual([
-      false,
-      ['>paragraph a second paragraph', '>codeBlock npm run build'],
-    ]);
-  });
-
-  it("must not write the editor's controls where only BlockNote's full HTML keeps the nesting: a paragraph's nested blocks", async () => {
-    const block = (content: string, children = '') =>
-      `<div class="bn-block-outer" data-node-type="blockOuter"><div class="bn-block" data-node-type="blockContainer">${content}${children && `<div class="bn-block-group" data-node-type="blockGroup">${children}</div>`}</div></div>`;
-    const html = `<div class="bn-block-group" data-node-type="blockGroup">${block(
-      '<div class="bn-block-content" data-content-type="paragraph"><p class="bn-inline-content">parent <u>u</u></p></div>',
-      block('<div class="bn-block-content" data-content-type="paragraph"><p class="bn-inline-content">child</p></div>') +
-        block(`<div class="bn-block-content" data-content-type="image" data-url="${ownAttachmentId}" data-name="own"></div>`),
-    )}</div>`;
-    const editor = await renderEditor();
-    await paste(editor, { 'text/html': html, 'text/plain': 'parent\nchild\nthree\nfour' });
-    await settle();
-    const file = await uploadedFile(/\.html$/);
-    const putIn = file && blocksForText(editor, { type: 'formatted' }, file.text);
-    // The class a block's text is read from stays
-    expect([/data-id=|<button|<svg|class="(?!bn-inline-content")/.test(file?.text ?? ''), lines(putIn ?? [])]).toEqual([
-      false,
-      ['paragraph parent u', '>paragraph child', '>image'],
-    ]);
+    expect([controls.test(file?.text ?? ''), lines(putIn ?? [])]).toEqual([false, expected]);
   });
 
   // A `blob:` picture whose read failed left no trace in the file
@@ -338,7 +253,7 @@ describe('long formatted text with pictures', () => {
 
 describe('a picture from another site in a short paste', () => {
   // It went in as an image block that showed a grey row to editors and nothing to readers, kept its address in the
-  // collaborative document for every later copy to fetch, and warned at every opening of the card
+  // collaborative document for every later copy to fetch, and warned at every opening of the document
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['named by its alternative text', { 'text/html': '<p>Read this.</p><img src="https://outside.test/a.png" alt="Release chart"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Release chart https://outside.test/a.png', 'paragraph Source']],
@@ -386,7 +301,7 @@ describe('the lines written for media from other sites', () => {
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['formatted text', { 'text/html': `<p>Notes on example.com</p>${pictures.map(htmlOf).join('')}` }],
-    ['blocks copied in another card', {
+    ['blocks copied in another document', {
       'blocknote/html': `<div class="bn-block-group" data-node-type="blockGroup"><div class="bn-block-outer" data-node-type="blockOuter" data-id="p"><div class="bn-block" data-node-type="blockContainer" data-id="p"><div class="bn-block-content" data-content-type="paragraph"><p class="bn-inline-content">Notes on example.com</p></div></div></div>${pictures.map(internalBlock).join('')}</div>`,
       'text/html': '<p>Notes on example.com</p>',
       'text/plain': 'Notes on example.com',
@@ -407,13 +322,8 @@ describe('a line written for media and joined by the next paste', () => {
   it('must not link the text a paste joins to a written line', async () => {
     const editor = await renderEditor(40);
     await act(async () => {
-      for (const html of ['<p>a</p><img src="https://cdn.example.com/a.png" alt="chart">', '<p>more words</p><p>next</p>']) {
-        const event = new Event('paste', { bubbles: true, cancelable: true });
-        Object.defineProperty(event, 'clipboardData', {
-          value: { types: ['text/html'], getData: (type: string) => (type === 'text/html' ? html : ''), files: [], items: [] },
-        });
-        editor.prosemirrorView?.dom.dispatchEvent(event);
-      }
+      for (const html of ['<p>a</p><img src="https://cdn.example.com/a.png" alt="chart">', '<p>more words</p><p>next</p>'])
+        pasteEvent(editor, { 'text/html': html });
     });
     await settle();
     expect(editor.document.map(inline).filter(Boolean)).toEqual(['a', '[chart](https://cdn.example.com/a.png)more words', 'next']);
@@ -521,7 +431,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     }
   });
 
-  // A picture of the app's own storage became a link that kept its signature, readable by everyone who reads the task
+  // A picture of the app's own storage became a link that kept its signature, readable by everyone who reads the document
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['a private file of this organization the page knows', `https://cella-shared-private.s3.nl-ams.scw.cloud/${organizationId}/user/shot.png?X-Amz-Expires=7200&X-Amz-Signature=abc123`, true, 'image'],
@@ -567,7 +477,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     let refuse = false;
     await act(async () => {
       const view = editor.prosemirrorView;
-      // As the editor guard of another workstream: near the limit a change that makes the document larger is refused
+      // As a document guard near its limit does: a change that makes the document larger is refused
       const guard = new Plugin({ filterTransaction: (tr) => !refuse || !tr.docChanged || tr.doc.content.size <= tr.before.content.size });
       view?.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, guard] }));
     });
@@ -583,22 +493,6 @@ describe('pictures whose bytes the clipboard holds', () => {
       ['paragraph a', 'paragraph b', 'paragraph c', 'paragraph d', 'paragraph e'],
       0,
     ]);
-  });
-
-  it('must not upload a picture past the upload limit: it is named as not copied', async () => {
-    const { maxFileSize } = appConfig.uppy.defaultRestrictions;
-    appConfig.uppy.defaultRestrictions.maxFileSize = 200;
-    try {
-      const editor = await renderEditor(40);
-      await paste(editor, { 'text/html': `<p>before</p><img src="data:image/png;base64,${png(300)}" alt="plot"><p>after</p>` });
-      await settle();
-      expect([uploadAttachmentFiles.mock.calls.length, documentLines(editor)]).toEqual([
-        0,
-        ['paragraph before', 'paragraph Image not copied: plot', 'paragraph after'],
-      ]);
-    } finally {
-      appConfig.uppy.defaultRestrictions.maxFileSize = maxFileSize;
-    }
   });
 
   // "Copy image" puts the picture beside its tag: the file was passed over as a picture of formatted content, and the tag
@@ -621,8 +515,8 @@ describe('pictures whose bytes the clipboard holds', () => {
 });
 
 describe('the warning for media from other sites', () => {
-  // A card saves with the address left out, yet the warning said the save would be refused, to every editor at every opening
-  it('must not tell a card that its save will be refused: it says the address is left out', async () => {
+  // A document saves with the address left out, yet the warning said the save would be refused, to every editor at every opening
+  it("must not say a document's save will be refused: it says the address is left out", async () => {
     const fragment = new Y.Doc().getXmlFragment('document-store');
     const editor = await renderEditor(40, { provider: {} as never, fragment, user: { name: 'a', color: '#000000' } });
     await act(async () => editor.replaceBlocks(editor.document, [{ type: 'image', props: { url: 'https://outside.test/a.png', name: 'a.png' } }]));

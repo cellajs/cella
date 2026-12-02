@@ -1,24 +1,20 @@
-import { and, eq } from 'drizzle-orm';
+import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 import { tenantContextById, tenantReadById } from '#/db/tenant-context';
 import { updateStamps } from '#/db/utils/stamps';
 import { storedObjectSize } from '#/lib/object-storage';
 import type { AssemblyOutcome } from '#/lib/transloadit';
-import { type BundleModel, type BundleVolumeState, bundlesTable } from '#/modules/bundle/bundle-db';
-import { lockBundle, updateBundle, withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import type { BundleModel } from '#/modules/bundle/bundle-db';
+import { findBundleStorage, lockBundle, updateBundle, withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import type { BundleVolumeState, bundleParamSchema } from '#/modules/bundle/bundle-schema';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 /** A volume's outcome as the settle takes it: an Assembly's, or a timeout the server calls itself. */
 export type VolumeOutcome = AssemblyOutcome | { kind: 'failed'; failure: 'timeout' };
 
-/** Which bundle, as the webhook's query and the refresh's row name it. */
-export interface BundleRef {
-  tenantId: string;
-  organizationId: string;
-  bundleId: string;
-}
+type BundleRef = z.infer<typeof bundleParamSchema>;
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -42,9 +38,8 @@ const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
 };
 
 /**
- * Writes a bundle's new volumes and the status they give it, as the server: no actor, and the stored `stx` stays, as for
- * every server-driven write. The creator's tab still fetches it, since a frame without an actor is never its own echo.
- * The mutation bus is not called: its handlers take a request's actor, and the webhook has none.
+ * Writes a bundle's new volumes and the status they give it, as the server: no actor, and the stored `stx` stays. The
+ * mutation bus is not called: its handlers take a request's actor, and the webhook has none.
  */
 const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) =>
   updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(bundle, volumes), ...updateStamps(null) } });
@@ -62,12 +57,7 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
   // The bucket is asked before the transaction, which holds the row's lock only for the write
   let storedBytes: number | null = null;
   if (outcome.kind === 'completed') {
-    const [row] = await tenantReadById(tenantId, (tx) =>
-      tx
-        .select({ bucketName: bundlesTable.bucketName, keys: bundlesTable.keys })
-        .from(bundlesTable)
-        .where(and(eq(bundlesTable.id, bundleId), eq(bundlesTable.organizationId, organizationId))),
-    );
+    const row = await tenantReadById(tenantId, (tx) => findBundleStorage({ var: { db: tx } }, { id: bundleId, organizationId }));
     const key = row?.keys[String(volume)];
     storedBytes = row && key ? await storedObjectSize(row.bucketName, key) : null;
   }
@@ -95,7 +85,7 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
 
 /**
  * Fails, with `timeout`, the volumes of a building bundle that never got a packing job, once the bundle changed last
- * longer than `idleMs` ago: a browser that died between two starts, or a start that died before its job was recorded.
+ * longer than `idleMs` ago.
  * @returns The bundle as it is after, without its secret column; undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number) {

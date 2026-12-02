@@ -381,7 +381,7 @@ export type User = {
 };
 
 /**
- * An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
+ * The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
  */
 export type Bundle = {
   id: string;
@@ -486,7 +486,7 @@ export type Bundle = {
   totalBytes: number;
   readyAt: string | null;
   /**
-   * When the archive and its zips are deleted.
+   * When the bundle and its zips are deleted.
    */
   expiresAt: string | null;
   /**

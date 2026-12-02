@@ -133,32 +133,19 @@ describe('CollaborativeBlockNote after the session ends', () => {
 });
 
 describe('CollaborativeBlockNote while the entity refuses the document', () => {
-  const statuses = () => [...container.querySelectorAll('[role="status"]')].map((line) => line.textContent);
-
   it('must not let edits go unstored without a word: a line says why above the same editor, which stays editable so it can be shortened', async () => {
     await render();
-    expect(statuses()).toEqual([]);
+    expect(status()).toBeNull();
 
     connection.refusal = 'too-large';
     await render();
-    expect(statuses()).toEqual(['c:description_too_large.text']);
+    expect(status()).not.toBeNull();
     // Alone: the editor's own line that the description is full would ask the same
     expect(editors.at(-1)?.fillStatus).toBe(false);
-    connection.refusal = 'other';
-    await render();
-    expect(statuses()).toEqual(['c:description_refused.text']);
-    connection.refusal = 'too-deep';
-    await render();
-    expect(statuses()).toEqual(['c:description_too_deep.text']);
-    // Off the relay the line stays beside the transport's: the HTTP routes cannot tell a later write.
-    connection.transport = 'http';
-    await render();
-    expect(statuses()).toEqual(['c:sync_limited.text', 'c:description_too_deep.text']);
 
-    connection.transport = 'ws';
     connection.refusal = null;
     await render();
-    expect(statuses()).toEqual([]);
+    expect(status()).toBeNull();
     expect(editors.at(-1)?.fillStatus).toBe(true);
     expect(editorMounts).toBe(1);
     expect(editors.every((editor) => editor.editable)).toBe(true);

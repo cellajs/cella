@@ -12,33 +12,31 @@ import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-di
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
 import type { ExportDefinition, ExportGaps, ExportOutcome, ExportProgress, ExportRefusal, ExportServerRefusal } from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
-import { pause } from '~/query/basic/read-whole-list';
 import { isNetworkError } from '~/query/offline/network-retry';
 import { createStxForCreate } from '~/query/offline/stx-utils';
+import { pause } from '~/utils/wait-for';
 
-export interface RunExportOptions {
-  includeFiles: boolean;
-  /** False asks the definition for the records and tables alone, and no files; an app's own `entries` must honour it. Defaults to true. */
-  includeDocuments?: boolean;
-  signal?: AbortSignal;
-  onProgress?: (progress: ExportProgress) => void;
-}
+/** What an export includes, each level adding to the one before it: only `files` stores the export on the server. */
+export const exportLevels = ['data', 'documents', 'files'] as const;
+
+export type ExportLevel = (typeof exportLevels)[number];
 
 const startRetryDelaysMs = [1000, 2000, 4000, 8000];
 
 const zipFileName = (definition: ExportDefinition) => `${safeFileName(definition.name)}.zip`;
 
-const textOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
-
 /** The refusal an API error stands for, or null for a failure of another kind. */
-export function serverRefusalOf(error: unknown): ExportRefusal | null {
+function serverRefusalOf(error: unknown): ExportRefusal | null {
   if (!(error instanceof ApiError)) return null;
-  const refused = (reason: ExportServerRefusal, detail?: string): ExportRefusal => ({ source: 'server', reason, ...(detail && { detail }) });
+  const refused = (reason: ExportServerRefusal): ExportRefusal => ({ source: 'server', reason });
   if (error.status === 429) return refused('rate_limited');
   if (error.type === 'bundle_limit_reached') return refused('bundle_limit_reached');
   if (error.type === 'restrict_by_app') return refused('quota');
-  if (error.type === 'bundle_state') return refused('bundle_state', textOf(error.state));
-  if (error.type === 'invalid_request') return refused('invalid_request', textOf(error.reason));
+  if (error.type === 'bundle_state') return refused('bundle_state');
+  // A size the server reckons from the files' own rows, past caps the export's plan passed
+  if (error.type === 'invalid_request') {
+    return refused(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
+  }
   if (error.type === 'bundle_unavailable') return refused(error.reason === 'packer_refused' ? 'packer_unavailable' : 'bundle_unavailable');
   // A start names no file it refuses: missing and unreadable alike
   if (error.status === 404 && error.entityType === 'attachment') return refused('file_unreadable');
@@ -61,13 +59,13 @@ async function collect(
   definition: ExportDefinition,
   { includeFiles, includeDocuments }: { includeFiles: boolean; includeDocuments: boolean },
   signal: AbortSignal,
-  onProgress?: (progress: ExportProgress) => void,
+  onProgress: (progress: ExportProgress) => void,
 ) {
   const source = definition.entries({
     includeFiles,
     includeDocuments,
     signal,
-    onProgress: ({ entityType, rows }) => onProgress?.({ phase: 'reading', entityType, rows }),
+    onProgress: ({ entityType, rows }) => onProgress({ phase: 'reading', entityType, rows }),
   });
   const { entries, content } = await collectBundle(source);
   signal.throwIfAborted();
@@ -79,15 +77,12 @@ async function saveInBrowser(
   target: ZipTarget,
   gaps: ExportGaps,
   signal: AbortSignal,
-  onProgress?: (progress: ExportProgress) => void,
+  onProgress: (progress: ExportProgress) => void,
 ): Promise<ExportOutcome> {
   const total = volume.textEntries.length;
   try {
-    const written = await zipToDisk(volume.textEntries, target, {
-      signal,
-      onProgress: ({ entries }) => onProgress?.({ phase: 'zipping', done: entries, total }),
-    });
-    return written ? { kind: 'saved', ...written, ...gaps } : { kind: 'not_saved' };
+    await zipToDisk(volume.textEntries, target, { signal, onProgress: (done) => onProgress({ phase: 'zipping', done, total }) });
+    return { kind: 'saved', ...gaps };
   } catch (error) {
     if (error instanceof ZipRefusedError) return { kind: 'refused', refusal: { source: 'zip', reason: error.reason, path: error.path } };
     throw error;
@@ -127,7 +122,7 @@ async function handOver(
   volumes: BundleVolume[],
   gaps: ExportGaps,
   signal: AbortSignal,
-  onProgress?: (progress: ExportProgress) => void,
+  onProgress: (progress: ExportProgress) => void,
 ): Promise<ExportOutcome> {
   const { tenantId, organizationId, entityType, id, name } = definition.scope;
   const context = { tenantId, organizationId };
@@ -157,15 +152,15 @@ async function handOver(
     signal.throwIfAborted();
     for (const [index, volume] of volumes.entries()) {
       const number = index + 1;
-      onProgress?.({ phase: 'starting', volume: number, volumes: volumes.length });
+      onProgress({ phase: 'starting', volume: number, volumes: volumes.length });
       const target = await startVolume(definition, bundle.id, number, volume, signal);
       bundle = target.bundle;
 
       const total = volume.textEntries.length;
-      onProgress?.({ phase: 'uploading', volume: number, volumes: volumes.length, done: 0, total });
+      onProgress({ phase: 'uploading', volume: number, volumes: volumes.length, done: 0, total });
       await uploadVolumeTexts(target, volume.textEntries, {
         signal,
-        onUploaded: (done) => onProgress?.({ phase: 'uploading', volume: number, volumes: volumes.length, done, total }),
+        onUploaded: (done) => onProgress({ phase: 'uploading', volume: number, volumes: volumes.length, done, total }),
       });
       // The packer holds them now: the memory goes before the next volume's text is read for upload
       volume.textEntries = [];
@@ -190,7 +185,7 @@ async function plan(
     target,
     signal,
     onProgress,
-  }: { includeFiles: boolean; target: ZipTarget | null; signal: AbortSignal; onProgress?: (progress: ExportProgress) => void },
+  }: { includeFiles: boolean; target: ZipTarget | null; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
 ): Promise<ExportOutcome> {
   const gaps: ExportGaps = {
     filesLeftOut: content.filesLeftOut ?? 0,
@@ -217,21 +212,22 @@ async function plan(
 
 /**
  * Runs an export: without file entries the browser zips the text and nothing reaches the server, with them the server packs a stored export.
+ * Called in a click's own task: an export without files opens its save picker before anything else.
  * @throws The signal's reason once it aborts, a `TextUploadError` or another failure, reported first; a stored export it made is deleted.
  */
 export async function runExport(
   definition: ExportDefinition,
-  { includeFiles: filesAsked, includeDocuments = true, signal = new AbortController().signal, onProgress }: RunExportOptions,
+  { level, signal, onProgress }: { level: ExportLevel; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
 ): Promise<ExportOutcome> {
-  const includeFiles = filesAsked && includeDocuments;
-  // First, in the click's own task: the save picker needs the user gesture
+  const includeDocuments = level !== 'data';
+  const includeFiles = level === 'files';
   const target = includeFiles ? null : await openZipTarget(zipFileName(definition));
   if (!includeFiles && !target) return { kind: 'not_saved' };
 
   let outcome: ExportOutcome;
   try {
     const { entries, content } = await collect(definition, { includeFiles, includeDocuments }, signal, onProgress);
-    onProgress?.({ phase: 'planning' });
+    onProgress({ phase: 'planning' });
     outcome = await plan(definition, entries, content, { includeFiles, target, signal, onProgress });
   } catch (error) {
     await target?.abort().catch(() => undefined);

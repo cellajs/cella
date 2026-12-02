@@ -99,7 +99,7 @@ describe('handleMessage: sync step 1', () => {
 
     expect(storage.seedDocument).toHaveBeenCalledWith(scope, expect.any(Function));
     // From an empty fragment, two first writers would create two block groups, of which the editor shows one.
-    expect(blocksOf(decodeSyncStep2(ws.sent[1])).map((block) => block.type)).toEqual(['paragraph']);
+    expect(blocksOf(decodeSyncStep2(ws.sent[2])).map((block) => block.type)).toEqual(['paragraph']);
     // The generation comes first, so a client of another one drops its document before it merges the state.
     expect(decodeGeneration(ws.sent[0])).toBe(storage.generations.get(storageKey(scope)));
     const frames = decodeFrames(ws.sent);
@@ -110,7 +110,7 @@ describe('handleMessage: sync step 1', () => {
     const { ctx: c, scope, key, ws } = session();
     await handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     await handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    const [first, , , second] = ws.sent.map(decodeGeneration);
+    const [first, , , , second] = ws.sent.map(decodeGeneration);
     expect(first).toBe(second);
 
     // Retired: the next handshake ends the session, and the reconnect's fresh session seeds a new generation.
@@ -173,7 +173,7 @@ describe('handleMessage: sync step 1', () => {
     await handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
     expect(blocksOf(storage.bases.get(key)!)[0].content[0].text).toBe('seeded');
-    expect(blocksOf(decodeSyncStep2(ws.sent[1]))[0].content[0].text).toBe('seeded');
+    expect(blocksOf(decodeSyncStep2(ws.sent[2]))[0].content[0].text).toBe('seeded');
     // Seeding writes nothing to the log, so a session that only opened the document never materializes.
     expect(storage.appendUpdate).not.toHaveBeenCalled();
   });
@@ -207,8 +207,8 @@ describe('handleMessage: sync step 1', () => {
     // The second Step1 saw the row the first one created.
     expect(storage.seedDocument).toHaveBeenCalledTimes(1);
     expect(storage.findDocument).toHaveBeenCalledTimes(2);
-    expect(ws1.sent).toHaveLength(3);
-    expect(ws2.sent).toHaveLength(3);
+    expect(ws1.sent).toHaveLength(4);
+    expect(ws2.sent).toHaveLength(4);
     leaveCollab(collab.scope, ws2 as never);
   });
 
@@ -234,10 +234,10 @@ describe('handleMessage: sync step 1', () => {
     await handshake;
 
     // A client drops every sync frame before the `Generation`: the update comes after the answer, which lacks it.
-    expect(joiner.sent.map(peekMessageType)).toEqual([4, 0, 0, 0]);
-    expect(joiner.sent.slice(1).map((frame) => frame[1])).toEqual([1, 0, 2]);
-    expect(readMap(decodeSyncStep2(joiner.sent[1]))).toEqual({});
-    expect(readMap(decodeSyncStep2(joiner.sent[3]))).toEqual({ typed: 1 });
+    expect(joiner.sent.map(peekMessageType)).toEqual([4, 6, 0, 0, 0]);
+    expect(joiner.sent.slice(2).map((frame) => frame[1])).toEqual([1, 0, 2]);
+    expect(readMap(decodeSyncStep2(joiner.sent[2]))).toEqual({});
+    expect(readMap(decodeSyncStep2(joiner.sent[4]))).toEqual({ typed: 1 });
     leaveCollab(scope, joiner as never);
   });
 
@@ -251,11 +251,11 @@ describe('handleMessage: sync step 1', () => {
     await handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(client)));
 
     expect(storage.seedDocument).not.toHaveBeenCalled();
-    Y.applyUpdate(client, decodeSyncStep2(ws.sent[1]));
+    Y.applyUpdate(client, decodeSyncStep2(ws.sent[2]));
     expect(client.getMap('data').toJSON()).toEqual({ base: true, logged: 1, mine: 'x' });
     // The Step1 carries the merged state vector, so the client's reply would contain only `mine`.
     expect(decodeFrames(ws.sent)[1].sync).toBe(0);
-    const serverVector = Y.decodeStateVector(decodeSyncStep1(ws.sent[2]));
+    const serverVector = Y.decodeStateVector(decodeSyncStep1(ws.sent[3]));
     expect(serverVector.size).toBe(2);
   });
 
@@ -266,15 +266,15 @@ describe('handleMessage: sync step 1', () => {
     await storage.appendUpdate(scope, 'user-x', undecodableUpdate);
 
     await expect(handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())))).resolves.toBeUndefined();
-    expect(readMap(decodeSyncStep2(ws.sent[1]))).toEqual({ base: true, logged: 1 });
+    expect(readMap(decodeSyncStep2(ws.sent[2]))).toEqual({ base: true, logged: 1 });
   });
 
   it('corrupted stored state: falls back to sending the full state without a pull', async () => {
     const { ctx: c, key, ws } = session();
     storage.bases.set(key, new Uint8Array([1, 2, 3]));
     await handleMessage(c, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    expect(ws.sent).toHaveLength(2);
-    expect(decodeSyncStep2(ws.sent[1])).toEqual(new Uint8Array([1, 2, 3]));
+    expect(ws.sent).toHaveLength(3);
+    expect(decodeSyncStep2(ws.sent[2])).toEqual(new Uint8Array([1, 2, 3]));
   });
 });
 
@@ -459,18 +459,18 @@ describe('handleMessage: Saved', () => {
     await handleMessage(c, ws as never, step1());
     await handleMessage(c, ws as never, buildSyncUpdate(mapUpdate('early', 1)));
     expect(storage.appendUpdate).not.toHaveBeenCalled();
-    expect(ws.sent.slice(3)).toEqual([savedFrame]);
+    expect(ws.sent.slice(4)).toEqual([savedFrame]);
 
     await handleMessage(c, ws as never, buildSyncStep2(mapUpdate('early', 1)));
     expect(storage.logs.get(key)?.map((row) => readMap(row.payload))).toEqual([{ early: 1 }]);
-    expect(ws.sent.slice(3)).toEqual([savedFrame, savedFrame]);
+    expect(ws.sent.slice(4)).toEqual([savedFrame, savedFrame]);
   });
 
-  it('must not answer a Step1: the handshake answer is the generation, a Step2 and a Step1', async () => {
+  it('must not answer a Step1: the handshake answer is the generation, the verdict, a Step2 and a Step1', async () => {
     const { ctx: c, ws } = session();
     await handleMessage(c, ws as never, step1());
     await handleMessage(c, ws as never, step1());
-    expect(ws.sent.map(peekMessageType)).toEqual([4, 0, 0, 4, 0, 0]);
+    expect(ws.sent.map(peekMessageType)).toEqual([4, 6, 0, 0, 4, 6, 0, 0]);
   });
 
   it('must not answer a frame it refuses: the socket closes with 4400 and is told nothing', async () => {
@@ -1221,7 +1221,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     expect(ws.sent).toEqual([]);
     // Positive control: the handshake answers with the row.
     await handleMessage(mockSocketContext({ requested: scope }), ws as never, step1());
-    expect(readMap(decodeSyncStep2(ws.sent[1]))).toEqual({ outside: 1 });
+    expect(readMap(decodeSyncStep2(ws.sent[2]))).toEqual({ outside: 1 });
   });
 
   it("must not relay a socket's own update back through its notification, even one that arrives before the append returns", async () => {
@@ -1305,7 +1305,7 @@ describe('catch-up: log rows the session has not relayed', () => {
 
     expect(relayedTo(ws)).toEqual([{ outside: 2 }]);
     expect(relayedTo(peer)).toEqual([]);
-    expect(readMap(decodeSyncStep2(peer.sent[1]))).toEqual({ outside: 2 });
+    expect(readMap(decodeSyncStep2(peer.sent[2]))).toEqual({ outside: 2 });
     leaveCollab(scope, peer as never);
   });
 

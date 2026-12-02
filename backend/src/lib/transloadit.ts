@@ -3,6 +3,7 @@ import { z } from '@hono/zod-openapi';
 import { appConfig, type UploadTemplateId } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { nanoid } from 'shared/utils/nanoid';
+import { safeEqual } from 'shared/utils/safe-equal';
 import { maxFilesPerUpload, uploadStorage } from 'shared/utils/upload-visibility';
 import { env } from '#/env';
 import { guardedFetch, parseJson, readCapped } from '#/lib/guarded-fetch';
@@ -32,13 +33,13 @@ const hmacHex = (algorithm: 'sha1' | 'sha384', secret: string, text: string) =>
 // Transloadit request signing requires HMAC-SHA384; this is message authentication, not password storage
 const signParams = (paramsText: string, secret: string) => `sha384:${hmacHex('sha384', secret, paramsText)}`;
 
-const credentials = () => {
+const transloaditKeys = () => {
   const { TRANSLOADIT_KEY: key, TRANSLOADIT_SECRET: secret } = env;
   return key && secret ? { key, secret } : null;
 };
 
-/** Whether the backend holds Transloadit keys: without them it can neither sign an upload nor pack a bundle. */
-export const isTransloaditConfigured = (): boolean => credentials() !== null;
+/** Whether the backend holds Transloadit keys. */
+export const isTransloaditConfigured = (): boolean => transloaditKeys() !== null;
 
 /**
  * Signed assembly params for one upload; where the files are stored follows the template's own visibility. The file
@@ -47,7 +48,7 @@ export const isTransloaditConfigured = (): boolean => credentials() !== null;
  * @returns The params and their signature, or null when Transloadit is not configured.
  */
 export const signedUploadParams = (templateId: UploadTemplateId, sub: string, maxFiles = maxFilesPerUpload) => {
-  const keys = credentials();
+  const keys = transloaditKeys();
   if (!keys) return null;
 
   const expires = transloaditExpiry(Date.now() + signedParamsLifetimeMs);
@@ -93,7 +94,6 @@ export interface BundleAssemblyInput {
   /** Their UTF-8 bytes, which count against `max_size`. */
   textBytes: number;
   notifyUrl: string;
-  /** The zip's object key in the private bucket. */
   storeKey: string;
   archiveName: string;
 }
@@ -108,7 +108,7 @@ const bundleParamsMaxBytes = 950_000;
 const notificationPayload = ['without_uploads', 'without_results', 'without_params', 'without_upload_meta_data', 'without_result_meta_data'];
 
 /** The step that imports the file at `index`: an `ignored_errors` entry names a missing file by it. */
-export const importStepName = (index: number) => `f${String(index + 1).padStart(4, '0')}`;
+const importStepName = (index: number) => `f${String(index + 1).padStart(4, '0')}`;
 
 const importStepPattern = /^f\d{4,}$/;
 
@@ -180,11 +180,8 @@ const assemblyStatusSchema = z.object({
 
 export type AssemblyStatus = z.infer<typeof assemblyStatusSchema>;
 
-/**
- * The fields of an Assembly status this client reads, from parsed JSON such as a notification's `transloadit` field.
- * @throws When the value is no status.
- */
-export const parseAssemblyStatus = (value: unknown): AssemblyStatus => assemblyStatusSchema.parse(value);
+/** The status in an Assembly's JSON text; undefined for text that is no status. */
+export const parseAssemblyStatus = (text: string): AssemblyStatus | undefined => assemblyStatusSchema.safeParse(parseJson(text)).data;
 
 /** An Assembly that was refused or could not be reached; `code` is Transloadit's error code or the transport's, never params. */
 export class TransloaditError extends Error {
@@ -207,13 +204,12 @@ export interface CreatedAssembly {
 /**
  * Creates a bundle volume's Assembly with signed params that never leave the server. It waits for `textCount` tus
  * uploads, then runs.
- * @returns The Assembly, or null when Transloadit is not configured.
- * @throws TransloaditError when Transloadit refuses the Assembly or does not answer.
+ * @throws TransloaditError when Transloadit is not configured, refuses the Assembly or does not answer.
  * @throws RangeError when the params pass `bundleParamsMaxBytes`.
  */
-export async function createBundleAssembly(input: BundleAssemblyInput): Promise<CreatedAssembly | null> {
-  const keys = credentials();
-  if (!keys) return null;
+export async function createBundleAssembly(input: BundleAssemblyInput): Promise<CreatedAssembly> {
+  const keys = transloaditKeys();
+  if (!keys) throw new TransloaditError('not_configured');
 
   const expires = transloaditExpiry(Date.now() + signedParamsLifetimeMs);
   const paramsText = JSON.stringify(bundleAssemblyParams(input, { key: keys.key, expires, nonce: nanoid(16) }));
@@ -225,16 +221,16 @@ export async function createBundleAssembly(input: BundleAssemblyInput): Promise<
   form.set('num_expected_upload_files', String(input.textCount));
 
   let response: Response;
-  let body: unknown = null;
+  let text: string;
   try {
     response = await fetch(assembliesEndpoint, { method: 'POST', body: form, signal: AbortSignal.timeout(30_000) });
-    body = JSON.parse((await readCapped(response, statusMaxBytes)).toString('utf8'));
+    text = (await readCapped(response, statusMaxBytes)).toString('utf8');
   } catch {
     throw new TransloaditError('unreachable');
   }
-  const parsed = assemblyStatusSchema.safeParse(body);
-  if (!parsed.success) throw new TransloaditError(`http_${response.status}`);
-  const { error, assembly_id: assemblyId, assembly_ssl_url: statusUrl, tus_url: tusUrl } = parsed.data;
+  const status = parseAssemblyStatus(text);
+  if (!status) throw new TransloaditError(`http_${response.status}`);
+  const { error, assembly_id: assemblyId, assembly_ssl_url: statusUrl, tus_url: tusUrl } = status;
   if (error || !response.ok || !assemblyId || !statusUrl || !tusUrl) throw new TransloaditError(error ?? `http_${response.status}`);
   return { assemblyId, statusUrl, tusUrl };
 }
@@ -255,9 +251,9 @@ export async function readAssemblyStatus(statusUrl: string): Promise<AssemblySta
   const response = await guardedFetch(statusUrl, { maxBytes: statusMaxBytes, timeoutMs: 20_000 }).catch(() => {
     throw new TransloaditError('unreachable');
   });
-  const parsed = assemblyStatusSchema.safeParse(parseJson(response.text));
-  if (!parsed.success) throw new TransloaditError(`http_${response.status}`);
-  return parsed.data;
+  const status = parseAssemblyStatus(response.text);
+  if (!status) throw new TransloaditError(`http_${response.status}`);
+  return status;
 }
 
 /**
@@ -275,19 +271,17 @@ export async function cancelAssembly(statusUrl: string): Promise<boolean> {
 }
 
 /**
- * Whether a notification's `signature` is Transloadit's over the exact `transloadit` field: a bare or `sha1:` HMAC-SHA1
+ * Whether a callback's `signature` is Transloadit's over the exact `transloadit` field: a bare or `sha1:` HMAC-SHA1
  * hex, or a `sha384:` HMAC-SHA384 hex, with the account secret, compared in constant time.
  * @returns False when Transloadit is not configured.
  */
-export function verifyNotificationSignature(transloadit: string, signature: string): boolean {
-  const keys = credentials();
+export function verifyCallbackSignature(transloadit: string, signature: string): boolean {
+  const keys = transloaditKeys();
   if (!keys) return false;
   const [algorithm, hex] = signature.startsWith('sha384:')
     ? (['sha384', signature.slice(7)] as const)
     : (['sha1', signature.startsWith('sha1:') ? signature.slice(5) : signature] as const);
-  const expected = Buffer.from(hmacHex(algorithm, keys.secret, transloadit), 'hex');
-  const presented = /^[0-9a-f]+$/i.test(hex) ? Buffer.from(hex, 'hex') : Buffer.alloc(0);
-  return presented.length === expected.length && crypto.timingSafeEqual(presented, expected);
+  return safeEqual(hex.toLowerCase(), hmacHex(algorithm, keys.secret, transloadit));
 }
 
 /** Where an Assembly stands, as a bundle volume takes it. */

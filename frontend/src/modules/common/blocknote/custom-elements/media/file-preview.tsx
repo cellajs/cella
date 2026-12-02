@@ -50,7 +50,7 @@ const markdownPreviewConfig = {
 };
 
 /** A Markdown excerpt as sanitized HTML, synchronous: the static render's first pass draws it too. */
-export const markdownPreviewHtml = (text: string) => DOMPurify.sanitize(markdownToHTML(text), markdownPreviewConfig);
+const markdownPreviewHtml = (text: string) => DOMPurify.sanitize(markdownToHTML(text), markdownPreviewConfig);
 
 // A blank line holds the object replacement character, which keeps it through a parse and shows as a box
 const formattedPreviewHtml = (text: string) => DOMPurify.sanitize(text.replaceAll('\uFFFC', ''), markdownPreviewConfig);

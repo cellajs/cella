@@ -13,13 +13,16 @@ export const yjsMessageTypes = {
   Saved: 5,
   /**
    * One varUint of `yjsRefusals`, to every socket of the session when the entity's verdict on the document as it stands
-   * changes, and right after the `Generation` of each handshake answer while a refusal holds.
+   * changes, and right after the `Generation` of each handshake answer.
    */
   Refusal: 6,
 } as const;
 
 /** Why the entity refuses the document as it stands; `None` once a later window was written. */
 export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;
+
+/** A refusal by name: past the size the entity takes, or nested past its depth bound. */
+export type YjsRefusal = 'too-large' | 'too-deep';
 
 /** y-protocols' sync subtypes: the handshake's two steps and a live update. */
 export const yjsSyncSubtypes = { Step1: 0, Step2: 1, Update: 2 } as const;

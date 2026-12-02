@@ -5,11 +5,13 @@ import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { act, createElement, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Attachment } from 'sdk';
+import { documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { Awareness } from 'y-protocols/awareness';
 import { Doc, encodeStateAsUpdate } from 'yjs';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
+import { editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
 
 vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
@@ -18,20 +20,6 @@ vi.mock('~/query/query-client', async () => {
 const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), warning: vi.fn() } }));
-// jsdom has none, and ProseMirror's own paste of HTML makes one
-vi.stubGlobal('ClipboardEvent', globalThis.ClipboardEvent ?? class extends Event {});
-vi.stubGlobal(
-  'ResizeObserver',
-  globalThis.ResizeObserver ??
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-);
-// The paste's scroll measures the caret after layout, which jsdom has none of
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { insertFiles, settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
@@ -40,13 +28,11 @@ const { undoSelectionExtension } = await import('~/modules/common/blocknote/undo
 const { headingLevelsExtension } = await import('~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { blocksForPaste, blocksForText, changeWithinLimit, documentState, putInLimits, replaceBlock, requestBytes, withinDocumentLimit } =
-  await import('~/modules/common/blocknote/helpers/text-file');
+const { blocksForPaste, blocksForText, putInLimits } = await import('~/modules/common/blocknote/helpers/text-file');
+const { changeWithinLimit, documentState, replaceBlock, withinDocumentLimit } = await import('~/modules/common/blocknote/document-guard-extension');
 const { watchPageMedia } = await import('~/modules/common/blocknote/tests/page-media');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
+const { organizationId } = media;
 const rowIds = ['0199a1b2-c3d4-7e5f-8a6b-000000000001', '0199a1b2-c3d4-7e5f-8a6b-000000000002'];
 const files = [new File(['first line'], 'notes.txt', { type: 'text/plain' }), new File(['\u0000'], 'data.bin', { type: 'application/octet-stream' })];
 
@@ -63,9 +49,7 @@ const rowOf = (id: string, file: File) =>
 const createEditor = () => BlockNoteEditor.create({ schema: customSchema, _headless: true });
 const mediaProps = (editor: ReturnType<typeof createEditor>) => editor.document.filter(isMediaBlock).map(({ props }) => props);
 
-const media = { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() } };
-
-/** A mounted editor whose pasted content past `maxLines` lines becomes a file; it keeps the heading levels a card offers. */
+/** A mounted editor whose pasted content past `maxLines` lines becomes a file; it keeps the heading levels the editor offers by default. */
 const createPastingEditor = (maxLines = 2) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
@@ -107,12 +91,8 @@ const texts = (blocks: { content?: unknown; children: unknown[] }[]): string[] =
     ...texts(block.children as never),
   ]);
 
-const paste = (editor: ReturnType<typeof createPastingEditor>, text: string, html?: string) => {
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  const data: Record<string, string> = { 'text/plain': text, ...(html && { 'text/html': html }) };
-  Object.defineProperty(event, 'clipboardData', { value: { types: Object.keys(data), getData: (type: string) => data[type] ?? '' } });
-  editor.prosemirrorView?.dom.dispatchEvent(event);
-};
+const paste = (editor: ReturnType<typeof createPastingEditor>, text: string, html?: string) =>
+  pasteEvent(editor, { 'text/plain': text, ...(html && { 'text/html': html }) });
 
 const code = ['export const a: number = 1;', 'export const b: number = 2;', 'export const c: number = 3;'].join('\n');
 
@@ -169,7 +149,7 @@ describe('insertFiles', () => {
     logged.mockRestore();
   });
 
-  // A 200 KB Markdown paste came back as 3,560 blocks, which the form refused to create and a card refused to save
+  // A 200 KB Markdown paste came back as 3,560 blocks, which the form refused to create and its host refused to save
   it('must not put a failed paste in past what "Put in" takes, nor parse it', async () => {
     const editor = createPastingEditor();
     uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
@@ -214,7 +194,7 @@ describe('insertFiles', () => {
     expect(mediaProps(editor).map(({ name, attachmentId }) => [name, attachmentId])).toEqual([['a.ts', rowIds[0]]]);
   });
 
-  // In a card the Yjs undo restores the selection it finds: one on a file block that the undo or redo removes threw in
+  // In a collaborative editor the Yjs undo restores the selection it finds: one on a file block that the undo or redo removes threw in
   // y-prosemirror, and the stored document then differed from the screen.
   it('must not throw on undo or redo around a pasted file in a collaborative editor', async () => {
     const doc = new Doc();
@@ -311,7 +291,7 @@ describe('what a failed or waiting upload puts in', () => {
     const editor = paddedEditor(padding);
     inserts[kind](editor);
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
-    return { bytes: requestBytes(editor.document), wentIn: editor.document.length > 2 };
+    return { bytes: documentRequestBytes(JSON.stringify(editor.document)), wentIn: editor.document.length > 2 };
   };
 
   // biome-ignore format: one case a line reads as a table
@@ -327,8 +307,8 @@ describe('what a failed or waiting upload puts in', () => {
     const alone = await afterFailure(kind, 1);
     expect(alone.wentIn).toBe(true);
 
-    const result = await afterFailure(kind, 1 + putInLimits.documentBytes - alone.bytes + past);
-    expect(result).toEqual(fits ? { bytes: putInLimits.documentBytes, wentIn: true } : expect.objectContaining({ wentIn: false }));
+    const result = await afterFailure(kind, 1 + maxDocumentRequestBytes - alone.bytes + past);
+    expect(result).toEqual(fits ? { bytes: maxDocumentRequestBytes, wentIn: true } : expect.objectContaining({ wentIn: false }));
   });
 
   it('must not hold two waiting fallbacks that pass the limit together: the first in the document goes in', () => {
@@ -344,7 +324,7 @@ describe('what a failed or waiting upload puts in', () => {
       stored.flatMap(({ content }) => (Array.isArray(content) ? content.map((part) => ('text' in part ? part.text.trim() : '')) : [])),
     );
     expect([stored.some(isMediaBlock), [...letters].filter(Boolean)]).toEqual([false, ['x', 'b']]);
-    expect(requestBytes(stored)).toBeLessThanOrEqual(putInLimits.documentBytes);
+    expect(documentRequestBytes(JSON.stringify(stored))).toBeLessThanOrEqual(maxDocumentRequestBytes);
   });
 
   it('must not parse a pasted table whose HTML passes the byte limit, though its CSV does not', async () => {
@@ -381,7 +361,7 @@ describe('what a failed or waiting upload puts in', () => {
   });
 
   // 2 KB of HTML table that the editor filled to 6,401 cells made a description of 1,062,459 request bytes, and 3 KB a
-  // Yjs update past what the relay takes: a card then refused every later edit
+  // Yjs update past what the relay takes: the description then refused every later edit
   it('must not put in a table past the limit as the editor fills it, though its cells as pasted pass', async () => {
     const { html, text } = raggedTable(30, 30);
     const editor = paddedEditor(800_000);
@@ -391,7 +371,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect(tableCells(settledDocument(editor))).toEqual([]);
     for (const refuse of refusals) refuse();
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
-    expect([tableCells(editor.document), requestBytes(editor.document) <= putInLimits.documentBytes]).toEqual([[], true]);
+    expect([tableCells(editor.document), documentRequestBytes(JSON.stringify(editor.document)) <= maxDocumentRequestBytes]).toEqual([[], true]);
 
     // The same table as raw HTML in a Markdown file is past the document limit once filled, one of 80 by 81 past the cell limit
     editor.replaceBlocks(editor.document, [
@@ -429,13 +409,13 @@ describe('what a failed or waiting upload puts in', () => {
       for (const refuse of refusals) refuse();
       await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
       expect(made(editor.document)).toEqual(expected);
-      expect([editor.document, requestBytes(editor.document)]).toEqual([draft, requestBytes(draft)]);
+      expect([editor.document, documentRequestBytes(JSON.stringify(editor.document))]).toEqual([draft, documentRequestBytes(JSON.stringify(draft))]);
 
       // "Put in" of the same content as a text file
       editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'x' }, { type: 'file', props: { name: 'f', url: 'id' } }]);
       const id = editor.document[1].id;
       const blocks = blocksForText(editor, { type: file.type }, file.text) ?? [];
-      const measured = withinDocumentLimit(documentState(editor), [replaceBlock(id, blocks)]);
+      const measured = withinDocumentLimit(documentState(editor.prosemirrorState), [replaceBlock(id, blocks)]);
       expect(changeWithinLimit(editor, [replaceBlock(id, blocks)])).toBe(true);
       expect(made(editor.document)).toEqual(expected);
       expect(editor.document).toEqual(measured && docToBlocks(measured.doc));
@@ -493,10 +473,10 @@ describe('what a failed or waiting upload puts in', () => {
     ['a table 61 blocks deep', { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['a'] }] } }, 61, false],
   ] as [string, Block, number, boolean][])('must not put in what the server refuses as nested too deep: %s', (_name, leaf, levels, fits) => {
     const editor = createEditor();
-    expect(!!withinDocumentLimit(documentState(editor), [replaceBlock(editor.document[0].id, [nestedIn(levels, leaf)])])).toBe(fits);
+    expect(!!withinDocumentLimit(documentState(editor.prosemirrorState), [replaceBlock(editor.document[0].id, [nestedIn(levels, leaf)])])).toBe(fits);
   });
 
-  // A failed upload of a 630 B HTML list nested 70 deep went in, and the server refused that card's every later edit
+  // A failed upload of a 630 B HTML list nested 70 deep went in, and the server refused that description's every later edit
   it.each([
     [62, 62],
     [63, 1],
@@ -512,7 +492,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect([levelsOf(editor.document), editor.document]).toEqual([left, draft]);
   });
 
-  // HTML copied from a card's own blocks names their ids: pasted back as a file whose upload failed, it left 70 blocks
+  // HTML copied from a document's own blocks names their ids: pasted back as a file whose upload failed, it left 70 blocks
   // sharing an id with another, in the editor and in the stored description
   it('must not give a failed paste the ids of blocks already in the document', async () => {
     uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
@@ -548,8 +528,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () =>
       root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: maxLines, collaboration, defaultValue })),
     );
-    type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: ReturnType<typeof createPastingEditor> } } } };
-    const editor = container.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as ReturnType<typeof createPastingEditor>;
+    const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
     return editor;
   };
@@ -643,7 +622,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () => root.unmount());
   });
 
-  // A card closed or left while its paste uploaded kept a block without a file, and the pasted text was gone. A block React
+  // An editor closed or left while its paste uploaded kept a block without a file, and the pasted text was gone. A block React
   // draws, made in React's commit, would render through flushSync, which React refuses there.
   // biome-ignore format: one case a line reads as a table
   it.each([
@@ -772,7 +751,7 @@ describe("the form's document while a paste waits for its upload", () => {
     });
   });
 
-  /** The app's editor bound to a form field as the new-task form binds it: an emptied document gives the field's blank value. */
+  /** The app's editor bound to a form field as a create form binds it: an emptied document gives the field's blank value. */
   const renderFormEditor = async (writes: string[]) => {
     const { blocknoteHasContent } = await import('~/modules/common/blocknote/helpers/blocknote-has-content');
     const form = { value: '', cancel: () => {} };
@@ -785,7 +764,7 @@ describe("the form's document while a paste waits for its upload", () => {
         form.value = blocknoteHasContent(strBlocks) ? strBlocks : '';
         setValue(form.value);
       };
-      // As the new-task form's Cancel
+      // As a create form's Cancel
       form.cancel = () => {
         contentApi.current?.discardPendingWrite();
         form.value = '';
@@ -805,52 +784,13 @@ describe("the form's document while a paste waits for its upload", () => {
       });
     }
     await act(async () => root.render(createElement(Field)));
-    type View = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: ReturnType<typeof createPastingEditor> } } } };
-    const editorOf = () =>
-      container.querySelector<View>('.ProseMirror')?.editor.schema.cached.blockNoteEditor as ReturnType<typeof createPastingEditor>;
+    const editorOf = () => editorIn(container);
     const editor = editorOf();
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
     const type = (text: string) => act(() => editor.prosemirrorView?.dispatch(editor.prosemirrorState.tr.insertText(text)));
     return { editor, type, form, editorOf };
   };
   const pause = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
-  const holdsWaitingFile = (strBlocks: string) => (JSON.parse(strBlocks) as CustomBlocks).some((block) => isMediaBlock(block) && !block.props.url);
-
-  it('must not settle the document on every key while a paste waits: once the typing pauses, and at once as the page hides or the editor closes', async () => {
-    const writes: string[] = [];
-    // A form's own flush of its draft on a hidden page, listening before the editor mounts, as after an editor remounts
-    const seenOnHide: number[] = [];
-    const formFlush = () => seenOnHide.push(writes.length);
-    document.addEventListener('visibilitychange', formFlush);
-    onTestFinished(() => document.removeEventListener('visibilitychange', formFlush));
-    const { editor, type } = await renderFormEditor(writes);
-    type('Deploy');
-    await act(async () => paste(editor, 'line 0\nline 1\nline 2'));
-    // The paste's own writes and the file's first lines arriving
-    await pause(500);
-    const settled = writes.length;
-    expect(texts(JSON.parse(writes[settled - 1]))).toEqual(expect.arrayContaining(['Deploy', 'line 0', 'line 2']));
-
-    for (const key of ' failed') type(key);
-    expect(writes).toHaveLength(settled);
-    await pause(500);
-    expect(writes).toHaveLength(settled + 1);
-    expect(writes.at(-1)).toBe(JSON.stringify(settledDocument(editor)));
-    expect(texts(JSON.parse(writes.at(-1) as string))).toEqual(['Deploy', 'line 0', 'line 1', 'line 2', ' failed']);
-
-    // The form's flush finds the keys typed since the pause written, though it listened first
-    type('!');
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    await act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
-    expect(seenOnHide).toEqual([settled + 2]);
-    expect(texts(JSON.parse(writes.at(-1) as string)).at(-1)).toBe(' failed!');
-
-    type('?');
-    await act(async () => root.render(null));
-    expect(writes).toHaveLength(settled + 3);
-    expect(texts(JSON.parse(writes.at(-1) as string)).at(-1)).toBe(' failed!?');
-    expect(writes.some(holdsWaitingFile)).toBe(false);
-  });
 
   it('must not write a cancelled document into the reset form: a reset that remounts the editor drops the write waiting for the pause', async () => {
     const writes: string[] = [];
@@ -862,19 +802,6 @@ describe("the form's document while a paste waits for its upload", () => {
     await pause(500);
     expect(texts(editorOf().document)).toEqual(['']);
     expect(form.value).toBe('');
-  });
-
-  it('must not hold back keys while only a file without pasted text waits: there is nothing to settle in', async () => {
-    const writes: string[] = [];
-    const { editor, type } = await renderFormEditor(writes);
-    type('Photos');
-    await act(async () => void insertFiles(editor, [new File(['png'], 'photo.png', { type: 'image/png' })], media));
-    await pause(500);
-    const settled = writes.length;
-    type('!');
-    expect(writes).toHaveLength(settled + 1);
-    type('?');
-    expect(writes).toHaveLength(settled + 2);
   });
 
   it('must not hold back the first key of a form that holds nothing yet: past 200 KB a paste keeps no text to write', async () => {

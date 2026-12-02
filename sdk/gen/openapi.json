@@ -454,7 +454,7 @@
     },
     {
       "name": "bundles",
-      "description": "Endpoints for export archives: zips of what a member exported, which only they read and download for a few days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by upload and stores each zip in the private bucket: no file passes through the API.",
+      "description": "Endpoints for exports: zips of what a member exported, which only they read and download for a few days. The browser composes the entries; Transloadit fetches the files by signed links, takes the text entries by upload and stores each zip in the private bucket: no file passes through the API.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -677,7 +677,7 @@
       },
       {
         "table": "bundles",
-        "what": "Export archives and their zips",
+        "what": "Exports and their zips",
         "period": "bundleDaysAfterReady",
         "days": 7,
         "anchor": "completion",
@@ -685,7 +685,7 @@
       },
       {
         "table": "bundles",
-        "what": "Export archives that never became ready",
+        "what": "Exports that never became ready",
         "period": "unfinishedBundleDays",
         "days": 1,
         "anchor": "lastChange",
@@ -2892,7 +2892,7 @@
           },
           "expiresAt": {
             "type": ["string", "null"],
-            "description": "When the archive and its zips are deleted."
+            "description": "When the bundle and its zips are deleted."
           },
           "failure": {
             "type": ["string", "null"],
@@ -2933,7 +2933,7 @@
           "failure",
           "organizationId"
         ],
-        "description": "An export archive: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
+        "description": "The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
         "example": {
           "createdAt": "2024-03-14T17:27:20.475Z",
           "id": "00b65275-3a8e-4e7b-bd6e-3c642a83da58",
@@ -11455,7 +11455,7 @@
         "operationId": "listBundles",
         "tags": ["bundles", "cella", "product"],
         "summary": "Get bundles",
-        "description": "Returns a paginated list of the caller's own export archives in the organization: nobody else reads them.",
+        "description": "Returns a paginated list of the caller's own bundles in the organization: nobody else reads them.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -11784,7 +11784,7 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates an export archive as a draft of pending volumes, within the tenant quota and the caller's own cap of live archives. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "description": "Creates a bundle as a draft of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its scope is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -11950,7 +11950,7 @@
         "operationId": "getBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Get bundle",
-        "description": "Returns one of the caller's export archives by ID.",
+        "description": "Returns one of the caller's bundles by ID.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -12255,7 +12255,7 @@
         "operationId": "refreshBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Refresh bundle",
-        "description": "Asks the packer how each volume still packing stands and records the outcome, for a notification that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.",
+        "description": "Asks the packer how each volume still packing stands and records the outcome, for a callback that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.",
         "parameters": [
           {
             "name": "If-Match",
@@ -12347,7 +12347,7 @@
         "operationId": "downloadBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Download bundle volume",
-        "description": "Signs a link to one zip of a ready bundle, valid for five minutes. Each download is recorded as a security event.",
+        "description": "Signs a link to one zip of a ready bundle. Each download is recorded as a security event.",
         "parameters": [
           {
             "name": "If-Match",
@@ -12466,7 +12466,7 @@
         "operationId": "notifyBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Notify bundle volume",
-        "description": "The packer's notification that a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A notification sent again changes nothing.",
+        "description": "The packer's callback once a volume's job ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and job of that volume. A callback sent again changes nothing.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -12582,7 +12582,7 @@
         "operationId": "batchDeleteBundles",
         "tags": ["bundles", "cella", "product"],
         "summary": "Delete bundles",
-        "description": "Deletes export archives by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.",
+        "description": "Deletes bundles by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.",
         "x-enabled-by": {
           "product": "bundle"
         },
