@@ -66,7 +66,7 @@ describe('reportReactError', () => {
   });
 });
 
-// The records a monitor counts page views, pages per session and where visitors came from by.
+// The records a monitor counts page views, pages per session and where visitors came from by, known by `event.name`.
 describe('trackPageViews', () => {
   it('sends one record per page with the route pattern and no address, and where the visitor came from on the first', async () => {
     const rootRoute = createRootRoute();
@@ -83,8 +83,9 @@ describe('trackPageViews', () => {
 
     expect(sentry.logInfo.mock.calls).toEqual([
       [
-        'page_view',
+        'page.viewed',
         {
+          'event.name': 'page.viewed',
           'url.template': '/items/$itemId',
           'page.boundary': 'public',
           'page.referrer_host': 'news.example.org',
@@ -92,7 +93,7 @@ describe('trackPageViews', () => {
           'utm.campaign': 'winter',
         },
       ],
-      ['page_view', { 'url.template': '/items/$itemId', 'page.boundary': 'public' }],
+      ['page.viewed', { 'event.name': 'page.viewed', 'url.template': '/items/$itemId', 'page.boundary': 'public' }],
     ]);
     expect(JSON.stringify(sentry.logInfo.mock.calls)).not.toMatch(/42|\/items\/7|files|story/);
   });

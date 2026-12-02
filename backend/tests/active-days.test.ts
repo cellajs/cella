@@ -1,6 +1,6 @@
 import { context, TraceFlags, trace } from '@opentelemetry/api';
 import { and, eq, sql } from 'drizzle-orm';
-import { listAttachments } from 'sdk';
+import { getAttachment, listAttachments } from 'sdk';
 import { createOtelSDK } from 'shared/otel';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb } from '#/db/db';
@@ -206,6 +206,7 @@ describe('usageDays', () => {
     organization: { id: organizationId, timeZone },
     user: { id: userId },
     proof: { type: proof },
+    status: 200,
   });
 
   it.each([
@@ -272,10 +273,10 @@ describe('a request span', async () => {
   const unsampled = trace.wrapSpanContext({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: TraceFlags.NONE });
   const unrecorded = <T>(send: () => Promise<T>) => context.with(trace.setSpan(context.active(), unsampled), send);
 
-  /** The UTC days before and after `send`, which answers 200: its span names one of them. */
-  const daysAround = async (send: () => Promise<{ response: Response }>) => {
+  /** The UTC days before and after `send`, which answers `status`: its span names one of them. */
+  const daysAround = async (send: () => Promise<{ response: Response }>, status = 200) => {
     const days = [calendarDay(new Date(), 'UTC')];
-    expect((await send()).response.status).toBe(200);
+    expect((await send()).response.status).toBe(status);
     return [...days, calendarDay(new Date(), 'UTC')];
   };
 
@@ -298,6 +299,27 @@ describe('a request span', async () => {
     expect(spans).toHaveLength(1);
     expect(days).toContain(spans[0].attributes['usage.day']);
     expect(spans[0].attributes).toMatchObject({ 'usage.previous_day': '2020-01-02', 'usage.previous_project_day': '2020-01-02' });
+  });
+
+  // The guards pass and the path's validation throws a 400, the lowest status a monitor counts as no usage.
+  it('names the day alone for a refused request and stamps none, and the next request names the day before', async () => {
+    const stored = { last: '2020-01-02', previous: '2020-01-01' };
+    const { user, organization } = await seed(stored, { timeZone: 'UTC' });
+    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
+
+    const refusedDays = await daysAround(() => call(getAttachment, { path: { ...path, attachmentId: 'not-an-id' }, headers }), 400);
+    expect(await storedPairs(user.id, organization.id)).toEqual({ organization: stored, user: stored });
+
+    const days = await daysAround(() => call(listAttachments, { path, headers }));
+    const spans = await spansIn(organization.id);
+    expect(spans).toHaveLength(2);
+    const [refused, accepted] = [400, 200].map((status) => spans.find((span) => span.attributes['http.response.status_code'] === status));
+    expect(refusedDays).toContain(refused?.attributes['usage.day']);
+    expect(refused?.attributes['usage.previous_day']).toBeUndefined();
+    expect(refused?.attributes['usage.previous_project_day']).toBeUndefined();
+    expect(days).toContain(accepted?.attributes['usage.day']);
+    expect(accepted?.attributes).toMatchObject({ 'usage.previous_day': '2020-01-02', 'usage.previous_project_day': '2020-01-02' });
   });
 
   // A monitor counts a user active through a person's proof alone.

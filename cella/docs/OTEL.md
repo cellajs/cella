@@ -54,7 +54,7 @@ You name the DSN per mode as `monitoring.dsn` in its config, and a deployed mode
 
 An error that reaches any React boundary counts as unhandled, and a failure the app caught and continued from as handled. A session names the signed-in user by id alone. No span, web vital, replay or cookie leaves the browser, and the privacy policy says so.
 
-A page view is a log record named `page_view`, sent each time the router resolves a new path. It names the route's pattern as `url.template` and the boundary of its layout as `page.boundary`, never the address. Every record carries the page load's `session.id`, and the user id when someone is signed in.
+A page view is a log record sent each time the router resolves a new path. Its body and its `event.name` are `page.viewed`, and a monitor knows it by `event.name`: the body is free text. It names the route's pattern as `url.template` and the boundary of its layout as `page.boundary`, never the address. Every record carries the page load's `session.id`, and the user id when someone is signed in.
 
 The first page view of a page load also names the referring site's host as `page.referrer_host`, and the link's `utm.source`, `utm.medium` and `utm.campaign`, when each is a plain name: an address or free text stays in the browser.
 
@@ -107,10 +107,22 @@ Three rules keep names alike across services:
 
 A log record carries the trace and span it was written in. Four rules map a log line onto it:
 
-- The line's fields become the record's attributes.
+- The line's fields become the record's attributes, its ids under the names in the table below.
 - A logged error also becomes `exception.type`, `exception.message` and `exception.stacktrace`.
-- The request line's body is its method, route, status and duration, never the path. The path and query, without secrets, are an attribute beside the user id and the sign-in session's id.
-- Any other line written in a request names its `requestId` and the ids its guards have set: `userId`, `sessionId`, `organizationId`, and `tenantId` with the tenant's kind as `tenant.kind`. A line outside a request, such as a job's, names none.
+- The request line's body is its method, route, status and duration, never the path. The path and query, without secrets, are an attribute beside the user id.
+- Any other line written in a request names its request id and the ids its guards have set: the user, the sign-in session, the organization, and the tenant with its kind. A line outside a request, such as a job's, names none.
+
+Code writes a line's ids in camelCase, and the console and stdout keep them so. The record names the tenant, the organization and the user as spans do, and the request as `request.id`. A monitor joins a record to its spans by them:
+
+| On the line | In the record |
+| --- | --- |
+| `tenantId`, `tenantKind` | `tenant.id`, `tenant.kind` |
+| `organizationId` | `organization.id` |
+| `userId` | `user.id` |
+| `requestId` | `request.id` |
+| `sessionId` | none: `session.id` names the page load |
+
+A line that holds a dotted name itself, such as `user.id`, keeps it, and its camelCase twin is left out.
 
 ## Redaction
 
@@ -133,7 +145,9 @@ A request span records the page's session as `session.id`, from the request's `b
 - `organization.id`, `organization.name`, `organization.timezone`
 - `user_agent.original`, and the client hints `http.request.header.sec-ch-ua`, `-mobile` and `-platform`
 
-A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. When a user acts by a session or an access token, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization. A request by an API key, and one in a tenant whose kind `appConfig.tenantKinds` does not count, records its day alone and keeps none.
+A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. When a user acts by a session or an access token, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization.
+
+Any other request records its day alone and keeps none: one without a user's session or access token, an API key's among them, one answered 400 or above, and one in a tenant whose kind `appConfig.tenantKinds` does not count. A monitor counts no request answered 400 or above as usage.
 
 Each day before is a date, or `none` for a user with no active day before. The app records each one it knows. After a failed or slow stamp, it records neither. A stored day after the request's leaves out that day before alone, as around midnight or across time zones. A user just active in an organization ahead in time then has no `usage.previous_project_day` in one behind, and keeps `usage.previous_day`.
 

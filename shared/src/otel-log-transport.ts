@@ -40,18 +40,44 @@ function exceptionAttributes(line: Record<string, unknown>): Attributes {
 }
 
 /**
- * The OTel log record for one pino line: the message as body, the level as severity, the other fields as attributes.
- * `createLogger`'s mixin stamps the active span onto each line; with all three ids the record joins that trace.
+ * The names a line's ids leave under. Code writes camelCase keys; a record names the tenant, the organization and the
+ * user as spans do and the request as `request.id`, and a monitor joins the two by them. A dotted key the line holds
+ * itself wins over its camelCase twin: one attribute per fact. The sign-in session's id stays on the line:
+ * `session.id` names the page load on spans and in the browser.
+ */
+const exportedIdNames: Record<string, string | null> = {
+  tenantId: 'tenant.id',
+  tenantKind: 'tenant.kind',
+  organizationId: 'organization.id',
+  userId: 'user.id',
+  requestId: 'request.id',
+  sessionId: null,
+};
+
+/** A line's fields with its ids under their exported names (`exportedIdNames`). */
+function withExportedIdNames(fields: Attributes): Attributes {
+  const attributes: Attributes = {};
+  for (const [key, value] of Object.entries(fields)) {
+    const exported = Object.hasOwn(exportedIdNames, key) ? exportedIdNames[key] : key;
+    if (exported === key || (exported && !Object.hasOwn(fields, exported))) attributes[exported] = value;
+  }
+  return attributes;
+}
+
+/**
+ * The OTel log record for one pino line: the message as body, the level as severity, the other fields as attributes,
+ * its ids renamed (`exportedIdNames`). `createLogger`'s mixin stamps the active span onto each line; with all three
+ * ids the record joins that trace.
  */
 export function toLogRecord(line: Record<string, unknown>, { messageKey, levels }: PinoConfig) {
-  const { time, level, hostname, pid, [messageKey]: body, trace_id, span_id, trace_flags, ...attributes } = line;
+  const { time, level, hostname, pid, [messageKey]: body, trace_id, span_id, trace_flags, ...fields } = line;
   const linked = typeof trace_id === 'string' && typeof span_id === 'string' && typeof trace_flags === 'number';
   return {
     timestamp: time as number,
     body: body as string,
     severityNumber: severityNumbers[level as number] ?? 0,
     severityText: levels.labels[level as number],
-    attributes: { ...(attributes as Attributes), ...exceptionAttributes(line) },
+    attributes: { ...withExportedIdNames(fields as Attributes), ...exceptionAttributes(line) },
     context: linked
       ? trace.setSpanContext(context.active(), { traceId: trace_id, spanId: span_id, traceFlags: trace_flags, isRemote: true })
       : context.active(),

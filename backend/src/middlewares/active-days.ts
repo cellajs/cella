@@ -35,7 +35,7 @@ interface DaysBefore {
 /**
  * The days a request counts on: its calendar day in the organization, `YYYY-MM-DD`, and each day before it that the app
  * knows. A day before is unknown when its pair's last day lies after `day`. Both are absent without a person's proof,
- * in a tenant kind not counted, and after a failed or late stamp.
+ * in a tenant kind not counted, for a request answered 400 or above, and after a failed or late stamp.
  */
 export interface UsageDays extends DaysBefore {
   day: string;
@@ -146,17 +146,22 @@ interface UsageScope {
   organization: { id: string; timeZone: string | null };
   user?: { id: string };
   proof?: { type: ProofType };
+  /** The HTTP status of the response the client gets. */
+  status: number;
 }
 
 /**
- * The days a request at `at` counts on in `organization`. A user's request with a person's proof, in a tenant whose
- * kind is counted, waits for the user's first stamp of the day in this process, for `stampWaitMs` at most. Any other
- * request names its day alone and stamps none. A stamp that fails or takes longer leaves the request its day alone, and
- * a late stamp answers the next request.
+ * The days a request at `at` counts on in `organization`. A user's request with a person's proof, answered below 400 in
+ * a tenant whose kind is counted, waits for the user's first stamp of the day in this process, for `stampWaitMs` at
+ * most. Any other request names its day alone and stamps none. A stamp that fails or takes longer leaves the request
+ * its day alone, and a late stamp answers the next request.
+ *
+ * A monitor counts no request answered 400 or above as usage. A day stamped for one would come back as the next
+ * request's day before, a day the monitor holds nothing for.
  */
-export const usageDays = async ({ tenant, organization, user, proof }: UsageScope, at: Date): Promise<UsageDays> => {
+export const usageDays = async ({ tenant, organization, user, proof, status }: UsageScope, at: Date): Promise<UsageDays> => {
   const day = calendarDay(at, organization.timeZone);
-  if (!user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) return { day };
+  if (status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) return { day };
 
   const opts = { userId: user.id, organizationId: organization.id, day };
   const key = `${opts.userId}:${opts.organizationId}:${day}`;
