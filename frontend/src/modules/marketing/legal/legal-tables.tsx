@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { RetentionAnchor, RetentionRecord } from 'shared/retention-schedule';
 import { cleanupWaitHours, copyDays, entitiesOfKind, recordOfPeriod, retentionAnchorLabels, retentionRecords } from '~/lib/retention-schedule';
-import { retentionRecordLabels, sharedDataTypes, subprocessors } from '~/modules/marketing/legal/legal-config';
+import { retentionRecordLabels, retentionRows, sharedDataTypes, subprocessors } from '~/modules/marketing/legal/legal-config';
 import { Button } from '~/modules/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/modules/ui/table';
@@ -157,13 +157,13 @@ export function RetentionSummary() {
 interface RetentionRow {
   key: string;
   data: string;
-  /** The hold between a delete and the removal; absent for a record. */
-  before?: string;
   /** One line per rule. */
   removed: string[];
+  /** Sentences under the lines: the hold before a removal, or a record the row states in words. */
+  notes: string[];
 }
 
-/** The whole retention schedule, closed until asked for: a row per entity kind and per record, in whole days. */
+/** The whole retention schedule, closed until asked for: a row per entity kind and per record or group of records, in whole days. */
 export function RetentionSchedule() {
   const { t } = useTranslation();
   const anchor = (from: RetentionAnchor) => t(retentionAnchorLabels[from]);
@@ -177,36 +177,76 @@ export function RetentionSchedule() {
 
   const rows: RetentionRow[] = [];
   const [accounts, tenants, channels, products] = (['account', 'tenant', 'channel', 'product'] as const).map(entitiesOfKind);
-  if (accounts.length) rows.push({ key: 'account', data: t('c:retention.account'), removed: [t('c:retention.account_removed')] });
-  const tenantHold = tenants[0]?.hold;
-  if (tenantHold) {
+  if (accounts.length) {
     rows.push({
+      key: 'account',
+      data: t('c:retention.account'),
+      removed: [t('c:retention.account_removed')],
+      notes: [t('c:retention.account_note')],
+    });
+  }
+  const tenantHold = tenants[0]?.hold;
+  const productHold = products[0]?.hold;
+  const held: RetentionRow[] = [];
+  if (tenantHold) {
+    held.push({
       key: 'tenant',
       data: t('c:retention.tenant'),
-      before: t('c:retention.tenant_hold', { count: tenantHold.days }),
       removed: [daysAfter(tenantHold.days, tenantHold.anchor)],
+      notes: [t('c:retention.tenant_hold', { count: tenantHold.days })],
     });
   }
-  if (channels.length) rows.push({ key: 'channel', data: t('c:retention.channel'), removed: [t('c:retention.channel_removed')] });
-  const productHold = products[0]?.hold;
   if (productHold) {
-    rows.push({
+    held.push({
       key: 'product',
       data: t('c:retention.product'),
-      before: t('c:retention.product_hold', { count: productHold.days }),
       removed: [daysAfter(productHold.days, productHold.anchor)],
+      notes: [t('c:retention.product_hold', { count: productHold.days })],
     });
   }
+  const [tenant, product] = held;
+  // An organization and its content share a row while they go after the same period.
+  if (tenant && product && tenant.removed[0] === product.removed[0]) {
+    rows.push({ key: 'deleted', data: t('c:retention.deleted'), removed: tenant.removed, notes: [...tenant.notes, ...product.notes] });
+  } else {
+    rows.push(...held);
+  }
+  if (channels.length) rows.push({ key: 'channel', data: t('c:retention.channel'), removed: [t('c:retention.channel_removed')], notes: [] });
   const unreferenced = products.find((entity) => entity.unreferenced)?.unreferenced;
   if (unreferenced && productHold) {
     rows.push({
       key: 'unreferenced',
       data: t('c:retention.unreferenced'),
-      before: t('c:retention.unreferenced_hold', { count: unreferenced.days }),
       removed: [daysAfter(unreferenced.days + productHold.days, unreferenced.anchor)],
+      notes: [t('c:retention.unreferenced_hold', { count: unreferenced.days })],
     });
   }
+
+  const recordOf = (what: string) => retentionRecords.find((record) => record.what === what);
+  const groups = retentionRows.flatMap(({ label, rule, records: whats, notes = {} }) => {
+    const records = whats.flatMap((what) => recordOf(what) ?? []);
+    const [first] = records;
+    const onePeriod = records.every((record) => record.days === first?.days && record.granularityDays === first.granularityDays);
+    if (!first || records.length < whats.length || !onePeriod) return [];
+    const noted = Object.entries(notes).flatMap(([what, note]) => {
+      const record = recordOf(what);
+      return record ? [{ record, text: t(note, { count: record.cap?.count ?? record.days }) }] : [];
+    });
+    const row = {
+      key: label,
+      data: t(label),
+      removed: [rule ? t(rule, { count: first.days }) : removed(first)],
+      notes: noted.map(({ text }) => text),
+    };
+    return [{ first, row, records: new Set([...records, ...noted.map(({ record }) => record)]) }];
+  });
   for (const record of retentionRecords) {
+    // A group's row stands where its first record does.
+    const group = groups.find(({ records }) => records.has(record));
+    if (group) {
+      if (group.first === record) rows.push(group.row);
+      continue;
+    }
     const previous = rows.at(-1);
     // A cap names itself and limits the rows of the record before it: it is a line of that record's row.
     if (record.cap && previous?.key.startsWith(`${record.table}:`)) {
@@ -215,7 +255,7 @@ export function RetentionSchedule() {
     }
     const label = retentionRecordLabels[record.what];
     if (label === null) continue;
-    rows.push({ key: `${record.table}:${record.what}`, data: label ? t(label) : record.what, removed: [removed(record)] });
+    rows.push({ key: `${record.table}:${record.what}`, data: label ? t(label) : record.what, removed: [removed(record)], notes: [] });
   }
 
   return (
@@ -250,7 +290,11 @@ export function RetentionSchedule() {
                       {line}
                     </span>
                   ))}
-                  {row.before && <span className="text-muted-foreground block">{row.before}</span>}
+                  {row.notes.map((note) => (
+                    <span key={note} className="text-muted-foreground block">
+                      {note}
+                    </span>
+                  ))}
                 </TableCell>
               </TableRow>
             ))}

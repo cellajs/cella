@@ -1,6 +1,6 @@
 import { appConfig, isStrategyEnabled } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
-import type { AccessibilityReview, LegalTexts, SharedDataType, Subprocessor } from '~/modules/marketing/legal/legal-types';
+import type { AccessibilityReview, LegalTexts, RetentionRowWording, SharedDataType, Subprocessor } from '~/modules/marketing/legal/legal-types';
 import { lazyNamed } from '~/utils/lazy-named';
 
 export type LegalSubject = keyof typeof legalConfig;
@@ -227,6 +227,42 @@ export const retentionRecordLabels: Partial<Record<string, TKey | null>> = {
   'Counters of a removed channel': null,
   'Counters of a removed product': null,
 };
+
+/**
+ * Rows of the privacy page's retention schedule that state several records together. A row forms only while the schedule
+ * holds all its `records` under one period; otherwise each record keeps a row of its own, worded by `retentionRecordLabels`.
+ */
+export const retentionRows: RetentionRowWording[] = [
+  { label: 'c:retention.history_and_notifications', records: ['Activity history', 'Seen marks', 'Notifications'] },
+  {
+    label: 'c:retention.exports',
+    records: ['Export archives and their zips'],
+    notes: { 'Export archives that never became ready': 'c:retention.unfinished_exports_note' },
+  },
+  {
+    label: 'c:retention.sign_in_records',
+    rule: 'c:retention.days_after_end',
+    records: ['Sessions', 'Single-use tokens, such as sign-in links and codes', 'API keys'],
+    notes: {
+      'OAuth server records, such as grants and codes': 'c:retention.app_access_note',
+      'OAuth server records once used': 'c:retention.used_app_access_note',
+    },
+  },
+  {
+    label: 'c:retention.devices_and_push',
+    rule: 'c:retention.days_after_last_seen',
+    records: ['Known devices', 'Push subscriptions'],
+    notes: {
+      'Known devices beyond the cap per user': 'c:retention.device_cap_note',
+      'Push subscriptions beyond the cap per user': 'c:retention.push_cap_note',
+    },
+  },
+  {
+    label: 'c:retention.invitations',
+    records: ['Pending invitations'],
+    notes: { 'Declined invitations': 'c:retention.declined_invitations_note' },
+  },
+];
 
 /**
  * Accessibility review results the statement shows, nothing is claimed before a review. `pnpm cella a11y report --publish`

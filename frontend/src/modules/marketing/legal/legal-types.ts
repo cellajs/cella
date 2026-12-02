@@ -1,4 +1,5 @@
 import type { ComponentType, LazyExoticComponent } from 'react';
+import type { TKey } from '~/lib/i18n-locales';
 
 /** Id of each subject's first section, above its first heading: the page wrapper carries its spy anchor, so a jump to it shows the subject title. */
 export const legalOverviewId = 'overview';
@@ -42,6 +43,17 @@ export interface SharedDataType {
   dataSubjects: string[];
   storageLocation: string;
   optional?: boolean;
+}
+
+/** A row of the privacy page's retention schedule that states several records of the schedule together, each by its `what`. */
+export interface RetentionRowWording {
+  label: TKey;
+  /** The period in words, its days as `count`, for records counted from different moments. Absent, the first record's own rule shows. */
+  rule?: TKey;
+  /** Records that share the row's period. */
+  records: string[];
+  /** A sentence under the row for a record with a period of its own, by its `what`, with its days or its cap as `count`. */
+  notes?: Record<string, TKey>;
 }
 
 export interface AccessibilityLimitation {
