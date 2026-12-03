@@ -1,5 +1,5 @@
 {
-  "remove": ["cella/infra/Pulumi.production.yaml"],
+  "remove": ["cella/infra/Pulumi.production.yaml", "brand/banner.app.txt"],
   "empty": ["backend/drizzle"],
   "copy": {
     "frontend/.env.example": "frontend/.env"

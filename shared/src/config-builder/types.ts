@@ -251,23 +251,59 @@ export interface ThemeNavigationConfig {
   sidebarTextLabels: boolean;
 }
 
-/** Mail colors, each `#rrggbb`. */
+/**
+ * Mail colors, each `#rrggbb`: mail clients read neither CSS variables nor oklch. Mail is light-only, and a client that
+ * recolors it for dark mode leaves a dark fill alone. So the button's edge, or a mid-tone fill, must stand out on white
+ * and on a dark panel; `backend/tests/emails/email-colors.test.ts` checks the ratios.
+ */
 export interface ThemeEmailConfig {
+  /** Behind the panel, and the tile baked into the mail logo. */
+  page: string;
+  panel: string;
+  text: string;
+  /** Fine print: the footer, request details and a closing note. */
+  muted: string;
+  link: string;
   button: string;
   /** The button's 2px border: its shape where a client darkens the panel and leaves a dark fill alone. */
   buttonEdge: string;
   buttonLabel: string;
-  /** The button under the mail's own dark styles. */
-  darkButton: string;
-  darkButtonLabel: string;
+  /** The panel's edge and its divider. */
+  border: string;
+}
+
+/** An icon of the web app manifest, as `pnpm cella brand` lists the files it wrote. */
+export interface ManifestIcon {
+  src: string;
+  /** `<width>x<height>` in pixels. */
+  sizes: string;
+  type: string;
+  purpose?: 'any' | 'maskable' | 'monochrome';
+}
+
+/**
+ * What `pnpm cella brand` writes to `shared/config/brand.gen.ts` from `brand/`. The builder fills `theme.colors`,
+ * `theme.email` and `asciiArt` from it, and a file of another shape fails the typecheck there.
+ */
+export interface BrandOutput {
+  /** The logo's ink per mode, which `--logo-ink` carries in CSS. */
+  logoInk: { light: string; dark: string };
+  /** The tile behind the app icons, and the manifest's background color. */
+  appIconGround: string;
+  /** The space between mark and name, as a share of the mark's height. */
+  lockupGap: number;
+  mail: ThemeEmailConfig;
+  /** The colors a user picks from for `--brand`, by name; empty offers none. */
+  themes: Readonly<Record<string, string>>;
+  /** Startup banner in the browser console and the API log, one string per line; empty prints none. */
+  asciiArt: readonly string[];
+  manifestIcons: readonly ManifestIcon[];
 }
 
 export interface ThemeConfig {
   navigation: ThemeNavigationConfig;
-  colors: Record<string, string>;
   strokeWidth: number;
   screenSizes: Record<string, string>;
-  email: ThemeEmailConfig;
   /**
    * How a channel's or a user's page opens: `cover`, a cover band with the avatar and name on a frosted bar at its foot,
    * or `line`, one line in the page column with a small avatar, the name and the page's controls. Unset, the cover.
@@ -466,7 +502,6 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   domain: string;
   description: string;
   keywords: string;
-  asciiArt: readonly string[];
 
   /** The app's one origin, scheme and host; every service URL is a path under it (`servicePaths`). */
   origin: string;

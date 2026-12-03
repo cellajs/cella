@@ -19,10 +19,11 @@ advances one stage (steps 6 and 7).
   hunk merges in and a pinned file never conflicts. Adopt upstream hunks by hand from the analyze list
   ("protected but behind upstream").
 - **protected by name**: three kinds of path need no entry. A file with `.app.` in its name
-  (`env.app.ts`) is pinned: the template ships a stub and the app fills it, and a stub the app never
-  changed still follows upstream. Generated output (a `gen` folder, a `.gen.` name) and the folder of a
-  module with `owner: 'app'` are ignored. That leaves `ignored` for brand, content, config and deploy
-  files, and `pinned` for a template file the app overrides whole, each entry with its reason.
+  (`env.app.ts`, each file of `brand/`) is pinned: the template ships a stub and the app fills it, and a
+  stub the app never changed still follows upstream. Generated output (a `gen` folder, a `.gen.` name,
+  the images `pnpm cella brand` writes) and the folder of a module with `owner: 'app'` are ignored. That
+  leaves `ignored` for content, config and deploy files, and `pinned` for a template file the app
+  overrides whole, each entry with its reason.
 - **fork marker**: `// fork: <why>` (css `/* fork: ... */`, md `<!-- fork: ... -->`, a ` * fork: ...` line in JSDoc, YAML `# fork: ...`) on every
   intentional app edit in a cella-owned file, one marker per contiguous edit, naming the
   customization axis, not the diff; unmarked drift counts as accidental. JSON cannot carry
@@ -132,7 +133,7 @@ commit; `--json` lists `{ path, status }` per file). Follow-up triage commits ma
 | App payload inside a cella-owned barrel/registry | Move the payload to a fork-owned file, import it directly, revert the barrel. |
 | The app's own file in a cella-owned folder (a seed, a test, a helper in `shared/src`) | Keep its plain name, with no entry: the upgrade merges only what the template ships, and `.app.` marks a file the template reads. |
 | Real fork axis on a cella-owned file | Every delta gets a `// fork:` marker. Pin only after auto-merge has mangled the file at least once. |
-| App identity (brand, locales, release config, root docs) | Add to `ignored` (never merged) or `pinned` (brand files whose upstream fixes you adopt by hand). |
+| App identity (locales, release config, root docs) | Add to `ignored` (never merged). The brand needs no entry: `brand/` is pinned by name and `pnpm cella brand` writes the rest. |
 | Fork axis shared by several files | Extension-point request: ask upstream for an empty `<what>.app.<ext>` stub the fork fills (`env.app.ts`, `product-mocks.app.ts`), then drop the pins it replaces. |
 
 Target state per upgrade: `diverged 0`, `behind 0`, every `drifted` file has a designated action, and

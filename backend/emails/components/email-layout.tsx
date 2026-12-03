@@ -1,3 +1,4 @@
+import { appConfig } from 'shared';
 import type { EmailFrame } from '../frame';
 import { avatarRowStyle, smallTextStyle } from '../styles';
 import { EmailAvatar } from './email-avatar';
@@ -10,6 +11,8 @@ import { EmailRequestDetails } from './email-request-details';
 import { EmailText } from './email-text';
 import { Column, Link, Row } from './primitives';
 import { SafeHtml } from './safe-html';
+
+const { muted, border } = appConfig.theme.email;
 
 export interface EmailLayoutProps {
   previewText: string;
@@ -57,10 +60,10 @@ export const EmailLayout = ({
     <EmailBody>
       {children}
       {(frame.requestDetails || endingHtml) && (
-        <div className="email-divider" style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid #eaeaea' }}>
+        <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: `1px solid ${border}` }}>
           {frame.requestDetails && <EmailRequestDetails rows={frame.requestDetails} />}
           {endingHtml && (
-            <EmailText className="email-muted" style={{ ...smallTextStyle, color: '#666', margin: frame.requestDetails ? '0.5rem 0 0' : 0 }}>
+            <EmailText className="email-muted" style={{ ...smallTextStyle, color: muted, margin: frame.requestDetails ? '0.5rem 0 0' : 0 }}>
               <SafeHtml html={endingHtml} policy="inline" />
             </EmailText>
           )}

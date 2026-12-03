@@ -1,3 +1,4 @@
+import { appConfig } from 'shared';
 import { headStyles } from '../styles';
 import { Body, Container, Head, Html, Preview } from './primitives';
 
@@ -12,15 +13,14 @@ interface EmailContainerProps {
 export const EmailContainer = ({ previewText, bodyStyle, containerStyle, headChildren, children }: EmailContainerProps) => (
   <Html>
     <Head>
-      <meta name="color-scheme" content="light dark" />
-      <meta name="supported-color-schemes" content="light dark" />
+      <meta name="color-scheme" content="light" />
+      <meta name="supported-color-schemes" content="light" />
       <style>{headStyles}</style>
       {headChildren}
     </Head>
     <Body
-      className="email-page"
       style={{
-        backgroundColor: '#f5f5f5',
+        backgroundColor: appConfig.theme.email.page,
         fontFamily: 'sans-serif',
         margin: 'auto',
         padding: '0 0.625rem',

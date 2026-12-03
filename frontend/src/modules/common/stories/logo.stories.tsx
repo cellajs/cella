@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Logo } from '~/modules/common/logo';
-import { LogoMark, LogoText } from '~/modules/common/logo-art';
+import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';
 
 const meta = { title: 'common/Logo', component: Logo, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<typeof Logo>;
 

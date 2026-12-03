@@ -19,7 +19,7 @@ How it works:
   Its settings produce the logo squircle (superellipse `n = 3.54`, which matches the
   mark's rounded-box bands at the axes and the corner diagonals), a circle, a rounded
   triangle, an organic blob and a soft diamond. Band centerlines sit at 0.4628 / 0.25
-  in units where the full logo spans [-0.5, 0.5], taken from `logo-icon-only.svg`;
+  in units where the full logo spans [-0.5, 0.5], taken from the mark, `brand/mark.app.svg`;
   the half-width is drawn at 0.05 (the mark's true 0.0372, thickened by taste).
 - **Drift, not a timeline.** Each shape carries a slowly drifting score (layered
   off-beat sine waves); a sharpened softmax blends all five into the boundary. The

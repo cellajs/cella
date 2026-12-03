@@ -158,6 +158,7 @@ A deploy that never serves its new version almost always hit a boot-time crash, 
 - `pnpm generate`: Drizzle migrations from schema changes. `pnpm sdk`: the OpenAPI spec and the SDK.
 - `pnpm seed`: test data. `pnpm test`: the full suite with summary coverage.
 - `pnpm cella infra`: the deployment CLI ([Infra CLI](./infra/README.md)). `pnpm cella bench`: load tests ([Load testing](../backend/bench/README.md)).
+- `pnpm cella brand`: writes the brand's CSS variables, mail colors, logo components and images from `brand/`. Change `brand/` and run it; never edit an output ([Brand](../frontend/README.md#ui-styling)).
 - `pnpm testbed`: a seeded copy of the app on a database and ports of its own, beside `pnpm dev`; `pnpm testbed -- <command>` runs a command against it, and ctrl-c or `pnpm testbed stop` ends it.
 - `pnpm cella pentest`: before a release, a cross-tenant access probe, Nuclei and ZAP against a throwaway testbed; `pnpm cella pentest report` prints the last run's findings.
 - `pnpm cella`: template upgrades and more (`@cellajs/cli`). `pnpm story`: Storybook. `pnpm studio`: Drizzle Studio.

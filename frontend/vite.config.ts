@@ -17,6 +17,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
+import { brand } from '../shared/config/brand.gen.ts';
 import { type AppServiceConfig, appConfig, appWorkerPaths, originEnvName, servicePaths, typedEntries } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shareLinkPath } from '../shared/src/share-link.ts';
@@ -526,17 +527,13 @@ if (appConfig.has.pwa && !isStorybook) {
           description: appConfig.description,
           start_url: '/',
           display: 'standalone',
-          background_color: '#ffffff',
+          // The splash screen's ground: the tile behind the app icons.
+          background_color: brand.appIconGround,
           // The light background, as Themer gives the theme-color meta: a manifest holds one color for both modes.
           theme_color: '#ffffff',
           lang: 'en',
           scope: '/',
-          icons: [
-            { src: '/static/common/icons/favicon-192x192.png', sizes: '192x192', type: 'image/png' },
-            { src: '/static/common/icons/favicon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-            { src: '/static/common/icons/icon-512x512.svg', sizes: '512x512', type: 'image/svg+xml', purpose: 'any' },
-            { src: '/static/common/icons/maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          ],
+          icons: brand.manifestIcons,
           ...(appConfig.shareTarget && { share_target: { ...appConfig.shareTarget, method: 'POST', enctype: 'multipart/form-data' } }),
         };
         this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: `${JSON.stringify(manifest)}\n` });

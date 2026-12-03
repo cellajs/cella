@@ -1,3 +1,4 @@
+import { brand } from '../../config/brand.gen.ts';
 import { config as defaultConfig } from '../../config/config.default.ts';
 import { development } from '../../config/config.development.ts';
 import { production } from '../../config/config.production.ts';
@@ -6,7 +7,18 @@ import { test } from '../../config/config.test.ts';
 import { tunnel } from '../../config/config.tunnel.ts';
 import { resolveDevPortOffset, shiftLocalPort } from './dev-port-offset.ts';
 import { authPath, servicePaths } from './service-paths.ts';
-import type { AppServiceConfig, CompanyConfig, ConfigMode, DeepPartial, FederationConfig, S3Config, ThemeConfig, WidenScalars } from './types.ts';
+import type {
+  AppServiceConfig,
+  BrandOutput,
+  CompanyConfig,
+  ConfigMode,
+  DeepPartial,
+  FederationConfig,
+  S3Config,
+  ThemeConfig,
+  ThemeEmailConfig,
+  WidenScalars,
+} from './types.ts';
 import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
 import { appWorkers } from './workers.app.ts';
 
@@ -22,7 +34,9 @@ type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' |
   company: CompanyConfig;
   repositoryUrl?: string;
   ltiAsksEmail?: true;
-  theme: Omit<BaseConfig['theme'], 'pageHeader'> & Pick<ThemeConfig, 'pageHeader'>;
+  // The brand's keys, from brand.gen.ts: `colors` keeps the app's names, which the type `Theme` reads.
+  theme: Omit<BaseConfig['theme'], 'pageHeader'> & Pick<ThemeConfig, 'pageHeader'> & { colors: typeof brand.themes; email: ThemeEmailConfig };
+  asciiArt: BrandOutput['asciiArt'];
   mode: ConfigMode;
   /** Development, tunnel and test: a stack on this machine, whose ports `devAppIndex` and the dev port offset move. */
   isLocal: boolean;
@@ -225,13 +239,18 @@ s3.publicCDNUrl ??= `https://${s3.publicBucketName}.${s3.host}`;
 s3.privateCDNUrl ??= `https://${s3.privateBucketName}.${s3.host}`;
 merged.mediaAssetOrigin ||= s3.publicCDNUrl;
 
+// The brand is the same in every mode: no mode file can set these keys. An output of another shape fails here.
+const { themes, mail, asciiArt } = brand satisfies BrandOutput;
+
 /**
  * The runtime config: the default config, then the mode config `APP_MODE` (or `NODE_ENV`) names, the app's number and
  * the dev port offset on the ports and the origin, the env origin override, with every service URL, the S3 bucket names
- * and the CDN URLs derived.
+ * and the CDN URLs derived, and the brand's keys from `brand.gen.ts`.
  */
 export const appConfig = {
   ...merged,
+  theme: { ...merged.theme, colors: themes, email: mail },
+  asciiArt,
   mode,
   isLocal,
   isDeployed,

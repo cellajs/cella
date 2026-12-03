@@ -34,6 +34,12 @@ Brevo reads the subject and body as templates. The mailer's `neutralizeBrevoTags
 - a table's rows sit in a `<tbody>`;
 - `Conditional` and `Raw` write Outlook's conditional comments and verbatim HTML where they stand.
 
+## Colors
+
+Mail is light-only: it declares no dark styles. Its colors are the roles of `appConfig.theme.email`, which the app's `brand/` sets in hex, because mail clients read no CSS variables. A component reads a role where one fits. The avatars, the heading's black and the newsletter's code and notices keep colors of their own.
+
+Gmail's apps and Outlook for Windows recolor a mail for dark mode on their own and leave a dark fill alone. The button's edge keeps it visible there. `tests/emails/email-colors.test.ts` checks the text and the button on white and on the dark panels those clients use.
+
 ## Chat text
 
 A system message, such as a new request or the record of a removed tenant, goes to the operator's [system room](../../cella/docs/deployment/RUNBOOKS.md#the-system-room) in Matrix, and to mail where the room does not take it. Its template opts in with `chat(lng, statics, details)` beside `translate` and `component`. It returns a `ChatText` from [chat-text.ts](chat-text.ts):

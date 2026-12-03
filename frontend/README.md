@@ -94,7 +94,14 @@ A text field, select or field-shaped button keeps its resting edge under the poi
 
 A custom utility sorts before plain ones and `cn` cannot drop a base class it overrides, which is the reason for that last condition. Only a primitive's own classes that a sibling primitive shares are exported.
 
-**Stylesheets**: `main.tsx` loads [tailwind.app.css](src/styling/tailwind.app.css), the app's own, which imports the template's [tailwind.css](src/styling/tailwind.css) and comes after it. A `@theme` key there replaces the template's, and a plain rule outranks every utility. CSS that one component needs and classes cannot express sits in a `.css` file beside it, which the component imports: plain CSS that reads tokens through `var()` and loads with the component.
+**Brand**: an app keeps its brand in `brand/` at the repository root. `pnpm cella brand` writes everything derived from it, and those outputs are committed and never edited by hand.
+
+- `tokens.app.json`: the palette, the roles that point into it, gradients and font families, in the [Design Tokens](https://www.designtokens.org/) format of 2025.10. The font files and their `@font-face` rules stay in the stylesheets.
+- `mark.app.svg` and `wordmark.app.svg`: the logo. A fill of `currentColor` takes the logo's ink for the mode.
+- `banner.app.txt`: the console banner, when the app has one.
+- The outputs: `brand.gen.css` (fonts, `--brand`, the logo's ink, gradients), `shared/config/brand.gen.ts` (mail colors, theme colors, banner, manifest icons), `logo-art.gen.tsx`, and the favicons, app icons and logo images.
+
+**Stylesheets**: `main.tsx` loads [tailwind.app.css](src/styling/tailwind.app.css), the app's own, which imports the template's [tailwind.css](src/styling/tailwind.css) and comes after it. A `@theme` key there replaces the template's, and a plain rule outranks every utility. The template's file starts from `brand.gen.css`, and the app's file can still override a brand value. CSS that one component needs and classes cannot express sits in a `.css` file beside it, which the component imports: plain CSS that reads tokens through `var()` and loads with the component.
 
 **Motion** has one home per kind of change, and timing comes from [motion-presets.ts](src/modules/common/motion-presets.ts), the motion utilities in [tailwind.css](src/styling/tailwind.css) or a named constant at the top of the file, never a number in JSX:
 

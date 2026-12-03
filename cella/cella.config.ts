@@ -18,9 +18,10 @@ export default defineConfig({
   ],
 
   // Paths the app owns whole: never merged, whether existing or new.
-  // Three kinds of path need no entry. A file with `.app.` in its name is pinned: the template ships a stub, the app
-  // fills it. Generated output (a `gen` folder, a `.gen.` name) and a module with `owner: 'app'`, with its static
-  // assets, are ignored. The CLI manages package.jsons, the lockfile and this file.
+  // Three kinds of path need no entry. A file with `.app.` in its name, such as each file of brand/, is pinned: the
+  // template ships a stub, the app fills it. Generated output (a `gen` folder, a `.gen.` name, the images
+  // `pnpm cella brand` writes) and a module with `owner: 'app'`, with its static assets, are ignored. The CLI manages
+  // package.jsons, the lockfile and this file.
   ignored: [
     // The repository's own docs and release files
     'README.md',
@@ -32,13 +33,8 @@ export default defineConfig({
     'backend/drizzle',
     'cella/infra/Pulumi.production.yaml',
     'cella/infra/environments',
-    // Brand
-    'frontend/public/favicon.ico',
-    'frontend/public/favicon.svg',
+    // The link preview and the animated mark, which brand/ does not produce
     'frontend/public/thumbnail.jpg',
-    'frontend/public/static/common/icons',
-    'frontend/public/static/common/logo',
-    'frontend/src/modules/common/logo-art.tsx',
     'frontend/src/modules/common/morph-animation',
     // Content: docs pages, the about page's texts, and the routes of the app-owned marketing module
     'frontend/src/content',

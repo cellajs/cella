@@ -18,7 +18,6 @@ export const EmailButton = ({ ButtonText, href }: { ButtonText: string; href: st
       borderColor={buttonEdge}
       borderSize={2}
       borderRadius={999}
-      className="email-button"
       style={{ padding: '0.75rem 1.25rem', fontSize: '1rem', fontWeight: 600 }}
       href={href}
     >

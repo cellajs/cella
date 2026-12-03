@@ -6,7 +6,7 @@ import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { useDebounce } from '~/hooks/use-debounce';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { LogoMark } from '~/modules/common/logo-art';
+import { LogoMark } from '~/modules/common/logo-art.gen';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { Spinner } from '~/modules/ui/spinner';
 import { cn } from '~/utils/cn';
