@@ -1,8 +1,9 @@
 import { appConfig } from 'shared';
 import type { DeliveryNoteStatic } from '../chat-text';
-import { EmailLayout, EmailText } from '../components';
+import { EmailLayout, EmailText, SafeHtml } from '../components';
 import { requestOrigin } from '../frame';
 import { i18n, plainText } from '../i18n';
+import { escapeString } from '../renderer/escape-string';
 import { defineEmailTemplate } from '../types';
 import type { RequestKind } from './request-was-sent';
 
@@ -30,7 +31,12 @@ export const requestReceivedEmail = defineEmailTemplate<RequestReceivedStatic>()
     return (
       <EmailLayout frame={frame} previewText={previewText} headerHtml={headerHtml} supportText={supportText} endingHtml={endingHtml}>
         <EmailText>Email: {email}</EmailText>
-        {message && <EmailText>{message}</EmailText>}
+        {message && (
+          <EmailText>
+            {/* A message keeps its lines: escaped text joined by line breaks, as the chat's quote does */}
+            <SafeHtml html={message.split(/\r?\n/).map(escapeString).join('<br>')} policy="inline" />
+          </EmailText>
+        )}
       </EmailLayout>
     );
   },
