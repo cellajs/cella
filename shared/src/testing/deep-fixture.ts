@@ -1,5 +1,6 @@
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
+import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
 import type { HierarchyOverrides, PolicyCellInput, PolicyMatrix } from '../permissions/index.ts';
 import { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
 
@@ -54,8 +55,8 @@ export const deepElevatedHierarchy = makeDeepHierarchy(undefined, { organization
 /** `deepHierarchy` with every role elevated: each product grant reaches its channel's whole subtree. */
 export const deepSubtreeHierarchy = makeDeepHierarchy(undefined, deepChannelRoles);
 
-/** Passed to the permission engine and the scope compiler. */
-export const deepOverrides: HierarchyOverrides = { hierarchy: deepHierarchy };
+/** Passed to the permission engine and the scope compiler. The app's product bindings name the app's types: none applies. */
+export const deepOverrides: PermissionCheckOptions = { hierarchy: deepHierarchy, productBindings: [] };
 
 type DeepCells = Partial<Record<EntityActionType, PolicyCellInput>>;
 

@@ -1,4 +1,4 @@
-import { type Access, buildSubjectFromEntity, type EntityActionType, type SubjectForPermission } from 'shared';
+import { type Access, appConfig, buildSubjectFromEntity, type EntityActionType, hierarchy, type SubjectForPermission } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorContext } from '#/core/context';
 import { canCreateEntity } from '#/permissions/can-create';
@@ -18,13 +18,22 @@ vi.mock('#/permissions/archive', () => ({ assertNotArchived: () => {} }));
 
 const admin = { id: 'mem-1', userId: 'author', channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'admin' };
 const ctx = { var: { actor: { id: 'author', bindings: [admin], scopes: null }, organization: { id: 'org-1' } } } as unknown as ActorContext;
+// Both rows are homed at the organization, and name the deeper channels an app may home them in as null.
+const atOrganization = (entityType: 'attachment' | 'bundle') =>
+  Object.fromEntries(
+    hierarchy
+      .getOrderedAncestors(entityType)
+      .filter((type) => type !== 'organization')
+      .map((type) => [appConfig.entityIdColumnKeys[type], null]),
+  );
 const insert = (row: Record<string, unknown>) =>
-  buildSubjectFromEntity('attachment', { id: 'att-1', organizationId: 'org-1', createdBy: 'author', ...row });
+  buildSubjectFromEntity('attachment', { id: 'att-1', organizationId: 'org-1', createdBy: 'author', ...atOrganization('attachment'), ...row });
 const bundle = buildSubjectFromEntity('bundle', {
   id: 'bundle-1',
   organizationId: 'org-1',
   createdBy: 'author',
   publishedAt: '2026-12-01T00:00:00.000Z',
+  ...atOrganization('bundle'),
 });
 
 describe('the create of a row of a bound type', () => {

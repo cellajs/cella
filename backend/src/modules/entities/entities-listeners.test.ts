@@ -1,5 +1,6 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig, type EntityRole } from 'shared';
+import { unboundColumns } from 'shared/testing/unbound-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
 import { cdcWebSocketServer } from '#/lib/cdc-websocket';
@@ -112,6 +113,7 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   organizationId: org,
   ...noDeeperAncestors,
+  ...unboundColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });
