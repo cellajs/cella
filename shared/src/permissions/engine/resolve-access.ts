@@ -90,6 +90,7 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
         actorId: access.actorId,
         isSystemAdmin: access.isSystemAdmin,
         publicGrants: options?.publicGrants,
+        productBindings: options?.productBindings,
       }).can;
       memo.set(key, can);
     }

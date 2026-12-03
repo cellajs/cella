@@ -1,7 +1,8 @@
 import {
+  boundHostIdOf,
   buildSubjectFromEntity,
   type ChannelEntityType,
-  checkAccessBatch,
+  checkAccessBatchWithHosts,
   draftVisibleTo,
   type EntityActionType,
   isChannel,
@@ -13,6 +14,7 @@ import { tenantRead } from '#/db/tenant-context';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { isArchivedFor } from '#/permissions/archive';
+import { findBoundHosts } from '#/permissions/bound-hosts';
 import { type DraftChannelRow, draftChannelVisibleTo } from '#/permissions/channel-collection-scope';
 import { inRequestScope } from '#/permissions/get-valid-channel';
 
@@ -57,8 +59,11 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   // Each entity doubles as `row`, so row conditions and public read grants evaluate from real row data.
   const subjects = entities.map((entity) => buildSubjectFromEntity(entityType, entity));
   const access = accessFrom(ctx);
+  const hosts = subjects.some((subject) => boundHostIdOf(subject))
+    ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, subjects))
+    : new Map();
   const actions = action === 'read' ? [action] : (['read', action] as const);
-  const decisions = actions.map((asked) => checkAccessBatch(access, asked, subjects));
+  const decisions = actions.map((asked) => checkAccessBatchWithHosts(access, asked, subjects, hosts));
 
   // A uuid column matches an id in any letter case, so a requested id is compared in the case the row stores.
   const allowed = new Set(

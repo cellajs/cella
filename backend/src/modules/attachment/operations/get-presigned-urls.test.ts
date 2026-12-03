@@ -8,11 +8,11 @@ const findAttachmentsByIds = vi.fn();
 vi.mock('#/modules/attachment/attachment-queries', () => ({ findAttachmentsByIds: (...args: unknown[]) => findAttachmentsByIds(...args) }));
 const getSignedUrlFromKey = vi.fn();
 vi.mock('#/modules/attachment/helpers/signed-url', () => ({ getSignedUrlFromKey: (...args: unknown[]) => getSignedUrlFromKey(...args) }));
-const checkAccessBatch = vi.fn();
+const checkAccessBatchWithHosts = vi.fn();
 const buildSubjectFromEntity = vi.fn();
 vi.mock('shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared')>()),
-  checkAccessBatch: (...args: unknown[]) => checkAccessBatch(...args),
+  checkAccessBatchWithHosts: (...args: unknown[]) => checkAccessBatchWithHosts(...args),
   buildSubjectFromEntity: (...args: unknown[]) => buildSubjectFromEntity(...args),
 }));
 vi.mock('#/permissions/access', () => ({ accessFrom: () => ({ actorId: 'user-1', memberships: [] }) }));
@@ -43,9 +43,9 @@ const attachmentB = {
   keys: { original: 'org-1/user-2/b.doc', converted: 'org-1/user-2/b.pdf' },
 };
 
-/** Allow every subject the engine sees, keyed by subject id as `checkAccessBatch` keys them. */
+/** Allow every subject the engine sees, keyed by subject id as `checkAccessBatchWithHosts` keys them. */
 const allowAll = (rows: { id: string }[]) => {
-  checkAccessBatch.mockReturnValue(new Map(rows.map((row) => [row.id, { allowed: true, membership: null }])));
+  checkAccessBatchWithHosts.mockReturnValue(new Map(rows.map((row) => [row.id, { allowed: true, membership: null }])));
 };
 
 beforeEach(() => {
@@ -86,7 +86,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-a', variant: 'original' }] });
 
     expect(buildSubjectFromEntity).toHaveBeenCalledWith('attachment', attachmentA);
-    expect(checkAccessBatch).toHaveBeenCalledWith({ actorId: 'user-1', memberships: [] }, 'read', [{ id: 'att-a' }]);
+    expect(checkAccessBatchWithHosts).toHaveBeenCalledWith({ actorId: 'user-1', memberships: [] }, 'read', [{ id: 'att-a' }], new Map());
   });
 
   it('falls back to the original key when the requested variant is missing', async () => {
@@ -125,7 +125,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
       ['att-a', { allowed: true, membership: null }],
       ['att-b', { allowed: false, membership: null }],
     ]);
-    checkAccessBatch.mockReturnValue(results);
+    checkAccessBatchWithHosts.mockReturnValue(results);
 
     const res = await getPresignedUrlsOp(ctx, {
       items: [
@@ -161,7 +161,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
 
   it('succeeds with empty data when every item is rejected', async () => {
     findAttachmentsByIds.mockResolvedValue([]);
-    checkAccessBatch.mockReturnValue(new Map());
+    checkAccessBatchWithHosts.mockReturnValue(new Map());
 
     const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-missing', variant: 'original' }] });
 

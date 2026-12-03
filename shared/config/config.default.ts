@@ -3,6 +3,7 @@ import type {
   FederationConfig,
   MatrixConfig,
   NavigationConfig,
+  ProductBinding,
   ProductEmbedding,
   RequiredConfig,
   S3ConfigInput,
@@ -74,6 +75,12 @@ export const config = {
    * no live host references; the default 'shared' only strips references to dead rows.
    */
   productEmbeddings: [] as readonly ProductEmbedding<(typeof hierarchy.productTypes)[number]>[],
+
+  /**
+   * Product bindings: a bound row names one host row in `column` and is part of it. It reads where its host row reads
+   * and is on none of its own type's lists, such as the comments under a submission only its author and staff read.
+   */
+  productBindings: [] as readonly ProductBinding<(typeof hierarchy.productTypes)[number]>[],
 
   /**
    * User menu structure of channel entities with optional nested subentities.

@@ -1,4 +1,12 @@
-import { buildSubjectFromEntity, checkAccess, draftVisibleTo, type EntityActionType, type ProductEntityType } from 'shared';
+import {
+  boundHostIdOf,
+  buildSubjectFromEntity,
+  checkAccess,
+  checkBoundAccess,
+  draftVisibleTo,
+  type EntityActionType,
+  type ProductEntityType,
+} from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions } from '#/core/preconditions';
@@ -8,6 +16,7 @@ import { requestScope } from '#/db/utils/request-scope';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { assertNotArchived } from '#/permissions/archive';
+import { findBoundHosts } from '#/permissions/bound-hosts';
 import type { EntityModel } from '#/tables';
 
 export interface ValidProductResult<K extends ProductEntityType> {
@@ -52,11 +61,17 @@ export const getValidProduct = async <K extends ProductEntityType>(
   const subject = buildSubjectFromEntity(entityType, entity);
   const access = accessFrom(ctx);
 
+  // A bound row is decided through its host row, read here.
+  const hostId = boundHostIdOf(subject);
+  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [subject]))).get(hostId) ?? null) : undefined;
+  const allows = (asked: EntityActionType) =>
+    (host === undefined ? checkAccess(access, asked, subject) : checkBoundAccess(access, asked, subject, host)).allowed;
+
   // A row the caller may not read reads as missing too: a 403 would confirm the id. 403 is for an action denied on a
   // row the caller reads.
-  if (!checkAccess(access, 'read', subject).allowed) throw notFound();
+  if (!allows('read')) throw notFound();
   assertNotArchived(ctx, action, subject);
-  if (action !== 'read' && !checkAccess(access, action, subject).allowed) {
+  if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }
   checkPreconditions(ctx, entityType, entity);

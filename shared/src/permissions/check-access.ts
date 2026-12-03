@@ -1,6 +1,9 @@
 import { accessScopes, policyMatrix, publicReadGrants } from '../../config/permissions-config.ts';
 import type { EntityActionType, EntityType } from '../../types.ts';
+import type { ProductBinding } from '../config-builder/types.ts';
+import { draftVisibleTo } from '../published-rows.ts';
 import type { AccessScope } from './access-scopes.ts';
+import { bindingOf, boundHostIdOf, unboundSubject } from './bound-rows.ts';
 import { getAllDecisions } from './engine/check.ts';
 import { type EngineAccess, getDecisionsForAccesses } from './engine/resolve-access.ts';
 import { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
@@ -97,4 +100,83 @@ export const checkAccessFanout = (accesses: Access[], action: EntityActionType, 
     const access = accesses[i];
     return can[action] && access !== undefined && scopeAllows(access, subject.entityType, action);
   });
+};
+
+/** Whether `host` is the loaded host row `subject` names, and one the actor may see if it is a draft. */
+const isBoundHost = (
+  subject: SubjectForPermission,
+  host: SubjectForPermission | null,
+  productBindings?: readonly ProductBinding[],
+): host is SubjectForPermission => {
+  const hostId = boundHostIdOf(subject, productBindings);
+  return (
+    !!host &&
+    !!hostId &&
+    host.id === hostId &&
+    host.entityType === bindingOf(subject.entityType, productBindings)?.hostProductType &&
+    host.channelIds.organization === subject.channelIds.organization
+  );
+};
+
+const actorIdOf = (access: Access): string | null => ('visitor' in access ? null : access.actorId);
+
+/**
+ * The check of a bound row, through its host row as the caller loaded it: read where the host reads, and any other
+ * action where the host reads and the bound type's own cell allows it. A host that is missing, another row than the
+ * one the subject names, or a draft hidden from the actor denies; so does a scoped key without the bound type's scope.
+ * @param host - The host row as a subject (`buildSubjectFromEntity`), null when it is gone.
+ */
+export const checkBoundAccess = <T extends AccessMembership>(
+  access: Access<T>,
+  action: EntityActionType,
+  subject: SubjectForPermission,
+  host: SubjectForPermission | null,
+  productBindings?: readonly ProductBinding[],
+): PermissionResult<T> => {
+  const denied = { allowed: false, membership: null };
+  if (!isBoundHost(subject, host, productBindings) || !draftVisibleTo(host.row, actorIdOf(access))) return denied;
+  if (!scopeAllows(access, subject.entityType, action)) return denied;
+  const hostRead = checkAccess(access, 'read', host);
+  if (!hostRead.allowed || action === 'read') return hostRead;
+  return checkAccess(access, action, unboundSubject(subject, productBindings));
+};
+
+/**
+ * {@link checkBoundAccess} for many actors and one bound row: stream fan-out and notifications.
+ * @returns Whether each access may take the action, in their order.
+ */
+export const checkBoundAccessFanout = (
+  accesses: Access[],
+  action: EntityActionType,
+  subject: SubjectForPermission,
+  host: SubjectForPermission | null,
+  productBindings?: readonly ProductBinding[],
+): boolean[] => {
+  if (!isBoundHost(subject, host, productBindings)) return accesses.map(() => false);
+  const hostReads = checkAccessFanout(accesses, 'read', host);
+  const ownCells = action === 'read' ? null : checkAccessFanout(accesses, action, unboundSubject(subject, productBindings));
+  return accesses.map(
+    (access, i) =>
+      !!hostReads[i] && (ownCells?.[i] ?? true) && draftVisibleTo(host.row, actorIdOf(access)) && scopeAllows(access, subject.entityType, action),
+  );
+};
+
+/**
+ * {@link checkAccessBatch} with the bound rows among `subjects` decided through their hosts, which the caller loaded
+ * (`findBoundHosts`): a bound row whose host is absent from `hosts` is refused.
+ * @returns Keyed by subject id, or `_idx:<position>` for a subject without one.
+ */
+export const checkAccessBatchWithHosts = <T extends AccessMembership>(
+  access: Access<T>,
+  action: EntityActionType,
+  subjects: SubjectForPermission[],
+  hosts: ReadonlyMap<string, SubjectForPermission>,
+  productBindings?: readonly ProductBinding[],
+): Map<string, PermissionResult<T>> => {
+  const results = checkAccessBatch(access, action, subjects);
+  for (const subject of subjects) {
+    const hostId = boundHostIdOf(subject, productBindings);
+    if (hostId && subject.id) results.set(subject.id, checkBoundAccess(access, action, subject, hosts.get(hostId) ?? null, productBindings));
+  }
+  return results;
 };

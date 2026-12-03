@@ -79,9 +79,9 @@ Model: [Sync engine](./docs/SYNC_ENGINE.md).
 
 ## Cross-product references
 
-Relationships between products are data, never permission indirection: permissions and public read flow through the hierarchy's channel columns. Exactly two mechanisms exist ([Embeddings](./docs/SYNC_ENGINE.md#embeddings)): a host id array declared in `appConfig.productEmbeddings`, whose config-driven machinery never needs engine code, and the mutation bus (`onMutation`/`dispatchMutation`) for lifecycle side effects an embedding cannot express.
+Relationships between products are data, never permission indirection: permissions and public read flow through the hierarchy's channel columns, except to a bound row. Exactly three mechanisms exist: a host id array declared in `appConfig.productEmbeddings` ([Embeddings](./docs/SYNC_ENGINE.md#embeddings)), whose config-driven machinery never needs engine code; a product binding in `appConfig.productBindings`, whose child column names the one host row the child is part of and reads through ([Bound rows](./docs/PERMISSIONS.md#bound-rows)); and the mutation bus (`onMutation`/`dispatchMutation`) for lifecycle side effects neither can express.
 
-Derive usage counts on the client from synced host rows, and let a host write keep only ids of live rows in its organization (`filterExistingProductIds`). A child-side host FK (a nullable `<host>Id` column pointing at another product) is deprecated: sync views, CDC, propagation hints and counters do not see it ([conversion guide](https://github.com/cellajs/cella/blob/0.23.0/cella/migrations/20260730T1009-owned-host-embedding/README.md)).
+Derive usage counts on the client from synced host rows, and let a host write keep only ids of live rows in its organization (`filterExistingProductIds`). A child-side host FK (a nullable `<host>Id` column pointing at another product) that no product binding declares is deprecated: sync views, CDC, propagation hints and counters do not see it ([conversion guide](https://github.com/cellajs/cella/blob/0.23.0/cella/migrations/20260730T1009-owned-host-embedding/README.md)).
 
 A host with drafts creates the files its editor uploads before the publish with `draft` (`persistAttachments`), and a write that publishes it or saves its published description calls `publishDraftAttachments` ([Drafts](./docs/PERMISSIONS.md#drafts)).
 

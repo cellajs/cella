@@ -199,6 +199,17 @@ if (merged.productEmbeddings.some((embedding) => embedding.lifecycle === 'owned'
   throw new Error('[Config] productEmbeddings: an owned embedding cannot embed a product type in itself.');
 }
 
+// A bound row is decided through one host row, and that host is never bound itself: the engine follows one reference.
+for (const { boundProductType, hostProductType } of merged.productBindings ?? []) {
+  const bindings = merged.productBindings ?? [];
+  if (bindings.filter((binding) => binding.boundProductType === boundProductType).length > 1) {
+    throw new Error(`[Config] productBindings: "${boundProductType}" is bound more than once.`);
+  }
+  if (bindings.some((binding) => binding.boundProductType === hostProductType)) {
+    throw new Error(`[Config] productBindings: "${boundProductType}" is bound to "${hostProductType}", which is bound itself.`);
+  }
+}
+
 // A share link names its product by letter, `/{code}/a7`, and the edge matches one lowercase letter.
 const linkLetters = Object.values(merged.numberedProducts);
 if (linkLetters.some((letter) => !/^[a-z]$/.test(letter)) || new Set(linkLetters).size !== linkLetters.length) {

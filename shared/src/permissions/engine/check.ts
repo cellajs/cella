@@ -2,6 +2,7 @@ import type { ChannelEntityType, EntityActionType, EntityType } from '../../../t
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import { allActionsAllowed, allActionsDenied } from '../action-helpers.ts';
+import { boundHostIdOf } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
 import { resolveHierarchy } from './resolve-hierarchy.ts';
@@ -76,6 +77,8 @@ export const checkWithIndices = <T extends AccessMembership>(
   const primaryMemberships = primaryChannelId ? (membershipIndex.get(`${primaryChannel}:${primaryChannelId}`) ?? []) : [];
   const membership = primaryMemberships[0] ?? null;
 
+  // A bound row reads where its host row reads, which this subject cannot tell: refused here, system admins included.
+  if (boundHostIdOf(subject, options.productBindings) !== null) return { can: { ...allActionsDenied }, membership };
   if (options.isSystemAdmin === true) return { can: { ...allActionsAllowed }, membership };
 
   const can: Record<EntityActionType, boolean> = { ...allActionsDenied };

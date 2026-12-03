@@ -24,6 +24,7 @@ Creator-only rules compare the user with the row's `createdBy` value.
 | **Policy cell** | `0` denies, `1` allows, and a row-condition name such as `'own'` allows on qualifying rows. |
 | **Action** | `create`, `read`, `update`, `delete`. |
 | **Access scope** | The mask an API key or access token puts over its actor's bindings. |
+| **Bound row** | A product row that is part of one host row of another product type, declared as a product binding. |
 
 ## Architecture
 
@@ -170,7 +171,7 @@ Two mechanisms read the row's columns:
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
 - **Public read:** widens only `read`, to rows whose `public` flag is set, for any actor, anonymous included.
 
-The set is **closed** to `own` and `public`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists.
+The set is **closed** to `own` and `public`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
 
 You declare public read per entity type with `publicRead()`. The server keeps each row's flag equal to its home channel's:
 
@@ -189,6 +190,27 @@ A file uploaded into a document that is not published yet is a draft too, when i
 A channel starts as a draft only when you declare `drafts: { prepareRoles }` in its hierarchy entry and the create asks for one. It then shows to its members and to a grant above it that holds `update` on its type.
 
 A draft channel's invitations wait for the publish. Those for its `prepareRoles` go out at once, so those people can set it up.
+
+## Bound rows
+
+A product binding in `appConfig.productBindings` makes one product type part of another, such as the comments under a hand-in that only its author and staff read. A bound row names its host row in the binding's `column`, and a row with that column null is no bound row.
+
+A bound row reads where its host row reads, whatever the read cell of its own type grants. Any other action needs that read and the bound type's own cell.
+
+The engine refuses a bound row asked about directly, system admins included. `checkBoundAccess` decides it, given the host row the caller loaded. A path that does not load the host refuses the row.
+
+| Path | How it decides a bound row |
+| --- | --- |
+| Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
+| Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
+| Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
+| Files | The presign route signs a bound file for a reader of its host. Anonymous presign and bundle exports refuse it |
+| Notifications | Each recipient is checked against the host |
+| Interface | `useCan` reads the host row from the cache, and refuses while it is not there |
+
+The config allows one binding per bound type, and refuses a host type that is bound itself. Each binding names a column of the bound type's table, checked when the API loads.
+
+The app keeps three rules. The column names a host of the declared type in the row's organization. It is set when the row is created, or while the row is a draft. No update schema carries it, so a bound row never moves to another host.
 
 ## Archived channels
 
@@ -225,7 +247,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 When an actor loses access during a Yjs session, the socket closes as its short-lived token expires, and a reconnect is authorized again.
 
-Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization. If you add an `own` or `public` read cell, scope them yourself, or they count rows a viewer cannot list.
+Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization. If you add an `own` or `public` read cell or a product binding, scope them yourself, or they count rows a viewer cannot list.
 
 ### Guards
 

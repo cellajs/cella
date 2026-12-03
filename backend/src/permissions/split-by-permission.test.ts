@@ -1,4 +1,4 @@
-import { checkAccessBatch, type EntityActionType } from 'shared';
+import { checkAccessBatchWithHosts, type EntityActionType } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserContext } from '#/core/context';
 import { baseDb } from '#/db/db';
@@ -12,7 +12,7 @@ vi.mock('#/db/tenant-context', () => ({
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntities: vi.fn() }));
 vi.mock('shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared')>()),
-  checkAccessBatch: vi.fn(),
+  checkAccessBatchWithHosts: vi.fn(),
   buildSubjectFromEntity: vi.fn(() => ({})),
 }));
 
@@ -37,7 +37,7 @@ describe('splitByPermission', () => {
 
   /** The engine's answer per action: every row passes, but the ids listed under the action. */
   const engineDenies = (denied: Partial<Record<EntityActionType, string[]>>) =>
-    vi.mocked(checkAccessBatch).mockImplementation(((_access: unknown, action: EntityActionType) => ({
+    vi.mocked(checkAccessBatchWithHosts).mockImplementation(((_access: unknown, action: EntityActionType) => ({
       get: (id: string) => ({ allowed: !denied[action]?.includes(id) }),
     })) as never);
 
@@ -46,7 +46,7 @@ describe('splitByPermission', () => {
 
   beforeEach(() => {
     vi.mocked(resolveEntities).mockReset();
-    vi.mocked(checkAccessBatch).mockReset();
+    vi.mocked(checkAccessBatchWithHosts).mockReset();
     engineDenies({});
   });
 
