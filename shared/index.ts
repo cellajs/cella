@@ -67,6 +67,7 @@ export {
   getAllDecisions,
   getEntityPolicies,
   getPolicyPermissions,
+  isBoundRow,
   isRowCondition,
   MissingAncestorError,
   mayGrantRole,

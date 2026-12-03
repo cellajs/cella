@@ -195,22 +195,29 @@ A draft channel's invitations wait for the publish. Those for its `prepareRoles`
 
 A product binding in `appConfig.productBindings` makes one product type part of another, such as the comments under a hand-in that only its author and staff read. A bound row names its host row in the binding's `column`, and a row with that column null is no bound row.
 
-A bound row reads where its host row reads, whatever the read cell of its own type grants. Any other action needs that read and the bound type's own cell.
+A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
 
-The engine refuses a bound row asked about directly, system admins included. `checkBoundAccess` decides it, given the host row the caller loaded. A path that does not load the host refuses the row.
+The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkBoundAccess` decides it, given the host row the caller loaded. A path that does not load the host refuses the row. A subject without a row describes the rows of its type that are not bound, as a collection scope or a create button asks.
 
 | Path | How it decides a bound row |
 | --- | --- |
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
 | Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
-| Files | The presign route signs a bound file for a reader of its host. Anonymous presign and bundle exports refuse it |
+| Files | The presign route signs a bound file for a reader of its host. Anonymous presign and bundle exports refuse it, and the share-link preview shows it as private |
 | Notifications | Each recipient is checked against the host |
+| Stream | No frame: the engine refuses it |
+| Collaborative editing | The Yjs relay refuses it |
 | Interface | `useCan` reads the host row from the cache, and refuses while it is not there |
 
 The config allows one binding per bound type, and refuses a host type that is bound itself. Each binding names a column of the bound type's table, checked when the API loads.
 
-The app keeps three rules. The column names a host of the declared type in the row's organization. It is set when the row is created, or while the row is a draft. No update schema carries it, so a bound row never moves to another host.
+The app keeps four rules. `checkBoundAccess` refuses a row that breaks one of the first two.
+
+- The column names a host of the declared type.
+- The bound row is homed in its host's channel.
+- The column is set at create, or by the server when it publishes a draft into its host.
+- No update schema carries it: a bound row never moves to another host or loses it.
 
 ## Archived channels
 

@@ -328,7 +328,7 @@ export interface ProductEmbedding<P extends string = string> {
 export interface ProductBinding<P extends string = string> {
   readonly boundProductType: P;
   readonly hostProductType: P;
-  /** The bound type's id column naming its host: null on a row that is not bound, set at create and never changed. */
+  /** The bound type's id column naming its host: null on a row that is not bound, set at create or at a draft's publish. */
   readonly column: string;
 }
 

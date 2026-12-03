@@ -1,4 +1,4 @@
-import { appConfig } from 'shared';
+import { appConfig, isBoundRow } from 'shared';
 import { type FileKindName, fileKindOf } from 'shared/utils/file-kind';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { buildNotificationLink } from 'shared/utils/notification-link';
@@ -65,8 +65,9 @@ export async function getAttachmentPreviewOp(ctx: DbContext, channel: LinkedChan
     };
   }
 
-  // Anyone holding one link can try every number of its channel. A private file shows no name, kind, size, uploader or channel.
-  if (!found.public) {
+  // Anyone holding one link can try every number of its channel. A private file shows no name, kind, size, uploader or
+  // channel, and neither does a bound one: its host decides who reads it.
+  if (!found.public || isBoundRow('attachment', found)) {
     return {
       title: 'Private file',
       ogTitle: 'Private file',

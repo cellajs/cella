@@ -36,11 +36,12 @@ const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'pl
 });
 
 describe('a bound row asked about directly', () => {
-  it('is refused for every role, a system admin included, and for row data without the binding column', () => {
+  it('is refused for every role, a system admin included, and for row data without the binding column or with no id in it', () => {
     for (const asked of [author, otherAdmin, plainMember, systemAdmin]) {
       const options = { productBindings: bindings, actorId: asked.actorId, isSystemAdmin: asked.isSystemAdmin };
       expect(getAllDecisions(policyMatrix, asked.memberships, file(), options).can.read).toBe(false);
       expect(getAllDecisions(policyMatrix, asked.memberships, file({}), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked.memberships, file({ bundleId: 42 }), options).can.read).toBe(false);
     }
   });
 
@@ -59,7 +60,7 @@ describe('a bound row decided through its host', () => {
     expect(checkBoundAccess(systemAdmin, 'read', file(), host(), bindings).allowed).toBe(true);
   });
 
-  it('writes where the host reads and its own cell allows: the uploader without the host is refused', () => {
+  it('writes where the host reads and the cell of its type allows: the uploader without the host is refused', () => {
     expect(checkBoundAccess(author, 'update', file(), host(), bindings).allowed).toBe(true);
     expect(checkBoundAccess(plainMember, 'update', file(), host(), bindings).allowed).toBe(false);
   });

@@ -6,6 +6,7 @@ import type { AccessScope } from './access-scopes.ts';
 import { bindingOf, boundHostIdOf, unboundSubject } from './bound-rows.ts';
 import { getAllDecisions } from './engine/check.ts';
 import { type EngineAccess, getDecisionsForAccesses } from './engine/resolve-access.ts';
+import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
 import type { AccessMembership, PermissionCheckOptions, SubjectForPermission } from './engine/types.ts';
 
@@ -102,7 +103,14 @@ export const checkAccessFanout = (accesses: Access[], action: EntityActionType, 
   });
 };
 
-/** Whether `host` is the loaded host row `subject` names, and one the actor may see if it is a draft. */
+/** The id of a subject's home channel, its deepest channel id. */
+const homeIdOf = (subject: SubjectForPermission): string | null | undefined =>
+  resolveHierarchy()
+    .hierarchy.getOrderedAncestors(subject.entityType)
+    .map((channelType) => subject.channelIds[channelType])
+    .find(Boolean);
+
+/** Whether `host` is the loaded host row `subject` names, homed in the same channel. */
 const isBoundHost = (
   subject: SubjectForPermission,
   host: SubjectForPermission | null,
@@ -114,7 +122,8 @@ const isBoundHost = (
     !!hostId &&
     host.id === hostId &&
     host.entityType === bindingOf(subject.entityType, productBindings)?.hostProductType &&
-    host.channelIds.organization === subject.channelIds.organization
+    host.channelIds.organization === subject.channelIds.organization &&
+    homeIdOf(host) === homeIdOf(subject)
   );
 };
 
@@ -122,8 +131,9 @@ const actorIdOf = (access: Access): string | null => ('visitor' in access ? null
 
 /**
  * The check of a bound row, through its host row as the caller loaded it: read where the host reads, and any other
- * action where the host reads and the bound type's own cell allows it. A host that is missing, another row than the
- * one the subject names, or a draft hidden from the actor denies; so does a scoped key without the bound type's scope.
+ * action where the host reads and the bound type's cell allows it. A host that is missing, another row than the one
+ * the subject names, homed elsewhere, or a draft hidden from the actor denies. A scoped key without the bound type's
+ * scope is refused too.
  * @param host - The host row as a subject (`buildSubjectFromEntity`), null when it is gone.
  */
 export const checkBoundAccess = <T extends AccessMembership>(
