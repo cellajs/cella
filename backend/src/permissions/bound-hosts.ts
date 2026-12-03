@@ -1,29 +1,6 @@
-import { getColumns } from 'drizzle-orm';
-import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { appConfig, bindingOf, boundHostIdOf, buildSubjectFromEntity, hierarchy, type SubjectForPermission } from 'shared';
+import { bindingOf, boundHostIdOf, buildSubjectFromEntity, type EntityType, hierarchy, type SubjectForPermission } from 'shared';
 import type { DbContext } from '#/core/context';
 import { resolveEntities } from '#/modules/entities/entities-queries';
-import { getEntityTable } from '#/tables';
-
-/**
- * The binding column of each bound type's table, checked once at load: a binding whose types are no products or whose
- * table lacks the column would refuse every read of the type.
- * @throws Error naming the binding
- */
-const bindingColumns = new Map<AnyPgTable, PgColumn>(
-  (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => {
-    if (!hierarchy.isProduct(boundProductType) || !hierarchy.isProduct(hostProductType)) {
-      throw new Error(`[Permission] productBindings: "${boundProductType}" and "${hostProductType}" must both be product types.`);
-    }
-    const table: AnyPgTable = getEntityTable(boundProductType);
-    const bindingColumn: PgColumn | undefined = getColumns(table)[column];
-    if (!bindingColumn) throw new Error(`[Permission] productBindings: the ${boundProductType} table has no "${column}" column.`);
-    return [table, bindingColumn];
-  }),
-);
-
-/** The column a table's rows name their host in, undefined for the table of a type no binding names. */
-export const bindingColumnOf = (table: AnyPgTable): PgColumn | undefined => bindingColumns.get(table);
 
 /**
  * The host rows the bound subjects among `subjects` name, as subjects by host id, read on the caller's connection. A
@@ -45,4 +22,17 @@ export const findBoundHosts = async (ctx: DbContext, subjects: SubjectForPermiss
     }
   }
   return hosts;
+};
+
+/**
+ * Locks the hosts the rows of `ids` name, in id order, ahead of the rows: a write of a bound row moves its host
+ * (`bound_hosts` trigger), and a write that holds the host and then the row, as a delete of the host and its bound rows
+ * does, would deadlock with one that holds the row first. A no-op for a type no binding names.
+ */
+export const lockBoundHostsOf = async (ctx: DbContext, entityType: EntityType, ids: string[]): Promise<void> => {
+  const binding = bindingOf(entityType);
+  if (!binding || !hierarchy.isProduct(binding.hostProductType) || ids.length === 0) return;
+  const rows: Record<string, unknown>[] = await resolveEntities(ctx, { entityType, ids });
+  const hostIds = new Set(rows.flatMap((row) => (typeof row[binding.column] === 'string' ? [row[binding.column] as string] : [])));
+  await resolveEntities(ctx, { entityType: binding.hostProductType, ids: [...hostIds], forUpdate: true });
 };

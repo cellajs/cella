@@ -205,14 +205,14 @@ The engine refuses a bound row asked about directly, system admins included, and
 | Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
 | Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
 | Files | The presign route signs a bound file for a reader of its host. Anonymous presign and bundle exports refuse it, and the share-link preview shows it as private |
-| Notifications | Each recipient is checked against the host |
-| Stream | No frame: the engine refuses it |
+| Notifications | Each recipient is checked against the host. The host's touch notifies no one |
+| Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
 | Collaborative editing | The Yjs relay refuses it |
 | Interface | `useCan` reads the host row from the cache, and refuses while it is not there |
 
 The config allows one binding per bound type, and refuses a host type that is bound itself. Each binding names a column of the bound type's table, checked when the API loads.
 
-The app keeps four rules. `checkAccess` refuses a row that breaks one of the first two.
+The app keeps four rules. `checkAccess` refuses a row that breaks one of the first two, and the touch trigger an update that changes the column of a row that is no draft.
 
 - The column names a host of the declared type.
 - The bound row is homed in its host's channel.
@@ -254,7 +254,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 When an actor loses access during a Yjs session, the socket closes as its short-lived token expires, and a reconnect is authorized again.
 
-Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization. If you add an `own` or `public` read cell or a product binding, scope them yourself, or they count rows a viewer cannot list.
+Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization that is bound to no host. If you add an `own` or `public` read cell, scope them yourself, or they count rows a viewer cannot list.
 
 ### Guards
 

@@ -5,6 +5,7 @@ import { createServerStx } from '#/core/stx/create-server-stx';
 import { tenantContext } from '#/db/tenant-context';
 import { type TombstoneTable, tombstoneRows } from '#/db/utils/tombstone-rows';
 import { dispatchMutation } from '#/lib/mutation-bus';
+import { lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { TrackedModel } from '#/tables';
 import { splitDeleteByPermission } from '#/utils/idempotency';
@@ -73,6 +74,7 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   const onDeleteResult = await tenantContext(
     ctx,
     async (txCtx) => {
+      await lockBoundHostsOf(txCtx, entityType, allowedIds);
       const deleted = await tombstoneProducts(txCtx, { entityType, table, ids: allowedIds, stx });
       return onDelete?.(txCtx, deleted);
     },

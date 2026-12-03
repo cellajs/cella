@@ -7,6 +7,7 @@ import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
+import { boundHostTriggers } from './10-bound-hosts.migration';
 import { deletionQueueTriggers } from './10-deletion-queue.migration';
 import { retentionProcedure } from './10-retention.migration';
 import { classifyRlsTables } from './10-rls.migration';
@@ -37,11 +38,13 @@ async function run(): Promise<SideEffectBlock> {
     ...allAdminOnlyWriteTables.map(({ tableName }) => ({ tableName, triggerName: adminOnlyWriteTriggerName(tableName) })),
     ...membershipRuleTriggers,
     ...deletionQueueTriggers,
+    ...boundHostTriggers.flatMap(({ tableName, triggers }) => triggers.map(({ triggerName }) => ({ tableName, triggerName }))),
   ];
   const functionNames = [
     ...new Set([...allImmutabilityTables, ...allAdminOnlyWriteTables].map((t) => t.functionName)),
     ...membershipRuleTriggers.map((t) => t.functionName),
     ...deletionQueueTriggers.map((t) => t.functionName),
+    ...boundHostTriggers.map((t) => t.functionName),
     'apply_count_deltas',
     'fold_search',
   ];

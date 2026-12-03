@@ -1,7 +1,7 @@
 import { and, eq, getColumns, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type Access, entityIdColumnKey, type RowConditionName } from 'shared';
-import { bindingColumnOf } from '#/permissions/bound-hosts';
+import { bindingColumnOf } from '#/db/binding-columns';
 import type { CollectionReadFilter } from '#/permissions/collection-scope';
 
 /** A never-matching predicate: the SQL analogue of a check-form returning `false`. */
