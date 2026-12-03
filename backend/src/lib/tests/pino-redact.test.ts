@@ -7,7 +7,7 @@ const censor = '[REDACTED]';
 /**
  * A logger built through the shared `createLogger` with the backend's own redact paths, writing to memory. The app's
  * loggers are built the same way (`redactPaths` is a required option) and stay silent under test, so this file proves
- * the backend's paths; shared/src/pino.test.ts proves the logger.
+ * the backend's paths; shared/src/telemetry/pino.test.ts proves the logger.
  */
 const collectLog = (obj: object): Record<string, unknown> => {
   const lines: string[] = [];

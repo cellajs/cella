@@ -18,7 +18,7 @@ const imageUrlsOf = async (userId: string) =>
 /**
  * Avatars and banners render as `<img src>` in every viewer's browser. Only the app's own CDN may serve them, so a
  * user cannot make each viewer's browser call a server of the user's choosing (a tracking pixel that logs who looked).
- * The origin check and its bypass forms are covered in shared/src/utils/is-cdn-url.test.ts and url-origin.test.ts.
+ * The origin check and its bypass forms are covered in shared/src/is-cdn-url.test.ts and url-origin.test.ts.
  */
 describe('Profile image URLs', async () => {
   const call = await createAppClient();

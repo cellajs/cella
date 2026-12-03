@@ -7,7 +7,7 @@ const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);
 
 const entries = {
   main: 'src/main.ts',
-  // pino starts the OTLP log transport by path from the bundle's folder (shared/src/pino.ts).
+  // pino starts the OTLP log transport by path from the bundle's folder (shared/src/telemetry/pino.ts).
   'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts',
   ...appEntries,
 };

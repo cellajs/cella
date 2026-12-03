@@ -108,7 +108,7 @@ On a fresh test database, run the backend suite first: it creates and migrates t
 
 **Backend specifics.** Test env vars are preset in [backend/vitest.config.ts](../../backend/vitest.config.ts). Do not load `.env` in tests. Use the `#/` import alias as in source.
 
-Backend test files run in parallel, each worker on its own database. Never assume a worker's database is empty: it keeps rows from earlier files. Clean up with `clearDatabase()`. A test with its own connection takes the URL from `shared/test-db`.
+Backend test files run in parallel, each worker on its own database. Never assume a worker's database is empty: it keeps rows from earlier files. Clean up with `clearDatabase()`. A test with its own connection takes the URL from `shared/testing/test-db`.
 
 The shared test database belongs to every worktree. On a branch that adds migrations, you test on a throwaway database on its own port, passed as `DATABASE_TEST_PORT`.
 

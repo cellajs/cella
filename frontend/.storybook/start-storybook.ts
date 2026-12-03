@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import net from 'node:net';
 import process from 'node:process';
-import { storybookPort } from '../../shared/src/utils/tool-ports.ts';
+import { storybookPort } from '../../shared/src/tool-ports.ts';
 
 const port = storybookPort();
 

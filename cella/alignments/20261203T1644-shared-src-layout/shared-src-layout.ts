@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { dirname, extname, join, normalize, relative } from 'node:path/posix';
 
 const SRC = 'shared/src';
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', 'gen', 'drizzle', 'public', 'alignments']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', 'gen', 'drizzle', 'public', 'alignments', '.git', '.claude', '.scratch', '.todos']);
 const SCANNED = new Set(['.ts', '.tsx', '.mts', '.mjs']);
 const REFERENCED = new Set(['.yml', '.yaml']);
 
@@ -168,13 +168,13 @@ const candidates = (path: string): string[] => [path, `${path}.ts`, `${path}.tsx
 function relativeTarget(file: string, specifier: string): string | undefined {
   const here = candidates(normalize(join(dirname(file), specifier)));
   if (here.some(isFile)) return undefined;
-  const named = here.find((path) => path in targets);
-  if (named) return targets[named];
+  const named = here.find((path) => path in MOVES);
+  if (named) return MOVES[named];
   const oldPath = oldPathOf[file];
   if (!oldPath) return undefined;
   const there = candidates(normalize(join(dirname(oldPath), specifier)));
-  const namedBefore = there.find((path) => path in targets);
-  return namedBefore ? targets[namedBefore] : there.find(isFile);
+  const namedBefore = there.find((path) => path in MOVES);
+  return namedBefore ? MOVES[namedBefore] : there.find(isFile);
 }
 
 const withoutExtension = (path: string): string => path.replace(/\.tsx?$/, '');
@@ -212,7 +212,7 @@ function nextSpecifier(file: string, written: string, byHand: string[]): string 
   if (written !== 'shared' && !written.startsWith('shared/')) return undefined;
   const oldPath = ALIASES[written] ?? `${SRC}/${written.slice('shared/'.length)}.ts`;
   if (oldPath in DELETED) byHand.push(`${written} is deleted: ${DELETED[oldPath]}`);
-  const target = targets[oldPath];
+  const target = MOVES[oldPath];
   if (!target) return undefined;
   const bare = bareSpecifier(target, file);
   if (!bare) byHand.push(`${written} is now ${target}`);
@@ -233,7 +233,7 @@ function rewriteSource(file: string, source: string, changes: string[], byHand: 
     return before + quote + next + quote;
   });
   const paths = specifiers.replace(QUOTED_FILE, (match, quote: string, written: string) => {
-    const target = written.startsWith('shared/src/') ? (isFile(written) ? undefined : targets[written]) : relativeTarget(file, written);
+    const target = written.startsWith('shared/src/') ? (isFile(written) ? undefined : MOVES[written]) : relativeTarget(file, written);
     if (!target || target === file) return match;
     const next = written.startsWith('shared/src/') ? target : relativeSpecifier(target, file, written);
     changes.push(`${written} -> ${next}`);
@@ -259,14 +259,14 @@ function rewriteSource(file: string, source: string, changes: string[], byHand: 
 /** One .yml file's text with its `<path>#<export>` references re-pointed. */
 function rewriteReferences(source: string, changes: string[]): string {
   return source.replace(/shared\/src\/[\w./-]+\.ts(?=#)/g, (written) => {
-    const target = isFile(written) ? undefined : targets[written];
+    const target = isFile(written) ? undefined : MOVES[written];
     if (!target) return written;
     changes.push(`${written} -> ${target}`);
     return target;
   });
 }
 
-/** Recursively collect the scanned files under a root, skipping generated, vendored and hidden folders. */
+/** Recursively collect the scanned files under a root, skipping generated and vendored folders. */
 function collect(root: string, out: string[]): void {
   if (!existsSync(root)) return;
   if (!statSync(root).isDirectory()) {
@@ -276,7 +276,7 @@ function collect(root: string, out: string[]): void {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     const full = join(root, entry.name);
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.')) collect(full, out);
+      if (!SKIP_DIRS.has(entry.name)) collect(full, out);
     } else if ((SCANNED.has(extname(entry.name)) && !/\.(?:d|gen)\.tsx?$/.test(entry.name)) || REFERENCED.has(extname(entry.name))) out.push(full);
   }
 }
