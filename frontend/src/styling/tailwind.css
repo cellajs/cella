@@ -47,6 +47,11 @@
   /* The content beside an aside at full page width, less two 1rem gutters and the 1rem gap. A page without an aside
      centers its content at this width. It resolves on :root: an app overrides page or aside there, never on one page. */
   --container-content: calc(var(--container-page) - var(--container-aside) - 3rem);
+  /* The nav bar: wide with its labels (`theme.navigation.sidebarTextLabels`), narrow with icons alone. A nav sheet opens
+     beside the narrow bar. An app sets other widths in its own stylesheet. */
+  --container-sidebar: 16rem;
+  --container-sidebar-collapsed: 4rem;
+  --container-nav-sheet: 20rem;
   --font-sans:
     "Inter Variable", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
     "Noto Color Emoji";

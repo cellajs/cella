@@ -14,7 +14,11 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const DebugDropdown = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/debug-dropdown'), 'DebugDropdown') : () => null;
 
-const { sidebarTextLabels, sidebarWidthExpanded, sidebarWidthCollapsed, sheetPanelWidth } = appConfig.theme.navigation;
+const { sidebarTextLabels } = appConfig.theme.navigation;
+// The widths tailwind.css sets, for the inline width variables below.
+const expandedWidth = 'var(--container-sidebar)';
+const collapsedWidth = 'var(--container-sidebar-collapsed)';
+const navSheetWidth = 'var(--container-nav-sheet)';
 
 const isMenuPerOrganization = appConfig.navigation.menu === 'perOrganization';
 
@@ -48,13 +52,13 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
   const isOverlay = !isDesktop || !keepNavOpen;
 
   // The spacer includes the sheet width when the sheet is open and not overlaying.
-  const sidebarWidth = isExpanded ? sidebarWidthExpanded : sidebarWidthCollapsed;
+  const sidebarWidth = isExpanded ? expandedWidth : collapsedWidth;
   const spacerWidth = isOverlay
     ? sidebarTextLabels && isDesktop
-      ? sidebarWidthExpanded
-      : sidebarWidthCollapsed
+      ? expandedWidth
+      : collapsedWidth
     : navSheetExists
-      ? `calc(${sidebarWidth} + ${sheetPanelWidth})`
+      ? `calc(${sidebarWidth} + ${navSheetWidth})`
       : sidebarWidth;
 
   const cssVars = { '--sidebar-width': sidebarWidth, '--spacer-w': spacerWidth } as CSSProperties;

@@ -418,7 +418,7 @@ export const config = {
   // Theming & UI
 
   theme: {
-    navigation: { sidebarTextLabels: false, sidebarWidthExpanded: '16rem', sidebarWidthCollapsed: '4rem', sheetPanelWidth: '20rem' },
+    navigation: { sidebarTextLabels: false },
     colors: {},
     strokeWidth: 1.75,
     /**

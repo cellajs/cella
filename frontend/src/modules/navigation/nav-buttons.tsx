@@ -80,7 +80,7 @@ export function SidebarNavButton({
         aria-current={isCurrent || undefined}
         // The icon's scale answers the pointer, so a fill only ever means the sheet it opened
         className={cn(
-          'group text-sidebar-foreground h-14 justify-center transition-[width] duration-200 ease-linear ring-inset data-[active=false]:hover:bg-transparent data-[collapsed=true]:w-16 [&>svg]:size-5',
+          'group text-sidebar-foreground data-[collapsed=true]:w-sidebar-collapsed h-14 justify-center transition-[width] duration-200 ease-linear ring-inset data-[active=false]:hover:bg-transparent [&>svg]:size-5',
           className,
         )}
       >

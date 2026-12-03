@@ -245,11 +245,10 @@ export interface RetentionConfig {
   backupDays: number;
 }
 
+/** The nav bar's behavior. Its widths are `--container-sidebar`, `-sidebar-collapsed` and `-nav-sheet` in tailwind.css. */
 export interface ThemeNavigationConfig {
+  /** Labels beside the nav bar's icons, on the wide bar. */
   sidebarTextLabels: boolean;
-  sidebarWidthExpanded: string;
-  sidebarWidthCollapsed: string;
-  sheetPanelWidth: string;
 }
 
 /** Mail colors, each `#rrggbb`. */
