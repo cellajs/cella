@@ -45,10 +45,14 @@ export interface PermissionResult<T extends AccessMembership = AccessMembership>
 
 // Every entry point injects the same public grants and reads elevation off the app's hierarchy. SQL collection
 // predicates are the tested database-side projection of the same decisions.
-const accessOptions = <T extends AccessMembership>(engineAccess: EngineAccess<T>): PermissionCheckOptions => ({
+const accessOptions = <T extends AccessMembership>(
+  engineAccess: EngineAccess<T>,
+  productBindings?: readonly ProductBinding[],
+): PermissionCheckOptions => ({
   publicGrants: publicReadGrants,
   actorId: engineAccess.actorId,
   isSystemAdmin: engineAccess.isSystemAdmin,
+  productBindings,
 });
 
 /** The id of a subject's home channel, its deepest channel id. */
@@ -95,12 +99,12 @@ export const checkAccess = <T extends AccessMembership>(
     const denied = { allowed: false, membership: null };
     if (!isBoundHost(subject, host, productBindings) || !draftVisibleTo(host.row, actorIdOf(access))) return denied;
     if (!scopeAllows(access, subject.entityType, action)) return denied;
-    const hostRead = checkAccess(access, 'read', host);
+    const hostRead = checkAccess(access, 'read', host, null, productBindings);
     if (!hostRead.allowed || action === 'read') return hostRead;
-    return checkAccess(access, action, unboundSubject(subject, productBindings));
+    return checkAccess(access, action, unboundSubject(subject, productBindings), null, productBindings);
   }
   const engineAccess = toEngineAccess(access);
-  const { can, membership } = getAllDecisions(policyMatrix, engineAccess.memberships, subject, accessOptions(engineAccess));
+  const { can, membership } = getAllDecisions(policyMatrix, engineAccess.memberships, subject, accessOptions(engineAccess, productBindings));
   return { allowed: can[action] && scopeAllows(access, subject.entityType, action), membership };
 };
 
@@ -125,7 +129,7 @@ export const checkAccessBatch = <T extends AccessMembership>(
   productBindings?: readonly ProductBinding[],
 ): Map<string, PermissionResult<T>> => {
   const engineAccess = toEngineAccess(access);
-  const decisions = getAllDecisions(policyMatrix, engineAccess.memberships, subjects, accessOptions(engineAccess));
+  const decisions = getAllDecisions(policyMatrix, engineAccess.memberships, subjects, accessOptions(engineAccess, productBindings));
   const results = new Map<string, PermissionResult<T>>();
   subjects.forEach((subject, i) => {
     const key = subject.id ?? `_idx:${i}`;
@@ -152,14 +156,14 @@ export const checkAccessFanout = (
 ): boolean[] => {
   if (boundHostIdOf(subject, productBindings) !== null) {
     if (!isBoundHost(subject, host, productBindings)) return accesses.map(() => false);
-    const hostReads = checkAccessFanout(accesses, 'read', host);
-    const ownCells = action === 'read' ? null : checkAccessFanout(accesses, action, unboundSubject(subject, productBindings));
+    const hostReads = checkAccessFanout(accesses, 'read', host, null, productBindings);
+    const ownCells = action === 'read' ? null : checkAccessFanout(accesses, action, unboundSubject(subject, productBindings), null, productBindings);
     return accesses.map(
       (access, i) =>
         !!hostReads[i] && (ownCells?.[i] ?? true) && draftVisibleTo(host.row, actorIdOf(access)) && scopeAllows(access, subject.entityType, action),
     );
   }
-  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, { publicGrants: publicReadGrants });
+  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, { publicGrants: publicReadGrants, productBindings });
   return decisions.map((can, i) => {
     const access = accesses[i];
     return can[action] && access !== undefined && scopeAllows(access, subject.entityType, action);
