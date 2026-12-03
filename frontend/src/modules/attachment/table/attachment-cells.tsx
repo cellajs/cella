@@ -3,7 +3,7 @@ import { CircleAlertIcon, CloudOffIcon, CloudUploadIcon, DownloadIcon, LoaderIco
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
-import { textFromDocument } from 'shared/blocknote';
+import { textFromDocument } from 'shared/documents/text-from-block';
 import { useDownloader } from '~/hooks/use-downloader';
 import { openAttachmentDescriptionSheet } from '~/modules/attachment/attachment-description-sheet';
 import { openAttachmentDialogSearch } from '~/modules/attachment/dialog/params';

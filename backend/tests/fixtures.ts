@@ -1,5 +1,5 @@
 import { appConfig, hierarchy } from 'shared';
-import type { OtelSDKOptions } from 'shared/otel';
+import type { OtelSDKOptions } from 'shared/telemetry/otel';
 
 export const defaultHeaders = { 'Content-Type': 'application/json', 'x-forwarded-for': '123.123.123.123', Origin: appConfig.frontendUrl };
 

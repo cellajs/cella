@@ -1,4 +1,4 @@
-import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/blocknote';
+import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import type { TitleLevel } from '~/modules/common/blocknote/types';
 
 /**

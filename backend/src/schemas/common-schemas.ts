@@ -1,8 +1,8 @@
 import { z } from '@hono/zod-openapi';
 import { type TOptions, t } from 'i18next';
 import { appConfig } from 'shared';
-import { pageSizeCap } from 'shared/sync-pace';
-import { isCDNUrl } from 'shared/utils/is-cdn-url';
+import { isCDNUrl } from 'shared/is-cdn-url';
+import { pageSizeCap } from 'shared/sync/sync-pace';
 import type { TemplateErrorKey } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
 import countries from '#json/countries.json';

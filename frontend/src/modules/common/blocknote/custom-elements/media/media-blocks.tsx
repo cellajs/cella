@@ -4,11 +4,11 @@ import { createReactBlockSpec, useExtension, useExtensionState } from '@blocknot
 import i18n from 'i18next';
 import { CloudOffIcon, PlayIcon, Trash2Icon, UploadIcon } from 'lucide-react';
 import { type CSSProperties, type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useState } from 'react';
-import { attachmentIdOf, type MediaBlockType } from 'shared/blocknote';
-import { mediaBlockConfigs } from 'shared/utils/blocknote-schema-configs';
-import { fileKindOf, splitFileName } from 'shared/utils/file-kind';
+import { mediaBlockConfigs } from 'shared/documents/blocknote-schema-configs';
+import { mediaStorageOrigins } from 'shared/documents/media-ref';
+import { attachmentIdOf, type MediaBlockType } from 'shared/documents/text-from-block';
+import { fileKindOf, splitFileName } from 'shared/file-kind';
 import { formatBytes } from 'shared/utils/format-bytes';
-import { mediaStorageOrigins } from 'shared/utils/media-ref';
 import { otherHost } from 'shared/utils/url-origin';
 import { fileKindView, getFileKind } from '~/modules/attachment/file-placeholder';
 import { getBlockPendingUpload, type PendingUpload, pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';

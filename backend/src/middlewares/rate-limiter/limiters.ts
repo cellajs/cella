@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { readBudget } from 'shared/sync-pace';
+import { readBudget } from 'shared/sync/sync-pace';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
 import { bulkBodyLength } from '#/middlewares/rate-limiter/helpers';
 import { isRecognizedBrowser } from '#/modules/auth/core';

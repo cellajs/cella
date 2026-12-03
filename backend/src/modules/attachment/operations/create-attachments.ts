@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { buildSubjectFromEntity } from 'shared';
-import { uploadStorage } from 'shared/utils/upload-visibility';
+import { uploadStorage } from 'shared/upload-visibility';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { buildStx } from '#/core/stx';

@@ -1,12 +1,12 @@
 import { createExtension, createStore } from '@blocknote/core';
+import { type YjsUploadsClaim, yjsMaxClaimedBlocks, yjsUploadsField } from 'shared/documents/yjs-protocol';
 import { isUuid } from 'shared/utils/entity-id';
-import { getFirstName } from 'shared/utils/get-first-name';
-import { type YjsUploadsClaim, yjsMaxClaimedBlocks, yjsUploadsField } from 'shared/utils/yjs-protocol';
 import type { Awareness } from 'y-protocols/awareness';
 import { warnBeforeUnload } from '~/hooks/use-before-unload';
 import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
 import { userStore } from '~/modules/user/user-store';
+import { getFirstName } from '~/utils/get-first-name';
 
 type Fallback = () => InsertedBlocks | undefined;
 

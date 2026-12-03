@@ -6,7 +6,7 @@ import { resourceFromAttributes } from '@opentelemetry/resources';
 import { StackContextManager, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 import { appConfig } from 'shared';
-import { createSpanStore, createSpanStoreProcessor } from 'shared/tracing';
+import { createSpanStore, createSpanStoreProcessor } from 'shared/telemetry/tracing';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { monitoringEnabled } from '~/lib/monitoring';
 

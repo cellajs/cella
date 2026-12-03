@@ -1,7 +1,7 @@
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
 import { appConfig, type YjsDocScope } from 'shared';
-import { testDatabaseUrl } from 'shared/test-db';
+import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
 import { WebsocketProvider } from 'y-websocket';
@@ -53,7 +53,7 @@ const { startPeriodicSweep } = await import('../../sync/sweep');
 const { getCollab } = await import('../../sync/session-manager');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
-const { buildYjsSeed } = await import('shared/utils/yjs-seed');
+const { buildYjsSeed } = await import('shared/documents/yjs-seed');
 /** A seed's state, for tests that need a document's first state and not its generation. */
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;

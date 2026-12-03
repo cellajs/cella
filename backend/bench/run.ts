@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { type AppChecks, type CheckResult, type RunOutcome, runBench } from '@cellajs/cli/bench';
 import pg from 'pg';
 import { appConfig } from 'shared';
-import { benchUuidPrefix } from 'shared/utils/bench-identity';
+import { benchUuidPrefix } from '#/utils/bench-identity';
 import { BASE_URL, COOKIE_SECRET, DB_URL, SESSION_COOKIE_NAME } from './config';
 import { benchSignInStatus, isPostgresReady, isServiceHealthy, SERVICES } from './preflight';
 import { booksFindings, type PipelineSnapshot, pipelineFindings, settlePipeline } from './verify';

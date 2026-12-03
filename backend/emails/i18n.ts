@@ -1,6 +1,6 @@
 import i18next from 'i18next';
 import { appConfig } from 'shared';
-import { addI18nFormatters, i18nDefaultVariables } from 'shared/utils/i18n-text';
+import { addI18nFormatters, i18nDefaultVariables } from 'shared/i18n-text';
 import { locales } from '#/lib/i18n-locales';
 
 /**

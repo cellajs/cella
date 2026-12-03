@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { createOtelSDK } from 'shared/otel';
+import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toClientError } from '#/lib/error';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';
@@ -11,7 +11,7 @@ import { failedInsertReason, failRequestInserts } from './helpers';
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
-  const { createLog, createLogger } = await import('shared/pino');
+  const { createLog, createLogger } = await import('shared/telemetry/pino');
   const logger = createLogger({
     level: 'info',
     isProduction: true,

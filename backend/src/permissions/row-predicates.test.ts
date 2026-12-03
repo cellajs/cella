@@ -16,7 +16,7 @@ import {
   type SubjectForPermission,
   toColumnName,
 } from 'shared';
-import type { PermissionRowData } from 'shared/permissions/permission-row-data';
+import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import {
   type DeepChannelType,
   deepChannelRoles,

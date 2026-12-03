@@ -1,6 +1,6 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import { buildSubject } from 'shared';
-import type { StreamSignalType } from 'shared/stream-signal-types';
+import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineBackendModule } from '#/lib/module';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';

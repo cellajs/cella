@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { isSignableKey } from 'shared/utils/storage-key';
+import { isSignableKey } from 'shared/storage-key';
 import type { OrgContext } from '#/core/context';
 import { isObjectStorageConfigured } from '#/lib/object-storage';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';

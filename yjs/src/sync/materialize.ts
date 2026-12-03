@@ -1,5 +1,5 @@
 import type { YjsDocKey, YjsDocScope } from 'shared';
-import type { YjsRefusal } from 'shared/utils/yjs-protocol';
+import type { YjsRefusal } from 'shared/documents/yjs-protocol';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 import type { YjsMaterializeRequest } from '#/modules/yjs/yjs-schema';
 import { docKey } from '../constants';

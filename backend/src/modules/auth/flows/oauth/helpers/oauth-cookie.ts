@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
-import { safeEqual } from 'shared/utils/safe-equal';
 import type { Env } from '#/core/context';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { readJsonCookie } from '#/modules/auth/core/general/helpers/read-json-cookie';
 import { type OAuthCookiePayload, oauthCookiePayloadSchema } from '#/modules/auth/flows/oauth/oauth-schema';
+import { safeEqual } from '#/utils/safe-equal';
 
 /**
  * The state cookie a callback resumes, or null when it is missing, unreadable or holds another round trip's state (an

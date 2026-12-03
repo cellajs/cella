@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { notificationLinkSearchSchema } from 'shared/utils/notification-link';
+import { notificationLinkSearchSchema } from 'shared/notification-link';
 import { embeddedLinkBeforeLoad } from '~/modules/common/embed/route-logic';
 
 /** Where a finished LTI launch lands, with the channel as a notification link names it: forwards to its embedded page. */

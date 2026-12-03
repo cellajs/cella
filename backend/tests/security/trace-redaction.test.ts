@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid';
 import pino from 'pino';
-import { createOtelSDK } from 'shared/otel';
+import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requestLogger } from '#/lib/pino';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';

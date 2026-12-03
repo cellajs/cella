@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { appConfig } from 'shared';
-import { safeEqual } from 'shared/utils/safe-equal';
 import { serviceSecret } from '#/env';
+import { safeEqual } from '#/utils/safe-equal';
 
 /** The email categories an unsubscribe link turns off, one category per link. */
 export const unsubscribeCategories = ['digest', 'mention', 'comment', 'newsletter'] as const;

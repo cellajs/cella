@@ -1,6 +1,6 @@
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
-import { syncBulkMarkerPrefix } from 'shared/utils/worker-env';
+import { syncBulkMarkerPrefix } from 'shared/sync/replication';
 import { type DB, getAdminDb, migrateConfig } from '#/db/db';
 import { createDbRoles } from './create-db-roles';
 

@@ -1,6 +1,6 @@
 import { type Span, trace } from '@opentelemetry/api';
 import type { EntityType } from 'shared';
-import { backendSpanNames, type CleanSpanAttributes, eventAttrs, remoteParentContext, type TraceContext } from 'shared/tracing';
+import { backendSpanNames, type CleanSpanAttributes, eventAttrs, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
 import { otel } from '#/lib/tracing';
 
 export { backendSpanNames as syncSpanNames, eventAttrs };

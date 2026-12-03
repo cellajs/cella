@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { appConfig } from 'shared';
-import { createHealthApp, type FullHealth } from 'shared/health-app';
-import { getEventLoopLagMs } from 'shared/utils/event-loop-monitor';
+import { getEventLoopLagMs } from 'shared/service/event-loop-monitor';
+import { createHealthApp, type FullHealth } from 'shared/service/health-app';
 import { isPool } from '#/db/create-connection';
 import { baseDb } from '#/db/db';
 import { databaseAnswers } from '#/db/driver-client';

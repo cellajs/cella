@@ -1,4 +1,4 @@
-import { type VerifyYjsTokenResult, verifyYjsToken, yjsTokenVerifyKey } from 'shared/utils/yjs-token';
+import { type VerifyYjsTokenResult, verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { env } from '../env';
 
 const verifyKey = yjsTokenVerifyKey(env.YJS_TOKEN_PUBLIC_KEY);

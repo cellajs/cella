@@ -1,5 +1,5 @@
 import type { YjsDocScope } from 'shared';
-import type { YjsSeed } from 'shared/utils/yjs-seed';
+import type { YjsSeed } from 'shared/documents/yjs-seed';
 import type { DbContext } from '#/core/context';
 import type { YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { findEntityDescription, findYjsDocument, insertYjsDocument } from '#/modules/yjs/yjs-queries';

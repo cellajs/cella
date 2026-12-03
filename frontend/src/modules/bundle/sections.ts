@@ -1,9 +1,9 @@
 import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
-import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/blocknote';
 import { blocksToMarkdown, escapeMarkdownText } from 'shared/bundle/blocks-to-markdown';
 import { type BundleEntry, relativeHref, safeFileName } from 'shared/bundle/entries';
+import { countDescriptionBlocks } from 'shared/documents/derive-description-core';
+import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { asRecord, isRecord } from 'shared/utils/as-record';
-import { countDescriptionBlocks } from 'shared/utils/derive-description-core';
 import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
 import type { ItemData } from '~/query/basic/types';

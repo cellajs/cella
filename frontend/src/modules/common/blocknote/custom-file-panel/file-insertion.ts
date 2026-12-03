@@ -1,9 +1,9 @@
 import { docToBlocks, insertBlocks } from '@blocknote/core';
 import i18n from 'i18next';
 import type { Attachment } from 'sdk';
-import { mediaBlockTypes } from 'shared/blocknote';
+import { mediaBlockTypes } from 'shared/documents/text-from-block';
+import { splitFileName, textFileTypeOf } from 'shared/file-kind';
 import { generateId } from 'shared/utils/entity-id';
-import { splitFileName, textFileTypeOf } from 'shared/utils/file-kind';
 import { type Transaction, XmlElement, XmlFragment } from 'yjs';
 import { discardAttachments } from '~/modules/attachment/helpers/persist-attachments';
 import { uploadAttachmentFiles } from '~/modules/attachment/helpers/upload-file';

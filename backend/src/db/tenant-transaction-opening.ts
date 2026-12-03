@@ -1,5 +1,5 @@
 import { escapeLiteral } from 'pg';
-import { activityContextPrefix } from 'shared/utils/worker-env';
+import { activityContextPrefix } from 'shared/sync/replication';
 
 // No `#/env` import and no pool: the Yjs relay opens its transactions on its own pool with this text.
 

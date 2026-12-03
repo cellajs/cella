@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { embeddedHandoffKey } from 'shared/utils/embedded-session';
+import { embeddedHandoffKey } from 'shared/embedded-session';
 
 /**
  * Whether this document runs the app's embedded pages, which an LTI platform shows in its frame. Decided once, from the

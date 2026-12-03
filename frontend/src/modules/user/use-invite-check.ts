@@ -3,12 +3,12 @@ import i18n, { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { InviteOutcome } from 'sdk';
 import { hierarchy } from 'shared';
-import { declineHoldEnd } from 'shared/decline-hold';
-import { lowercaseLabel } from 'shared/utils/i18n-text';
+import { lowercaseLabel } from 'shared/i18n-text';
 import { useDebounce } from '~/hooks/use-debounce';
 import type { TileTone } from '~/modules/common/expandable-tile';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
+import { declineHoldEnd } from '~/modules/user/decline-hold';
 import type { InvitePerson } from '~/modules/user/use-invite-list';
 
 /** What an invite does with an address: asks to be fixed, goes unchecked, sends a first invitation, sends the email again, or leaves it out. */

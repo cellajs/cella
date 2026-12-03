@@ -181,8 +181,8 @@ const { userStore } = await import('~/modules/user/user-store');
 const { bindLocalUserDb, closeLocalUserDb } = await import('~/query/local-user-db');
 const { createYDocWriter, flushYjsStore } = await import('~/modules/common/yjs/yjs-store');
 const { findConnection, resumeConnection, useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
-const { buildYjsSeed, descriptionOf } = await import('shared/utils/yjs-seed');
-const { yjsFragmentName } = await import('shared/utils/yjs-protocol');
+const { buildYjsSeed, descriptionOf } = await import('shared/documents/yjs-seed');
+const { yjsFragmentName } = await import('shared/documents/yjs-protocol');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

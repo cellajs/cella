@@ -26,7 +26,7 @@ vi.mock('../pipeline/parse-message', () => ({
   })),
 }));
 
-import { activityContextPrefix, securityEventPrefix } from 'shared/utils/worker-env';
+import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
 import { flushHasFailed, handleDataMessage, resetBuffers } from '../pipeline/handle-message';

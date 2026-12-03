@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fileKindOf, splitFileName, textFileTypeOf } from 'shared/utils/file-kind';
+import { fileKindOf, splitFileName, textFileTypeOf } from 'shared/file-kind';
 import { describe, expect, it, vi } from 'vitest';
 import { getFileKind, isTextFile } from '~/modules/attachment/file-placeholder';
 import { codeBlockLanguage, extensionLanguage, languageExtension, supportedLanguage } from '~/modules/common/blocknote/helpers/code-language';

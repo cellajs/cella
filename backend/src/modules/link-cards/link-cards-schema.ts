@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from '@hono/zod-openapi';
-import { linkCardTypeValues } from 'shared/utils/blocknote-schema-configs';
+import { linkCardTypeValues } from 'shared/documents/blocknote-schema-configs';
 import { schemaTags } from '#/core/openapi-helpers';
 import { mockImageAsset } from '#/modules/link-cards/link-cards-mocks';
 import { translatedError, validUrlSchema } from '#/schemas';

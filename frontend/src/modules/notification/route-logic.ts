@@ -1,6 +1,6 @@
 import { redirect } from '@tanstack/react-router';
 import { markNotificationsRead } from 'sdk';
-import type { NotificationLinkSearch } from 'shared/utils/notification-link';
+import type { NotificationLinkSearch } from 'shared/notification-link';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
 import { invalidateNotifications } from '~/modules/notification/query';
 import { localUserStorageReady } from '~/query/local-user-storage';

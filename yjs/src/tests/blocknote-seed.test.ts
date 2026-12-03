@@ -1,4 +1,4 @@
-import { buildYjsSeed } from 'shared/utils/yjs-seed';
+import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { describe, expect, it } from 'vitest';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 

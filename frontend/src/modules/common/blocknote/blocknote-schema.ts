@@ -1,5 +1,5 @@
 import { BlockNoteSchema, createCodeBlockSpec, defaultStyleSpecs } from '@blocknote/core';
-import { type CustomBlockType, codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
+import { type CustomBlockType, codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { checklistItemBlock } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
 import { linkCardBlock } from '~/modules/common/blocknote/custom-elements/link-card/link-card-block';
 import { mediaBlocks } from '~/modules/common/blocknote/custom-elements/media/media-blocks';

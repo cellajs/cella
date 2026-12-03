@@ -1,7 +1,7 @@
 import { markdownToHTML } from '@blocknote/core';
 import DOMPurify from 'dompurify';
 import { useEffect, useState } from 'react';
-import { codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
+import { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { fromCsv } from '~/modules/common/blocknote/helpers/csv';
 import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
 import { excerptPreview, formattedTextHeader, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';

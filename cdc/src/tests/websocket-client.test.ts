@@ -51,8 +51,8 @@ vi.mock('ws', async () => {
 
 vi.mock('../lib/db', () => ({ cdcDb: { execute: vi.fn(async () => ({ rows: [] })) } }));
 // The real monitor measures this test process, which is busy at times.
-vi.mock('shared/utils/event-loop-monitor', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('shared/utils/event-loop-monitor')>()),
+vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/service/event-loop-monitor')>()),
   getEventLoopLagMs: () => 0,
 }));
 

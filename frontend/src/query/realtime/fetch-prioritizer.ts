@@ -1,7 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { StreamChange } from 'sdk';
 import { type ProductEntityType, pathSegments } from 'shared';
-import { hashSpread } from 'shared/utils/spread-hash';
+import { hashSpread } from 'shared/sync/spread-hash';
 import { isRateLimited } from '~/lib/api';
 import { msUntilBudget } from '~/lib/reported-budgets';
 import { invalidateUnseenCounts } from '~/modules/seen/query';

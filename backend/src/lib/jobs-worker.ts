@@ -1,10 +1,10 @@
 import '#/lib/tracing';
 import { serve } from '@hono/node-server';
 import { appConfig } from 'shared';
-import { listenHost } from 'shared/utils/listen-host';
+import { listenHost } from 'shared/service/listen-host';
+import { waitForBackend } from 'shared/service/wait-for-backend';
+import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { sleep } from 'shared/utils/sleep';
-import { waitForBackend } from 'shared/utils/wait-for-backend';
-import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
 import { env } from '#/env';
 import { healthApp } from '#/lib/health';
 import { ensureQueues, scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';

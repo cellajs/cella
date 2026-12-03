@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { appConfig } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
-import { uploadStorage } from 'shared/utils/upload-visibility';
+import { uploadStorage } from 'shared/upload-visibility';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '#/env';
 import { assemblyOutcome, createBundleAssembly, verifyCallbackSignature } from '#/lib/transloadit';

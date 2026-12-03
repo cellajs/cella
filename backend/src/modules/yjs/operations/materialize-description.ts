@@ -1,4 +1,4 @@
-import { nestsTooDeep } from 'shared/utils/document-limits';
+import { nestsTooDeep } from 'shared/documents/document-limits';
 import { uuidv7 } from 'uuidv7';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';

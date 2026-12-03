@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { buildNotificationLink } from 'shared/utils/notification-link';
+import { buildNotificationLink } from 'shared/notification-link';
 import type { DbContext } from '#/core/context';
 import { mailer } from '#/lib/mailer';
 import { tokenLinkUrl } from '#/modules/auth/core';

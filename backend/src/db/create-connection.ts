@@ -10,7 +10,7 @@ import {
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Pool } from 'pg';
 import { appConfig } from 'shared';
-import { verifiedPostgresConnection } from 'shared/utils/postgres-tls';
+import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
 import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 
 // No `#/env` import and no pool opened at module load, so the cdc and yjs workers can import this.

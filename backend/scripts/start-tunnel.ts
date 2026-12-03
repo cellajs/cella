@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import pc from 'picocolors';
 import { appConfig } from 'shared';
-import { frontendDevPort } from 'shared/utils/tool-ports';
+import { frontendDevPort } from 'shared/tool-ports';
 import { env } from '../src/env';
 
 /** How long ngrok gets to report its tunnel. */

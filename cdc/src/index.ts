@@ -1,9 +1,9 @@
 import { type ServerType, serve } from '@hono/node-server';
 import { appConfig } from 'shared';
-import { createHealthApp } from 'shared/health-app';
-import { listenHost } from 'shared/utils/listen-host';
-import { waitForBackend } from 'shared/utils/wait-for-backend';
-import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
+import { createHealthApp } from 'shared/service/health-app';
+import { listenHost } from 'shared/service/listen-host';
+import { waitForBackend } from 'shared/service/wait-for-backend';
+import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { env } from './env';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';

@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { attachmentIdOf } from 'shared/blocknote';
+import { attachmentIdOf } from 'shared/documents/text-from-block';
 import type { CarouselItemData } from '~/modules/attachment/attachments-carousel';
 import { openAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
 import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';

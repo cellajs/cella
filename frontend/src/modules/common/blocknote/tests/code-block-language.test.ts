@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { BlockNoteEditor } from '@blocknote/core';
-import { codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
+import { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { syntaxHighlighter } from '~/modules/common/blocknote/syntax-highlighter';

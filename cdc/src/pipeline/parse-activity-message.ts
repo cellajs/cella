@@ -1,4 +1,4 @@
-import { activityContextPrefix, securityEventPrefix } from 'shared/utils/worker-env';
+import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
 import type { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
 import { log } from '../lib/pino';

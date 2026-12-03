@@ -1,8 +1,8 @@
 import { blockToNode, getColspan, getRowspan, markdownToHTML, normalizeOfficeHTML } from '@blocknote/core';
 import i18n from 'i18next';
-import { mediaBlockTypes } from 'shared/blocknote';
-import { splitFileName, textFileTypeOf } from 'shared/utils/file-kind';
-import type { MediaRefContext } from 'shared/utils/media-ref';
+import type { MediaRefContext } from 'shared/documents/media-ref';
+import { mediaBlockTypes } from 'shared/documents/text-from-block';
+import { splitFileName, textFileTypeOf } from 'shared/file-kind';
 import { isTextFile } from '~/modules/attachment/file-placeholder';
 import { changeWithinLimit, replaceBlock } from '~/modules/common/blocknote/document-guard-extension';
 import { codeBlockLanguage, extensionLanguage, languageExtension, languageName } from '~/modules/common/blocknote/helpers/code-language';

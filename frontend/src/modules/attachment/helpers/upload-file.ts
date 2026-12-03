@@ -1,6 +1,6 @@
 import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
-import { maxFilesPerUpload } from 'shared/utils/upload-visibility';
+import { maxFilesPerUpload } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
 

@@ -1,4 +1,4 @@
-import { backgroundTierMs } from 'shared/sync-pace';
+import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { dbPoolPressure } from '#/db/db';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';

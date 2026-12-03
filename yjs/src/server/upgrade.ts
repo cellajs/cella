@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { URL } from 'node:url';
 import { appConfig, MissingAncestorError, type YjsDocScope } from 'shared';
-import { yjsCloseCodes, yjsMessageTypes } from 'shared/utils/yjs-protocol';
+import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { docKey, yjsPendingQueueCap, yjsPingIntervalMs } from '../constants';
 import { authorizeDocument } from '../data/permissions';

@@ -1,4 +1,4 @@
-import { parseBlocks } from 'shared/blocknote';
+import { parseBlocks } from 'shared/documents/text-from-block';
 import { generateId } from 'shared/utils/entity-id';
 
 /** Inline content of a paragraph: plain text, or a mention of a seeded user. */

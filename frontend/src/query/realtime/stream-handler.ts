@@ -1,5 +1,5 @@
 import type { StreamChange } from 'sdk';
-import { frontendSpanNames } from 'shared/tracing';
+import { frontendSpanNames } from 'shared/telemetry/tracing';
 import { withSpanSync } from '~/lib/tracing';
 import { applyUnfetchableRemovalUnseen } from '~/modules/seen/unseen-sync';
 import { userStore } from '~/modules/user/user-store';

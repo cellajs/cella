@@ -105,7 +105,7 @@ services:
     env: { SERVICE: jobs, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '8' }
   frontend:
     dockerfile: engine:proxy
-    headers: shared/src/config-builder/frontend-csp.ts#frontendHeaders
+    headers: shared/src/frontend-csp.ts#frontendHeaders
     # Caddy's port: the shared config's 3000 is the Vite dev server's.
     port: 80
     startPeriod: 10s
@@ -151,7 +151,7 @@ runtimeSecrets:
   YJS_TOKEN_PUBLIC_KEY:
     description: 'Public key the Yjs relay verifies editor tokens with; it cannot sign one'
     services: [yjs]
-    derivedFrom: { secret: YJS_TOKEN_PRIVATE_KEY, with: shared/src/utils/yjs-token.ts#yjsTokenPublicKey }
+    derivedFrom: { secret: YJS_TOKEN_PRIVATE_KEY, with: shared/src/documents/yjs-token.ts#yjsTokenPublicKey }
   YJS_RELAY_SECRET:
     secretName: yjs-relay-secret
     description: "Authenticates the Yjs relay on the backend's internal materialize route"

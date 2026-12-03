@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { LogicalReplicationService, type Pgoutput, type PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig } from 'shared';
-import { verifiedPostgresConnection } from 'shared/utils/postgres-tls';
+import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
 import { findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
 import { getIsoDate } from '#/utils/iso-date';
 import { cdcSlotName, resourceLimits } from '../constants';

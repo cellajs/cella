@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { NotificationLinkSearch } from 'shared/utils/notification-link';
+import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { Env } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';

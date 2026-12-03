@@ -55,7 +55,7 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
     const found = await findYjsDocument(txCtx, { doc });
     if (found) return found;
     // BlockNote loads on the first seed only.
-    const { buildYjsSeed } = await import('shared/utils/yjs-seed');
+    const { buildYjsSeed } = await import('shared/documents/yjs-seed');
     // An empty document in its place would replace the description at the next write: the document does not open.
     const toSeed = (description: string | null) => {
       try {

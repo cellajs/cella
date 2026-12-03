@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Context } from 'hono';
 import type { Access, ProductEntityType } from 'shared';
-import { backgroundTierMs } from 'shared/sync-pace';
+import { backgroundTierMs } from 'shared/sync/sync-pace';
 import type { ActorBinding, Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { tenantWriteCount } from '#/db/tenant-context';

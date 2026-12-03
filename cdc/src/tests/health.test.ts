@@ -36,8 +36,8 @@ vi.mock('../services/cdc-metrics', () => ({
   },
 }));
 
-vi.mock('shared/utils/event-loop-monitor', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('shared/utils/event-loop-monitor')>()),
+vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/service/event-loop-monitor')>()),
   getEventLoopLagMs: () => world.eventLoopLagMs,
 }));
 

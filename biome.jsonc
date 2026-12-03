@@ -185,7 +185,7 @@
         // `pnpm cella bench` loads each scenario module's default export.
         "backend/bench/scenarios/*.ts",
         // pino calls a transport module's default export.
-        "shared/src/otel-log-transport.ts"
+        "shared/src/telemetry/otel-log-transport.ts"
       ],
       "linter": {
         "rules": {

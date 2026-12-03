@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { type ServerType, serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { listenHost } from 'shared/utils/listen-host';
+import { listenHost } from 'shared/service/listen-host';
 import type { Env } from '#/core/context';
 import { cdcSecretRefusal, cdcWebSocketServer } from '#/lib/cdc-websocket';
 import { appErrorHandler } from '#/lib/error';

@@ -9,7 +9,7 @@ import {
   FileTextIcon,
   PresentationIcon,
 } from 'lucide-react';
-import { type FileKindName, fileKindOf, textFileTypeOf } from 'shared/utils/file-kind';
+import { type FileKindName, fileKindOf, textFileTypeOf } from 'shared/file-kind';
 import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
 

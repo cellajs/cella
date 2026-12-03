@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
-import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/test-db';
+import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/testing/test-db';
 import type { TestProject } from 'vitest/node';
 import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
 

@@ -1,8 +1,8 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
+import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { generateId } from 'shared/utils/entity-id';
-import { buildYjsSeed } from 'shared/utils/yjs-seed';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serviceSecret } from '#/env';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace';
-import { createLogger } from '../pino.ts';
+import { createLogger } from '../telemetry/pino.ts';
 
 /** An exporter that keeps every span it receives; unlike InMemorySpanExporter, shutting the SDK down keeps them. */
 export const collectingExporter = (spans: ReadableSpan[]): SpanExporter => ({

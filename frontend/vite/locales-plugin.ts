@@ -1,6 +1,6 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
-import { localeFilesOf, toRuntimeNamespaces } from 'shared/utils/locale-namespaces';
+import { localeFilesOf, toRuntimeNamespaces } from 'shared/locale-namespaces';
 import type { Plugin } from 'vite';
 
 interface LocalesPluginOptions {

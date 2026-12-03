@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import Provider, { type Configuration, errors, type KoaContextWithOIDC } from 'oidc-provider';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { safeEqual } from 'shared/utils/safe-equal';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { guardedFetch } from '#/lib/guarded-fetch';
@@ -22,6 +21,7 @@ import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accoun
 import { usersTable } from '#/modules/user/user-db';
 import { hashToken } from '#/utils/hash-token';
 import { log } from '#/utils/logger';
+import { safeEqual } from '#/utils/safe-equal';
 
 const hour = 60 * 60;
 const day = 24 * hour;

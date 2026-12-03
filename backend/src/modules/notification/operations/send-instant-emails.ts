@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
-import { textFromDocument } from 'shared/blocknote';
-import { buildNotificationLink } from 'shared/utils/notification-link';
+import { textFromDocument } from 'shared/documents/text-from-block';
+import { buildNotificationLink } from 'shared/notification-link';
 import { baseDb } from '#/db/db';
 import { mailer } from '#/lib/mailer';
 import type { NotificationSubjectRow } from '#/lib/module';

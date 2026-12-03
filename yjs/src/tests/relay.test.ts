@@ -1,5 +1,5 @@
 import type { YjsDocScope } from 'shared';
-import { yjsCloseCodes } from 'shared/utils/yjs-protocol';
+import { yjsCloseCodes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { yjsAwarenessMaxStateBytes } from '../constants';

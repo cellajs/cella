@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { buildNotificationPath } from 'shared/utils/notification-link';
+import { buildNotificationPath } from 'shared/notification-link';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';

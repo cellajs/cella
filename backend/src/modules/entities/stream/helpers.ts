@@ -1,5 +1,5 @@
 import type { SSEStreamingApi } from 'hono/streaming';
-import { streamPingMs } from 'shared/sync-pace';
+import { streamPingMs } from 'shared/sync/sync-pace';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamChange, StreamErrorPayload, StreamSignal } from '#/schemas';

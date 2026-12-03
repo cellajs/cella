@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
-import { waitForBackend } from 'shared/utils/wait-for-backend';
-import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
+import { waitForBackend } from 'shared/service/wait-for-backend';
+import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { startLogListener } from './data/listener';
 import { env } from './env';
 import { log } from './lib/pino';

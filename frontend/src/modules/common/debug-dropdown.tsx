@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { drizzleStudioPort, storybookPort } from 'shared/utils/tool-ports';
+import { drizzleStudioPort, storybookPort } from 'shared/tool-ports';
 import { crashAt } from '~/modules/common/devtools/debug-crash';
 import { toggleReactScan, toggleSyncDevtools } from '~/modules/common/devtools/devtools';
 import { Button } from '~/modules/ui/button';

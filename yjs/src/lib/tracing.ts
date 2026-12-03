@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
-import { createOtelSDK, type OtelSDK } from 'shared/otel';
-import { resolveOtlpSink } from 'shared/otlp-sink';
+import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
+import { resolveOtlpSink } from 'shared/telemetry/otlp-sink';
 import { env } from '../env';
 
 /** OTel SDK for the Yjs worker, built from the shared factory (traces/metrics/logs). */

@@ -1,7 +1,7 @@
 import { context, SpanKind } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
 import { Hono } from 'hono';
-import { createOtelSDK } from 'shared/otel';
+import { createOtelSDK } from 'shared/telemetry/otel';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from './fixtures';

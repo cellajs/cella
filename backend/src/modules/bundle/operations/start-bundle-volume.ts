@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { bundlePathKey, isSafeBundlePath, safeFileName } from 'shared/bundle/entries';
 import { bundleLimits, bundleStartWindowMs } from 'shared/bundle/limits';
 import { bundleReservedPaths } from 'shared/bundle/manifest';
-import { isSignableFile, variantKeyOf } from 'shared/utils/storage-key';
+import { isSignableFile, variantKeyOf } from 'shared/storage-key';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { assertNoWriteBetween, preconditionWhere } from '#/core/preconditions';

@@ -2,7 +2,7 @@ import { BanIcon, CircleAlertIcon, MailIcon, RotateCcwIcon, XIcon } from 'lucide
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lowercaseLabel } from 'shared/utils/i18n-text';
+import { lowercaseLabel } from 'shared/i18n-text';
 import type { TKey } from '~/lib/i18n-locales';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { ExpandableTile } from '~/modules/common/expandable-tile';

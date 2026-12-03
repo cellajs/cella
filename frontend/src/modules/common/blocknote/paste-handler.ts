@@ -2,7 +2,7 @@ import { type BlockNoteEditorOptions, blockToNode, normalizeOfficeHTML } from '@
 import i18n from 'i18next';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { Selection } from 'prosemirror-state';
-import { maxFilesPerUpload } from 'shared/utils/upload-visibility';
+import { maxFilesPerUpload } from 'shared/upload-visibility';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';

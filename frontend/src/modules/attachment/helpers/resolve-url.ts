@@ -1,7 +1,7 @@
 import type { Attachment } from 'sdk';
-import { attachmentIdOf } from 'shared/blocknote';
-import { parseMediaRef } from 'shared/utils/media-ref';
-import { systemUploadPrefix } from 'shared/utils/upload-visibility';
+import { parseMediaRef } from 'shared/documents/media-ref';
+import { attachmentIdOf } from 'shared/documents/text-from-block';
+import { systemUploadPrefix } from 'shared/upload-visibility';
 import { type CloudFileVariant, getCloudUrl, getPublicFileUrl, getVariantKey } from '~/modules/attachment/file-url';
 import { isPendingUpload, markPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
 import type { BlobVariant } from '~/modules/attachment/offline/attachments-db';

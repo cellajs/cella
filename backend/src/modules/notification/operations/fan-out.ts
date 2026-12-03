@@ -1,6 +1,6 @@
 import { type ActivityAction, appConfig, boundHostIdOf, buildSubjectFromEntity, checkAccessFanout, type ProductEntityType } from 'shared';
-import { deriveDocument } from 'shared/utils/derive-description-core';
-import { buildNotificationLink } from 'shared/utils/notification-link';
+import { deriveDocument } from 'shared/documents/derive-description-core';
+import { buildNotificationLink } from 'shared/notification-link';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-context';
 import { homeChannelOf } from '#/db/utils/home-channel';

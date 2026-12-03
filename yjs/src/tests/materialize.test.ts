@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { buildYjsSeed } from 'shared/utils/yjs-seed';
+import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postMaterialize, stateToBlocksJsonOrNull } from '../sync/materialize';
 import { mockScope } from './helpers';

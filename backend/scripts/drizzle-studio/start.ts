@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drizzleStudioPort } from 'shared/utils/tool-ports';
+import { drizzleStudioPort } from 'shared/tool-ports';
 import { checkMark } from '../../src/utils/console';
 
 const STUDIO_PORT = drizzleStudioPort();

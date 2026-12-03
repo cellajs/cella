@@ -1,6 +1,6 @@
+import { maxWalkedBlockLevels } from '../documents/document-limits.ts';
+import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../documents/text-from-block.ts';
 import { isRecord } from '../utils/as-record.ts';
-import { maxWalkedBlockLevels } from '../utils/document-limits.ts';
-import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../utils/text-from-block.ts';
 
 type BlocksToMarkdownOptions = {
   /** The href of a media block's file (a path inside a zip, or a URL); null when the file is not available. */

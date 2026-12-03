@@ -2,9 +2,8 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
-import type { TraceContext } from 'shared/tracing';
+import type { TraceContext } from 'shared/telemetry/tracing';
 import { isRecord } from 'shared/utils/as-record';
-import { safeEqual } from 'shared/utils/safe-equal';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { serviceSecret } from '#/env';
 import { type ActivityEvent, activityBus, messageRowSchema, ownActivityColumns } from '#/lib/activity-bus';
@@ -12,6 +11,7 @@ import type { CdcSocketSnapshot, HealthStatus } from '#/lib/health-helpers';
 import { activitySchema } from '#/modules/activities/activities-schema';
 import { resyncStreams } from '#/modules/entities/helpers/session-streams';
 import { log } from '#/utils/logger';
+import { safeEqual } from '#/utils/safe-equal';
 
 const rowDataSchema = z.record(z.string(), z.unknown());
 

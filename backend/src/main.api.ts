@@ -2,7 +2,7 @@ import '#/lib/tracing';
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
 import { type AppServiceConfig, appConfig, isStrategyEnabled } from 'shared';
-import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
+import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { baseDb } from '#/db/db';
 import '#/lib/i18n';

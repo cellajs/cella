@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { and, eq } from 'drizzle-orm';
 import type Provider from 'oidc-provider';
 import { type CreateServiceAccountData, createServiceAccount } from 'sdk';
-import { embeddedHandoffKey, embeddedSessionHeader } from 'shared/utils/embedded-session';
+import { embeddedHandoffKey, embeddedSessionHeader } from 'shared/embedded-session';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type GuardedResponse, guardedFetch } from '#/lib/guarded-fetch';

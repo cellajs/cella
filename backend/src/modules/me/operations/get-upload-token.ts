@@ -1,7 +1,7 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { UploadTemplateId } from 'shared';
 import { buildSubject, checkAccessBatch, isSwitchOn } from 'shared';
-import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/utils/upload-visibility';
+import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantReadById } from '#/db/tenant-context';

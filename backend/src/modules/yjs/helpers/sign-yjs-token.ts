@@ -1,5 +1,5 @@
 import type { KeyObject } from 'node:crypto';
-import { signYjsToken as signToken, type YjsTokenPayload, yjsTokenSigningKey } from 'shared/utils/yjs-token';
+import { signYjsToken as signToken, type YjsTokenPayload, yjsTokenSigningKey } from 'shared/documents/yjs-token';
 import type { UserId } from '#/db/utils/ids';
 import { serviceSecret } from '#/env';
 

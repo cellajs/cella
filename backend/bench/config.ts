@@ -1,8 +1,8 @@
 import process from 'node:process';
 import { appConfig } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
+import { loadRootEnv } from 'shared/service/worker-env';
 import { parseEnv } from 'shared/utils/parse-env';
-import { loadRootEnv } from 'shared/utils/worker-env';
 import { z } from 'zod';
 
 // The app's cookie secret; absent in CI.

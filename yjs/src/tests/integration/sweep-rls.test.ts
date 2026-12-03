@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { appConfig } from 'shared';
-import { testDatabaseUrl } from 'shared/test-db';
+import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findStaleDocuments, retireDocument } from '../../data/storage';
 import { cleanupSeed, seedOrg } from './seed';

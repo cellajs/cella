@@ -1,9 +1,9 @@
 import { getYjsToken } from 'sdk';
 import { appConfig } from 'shared';
+import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { generateId } from 'shared/utils/entity-id';
-import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/utils/yjs-token';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
 import { defineBackendModule } from '#/lib/module';

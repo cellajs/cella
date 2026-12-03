@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
-import { yjsFragmentName } from 'shared/utils/yjs-protocol';
+import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
 import { getRegisteredProductEntityTypes } from '~/query/basic/entity-query-registry';
 import { findInCache } from '~/query/basic/find-in-list-cache';

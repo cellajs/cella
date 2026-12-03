@@ -1,4 +1,4 @@
-import { hasCloudFile, isLocalStorageKey } from 'shared/utils/storage-key';
+import { hasCloudFile, isLocalStorageKey } from 'shared/storage-key';
 import { AppError } from '#/core/error';
 import { isObjectStorageConfigured, storedObjectSize } from '#/lib/object-storage';
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';

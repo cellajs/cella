@@ -1,7 +1,7 @@
 import { eq, gt, inArray, sql } from 'drizzle-orm';
+import { syncBulkMarkerPrefix } from 'shared/sync/replication';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
-import { syncBulkMarkerPrefix } from 'shared/utils/worker-env';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';

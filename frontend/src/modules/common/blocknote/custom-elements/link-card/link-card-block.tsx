@@ -1,8 +1,8 @@
 import { createExtension, createStore } from '@blocknote/core';
 import { createReactBlockSpec, type ReactCustomBlockRenderProps, useExtensionState } from '@blocknote/react';
 import i18n from 'i18next';
-import { linkCardConfig } from 'shared/utils/blocknote-schema-configs';
-import { isLinkCardUrl, safeLinkCardProps } from 'shared/utils/validate-block-media-urls';
+import { linkCardConfig } from 'shared/documents/blocknote-schema-configs';
+import { isLinkCardUrl, safeLinkCardProps } from 'shared/documents/validate-block-media-urls';
 import { Skeleton } from '~/modules/ui/skeleton';
 import { cn } from '~/utils/cn';
 

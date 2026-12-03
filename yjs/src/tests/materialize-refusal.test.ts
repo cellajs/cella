@@ -1,4 +1,4 @@
-import { yjsMessageTypes, yjsRefusals } from 'shared/utils/yjs-protocol';
+import { yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {

@@ -1,6 +1,6 @@
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocScope } from 'shared';
-import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/utils/yjs-protocol';
+import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import type { WebSocket } from 'ws';
 import { docKey, yjsAwarenessMaxClients, yjsFinishDelayMs, yjsLiveStampMs, yjsMaxBufferedBytes } from '../constants';
 import { retireDocument, stampDocumentLive } from '../data/storage';

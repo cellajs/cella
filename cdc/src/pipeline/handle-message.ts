@@ -1,5 +1,5 @@
 import type { Pgoutput } from 'pg-logical-replication';
-import { activityContextPrefix, securityEventPrefix, syncBulkMarkerPrefix } from 'shared/utils/worker-env';
+import { activityContextPrefix, securityEventPrefix, syncBulkMarkerPrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
 import { fence, fenceMarkerPrefix } from '../services/fence';

@@ -1,6 +1,6 @@
 import { isRateLimited } from '~/lib/api';
 
-export { userReadShare } from 'shared/sync-pace';
+export { userReadShare } from 'shared/sync/sync-pace';
 
 /** What the API last reported of a budget: its quota, what is left of it and when its window ends. */
 interface ReportedBudget {

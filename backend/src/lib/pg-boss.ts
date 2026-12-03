@@ -1,6 +1,6 @@
 import { type ConstructorOptions, PgBoss } from 'pg-boss';
 import { appConfig } from 'shared';
-import { verifiedPostgresConnection } from 'shared/utils/postgres-tls';
+import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
 import { sslCa } from '#/db/db';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';

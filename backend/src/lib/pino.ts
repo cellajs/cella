@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { createLog, createLogger } from 'shared/pino';
+import { createLog, createLogger } from 'shared/telemetry/pino';
 import { env } from '#/env';
 import { otlpSink, serviceName } from '#/lib/otel-env';
 import { redactPaths } from '#/lib/redact-keys';

@@ -1,8 +1,8 @@
 import { context, propagation, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
-import { createOtelSDK } from 'shared/otel';
+import { createOtelSDK } from 'shared/telemetry/otel';
+import { backendSpanNames } from 'shared/telemetry/tracing';
 import { collectingExporter } from 'shared/testing/telemetry';
-import { backendSpanNames } from 'shared/tracing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 

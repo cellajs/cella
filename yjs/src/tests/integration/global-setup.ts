@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { testDatabaseUrl } from 'shared/test-db';
+import { testDatabaseUrl } from 'shared/testing/test-db';
 
 // Always the dedicated test DB, with no external override, so integration tests have one predictable source.
 const databaseUrl = testDatabaseUrl;

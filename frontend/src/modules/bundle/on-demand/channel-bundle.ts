@@ -13,8 +13,8 @@ import {
 import { jsonLinesParts } from 'shared/bundle/finish-bundle';
 import { dataPartBytes } from 'shared/bundle/limits';
 import { type BundleManifest, type BundleManifestContent, bundleReservedPaths } from 'shared/bundle/manifest';
+import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
-import { isSignableFile } from 'shared/utils/storage-key';
 import { ApiError } from '~/lib/api';
 import { getChannelListQuery, getChannelReader } from '~/lib/entity-modules';
 import { fetchAttachment } from '~/modules/attachment/query';

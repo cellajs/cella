@@ -1,5 +1,5 @@
 import process from 'node:process';
-import { defaultCdcSlotName } from 'shared/utils/worker-env';
+import { defaultCdcSlotName } from 'shared/sync/replication';
 
 /** The publication the worker reads: the CDC migration builds it over the tracked tables. */
 export const cdcPublicationName = 'cdc_pub';

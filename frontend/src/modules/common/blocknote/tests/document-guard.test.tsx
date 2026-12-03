@@ -5,7 +5,7 @@ import { Fragment, type Node as PMNode, Slice } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { bracketDepth, documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
+import { bracketDepth, documentRequestBytes, maxDocumentRequestBytes } from 'shared/documents/document-limits';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';

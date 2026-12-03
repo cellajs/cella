@@ -1,5 +1,5 @@
 import { type ActivityAction, type EntityHierarchy, type EntityType, hierarchy, type ResourceType } from 'shared';
-import type { StreamSignalType } from 'shared/stream-signal-types';
+import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 
 /** A signal whose version the changes of a tracked table move. */
 export interface VersionedSignal {

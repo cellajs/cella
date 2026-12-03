@@ -3,7 +3,7 @@ import { CopyIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { YjsDocScope } from 'shared';
-import { yjsFragmentName } from 'shared/utils/yjs-protocol';
+import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
 import type { TKey } from '~/lib/i18n-locales';
 import { CopiedIcon } from '~/modules/common/copied-icon';

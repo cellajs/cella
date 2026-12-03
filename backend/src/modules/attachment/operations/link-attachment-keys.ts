@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { hasCloudFile } from 'shared/utils/storage-key';
+import { hasCloudFile } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { assertNoWriteBetween } from '#/core/preconditions';

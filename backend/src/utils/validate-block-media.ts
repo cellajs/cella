@@ -1,7 +1,7 @@
 import type { EntityType } from 'shared';
-import { parseBlocks } from 'shared/blocknote';
-import { nestsTooDeep } from 'shared/utils/document-limits';
-import { hasUntrustedMediaUrls } from 'shared/utils/validate-block-media-urls';
+import { nestsTooDeep } from 'shared/documents/document-limits';
+import { parseBlocks } from 'shared/documents/text-from-block';
+import { hasUntrustedMediaUrls } from 'shared/documents/validate-block-media-urls';
 import { AppError } from '#/core/error';
 
 /**

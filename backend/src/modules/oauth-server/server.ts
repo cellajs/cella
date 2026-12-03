@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type Provider from 'oidc-provider';
 import { servicePaths } from 'shared';
-import { createHealthApp, type FullHealth } from 'shared/health-app';
+import { createHealthApp, type FullHealth } from 'shared/service/health-app';
 import type { Env } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { env } from '#/env';

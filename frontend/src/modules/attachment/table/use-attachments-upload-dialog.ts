@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import { appConfig } from 'shared';
-import { maxFilesPerUpload as maxNumberOfFiles } from 'shared/utils/upload-visibility';
+import { maxFilesPerUpload as maxNumberOfFiles } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
 import { toaster } from '~/modules/common/toaster/toaster';

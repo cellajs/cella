@@ -1,5 +1,5 @@
 import { createReactInlineContentSpec } from '@blocknote/react';
-import { mentionConfig } from 'shared/utils/blocknote-schema-configs';
+import { mentionConfig } from 'shared/documents/blocknote-schema-configs';
 
 // Both carry the id on the element: the server re-derives mentions from the HTML `blocksToHTML` stores, and the
 // `[data-mention-id]` rule in tailwind.css styles it wherever it renders.

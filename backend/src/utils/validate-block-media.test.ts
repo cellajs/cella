@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
-import type { MediaRefContext } from 'shared/utils/media-ref';
-import { findRefusedMediaBlocks } from 'shared/utils/validate-block-media-urls';
+import type { MediaRefContext } from 'shared/documents/media-ref';
+import { findRefusedMediaBlocks } from 'shared/documents/validate-block-media-urls';
 import { describe, expect, it } from 'vitest';
 import { assertBlockMediaUrls } from '#/utils/validate-block-media';
 

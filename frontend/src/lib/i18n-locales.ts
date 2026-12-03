@@ -1,5 +1,5 @@
 import i18n, { type ParseKeys } from 'i18next';
-import { localeFilesOf, toRuntimeNamespaces } from 'shared/utils/locale-namespaces';
+import { localeFilesOf, toRuntimeNamespaces } from 'shared/locale-namespaces';
 import enAbout from '../../../shared/locales/en/about.json';
 import enCommonApp from '../../../shared/locales/en/common.app.json';
 import enCommon from '../../../shared/locales/en/common.json';

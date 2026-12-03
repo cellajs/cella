@@ -5,7 +5,7 @@ vi.mock('~/modules/user/user-store', () => ({
   userStore: { getState: () => ({ user: { id: 'user-1' } }) },
 }));
 
-import { uploadStorage } from 'shared/utils/upload-visibility';
+import { uploadStorage } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import type { UploadedFile, UploadResults } from '~/modules/common/uploader/types';
 
