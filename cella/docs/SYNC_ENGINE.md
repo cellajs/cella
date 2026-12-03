@@ -171,11 +171,23 @@ Host and embedded rows sync independently. An embedded row's change patches its 
 The embedding's `lifecycle` decides what a deletion does:
 
 - `shared`: embedded rows live on their own. CDC strips a deleted one's id from the hosts.
-- `owned`: an embedded row is bound to a host. The nightly retention run soft-deletes one that no live host references.
+- `owned`: an embedded row lives while a host references it. The nightly retention run soft-deletes one that no live host references.
 
 The sync engine keeps no usage counts. Derive one on the client from the synced host rows, such as the tasks with a label. When a list holds only some of the hosts, such as a board that leaves out tasks accepted long ago, the server counts the rest.
 
 A side effect an embedding cannot express, such as seeding rows when a project is created, goes through the mutation bus of `defineBackendModule`.
+
+## Bound rows
+
+A product binding makes a row part of one host row, which decides who reads it ([Bound rows](./PERMISSIONS.md#bound-rows)). A bound row has no sync path of its own:
+
+- CDC gives it no sequence value and counts it in no counter or stamp. Range reads and collection reads leave it out.
+- The stream carries no frame for it, a delete included.
+- A trigger generated from the binding moves the host's `boundVersion` with a server `stx` at every write of a bound row. CDC records that as a change of the host, which reaches the host's readers.
+
+A client lists bound rows by host, from a route that reads the host first and checks the bound type's access scope. It keys the list by the host's id and `seq`: a new `seq` on the cached host refetches it. Any change to a thread then refetches it for every reader of the host.
+
+A host table holds `boundVersion: integer().notNull().default(0)`, which the API checks at load. `pnpm generate` writes the triggers and the verify migration asserts them. A binding removed later leaves its triggers behind: drop them in a migration of your own.
 
 ## Writes
 

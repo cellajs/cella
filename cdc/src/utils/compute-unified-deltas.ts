@@ -1,5 +1,5 @@
 import type { EntityHierarchy } from 'shared';
-import { hierarchy } from 'shared';
+import { hierarchy, isBoundRow } from 'shared';
 import { isMaxMergeKey, signalVersionPrefix } from '#/modules/entities/counter-keys';
 import { type VersionedSignal, versionedSignalsOf } from '#/modules/entities/stream/versioned-signals';
 import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
@@ -50,9 +50,12 @@ export function mergeDelta(map: CounterDeltas, channelKey: string, deltas: Recor
 /** The parts of a change that decide whether it is stamped. */
 type StampableChange = Pick<ParseMessageResult, 'tableMeta' | 'activity' | 'rowData'>;
 
-/** Whether a change gets a sequence value: one that leaves a product row in its table, a soft delete's tombstone included. */
+/**
+ * Whether a change gets a sequence value: one that leaves a product row in its table, a soft delete's tombstone
+ * included. A bound row gets none: no range read serves it, and its host's change tells its readers.
+ */
 export function isStampable({ tableMeta, activity: { action }, rowData }: StampableChange, h: EntityHierarchy = hierarchy): boolean {
-  if (tableMeta.kind !== 'entity' || !h.isProduct(tableMeta.type)) return false;
+  if (tableMeta.kind !== 'entity' || !h.isProduct(tableMeta.type) || isBoundRow(tableMeta.type, rowData)) return false;
   return action === 'create' || action === 'update' || (action === 'delete' && isTombstone(rowData));
 }
 

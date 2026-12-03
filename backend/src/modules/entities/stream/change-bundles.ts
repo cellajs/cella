@@ -1,4 +1,4 @@
-import { type ActivityAction, actionToVerb, activityActions, hierarchy } from 'shared';
+import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
 import { readBudget, userReadShare } from 'shared/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
@@ -110,9 +110,12 @@ function endInterval(key: string, bundle: Bundle): void {
  * returns one. Later changes wait for the interval's end and go together, each row with its latest change. They go
  * sooner when an action's held rows fill a frame or every audience together holds `maxHeldRows`. A move, a message over
  * `maxStreamChangeRows` rows and anything during shutdown go at once, after what their audiences hold. Readers are
- * decided when a frame is sent: a member removed meanwhile gets nothing.
+ * decided when a frame is sent: a member removed meanwhile gets nothing. A bound row goes to no stream: the change of
+ * its host tells the host's readers.
  */
-export async function bundleChange(event: StreamProductEvent): Promise<void> {
+export async function bundleChange(streamed: StreamProductEvent): Promise<void> {
+  const event = { ...streamed, rows: streamed.rows.filter(({ rowData }) => !isBoundRow(streamed.entityType, rowData)) };
+  if (event.rows.length === 0) return;
   if (closing || event.rows.length > maxStreamChangeRows || event.rows.some(({ movedFrom }) => movedFrom)) {
     await Promise.all([...bundlesBefore(event).flatMap(sendHeld), dispatch(event)]);
     return;

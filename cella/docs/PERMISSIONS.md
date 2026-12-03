@@ -206,7 +206,7 @@ The engine refuses a bound row asked about directly, system admins included, and
 | Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
 | Files | The presign route signs a bound file for a reader of its host. Anonymous presign and bundle exports refuse it, and the share-link preview shows it as private |
 | Notifications | Each recipient is checked against the host |
-| Stream | No frame: the engine refuses it |
+| Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
 | Collaborative editing | The Yjs relay refuses it |
 | Interface | `useCan` reads the host row from the cache, and refuses while it is not there |
 
