@@ -197,7 +197,7 @@ A product binding in `appConfig.productBindings` makes one product type part of 
 
 A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
 
-The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkBoundAccess` decides it, given the host row the caller loaded. A path that does not load the host refuses the row. A subject without a row describes the rows of its type that are not bound, as a collection scope or a create button asks.
+The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessBatch` and `checkAccessFanout` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A subject without a row describes the rows of its type that are not bound, as a collection scope or a create button asks.
 
 | Path | How it decides a bound row |
 | --- | --- |
@@ -212,7 +212,7 @@ The engine refuses a bound row asked about directly, system admins included, and
 
 The config allows one binding per bound type, and refuses a host type that is bound itself. Each binding names a column of the bound type's table, checked when the API loads.
 
-The app keeps four rules. `checkBoundAccess` refuses a row that breaks one of the first two.
+The app keeps four rules. `checkAccess` refuses a row that breaks one of the first two.
 
 - The column names a host of the declared type.
 - The bound row is homed in its host's channel.

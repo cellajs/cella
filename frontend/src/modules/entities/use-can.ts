@@ -10,7 +10,6 @@ import {
   buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
-  checkBoundAccess,
   checkRoleGrant,
   type EntityActionType,
   type EntityType,
@@ -77,7 +76,7 @@ export const canAccess = (access: Access, action: EntityActionType, entityType: 
   const hostType = bindingOf(subject.entityType)?.hostProductType;
   const hostRow = hostType && hierarchy.isProduct(hostType) ? findInCache<CanRow>(hostType, hostId) : undefined;
   const host = hostRow ? canSubject(hostRow.entityType, hostRow) : null;
-  return checkBoundAccess(access, action, subject, host).allowed;
+  return checkAccess(access, action, subject, host).allowed;
 };
 
 /** The signed-in user's access over their memberships; no user is a visitor. */

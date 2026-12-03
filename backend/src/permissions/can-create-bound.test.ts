@@ -10,9 +10,8 @@ vi.mock('shared', async (importOriginal) => {
   return {
     ...shared,
     bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings),
-    boundHostIdOf: (subject: SubjectForPermission) => shared.boundHostIdOf(subject, productBindings),
-    checkBoundAccess: (access: Access, action: EntityActionType, subject: SubjectForPermission, host: SubjectForPermission | null) =>
-      shared.checkBoundAccess(access, action, subject, host, productBindings),
+    checkAccess: (access: Access, action: EntityActionType, subject: SubjectForPermission, host?: SubjectForPermission | null) =>
+      shared.checkAccess(access, action, subject, host, productBindings),
   };
 });
 vi.mock('#/permissions/archive', () => ({ assertNotArchived: () => {} }));

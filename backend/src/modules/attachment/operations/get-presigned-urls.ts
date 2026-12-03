@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { type Access, buildSubjectFromEntity, checkAccessBatchWithHosts, draftVisibleTo, type SubjectForPermission } from 'shared';
+import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo, type SubjectForPermission } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/utils/storage-key';
 import type { ActorBinding, ActorContext } from '#/core/context';
 import { publicTenantRead, tenantRead } from '#/db/tenant-context';
@@ -35,7 +35,7 @@ export function readableAttachmentIds(
 ): Set<string> {
   const actorId = 'visitor' in access ? null : access.actorId;
   const subjects = rows.filter((row) => draftVisibleTo(row, actorId)).map((row) => buildSubjectFromEntity('attachment', row));
-  const results = checkAccessBatchWithHosts(access, 'read', subjects, hosts);
+  const results = checkAccessBatch(access, 'read', subjects, hosts);
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 

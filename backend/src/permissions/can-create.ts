@@ -1,4 +1,4 @@
-import { bindingOf, boundHostIdOf, checkAccess, checkBoundAccess, type SubjectForPermission } from 'shared';
+import { bindingOf, checkAccess, type SubjectForPermission } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { accessFrom } from '#/permissions/access';
@@ -20,8 +20,7 @@ export const canCreateEntity = (ctx: ActorContext, subject: SubjectForPermission
   // The insert writes a binding column it leaves out as null: the new row is not bound.
   const column = bindingOf(entityType)?.column;
   const inserted = column && subject.row && !(column in subject.row) ? { ...subject, row: { ...subject.row, [column]: null } } : subject;
-  const isBound = boundHostIdOf(inserted) !== null;
-  const { allowed } = isBound ? checkBoundAccess(access, 'create', inserted, host ?? null) : checkAccess(access, 'create', inserted);
+  const { allowed } = checkAccess(access, 'create', inserted, host);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType });
   // After the grant check: a caller that may not create here learns nothing of the channel's state.
   assertNotArchived(ctx, 'create', subject);

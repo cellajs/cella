@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { policyMatrix } from '../../config/permissions-config.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
-import { type Access, checkAccessBatchWithHosts, checkBoundAccess, checkBoundAccessFanout } from './check-access.ts';
+import { type Access, checkAccess, checkAccessBatch, checkAccessFanout } from './check-access.ts';
 import { getAllDecisions } from './engine/check.ts';
 import type { AccessMembership, SubjectForPermission } from './engine/types.ts';
 
@@ -54,41 +54,35 @@ describe('a bound row asked about directly', () => {
 
 describe('a bound row decided through its host', () => {
   it('reads where the host reads: never through a read cell of its own type', () => {
-    expect(checkBoundAccess(author, 'read', file(), host(), bindings).allowed).toBe(true);
-    expect(checkBoundAccess(otherAdmin, 'read', file(), host(), bindings).allowed).toBe(false);
-    expect(checkBoundAccess(plainMember, 'read', file(), host(), bindings).allowed).toBe(false);
-    expect(checkBoundAccess(systemAdmin, 'read', file(), host(), bindings).allowed).toBe(true);
+    expect(checkAccess(author, 'read', file(), host(), bindings).allowed).toBe(true);
+    expect(checkAccess(otherAdmin, 'read', file(), host(), bindings).allowed).toBe(false);
+    expect(checkAccess(plainMember, 'read', file(), host(), bindings).allowed).toBe(false);
+    expect(checkAccess(systemAdmin, 'read', file(), host(), bindings).allowed).toBe(true);
   });
 
   it('writes where the host reads and the cell of its type allows: the uploader without the host is refused', () => {
-    expect(checkBoundAccess(author, 'update', file(), host(), bindings).allowed).toBe(true);
-    expect(checkBoundAccess(plainMember, 'update', file(), host(), bindings).allowed).toBe(false);
+    expect(checkAccess(author, 'update', file(), host(), bindings).allowed).toBe(true);
+    expect(checkAccess(plainMember, 'update', file(), host(), bindings).allowed).toBe(false);
   });
 
   it('is refused for a missing host, another host than the one it names, and a draft host of someone else', () => {
-    expect(checkBoundAccess(author, 'read', file(), null, bindings).allowed).toBe(false);
-    expect(checkBoundAccess(author, 'read', file({ bundleId: 'b2' }), host(), bindings).allowed).toBe(false);
-    expect(checkBoundAccess(author, 'read', file(), host({ publishedAt: null, createdBy: 'other' }), bindings).allowed).toBe(false);
+    expect(checkAccess(author, 'read', file(), null, bindings).allowed).toBe(false);
+    expect(checkAccess(author, 'read', file({ bundleId: 'b2' }), host(), bindings).allowed).toBe(false);
+    expect(checkAccess(author, 'read', file(), host({ publishedAt: null, createdBy: 'other' }), bindings).allowed).toBe(false);
   });
 
   it('refuses a scoped key without the bound type, even where the host reads', () => {
     const scoped: Access = { ...author, scopes: ['bundle:read'] } as Access;
-    expect(checkBoundAccess(scoped, 'read', file(), host(), bindings).allowed).toBe(false);
+    expect(checkAccess(scoped, 'read', file(), host(), bindings).allowed).toBe(false);
   });
 
   it('gives each reader of a fan-out its own answer, in any order', () => {
-    expect(checkBoundAccessFanout([author, otherAdmin, plainMember], 'read', file(), host(), bindings)).toEqual([true, false, false]);
-    expect(checkBoundAccessFanout([plainMember, otherAdmin, author], 'read', file(), host(), bindings)).toEqual([false, false, true]);
+    expect(checkAccessFanout([author, otherAdmin, plainMember], 'read', file(), host(), bindings)).toEqual([true, false, false]);
+    expect(checkAccessFanout([plainMember, otherAdmin, author], 'read', file(), host(), bindings)).toEqual([false, false, true]);
   });
 
   it('decides the bound rows of a batch through the hosts passed, and refuses one whose host is not among them', () => {
-    const results = checkAccessBatchWithHosts(
-      author,
-      'read',
-      [file(), { ...file({ bundleId: 'b9' }), id: 'a2' }],
-      new Map([['b1', host()]]),
-      bindings,
-    );
+    const results = checkAccessBatch(author, 'read', [file(), { ...file({ bundleId: 'b9' }), id: 'a2' }], new Map([['b1', host()]]), bindings);
     expect([results.get('a1')?.allowed, results.get('a2')?.allowed]).toEqual([true, false]);
   });
 });

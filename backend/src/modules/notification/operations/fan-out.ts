@@ -1,12 +1,4 @@
-import {
-  type ActivityAction,
-  appConfig,
-  boundHostIdOf,
-  buildSubjectFromEntity,
-  checkAccessFanout,
-  checkBoundAccessFanout,
-  type ProductEntityType,
-} from 'shared';
+import { type ActivityAction, appConfig, boundHostIdOf, buildSubjectFromEntity, checkAccessFanout, type ProductEntityType } from 'shared';
 import { deriveDocument } from 'shared/utils/derive-description-core';
 import { buildNotificationLink } from 'shared/utils/notification-link';
 import { baseDb } from '#/db/db';
@@ -174,7 +166,7 @@ async function filterByReadAccess(
   // A bound row notifies the readers of its host row.
   const hostId = boundHostIdOf(subject);
   const host = hostId ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx } }, [subject]))).get(hostId) ?? null) : null;
-  const decisions = hostId ? checkBoundAccessFanout(accesses, 'read', subject, host) : checkAccessFanout(accesses, 'read', subject);
+  const decisions = checkAccessFanout(accesses, 'read', subject, host);
 
   return known.flatMap(({ candidate, access }, index) => {
     if (!decisions[index]) return [];

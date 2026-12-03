@@ -27,7 +27,7 @@ export const bindingColumnOf = (table: AnyPgTable): PgColumn | undefined => bind
 
 /**
  * The host rows the bound subjects among `subjects` name, as subjects by host id, read on the caller's connection. A
- * host that is gone or soft-deleted is absent, which `checkBoundAccess` refuses.
+ * host that is gone or soft-deleted is absent, which `checkAccess` refuses.
  */
 export const findBoundHosts = async (ctx: DbContext, subjects: SubjectForPermission[]): Promise<Map<string, SubjectForPermission>> => {
   const idsByType = new Map<string, Set<string>>();

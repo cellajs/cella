@@ -1,12 +1,4 @@
-import {
-  boundHostIdOf,
-  buildSubjectFromEntity,
-  checkAccess,
-  checkBoundAccess,
-  draftVisibleTo,
-  type EntityActionType,
-  type ProductEntityType,
-} from 'shared';
+import { boundHostIdOf, buildSubjectFromEntity, checkAccess, draftVisibleTo, type EntityActionType, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions } from '#/core/preconditions';
@@ -63,9 +55,8 @@ export const getValidProduct = async <K extends ProductEntityType>(
 
   // A bound row is decided through its host row, read here.
   const hostId = boundHostIdOf(subject);
-  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [subject]))).get(hostId) ?? null) : undefined;
-  const allows = (asked: EntityActionType) =>
-    (host === undefined ? checkAccess(access, asked, subject) : checkBoundAccess(access, asked, subject, host)).allowed;
+  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [subject]))).get(hostId) ?? null) : null;
+  const allows = (asked: EntityActionType) => checkAccess(access, asked, subject, host).allowed;
 
   // A row the caller may not read reads as missing too: a 403 would confirm the id. 403 is for an action denied on a
   // row the caller reads.

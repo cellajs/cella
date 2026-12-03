@@ -2,7 +2,7 @@ import {
   boundHostIdOf,
   buildSubjectFromEntity,
   type ChannelEntityType,
-  checkAccessBatchWithHosts,
+  checkAccessBatch,
   draftVisibleTo,
   type EntityActionType,
   isChannel,
@@ -63,7 +63,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
     ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, subjects))
     : new Map();
   const actions = action === 'read' ? [action] : (['read', action] as const);
-  const decisions = actions.map((asked) => checkAccessBatchWithHosts(access, asked, subjects, hosts));
+  const decisions = actions.map((asked) => checkAccessBatch(access, asked, subjects, hosts));
 
   // A uuid column matches an id in any letter case, so a requested id is compared in the case the row stores.
   const allowed = new Set(
