@@ -3,7 +3,7 @@ import { dispatchChange } from '#/modules/entities/helpers/dispatch-to-stream';
 import { bundleChange, closeChangeBundles } from '#/modules/entities/stream/change-bundles';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 
-// Attachments bound to a bundle through `bundleId`: the template declares no binding, so the test adds one.
+// The stream judges rows with `isBoundRow`, here under one binding the template lacks: attachments to a bundle by `bundleId`.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
@@ -11,7 +11,10 @@ vi.mock('shared', async (importOriginal) => {
 });
 vi.mock('#/modules/entities/helpers/dispatch-to-stream', () => ({ dispatchChange: vi.fn(async () => {}), dispatchMoveOuts: vi.fn(async () => {}) }));
 
-/** A soft delete as the bus delivers it: a delete carries no seq, and goes to every reader its rows pass. */
+/**
+ * A soft delete as the bus delivers it: a delete carries no seq, and goes to every reader its rows pass. Cast: the event
+ * holds only the fields the bundler reads.
+ */
 const deleteEvent = (organizationId: string, rows: Record<string, unknown>[]) =>
   ({
     type: 'attachment.deleted',

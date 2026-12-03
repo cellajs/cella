@@ -5,51 +5,73 @@ import { boundHostTrigger, boundHostTriggerSql } from '../scripts/migrations/10-
 
 const host = '0193e8b2-0000-7000-8000-000000000001';
 const otherHost = '0193e8b2-0000-7000-8000-000000000002';
+const draft = '0193e8b2-0000-7000-8000-000000000003';
+
+type HostRow = { id: string; bound_version: number; stx: Record<string, unknown> };
+type Tx = Parameters<Parameters<typeof baseDb.transaction>[0]>[0];
 
 /** The template declares no binding: the touch runs on two tables made for the test, which the rollback drops again. */
 describe('the touch of a bound host', () => {
-  it('moves the version of each host a statement writes bound rows of, once, with a server stx that keeps its field timestamps', async () => {
-    const seen: Array<{ id: string; bound_version: number; stx: Record<string, unknown> }>[] = [];
-    const hosts = async (tx: Parameters<Parameters<typeof baseDb.transaction>[0]>[0]) => {
-      const { rows } = await tx.execute<{ id: string; bound_version: number; stx: Record<string, unknown> }>(
-        sql`SELECT id, bound_version, stx FROM bound_test_hosts ORDER BY id`,
-      );
-      seen.push(rows);
+  it('moves each live host once per statement, keeps purges silent and refuses a row that changes its host', async () => {
+    const versions: number[][] = [];
+    let touchedStx: Record<string, unknown> = {};
+    const readHosts = async (tx: Tx) => {
+      const { rows } = await tx.execute<HostRow>(sql`SELECT id, bound_version, stx FROM bound_test_hosts ORDER BY id`);
+      versions.push(rows.map(({ bound_version }) => bound_version));
+      return rows;
     };
 
     await expect(
       baseDb.transaction(async (tx) => {
         await tx.execute(
-          sql`CREATE TABLE public.bound_test_hosts (id uuid PRIMARY KEY, bound_version integer NOT NULL DEFAULT 0, stx jsonb NOT NULL)`,
+          sql`CREATE TABLE public.bound_test_hosts (id uuid PRIMARY KEY, bound_version integer NOT NULL DEFAULT 0, stx jsonb NOT NULL, deleted_at timestamptz)`,
         );
-        await tx.execute(sql`CREATE TABLE public.bound_test_rows (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), host_id uuid)`);
+        await tx.execute(
+          sql`CREATE TABLE public.bound_test_rows (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), host_id uuid, published_at timestamptz DEFAULT now(), deleted_at timestamptz)`,
+        );
         const touch = boundHostTrigger({
           tableName: 'bound_test_rows',
           hostTableName: 'bound_test_hosts',
           bindingColumn: 'host_id',
           boundVersionColumn: 'bound_version',
+          publishedColumn: 'published_at',
         });
         await tx.execute(sql.raw(boundHostTriggerSql(touch)));
-        const stx = { mutationId: 'm-1', sourceId: 'tab-1', fieldTimestamps: { name: '0001' } };
-        await tx.execute(
-          sql`INSERT INTO bound_test_hosts (id, stx) VALUES (${host}, ${JSON.stringify(stx)}::jsonb), (${otherHost}, ${JSON.stringify(stx)}::jsonb)`,
-        );
+        const stx = JSON.stringify({ mutationId: 'm-1', sourceId: 'tab-1', fieldTimestamps: { name: '0001' } });
+        await tx.execute(sql`INSERT INTO bound_test_hosts (id, stx) VALUES (${host}, ${stx}::jsonb), (${otherHost}, ${stx}::jsonb)`);
 
         await tx.execute(sql`INSERT INTO bound_test_rows (host_id) VALUES (${host}), (${host}), (NULL)`);
-        await hosts(tx);
-        await tx.execute(sql`UPDATE bound_test_rows SET host_id = host_id WHERE host_id IS NOT NULL`);
-        await tx.execute(sql`DELETE FROM bound_test_rows WHERE host_id IS NULL`);
+        touchedStx = (await readHosts(tx))[0].stx;
+
+        // A tombstone tells the host's readers; the purge of tombstones and the delete of an unbound row tell no one.
+        await tx.execute(sql`UPDATE bound_test_rows SET deleted_at = now() WHERE host_id IS NOT NULL`);
+        await tx.execute(sql`DELETE FROM bound_test_rows WHERE deleted_at IS NOT NULL`);
         await tx.execute(sql`DELETE FROM bound_test_rows`);
-        await hosts(tx);
+        await readHosts(tx);
+
+        // A draft takes its host as it publishes, and keeps it.
+        await tx.execute(sql`INSERT INTO bound_test_rows (id, host_id, published_at) VALUES (${draft}, NULL, NULL)`);
+        await tx.execute(sql`UPDATE bound_test_rows SET host_id = ${otherHost}, published_at = now() WHERE id = ${draft}`);
+        await expect(
+          tx.transaction((savepoint) => savepoint.execute(sql`UPDATE bound_test_rows SET host_id = ${host} WHERE id = ${draft}`)),
+        ).rejects.toMatchObject({ cause: { message: expect.stringContaining('changed its host') } });
+        await readHosts(tx);
+
+        // A deleted host stays as it is, as the delete of its bound rows runs after its own.
+        await tx.execute(sql`UPDATE bound_test_hosts SET deleted_at = now() WHERE id = ${otherHost}`);
+        await tx.execute(sql`UPDATE bound_test_rows SET deleted_at = now() WHERE id = ${draft}`);
+        await readHosts(tx);
         tx.rollback();
       }),
     ).rejects.toThrow(TransactionRollbackError);
 
-    const [afterInsert, afterDeletes] = seen;
-    expect(afterInsert.map(({ bound_version }) => bound_version)).toEqual([1, 0]);
-    expect(afterInsert[0].stx).toMatchObject({ sourceId: 'server', fieldTimestamps: { name: '0001' } });
-    expect(afterInsert[0].stx.mutationId).not.toBe('m-1');
-    // The update and the last delete each touch it, the delete of the unbound row does not.
-    expect(afterDeletes.map(({ bound_version }) => bound_version)).toEqual([3, 0]);
+    expect(versions).toEqual([
+      [1, 0],
+      [2, 0],
+      [2, 1],
+      [2, 1],
+    ]);
+    expect(touchedStx).toMatchObject({ sourceId: 'server', fieldTimestamps: { name: '0001' } });
+    expect(touchedStx.mutationId).not.toBe('m-1');
   });
 });

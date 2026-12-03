@@ -1,35 +1,46 @@
 import { getColumns } from 'drizzle-orm';
-import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
+import { type AnyPgTable, getTableConfig, type PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, hierarchy } from 'shared';
 import { getEntityTable } from '#/tables';
 
+/** One product binding's tables and columns; `publishedColumn` is the bound table's, for a type whose rows can be drafts. */
+interface BindingTables {
+  boundTable: AnyPgTable;
+  hostTable: AnyPgTable;
+  bindingColumn: PgColumn;
+  versionColumn: PgColumn;
+  publishedColumn?: PgColumn;
+}
+
 /**
- * The binding column of each bound type's table and the version column of each host table, checked once at load: a
- * binding whose types are no products or whose tables lack the columns would refuse every read of the type, or never
- * tell the host's readers of a change.
+ * Each product binding with its tables, checked once at load. A binding whose types are no products or whose tables lack
+ * the columns would refuse every read of the type, or never tell the host's readers of a change, and a foreign key that
+ * sets the column to null would unbind rows, which the touch refuses.
  * @throws Error naming the binding
  */
-const [bindingColumns, boundVersionColumns] = (appConfig.productBindings ?? []).reduce(
-  ([bound, hosts], { boundProductType, hostProductType, column }) => {
-    if (!hierarchy.isProduct(boundProductType) || !hierarchy.isProduct(hostProductType)) {
-      throw new Error(`[Permission] productBindings: "${boundProductType}" and "${hostProductType}" must both be product types.`);
-    }
-    const table: AnyPgTable = getEntityTable(boundProductType);
-    const bindingColumn: PgColumn | undefined = getColumns(table)[column];
-    if (!bindingColumn) throw new Error(`[Permission] productBindings: the ${boundProductType} table has no "${column}" column.`);
-    const hostTable: AnyPgTable = getEntityTable(hostProductType);
-    const versionColumn: PgColumn | undefined = getColumns(hostTable).boundVersion;
-    if (!versionColumn)
-      throw new Error(
-        `[Permission] productBindings: the ${hostProductType} table has no "boundVersion" column: add \`boundVersion: integer().notNull().default(0)\`.`,
-      );
-    return [bound.set(table, bindingColumn), hosts.set(hostTable, versionColumn)];
-  },
-  [new Map<AnyPgTable, PgColumn>(), new Map<AnyPgTable, PgColumn>()],
-);
+export const bindingTables: BindingTables[] = (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => {
+  if (!hierarchy.isProduct(boundProductType) || !hierarchy.isProduct(hostProductType)) {
+    throw new Error(`[Permission] productBindings: "${boundProductType}" and "${hostProductType}" must both be product types.`);
+  }
+  const boundTable: AnyPgTable = getEntityTable(boundProductType);
+  const bindingColumn: PgColumn | undefined = getColumns(boundTable)[column];
+  if (!bindingColumn) throw new Error(`[Permission] productBindings: the ${boundProductType} table has no "${column}" column.`);
+  if (getTableConfig(boundTable).foreignKeys.some((key) => key.onDelete === 'set null' && key.reference().columns.includes(bindingColumn))) {
+    throw new Error(
+      `[Permission] productBindings: the foreign key on ${boundProductType}.${column} sets it to null, and a bound row is never unbound.`,
+    );
+  }
+  const hostTable: AnyPgTable = getEntityTable(hostProductType);
+  const versionColumn: PgColumn | undefined = getColumns(hostTable).boundVersion;
+  if (!versionColumn?.notNull) {
+    throw new Error(
+      `[Permission] productBindings: the ${hostProductType} table has no non-null "boundVersion" column: add \`boundVersion: integer().notNull().default(0)\`.`,
+    );
+  }
+  const publishedColumn: PgColumn | undefined = getColumns(boundTable).publishedAt;
+  return { boundTable, hostTable, bindingColumn, versionColumn, publishedColumn };
+});
 
 /** The column a table's rows name their host in, undefined for the table of a type no binding names. */
-export const bindingColumnOf = (table: AnyPgTable): PgColumn | undefined => bindingColumns.get(table);
-
-/** The version column of a host table, undefined for a table no binding hosts. */
-export const boundVersionColumnOf = (table: AnyPgTable): PgColumn | undefined => boundVersionColumns.get(table);
+export const bindingColumnOf = (table: AnyPgTable): PgColumn | undefined =>
+  bindingTables.find(({ boundTable }) => boundTable === table)?.bindingColumn;

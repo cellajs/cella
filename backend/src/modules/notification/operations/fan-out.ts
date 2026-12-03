@@ -49,6 +49,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
 
   // Mentions and the source's recipient rule are the only ways a row notifies anyone: with neither, nothing to read.
   const changes = event.rows.flatMap((row) => {
+    if (isTouch(event.action, row)) return [];
     const readsMentions = mayAddMentions(event.action, row);
     return readsMentions || source.declaration.resolveRecipients ? [{ row, subjectId: row.rowData.id, readsMentions }] : [];
   });
@@ -75,6 +76,10 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   }
   await sendInstantEmails(told, subjects);
 }
+
+/** Whether a host's update is a touch alone: a bound row of it changed, which notifies through that row's own type. */
+const isTouch = (action: ActivityAction, { changedFields }: ActivityRow): boolean =>
+  action === 'update' && !!changedFields?.length && changedFields.every((field) => field === 'boundVersion');
 
 /**
  * Whether a row's change can add mentions: a create, or an update whose changed fields include the
