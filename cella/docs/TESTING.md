@@ -81,7 +81,6 @@ pnpm test
 | Command | What it does |
 | --- | --- |
 | `pnpm test` | Everything, with a coverage summary |
-| `pnpm test:core` | Skips only the integration tests. Rarely needed |
 | `pnpm test:storybook` | Storybook component tests in headless Chromium. Not part of `pnpm test` ([see below](#storybook)) |
 | `pnpm app-shape:check` | The core suites again under a config shaped like an app's. Runs on the release PR and nightly |
 
