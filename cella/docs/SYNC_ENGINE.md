@@ -193,6 +193,10 @@ The client keys the list by the host's id and `boundVersion`: a new version on t
 
 A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the binding column to null: the API checks both at load. `pnpm generate` writes the triggers and the verify migration asserts them. To remove a binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it reads is gone.
 
+A binding declared over a table that holds rows changes which of them the books count. Its migration rebuilds the books at its commit, under the config CDC runs then ([What happens when](#what-happens-when)). If CDC still ran the release without the binding, run `pnpm sync:rebuild` once it runs the one that declares it. Every client then reads its synced lists again.
+
+A row whose binding column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
+
 ## Writes
 
 A product mutation patches the cache optimistically and reconciles with the stored row. Offline, an edit pauses in the persisted replay queue.
