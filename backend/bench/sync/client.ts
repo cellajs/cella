@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import type { SseEvent, Vu } from '@cellajs/cli/bench';
-import { hashSpread } from 'shared/utils/spread-hash';
+import { hashSpread } from 'shared/sync/spread-hash';
 import { uuidv7 } from 'uuidv7';
 import type { StreamCatchupResponse, StreamChange, StreamErrorPayload, StreamSignal } from '#/schemas/stream-schemas';
 import { ORG_PATH } from '../bench-user';

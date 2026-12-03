@@ -1,5 +1,5 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import type { LogFn } from 'shared/pino';
+import type { LogFn } from 'shared/telemetry/pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '#/core/error';
 import { toClientError } from '#/lib/error';
@@ -11,7 +11,7 @@ import { createFederationAuthorizationUrl, exchangeFederationCode, forgetFederat
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
-  const { createLog } = await import('shared/pino');
+  const { createLog } = await import('shared/telemetry/pino');
   const { collectingLogger } = await import('shared/testing/telemetry');
   const { logger, lines } = collectingLogger(actual.backendRedactPaths);
   logged.lines = lines;

@@ -4,7 +4,7 @@ import { type BlockTypeSelectItem, createReactBlockSpec, type ReactCustomBlockRe
 import i18n from 'i18next';
 import { SquareCheckBigIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { checklistItemConfig } from 'shared/utils/blocknote-schema-configs';
+import { checklistItemConfig } from 'shared/documents/blocknote-schema-configs';
 import { nanoid } from 'shared/utils/nanoid';
 import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import type { AnyBlockNoteEditor, CustomBlockNoteEditor } from '~/modules/common/blocknote/types';

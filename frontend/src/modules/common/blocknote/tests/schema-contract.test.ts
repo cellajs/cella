@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { BlockNoteEditor, type BlockNoteSchema } from '@blocknote/core';
-import { serverBlockNoteSchema } from 'shared/utils/blocknote-server-schema';
+import { serverBlockNoteSchema } from 'shared/documents/blocknote-server-schema';
 import { expect, it, vi } from 'vitest';
 
 vi.mock('~/query/query-client', async () => {

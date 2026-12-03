@@ -1,6 +1,6 @@
-import { parseBlocks } from 'shared/blocknote';
-import type { MediaRefContext } from 'shared/utils/media-ref';
-import { blankMediaReference, findRefusedMediaBlocks } from 'shared/utils/validate-block-media-urls';
+import type { MediaRefContext } from 'shared/documents/media-ref';
+import { parseBlocks } from 'shared/documents/text-from-block';
+import { blankMediaReference, findRefusedMediaBlocks } from 'shared/documents/validate-block-media-urls';
 
 /**
  * Blanks media references the media grammar refuses before the relay persists description content. Client PUTs reject

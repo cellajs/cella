@@ -1,4 +1,4 @@
-import { getTextFromBlock, parseBlocks } from 'shared/blocknote';
+import { getTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { maxLength } from '#/db/utils/constraints';
 
 /** Lowercased, deduplicated words, hyphen and apostrophe forms beside the stripped one, cut at a word to fit the `keywords` column. */

@@ -1,6 +1,6 @@
 import { type ChannelEntityType, hierarchy, typedEntries } from 'shared';
+import type { NotificationLinkSearch } from 'shared/notification-link';
 import { asRecord } from 'shared/utils/as-record';
-import type { NotificationLinkSearch } from 'shared/utils/notification-link';
 import { getChannelProductRoute, getProductDeepLink, getProductPageRoute } from '~/lib/entity-modules';
 import type { AncestorSlugs, EnrichedChannel } from '~/modules/entities/types';
 import type { EntityRoute } from '~/modules/navigation/types';

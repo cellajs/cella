@@ -1,7 +1,7 @@
 import process from 'node:process';
-import type { FullHealth } from 'shared/health-app';
 import type { HealthStatus } from 'shared/health-status';
-import { eventLoopLagLimitsMs, getEventLoopLagMs } from 'shared/utils/event-loop-monitor';
+import { eventLoopLagLimitsMs, getEventLoopLagMs } from 'shared/service/event-loop-monitor';
+import type { FullHealth } from 'shared/service/health-app';
 import { resourceLimits } from '../constants';
 import { type MetricsSnapshot, metrics } from '../services/cdc-metrics';
 import { type ReplicationFailure, replicationState } from '../services/replication-state';

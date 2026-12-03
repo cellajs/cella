@@ -1,5 +1,5 @@
 import { SSEStreamingApi } from 'hono/streaming';
-import { workerAwayPing } from 'shared/stream-ping';
+import { workerAwayPing } from 'shared/sync/stream-ping';
 import { describe, expect, it } from 'vitest';
 import { keepAlive } from './helpers';
 

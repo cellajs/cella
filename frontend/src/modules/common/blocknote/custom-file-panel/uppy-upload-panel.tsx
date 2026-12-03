@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type UploadTemplateId } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
-import { isSystemUploadTemplate, maxFilesPerUpload } from 'shared/utils/upload-visibility';
+import { isSystemUploadTemplate, maxFilesPerUpload } from 'shared/upload-visibility';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';

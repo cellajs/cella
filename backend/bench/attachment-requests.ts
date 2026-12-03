@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid';
 import { hierarchy } from 'shared';
-import { formatHlc } from 'shared/utils/hlc';
+import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';
 import type { z } from 'zod';
 import type { attachmentCreateManyStxBodySchema, attachmentUpdateStxBodySchema } from '#/modules/attachment/attachment-schema';

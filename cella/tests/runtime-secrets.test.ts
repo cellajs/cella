@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { appServices, runtimeSecretConsumers, runtimeSecrets, runtimeSecretsForConsumer } from '@cellajs/cli/infra/contract';
 import { config } from 'shared/config/config.default';
-import { signYjsToken, verifyYjsToken, yjsTokenSigningKey, yjsTokenVerifyKey } from 'shared/utils/yjs-token';
+import { signYjsToken, verifyYjsToken, yjsTokenSigningKey, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { describe, expect, it } from 'vitest';
 import { serviceSecrets } from '../../backend/src/env-service-secrets';
 
 const readSource = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf-8');
-const workerEnvBaseSource = readSource('shared/src/utils/worker-env.ts');
+const workerEnvBaseSource = readSource('shared/src/service/worker-env.ts');
 
 // Keyed by the service that builds the image. Shared declarations such as DATABASE_SSL_CA count as declared for cdc and yjs: their env schemas extend workerEnvBase. The backend's spreads the app's variables from env.app.ts.
 const envSources: Readonly<Record<string, string>> = {

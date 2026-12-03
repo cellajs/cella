@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { type SendNewsletterData, type SendNewsletterResponse, sendNewsletter } from 'sdk';
 import { zSendNewsletterBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
-import { systemUploadPrefix } from 'shared/utils/upload-visibility';
+import { systemUploadPrefix } from 'shared/upload-visibility';
 import type { z } from 'zod';
 import type { ApiError } from '~/lib/api';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';

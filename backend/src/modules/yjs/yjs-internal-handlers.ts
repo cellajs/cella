@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
-import { safeEqual } from 'shared/utils/safe-equal';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { serviceSecret } from '#/env';
 import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-description';
 import { yjsMaterializeBodySchema } from '#/modules/yjs/yjs-schema';
+import { safeEqual } from '#/utils/safe-equal';
 
 /**
  * The Yjs relay's routes, mounted on the internal listener only (lib/listeners.ts): the public API has no path to

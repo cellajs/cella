@@ -1,6 +1,6 @@
 import { redirect } from '@tanstack/react-router';
 import { redeemLtiHandoff } from 'sdk';
-import type { NotificationLinkSearch } from 'shared/utils/notification-link';
+import type { NotificationLinkSearch } from 'shared/notification-link';
 import { ApiError } from '~/lib/api';
 import { keepEmbeddedSessionToken, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
 import { startSignedInApp } from '~/modules/common/app/route-logic';

@@ -9,7 +9,7 @@ Every Node service shares one OpenTelemetry setup and sends traces, metrics and 
 ## Architecture
 
 ```
-            shared/src/otel.ts: one setup for every Node service
+            shared/src/telemetry/otel.ts: one setup for every Node service
           ┌──────────────────────┼──────────────────────┐
           ▼                      ▼                      ▼
     backend image               cdc                    yjs
@@ -67,7 +67,7 @@ Give a new service the parts below. CDC is the reference:
 - [tracing.ts](../../cdc/src/lib/tracing.ts) starts the shared setup under the service's name.
 - [pino.ts](../../cdc/src/lib/pino.ts) ships logs to the same destination.
 - [index.ts](../../cdc/src/index.ts) starts telemetry, then a graceful shutdown that flushes it when the process is told to stop.
-- A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/health-app.ts)).
+- A service that serves HTTP mounts the shared health app ([health-app.ts](../../shared/src/service/health-app.ts)).
 - A service that runs as a `SERVICE` of the backend image starts the backend's SDK from [tracing.ts](../../backend/src/lib/tracing.ts) and imports it on its entry's first line, as a bare import. A `pg` loaded before it makes no query span.
 - A service built on `createBaseApp` declares `baseApp` in `appWorkers`. [tracing.ts](../../backend/src/lib/tracing.ts) then lists its port, and each request makes one server span, the tracing middleware's. Any other listener keeps the HTTP instrumentation's span. CDC and Yjs in their own processes run no HTTP instrumentation: their requests make no span.
 
@@ -87,7 +87,7 @@ Use `@opentelemetry/api` directly in any service with OTel started. CDC's `withS
 
 Three rules keep names alike across services:
 
-- A span name is a constant in [span-names.ts](../../shared/src/tracing/span-names.ts), under its service prefix such as `cdc.*`, never an inline string.
+- A span name is a constant in [span-names.ts](../../shared/src/telemetry/tracing/span-names.ts), under its service prefix such as `cdc.*`, never an inline string.
 - When a group of spans shares attributes, add an attribute builder to the shared tracing module.
 - Attribute keys are dotted lower snake case, such as `activity.subject_id`.
 
@@ -126,7 +126,7 @@ A line that holds a dotted name itself, such as `user.id`, keeps it, and its cam
 
 ## Redaction
 
-Redaction keeps tokens out of telemetry. They travel in request URLs, such as magic-link paths and OAuth callbacks. One function, `scrubUrl` in [scrub-url.ts](../../shared/src/utils/scrub-url.ts), removes them from spans, logs and the browser's reports alike. The span processor in [redacting-span-processor.ts](../../shared/src/tracing/redacting-span-processor.ts) runs before every exporter and also drops the caller's IP address.
+Redaction keeps tokens out of telemetry. They travel in request URLs, such as magic-link paths and OAuth callbacks. One function, `scrubUrl` in [scrub-url.ts](../../shared/src/telemetry/scrub-url.ts), removes them from spans, logs and the browser's reports alike. The span processor in [redacting-span-processor.ts](../../shared/src/telemetry/tracing/redacting-span-processor.ts) runs before every exporter and also drops the caller's IP address.
 
 When you add a token route, add its template to `secretPathTemplates` in scrub-url.ts, and a new token query key to `sensitiveQueryKeys`.
 

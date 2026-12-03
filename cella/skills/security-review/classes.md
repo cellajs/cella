@@ -37,7 +37,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/middlewares/guard/session-cache.ts` (TTL 10 s), `backend/src/middlewares/update-last-seen.ts`.
   - Other session writers: `modules/me/me-handlers.ts`, `modules/me/operations/{revoke-my-sessions,toggle-mfa}.ts`, `modules/user/operations/delete-accounts.ts`, `modules/entities/entities-listeners.ts`, `modules/entities/operations/stream-session-recheck.ts`.
   - `backend/src/modules/oauth-server/provider.ts`: oidc-provider's own cookies, signed with `cookieSecrets`.
-  - `backend/src/utils/hash-token.ts` (session, API key and link lookup by HMAC-SHA-256 of the token under `DATA_HASH_SECRET`) and `shared/src/utils/safe-equal.ts` (hash both sides, then `timingSafeEqual`).
+  - `backend/src/utils/hash-token.ts` (session, API key and link lookup by HMAC-SHA-256 of the token under `DATA_HASH_SECRET`) and `backend/src/utils/safe-equal.ts` (hash both sides, then `timingSafeEqual`).
   - `cella/docs/authentication/SESSIONS.md`. The `Set-Cookie` mentions in `auth/{oauth,totps,passkeys,general}/*-routes.ts` are OpenAPI header documentation only.
 - **Holds:**
   - `cookie-integrity`: an unsigned cookie, a value signed for another cookie name, a past max age, a foreign secret.
@@ -162,7 +162,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/db/tenant-context.ts` (`tenantRead`, `tenantContext`).
   - `backend/src/modules/entities/entities-queries.ts`; `backend/src/modules/memberships/helpers/member-counts.ts`.
   - `backend/src/modules/entities/helpers/dispatch-to-stream.ts` (dispatch and read decisions) and `entities/stream/` (`send-signal.ts`, `audiences.ts`, `build-change.ts`, `subscriber-manager.ts`).
-  - `backend/src/modules/mcp/` (`mcp-tools.ts`, `mcp-server.ts`, `mcp-routes.ts`; no read code of its own); `backend/src/modules/yjs/operations/authorize-yjs-editor.ts` (the document-to-entity access check); `shared/src/utils/yjs-token.ts` (B5).
+  - `backend/src/modules/mcp/` (`mcp-tools.ts`, `mcp-server.ts`, `mcp-routes.ts`; no read code of its own); `backend/src/modules/yjs/operations/authorize-yjs-editor.ts` (the document-to-entity access check); `shared/src/documents/yjs-token.ts` (B5).
   - `getUsersOp` in `backend/src/modules/user/operations/get-users.ts`, query in `user-queries.ts`; `backend/src/permissions/visible-people.ts`.
   - Activities: no read route, and no API code reads the table.
   - Callers: `getValidProduct` in `modules/attachment/operations/{get-attachment,update-attachment,link-attachment-keys}.ts` and `authorize-yjs-editor.ts`; `getValidChannel` in organization, memberships (`get-members`, `list-invitations`, `plan-invites`, `create-memberships`, `delete-memberships`, `update-membership`, `resend-pending-invitation`, `withdraw-pending-invitation`) and service-accounts operations; `resolveCollectionReadFilter` in the attachments list, `get-unseen-counts.ts`, `mark-seen.ts`, `propagation-hints.ts`, `view-read-status.ts`; `splitByPermission` in `delete-attachments.ts`, `delete-organizations.ts`; `filterExistingProductIds` in `entities/embedding-queries.ts`; `checkAccessFanout` in `notification/operations/fan-out.ts`.
@@ -257,7 +257,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Merges:** the upgrade token (short-lived, signed by the backend, verified with the public half in the relay), token audience per document, origin validation at upgrade, awareness payload abuse, `/internal/yjs/materialize` on the internal listener, outside writes, update-log retention, relay outage behaviour, a system admin as the acting user.
 - **Advisories:** 2 (ws origin and memory disclosure).
 - **Files:**
-  - `shared/src/utils/yjs-token.ts`.
+  - `shared/src/documents/yjs-token.ts`.
   - `backend/src/modules/yjs/`: `yjs-routes.ts`, `yjs-handlers.ts`, `yjs-internal-handlers.ts`, `operations/{get-yjs-token,authorize-yjs-editor,materialize-description,record-outside-write}.ts`, `helpers/sign-yjs-token.ts`, `yjs-module.ts`, `yjs-materializers.ts`.
   - `yjs/src/`: `server/{upgrade,ws-server,auth}.ts`, `data/permissions.ts`, `sync/{relay,materialize,sweep,compaction,session-manager}.ts`, `constants.ts`.
   - `backend/src/lib/listeners.ts` (internal listener, `internalSourceRefusal`).
@@ -328,7 +328,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `frontend/src/query/` cache merges. Persisted stores: `ui-store.ts`, `user-store.ts`, `navigation-store.ts`, `board-store.ts`, `offline-files-store.ts`, `docs-search-store.ts` (under `frontend/src/modules/...`) and `frontend/src/query/realtime/sync-store.ts`.
   - `backend/src/utils/merge-patch.ts`: the one merge helper (`applyMergePatch`, RFC 7396, on the row an update locked; `userFlags` merge in SQL, `||` with the nulls stripped). `backend/src/core/stx/*` (stx field maps).
   - `shared/src/config-builder/utils.ts` (`mergeDeep`, config build only; skips `__proto__`, `constructor`, `prototype`).
-  - `shared/src/utils/derive-description-core.ts`, `backend/src/modules/yjs/helpers/sanitize-block-media.ts` (`JSON.parse` of block JSON).
+  - `shared/src/documents/derive-description-core.ts`, `backend/src/modules/yjs/helpers/sanitize-block-media.ts` (`JSON.parse` of block JSON).
   - Test: `backend/tests/security/request-bodies.test.ts`.
 - **Holds:**
   - `request-bodies`: every array and record in the OpenAPI document has a size bound (a record with a million keys).
@@ -370,10 +370,10 @@ One class is one review iteration. The scout verifies every path below at the re
   - `frontend/src/modules/docs/code-viewer.tsx` (shiki `codeToHtml`, used by `docs/viewer-group.tsx`); `frontend/src/modules/ui/chart.tsx` (`<style dangerouslySetInnerHTML>`, used only by stories); `frontend/src/modules/common/themer.ts` (`color` from `appConfig.theme.colors`).
   - Email: `neutralizeBrevoTags` in `backend/src/lib/mailer.ts`; `backend/src/utils/sanitize-email-subject.ts`; templates use `plainText` for subject, preview and greeting (`backend/emails/templates/*.tsx`); `backend/emails/renderer/escape-string.ts`. Other raw sinks: `backend/emails/components/primitives/raw.tsx`, `button.tsx`, `container.tsx`, `backend/emails/renderer/jsx-to-string.ts`.
   - Upload templates: `shared/config/transloadit-config.ts` (public avatar, cover and newsletter; private attachment, whose `use` list exports `':original'`); `backend/src/lib/transloadit.ts` only signs params. Uppy types: `shared/config/config.default.ts`, `frontend/src/modules/attachment/table/use-attachments-upload-dialog.ts`.
-  - CDN origins: `shared/src/config-builder/app-config.ts`, `shared/src/utils/is-cdn-url.ts`.
+  - CDN origins: `shared/src/config-builder/app-config.ts`, `shared/src/is-cdn-url.ts`.
   - Downloads: no `Content-Disposition` in `backend/src`, `frontend/src`, `shared/src` or `cella-cli:src/infra`; downloads are a client `<a download>` of a blob (`frontend/src/lib/export.ts`) or a presigned or CDN URL (`attachment-render.tsx`, `attachments-carousel.tsx`).
   - Awareness: `frontend/src/modules/common/description/collaborative-blocknote.tsx` (sets `user: { name, color }`); peers render with BlockNote `YCursorPlugin`; the relay (`yjs/src/sync/relay.ts`, `yjs/src/constants.ts`) checks awareness client-id ownership, rate and entry counts.
-  - Response headers: the app origin is served by Caddy with a CSP (`cella-cli:src/infra/caddy/Caddyfile`, built by `frontendHeaders` in `shared/src/config-builder/frontend-csp.ts`, which the proxy service's `headers` in `cella/infra/description.yml` names, asserted by `cella-cli:src/infra/tasks/smoke.ts` and `cella-cli:src/infra/tests/unit/caddyfile.test.ts`), plus HSTS, `X-Frame-Options SAMEORIGIN` outside `/embed/`, `nosniff`, referrer, permissions and COOP. The API sets Hono `secureHeaders` (`backend/src/middlewares/app.ts`, `shared/src/health-app.ts`) with no CSP of its own; the bucket and CDN set none in `cella-cli:src/infra/`.
+  - Response headers: the app origin is served by Caddy with a CSP (`cella-cli:src/infra/caddy/Caddyfile`, built by `frontendHeaders` in `shared/src/frontend-csp.ts`, which the proxy service's `headers` in `cella/infra/description.yml` names, asserted by `cella-cli:src/infra/tasks/smoke.ts` and `cella-cli:src/infra/tests/unit/caddyfile.test.ts`), plus HSTS, `X-Frame-Options SAMEORIGIN` outside `/embed/`, `nosniff`, referrer, permissions and COOP. The API sets Hono `secureHeaders` (`backend/src/middlewares/app.ts`, `shared/src/service/health-app.ts`) with no CSP of its own; the bucket and CDN set none in `cella-cli:src/infra/`.
   - CSP shape: `script-src 'self'`, with `*.gleap.io` under `has.chatSupport` (no `unsafe-inline`, no `unsafe-eval`), `style-src 'self' 'unsafe-inline'`, `img-src 'self' blob: https: data:`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `connect-src` lists the API, Yjs, S3, maps and the monitoring DSN's origin, Transloadit under `has.uploads` and gleap under `has.chatSupport`.
 - **Holds:**
   - `tests/emails/email-escaping`: a sender, org, actor or context name cannot inject a link into invite, mention and digest mail; button text cannot inject markup into the Outlook fallback; subject and preview stay unescaped while the rendered mail escapes once.
@@ -394,7 +394,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `frontend/src/modules/common/uploader/helpers/uppy-helpers.ts`: `@uppy/url` with `COMPANION_URL` and `COMPANION_ALLOWED_HOSTS` from `@uppy/transloadit`; used by `open-image-upload.ts` and `blocknote/custom-file-panel/uppy-upload-panel.tsx`.
   - `backend/src/lib/health-probe.ts` (caller `backend/src/lib/health.ts`), `backend/src/lib/geoip.ts`, `backend/src/lib/mailer.ts` (Brevo), `yjs/src/sync/materialize.ts` (the relay's materialize call), CIMD and provider fetches in `backend/src/modules/oauth-server/`.
   - `backend/src/lib/guarded-fetch.ts` is the one fetch of an address a tenant, a member or a third party supplies: the CIMD fetch (`providerFetch` in `provider.ts`), the LTI calls and `backend/src/modules/link-cards/`. It vets each hop with `isPublicDestination` in `backend/src/utils/ip-subnet.ts` and connects to the vetted address.
-  - The service code is `backend/src/modules/oauth-server/worker/oauth-worker-entry.ts` and `backend/src/modules/mcp/worker/mcp-worker-entry.ts`, each a `SERVICE` of the backend image (`waitForBackend` in `shared/src/utils/wait-for-backend.ts`). `mcp-tools.ts` uses an in-process `app.fetch`, not a network call.
+  - The service code is `backend/src/modules/oauth-server/worker/oauth-worker-entry.ts` and `backend/src/modules/mcp/worker/mcp-worker-entry.ts`, each a `SERVICE` of the backend image (`waitForBackend` in `shared/src/service/wait-for-backend.ts`). `mcp-tools.ts` uses an in-process `app.fetch`, not a network call.
   - `cdc/` has only a WebSocket client (`cdc/src/network/websocket-client.ts`). `backend/src/lib/transloadit.ts` only signs params. S3: `backend/src/lib/object-storage.ts` builds a client for `https://${appConfig.s3.host}`.
   - `backend/src/modules/push/helpers/push-service-endpoint.ts` and `push-sender.ts` (endpoint allowlist).
 - **Holds:**
@@ -403,7 +403,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `oauth-metadata-fetch-ssrf`: a client id on a link-local address is refused by the guarded fetch before any request; the provider adds its 5 KiB cap and 2.5 s timeout.
   - `backend/src/lib/guarded-fetch.test.ts` and `backend/tests/link-cards.test.ts`: private, mapped and literal addresses, a redirect into a private address or past the limit, HTTPS to HTTP, a lying `Content-Length`, a gzip body past the cap, a stall, and a host that answers the check with one address and the connection with another; link cards refuse sign-in details, other ports and non-public literals before fetching, and store only sniffed JPEG, PNG, GIF or WebP.
 - **Asks:** one outbound policy, decided once before link cards and webhooks ship: destination rule (private ranges and the metadata address refused), redirect limit, size and time caps, no credentials forwarded; today's sites against it as a table.
-- **Not this class:** provider claims, `redirect_uri` handling and `state`/open redirect belong to A4. Mail content and templating belong to D3. Cloud metadata address blocking at the network layer belongs to F3 (M3 is noted here). SVG and HTML uploads, signed URL scope and `logo_uri` rendering belong to C4 and C6. Companion's own fetching of user URLs happens at Transloadit; CSP `connect-src` for it is in `shared/src/config-builder/frontend-csp.ts`.
+- **Not this class:** provider claims, `redirect_uri` handling and `state`/open redirect belong to A4. Mail content and templating belong to D3. Cloud metadata address blocking at the network layer belongs to F3 (M3 is noted here). SVG and HTML uploads, signed URL scope and `logo_uri` rendering belong to C4 and C6. Companion's own fetching of user URLs happens at Transloadit; CSP `connect-src` for it is in `shared/src/frontend-csp.ts`.
 
 ### C6 Files and storage
 - **Gain:** cross-tenant read, code execution in a browser.
@@ -414,7 +414,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/attachment/operations/`: `get-presigned-urls.ts`, `create-attachments.ts`, `link-attachment-keys.ts`, `release-replaced-images.ts`, `delete-attachments.ts`.
   - `backend/src/lib/object-storage.ts` (S3 client, `storedObjectSize`, `deleteStoredObjects`, `deleteStoredPrefix`), `backend/src/lib/transloadit.ts` (+ `transloadit.test.ts`), `backend/src/db/storage-columns.ts`.
   - The `me` upload token: `backend/src/modules/me/operations/get-upload-token.ts` (route in `me-routes.ts`, handler in `me-handlers.ts`).
-  - Templates: `shared/config/transloadit-config.ts`; visibility: `shared/src/utils/upload-visibility.ts`.
+  - Templates: `shared/config/transloadit-config.ts`; visibility: `shared/src/upload-visibility.ts`.
   - Sweep: `backend/src/modules/entities/operations/clear-deleted-storage.ts`, queue `modules/entities/deleted-storage-db.ts`.
   - Tests: `backend/tests/deleted-storage.test.ts`, `backend/tests/replaced-images.test.ts`.
   - Frontend: `frontend/src/modules/attachment/{file-url.ts,helpers/parse-uploaded.ts,offline/{download-service,upload-service,storage-service,attachments-db}.ts}`, `common/uploader/helpers/{uppy-helpers,fresh-assembly-options}.ts`, `frontend/src/query/local-user-db.ts`.
@@ -481,7 +481,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `backend/src/db/secret-columns.ts` (registry, pattern, `secretColumnsOf`).
   - `backend/src/lib/redact-keys.ts`; `backend/src/lib/pino.ts` (adds `req.headers.authorization` and `req.headers.cookie`); `cdc/src/lib/pino.ts` and `yjs/src/lib/pino.ts` reuse `redactPaths`.
-  - `shared/src/tracing/redacting-span-processor.ts` (scrubs every span), `shared/src/utils/scrub-url.ts` (key list), `shared/src/otel.ts` (http, undici, pg instrumentations).
+  - `shared/src/telemetry/tracing/redacting-span-processor.ts` (scrubs every span), `shared/src/telemetry/scrub-url.ts` (key list), `shared/src/telemetry/otel.ts` (http, undici, pg instrumentations).
   - `backend/src/lib/error.ts` (`exposesServerMessages`, `hideIfServerError`, `appErrorHandler`).
   - `backend/src/utils/data-encryption.ts` (AES-256-GCM, HKDF per purpose); users: `modules/auth/totps/helpers/totp-secret-encryption.ts`, `modules/oauth-server/keystore.ts`, `utils/list-page.ts` (page tokens, a purpose per list and params).
   - `backend/src/utils/hash-pii.ts`, `hash-token.ts`.
@@ -508,7 +508,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cella/docs/PERMISSIONS.md` (the Refusals table).
   - `backend/src/modules/user/operations/get-users.ts`, `get-user.ts` (`getUsersOp`, `getUserOp`).
   - `backend/src/middlewares/rate-limiter/limiters.ts`.
-  - `shared/src/utils/safe-equal.ts`: the code's own comparison helper (the hono `timingSafeEqual` is not imported).
+  - `backend/src/utils/safe-equal.ts`: the code's own comparison helper (the hono `timingSafeEqual` is not imported).
   - Call sites: `isRecognizedBrowser` in `check-email` (`auth/general/general-handlers.ts`), `magicLinkLimiter.exempt`, `send-magic-link.ts`; `maySignUp` in `send-magic-link.ts` and `handle-oauth-callback.ts`; `findUserByEmail` in anonymous paths (`send-magic-link.ts`, `modules/requests/operations/create-request.ts`, `handle-oauth-callback.ts`, `provision-sso-user.ts`).
   - Tests: `backend/tests/security/{account-enumeration,product-existence,member-visibility,user-organizations,pending-invitations}.test.ts`.
 - **Holds:**
@@ -594,17 +594,17 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Merges:** an exception that ends a service, fail-open when a dependency is down (the limiter store, a cache, Brevo, S3, Transloadit, the OAuth service, the relay, CDC lag), a database failure during a second-factor check (holds), `onError` output, health endpoint exposure, migrations swallowing errors, alerts on lockouts and admin sign-ins, OTel export failure.
 - **Advisories:** 2 (yaml uncaught exception, node-server unparsable Host).
 - **Files:**
-  - `shared/src/utils/worker-lifecycle.ts` (`setupGracefulShutdown`), used by `backend/src/main.api.ts`, `cdc/src/index.ts`, `yjs/src/index.ts`, `backend/src/lib/jobs-worker.ts`, the mcp and oauth worker entries; not installed when `inProcess`.
+  - `shared/src/service/worker-lifecycle.ts` (`setupGracefulShutdown`), used by `backend/src/main.api.ts`, `cdc/src/index.ts`, `yjs/src/index.ts`, `backend/src/lib/jobs-worker.ts`, the mcp and oauth worker entries; not installed when `inProcess`.
   - Entries: `backend/src/main.ts` (modes, `exitOnStartFailure`), `backend/src/main.api.ts`, `cdc/src/cdc-worker.ts`, `yjs/src/yjs-worker.ts`, `backend/src/main.migrate.ts`.
   - `backend/src/lib/error.ts` (`toClientError`, `appErrorHandler`, pool timeout to 503).
-  - Health: `backend/src/lib/{health,health-helpers,health-probe,jobs-health}.ts`, `shared/src/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-helpers.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
+  - Health: `backend/src/lib/{health,health-helpers,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-helpers.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
   - Limiter store failure: `backend/src/middlewares/rate-limiter/{helpers,tiers,core}.ts`.
   - Mail: `backend/src/lib/mailer.ts` (`sendBatch`, `postToBrevo`).
   - Storage: `backend/src/lib/object-storage.ts`, `modules/attachment/helpers/stored-file.ts`, `operations/{create-attachments,link-attachment-keys}.ts`, `signed-url.ts`, `backend/src/lib/transloadit.ts`, `modules/me/operations/get-upload-token.ts`.
   - OAuth: `backend/src/modules/oauth-server/{verify-access-token,keystore,grant-policy}.ts`, `backend/src/middlewares/guard/{token-grant-cache,service-guard}.ts`.
   - Sessions: `backend/src/modules/auth/core/sessions/operations/{resolve-session,create-session}.ts`, `notify-sign-in.ts`.
   - CDC: `cdc/src/pipeline/{replication,handle-message}.ts`, `cdc/src/services/{flush-buffer,replication-state,failure,setup-check,cdc-metrics,transaction-buffer}.ts`, `cdc/src/network/health-reporter.ts`. Yjs: `yjs/src/server/{upgrade,rate-limiter}.ts`, `yjs/src/data/permissions.ts`.
-  - `shared/src/otel.ts`, `shared/src/pino.ts`, `backend/src/lib/tracing.ts`.
+  - `shared/src/telemetry/otel.ts`, `shared/src/telemetry/pino.ts`, `backend/src/lib/tracing.ts`.
   - Migrations: `backend/scripts/migrations/{10-cdc,10-rls,10-immutability,10-unlogged,10-jobs,99-verify}.migration.ts`, `backend/tests/integration/schema-verification.test.ts`.
   - Jobs: `backend/src/lib/{jobs,pg-boss,jobs-worker}.ts`; cron jobs `notification-digest`, `tenants-removal`, `deleted-storage-cleanup`, `lti.rotate-connection-keys` (in `*-module.ts`), `retryLimit: 0`. Retention is the `10-retention.migration.ts` partition procedure; no `sweepRules` job exists in this checkout.
 - **Holds:**
@@ -627,7 +627,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `pnpm-workspace.yaml`: `allowBuilds`, `blockExoticSubdeps`, `minimumReleaseAge` (with an exclude for `@cellajs/cli`), `overrides`, `updateConfig.ignoreDependencies`. No `trustPolicy`, `onlyBuiltDependencies` or `.npmrc`.
   - `package.json` (`packageManager`).
   - `.github/workflows/ci.yml`, `.github/workflows/release.yml` (no `.github/actions`); `lefthook.yaml`.
-  - `shared/src/config-builder/frontend-csp.ts`, set by `cella-cli:src/infra/caddy/Caddyfile` from `{$FRONTEND_CSP}`.
+  - `shared/src/frontend-csp.ts`, set by `cella-cli:src/infra/caddy/Caddyfile` from `{$FRONTEND_CSP}`.
   - Dockerfiles: `Dockerfile`, `cella-cli:src/infra/agent/Dockerfile`, `cella-cli:src/infra/caddy/Dockerfile`, `backend/db/Dockerfile`.
   - `pnpm cella audit` lives in `@cellajs/cli` (not in this repo; `.github/SECURITY.md` names it); the repo config is the `updateConfig` block in `pnpm-workspace.yaml`.
   - CI has no merge queue (`ci.yml` says so).

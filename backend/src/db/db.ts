@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { appConfig } from 'shared';
-import { resolvePostgresSslCa } from 'shared/utils/postgres-tls';
+import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
 import { createPgConnection, type DB, isPool, type SessionTimeouts } from '#/db/create-connection';
 import { migrateSessionTimeouts } from '#/db/migrate-timeouts';
 import { env } from '#/env';

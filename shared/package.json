@@ -11,11 +11,6 @@
   "exports": {
     ".": "./index.ts",
     "./*": "./src/*.ts",
-    "./utils/*": "./src/utils/*.ts",
-    "./cli-utils/*": "./src/cli-utils/*.ts",
-    "./testing/*": "./src/testing/*.ts",
-    "./blocknote": "./src/utils/text-from-block.ts",
-    "./health-app": "./src/health-app.ts",
     "./transloadit-config": "./config/transloadit-config.ts",
     "./config/*": "./config/*.ts"
   },

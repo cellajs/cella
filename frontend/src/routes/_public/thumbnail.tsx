@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { appConfig } from 'shared';
-import { fileKindNames } from 'shared/utils/file-kind';
+import { fileKindNames } from 'shared/file-kind';
 import { z } from 'zod';
 import { FileKindThumbnail, ThumbnailPage } from '~/modules/common/thumbnail-page';
 

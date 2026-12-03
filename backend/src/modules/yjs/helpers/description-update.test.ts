@@ -1,5 +1,5 @@
-import { yjsFragmentName } from 'shared/utils/yjs-protocol';
-import { buildYjsSeed } from 'shared/utils/yjs-seed';
+import { yjsFragmentName } from 'shared/documents/yjs-protocol';
+import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { descriptionToUpdate, stateToBlocksJson } from './description-update';

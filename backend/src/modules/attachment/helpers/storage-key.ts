@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
-import { isOrganizationKey } from 'shared/utils/media-ref';
-import { isLocalStorageKey } from 'shared/utils/storage-key';
+import { isOrganizationKey } from 'shared/documents/media-ref';
+import { isLocalStorageKey } from 'shared/storage-key';
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
 
 /** The storage key of a URL on the public CDN, without the leading slash an upload path may keep; null for any other URL. */

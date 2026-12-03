@@ -2,7 +2,7 @@ import i18n, { type InitOptions } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import { appConfig } from 'shared';
-import { addI18nFormatters, i18nDefaultVariables } from 'shared/utils/i18n-text';
+import { addI18nFormatters, i18nDefaultVariables } from 'shared/i18n-text';
 import { z } from 'zod';
 import { env } from '~/env';
 import { lazyLocaleBackend, locales } from '~/lib/i18n-locales';

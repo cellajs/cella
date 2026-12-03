@@ -1,7 +1,7 @@
 import { type ComponentProps, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { YjsDocScope } from 'shared';
-import type { YjsRefusal } from 'shared/utils/yjs-protocol';
+import type { YjsRefusal } from 'shared/documents/yjs-protocol';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';

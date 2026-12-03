@@ -3,7 +3,7 @@ import { createReactBlockSpec } from '@blocknote/react';
 import i18n from 'i18next';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon, MessageCircleIcon } from 'lucide-react';
 import { typedEntries } from 'shared';
-import { type NotifyType, notifyConfig } from 'shared/utils/blocknote-schema-configs';
+import { type NotifyType, notifyConfig } from 'shared/documents/blocknote-schema-configs';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import {

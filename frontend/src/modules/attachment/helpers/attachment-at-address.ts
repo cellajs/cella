@@ -1,4 +1,4 @@
-import { isOrganizationKey, mediaStorageOrigins } from 'shared/utils/media-ref';
+import { isOrganizationKey, mediaStorageOrigins } from 'shared/documents/media-ref';
 import { isOriginIn } from 'shared/utils/url-origin';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { findAttachmentInCache } from '~/modules/attachment/query';

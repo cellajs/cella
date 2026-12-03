@@ -1,4 +1,4 @@
-import { isSignableKey } from 'shared/utils/storage-key';
+import { isSignableKey } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { deleteStoredObjects, isObjectStorageConfigured } from '#/lib/object-storage';
 import { cancelAssembly } from '#/lib/transloadit';

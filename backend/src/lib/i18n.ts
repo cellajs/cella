@@ -1,7 +1,7 @@
 import process from 'node:process';
 import i18n, { type InitOptions } from 'i18next';
 import { appConfig } from 'shared';
-import { addI18nFormatters, i18nDefaultVariables } from 'shared/utils/i18n-text';
+import { addI18nFormatters, i18nDefaultVariables } from 'shared/i18n-text';
 import { locales } from '#/lib/i18n-locales';
 
 /** All backend translations load at once during server start. */

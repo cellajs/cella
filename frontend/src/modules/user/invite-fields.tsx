@@ -1,7 +1,7 @@
 import { PlusIcon } from 'lucide-react';
 import { type ClipboardEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lowercaseLabel } from 'shared/utils/i18n-text';
+import { lowercaseLabel } from 'shared/i18n-text';
 import { tileTones } from '~/modules/common/expandable-tile';
 import { StatusDot } from '~/modules/common/status-dot';
 import { FormControl, FormItem, FormLabel } from '~/modules/ui/field';

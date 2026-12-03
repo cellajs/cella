@@ -1,6 +1,6 @@
 import type { Pgoutput } from 'pg-logical-replication';
 import type { ChannelIdColumns } from 'shared';
-import type { PermissionRowData } from 'shared/permissions/permission-row-data';
+import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { auditOnlyColumns, WireActivity } from '#/modules/activities/activities-schema';
 import { createActivity } from '../services/create-activity';

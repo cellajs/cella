@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { invokeToken, sendMagicLink } from 'sdk';
+import { buildNotificationPath } from 'shared/notification-link';
 import { nanoid } from 'shared/utils/nanoid';
-import { buildNotificationPath } from 'shared/utils/notification-link';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';

@@ -19,8 +19,8 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { findSummarySource } from 'shared/utils/derive-description-core';
-import { maxFilesPerUpload } from 'shared/utils/upload-visibility';
+import { findSummarySource } from 'shared/documents/derive-description-core';
+import { maxFilesPerUpload } from 'shared/upload-visibility';
 import type { Awareness } from 'y-protocols/awareness';
 import type { XmlFragment } from 'yjs';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';

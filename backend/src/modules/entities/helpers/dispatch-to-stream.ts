@@ -10,7 +10,7 @@ import {
   isUnpublishedDraft,
   type SubjectForPermission,
 } from 'shared';
-import type { PermissionRowData } from 'shared/permissions/permission-row-data';
+import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { issueRangeKey, readClassOf } from '#/middlewares/range-answers';

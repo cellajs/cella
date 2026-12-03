@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { getMe, sendStepUpCode, stepUp } from 'sdk';
-import type { SessionLostType } from 'shared/utils/session-lost';
+import type { SessionLostType } from 'shared/session-lost';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';

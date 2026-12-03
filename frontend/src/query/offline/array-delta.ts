@@ -1,6 +1,6 @@
-import type { ArrayDelta } from 'shared/utils/array-delta';
+import type { ArrayDelta } from 'shared/sync/array-delta';
 
-export { type ArrayDelta, isArrayDelta } from 'shared/utils/array-delta';
+export { type ArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 
 /**
  * Returns the minimal `{ add, remove }` diff.

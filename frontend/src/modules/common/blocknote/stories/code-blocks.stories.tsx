@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
+import type { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { expect, waitFor } from 'storybook/test';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { withApp } from '~/stories/with-app';

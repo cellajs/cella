@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { isProduct, type ProductEntityType } from 'shared';
-import { activityAttrs, cdcAttrs, cdcSpanNames } from 'shared/tracing';
+import { activityAttrs, cdcAttrs, cdcSpanNames } from 'shared/telemetry/tracing';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
 import { cdcDb } from '../lib/db';

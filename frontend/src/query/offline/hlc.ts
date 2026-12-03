@@ -1,4 +1,4 @@
-import { formatHlc } from 'shared/utils/hlc';
+import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';
 
 /** Unique per browser tab, generated once per page load: carried as `stx.sourceId` and compared for echo checks on stream changes. */

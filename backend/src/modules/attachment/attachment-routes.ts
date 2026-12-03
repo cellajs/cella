@@ -1,4 +1,4 @@
-import { batchUpdateMax } from 'shared/sync-pace';
+import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
 import { rangeKeyParameter, sharedRangeAnswers } from '#/middlewares/range-answers';

@@ -1,7 +1,7 @@
 import { context, TraceFlags, trace } from '@opentelemetry/api';
 import { and, eq, sql } from 'drizzle-orm';
 import { getAttachment, listAttachments } from 'sdk';
-import { createOtelSDK } from 'shared/otel';
+import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb } from '#/db/db';
 import { type ActiveDays, calendarDay, nextActiveDays, noDayBefore, stampActiveDays, usageDays } from '#/middlewares/active-days';

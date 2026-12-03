@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { appConfig, type EnabledOAuthProvider } from 'shared';
-import { buildNotificationPath } from 'shared/utils/notification-link';
+import { buildNotificationPath } from 'shared/notification-link';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';

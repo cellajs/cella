@@ -1,11 +1,11 @@
 import { blockToNode, createExtension, type ExtensionOptions, nodeToBlock } from '@blocknote/core';
 import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
-import { mediaBlockTypes } from 'shared/blocknote';
+import type { MediaRefContext } from 'shared/documents/media-ref';
+import { mediaBlockTypes } from 'shared/documents/text-from-block';
+import { isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
+import { maxFilesPerUpload } from 'shared/upload-visibility';
 import { isRecord } from 'shared/utils/as-record';
-import type { MediaRefContext } from 'shared/utils/media-ref';
-import { maxFilesPerUpload } from 'shared/utils/upload-visibility';
-import { isRefusedMediaBlock } from 'shared/utils/validate-block-media-urls';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import { flagUploading, isFlaggedUploading } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';

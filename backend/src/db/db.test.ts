@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { appConfig, type ConfigMode } from 'shared';
-import { testDatabaseUrl } from 'shared/test-db';
+import { testDatabaseUrl } from 'shared/testing/test-db';
 import { describe, expect, it, vi } from 'vitest';
 import { createPgConnection } from '#/db/create-connection';
 import { overrideConfig } from '../../tests/fixtures';

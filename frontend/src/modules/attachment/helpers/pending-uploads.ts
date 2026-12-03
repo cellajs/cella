@@ -1,9 +1,9 @@
 import type { Attachment } from 'sdk';
-import { attachmentIdOf } from 'shared/blocknote';
-import { getFirstName } from 'shared/utils/get-first-name';
-import { hasCloudFile } from 'shared/utils/storage-key';
+import { attachmentIdOf } from 'shared/documents/text-from-block';
+import { hasCloudFile } from 'shared/storage-key';
 import type { TKey } from '~/lib/i18n-locales';
 import { userStore } from '~/modules/user/user-store';
+import { getFirstName } from '~/utils/get-first-name';
 
 /** An attachment whose file has not reached storage yet, seen from a device that does not hold it. */
 export interface PendingUpload {

@@ -1,6 +1,6 @@
 import { defineScreenshotsBase, type Page } from '@cellajs/cli/screenshots';
 import { listMyMemberships, listOrganizations } from '../sdk/gen/index.ts';
-import { fileKindNames } from '../shared/src/utils/file-kind.ts';
+import { fileKindNames } from '../shared/src/file-kind.ts';
 import { apiClient, openMenuSheet } from './a11y.ts';
 
 /**

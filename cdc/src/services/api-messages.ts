@@ -1,6 +1,6 @@
 import { hierarchy, type ProductEntityType } from 'shared';
-import type { PermissionRowData } from 'shared/permissions/permission-row-data';
-import type { TraceContext } from 'shared/tracing';
+import type { PermissionRowData } from 'shared/sync/permission-row-data';
+import type { TraceContext } from 'shared/telemetry/tracing';
 import type { OwnActivityColumns } from '#/lib/activity-bus';
 import type { CdcMessageInput } from '#/lib/cdc-websocket';
 import type { auditOnlyColumns } from '#/modules/activities/activities-schema';

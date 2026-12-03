@@ -2,8 +2,8 @@ import { createExtension, type ExtensionOptions, type Props } from '@blocknote/c
 import { onlineManager } from '@tanstack/react-query';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { ResolveLinkCardResponse } from 'sdk';
-import type { linkCardConfig } from 'shared/utils/blocknote-schema-configs';
-import { isLinkCardUrl } from 'shared/utils/validate-block-media-urls';
+import type { linkCardConfig } from 'shared/documents/blocknote-schema-configs';
+import { isLinkCardUrl } from 'shared/documents/validate-block-media-urls';
 import { linkCardsExtension } from '~/modules/common/blocknote/custom-elements/link-card/link-card-block';
 import { resolveLinkCardOptions } from '~/modules/common/blocknote/custom-elements/link-card/query';
 import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';

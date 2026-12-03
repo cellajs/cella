@@ -1,8 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { CreateClientConfig } from 'sdk/client.gen';
 import { appConfig } from 'shared';
+import { embeddedSessionHeader } from 'shared/embedded-session';
 import { currentSchemaVersion } from 'shared/schema-evolution';
-import { embeddedSessionHeader } from 'shared/utils/embedded-session';
 import { ApiError, type ApiErrorInit, gatewayStatuses } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { recordReportedBudgets } from '~/lib/reported-budgets';

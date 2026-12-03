@@ -1,5 +1,5 @@
-import { codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
-import { codeLanguages } from 'shared/utils/file-kind';
+import { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
+import { codeLanguages } from 'shared/file-kind';
 
 type CodeLanguage = keyof typeof codeBlockConfig.supportedLanguages;
 

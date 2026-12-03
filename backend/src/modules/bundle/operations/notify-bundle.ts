@@ -1,5 +1,4 @@
 import type { z } from '@hono/zod-openapi';
-import { safeEqual } from 'shared/utils/safe-equal';
 import { AppError } from '#/core/error';
 import { tenantReadById } from '#/db/tenant-context';
 import { assemblyOutcome, parseAssemblyStatus, verifyCallbackSignature } from '#/lib/transloadit';
@@ -8,6 +7,7 @@ import type { bundleNotifyFormSchema, bundleNotifyQuerySchema } from '#/modules/
 import { settleBundleVolume } from '#/modules/bundle/operations/settle-bundle-volume';
 import type { tenantOrgParamSchema } from '#/schemas';
 import { hashToken } from '#/utils/hash-token';
+import { safeEqual } from '#/utils/safe-equal';
 
 type NotifyInput = z.infer<typeof tenantOrgParamSchema> & z.infer<typeof bundleNotifyQuerySchema> & z.infer<typeof bundleNotifyFormSchema>;
 

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { EntityType, ResourceType } from 'shared';
-import { securityEventPrefix } from 'shared/utils/worker-env';
+import { securityEventPrefix } from 'shared/sync/replication';
 import type { Env } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { onBackendModuleRegister } from '#/lib/module';

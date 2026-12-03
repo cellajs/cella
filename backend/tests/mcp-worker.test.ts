@@ -1,6 +1,6 @@
 import { getMcpProtectedResourceMetadata } from 'sdk';
 import { appConfig } from 'shared';
-import { setupGracefulShutdown } from 'shared/utils/worker-lifecycle';
+import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { otel } from '#/lib/tracing';
 import { resourceUri } from '#/modules/oauth-server/resources';
@@ -20,7 +20,7 @@ vi.mock('@hono/node-server', async (importOriginal) => ({
     return { close: () => {} };
   }),
 }));
-vi.mock('shared/utils/worker-lifecycle', () => ({ setupGracefulShutdown: vi.fn() }));
+vi.mock('shared/service/worker-lifecycle', () => ({ setupGracefulShutdown: vi.fn() }));
 // The worker starts telemetry; a test exports none.
 vi.mock('#/lib/tracing', async (importOriginal) => {
   const { otel } = await importOriginal<typeof import('#/lib/tracing')>();

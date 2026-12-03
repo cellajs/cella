@@ -1,5 +1,5 @@
 import { PgBoss } from 'pg-boss';
-import { testRuntimeDatabaseUrl } from 'shared/test-db';
+import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureQueues, scheduleJobs } from '#/lib/jobs';
 import { mapJobsComponent, readJobsHealth } from '#/lib/jobs-health';

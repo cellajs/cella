@@ -1,6 +1,6 @@
 import { createElement, Fragment, type ReactNode } from 'react';
 import { appConfig } from 'shared';
-import { isSessionLost } from 'shared/utils/session-lost';
+import { isSessionLost } from 'shared/session-lost';
 import { ApiError } from '~/lib/api';
 import { endSession } from '~/modules/auth/end-session';
 import { ApiErrorDescription } from '~/modules/common/toaster/api-error-description';

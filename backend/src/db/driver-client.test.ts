@@ -1,4 +1,4 @@
-import { testDatabaseUrl } from 'shared/test-db';
+import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createPgConnection, isPool } from '#/db/create-connection';
 

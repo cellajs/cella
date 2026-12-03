@@ -1,6 +1,6 @@
 import type pg from 'pg';
-import { benchUuidPrefix } from 'shared/utils/bench-identity';
 import type { DB } from '#/db/create-connection';
+import { benchUuidPrefix } from '#/utils/bench-identity';
 
 export interface BenchSeedContext {
   now: string;

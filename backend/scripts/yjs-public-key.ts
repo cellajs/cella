@@ -1,4 +1,4 @@
-import { yjsTokenPublicKey } from 'shared/utils/yjs-token';
+import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { serviceSecret } from '#/env';
 
 /**

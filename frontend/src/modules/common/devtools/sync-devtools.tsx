@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { computeSpanStats } from 'shared/tracing';
+import { computeSpanStats } from 'shared/telemetry/tracing';
 import { clearSpans, getSpans, type SpanData, subscribeToSpans } from '~/lib/tracing';
 import { CloseButton } from '~/modules/common/close-button';
 import { Button } from '~/modules/ui/button';

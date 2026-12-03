@@ -1,6 +1,6 @@
 import { BlockNoteEditor } from '@blocknote/core';
-import { parseBlocks } from 'shared/blocknote';
-import { parseMediaRef } from 'shared/utils/media-ref';
+import { parseMediaRef } from 'shared/documents/media-ref';
+import { parseBlocks } from 'shared/documents/text-from-block';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';

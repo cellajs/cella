@@ -1,6 +1,5 @@
 import type { Context } from 'hono';
-import { embeddedSessionHeader, embeddedSessionParam } from 'shared/utils/embedded-session';
-import { safeEqual } from 'shared/utils/safe-equal';
+import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { loadCachedSession } from '#/middlewares/guard/session-cache';
@@ -10,6 +9,7 @@ import { findSessionBySecret } from '#/modules/auth/core/sessions/sessions-queri
 import type { UserWithActivity } from '#/modules/user/helpers/select';
 import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
+import { safeEqual } from '#/utils/safe-equal';
 
 /** Sessions are read on the base pool: every request reads one, and so do processes without the API's context. */
 const dbCtx = { var: { db: baseDb } };

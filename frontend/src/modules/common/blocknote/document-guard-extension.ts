@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import { Fragment, type Mark, type Node as PMNode, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { bracketDepth, documentRequestBytes, maxBlockDepth, maxDocumentRequestBytes } from 'shared/utils/document-limits';
+import { bracketDepth, documentRequestBytes, maxBlockDepth, maxDocumentRequestBytes } from 'shared/documents/document-limits';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
 import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
 import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';

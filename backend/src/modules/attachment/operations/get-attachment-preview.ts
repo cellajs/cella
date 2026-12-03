@@ -1,7 +1,7 @@
 import { appConfig, isBoundRow } from 'shared';
-import { type FileKindName, fileKindOf } from 'shared/utils/file-kind';
+import { type FileKindName, fileKindOf } from 'shared/file-kind';
+import { buildNotificationLink } from 'shared/notification-link';
 import { formatBytes } from 'shared/utils/format-bytes';
-import { buildNotificationLink } from 'shared/utils/notification-link';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { homeChannelOf } from '#/db/utils/home-channel';

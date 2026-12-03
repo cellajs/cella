@@ -3,7 +3,7 @@ import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { type AppServiceConfig, appConfig } from 'shared';
 import type { AppWorker } from 'shared/config-builder/types';
 import { appWorkers } from 'shared/config-builder/workers.app';
-import { createOtelSDK, type OtelSDK } from 'shared/otel';
+import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { env } from '#/env';
 import { otlpSink, serviceName } from '#/lib/otel-env';
 

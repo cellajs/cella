@@ -1,7 +1,7 @@
 import { asc, gt, inArray } from 'drizzle-orm';
 import { appConfig, isProduct, type ProductEntityType } from 'shared';
-import { isOrganizationKey } from 'shared/utils/media-ref';
-import { isLocalStorageKey, isSignableKey } from 'shared/utils/storage-key';
+import { isOrganizationKey } from 'shared/documents/media-ref';
+import { isLocalStorageKey, isSignableKey } from 'shared/storage-key';
 import { baseDb } from '#/db/db';
 import { imageColumns } from '#/db/storage-columns';
 import { tenantContextById } from '#/db/tenant-context';

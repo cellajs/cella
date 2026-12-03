@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/test-db';
+import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
 
 const testMode = process.env.TEST_MODE || 'core';

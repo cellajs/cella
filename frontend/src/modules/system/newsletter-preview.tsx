@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { appConfig } from 'shared';
-import { systemUploadPrefix } from 'shared/utils/upload-visibility';
+import { systemUploadPrefix } from 'shared/upload-visibility';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
 import { useDraftStore } from '~/modules/common/form-draft/draft-store';
 import { Spinner } from '~/modules/common/spinner';

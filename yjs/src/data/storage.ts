@@ -1,6 +1,6 @@
 import { and, eq, inArray, lt, max, sql, TransactionRollbackError } from 'drizzle-orm';
 import type { YjsDocKey, YjsDocScope } from 'shared';
-import type { YjsSeed } from 'shared/utils/yjs-seed';
+import type { YjsSeed } from 'shared/documents/yjs-seed';
 import type { Tx } from '#/db/create-connection';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';

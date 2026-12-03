@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo, type SubjectForPermission } from 'shared';
-import { isSignableKey, variantKeyOf } from 'shared/utils/storage-key';
+import { isSignableKey, variantKeyOf } from 'shared/storage-key';
 import type { ActorBinding, ActorContext } from '#/core/context';
 import { publicTenantRead, tenantRead } from '#/db/tenant-context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';

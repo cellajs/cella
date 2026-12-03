@@ -1,5 +1,5 @@
 import type { EntityActionType, SubjectForPermission } from 'shared';
-import type { StreamSignalType } from 'shared/stream-signal-types';
+import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 
 /** Who a signal goes to. The server decides, as it does for a change: a client subscribes to no signal. */
 export type Audience = { kind: 'user'; userId: string } | { kind: 'readers'; subject: SubjectForPermission; action: EntityActionType };

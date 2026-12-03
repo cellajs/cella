@@ -126,7 +126,7 @@ A secret's stored name never changes, since the secret's resources are named by 
 
 The engine checks the file at load and stops with the path of the key it refuses.
 
-The file holds no code of the app's: a store kind or an env value it cannot state becomes an engine field. To point at app code, it uses a reference, `<path>#<export>`: a file under `shared/` or `cella/infra/` and an export of it. The `frontend` service names the proxy's headers this way, as `frontendHeaders` in [frontend-csp.ts](../../shared/src/config-builder/frontend-csp.ts).
+The file holds no code of the app's: a store kind or an env value it cannot state becomes an engine field. To point at app code, it uses a reference, `<path>#<export>`: a file under `shared/` or `cella/infra/` and an export of it. The `frontend` service names the proxy's headers this way, as `frontendHeaders` in [frontend-csp.ts](../../shared/src/frontend-csp.ts).
 
 An app keeps its own lines in `cella/infra/description.app.yml`: its own services, secrets and stores, its services in the lists of the template's entries, and a template value it sets differently. The template ships no such file, and an upgrade keeps it as the app wrote it. An editor checks it against `infra-description-app.schema.json`, which its first line names as `description.yml` names its own.
 

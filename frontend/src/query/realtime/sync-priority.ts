@@ -1,6 +1,6 @@
 import type { ListMyMembershipsResponse } from 'sdk';
 import { hierarchy } from 'shared';
-import { backgroundTierMs } from 'shared/sync-pace';
+import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { meKeys } from '~/modules/me/query';
 import { findInCache } from '~/query/basic/find-in-list-cache';

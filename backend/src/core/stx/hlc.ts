@@ -1,4 +1,4 @@
-import { formatHlc } from 'shared/utils/hlc';
+import { formatHlc } from 'shared/sync/hlc';
 
 /**
  * `millis:counter:sourceHash`: millis of up to 16 digits, a counter of 4 to 10 and a 5-character hash. `BigInt` parses

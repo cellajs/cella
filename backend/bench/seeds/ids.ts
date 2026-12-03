@@ -1,5 +1,5 @@
 import { type AncestorChannelType, type EntityIdColumns, type EntityType, hierarchy, type NullableAncestorType } from 'shared';
-import { benchTenantId, benchUuidPrefix } from 'shared/utils/bench-identity';
+import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
 
 /**
  * Deterministic UUID 00000000-0000-4000-{variant}-{index padded to 12 hex chars}, shared by data-setup and the

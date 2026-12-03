@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProductEntityType } from 'shared';
-import { yjsFragmentName } from 'shared/utils/yjs-protocol';
+import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import type * as Y from 'yjs';
 import { cachedEntityName, firstLineOf, firstLineOfUpdates, yDocLabel } from '~/modules/common/yjs/ydoc-label';
 import { type UnstoredYDoc, watchUnstoredYDocs } from '~/modules/common/yjs/yjs-connections';

@@ -5,7 +5,7 @@ import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { act, createElement, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Attachment } from 'sdk';
-import { documentRequestBytes, maxDocumentRequestBytes } from 'shared/utils/document-limits';
+import { documentRequestBytes, maxDocumentRequestBytes } from 'shared/documents/document-limits';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { Awareness } from 'y-protocols/awareness';

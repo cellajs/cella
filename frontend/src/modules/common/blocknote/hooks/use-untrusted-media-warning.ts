@@ -1,7 +1,7 @@
 import i18n from 'i18next';
 import { useRef } from 'react';
-import type { MediaRefContext } from 'shared/utils/media-ref';
-import { hasUntrustedMediaUrls } from 'shared/utils/validate-block-media-urls';
+import type { MediaRefContext } from 'shared/documents/media-ref';
+import { hasUntrustedMediaUrls } from 'shared/documents/validate-block-media-urls';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 

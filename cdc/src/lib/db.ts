@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { resolvePostgresSslCa } from 'shared/utils/postgres-tls';
+import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
 import { createPgConnection, type DB } from '#/db/create-connection';
 import { resourceLimits } from '../constants';
 import { env } from '../env';

@@ -1,5 +1,5 @@
 import { type HealthComponent, type HealthStatus, worstStatus } from 'shared/health-status';
-import { eventLoopLagLimitsMs } from 'shared/utils/event-loop-monitor';
+import { eventLoopLagLimitsMs } from 'shared/service/event-loop-monitor';
 import type { CdcWorkerHealth } from '#/lib/cdc-websocket';
 
 export { type HealthComponent, type HealthResponse, type HealthStatus, worstStatus } from 'shared/health-status';

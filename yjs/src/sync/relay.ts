@@ -1,8 +1,8 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocScope } from 'shared';
-import { yjsCloseCodes, yjsMessageTypes, yjsSyncSubtypes } from 'shared/utils/yjs-protocol';
-import { buildYjsSeed } from 'shared/utils/yjs-seed';
+import { yjsCloseCodes, yjsMessageTypes, yjsSyncSubtypes } from 'shared/documents/yjs-protocol';
+import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import type { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { z } from 'zod';

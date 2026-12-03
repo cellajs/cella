@@ -1,5 +1,5 @@
 import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
-import { readBudget, userReadShare } from 'shared/sync-pace';
+import { readBudget, userReadShare } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { dispatchChange, dispatchMoveOuts } from '#/modules/entities/helpers/dispatch-to-stream';

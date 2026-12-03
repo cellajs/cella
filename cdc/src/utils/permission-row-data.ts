@@ -1,4 +1,4 @@
-import { type PermissionRowData, permissionRowDataSchema } from 'shared/permissions/permission-row-data';
+import { type PermissionRowData, permissionRowDataSchema } from 'shared/sync/permission-row-data';
 import type { CdcRowData, RowData } from '../types';
 
 /** The schema's keys, as a set for the lookup per column. */

@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig } from 'shared';
-import { pageSizeCap } from 'shared/sync-pace';
+import { pageSizeCap } from 'shared/sync/sync-pace';
 import { schemaTags } from '#/core/openapi-helpers';
 import { maxLength } from '#/db/utils/constraints';
 import { isFetchableUrl } from '#/lib/guarded-fetch';

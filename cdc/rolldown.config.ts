@@ -1,12 +1,12 @@
 import { defineConfig, type RolldownOptions } from 'rolldown';
 import { appKeepOnDisk } from '../backend/src/bundle-config.app.ts';
-import { keepOnDisk } from '../shared/src/keep-on-disk.ts';
+import { keepOnDisk } from '../shared/src/service/keep-on-disk.ts';
 import pkg from './package.json' with { type: 'json' };
 
 const { external } = keepOnDisk(['pg-logical-replication', ...appKeepOnDisk], pkg.dependencies);
 
-// pino starts the OTLP log transport by path from the bundle's folder (shared/src/pino.ts).
-const entries = { 'cdc-worker': 'src/cdc-worker.ts', 'otel-log-transport': '../shared/src/otel-log-transport.ts' };
+// pino starts the OTLP log transport by path from the bundle's folder (shared/src/telemetry/pino.ts).
+const entries = { 'cdc-worker': 'src/cdc-worker.ts', 'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts' };
 
 // One build per entry, so each file is self-contained.
 export default defineConfig(

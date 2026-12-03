@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { FileKindName } from 'shared/utils/file-kind';
+import type { FileKindName } from 'shared/file-kind';
 import { fileKindView } from '~/modules/attachment/file-placeholder';
 import { useUIStore } from '~/modules/ui/ui-store';
 

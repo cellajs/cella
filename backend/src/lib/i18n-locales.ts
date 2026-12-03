@@ -1,4 +1,4 @@
-import { toRuntimeNamespaces } from 'shared/utils/locale-namespaces';
+import { toRuntimeNamespaces } from 'shared/locale-namespaces';
 import enBackend from '../../../shared/locales/en/backend.json';
 import enCommonApp from '../../../shared/locales/en/common.app.json';
 import enCommon from '../../../shared/locales/en/common.json';

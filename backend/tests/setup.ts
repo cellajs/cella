@@ -1,6 +1,6 @@
 import { appConfig } from 'shared';
 import type { FederationConfig } from 'shared/config-builder/types';
-import { testDatabaseName, withDatabase } from 'shared/test-db';
+import { testDatabaseName, withDatabase } from 'shared/testing/test-db';
 import { vi } from 'vitest';
 
 // Each worker runs on its own database (global-setup.ts prepares one per worker), so test files run in parallel without

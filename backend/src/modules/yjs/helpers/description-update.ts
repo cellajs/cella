@@ -1,8 +1,8 @@
 import { type Block, BlockNoteEditor } from '@blocknote/core';
 import { blocksToYXmlFragment, yDocToBlocks } from '@blocknote/core/yjs';
-import { serverBlockNoteSchema } from 'shared/utils/blocknote-server-schema';
-import { yjsFragmentName } from 'shared/utils/yjs-protocol';
-import { parseDescription } from 'shared/utils/yjs-seed';
+import { serverBlockNoteSchema } from 'shared/documents/blocknote-server-schema';
+import { yjsFragmentName } from 'shared/documents/yjs-protocol';
+import { parseDescription } from 'shared/documents/yjs-seed';
 import * as Y from 'yjs';
 
 const createServerEditor = () => BlockNoteEditor.create({ schema: serverBlockNoteSchema });

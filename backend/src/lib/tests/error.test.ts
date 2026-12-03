@@ -1,7 +1,7 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { DatabaseError } from 'pg';
-import { toRuntimeNamespaces } from 'shared/utils/locale-namespaces';
+import { toRuntimeNamespaces } from 'shared/locale-namespaces';
 import { describe, expect, it } from 'vitest';
 import { AppError, type ErrorKey } from '#/core/error';
 import { toClientError } from '#/lib/error';

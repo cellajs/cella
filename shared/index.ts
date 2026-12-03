@@ -2,9 +2,9 @@ import { hierarchy } from './config/config.default.ts';
 
 export { hierarchy, roles } from './config/config.default.ts';
 export { appConfig, originEnvName, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
-export { type ConfigSwitch, isStrategyEnabled, isSwitchOn } from './src/config-builder/config-switch.ts';
 export { appWorkerPaths, authPath, servicePaths } from './src/config-builder/service-paths.ts';
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
+export { type ConfigSwitch, isStrategyEnabled, isSwitchOn } from './src/config-switch.ts';
 
 // The app singleton's own arrow fields, so binding survives destructuring. Test mocks replacing
 // `hierarchy` must override these from the same synthetic instance.
@@ -77,8 +77,8 @@ export {
   validateAncestorScope,
 } from './src/permissions/index.ts';
 export { draftVisibleTo, isUnpublishedDraft } from './src/published-rows.ts';
-export { isSeenTracked, seenGroupingChannelTypes } from './src/seen-tracked.ts';
-export { seenBatchMax, seenWindowMs } from './src/seen-window.ts';
+export { isSeenTracked, seenGroupingChannelTypes } from './src/sync/seen-tracked.ts';
+export { seenBatchMax, seenWindowMs } from './src/sync/seen-window.ts';
 export { toColumnName, toTableName } from './src/utils/schema-naming.ts';
 export type {
   ActivityAction,

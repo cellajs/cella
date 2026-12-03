@@ -3,7 +3,6 @@ import i18n from 'i18next';
 import * as decoding from 'lib0/decoding';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appConfig, type YjsDocScope } from 'shared';
-import { toWsUrl } from 'shared/utils/ws-url';
 import {
   type YjsRefusal,
   type YjsUploadsClaim,
@@ -14,8 +13,8 @@ import {
   yjsRefusals,
   yjsSyncSubtypes,
   yjsUploadsField,
-} from 'shared/utils/yjs-protocol';
-import { buildYjsSeed, descriptionOf, rebaseSeedEdits, type YjsSeed } from 'shared/utils/yjs-seed';
+} from 'shared/documents/yjs-protocol';
+import { buildYjsSeed, descriptionOf, rebaseSeedEdits, type YjsSeed } from 'shared/documents/yjs-seed';
 import { Awareness } from 'y-protocols/awareness';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
@@ -45,6 +44,7 @@ import { userStore } from '~/modules/user/user-store';
 import { getLocalUserDb, type UnsaveableReason, type UnsaveableYDocRecord, type YDocKey, type YDocRecord } from '~/query/local-user-db';
 import { createRowsOf } from '~/query/offline/mutation-variables';
 import { queryClient } from '~/query/query-client';
+import { toWsUrl } from '~/utils/ws-url';
 
 const gracePeriodMs = 30_000;
 // An upload's end waits this long for a rebuilt document to sync; past it the file counts as lost

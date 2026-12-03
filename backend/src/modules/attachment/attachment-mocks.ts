@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
-import { formatHlc } from 'shared/utils/hlc';
+import { formatHlc } from 'shared/sync/hlc';
 import { servedRow } from '#/db/utils/served-columns';
 import {
   generateMockEntityChannelIdColumns,

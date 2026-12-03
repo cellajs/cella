@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
-import { batchUpdateMax } from 'shared/sync-pace';
+import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { markFieldOperations } from '#/core/openapi-validation';
 import { widenBodySchema } from '#/core/schema-evolution/lens-seam';
 import { isArrayDelta } from '#/core/stx/array-delta';

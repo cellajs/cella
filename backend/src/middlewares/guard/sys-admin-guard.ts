@@ -1,4 +1,4 @@
-import { scrubUrl } from 'shared/utils/scrub-url';
+import { scrubUrl } from 'shared/telemetry/scrub-url';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { sendSecurityInboxEmail } from '#/modules/auth/core';

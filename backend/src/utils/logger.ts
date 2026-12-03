@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context } from 'hono';
 import { appConfig, type Severity } from 'shared';
-import type { LogMeta } from 'shared/pino';
-import { benchTenantId, benchUuidPrefix } from 'shared/utils/bench-identity';
+import type { LogMeta } from 'shared/telemetry/pino';
 import type { Env } from '#/core/context';
 import { baseLog } from '#/lib/pino';
+import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
 
 const isProduction = appConfig.mode === 'production';
 

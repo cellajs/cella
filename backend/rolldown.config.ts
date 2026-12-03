@@ -1,5 +1,5 @@
 import { defineConfig, type RolldownOptions } from 'rolldown';
-import { keepOnDisk } from '../shared/src/keep-on-disk.ts';
+import { keepOnDisk } from '../shared/src/service/keep-on-disk.ts';
 import { appEntries, appKeepOnDisk } from './src/bundle-config.app.ts';
 import pkg from './package.json' with { type: 'json' };
 
@@ -7,8 +7,8 @@ const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);
 
 const entries = {
   main: 'src/main.ts',
-  // pino starts the OTLP log transport by path from the bundle's folder (shared/src/pino.ts).
-  'otel-log-transport': '../shared/src/otel-log-transport.ts',
+  // pino starts the OTLP log transport by path from the bundle's folder (shared/src/telemetry/pino.ts).
+  'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts',
   ...appEntries,
 };
 

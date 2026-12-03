@@ -1,5 +1,5 @@
 import { type Span, SpanStatusCode } from '@opentelemetry/api';
-import type { CleanSpanAttributes, SpanData, TraceContext } from 'shared/tracing';
+import type { CleanSpanAttributes, SpanData, TraceContext } from 'shared/telemetry/tracing';
 import { isDebugMode } from '~/env';
 import { reportHandledError } from '~/lib/monitoring';
 import { spanStore, tracer } from '~/lib/otel';

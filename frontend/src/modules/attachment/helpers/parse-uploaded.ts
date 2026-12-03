@@ -1,9 +1,9 @@
 import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
+import { splitFileName } from 'shared/file-kind';
 import { uploadTemplates } from 'shared/transloadit-config';
+import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
-import { splitFileName } from 'shared/utils/file-kind';
-import { uploadStorage } from 'shared/utils/upload-visibility';
 import type { UploadResults } from '~/modules/common/uploader/types';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 

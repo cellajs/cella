@@ -2,7 +2,7 @@ import { matchMutation, matchQuery, onlineManager } from '@tanstack/react-query'
 import { liveQuery, type Subscription } from 'dexie';
 import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
-import { hasCloudFile } from 'shared/utils/storage-key';
+import { hasCloudFile } from 'shared/storage-key';
 import { type CloudFileVariant, getCloudUrl, getVariantKey } from '~/modules/attachment/file-url';
 import { attachmentsDb } from '~/modules/attachment/offline/attachments-db';
 import { downloadQueue } from '~/modules/attachment/offline/download-queue';

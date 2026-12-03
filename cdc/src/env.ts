@@ -1,7 +1,7 @@
 import { appConfig } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
+import { loadRootEnv, workerEnvBase } from 'shared/service/worker-env';
 import { parseEnv } from 'shared/utils/parse-env';
-import { loadRootEnv, workerEnvBase } from 'shared/utils/worker-env';
 import { z } from 'zod';
 
 loadRootEnv(import.meta.url);

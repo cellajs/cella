@@ -1,7 +1,7 @@
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { createBundledHighlighter, type DynamicImportLanguageRegistration } from '@shikijs/core';
 import { createJavaScriptRawEngine } from '@shikijs/engine-javascript/raw';
-import type { codeBlockConfig } from 'shared/utils/blocknote-schema-configs';
+import type { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { codeTheme } from '~/utils/code-theme';
 
 /** BlockNote never asks a grammar for plain text, so every other language `codeBlockConfig` allows needs one here. */

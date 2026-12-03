@@ -4,8 +4,8 @@ import { ChevronUpIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, PauseIcon, Pla
 import { useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { textFromDocument } from 'shared/blocknote';
-import { isCDNUrl } from 'shared/utils/is-cdn-url';
+import { textFromDocument } from 'shared/documents/text-from-block';
+import { isCDNUrl } from 'shared/is-cdn-url';
 import { useDownloader } from '~/hooks/use-downloader';
 import { useLatestCallback, useLatestRef } from '~/hooks/use-latest-ref';
 import { openAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';

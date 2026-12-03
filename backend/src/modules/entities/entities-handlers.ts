@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
-import { workerAwayPing } from 'shared/stream-ping';
+import { workerAwayPing } from 'shared/sync/stream-ping';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { cdcWebSocketServer } from '#/lib/cdc-websocket';

@@ -1,8 +1,8 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { appConfig } from 'shared';
-import { createOtelSDK, type OtelSDK } from 'shared/otel';
-import { resolveOtlpSink } from 'shared/otlp-sink';
-import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext } from 'shared/tracing';
+import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
+import { resolveOtlpSink } from 'shared/telemetry/otlp-sink';
+import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext } from 'shared/telemetry/tracing';
 import { env } from '../env';
 import { log } from './pino';
 

@@ -2,7 +2,7 @@ import type { BlockNoteEditor, ExtensionFactoryInstance, HeadingOptions } from '
 import type { DefaultSuggestionItem } from '@blocknote/core/extensions';
 import type { Attachment } from 'sdk';
 import type { UploadTemplateId } from 'shared';
-import { type MediaBlockType, mediaBlockTypes } from 'shared/blocknote';
+import { type MediaBlockType, mediaBlockTypes } from 'shared/documents/text-from-block';
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import type { Member } from '~/modules/memberships/types';
 

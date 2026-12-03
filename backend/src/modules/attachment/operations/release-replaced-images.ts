@@ -1,5 +1,5 @@
 import { appConfig } from 'shared';
-import { isOrganizationKey } from 'shared/utils/media-ref';
+import { isOrganizationKey } from 'shared/documents/media-ref';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-context';
 import { deleteStoredObjects, isObjectStorageConfigured } from '#/lib/object-storage';

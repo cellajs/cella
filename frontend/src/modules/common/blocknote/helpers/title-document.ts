@@ -1,4 +1,4 @@
-import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/blocknote';
+import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import type { TitleLevel } from '~/modules/common/blocknote/types';
 
 /**
@@ -13,7 +13,7 @@ const isEmptyTextBlock = (block: DescriptionBlock): boolean =>
 
 /**
  * Block 0 of a title document, its title. Editors seed it from a template and label it with `titlePlaceholder`; nothing enforces
- * it, and both sides read the title with `titleFromDocument` (shared/blocknote).
+ * it, and both sides read the title with `titleFromDocument` (shared/documents/text-from-block).
  */
 const titleBlock = (name: string, level: TitleLevel) => ({
   type: 'heading',

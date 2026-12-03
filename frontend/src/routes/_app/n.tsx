@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { notificationLinkSearchSchema } from 'shared/utils/notification-link';
+import { notificationLinkSearchSchema } from 'shared/notification-link';
 import { notificationLinkBeforeLoad } from '~/modules/notification/route-logic';
 
 /** Notification deep link (emails, push): forwards to the subject's channel route, see route-logic.ts. */

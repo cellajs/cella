@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DescriptionBlock } from '../utils/text-from-block.ts';
+import type { DescriptionBlock } from '../documents/text-from-block.ts';
 import { blocksToMarkdown } from './blocks-to-markdown.ts';
 
 type Inline = { type: string; text?: string; styles?: Record<string, boolean>; href?: string; content?: Inline[]; props?: Record<string, unknown> };

@@ -1,8 +1,8 @@
 import { appConfig } from 'shared';
+import { yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { localDatabaseUrl } from 'shared/local-database';
+import { loadRootEnv, workerEnvBase } from 'shared/service/worker-env';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
-import { loadRootEnv, workerEnvBase } from 'shared/utils/worker-env';
-import { yjsTokenVerifyKey } from 'shared/utils/yjs-token';
 import { z } from 'zod';
 
 loadRootEnv(import.meta.url);

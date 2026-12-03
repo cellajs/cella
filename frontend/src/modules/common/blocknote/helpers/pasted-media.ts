@@ -1,9 +1,9 @@
 import i18n from 'i18next';
 import { appConfig } from 'shared';
+import { type MediaRefContext, mediaStorageOrigins } from 'shared/documents/media-ref';
+import { isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
 import { isRecord } from 'shared/utils/as-record';
-import { type MediaRefContext, mediaStorageOrigins } from 'shared/utils/media-ref';
 import { otherHost } from 'shared/utils/url-origin';
-import { isRefusedMediaBlock } from 'shared/utils/validate-block-media-urls';
 import { fileBaseName } from '~/modules/common/blocknote/helpers/pasted-text';
 import type { InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 

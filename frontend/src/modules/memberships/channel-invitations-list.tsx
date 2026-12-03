@@ -3,7 +3,7 @@ import { BirdIcon, MailIcon, ServerCrashIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for a single-button resend flow.
 import { resendInvitation } from 'sdk';
-import { lowercaseLabel } from 'shared/utils/i18n-text';
+import { lowercaseLabel } from 'shared/i18n-text';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { ExpandableTile, ExpandableTileDetail, TileListHeading } from '~/modules/common/expandable-tile';

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { deriveDocument } from 'shared/utils/derive-description-core';
+import { deriveDocument } from 'shared/documents/derive-description-core';
 import type { ActorContext } from '#/core/context';
 import { assertNoWriteBetween, assertPreconditionsChecked } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';

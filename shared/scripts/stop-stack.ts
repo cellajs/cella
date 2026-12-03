@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appConfig } from '../src/config-builder/app-config.ts';
+import { drizzleStudioPort, frontendDevPort, storybookPort } from '../src/tool-ports.ts';
 import { checkMark, crossMark } from '../src/utils/console.ts';
-import { portListeners } from '../src/utils/port-listeners.ts';
-import { drizzleStudioPort, frontendDevPort, storybookPort } from '../src/utils/tool-ports.ts';
+import { portListeners } from './port-listeners.ts';
 
 /**
  * Ends this checkout's dev stack, found through its dev ports: the services, Vite, Storybook and Drizzle Studio. Each
