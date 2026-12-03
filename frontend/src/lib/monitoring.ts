@@ -15,6 +15,7 @@ import {
 import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
+import { monitoringDsn } from 'shared/monitoring-dsn';
 import { scrubUrl } from 'shared/telemetry/scrub-url';
 import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
@@ -22,7 +23,6 @@ import { env } from '~/env';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { useUserStore } from '~/modules/user/user-store';
-import { monitoringDsn } from '~/utils/monitoring-dsn';
 
 /**
  * The DSN this page reports its errors, sessions and page views to, in the Sentry envelope protocol. In development and

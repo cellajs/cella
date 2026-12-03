@@ -24,7 +24,7 @@ Each app on a machine has its own number, `devAppIndex`, so apps run side by sid
 | Test database | 5434 + 10N | 5434 | 5444 | 5454 |
 | Testbed database | 5470 + 10N | 5470 | 5480 | 5490 |
 
-Storybook and Drizzle Studio follow the frontend port (`src/utils/tool-ports.ts`). The database ports follow the number too (`src/local-database.ts`): `pnpm docker` hands them to Docker Compose, and a local stack's database URLs default to them, so `.env` names no port. `DATABASE_PORT`, `DATABASE_TEST_PORT` and `DATABASE_TESTBED_PORT` in the environment point one purpose at another server. The numbers run from 0 to 9 without 4, whose internal listener would sit on a port that `fetch` refuses. The config refuses such a port at startup.
+Storybook and Drizzle Studio follow the frontend port (`src/tool-ports.ts`). The database ports follow the number too (`src/local-database.ts`): `pnpm docker` hands them to Docker Compose, and a local stack's database URLs default to them: `.env` names no port. `DATABASE_PORT`, `DATABASE_TEST_PORT` and `DATABASE_TESTBED_PORT` in the environment point one purpose at another server. The numbers run from 0 to 9 without 4, whose internal listener would sit on a port that `fetch` refuses. The config refuses such a port at startup.
 
 A second checkout of the same app gets a further offset. `src/config-builder/app-config.ts` adds it to every service port and to the `localhost` origin, in development and tunnel mode:
 
@@ -59,11 +59,17 @@ shared
 ├── locales/                       Translations per language and the namespace manifest (locales/README.md)
 ├── scripts/                       The repo checks and the style rules (scripts/README.md)
 └── src/
+    ├── bundle/                    The export bundle's format: manifest, tables, CSV, README
     ├── config-builder/            Merges base + mode config → appConfig, service paths, entity hierarchy, load-time config checks
-    ├── local-database.ts          The compose databases' ports and URLs, by purpose and app number
+    ├── documents/                 Stored documents: BlockNote schemas, text and derived data, media references, Yjs seed and token
     ├── permissions/               Access policies and the permission engine, shared by backend & frontend
-    ├── tracing/                   OpenTelemetry setup, span names, span processor
-    ├── utils/                     Display order, entity IDs, nanoid, worker lifecycle, etc.
-    ├── otel.ts                    OpenTelemetry SDK of a service (traces, metrics)
-    └── pino.ts                    Shared Pino logger config
+    ├── schema-evolution/          Lenses and the engine that applies them
+    ├── service/                   What a Node service boots with: health app, listen host, worker lifecycle (Node only)
+    ├── sync/                      Sync engine pieces both ends read: stream frames, seen windows, clocks, replication names
+    ├── telemetry/                 OpenTelemetry, tracing, Pino logger, metrics, URL scrubbing
+    ├── testing/                   Test fixtures and the test database
+    ├── utils/                     Helpers that name no app concept: display order, entity IDs, nanoid, etc.
+    └── *.ts                       One contract per file that two packages read, dev ports and databases, the schema evolution barrel
 ```
+
+`src/` holds what two packages or more read; a lone file one package reads lives in that package. `utils/` holds helpers that name no app concept. A subject with several files gets a folder, which stays whole where one package reads some of them, and a contract of one file sits in the root.

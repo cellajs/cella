@@ -1,4 +1,4 @@
-import { appConfig } from 'shared';
+import { appConfig } from './config-builder/app-config.ts';
 
 /** A port written at the end of a URL's authority. `URL` drops a scheme's default one, such as `:80` of `http`. */
 const writtenPort = /^[^/]*\/\/[^/?#]*:\d+(?:[/?#]|$)/;

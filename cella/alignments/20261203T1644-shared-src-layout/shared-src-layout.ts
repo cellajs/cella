@@ -88,6 +88,8 @@ const MOVES: Record<string, string> = Object.fromEntries([
     'is-cdn-url',
     'is-cdn-url.test',
     'locale-namespaces',
+    'monitoring-dsn',
+    'monitoring-dsn.test',
     'notification-link',
     'notification-link.test',
     'session-lost',
@@ -98,7 +100,7 @@ const MOVES: Record<string, string> = Object.fromEntries([
   ...files(`${SRC}/config-builder`, SRC, ['config-switch', 'frontend-csp']),
   ...files(SRC, `${SRC}/testing`, ['test-db']),
   ...files(`${SRC}/utils`, 'backend/src/utils', ['bench-identity', 'safe-equal', 'safe-equal.test']),
-  ...files(`${SRC}/utils`, 'frontend/src/utils', ['get-first-name', 'monitoring-dsn', 'monitoring-dsn.test', 'ws-url']),
+  ...files(`${SRC}/utils`, 'frontend/src/utils', ['get-first-name', 'ws-url']),
   ...files(SRC, 'frontend/src/modules/user', ['decline-hold']),
   ...files(`${SRC}/utils`, 'shared/scripts', ['port-listeners']),
 ]);
@@ -174,7 +176,7 @@ function relativeTarget(file: string, specifier: string): string | undefined {
   if (!oldPath) return undefined;
   const there = candidates(normalize(join(dirname(oldPath), specifier)));
   const namedBefore = there.find((path) => path in MOVES);
-  return namedBefore ? MOVES[namedBefore] : there.find(isFile);
+  return namedBefore ? MOVES[namedBefore] : there.find((path) => isFile(path) && !(path in DELETED));
 }
 
 const withoutExtension = (path: string): string => path.replace(/\.tsx?$/, '');
@@ -197,17 +199,23 @@ function relativeSpecifier(target: string, file: string, written: string): strin
 /** A file that left `shared` names what stayed there by its bare specifier. */
 const leftShared = (file: string): boolean => file in oldPathOf && !file.startsWith('shared/');
 
+/** Whether `file` may name `target` by a relative path: a file of `shared`, or one of its own package. */
+const namesRelatively = (file: string, target: string): boolean =>
+  (target.startsWith('shared/') && !leftShared(file)) || target.split('/')[0] === file.split('/')[0];
+
+/** Whether a specifier written in `file` names the file that `SPLIT` divides. */
+const namesSplitFile = (file: string, written: string): boolean =>
+  written.startsWith('.') ? candidates(normalize(join(dirname(file), written))).includes(SPLIT.file) : written === bareSpecifier(SPLIT.file, file);
+
 /** The specifier to write in place of `written`, undefined to keep it; a reason goes to `byHand` where none can be written. */
 function nextSpecifier(file: string, written: string, byHand: string[]): string | undefined {
   if (written.startsWith('.')) {
     const target = relativeTarget(file, written);
     if (!target || target === file) return undefined;
-    if (leftShared(file) || !target.startsWith('shared/')) {
-      const bare = bareSpecifier(target, file);
-      if (!bare) byHand.push(`${written} is now ${target}`);
-      return bare;
-    }
-    return relativeSpecifier(target, file, written);
+    if (namesRelatively(file, target)) return relativeSpecifier(target, file, written);
+    const bare = bareSpecifier(target, file);
+    if (!bare) byHand.push(`${written} is now ${target}`);
+    return bare;
   }
   if (written !== 'shared' && !written.startsWith('shared/')) return undefined;
   const oldPath = ALIASES[written] ?? `${SRC}/${written.slice('shared/'.length)}.ts`;
@@ -223,6 +231,8 @@ const SPECIFIER =
   /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bdeclare\s+module\s+|\bvi\.(?:mock|doMock|unmock|doUnmock|importActual|importMock)\s*\(\s*)(['"])([^'"\n]+)\2/g;
 const QUOTED_FILE = /(['"`])((?:\.\.?\/|shared\/src\/)[^'"`\n]*\.tsx?)\1/g;
 const NAMED_IMPORT = /^([ \t]*)(import|export)(\s+type)?\s*\{([^}]*)\}\s*from\s*(['"])([^'"\n]+)\5;?/gm;
+/** A use of a module the named-import split does not read: a re-export of everything, a namespace, a dynamic import, a mock. */
+const WHOLE_MODULE = /(\bexport\s*\*\s*from\s*|\bimport\s*\*\s*as\s+\w+\s*from\s*|\bimport\s*\(\s*|\bvi\.(?:mock|doMock)\s*\(\s*)(['"])([^'"\n]+)\2/g;
 
 /** One file's text with its specifiers and quoted paths re-pointed, each recorded as `old -> new`. */
 function rewriteSource(file: string, source: string, changes: string[], byHand: string[]): string {
@@ -235,14 +245,19 @@ function rewriteSource(file: string, source: string, changes: string[], byHand: 
   const paths = specifiers.replace(QUOTED_FILE, (match, quote: string, written: string) => {
     const target = written.startsWith('shared/src/') ? (isFile(written) ? undefined : MOVES[written]) : relativeTarget(file, written);
     if (!target || target === file) return match;
+    if (written.startsWith('.') && !namesRelatively(file, target)) {
+      const reason = `${written} is now ${target}`;
+      if (!byHand.includes(reason)) byHand.push(reason);
+      return match;
+    }
     const next = written.startsWith('shared/src/') ? target : relativeSpecifier(target, file, written);
     changes.push(`${written} -> ${next}`);
     return quote + next + quote;
   });
-  return paths.replace(NAMED_IMPORT, (match, indent: string, keyword: string, type: string | undefined, list: string, quote: string, written: string) => {
-    const names = written.startsWith('.') ? candidates(normalize(join(dirname(file), written))).includes(SPLIT.file) : written === bareSpecifier(SPLIT.file, file);
-    if (!names) return match;
+  const split = paths.replace(NAMED_IMPORT, (match, indent: string, keyword: string, type: string | undefined, list: string, quote: string, written: string) => {
+    if (!namesSplitFile(file, written)) return match;
     const items = list
+      .replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
@@ -254,6 +269,12 @@ function rewriteSource(file: string, source: string, changes: string[], byHand: 
     changes.push(`${leaving.join(', ')}: ${written} -> ${to}`);
     return [...(staying.length ? [statement(staying, written)] : []), statement(leaving, to ?? written)].join('\n');
   });
+  const moved = [...SPLIT.names].filter((name) => split.includes(name));
+  for (const [, use, , written] of split.matchAll(WHOLE_MODULE)) {
+    if (!namesSplitFile(file, written) || (moved.length === 0 && !use.startsWith('export'))) continue;
+    byHand.push(`${written}: ${[...SPLIT.names].join(', ')} are exports of ${bareSpecifier(SPLIT.to, file)}`);
+  }
+  return split;
 }
 
 /** One .yml file's text with its `<path>#<export>` references re-pointed. */
@@ -277,7 +298,7 @@ function collect(root: string, out: string[]): void {
     const full = join(root, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) collect(full, out);
-    } else if ((SCANNED.has(extname(entry.name)) && !/\.(?:d|gen)\.tsx?$/.test(entry.name)) || REFERENCED.has(extname(entry.name))) out.push(full);
+    } else if ((SCANNED.has(extname(entry.name)) && !/\.gen\.tsx?$/.test(entry.name)) || REFERENCED.has(extname(entry.name))) out.push(full);
   }
 }
 
