@@ -23,7 +23,7 @@ export type TableMeta = (
 ) & {
   /** camelCase key per database column name. */
   columnNameMap: Map<string, string>;
-  /** camelCase keys the parser drops from row images: long-text columns and the table's secret columns. */
+  /** camelCase keys the parser drops from row images: long-text columns and those no response carries (`unservedColumnsOf`). */
   strippedKeys: ReadonlySet<string>;
   /** camelCase keys whose old and new value an activity records in `changes`. */
   auditedColumns: readonly string[];

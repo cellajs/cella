@@ -4,15 +4,12 @@ import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ActorContext, DbContext } from '#/core/context';
 import { exactTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
-import { type BundleModel, bundlesTable, type InsertBundleModel } from '#/modules/bundle/bundle-db';
+import { bundlesTable, type InsertBundleModel } from '#/modules/bundle/bundle-db';
 import type { bundleListQuerySchema } from '#/modules/bundle/bundle-schema';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
 import { searchFilter } from '#/utils/sql';
-
-/** A bundle row as a response may carry it: without its Assembly details. */
-export const withoutAssemblies = <T extends Pick<BundleModel, 'assemblies'>>({ assemblies: _assemblies, ...row }: T) => row;
 
 /** Inserts the bundle and returns it; empty when a row with its id exists. */
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
@@ -54,8 +51,8 @@ export const countLiveBundlesOf = async (ctx: ActorContext, createdBy: string) =
 };
 
 /**
- * Writes `values` to the bundle, which the caller holds locked, and returns it whole: strip it (`withoutAssemblies`)
- * before it answers. Undefined when `where` (a request's `preconditionWhere`) holds for no row.
+ * Writes `values` to the bundle, which the caller holds locked, and returns it whole: serve it (`servedRow`) before it
+ * answers. Undefined when `where` (a request's `preconditionWhere`) holds for no row.
  */
 export const updateBundle = async (
   ctx: DbContext,
@@ -80,7 +77,7 @@ interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySc
   range?: SeqRange;
 }
 
-/** A page of bundles without their secret column. The total is the page length for a range read, else a COUNT. */
+/** A page of bundles as served (`servedColumns`). The total is the page length for a range read, else a COUNT. */
 export const findBundlesPaginated = async (ctx: ActorContext, opts: FindBundlesPaginatedOpts) => {
   const { db } = ctx.var;
   const { q, sort, order, limit, offset, range } = opts;

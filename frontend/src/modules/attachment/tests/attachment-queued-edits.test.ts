@@ -27,6 +27,7 @@ const { fetchRangeAndPatch } = await import('~/query/realtime/cache-ops');
 const { handleStreamChange } = await import('~/query/realtime/stream-handler');
 const { sourceId } = await import('~/query/offline/hlc');
 const { userStore } = await import('~/modules/user/user-store');
+const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 // The rows carry the channel ids the app requires, so they splice into the home list of the deepest: the organization's in the template.
@@ -230,8 +231,11 @@ describe('a remote change of a row with a pending mutation', () => {
 describe('the echo of the tab’s own write', () => {
   // The echo wrote the stored stamps into the cached row, so the answer's derived columns read as unwritten and the stale ones stayed.
   it('takes the columns the server derived from a new description when the echo arrives before the answer', async () => {
+    // The template's attachment derives no column from its description: this one stands in for an app's title.
+    registerDescriptionColumns('attachment', ['name']);
+    onTestFinished(() => registerDescriptionColumns('attachment', []));
     const elsewhere = { mutationId: 'm-0', sourceId: 'elsewhere', fieldTimestamps: { description: '100:0000:aaaaa' } };
-    seedHomeList([attachment(att1, { description: 'old', keywords: 'old', stx: elsewhere })]);
+    seedHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
     userStore.setState({ user: { id: 'user-a' } as never });
     onTestFinished(() => userStore.getState().reset());
     let answer = (_row: Attachment) => {};
@@ -239,10 +243,10 @@ describe('the echo of the tab’s own write', () => {
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server stamps the description anew and derives the keywords from it; its change reaches the tab first.
+    // The server stamps the description anew and derives the name from it; its change reaches the tab first.
     const stored = attachment(att1, {
       description: 'new',
-      keywords: 'new',
+      name: 'new',
       stx: { mutationId: 'm-1', sourceId, fieldTimestamps: { description: '200:0000:aaaaa' } },
     });
     handleStreamChange({
@@ -259,6 +263,6 @@ describe('the echo of the tab’s own write', () => {
     answer(stored);
     await settled('update');
 
-    expect(homeList()).toMatchObject([{ description: 'new', keywords: 'new' }]);
+    expect(homeList()).toMatchObject([{ description: 'new', name: 'new' }]);
   });
 });

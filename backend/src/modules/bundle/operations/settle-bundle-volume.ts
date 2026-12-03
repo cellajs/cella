@@ -2,11 +2,12 @@ import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 import { tenantContextById, tenantReadById } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { storedObjectSize } from '#/lib/object-storage';
 import type { AssemblyOutcome } from '#/lib/transloadit';
-import type { BundleModel } from '#/modules/bundle/bundle-db';
-import { findBundleStorage, lockBundle, updateBundle, withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
+import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import type { BundleVolumeState, bundleParamSchema } from '#/modules/bundle/bundle-schema';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -48,7 +49,7 @@ const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: Bundle
  * Applies a volume's outcome to its bundle: the one write behind the webhook and the refresh. A completed Assembly
  * stores the volume with the zip's size as the bucket reports it, and fails it when the bucket holds no zip. Only a
  * volume still uploading changes: a repeat, or an outcome for a volume settled before, writes nothing.
- * @returns The bundle as it is after the settle, without its secret column; undefined for a bundle that is gone.
+ * @returns The bundle as it is after the settle, as served (`servedRow`); undefined for a bundle that is gone.
  */
 export async function settleBundleVolume(ref: BundleRef & { volume: number }, outcome: VolumeOutcome) {
   const { tenantId, organizationId, bundleId, volume } = ref;
@@ -67,7 +68,7 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
     const bundle = await lockBundle(ctx, { id: bundleId, tenantId, organizationId });
     if (!bundle) return undefined;
     const current = bundle.volumes[volume - 1];
-    if (current?.state !== 'uploading') return withoutAssemblies(bundle);
+    if (current?.state !== 'uploading') return servedRow(bundlesTable, bundle);
 
     const settled: BundleVolumeState =
       outcome.kind === 'completed' && storedBytes !== null
@@ -79,14 +80,14 @@ export async function settleBundleVolume(ref: BundleRef & { volume: number }, ou
       bundle.volumes.map((state, index) => (index === volume - 1 ? settled : state)),
     );
     log.info('Bundle volume settled', { bundleId, volume, state: settled.state, failure: settled.failure });
-    return updated && withoutAssemblies(updated);
+    return updated && servedRow(bundlesTable, updated);
   });
 }
 
 /**
  * Fails, with `timeout`, the volumes of a building bundle that never got a packing job, once the bundle changed last
  * longer than `idleMs` ago.
- * @returns The bundle as it is after, without its secret column; undefined for a bundle that is gone.
+ * @returns The bundle as it is after, as served (`servedRow`); undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
   return tenantContextById(ref.tenantId, async (tx) => {
@@ -95,11 +96,11 @@ export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
     if (!bundle) return undefined;
     const idle = Date.now() - Date.parse(bundle.updatedAt ?? bundle.createdAt) > idleMs;
     const waiting = ({ state }: BundleVolumeState) => state === 'pending' || state === 'starting';
-    if (bundle.status !== 'building' || !idle || !bundle.volumes.some(waiting)) return withoutAssemblies(bundle);
+    if (bundle.status !== 'building' || !idle || !bundle.volumes.some(waiting)) return servedRow(bundlesTable, bundle);
 
     const volumes = bundle.volumes.map((volume) => (waiting(volume) ? { ...volume, state: 'failed' as const, failure: 'timeout' as const } : volume));
     log.info('Bundle volumes that never started failed', { bundleId: bundle.id });
     const updated = await writeVolumes(ctx, bundle, volumes);
-    return updated && withoutAssemblies(updated);
+    return updated && servedRow(bundlesTable, updated);
   });
 }

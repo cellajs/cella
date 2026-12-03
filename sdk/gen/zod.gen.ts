@@ -167,7 +167,6 @@ export const zAttachment = z.object({
     .nullable(),
   stx: zStxBase,
   description: z.string().max(1000000).nullable(),
-  keywords: z.string().max(1000000),
   deletedAt: z.string().nullable(),
   deletedBy: z
     .union([
@@ -374,7 +373,6 @@ export const zBundle = z.object({
     .nullable(),
   stx: zStxBase,
   description: z.string().max(1000000).nullable(),
-  keywords: z.string().max(1000000),
   deletedAt: z.string().nullable(),
   deletedBy: z
     .union([

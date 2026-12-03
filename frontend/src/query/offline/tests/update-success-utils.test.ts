@@ -6,9 +6,9 @@ const { queryClient } = await import('~/query/query-client');
 const { mergeServerResponse } = await import('../update-success-utils');
 const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
 
-// The server derives `keywords` from a task's description; 'task' is synthetic, hence the cast.
+// The server derives `summary` from a task's description; 'task' is synthetic, hence the cast.
 const task = 'task' as ProductEntityType;
-registerDescriptionColumns(task, ['keywords']);
+registerDescriptionColumns(task, ['summary']);
 
 describe('mergeServerResponse', () => {
   const stx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '100:0001:aaaaa' } };
@@ -19,7 +19,7 @@ describe('mergeServerResponse', () => {
     name: 'Typed meanwhile',
     status: 'open',
     description: 'old',
-    keywords: 'old',
+    summary: 'old',
     labels: ['mine'],
     stx,
     updatedAt: '2026-01-01',
@@ -31,7 +31,7 @@ describe('mergeServerResponse', () => {
     name: 'Server name',
     status: 'done elsewhere',
     description: 'new',
-    keywords: 'new words',
+    summary: 'new summary',
     labels: ['server'],
     stx: serverStx,
     updatedAt: '2026-01-02',
@@ -74,6 +74,6 @@ describe('mergeServerResponse', () => {
       },
     );
 
-    expect(merge()).toEqual({ ...cached, description: 'new', keywords: 'new words', stx: serverStx, updatedAt: '2026-01-02', updatedBy: 'u2' });
+    expect(merge()).toEqual({ ...cached, description: 'new', summary: 'new summary', stx: serverStx, updatedAt: '2026-01-02', updatedBy: 'u2' });
   });
 });

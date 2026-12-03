@@ -5,9 +5,10 @@ import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { buildStx } from '#/core/stx';
 import { tenantContext } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRefs } from '#/modules/actors/actor-refs';
-import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
+import { type AttachmentModel, attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { insertAttachments } from '#/modules/attachment/attachment-queries';
 import { attachmentContract, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
 import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
@@ -20,6 +21,8 @@ import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 type CreateAttachmentsInput = z.infer<typeof attachmentCreateManyStxBodySchema>;
+
+const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachmentsTable, row));
 
 /**
  * Creates the attachments of a batch after their upload; the server stamps the bucket, reads each size from storage and
@@ -37,7 +40,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
   const replayed = await checkIdempotency(ctx, attachmentsTable, ids);
   const replayedIds = new Set(replayed.map((row) => row.id));
   const fresh = input.filter((item) => !replayedIds.has(item.id));
-  if (fresh.length === 0) return { results: await withActorRefs(ctx, replayed), rejectedIds: [], created: false };
+  if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), rejectedIds: [], created: false };
 
   const now = getIsoDate();
   // The attachment upload template decides the bucket; the server stamps it on every row and ignores what a client
@@ -93,7 +96,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
   const committedMeanwhile = missingIds.length > 0 ? await checkIdempotency(ctx, attachmentsTable, missingIds) : [];
   const committedIds = new Set(committedMeanwhile.map((row) => row.id));
 
-  const attachmentResponses = await withActorRefs(ctx, [...replayed, ...createdAttachments, ...committedMeanwhile]);
+  const attachmentResponses = await withActorRefs(ctx, served([...replayed, ...createdAttachments, ...committedMeanwhile]));
 
   return { results: attachmentResponses, rejectedIds: missingIds.filter((id) => !committedIds.has(id)), created: createdAttachments.length > 0 };
 }

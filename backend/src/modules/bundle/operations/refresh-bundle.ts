@@ -1,9 +1,11 @@
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { assemblyOutcome, cancelAssembly, readAssemblyStatus } from '#/lib/transloadit';
 import { runAsServer } from '#/lib/write-context';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { findBundleStorage, withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import { bundlesTable } from '#/modules/bundle/bundle-db';
+import { findBundleStorage } from '#/modules/bundle/bundle-queries';
 import { failIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
@@ -26,7 +28,7 @@ export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {
   const row = await tenantRead(ctx, (readCtx) => findBundleStorage(readCtx, entity));
 
   const ref = { tenantId: entity.tenantId, organizationId: entity.organizationId, bundleId: entity.id };
-  let bundle = withoutAssemblies(entity);
+  let bundle = servedRow(bundlesTable, entity);
   for (const [index, { state }] of entity.volumes.entries()) {
     const volume = index + 1;
     const assembly = row?.assemblies[String(volume)];

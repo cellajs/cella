@@ -1,6 +1,7 @@
 import type { ActorContext } from '#/core/context';
+import { servedRow } from '#/db/utils/served-columns';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { withoutAssemblies } from '#/modules/bundle/bundle-queries';
+import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { getValidProduct } from '#/permissions/get-valid-product';
 
 /**
@@ -9,5 +10,5 @@ import { getValidProduct } from '#/permissions/get-valid-product';
  */
 export async function getBundleOp(ctx: ActorContext, id: string) {
   const { entity } = await getValidProduct(ctx, id, 'bundle', 'read');
-  return withActorRef(ctx, withoutAssemblies(entity));
+  return withActorRef(ctx, servedRow(bundlesTable, entity));
 }

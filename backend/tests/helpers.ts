@@ -134,6 +134,16 @@ export async function rawJsonRequest(path: string, cookie: string, init: { metho
   return { status: response.status, body: await response.json() };
 }
 
+/** The path of every key, at any depth of `body`, that `names` holds. */
+export function keysNamed(body: unknown, names: readonly string[], path = 'body'): string[] {
+  if (Array.isArray(body)) return body.flatMap((item, index) => keysNamed(item, names, `${path}[${index}]`));
+  if (body === null || typeof body !== 'object') return [];
+  return Object.entries(body).flatMap(([key, value]) => [
+    ...(names.includes(key) ? [`${path}.${key}`] : []),
+    ...keysNamed(value, names, `${path}.${key}`),
+  ]);
+}
+
 /** A second-factor challenge for `user`, as a first factor leaves it; returns the raw value its cookie carries. */
 /** A live MFA challenge for the user, as a sign-in with `authStrategy` issues it. */
 export async function createMfaToken(user: { id: string; email: string }, authStrategy: AuthStrategy = 'magic') {

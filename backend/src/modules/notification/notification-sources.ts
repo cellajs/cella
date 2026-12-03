@@ -1,10 +1,11 @@
-import { and, getColumns, inArray, isNull, type SQL } from 'drizzle-orm';
+import { and, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { DbOrTx } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-context';
 import type { productColumns } from '#/db/utils/product-columns';
 import { publishedRowsPredicate } from '#/db/utils/published-predicate';
+import { servedColumns } from '#/db/utils/served-columns';
 import type { ModuleNotifications, NotificationSubjectRow } from '#/lib/module';
 import { onBackendModuleRegister } from '#/lib/module';
 import { getEntityTable } from '#/tables';
@@ -42,12 +43,12 @@ export function getNotificationSource(entityType: ProductEntityType): Notificati
 }
 
 /**
- * Audience-bearing rows for the ids: live (non-deleted, published) rows without the search text,
- * and without the body unless `body` asks for it (the fan-out reads mentions from it and mails it).
+ * Audience-bearing rows for the ids: live (non-deleted, published) rows as served (`servedColumns`),
+ * without the body unless `body` asks for it (the fan-out reads mentions from it and mails it).
  */
 export async function loadSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
   const table = productTable(source.entityType);
-  const { description, keywords: _keywords, ...columns } = getColumns(table);
+  const { description, ...columns } = servedColumns(table);
   const rows = await tx
     .select(body ? { ...columns, description } : columns)
     .from(table)

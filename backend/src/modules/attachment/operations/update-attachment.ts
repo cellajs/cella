@@ -3,10 +3,11 @@ import { deriveDocument } from 'shared/utils/derive-description-core';
 import type { ActorContext } from '#/core/context';
 import { assertNoWriteBetween, assertPreconditionsChecked } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
+import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
-import type { AttachmentModel } from '#/modules/attachment/attachment-db';
+import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import { type attachmentBatchUpdateBodySchema, attachmentContract, type attachmentUpdateStxBodySchema } from '#/modules/attachment/attachment-schema';
 import { type RowWrite, updateProductsOp } from '#/modules/entities/operations/update-products';
@@ -65,11 +66,17 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
   if (written) log.info('Attachment updated', { attachmentId: attachment.id });
 
   // Writers resolved by id: the context carries an actor id, not a user row to stub from.
-  return withActorRef(ctx, attachment);
+  return withActorRef(ctx, servedRow(attachmentsTable, attachment));
 }
 
 /** Updates the attachments of a batch the caller may update, each as {@link updateAttachmentOp} writes it. */
 export async function batchUpdateAttachmentsOp(ctx: ActorContext, items: z.infer<typeof attachmentBatchUpdateBodySchema>) {
   const { results, rejectedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
-  return { results: await withActorRefs(ctx, results), rejectedIds };
+  return {
+    results: await withActorRefs(
+      ctx,
+      results.map((row) => servedRow(attachmentsTable, row)),
+    ),
+    rejectedIds,
+  };
 }
