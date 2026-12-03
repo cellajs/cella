@@ -2,6 +2,7 @@ export { accessScopes, policyMatrix, publicReadGrants } from '../../config/permi
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
 export { allActionsAllowed } from './action-helpers.ts';
 export { archiveVeto } from './archive-veto.ts';
+export { bindingOf, boundHostIdOf, isBoundRow } from './bound-rows.ts';
 export { buildPeopleSubject, buildSubject, buildSubjectFromEntity } from './build-subject.ts';
 export {
   type Access,

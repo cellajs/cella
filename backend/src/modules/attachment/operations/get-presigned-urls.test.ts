@@ -86,7 +86,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-a', variant: 'original' }] });
 
     expect(buildSubjectFromEntity).toHaveBeenCalledWith('attachment', attachmentA);
-    expect(checkAccessBatch).toHaveBeenCalledWith({ actorId: 'user-1', memberships: [] }, 'read', [{ id: 'att-a' }]);
+    expect(checkAccessBatch).toHaveBeenCalledWith({ actorId: 'user-1', memberships: [] }, 'read', [{ id: 'att-a' }], new Map());
   });
 
   it('falls back to the original key when the requested variant is missing', async () => {

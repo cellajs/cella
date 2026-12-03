@@ -171,11 +171,32 @@ Host and embedded rows sync independently. An embedded row's change patches its 
 The embedding's `lifecycle` decides what a deletion does:
 
 - `shared`: embedded rows live on their own. CDC strips a deleted one's id from the hosts.
-- `owned`: an embedded row is bound to a host. The nightly retention run soft-deletes one that no live host references.
+- `owned`: an embedded row lives while a host references it. The nightly retention run soft-deletes one that no live host references.
 
 The sync engine keeps no usage counts. Derive one on the client from the synced host rows, such as the tasks with a label. When a list holds only some of the hosts, such as a board that leaves out tasks accepted long ago, the server counts the rest.
 
 A side effect an embedding cannot express, such as seeding rows when a project is created, goes through the mutation bus of `defineBackendModule`.
+
+## Bound rows
+
+A product binding makes a row part of one host row, which decides who reads it ([Bound rows](./PERMISSIONS.md#bound-rows)). A bound row has no sync path of its own:
+
+- CDC gives it no sequence value and counts it in no counter or stamp. Range reads and collection reads leave it out.
+- The stream carries no frame for it, a delete included.
+- A trigger generated from the binding moves the host's `boundVersion` with a server `stx` at every write of a bound row. CDC records that as a change of the host, which reaches the host's readers. Notifications skip it: the bound row's own type tells its readers.
+- The trigger touches live hosts alone, and the purge of a tombstone touches none.
+- A bound row keeps its host. The trigger refuses an update that changes the column, except on a draft, which takes its host as it publishes. A draft is no row of the change feed: its publish arrives as the create of a bound row, and no reader holds a copy to drop.
+- A write locks a bound row's host before the row, as the template's product reads for an update and its product delete do. An app write that locks bound rows itself takes their hosts first, or it deadlocks with a write of the host that reaches its bound rows.
+
+The template has no route or hook for bound rows. An app lists them by host, from a route of its own that reads the host first and checks the bound type's access scope.
+
+The client keys the list by the host's id and `boundVersion`: a new version on the cached host refetches it. The new key starts from the rows of the one before, or a row a mutation still holds drops from the list until it settles. The host's `seq` would miss a change: a tab's own write of the host can replace the frame of a touch, and its response carries the `seq` from before that touch.
+
+A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the binding column to null: the API checks both at load. `pnpm generate` writes the triggers and the verify migration asserts them. To remove a binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it reads is gone.
+
+A binding declared over a table that holds rows changes which of them the books count. Its migration rebuilds the books at its commit, under the config CDC runs then ([What happens when](#what-happens-when)). If CDC still ran the release without the binding, run `pnpm sync:rebuild` once it runs the one that declares it. Every client then reads its synced lists again.
+
+A row whose binding column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
 
 ## Writes
 

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo } from 'shared';
+import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo, type SubjectForPermission } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/utils/storage-key';
 import type { ActorBinding, ActorContext } from '#/core/context';
 import { publicTenantRead, tenantRead } from '#/db/tenant-context';
@@ -12,6 +12,7 @@ import type {
 } from '#/modules/attachment/attachment-schema';
 import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import { accessFrom } from '#/permissions/access';
+import { findBoundHosts } from '#/permissions/bound-hosts';
 
 type PresignedUrlsBody = z.infer<typeof attachmentPresignedUrlsBodySchema>;
 type PresignedUrlItem = z.infer<typeof attachmentPresignedUrlSchema>;
@@ -23,13 +24,18 @@ interface PresignedUrlsResult {
 }
 
 /**
- * The ids of the `rows` that `access` may read, in one permission check: a draft reads for its uploader alone. The access
- * carries the system-admin bypass, so the set is the final verdict.
+ * The ids of the `rows` that `access` may read, in one permission check: a draft reads for its uploader alone, and a
+ * bound file where its host in `hosts` reads, none without. The access carries the system-admin bypass, so the set is
+ * the final verdict.
  */
-export function readableAttachmentIds(access: Access<ActorBinding>, rows: AttachmentModel[]): Set<string> {
+export function readableAttachmentIds(
+  access: Access<ActorBinding>,
+  rows: AttachmentModel[],
+  hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
+): Set<string> {
   const actorId = 'visitor' in access ? null : access.actorId;
   const subjects = rows.filter((row) => draftVisibleTo(row, actorId)).map((row) => buildSubjectFromEntity('attachment', row));
-  const results = checkAccessBatch(access, 'read', subjects);
+  const results = checkAccessBatch(access, 'read', subjects, hosts);
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 
@@ -58,12 +64,17 @@ const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item
  * signed. Missing and denied ids merge into one `rejectedIds` list, so the response is not an existence oracle, and it
  * succeeds even when every item is rejected.
  */
-async function signReadable(access: Access<ActorBinding>, rows: AttachmentModel[], items: PresignedUrlsBody['items']): Promise<PresignedUrlsResult> {
+async function signReadable(
+  access: Access<ActorBinding>,
+  rows: AttachmentModel[],
+  items: PresignedUrlsBody['items'],
+  hosts?: ReadonlyMap<string, SubjectForPermission>,
+): Promise<PresignedUrlsResult> {
   const pairs = new Map<string, { attachmentId: string; variant: AttachmentVariant }>();
   for (const { attachmentId, variant } of items) pairs.set(`${attachmentId}:${variant}`, { attachmentId, variant });
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
-  const readable = readableAttachmentIds(access, rows);
+  const readable = readableAttachmentIds(access, rows, hosts);
 
   // A row naming storage outside its organization is refused like a denied one, whatever wrote it: an id is signed
   // for every requested variant or rejected whole.
@@ -99,8 +110,15 @@ async function signReadable(access: Access<ActorBinding>, rows: AttachmentModel[
 
 /** Signs private-bucket download URLs for up to 50 attachments the caller may read; the rows resolve under tenant RLS. */
 export async function getPresignedUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
-  const rows = await tenantRead(ctx, (readCtx) => findAttachmentsByIds(readCtx, { ids: idsOf(items) }));
-  return signReadable(accessFrom(ctx), rows, items);
+  const { rows, hosts } = await tenantRead(ctx, async (readCtx) => {
+    const rows = await findAttachmentsByIds(readCtx, { ids: idsOf(items) });
+    const hosts = await findBoundHosts(
+      readCtx,
+      rows.map((row) => buildSubjectFromEntity('attachment', row)),
+    );
+    return { rows, hosts };
+  });
+  return signReadable(accessFrom(ctx), rows, items, hosts);
 }
 
 /**

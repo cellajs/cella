@@ -1,4 +1,5 @@
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
+import type { ProductBinding } from '../../config-builder/types.ts';
 import type { PublicReadGrants } from '../public-read.ts';
 import type { HierarchyOverrides } from './resolve-hierarchy.ts';
 
@@ -41,4 +42,6 @@ export interface PermissionCheckOptions extends HierarchyOverrides {
   actorId?: string;
   /** The `checkAccess*` wrappers inject the configured grants. @see public-read.ts */
   publicGrants?: PublicReadGrants;
+  /** The bindings to read, the app's own when absent. A bound row is refused here and decided through its host (`checkAccess` with the host row). */
+  productBindings?: readonly ProductBinding[];
 }

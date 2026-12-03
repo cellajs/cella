@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import {
   type AccessMembership,
   appConfig,
+  bindingOf,
   buildSubjectFromEntity,
   type ChannelIdColumns,
   checkAccess,
@@ -51,6 +52,9 @@ async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: 
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
   }
+  // A row of a bound type whose binding column is not read is refused: a bound row is not edited through the relay.
+  const binding = bindingOf(entityType);
+  if (binding) candidateKeys.push(binding.column);
   const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
 
   const projection = selectKeys.map((key) => `"${toColumnName(key)}" AS "${key}"`).join(', ');

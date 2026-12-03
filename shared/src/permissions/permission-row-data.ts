@@ -11,6 +11,11 @@ export const permissionRowDataSchema = z.object({
     appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]),
     () => z.string().nullable().optional(),
   ),
+  // The host a bound row names: the engine refuses a bound type's row without it.
+  ...recordFromKeys(
+    (appConfig.productBindings ?? []).map((binding) => binding.column),
+    () => z.string().nullable().optional(),
+  ),
   id: z.string(),
   organizationId: z.string(),
   createdBy: z.string().nullable().optional(),

@@ -1,4 +1,4 @@
-import { type ActivityAction, appConfig, buildSubjectFromEntity, checkAccessFanout, type ProductEntityType } from 'shared';
+import { type ActivityAction, appConfig, boundHostIdOf, buildSubjectFromEntity, checkAccessFanout, type ProductEntityType } from 'shared';
 import { deriveDocument } from 'shared/utils/derive-description-core';
 import { buildNotificationLink } from 'shared/utils/notification-link';
 import { baseDb } from '#/db/db';
@@ -18,6 +18,7 @@ import {
 import { getNotificationSource, loadSubjectRows, type NotificationSource } from '#/modules/notification/notification-sources';
 import { sendInstantEmails } from '#/modules/notification/operations/send-instant-emails';
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
+import { findBoundHosts } from '#/permissions/bound-hosts';
 import { log } from '#/utils/logger';
 
 type Candidate = { userId: string; kind: NotificationKind };
@@ -48,6 +49,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
 
   // Mentions and the source's recipient rule are the only ways a row notifies anyone: with neither, nothing to read.
   const changes = event.rows.flatMap((row) => {
+    if (isTouch(event.action, row)) return [];
     const readsMentions = mayAddMentions(event.action, row);
     return readsMentions || source.declaration.resolveRecipients ? [{ row, subjectId: row.rowData.id, readsMentions }] : [];
   });
@@ -74,6 +76,10 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   }
   await sendInstantEmails(told, subjects);
 }
+
+/** Whether a host's update is a touch alone: a bound row of it changed, which notifies through that row's own type. */
+const isTouch = (action: ActivityAction, { changedFields }: ActivityRow): boolean =>
+  action === 'update' && !!changedFields?.length && changedFields.every((field) => field === 'boundVersion');
 
 /**
  * Whether a row's change can add mentions: a create, or an update whose changed fields include the
@@ -115,7 +121,7 @@ async function fanOutRow(
   if (candidates.size === 0) return [];
 
   const home = homeChannelOf(entityType, row);
-  const allowed = await filterByReadAccess(entityType, row, home.channelId, [...candidates.values()]);
+  const allowed = await filterByReadAccess(tenantId, entityType, row, home.channelId, [...candidates.values()]);
   if (allowed.length === 0) return [];
 
   const contextId = resolveContextId?.(row) ?? row.id;
@@ -147,6 +153,7 @@ async function fanOutRow(
  * outside the organization (whose row the inbox would never list), is left out by the lookup and the membership.
  */
 async function filterByReadAccess(
+  tenantId: string,
   entityType: ProductEntityType,
   row: NotificationSubjectRow,
   channelId: string,
@@ -160,7 +167,11 @@ async function filterByReadAccess(
   });
 
   const accesses = known.map(({ access }) => access);
-  const decisions = checkAccessFanout(accesses, 'read', buildSubjectFromEntity(entityType, row));
+  const subject = buildSubjectFromEntity(entityType, row);
+  // A bound row notifies the readers of its host row.
+  const hostId = boundHostIdOf(subject);
+  const host = hostId ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx } }, [subject]))).get(hostId) ?? null) : null;
+  const decisions = checkAccessFanout(accesses, 'read', subject, host);
 
   return known.flatMap(({ candidate, access }, index) => {
     if (!decisions[index]) return [];

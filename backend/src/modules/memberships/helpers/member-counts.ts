@@ -2,6 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { and, eq, getColumns, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, type ChannelEntityType, hierarchy, isChannel, recordFromKeys } from 'shared';
+import { bindingColumnOf } from '#/db/binding-columns';
 import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import { buildSubtreeCoverWhere } from '#/db/utils/subtree-cover';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -26,9 +27,10 @@ const memberStatTable = (productType: MemberStatProductType): MemberStatTable =>
 /** Channel types a member row can carry a membership count for (all sub-organization channels). */
 const memberStatChannelTypes = hierarchy.getOrderedDescendants('organization').filter(isChannel);
 
-/** Rows a member gets credited for: live, published rows they created within the viewed scope. */
+/** Rows a member gets credited for: live, published rows they created within the viewed scope, bound to no host. */
 const liveAuthoredWhere = (productType: MemberStatProductType, channelType: ChannelEntityType, channelId: string, organizationId: string) => {
   const t = memberStatTable(productType);
+  const bindingColumn = bindingColumnOf(t);
   const scope: (SQL | undefined)[] = [
     eq(t.createdBy, usersTable.id),
     // Org clamp is redundant for sub-channel scopes but lets a `(created_by, organization_id)` index drive every scope
@@ -37,6 +39,8 @@ const liveAuthoredWhere = (productType: MemberStatProductType, channelType: Chan
     isNull(t.deletedAt),
     // Drafts stay invisible to other members; a no-op for tables without `publishedAt`.
     publishedRowsPredicate(t),
+    // A bound row reads where its host reads: counted here, every reader of the people would learn it exists.
+    bindingColumn && isNull(bindingColumn),
   ];
   return and(...scope);
 };

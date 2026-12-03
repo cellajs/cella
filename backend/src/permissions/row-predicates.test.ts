@@ -25,6 +25,7 @@ import {
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
 import { configurePolicyMatrix } from 'shared/testing/policies';
+import { unboundColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-stream';
@@ -191,8 +192,8 @@ const rowSubject = (row: ParityRow): SubjectForPermission => ({
   id: row.id,
   createdBy: row.createdBy,
   channelIds: { [root]: rootId, ...(homeType && row.homeChannelId !== null ? { [homeType]: row.homeChannelId } : {}) },
-  // Row data every row-derived rule reads: `'own'` via createdBy, public read via the public flag.
-  row: { createdBy: row.createdBy, public: row.public },
+  // Row data every row-derived rule reads: `'own'` via createdBy, public read via the public flag, and no host.
+  row: { createdBy: row.createdBy, public: row.public, ...unboundColumns('attachment') },
 });
 
 /** Path 1: the engine's per-row read decision. */
@@ -592,6 +593,7 @@ const dispatchRow = (row: ParityRow): PermissionRowData => ({
   id: row.id,
   createdBy: row.createdBy,
   public: row.public,
+  ...unboundColumns('attachment'),
   ...rowChannelColumns(row),
   organizationId: rootId,
 });

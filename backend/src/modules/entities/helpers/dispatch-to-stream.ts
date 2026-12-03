@@ -2,6 +2,7 @@ import type { SSEStreamingApi } from 'hono/streaming';
 import {
   type Access,
   appConfig,
+  bindingOf,
   buildSubject,
   type ChannelIdColumns,
   checkAccessFanout,
@@ -10,6 +11,7 @@ import {
   type SubjectForPermission,
 } from 'shared';
 import type { PermissionRowData } from 'shared/permissions/permission-row-data';
+import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { issueRangeKey, readClassOf } from '#/middlewares/range-answers';
 import { buildMoveOut, buildStreamChange } from '#/modules/entities/stream/build-change';
@@ -49,10 +51,15 @@ function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): 
   return { ...event, ...overrides, organizationId: rowData.organizationId };
 }
 
-/** What a row's read decision takes besides its author: the channel columns it carries, its public flag and whether it is a draft. */
-function decisionKey(rowData: PermissionRowData): string {
+/**
+ * What a row's read decision takes besides its author: the channel columns it carries, its public flag, whether it is a
+ * draft, and the host a row of a bound type names, false when its row data leaves the column out.
+ */
+function decisionKey(entityType: string, rowData: PermissionRowData): string {
   const place = channelColumns.filter((columnKey) => columnKey in rowData).map((columnKey) => [columnKey, rowData[columnKey]]);
-  return JSON.stringify([place, rowData.public === true, isUnpublishedDraft(rowData)]);
+  const column = bindingOf(entityType)?.column;
+  const host = column ? (asRecord(rowData)[column] ?? (column in rowData ? null : false)) : null;
+  return JSON.stringify([place, rowData.public === true, isUnpublishedDraft(rowData), host]);
 }
 
 /** The subject a reader of one row needs access to. Returns `null`, fail-closed, on an unpublished draft or a malformed ancestor scope. */
@@ -142,7 +149,7 @@ export function readerFrames<S extends SubscriberAccess>(
   const accesses = accessesOf(subscribers);
   const byKey = new Map<string, { allowed: boolean[]; byAuthor: Map<number, boolean> }>();
   const classOf = event.rows.map(({ rowData }) =>
-    getOrCreate(byKey, decisionKey(rowData), () => ({
+    getOrCreate(byKey, decisionKey(event.entityType, rowData), () => ({
       allowed: rowReadDecisions(accesses, event, { ...rowData, createdBy: null }),
       byAuthor: new Map(),
     })),

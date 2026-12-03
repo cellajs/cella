@@ -1,4 +1,4 @@
-import { buildSubjectFromEntity, checkAccess, draftVisibleTo, type EntityActionType, type ProductEntityType } from 'shared';
+import { boundHostIdOf, buildSubjectFromEntity, checkAccess, draftVisibleTo, type EntityActionType, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions } from '#/core/preconditions';
@@ -8,6 +8,7 @@ import { requestScope } from '#/db/utils/request-scope';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { assertNotArchived } from '#/permissions/archive';
+import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { EntityModel } from '#/tables';
 
 export interface ValidProductResult<K extends ProductEntityType> {
@@ -39,7 +40,10 @@ export const getValidProduct = async <K extends ProductEntityType>(
   // A lock lasts as long as its transaction, and the read below opens a read-only one of its own.
   if (forUpdate && ctx.var.db === baseDb) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
 
-  const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, forUpdate }));
+  const entity = await tenantRead(ctx, async (readCtx) => {
+    if (forUpdate) await lockBoundHostsOf(readCtx, entityType, [id]);
+    return resolveEntity(readCtx, { entityType, identifier: id, forUpdate });
+  });
 
   // Missing, soft-deleted, foreign-tenant, foreign-organization and invisible-draft rows all read
   // as the same 404, so a row's existence is never revealed outside its scope.
@@ -52,11 +56,16 @@ export const getValidProduct = async <K extends ProductEntityType>(
   const subject = buildSubjectFromEntity(entityType, entity);
   const access = accessFrom(ctx);
 
+  // A bound row is decided through its host row, read here.
+  const hostId = boundHostIdOf(subject);
+  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [subject]))).get(hostId) ?? null) : null;
+  const allows = (asked: EntityActionType) => checkAccess(access, asked, subject, host).allowed;
+
   // A row the caller may not read reads as missing too: a 403 would confirm the id. 403 is for an action denied on a
   // row the caller reads.
-  if (!checkAccess(access, 'read', subject).allowed) throw notFound();
+  if (!allows('read')) throw notFound();
   assertNotArchived(ctx, action, subject);
-  if (action !== 'read' && !checkAccess(access, action, subject).allowed) {
+  if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }
   checkPreconditions(ctx, entityType, entity);

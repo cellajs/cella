@@ -3,7 +3,8 @@ import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import './entities-listeners';
 
-// The template's one channel is the organization: a project below it stands in for the channels of an app.
+// The template's one channel is the organization: a project below it stands in for the channels of an app, whose product
+// bindings name types this hierarchy lacks.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const hierarchy = actual
@@ -18,7 +19,7 @@ vi.mock('shared', async (importOriginal) => {
     hierarchy,
     isChannel: hierarchy.isChannel,
     isProduct: hierarchy.isProduct,
-    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes },
+    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes, productBindings: [] },
   };
 });
 

@@ -53,7 +53,7 @@ function getTableDeltas(
 
   // Reparents inside the countable set re-credit channels; changes outside it do nothing, matching SQL repair.
   if (tableMeta.kind === 'entity' && organizationId) {
-    const countAction = deriveCountAction(action, newRow, oldRow);
+    const countAction = deriveCountAction(tableMeta.type, action, newRow, oldRow);
     const deltas = countAction ? getEntityDeltas(countAction, organizationId, tableMeta.type, newRow, oldRow, h) : [];
 
     // Creates/publishes and content updates stamp the home channel only; deletes and restores do not.
@@ -84,13 +84,13 @@ function getTableDeltas(
  * (restore, publish), leave = delete (soft-delete, unpublish), stay inside = update, stay outside
  * = null (invisible to counters and stamps).
  */
-function deriveCountAction(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): ActivityAction | null {
+function deriveCountAction(entityType: string, action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): ActivityAction | null {
   // A soft delete carries the row before it; a create or a hard delete one row image.
-  if (action === 'delete' && oldRow) return isCountableRow(oldRow) ? action : null;
+  if (action === 'delete' && oldRow) return isCountableRow(entityType, oldRow) ? action : null;
   // The parser refuses an update without its old row.
-  if (action !== 'update' || !oldRow) return isCountableRow(newRow) ? action : null;
-  const wasCountable = isCountableRow(oldRow);
-  const nowCountable = isCountableRow(newRow);
+  if (action !== 'update' || !oldRow) return isCountableRow(entityType, newRow) ? action : null;
+  const wasCountable = isCountableRow(entityType, oldRow);
+  const nowCountable = isCountableRow(entityType, newRow);
   if (wasCountable && !nowCountable) return 'delete';
   if (!wasCountable && nowCountable) return 'create';
   return wasCountable && nowCountable ? 'update' : null;

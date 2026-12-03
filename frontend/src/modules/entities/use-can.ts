@@ -3,6 +3,8 @@ import type { ActorRef, MembershipBase } from 'sdk';
 import {
   type Access,
   archiveVeto,
+  bindingOf,
+  boundHostIdOf,
   buildPeopleSubject,
   buildSubject,
   buildSubjectFromEntity,
@@ -66,7 +68,15 @@ export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
  */
 export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
   const subject = canSubject(entityType, row);
-  return !!subject && checkAccess(access, action, subject).allowed;
+  if (!subject) return false;
+  const hostId = boundHostIdOf(subject);
+  if (!hostId) return checkAccess(access, action, subject).allowed;
+
+  // A bound row is decided through its cached host row; without one the answer is no, and the server decides.
+  const hostType = bindingOf(subject.entityType)?.hostProductType;
+  const hostRow = hostType && hierarchy.isProduct(hostType) ? findInCache<CanRow>(hostType, hostId) : undefined;
+  const host = hostRow ? canSubject(hostRow.entityType, hostRow) : null;
+  return checkAccess(access, action, subject, host).allowed;
 };
 
 /** The signed-in user's access over their memberships; no user is a visitor. */

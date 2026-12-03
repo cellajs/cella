@@ -174,9 +174,10 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: comp
       const actor = 'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
 
       const engineRows = rows.filter((row) => {
-        // The fixture's entity types are not the app's, so its subject is cast.
+        // The fixture's entity types are not the app's: its subject is cast, and no binding of the app's applies.
         const subject = { entityType: product, id: row.id, createdBy: row.createdBy, channelIds: row.chain, row } as unknown as SubjectForPermission;
-        return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, { ...actor, publicGrants, hierarchy }).can.read;
+        const options = { ...actor, publicGrants, hierarchy, productBindings: [] };
+        return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, options).can.read;
       });
 
       const sqlIds = async (requested?: { homeChannelId: string }) => {

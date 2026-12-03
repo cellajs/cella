@@ -1,9 +1,9 @@
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
+import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
 import {
   type AccessMembership,
   configurePermissions,
-  type HierarchyOverrides,
   type PermissionsConfigResult,
   type PolicyCallback,
   type PolicyCellInput,
@@ -47,8 +47,8 @@ export const wideHierarchy = makeWideHierarchy();
 
 export const wideEntityTypes: readonly WideEntityType[] = ['user', 'organization', 'workspace', 'project', 'task', 'label', 'attachment'];
 
-/** Actions keep their hierarchy-independent app defaults. */
-export const wideOverrides: HierarchyOverrides = { hierarchy: wideHierarchy };
+/** Actions keep their hierarchy-independent app defaults. The app's product bindings name the app's types: none applies. */
+export const wideOverrides: PermissionCheckOptions = { hierarchy: wideHierarchy, productBindings: [] };
 
 type WidePerms = Partial<Record<EntityActionType, PolicyCellInput>>;
 type WideChannelBuilder = Record<WideRole, (perms: WidePerms) => void>;

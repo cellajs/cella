@@ -322,6 +322,17 @@ export interface ProductEmbedding<P extends string = string> {
 }
 
 /**
+ * A product row that names one host row of another product type in `column` and is part of it: it reads where its
+ * host row reads, and it is on none of its own type's lists. @see cella/docs/PERMISSIONS.md
+ */
+export interface ProductBinding<P extends string = string> {
+  readonly boundProductType: P;
+  readonly hostProductType: P;
+  /** The bound type's id column naming its host: null on a row that is not bound, set at create or at a draft's publish. */
+  readonly column: string;
+}
+
+/**
  * A `menuStructure` section: the channel type `C` it lists, and the channel type `S` nested under each of its items. A
  * type nested under a parent may have a section of its own too, which lists the memberships filed under no parent.
  */
@@ -416,6 +427,8 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   entityActions: T['entityActions'];
   resourceTypes: T['resourceTypes'];
   productEmbeddings: readonly ProductEmbedding<T['productEntityTypes'][number] & string>[];
+  /** Product types whose rows can be part of one host row, at most one binding per bound type; none when absent. */
+  productBindings?: readonly ProductBinding<T['productEntityTypes'][number] & string>[];
   menuStructure: readonly MenuStructureItem<T['channelEntityTypes'][number] & string>[];
   navigation: NavigationConfig<T['channelEntityTypes'][number] & string>;
   surfaces: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SurfaceArrangement>>;
