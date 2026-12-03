@@ -58,10 +58,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
-    "@cellajs/cli": "^0.13.2",
+    "@cellajs/cli": "^0.14.0",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
-    "knip": "^6.49.0",
+    "knip": "^6.50.0",
     "lefthook": "^2.2.4",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
