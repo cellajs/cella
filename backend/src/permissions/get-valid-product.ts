@@ -8,7 +8,7 @@ import { requestScope } from '#/db/utils/request-scope';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { assertNotArchived } from '#/permissions/archive';
-import { findBoundHosts } from '#/permissions/bound-hosts';
+import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { EntityModel } from '#/tables';
 
 export interface ValidProductResult<K extends ProductEntityType> {
@@ -40,7 +40,10 @@ export const getValidProduct = async <K extends ProductEntityType>(
   // A lock lasts as long as its transaction, and the read below opens a read-only one of its own.
   if (forUpdate && ctx.var.db === baseDb) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
 
-  const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, forUpdate }));
+  const entity = await tenantRead(ctx, async (readCtx) => {
+    if (forUpdate) await lockBoundHostsOf(readCtx, entityType, [id]);
+    return resolveEntity(readCtx, { entityType, identifier: id, forUpdate });
+  });
 
   // Missing, soft-deleted, foreign-tenant, foreign-organization and invisible-draft rows all read
   // as the same 404, so a row's existence is never revealed outside its scope.
