@@ -3,9 +3,9 @@ import { smallTextStyle } from '../styles';
 import { EmailText } from './email-text';
 import { Link } from './primitives';
 
-// #666 keeps 4.5:1 on the #f5f5f5 page background.
-const lineStyle: React.CSSProperties = { ...smallTextStyle, color: '#666', textAlign: 'center', margin: '0 0 0.75rem' };
-const linkStyle: React.CSSProperties = { ...smallTextStyle, color: '#666', textDecoration: 'underline' };
+const { muted } = appConfig.theme.email;
+const lineStyle: React.CSSProperties = { ...smallTextStyle, color: muted, textAlign: 'center', margin: '0 0 0.75rem' };
+const linkStyle: React.CSSProperties = { ...smallTextStyle, color: muted, textDecoration: 'underline' };
 
 /** "Sent to <address> by <app>" with the support link on one line, then the postal address. */
 export const EmailFooter = ({ supportText, sentTo, postalAddress }: { supportText: string; sentTo?: string; postalAddress?: string }) => (

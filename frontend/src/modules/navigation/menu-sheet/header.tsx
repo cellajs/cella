@@ -3,7 +3,7 @@ import { BellIcon, UserIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { LogoMark, LogoText } from '~/modules/common/logo-art';
+import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';
 import { AccountNavIcon } from '~/modules/navigation/account-nav-icon';
 import { AccountSheet } from '~/modules/navigation/account-sheet';
 import { menuColumnsClass } from '~/modules/navigation/menu-sheet/item';

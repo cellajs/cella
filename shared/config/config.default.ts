@@ -184,14 +184,6 @@ export const config = {
   description: 'A TypeScript template to build collaborative web apps with sync engine. MIT licensed.',
   keywords:
     'starter kit, fullstack, monorepo, typescript, hono, honojs, drizzle, baseui, react, postgres, pwa, offline, instant updates, realtime data, sync engine',
-  /** Startup banner in the browser console and the API log, one string per line; empty prints none. */
-  asciiArt: [
-    '                         _ _',
-    '   ▒▓█████▓▒     ___ ___| | | __ _',
-    '   ▒▓█   █▓▒    / __/ _ \\ | |/ _` |',
-    '   ▒▓█   █▓▒   | (_|  __/ | | (_| |',
-    '   ▒▓█████▓▒    \\___\\___|_|_|\\__,_|',
-  ],
 
   // Origin & services
 
@@ -417,23 +409,10 @@ export const config = {
 
   // Theming & UI
 
+  /** The builder adds the brand's `colors` and `email` from `brand.gen.ts`, which `pnpm cella brand` writes from brand/. */
   theme: {
     navigation: { sidebarTextLabels: false },
-    colors: {},
     strokeWidth: 1.75,
-    /**
-     * Mail colors, hex: mail clients read neither CSS variables nor oklch. Some clients recolor a mail for dark mode and
-     * leave dark fills alone, so the button's edge, or a mid-tone fill, must stand out on white and on a dark panel;
-     * `backend/tests/emails/email-colors.test.ts` checks the ratios. `darkButton` is the button under the mail's own dark
-     * styles, which Apple Mail and the Outlook apps apply.
-     */
-    email: {
-      button: '#262626',
-      buttonEdge: '#808080',
-      buttonLabel: '#ffffff',
-      darkButton: '#fafafa',
-      darkButtonLabel: '#262626',
-    },
     screenSizes: { xs: '420px', sm: '640px', md: '768px', lg: '1024px', xl: '1280px', '2xl': '1400px' },
     pageHeader: 'cover',
   },

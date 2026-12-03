@@ -7,32 +7,17 @@ export const greetingStyle: React.CSSProperties = { marginBottom: '4px' };
 
 export const smallTextStyle: React.CSSProperties = { fontSize: '0.75rem', lineHeight: '1.125rem' };
 
-/** The colors of the mail's own dark styles; a client that recolors a mail on its own picks colors of its own. */
-export const darkPalette = { page: '#141414', panel: '#1f1f1f', border: '#2e2e2e', text: '#e5e5e5', muted: '#a3a3a3', heading: '#fafafa' };
-
-const { darkButton, darkButtonLabel } = appConfig.theme.email;
+const mail = appConfig.theme.email;
 
 /**
- * Head styles every mail carries: links underlined, since no link color reads well on both white and dark, and the dark
- * styles. Those apply where a client honors `prefers-color-scheme` (Apple Mail, the Outlook apps) and need `!important`
- * over the inline styles; Gmail and Outlook for Windows ignore them, so the inline colors hold up in a recolored mail.
+ * Head styles every mail carries. Mail is light-only: it declares no dark styles, and a client that recolors it for dark
+ * mode on its own (Gmail's apps, Outlook for Windows) works from the light colors. Links are underlined, since no link
+ * color reads well on both white and a recolored dark panel.
  */
 export const headStyles = `
-  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  :root { color-scheme: light; supported-color-schemes: light; }
   .email-panel a { text-decoration: underline; }
-  .email-muted a { color: #666666; }
-  @media (prefers-color-scheme: dark) {
-    .email-page { background-color: ${darkPalette.page} !important; }
-    .email-heading, .email-heading * { color: ${darkPalette.heading} !important; }
-    .email-panel { background-color: ${darkPalette.panel} !important; border-color: ${darkPalette.border} !important; color: ${darkPalette.text} !important; }
-    .email-divider { border-color: ${darkPalette.border} !important; }
-    .bn-email-content { color: ${darkPalette.text} !important; }
-    .email-panel a { color: #8ab4f8 !important; }
-    .email-muted, .email-muted a { color: ${darkPalette.muted} !important; }
-    .email-panel a.email-button { background-color: ${darkButton} !important; border-color: ${darkButton} !important; color: ${darkButtonLabel} !important; }
-    .email-logo { display: none !important; }
-    .email-logo-dark { display: block !important; max-height: none !important; }
-  }
+  .email-muted a { color: ${mail.muted}; }
 `;
 
 const finePrintStyle: React.CSSProperties = { ...smallTextStyle, textAlign: 'center' };
@@ -45,7 +30,7 @@ export const newsletterContentStyles = `
     font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
     font-size: 0.888rem;
     line-height: 1.5;
-    color: #404040;
+    color: ${mail.text};
   }
   .bn-email-content p {
     font-size: 0.888rem;
@@ -79,7 +64,7 @@ export const newsletterContentStyles = `
   }
   .bn-email-content code {
     font-size: 0.85em;
-    background: #f0f0f0;
+    background: ${mail.page};
     color: #e8912d;
     border-radius: 0.25rem;
     padding: 0.15rem 0.3rem;
@@ -114,11 +99,11 @@ export const newsletterContentStyles = `
   .bn-email-content td,
   .bn-email-content th {
     padding: 4px 8px;
-    border: 1px solid #ddd;
+    border: 1px solid ${mail.border};
   }
   .bn-email-content th {
     font-weight: 600;
-    background: #f9f9f9;
+    background: ${mail.page};
   }
   .bn-email-content .notify {
     display: flex;

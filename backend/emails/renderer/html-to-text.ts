@@ -7,7 +7,7 @@ const skipped = new Set(['head', 'style', 'script', 'title']);
 /** Elements that end a line. */
 const blocks = new Set(['p', 'div', 'section', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'tr', 'table', 'ul', 'ol', 'blockquote', 'pre']);
 
-/** Hidden by an inline style: the inbox preview line, and the logo only the dark styles show. */
+/** Hidden by an inline style: the inbox preview line. */
 const isHidden = (style = '') => /display\s*:\s*none/i.test(style);
 
 /** The visible text of parsed nodes; comments, and with them Outlook's conditional markup, are no text. */

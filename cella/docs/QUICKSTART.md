@@ -52,7 +52,7 @@ pnpm offline
 
 ## Customize & contribute
 
-1. Set your app identity in `shared/config/config.default.ts`, colors and fonts in `frontend/src/styling/tailwind.app.css`.
+1. Set your app identity in `shared/config/config.default.ts`. Your brand goes in `brand/`: colors, fonts, mark and name. Run `pnpm cella brand` after a change there. Other interface colors go in `frontend/src/styling/tailwind.app.css`.
 2. Model entities in `shared/config/hierarchy-config.ts` and access rules in `shared/config/permissions-config.ts`. A coding agent with the `add-entity` skill can help you.
 3. Update root `package.json`. `.env` lists the secrets each feature needs, such as email.
 4. The [MDX files](../../frontend/src/content/docs) mention cella documentation. Change or remove them.

@@ -17,6 +17,10 @@
       "backend/bench/**",
       "frontend/src/**",
       "!frontend/src/routes/routeTree.gen.ts",
+      // What `pnpm cella brand` writes keeps the command's layout
+      "!frontend/src/styling/brand.gen.css",
+      "!frontend/src/modules/common/logo-art.gen.tsx",
+      "!shared/config/brand.gen.ts",
       "frontend/.storybook/**",
       "frontend/vite/**",
       "frontend/vite.config.ts",

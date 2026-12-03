@@ -1,5 +1,8 @@
 /* The template's stylesheet. The app's own, tailwind.app.css, imports this file and is the one main.tsx loads. */
 @import "tailwindcss";
+/* The brand, which `pnpm cella brand` writes from brand/: the font stacks, `--brand`, the logo's ink and the gradients.
+   tailwind.app.css comes later and still has the last word. */
+@import "./brand.gen.css";
 
 /* Breakpoints and typography: the parts that need JS. */
 @plugin "./tailwind-plugin.ts";
@@ -52,11 +55,6 @@
   --container-sidebar: 16rem;
   --container-sidebar-collapsed: 4rem;
   --container-nav-sheet: 20rem;
-  --font-sans:
-    "Inter Variable", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-    "Noto Color Emoji";
-  /* Headings share the sans stack; an app with a heading font sets this key in its own stylesheet. */
-  --font-heading: var(--font-sans);
   /* At least 16px at the 19px mobile root: iOS zooms into a focused field below 16px. */
   --text-md: 0.889rem;
   /* Badge and counter text. */
@@ -192,8 +190,11 @@
   --color-code-type: var(--code-type);
   --color-code-number: var(--code-number);
   --color-code-boolean: var(--code-boolean);
+  /* An app's identity color for special buttons: each mode's primary unless brand/ sets one apart. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  /* The ink `currentColor` takes in the logo's drawings. */
+  --color-logo-ink: var(--logo-ink);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -226,8 +227,9 @@
   --shadow-floating: 0 0 0 4px color-mix(in oklab, var(--foreground) var(--edge-floating), transparent);
 }
 
-/* Inter, one variable file per script set (self-hosted, OFL: public/static/ui/OFL.txt). Only Latin is preloaded and
-   precached; Latin Extended loads when a page uses its glyphs. Other scripts render in the fallback stack. */
+/* Inter and Roboto Mono, one variable file per script set (self-hosted, OFL: public/static/ui/OFL.txt), named by brand/.
+   Roboto Mono gives every platform one mono, with a slashed zero. Only Latin is precached and only Inter's Latin
+   preloaded; Latin Extended loads when a page uses its glyphs, and other scripts render in the fallback stack. */
 @layer base {
   @font-face {
     font-family: "Inter Variable";
@@ -244,6 +246,27 @@
     font-family: "Inter Variable";
     src: url(/static/ui/inter-latin-ext-wght-5.3.0.woff2) format("woff2");
     font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+    unicode-range:
+      U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+
+  @font-face {
+    font-family: "Roboto Mono Variable";
+    src: url(/static/ui/roboto-mono-latin-wght-5.3.0.woff2) format("woff2");
+    font-weight: 100 700;
+    font-style: normal;
+    font-display: swap;
+    unicode-range:
+      U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+      U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+
+  @font-face {
+    font-family: "Roboto Mono Variable";
+    src: url(/static/ui/roboto-mono-latin-ext-wght-5.3.0.woff2) format("woff2");
+    font-weight: 100 700;
     font-style: normal;
     font-display: swap;
     unicode-range:
@@ -836,9 +859,6 @@
     --code-type: oklch(0.558 0.288 302.321);
     --code-number: oklch(0.555 0.163 48.998);
     --code-boolean: oklch(0.514 0.222 16.935);
-    /* An app's identity color for special buttons, defaulting to each mode's primary; an app may set it apart. */
-    --brand: var(--primary);
-    --brand-foreground: var(--primary-foreground);
     /* The scrim behind every dialog, sheet and drawer, never blurred, so the page stays readable under it. */
     --overlay: oklch(0 0 0 / 0.5);
     /* Chart series: shadcn's neutral ramp on cella's zinc hue (zinc-300/500/600/700/800), shared by both modes. */
@@ -900,8 +920,6 @@
     --code-type: oklch(0.714 0.203 305.504);
     --code-number: oklch(0.828 0.189 84.429);
     --code-boolean: oklch(0.712 0.194 13.428);
-    --brand: var(--primary);
-    --brand-foreground: var(--primary-foreground);
     /* Black over a near-black page separates less, so the dark scrim dims further. */
     --overlay: oklch(0 0 0 / 0.7);
 
