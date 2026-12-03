@@ -1,4 +1,5 @@
 import { recordFromKeys } from 'shared';
+import { unboundColumns } from 'shared/testing/unbound-columns';
 import { mockActivity } from '../../../backend/src/modules/activities/activities-mocks';
 import type { CdcActivity, DmlMessage, ParseMessageResult } from '../pipeline/parse-message';
 import type { ProductRow } from '../services/api-messages';
@@ -91,7 +92,10 @@ export const pendingEvent = (lsn: string, result: ParseMessageResult): PendingEv
   result,
 });
 
-/** A parsed change of one row as the pipeline hands it on; the activity's organization defaults to the row's. */
+/**
+ * A parsed change of one row as the pipeline hands it on; the activity's organization defaults to the row's. A row of
+ * an entity names its binding column, null, as the replication stream carries every column.
+ */
 export function changeEvent({
   tableMeta,
   action,
@@ -115,8 +119,8 @@ export function changeEvent({
       entityType: entity ? (tableMeta.type as CdcActivity['entityType']) : null,
       resourceType: entity ? null : (tableMeta.type as CdcActivity['resourceType']),
     }),
-    rowData: rowData as ParseMessageResult['rowData'],
-    oldRowData: oldRowData as ParseMessageResult['oldRowData'],
+    rowData: (entity ? { ...unboundColumns(tableMeta.type), ...rowData } : rowData) as ParseMessageResult['rowData'],
+    oldRowData: (entity && oldRowData ? { ...unboundColumns(tableMeta.type), ...oldRowData } : oldRowData) as ParseMessageResult['oldRowData'],
     tableMeta,
   });
 }
