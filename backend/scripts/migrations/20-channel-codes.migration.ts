@@ -59,7 +59,8 @@ CREATE OR REPLACE FUNCTION ${assignChannelCodeFunctionName}() RETURNS trigger LA
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF NEW.code IS DISTINCT FROM OLD.code AND OLD.code <> '' THEN
-      RAISE EXCEPTION 'Cannot modify code on %', TG_TABLE_NAME;
+      RAISE EXCEPTION 'Cannot modify code on %', TG_TABLE_NAME
+        USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
     END IF;
     RETURN NEW;
   END IF;

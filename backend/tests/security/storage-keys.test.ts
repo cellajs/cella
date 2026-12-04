@@ -112,14 +112,20 @@ describe('Attachment storage keys', async () => {
     }
   });
 
+  /** Stores the row again with `original` as its key, as an insert that skipped the key check would: no update changes a stored key. */
+  const plantKeys = async (id: string, original: string) => {
+    const [row] = await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.id, id)).returning();
+    return adminDb
+      .insert(attachmentsTable)
+      .values({ ...row, keys: { original } })
+      .returning({ id: attachmentsTable.id });
+  };
+
   it('must not sign a blob: key via presignAttachmentUrls', async () => {
     for (const planted of [`blob:/../${keyOf(victim, 'contract.pdf')}`, 'blob:http://localhost:3000/0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c']) {
       const id = generateId();
       expect((await create(bodyFor(id, { original: keyOf(attacker, 'own.pdf') }))).response.status).toBe(201);
-      await adminDb
-        .update(attachmentsTable)
-        .set({ keys: { original: planted } })
-        .where(eq(attachmentsTable.id, id));
+      await plantKeys(id, planted);
 
       const { data, response } = await presign(id);
       expect(response.status).toBe(200);
@@ -157,12 +163,7 @@ describe('Attachment storage keys', async () => {
     const id = generateId();
     expect((await create(bodyFor(id, { original: keyOf(attacker, 'own.pdf') }))).response.status).toBe(201);
     // A row written before keys were checked: the presign boundary refuses it on its own.
-    const planted = await adminDb
-      .update(attachmentsTable)
-      .set({ keys: { original: keyOf(victim, 'contract.pdf') } })
-      .where(eq(attachmentsTable.id, id))
-      .returning({ id: attachmentsTable.id });
-    expect(planted).toHaveLength(1);
+    expect(await plantKeys(id, keyOf(victim, 'contract.pdf'))).toHaveLength(1);
 
     const { data, response } = await presign(id);
     expect(response.status).toBe(200);

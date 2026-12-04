@@ -95,7 +95,8 @@ ${homeBranches}
   END IF;
   IF TG_OP = 'UPDATE' AND NOT publishing THEN
     IF NEW.number IS DISTINCT FROM OLD.number THEN
-      RAISE EXCEPTION 'Cannot modify number on %', TG_TABLE_NAME;
+      RAISE EXCEPTION 'Cannot modify number on %', TG_TABLE_NAME
+        USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
     END IF;
     IF OLD.number = 0 OR home IS NOT DISTINCT FROM old_home THEN
       RETURN NEW;

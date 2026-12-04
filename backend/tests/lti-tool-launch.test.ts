@@ -545,7 +545,9 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const sub = `lms-${nanoid(6)}`;
     await launch(connected, { sub });
     const person = await createTestUser(`lti-${nanoid(6)}@example.com`);
-    await db.update(identitiesTable).set({ userId: person.id }).where(eq(identitiesTable.subject, sub));
+    // An identity keeps its account: the launch's identity is stored again as this person's.
+    const [identity] = await db.delete(identitiesTable).where(eq(identitiesTable.subject, sub)).returning();
+    await db.insert(identitiesTable).values({ ...identity, userId: person.id });
 
     for (let open = 0; open < 2; open++) {
       const finished = (await launch(connected, { sub })).response;

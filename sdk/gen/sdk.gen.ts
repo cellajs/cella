@@ -4321,14 +4321,13 @@ export const createTenant = <ThrowOnError extends boolean = true>(
 /**
  * Update a tenant
  *
- * Updates a tenant by ID. System admin access required. The kind moves between `live` and `test`; a demo stays a demo.
+ * Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.
  *
  * **PATCH /tenants/{tenantId}** ·· [updateTenant](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/PATCH/tenants/{tenantId}) ·· _tenants · cella_
  *
  * @param {updateTenantData} options
  * @param {string} options.path.tenantId - `string`
  * @param {string=} options.body.name - `string` (optional)
- * @param {enum=} options.body.kind - `enum` (optional)
  * @param {enum=} options.body.status - `enum` (optional)
  * @param {enum[]=} options.body.authStrategies - `enum[]` (optional)
  * @param {string | null=} options.body.expiresAt - `string | null` (optional)

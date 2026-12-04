@@ -60,7 +60,6 @@ export const selfCreateTenantBodySchema = createInsertSchema(tenantsTable, { nam
 
 export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
   name: validNameSchema,
-  kind: tenantKindSchema.describe('`live` or `test`: a demo is never made or unmade by an update.'),
   status: tenantStatusSchema,
   authStrategies: z.array(z.enum(authStrategiesEnum)).max(authStrategiesEnum.length),
   expiresAt: z
@@ -72,7 +71,7 @@ export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
     .nullable()
     .describe('When the tenant goes with everything in it, or `null` for no end; a demo keeps one.'),
 })
-  .pick({ name: true, kind: true, status: true, authStrategies: true, expiresAt: true })
+  .pick({ name: true, status: true, authStrategies: true, expiresAt: true })
   .partial()
   .extend({
     restrictions: mergePatchSchema(restrictionsSchema)

@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { and, eq, like } from 'drizzle-orm';
 import { invokeToken, redeemLinkToken } from 'sdk';
-import { appConfig, type EntityRole, type TokenKind } from 'shared';
+import { appConfig, type EntityRole, type TenantKind, type TokenKind } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { expect, onTestFinished, vi } from 'vitest';
@@ -228,8 +228,11 @@ export async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 /** The tenant is created first; the FK constraint requires it. */
-export async function createTestOrganization(overrides?: Partial<ReturnType<typeof mockOrganization>>): Promise<OrganizationModel> {
-  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant' }).returning();
+export async function createTestOrganization(
+  overrides?: Partial<ReturnType<typeof mockOrganization>>,
+  tenantKind: TenantKind = 'live',
+): Promise<OrganizationModel> {
+  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant', kind: tenantKind }).returning();
 
   const orgData = mockOrganization();
   const [organization] = await db
