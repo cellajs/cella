@@ -315,7 +315,7 @@
   "restrict_by_org": "Limit reached",
   "restrict_by_org.text": "Your organization has reached a usage limit. Contact support to raise it.",
   "restrict_by_tenant_kind": "Not available here",
-  "restrict_by_tenant_kind.text": "A demo invites no one, shares nothing with the public and stays a demo.",
+  "restrict_by_tenant_kind.text": "A demo invites no one and shares nothing with the public.",
   "route_not_found": "Route not found",
   "route_not_found.text": "The server could not find the requested route.",
   "server_error": "Server error",

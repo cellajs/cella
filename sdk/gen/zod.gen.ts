@@ -3989,7 +3989,6 @@ export const zUpdateTenantBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .optional(),
-  kind: z.enum(['live', 'test', 'demo']).optional(),
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
   authStrategies: z
     .array(z.enum(['github', 'google', 'microsoft', 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))

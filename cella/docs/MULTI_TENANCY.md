@@ -64,7 +64,8 @@ The policy works beside guards, foreign keys and triggers:
 | Update or delete targets | The operation's query uses guarded ids and channel scope, and the policy keeps the statement inside its tenant | Channel scope inside a tenant is the application's |
 | Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. Tenant and organization are 1:1. | Does not authorize the actor |
 | A channel reference stays in its tenant | A composite `(tenant_id, <channel>_id)` foreign key on every column that names a channel below the organization: product ancestors, a channel's own ancestors, and the membership, invitation and LTI channel columns | Host id arrays and polymorphic ids (`channel_id`, `entity_id`) are not covered. A null id is not checked. |
-| Product identity cannot move | A trigger makes `tenant_id` and `organization_id` immutable after insert | Does not validate the insert. An ancestor below the organization may change, inside the tenant. |
+| Product identity cannot move | A trigger makes `tenant_id` and `organization_id` immutable after insert, keeps a tombstone once it is written, and keeps the bucket and every stored file key of a row that stores files | Does not validate the insert. An ancestor below the organization may change, inside the tenant. |
+| Sign-in and machine access keep their meaning | Immutability triggers on the columns that say what a row is, whose it is or what it proves: a tenant's kind, a session's account, an identity's provider and subject, a key's hash and scopes, the channel of an LTI context or tab. A revocation is written once, and an expiry only moves earlier. | Does not validate the insert. The runtime role can still delete a row and insert another. |
 | Membership identity, history | Immutability triggers on membership identity columns. A trigger refuses the runtime role on `system_roles`, `activities`, `sync_state` and `sync_incidents`, whatever its grants. | `admin_role` can delete activities. A `TRUNCATE` under a reopened grant fires no row trigger. |
 
 ## Database roles
@@ -88,7 +89,7 @@ A tenant's `kind` says what it is for, and you set in `appConfig.tenantKinds` wh
 - **`test`:** staff and automated runs, kept out of public counts and behind a filter in admin lists.
 - **`demo`:** a visitor's throwaway, which only `createDemo` makes while `has.demos` is on.
 
-A system admin moves a tenant between `live` and `test`.
+A tenant keeps the kind it was created with: the database refuses a change. Self-serve creation makes a `live` tenant, and a seed or a test run inserts a `test` one.
 
 A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tenant's organization. Your app fills it with content through its `onDemoCreated` hooks. It expires after `retention.demoTenantDays`. A demo invites no one: an invitation would mail third parties.
 

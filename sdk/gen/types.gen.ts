@@ -10152,10 +10152,6 @@ export type CreateTenantResponse = CreateTenantResponses[keyof CreateTenantRespo
 export type UpdateTenantData = {
   body: {
     name?: string;
-    /**
-     * `live` or `test`: a demo is never made or unmade by an update.
-     */
-    kind?: 'live' | 'test' | 'demo';
     status?: 'active' | 'suspended' | 'deleted';
     authStrategies?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**

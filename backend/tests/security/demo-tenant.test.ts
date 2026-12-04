@@ -231,8 +231,7 @@ describe('Demo tenants', async () => {
 
   it('keeps test and demo tenants out of the public counts and the admin lists until asked for', async () => {
     const live = await createTestTenant(call, 'demo-counted');
-    const test = await createTestTenant(call, 'demo-test');
-    await db.update(tenantsTable).set({ kind: 'test' }).where(eq(tenantsTable.id, test.tenantId));
+    const test = await createTestTenant(call, 'demo-test', 'test');
     const demo = await takeDemo();
     const admin = await createSystemAdminUser(`demo-sysadmin-${nanoid(6)}@security-test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };

@@ -835,6 +835,78 @@ const rlsSuiteReady = await (async () => {
       await expect(adminDb.execute(sql`UPDATE organizations SET name = 'Updated Name' WHERE id = ${TEST_ORG_A}`)).resolves.not.toThrow();
       await adminDb.execute(sql`UPDATE organizations SET name = 'RLS Org A' WHERE id = ${TEST_ORG_A}`);
     });
+
+    // One case per rule kind of `columnRulesByTable`; the migration's verify block asserts each table's trigger exists.
+    describe('column rules outside the entity hierarchy', () => {
+      const sessionId = randomUUID();
+      const refused = (statement: string) => expect(unwrapDrizzle(adminDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
+      const accepted = (statement: string) => expect(adminDb.execute(sql.raw(statement))).resolves.not.toThrow();
+
+      beforeAll(async () => {
+        await adminDb.execute(sql`
+          INSERT INTO sessions (id, secret_hash, user_id, auth_strategy, expires_at)
+          VALUES (${sessionId}, 'rls-session-hash', ${TEST_USER_A}, 'passkey', now() + interval '1 hour')
+        `);
+      });
+
+      afterAll(async () => {
+        await adminDb.execute(sql`DELETE FROM sessions WHERE id = ${sessionId}`);
+      });
+
+      it("refuses a change of a tenant's kind, in either direction", async () => {
+        await refused(`UPDATE tenants SET kind = 'test' WHERE id = '${TEST_TENANT_A}'`);
+        await refused(`UPDATE tenants SET kind = 'demo', expires_at = now() WHERE id = '${TEST_TENANT_A}'`);
+        await accepted(`UPDATE tenants SET name = name WHERE id = '${TEST_TENANT_A}'`);
+      });
+
+      it('refuses a session moved to another account', async () => {
+        await refused(`UPDATE sessions SET user_id = '${TEST_USER_B}' WHERE id = '${sessionId}'`);
+      });
+
+      it('lets an expiry move earlier and never later', async () => {
+        await accepted(`UPDATE sessions SET expires_at = expires_at - interval '1 minute' WHERE id = '${sessionId}'`);
+        await refused(`UPDATE sessions SET expires_at = expires_at + interval '1 day' WHERE id = '${sessionId}'`);
+      });
+
+      it('lets a session be revoked once and never restored', async () => {
+        await accepted(`UPDATE sessions SET revoked_at = now(), revocation_reason = 'sign_out' WHERE id = '${sessionId}'`);
+        await refused(`UPDATE sessions SET revoked_at = NULL, revocation_reason = NULL WHERE id = '${sessionId}'`);
+        await refused(`UPDATE sessions SET revoked_at = now() + interval '1 minute' WHERE id = '${sessionId}'`);
+      });
+    });
+
+    describe('a product row that stores a file', () => {
+      const fileId = randomUUID();
+      const refused = (statement: string) => expect(unwrapDrizzle(adminDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
+      const accepted = (statement: string) => expect(adminDb.execute(sql.raw(statement))).resolves.not.toThrow();
+      const setKeys = (keys: Record<string, string>) => `UPDATE attachments SET keys = '${JSON.stringify(keys)}'::jsonb WHERE id = '${fileId}'`;
+
+      beforeAll(async () => {
+        // A copy of the seeded attachment whose file has not reached storage, numbered again by its insert.
+        const local = JSON.stringify({ id: fileId, number: 0, keys: { original: '' } });
+        await adminDb.execute(sql`
+          INSERT INTO attachments
+          SELECT (jsonb_populate_record(a, ${local}::jsonb)).* FROM attachments a WHERE a.id = ${TEST_ATTACHMENT_A}
+        `);
+      });
+
+      afterAll(async () => {
+        await adminDb.execute(sql`DELETE FROM attachments WHERE id = ${fileId}`);
+      });
+
+      it('lets a file reach storage and a variant join it, and keeps each stored key', async () => {
+        await accepted(setKeys({ original: 'org/user/file' }));
+        await accepted(setKeys({ original: 'org/user/file', thumbnail: 'org/user/thumbnail' }));
+        await refused(setKeys({ original: 'org/another/file', thumbnail: 'org/user/thumbnail' }));
+        await refused(setKeys({ original: 'org/user/file' }));
+        await refused(`UPDATE attachments SET bucket_name = 'another-bucket' WHERE id = '${fileId}'`);
+      });
+
+      it('keeps a tombstone', async () => {
+        await accepted(`UPDATE attachments SET deleted_at = now() WHERE id = '${fileId}'`);
+        await refused(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
+      });
+    });
   });
 
   // The notification fan-out is a worker path off the activity bus: it reads product rows on a tenant-scoped runtime

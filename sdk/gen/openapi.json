@@ -23027,7 +23027,7 @@
         "operationId": "updateTenant",
         "tags": ["tenants", "cella"],
         "summary": "Update a tenant",
-        "description": "Updates a tenant by ID. System admin access required. The kind moves between `live` and `test`; a demo stays a demo.",
+        "description": "Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -23053,11 +23053,6 @@
                     "minLength": 1,
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": ["live", "test", "demo"],
-                    "description": "`live` or `test`: a demo is never made or unmade by an update."
                   },
                   "status": {
                     "type": "string",
@@ -23247,11 +23242,6 @@
                     "minLength": 1,
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": ["live", "test", "demo"],
-                    "description": "`live` or `test`: a demo is never made or unmade by an update."
                   },
                   "status": {
                     "type": "string",

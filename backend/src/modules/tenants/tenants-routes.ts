@@ -36,7 +36,7 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update a tenant',
-    description: 'Updates a tenant by ID. System admin access required. The kind moves between `live` and `test`; a demo stays a demo.',
+    description: 'Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(updateTenantBodySchema) },
     responses: { 200: json('Updated tenant', tenantSchema), ...errors(404) },
   }),

@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { generatePasskeyChallenge, signInWithPasskey } from 'sdk';
-import type { EntityRole } from 'shared';
+import type { EntityRole, TenantKind } from 'shared';
 import { expect } from 'vitest';
 import { baseDb as db, getAdminDb } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
@@ -21,11 +21,11 @@ export interface TestTenant {
 type Call = Awaited<ReturnType<typeof createAppClient>>;
 
 /** Each call produces a unique tenant, for side-by-side cross-tenant tests. */
-export async function createTestTenant(_call: Call, label: string): Promise<TestTenant> {
+export async function createTestTenant(_call: Call, label: string, kind: TenantKind = 'live'): Promise<TestTenant> {
   const email = `${label}-user@security-test.com`;
 
   // Seeded via the DB as superuser, which bypasses RLS.
-  const organization = await createTestOrganization();
+  const organization = await createTestOrganization(undefined, kind);
 
   const user = await createOrganizationAdminUser(email, organization.id, adminRole, organization.tenantId);
 

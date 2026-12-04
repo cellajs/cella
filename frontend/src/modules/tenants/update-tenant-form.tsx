@@ -20,14 +20,11 @@ import { Checkbox } from '~/modules/ui/checkbox';
 import { FieldContent, FieldLabel, FieldLayout, FieldTitle, Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';
 
-const formSchema = zUpdateTenantBody.pick({ name: true, kind: true, status: true, authStrategies: true });
+const formSchema = zUpdateTenantBody.pick({ name: true, status: true, authStrategies: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
 export const statusOptions = ['active', 'suspended', 'deleted'] as const;
-
-/** The kinds an admin moves a tenant between; a demo is made by its own route and stays one. */
-const kindOptions = ['live', 'test'] as const;
 
 type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authStrategies']>[number];
 
@@ -70,14 +67,6 @@ export function UpdateTenantForm({ tenant, sheet: isSheet }: { tenant: Tenant; s
     <Form {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
         <InputFormField control={form.control} name="name" label={t('c:name')} required />
-        {tenant.kind !== 'demo' && (
-          <SelectFormField
-            control={form.control}
-            name="kind"
-            label={t('c:kind')}
-            options={kindOptions.map((kind) => ({ value: kind, label: t(`c:${kind}`) }))}
-          />
-        )}
         <SelectFormField
           control={form.control}
           name="status"
