@@ -8,6 +8,7 @@ import {
   type ColumnWidths,
   DataGrid,
   type DataGridProps,
+  getHeaderRowHeight,
   type RenderRowProps,
   type RowsChangeData,
 } from '~/modules/common/data-grid';
@@ -34,6 +35,7 @@ type ForwardedGridProps<TData> = Pick<
   | 'onSortColumnsChange'
   | 'isCompact'
   | 'hideHeader'
+  | 'headerRowHeight'
   | 'onRowReorder'
   | 'onRowReparent'
   | 'canDropRow'
@@ -156,6 +158,7 @@ export function DataTable<TData>({
         <DataTableSkeleton
           cellWidths={['3rem', '10rem', '4rem']}
           cellHeight={rowHeight}
+          headerHeight={getHeaderRowHeight(rowHeight, gridProps.headerRowHeight)}
           columnCount={columns.filter((column) => !column.hidden).length}
         />
       </div>
@@ -212,6 +215,8 @@ export function DataTable<TData>({
 interface DataTableSkeletonProps {
   /** In px */
   cellHeight: number;
+  /** In px */
+  headerHeight: number;
   columnCount: number;
   /** Widths of the first columns; the rest size themselves. */
   cellWidths: string[];
@@ -220,7 +225,7 @@ interface DataTableSkeletonProps {
 /** Keys of the placeholder rows, which never reorder. */
 const rowKeys = Array.from({ length: 20 }, (_, i) => i);
 
-function DataTableSkeleton({ columnCount, cellHeight, cellWidths }: DataTableSkeletonProps) {
+function DataTableSkeleton({ columnCount, cellHeight, headerHeight, cellWidths }: DataTableSkeletonProps) {
   const skeletonHeight = cellHeight - 18;
   const isMobile = useBreakpointBelow('sm', false);
   const columns = Array.from({ length: isMobile ? Math.min(columnCount, 3) : columnCount }, (_, i) => ({ key: i, style: { width: cellWidths[i] } }));
@@ -232,7 +237,7 @@ function DataTableSkeleton({ columnCount, cellHeight, cellWidths }: DataTableSke
           <TableRow className="hover:bg-transparent">
             {columns.map(({ key, style }) => (
               <TableHead key={key} style={style}>
-                <Skeleton className="my-2 w-full" style={{ height: `${skeletonHeight}px` }} />
+                <Skeleton className="my-2 w-full" style={{ height: `${headerHeight - 18}px` }} />
               </TableHead>
             ))}
           </TableRow>

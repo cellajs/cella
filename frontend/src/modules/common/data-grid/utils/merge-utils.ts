@@ -1,4 +1,4 @@
-import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, GridMode } from '../types';
+import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, GridMode } from '../types';
 
 /** Mode precedence, lowest → highest: later modes win per overridden property. */
 const modePrecedence: readonly GridMode[] = ['compact', 'mobile'];
@@ -7,7 +7,7 @@ const modePrecedence: readonly GridMode[] = ['compact', 'mobile'];
 const slotRowHeight = 26;
 
 interface ResolvedWidthOverrides {
-  width?: number | string;
+  width?: ColumnWidth;
   minWidth?: number;
   maxWidth?: number;
 }
