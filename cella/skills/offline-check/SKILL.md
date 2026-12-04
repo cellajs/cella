@@ -42,7 +42,7 @@ pnpm testbed -- env ORG_PATH=<tenantId>/<orgSlug> [PAGES=<path>,...] [ONLY=reloa
 What a headless browser cannot reach. Check these before a release that touches the areas named:
 
 - **A phone**: install the PWA, use it, close it, turn on flight mode, open it. The last pages render, a description takes edits, and they save once the network is back ([android-emulator](../android-emulator/SKILL.md), or a real device over USB).
-- **Release takeover**: with a new release waiting (the reload prompt shows), go offline and reload. The page stays on the current release; online, the reload moves to the new one (`mayTakeOver` in `app-update.ts`). A closed PWA reopened offline is taken over by the browser itself: the `cold` check is what that boot looks like.
+- **Release takeover**: with a new release waiting (the reload prompt shows), go offline and reload. The page stays on the current release; online, the reload moves to the new one (`mayTakeOver` in `app-update.ts`). A closed PWA reopened offline is taken over by the browser itself: the `cold` check is what that boot looks like. Left alone with no edited form, the page moves to the waiting release by itself after ten minutes; a tab with an edited form keeps its prompt (`idle-takeover.ts`).
 - **A lossy network**: Chrome DevTools, a custom throttling profile with high latency and packet loss. The app goes offline within seconds, and every edit made meanwhile is saved once it is back.
 - **Two tabs**: one offline edit per tab on one description; both reach the server ([two-tab-sync-test](../two-tab-sync-test/SKILL.md), its `tabs` experiment).
 

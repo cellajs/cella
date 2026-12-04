@@ -18,26 +18,18 @@ const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverP
 
 /** Reloads the page, handing control to a waiting service worker first: a plain reload stays on the old worker's release. */
 export async function reloadApp() {
-  const waiting = (await getRegistration())?.waiting;
-  if (!waiting || !(await mayTakeOver())) {
-    window.location.reload();
-    return;
-  }
-
-  // The waiting worker takes over on SKIP_WAITING (lib/sw.ts); the page reloads once it controls this tab.
-  navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
-  setTimeout(() => window.location.reload(), activateTimeout);
-  waiting.postMessage({ type: 'SKIP_WAITING' });
+  if (!(await takeOverAndReload())) window.location.reload();
 }
 
-/** At boot of a reloaded tab, moves on to a waiting service worker's release. Resolves true when the page is reloading and should not render. */
-export async function reloadOntoWaitingWorker() {
-  const [navigation] = performance.getEntriesByType('navigation');
-  if (!(navigation instanceof PerformanceNavigationTiming) || navigation.type !== 'reload') return false;
+/**
+ * Hands control to a waiting service worker, which takes over on SKIP_WAITING (lib/sw.ts), and reloads the page once
+ * the worker controls this tab.
+ * @returns False, with no reload, when no worker waits, it may not take over now or it took no control in time.
+ */
+export async function takeOverAndReload() {
   const waiting = (await getRegistration())?.waiting;
   if (!waiting || !(await mayTakeOver())) return false;
 
-  // No reload without the takeover: a worker that stays waiting would otherwise repeat this on every boot.
   const tookOver = await new Promise<boolean>((resolve) => {
     navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true });
     setTimeout(() => resolve(false), activateTimeout);
@@ -45,6 +37,14 @@ export async function reloadOntoWaitingWorker() {
   });
   if (tookOver) window.location.reload();
   return tookOver;
+}
+
+/** At boot of a reloaded tab, moves on to a waiting service worker's release. Resolves true when the page is reloading and should not render. */
+export async function reloadOntoWaitingWorker() {
+  const [navigation] = performance.getEntriesByType('navigation');
+  if (!(navigation instanceof PerformanceNavigationTiming) || navigation.type !== 'reload') return false;
+  // No reload without the takeover: a worker that stays waiting would otherwise repeat this on every boot.
+  return takeOverAndReload();
 }
 
 /** Asks the browser for a newer service worker, at most once per throttle window; one it finds installs and waits, which raises the reload prompt. */
