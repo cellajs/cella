@@ -75,6 +75,8 @@ A signal is versioned when a client that was away must still hear it. A committe
 
 The rows below a deleted channel leave by cascade and get no change of their own. In their place, the delete sends one `channel.deleted` to the readers of the deleted channel. It covers the channels inside it too.
 
+An update of a channel row sends the versioned `channel.updated` to that channel's readers. An archive is such an update. When it takes the channels inside along, each of them sends its own. An organization's own update reaches all its readers at once. Its signal carries a spread window, and each client refreshes at its own slot in it.
+
 ## Server
 
 ### Ordering

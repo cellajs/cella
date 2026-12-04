@@ -183,7 +183,7 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
   }
 
   const membershipChannelsBefore = membershipChannelKeys();
-  membershipOps.invalidateChannelList(null);
+  membershipOps.markChannelDetailsStale();
   await membershipOps.fetchMemberships();
 
   // Remove org product caches after membership loss so surviving rows refetch under current permissions; the org prefix covers home and filtered lists.

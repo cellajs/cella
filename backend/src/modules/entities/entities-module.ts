@@ -21,11 +21,10 @@ defineBackendModule({
   routes: [{ path: '/', app: entityHandlers }],
   // A product with a public read grant follows its home channel's `public`; none in the template, so no handler.
   onMutation: publicCascadeHandlers(),
-  // `channel.deleted`: sent by the entities stream listeners when a channel below the organization is deleted
-  // (`versionedSignalsOf`). `channel.archived`: sent by the archive route to the channel's readers, unversioned, since a
-  // client that was away refetches its channel lists at catchup.
+  // `channel.deleted` and `channel.updated`: sent by the entities stream listeners to a channel's readers when its row is
+  // deleted or updated, an archive included (`versionedSignalsOf`). An organization's own row sends no `channel.deleted`.
   signals: [
     { type: 'channel.deleted', audiences: ['readers'] },
-    { type: 'channel.archived', audiences: ['readers'] },
+    { type: 'channel.updated', audiences: ['readers'] },
   ],
 });

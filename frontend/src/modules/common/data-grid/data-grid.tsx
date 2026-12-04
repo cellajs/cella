@@ -59,6 +59,13 @@ import {
   sign,
 } from './utils/grid-utils';
 
+/** A header over taller rows keeps this height, the default row height of `DataTable`. */
+const maxHeaderRowHeight = 52;
+
+/** The header row's height in px: as given, else the row height up to `maxHeaderRowHeight`. */
+export const getHeaderRowHeight = (rowHeight: number | ((row: never) => number), headerRowHeight?: Maybe<number>) =>
+  headerRowHeight ?? Math.min(typeof rowHeight === 'number' ? rowHeight : 35, maxHeaderRowHeight);
+
 interface SelectCellState extends Position {
   readonly mode: 'SELECT';
 }
@@ -84,6 +91,8 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
   // Dimensions
   /** In px */
   rowHeight?: Maybe<number | ((row: NoInfer<R>) => number)>;
+  /** In px; defaults to the row height, at most `maxHeaderRowHeight` */
+  headerRowHeight?: Maybe<number>;
   columnWidths?: Maybe<ColumnWidths>;
   onColumnWidthsChange?: Maybe<(columnWidths: ColumnWidths) => void>;
 
@@ -157,6 +166,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     rowKeyGetter,
     onRowsChange,
     rowHeight: rawRowHeight,
+    headerRowHeight: rawHeaderRowHeight,
     columnWidths: columnWidthsRaw,
     onColumnWidthsChange: onColumnWidthsChangeRaw,
     selectedRows,
@@ -192,7 +202,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   } = props;
 
   const baseRowHeight = rawRowHeight ?? 35;
-  const headerRowHeight = hideHeader ? 0 : typeof baseRowHeight === 'number' ? baseRowHeight : 35;
+  const headerRowHeight = hideHeader ? 0 : getHeaderRowHeight(baseRowHeight, rawHeaderRowHeight);
   const userRenderRow = renderers?.renderRow ?? defaultRenderRow;
   const userRenderCell = renderers?.renderCell ?? defaultRenderCell;
   // Latest refs keep the row-drag config stable when consumers pass non-memoized callbacks.

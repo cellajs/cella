@@ -36,14 +36,6 @@
         "required": true,
         "kind": "middleware",
         "values": {
-          "serviceGuard": {
-            "name": "Service",
-            "description": "Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted."
-          },
-          "userGuard": {
-            "name": "User",
-            "description": "Only a signed-in session works here, no API key or access token. The request acts as that user."
-          },
           "actorGuard": {
             "name": "Actor",
             "description": "Works with a signed-in session, a secret API key or an access token. The request acts as the user or service account behind it."
@@ -60,17 +52,21 @@
             "name": "Public",
             "description": "No sign-in required."
           },
-          "stepUpGuard": {
-            "name": "Step-up",
-            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code."
+          "serviceGuard": {
+            "name": "Service",
+            "description": "Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted."
+          },
+          "stepUpEnrollGuard": {
+            "name": "Step-up: new factor",
+            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off."
           },
           "stepUpFactorGuard": {
             "name": "Step-up: second factor",
             "description": "The user confirms it's them in the last 10 minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first."
           },
-          "stepUpEnrollGuard": {
-            "name": "Step-up: new factor",
-            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off."
+          "stepUpGuard": {
+            "name": "Step-up",
+            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code."
           },
           "sysAdminGuard": {
             "name": "System admin",
@@ -83,6 +79,10 @@
           "tokenGuard": {
             "name": "Access token",
             "description": "Works only with an access token. The request acts as the service account, or the user who gave consent, within the scopes granted."
+          },
+          "userGuard": {
+            "name": "User",
+            "description": "Only a signed-in session works here, no API key or access token. The request acts as that user."
           }
         }
       },
@@ -100,76 +100,12 @@
         "required": false,
         "kind": "middleware",
         "values": {
-          "spamLimiter": {
-            "name": "Requests that send mail",
-            "description": "Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.",
-            "policy": {
-              "mode": "success",
-              "points": 10,
-              "duration": 3600
-            }
-          },
-          "emailEnumLimiter": {
-            "name": "Email lookups",
-            "description": "Lookups for each IP address. Every lookup counts, whatever the answer; past the budget, sign-in goes on without lookups.",
-            "policy": {
-              "mode": "limit",
-              "points": 30,
-              "duration": 3600
-            }
-          },
-          "demoLimiter": {
-            "name": "Demos",
-            "description": "Demos taken from each IP address a day; a browser that holds a demo gets it back without taking another.",
-            "policy": {
-              "mode": "limit",
-              "points": 5,
-              "duration": 86400
-            }
-          },
-          "shareLinkLimiter": {
-            "name": "Unknown share links",
-            "description": "Share links that name nothing, for each IP address.",
-            "policy": {
-              "mode": "fail",
-              "points": 50,
-              "duration": 3600,
-              "blockDuration": 3600
-            }
-          },
-          "oneClickUnsubscribeLimiter": {
-            "name": "One-click unsubscribes",
-            "description": "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
-            "policy": {
-              "mode": "limit",
-              "points": 1000,
-              "duration": 300
-            }
-          },
-          "presignedUrlLimiter": {
-            "name": "File links",
-            "description": "Requests for each user or service account. One request can cover up to 50 files.",
-            "policy": {
-              "mode": "limit",
-              "points": 2000,
-              "duration": 3600
-            }
-          },
           "bundleLimiter": {
             "name": "Exports",
             "description": "Export creates and volume starts for each user or service account.",
             "policy": {
               "mode": "limit",
               "points": 100,
-              "duration": 3600
-            }
-          },
-          "bundleRefreshLimiter": {
-            "name": "Export refreshes",
-            "description": "Refreshes of an export for each user or service account.",
-            "policy": {
-              "mode": "limit",
-              "points": 120,
               "duration": 3600
             }
           },
@@ -182,78 +118,13 @@
               "duration": 60
             }
           },
-          "uploadTokenLimiter": {
-            "name": "Upload tokens",
-            "description": "Tokens for each user or service account.",
+          "bundleRefreshLimiter": {
+            "name": "Export refreshes",
+            "description": "Refreshes of an export for each user or service account.",
             "policy": {
               "mode": "limit",
-              "points": 300,
+              "points": 120,
               "duration": 3600
-            }
-          },
-          "pushSubscriptionLimiter": {
-            "name": "Push subscriptions",
-            "description": "Registrations for each user.",
-            "policy": {
-              "mode": "limit",
-              "points": 30,
-              "duration": 3600
-            }
-          },
-          "linkCardsLimiter": {
-            "name": "Link previews",
-            "description": "Link cards and image imports for each user.",
-            "policy": {
-              "mode": "limit",
-              "points": 30,
-              "duration": 60
-            }
-          },
-          "totpVerificationLimiter": {
-            "name": "Failed TOTP codes",
-            "description": "Wrong codes for each IP address. A correct code resets the count.",
-            "policy": {
-              "mode": "failseries",
-              "points": 5,
-              "duration": 3600,
-              "blockDuration": 1800
-            }
-          },
-          "stepUpLimiter": {
-            "name": "Failed step-ups",
-            "description": "Failed checks for each account. A passed check resets the count.",
-            "policy": {
-              "mode": "failseries",
-              "points": 5,
-              "duration": 3600,
-              "blockDuration": 1800
-            }
-          },
-          "magicLinkLimiter": {
-            "name": "Magic links, new browser",
-            "description": "Emails for each address, when the browser has never signed in to it.",
-            "policy": {
-              "mode": "limit",
-              "points": 3,
-              "duration": 1800
-            }
-          },
-          "recognizedMagicLinkLimiter": {
-            "name": "Magic links, known browser",
-            "description": "Emails for each address, when the browser has signed in to it before.",
-            "policy": {
-              "mode": "limit",
-              "points": 10,
-              "duration": 1800
-            }
-          },
-          "passkeyChallengeLimiter": {
-            "name": "Passkey challenges",
-            "description": "Challenges for each IP address.",
-            "policy": {
-              "mode": "limit",
-              "points": 30,
-              "duration": 300
             }
           },
           "clientMetadataFetchLimiter": {
@@ -265,21 +136,34 @@
               "duration": 60
             }
           },
-          "ltiToolRegistrationLimiter": {
-            "name": "LTI tool registrations",
-            "description": "Registration requests for each IP address, refused or not.",
+          "demoLimiter": {
+            "name": "Demos",
+            "description": "Demos taken from each IP address a day; a browser that holds a demo gets it back without taking another.",
             "policy": {
               "mode": "limit",
-              "points": 20,
+              "points": 5,
+              "duration": 86400
+            }
+          },
+          "emailEnumLimiter": {
+            "name": "Email lookups",
+            "description": "Lookups for each IP address. Every lookup counts, whatever the answer; past the budget, sign-in goes on without lookups.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
               "duration": 3600
             }
           },
-          "ltiLoginLimiter": {
-            "name": "LTI logins",
-            "description": "Login initiations for each IP address, refused or not.",
+          "insertEntityLock": {
+            "name": "Create lock",
+            "description": "One create at a time for each tenant. A second one during that time gets a 409."
+          },
+          "linkCardsLimiter": {
+            "name": "Link previews",
+            "description": "Link cards and image imports for each user.",
             "policy": {
               "mode": "limit",
-              "points": 600,
+              "points": 30,
               "duration": 60
             }
           },
@@ -301,13 +185,31 @@
               "duration": 60
             }
           },
-          "serviceBurstLimiter": {
-            "name": "Request burst",
-            "description": "Requests for each user or service account using an API key or access token.",
+          "ltiLoginLimiter": {
+            "name": "LTI logins",
+            "description": "Login initiations for each IP address, refused or not.",
             "policy": {
               "mode": "limit",
-              "points": 30,
-              "duration": 1
+              "points": 600,
+              "duration": 60
+            }
+          },
+          "ltiToolRegistrationLimiter": {
+            "name": "LTI tool registrations",
+            "description": "Registration requests for each IP address, refused or not.",
+            "policy": {
+              "mode": "limit",
+              "points": 20,
+              "duration": 3600
+            }
+          },
+          "magicLinkLimiter": {
+            "name": "Magic links, new browser",
+            "description": "Emails for each address, when the browser has never signed in to it.",
+            "policy": {
+              "mode": "limit",
+              "points": 3,
+              "duration": 1800
             }
           },
           "mcpRequestLimiter": {
@@ -319,31 +221,22 @@
               "duration": 1
             }
           },
-          "readLimiter": {
-            "name": "Reads",
-            "description": "Reads for each user or service account, or for each IP address when not signed in. Each read answers with what is left, in `RateLimit` and `RateLimit-Policy` under `\"read\"`.",
+          "oneClickUnsubscribeLimiter": {
+            "name": "One-click unsubscribes",
+            "description": "Requests for each IP address, whatever the answer: a mail provider posts many recipients' unsubscribes from one address.",
             "policy": {
               "mode": "limit",
               "points": 1000,
               "duration": 300
             }
           },
-          "streamConnectLimiter": {
-            "name": "Stream connections",
-            "description": "Connection attempts for each user.",
+          "passkeyChallengeLimiter": {
+            "name": "Passkey challenges",
+            "description": "Challenges for each IP address.",
             "policy": {
               "mode": "limit",
-              "points": 60,
+              "points": 30,
               "duration": 300
-            }
-          },
-          "yjsHttpLimiter": {
-            "name": "Yjs over HTTP",
-            "description": "Pulls and pushes for each user, counted together.",
-            "policy": {
-              "mode": "limit",
-              "points": 600,
-              "duration": 60
             }
           },
           "pointsLimiter": {
@@ -353,6 +246,89 @@
               "mode": "limit",
               "points": 5000,
               "duration": 3600
+            }
+          },
+          "presignedUrlLimiter": {
+            "name": "File links",
+            "description": "Requests for each user or service account. One request can cover up to 50 files.",
+            "policy": {
+              "mode": "limit",
+              "points": 2000,
+              "duration": 3600
+            }
+          },
+          "pushSubscriptionLimiter": {
+            "name": "Push subscriptions",
+            "description": "Registrations for each user.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
+              "duration": 3600
+            }
+          },
+          "readLimiter": {
+            "name": "Reads",
+            "description": "Reads for each user or service account, or for each IP address when not signed in. Each read answers with what is left, in `RateLimit` and `RateLimit-Policy` under `\"read\"`.",
+            "policy": {
+              "mode": "limit",
+              "points": 1000,
+              "duration": 300
+            }
+          },
+          "recognizedMagicLinkLimiter": {
+            "name": "Magic links, known browser",
+            "description": "Emails for each address, when the browser has signed in to it before.",
+            "policy": {
+              "mode": "limit",
+              "points": 10,
+              "duration": 1800
+            }
+          },
+          "serviceBurstLimiter": {
+            "name": "Request burst",
+            "description": "Requests for each user or service account using an API key or access token.",
+            "policy": {
+              "mode": "limit",
+              "points": 30,
+              "duration": 1
+            }
+          },
+          "shareLinkLimiter": {
+            "name": "Unknown share links",
+            "description": "Share links that name nothing, for each IP address.",
+            "policy": {
+              "mode": "fail",
+              "points": 50,
+              "duration": 3600,
+              "blockDuration": 3600
+            }
+          },
+          "spamLimiter": {
+            "name": "Requests that send mail",
+            "description": "Requests that send mail for each user, or for each IP address when not signed in, however many addresses one mails. A failed request does not count.",
+            "policy": {
+              "mode": "success",
+              "points": 10,
+              "duration": 3600
+            }
+          },
+          "stepUpLimiter": {
+            "name": "Failed step-ups",
+            "description": "Failed checks for each account. A passed check resets the count.",
+            "policy": {
+              "mode": "failseries",
+              "points": 5,
+              "duration": 3600,
+              "blockDuration": 1800
+            }
+          },
+          "streamConnectLimiter": {
+            "name": "Stream connections",
+            "description": "Connection attempts for each user.",
+            "policy": {
+              "mode": "limit",
+              "points": 60,
+              "duration": 300
             }
           },
           "tokenLimiter": {
@@ -365,9 +341,33 @@
               "blockDuration": 1800
             }
           },
-          "insertEntityLock": {
-            "name": "Create lock",
-            "description": "One create at a time for each tenant. A second one during that time gets a 409."
+          "totpVerificationLimiter": {
+            "name": "Failed TOTP codes",
+            "description": "Wrong codes for each IP address. A correct code resets the count.",
+            "policy": {
+              "mode": "failseries",
+              "points": 5,
+              "duration": 3600,
+              "blockDuration": 1800
+            }
+          },
+          "uploadTokenLimiter": {
+            "name": "Upload tokens",
+            "description": "Tokens for each user or service account.",
+            "policy": {
+              "mode": "limit",
+              "points": 300,
+              "duration": 3600
+            }
+          },
+          "yjsHttpLimiter": {
+            "name": "Yjs over HTTP",
+            "description": "Pulls and pushes for each user, counted together.",
+            "policy": {
+              "mode": "limit",
+              "points": 600,
+              "duration": 60
+            }
           }
         }
       },
@@ -3154,6 +3154,10 @@
           "version": {
             "type": "integer",
             "description": "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again"
+          },
+          "spreadWindow": {
+            "type": "integer",
+            "description": "Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own slot in the window. Absent on a signal to a narrower audience"
           }
         },
         "required": ["type", "organizationId", "subjectId"],

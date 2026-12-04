@@ -80,6 +80,8 @@ export function createActivity(
 
   // The tenant row has no tenantId column: its own id is the tenantId.
   const tenantId = getStringValue(row, 'tenantId') ?? (resourceType === 'tenant' ? rawSubjectId : null);
+  // The organization row has no organizationId column: its own id is the organizationId.
+  if (entityType === 'organization') channelIds.organizationId = rawSubjectId;
 
   return {
     tenantId,

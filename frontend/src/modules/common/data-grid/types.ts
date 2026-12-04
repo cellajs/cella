@@ -28,9 +28,12 @@ export interface ColumnMergeRule {
   readonly width?: Maybe<number | string>;
 }
 
+/** A percentage is typed as one: it goes into `clamp()`, where a CSS keyword would void the grid's whole track list. */
+export type ColumnWidth = number | `${number}%` | 'auto';
+
 /** Per-column overrides applied while the given display mode is active */
 export interface ColumnModeOverrides {
-  readonly width?: Maybe<number | string>;
+  readonly width?: Maybe<ColumnWidth>;
   readonly minWidth?: Maybe<number>;
   readonly maxWidth?: Maybe<number>;
   readonly merge?: Maybe<ColumnMergeRule>;
@@ -64,11 +67,15 @@ export interface Column<TRow, TSummaryRow = unknown> {
   readonly key: string;
   /** Reactively exclude this column independently of breakpoint visibility. */
   readonly hidden?: boolean;
-  /** Column width; when unset it is determined from the grid width and the widths of the other columns. @default 'auto' */
-  readonly width?: Maybe<number | string>;
+  /**
+   * A number is a fixed width in pixels.
+   * A percentage is a share of the grid's width, held between `minWidth` and `maxWidth`.
+   * `'auto'` shares the free width in proportion to `minWidth`; a grid without one gives the free width to its last column. @default 'auto'
+   */
+  readonly width?: Maybe<ColumnWidth>;
   /** Minimum column width in pixels. @default 50 */
   readonly minWidth?: Maybe<number>;
-  /** Maximum column width in pixels */
+  /** Maximum column width in pixels: it caps a number, a percentage and a drag, and an `'auto'` track ignores it. */
   readonly maxWidth?: Maybe<number>;
   readonly cellClass?: Maybe<string | ((row: TRow) => Maybe<string>)>;
   readonly headerCellClass?: Maybe<string>;
@@ -112,7 +119,7 @@ export interface Column<TRow, TSummaryRow = unknown> {
 
 export interface CalculatedColumn<TRow, TSummaryRow = unknown> extends Column<TRow, TSummaryRow> {
   readonly idx: number;
-  readonly width: number | string;
+  readonly width: ColumnWidth;
   readonly minWidth: number;
   readonly maxWidth: number | undefined;
   readonly resizable: boolean;

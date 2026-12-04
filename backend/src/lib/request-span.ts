@@ -1,7 +1,14 @@
 import { type Attributes, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';
+import { decodeJwt } from 'jose';
+import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { type UsageDays, usageDays } from '#/middlewares/active-days';
+import type { ProofType } from '#/modules/activities/activities-db';
+import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { asksForEmbeddedSession } from '#/modules/auth/core/sessions/operations/resolve-session';
+import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
+import { apiKeyFrom, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
 
 type Variables = Env['Variables'];
 
@@ -16,24 +23,62 @@ interface RequestScope {
   proof?: Pick<NonNullable<Variables['proof']>, 'type'>;
 }
 
+/** What a request carried without a verified proof: never an id, a hash or a part of a cookie or key. */
+interface Presented {
+  /** The kind of proof it carried that failed or no guard checked. */
+  presented?: ProofType;
+  /** Its browser holds the signed device cookie of an earlier sign-in. */
+  knownBrowser?: boolean;
+}
+
+/** Whether a bearer JWT names this app's authorization server as its issuer, read without its signature. */
+const isOwnAccessToken = (jwt: string) => {
+  try {
+    return decodeJwt(jwt).iss === appConfig.oauthUrl;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The kind of proof a request carried, in the order the CSRF check reads its headers (`carriesMachineProof`), each
+ * only as this app would have made it: an API key whose checksum holds, a bearer JWT of this app's issuer, an embedded
+ * session with its partition's browser key, then a session cookie whose MAC holds. A scanner's made-up value presents
+ * nothing.
+ */
+const presentedProof = (ctx: Context<Env>): ProofType | undefined => {
+  const key = apiKeyFrom(ctx);
+  if (key && parseApiKey(key)) return 'api_key';
+  const jwt = bearerJwtFrom(ctx);
+  if (jwt && isOwnAccessToken(jwt)) return 'access_token';
+  if (asksForEmbeddedSession(ctx) && getAuthCookie(ctx, 'embedded-browser-key')) return 'session';
+  if (getAuthCookie(ctx, 'session')) return 'session';
+  return undefined;
+};
+
 /**
  * Who a request acts as and where, as its span's attributes, for a monitor's usage per organization and users-affected
- * counts, with the caller's `User-Agent` and the days the request counts on. The user is its opaque id alone; a field
- * no guard set adds no attribute. Each day before comes when the app knows it: absent means unknown, `none` no day.
+ * counts, with the caller's `User-Agent` and the days the request counts on. A request no proof verified names the kind
+ * it presented and a known browser. The user is its opaque id alone; a field no guard set adds no attribute. Each day
+ * before comes when the app knows it: absent means unknown, `none` no day.
  */
 export const requestSpanAttributes = ({
   tenant,
   organization,
   user,
   proof,
+  presented,
+  knownBrowser,
   userAgent,
   usage,
-}: RequestScope & { userAgent?: string; usage?: UsageDays }): Attributes => ({
+}: RequestScope & Presented & { userAgent?: string; usage?: UsageDays }): Attributes => ({
   ...(tenant && { 'tenant.id': tenant.id, 'tenant.name': tenant.name, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
   ...(user && { 'user.id': user.id }),
   ...(proof && { 'proof.type': proof.type }),
+  ...(presented && { 'proof.presented': presented }),
+  ...(knownBrowser && { 'request.known_browser': true }),
   ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
   ...(usage && { 'usage.day': usage.day }),
   ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
@@ -53,5 +98,7 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
 
   const { tenant, organization, user, proof }: RequestScope = ctx.var;
   const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status }, at));
-  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, userAgent: ctx.req.header('user-agent'), usage }));
+  // Only a request no proof verified reads its cookies, each read an HMAC per secret.
+  const presented: Presented = proof ? {} : { presented: presentedProof(ctx), knownBrowser: !!getAuthCookie(ctx, 'device-id') };
+  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, userAgent: ctx.req.header('user-agent'), usage }));
 };

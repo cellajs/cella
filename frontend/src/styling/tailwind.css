@@ -190,7 +190,8 @@
   --color-code-type: var(--code-type);
   --color-code-number: var(--code-number);
   --color-code-boolean: var(--code-boolean);
-  /* An app's identity color for special buttons: each mode's primary unless brand/ sets one apart. */
+  /* An app's identity color for special buttons and for the marks of the current item and of what waits (its line, a
+     dot, a count): each mode's primary unless brand/ sets one apart. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   /* The ink `currentColor` takes in the logo's drawings. */

@@ -137,12 +137,13 @@ export function createSpecificationExtensions(getValue: (key: MiddlewareExtensio
 }
 
 /**
- * The spec's `x-extensions`: each extension with the values its middleware documented.
+ * The spec's `x-extensions`: each extension with the values its middleware documented, sorted by function name.
  * @param valueMetadata - Per extension type, keyed by middleware function name.
  */
 export function buildExtensionEntries(valueMetadata: ReadonlyMap<string, ReadonlyMap<string, ExtensionValueMetadata>>): ExtensionEntry[] {
   return Object.entries(extensionMap).map(([key, metadata]) => {
-    const values = Object.fromEntries(valueMetadata.get(key) ?? []);
+    // The map fills in module load order, which differs between the API and the spec script.
+    const values = Object.fromEntries([...(valueMetadata.get(key) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1)));
     return { key, ...metadata, ...(Object.keys(values).length > 0 ? { values } : {}) };
   });
 }

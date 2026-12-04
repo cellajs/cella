@@ -1,4 +1,6 @@
+import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { PgBoss, Queue } from 'pg-boss';
+import { withoutFailedQuery } from 'shared/telemetry/failed-query';
 import { type BackendJob, type BackendQueue, type BackendQueueHandler, getBackendJobs, getBackendQueues } from '#/lib/module';
 import { baseLog } from '#/lib/pino';
 import { runAsJob } from '#/lib/write-context';
@@ -95,19 +97,42 @@ export async function scheduleJobs(boss: PgBoss): Promise<void> {
   }
 }
 
+const jobTracer = trace.getTracer('app-jobs');
+
+/**
+ * Runs a job's work in a root span named after it, active for the queries and log lines inside. A failure records its
+ * exception on the span, as a request answered 500 does, and ends the span with status ERROR: the run failed, so no
+ * code caught the error.
+ */
+const inJobSpan = <T>(name: string, work: () => Promise<T>): Promise<T> =>
+  jobTracer.startActiveSpan(`job ${name}`, { root: true }, async (span) => {
+    try {
+      return await work();
+    } catch (error) {
+      const traced = withoutFailedQuery(error);
+      span.recordException(traced instanceof Error ? traced : String(traced));
+      span.setStatus({ code: SpanStatusCode.ERROR, ...(traced instanceof Error && { message: traced.message }) });
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+
 /** Registers a worker for every cron job and every queue with a handler; failures are logged and fail the job. */
 export async function workDeclared(boss: PgBoss): Promise<void> {
   for (const job of getBackendJobs()) {
-    await boss.work(job.name, async () => {
-      const startedAt = Date.now();
-      try {
-        await runAsJob(job.name, () => job.run());
-        baseLog.info(`jobs: ${job.name} completed`, { ms: Date.now() - startedAt });
-      } catch (error) {
-        baseLog.error(`jobs: ${job.name} failed`, { err: error, ms: Date.now() - startedAt });
-        throw error;
-      }
-    });
+    await boss.work(job.name, () =>
+      inJobSpan(job.name, async () => {
+        const startedAt = Date.now();
+        try {
+          await runAsJob(job.name, () => job.run());
+          baseLog.info(`jobs: ${job.name} completed`, { ms: Date.now() - startedAt });
+        } catch (error) {
+          baseLog.error(`jobs: ${job.name} failed`, { err: error, ms: Date.now() - startedAt });
+          throw error;
+        }
+      }),
+    );
   }
   for (const queue of getBackendQueues()) {
     if (queue.handler) await boss.work(queue.name, queue.work ?? {}, workHandler(queue.name, queue.handler));
@@ -117,11 +142,12 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
 /** Wraps a queue's handler so a failure is logged with the ids of its jobs before it fails them. */
 const workHandler =
   (name: string, handler: BackendQueueHandler): BackendQueueHandler =>
-  async (jobs) => {
-    try {
-      return await runAsJob(name, () => handler(jobs));
-    } catch (error) {
-      baseLog.error(`jobs: ${name} handler failed`, { err: error, jobs: jobs.map((job) => job.id) });
-      throw error;
-    }
-  };
+  (jobs) =>
+    inJobSpan(name, async () => {
+      try {
+        return await runAsJob(name, () => handler(jobs));
+      } catch (error) {
+        baseLog.error(`jobs: ${name} handler failed`, { err: error, jobs: jobs.map((job) => job.id) });
+        throw error;
+      }
+    });

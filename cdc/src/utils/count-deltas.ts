@@ -45,6 +45,9 @@ function getTableDeltas(
 ): CountDelta[] {
   const { action, organizationId } = activity;
 
+  // An organization counts on no counter row, as the recount counts none (`recalculateCounters`).
+  if (tableMeta.type === 'organization') return [];
+
   // Memberships and invitations: the counts of their roles.
   if (tableMeta.kind === 'resource' && (tableMeta.type === 'membership' || tableMeta.type === 'invitation')) {
     const delta = tableMeta.type === 'membership' ? getMembershipDelta(action, newRow, oldRow) : getInvitationDelta(action, newRow, oldRow);

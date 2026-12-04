@@ -1,6 +1,7 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { appConfig } from 'shared';
+import { appOverlaySearchKeys } from '~/hooks/overlay-search-keys.app';
 import { getProductDeepLink } from '~/lib/entity-modules';
 import type { router } from '~/routes/router';
 import { objectKeys } from '~/utils/object-keys';
@@ -16,12 +17,16 @@ interface UseSearchParamsOptions<T> {
 }
 
 /**
- * Keys owned by URL-driven overlays: the user sheet, each product's registered `deepLinkParam` (its sheet or dialog)
- * and the attachment dialog's `groupId`. Left out of the hook's state, so overlay writes don't re-render the table
- * behind them, and setSearch never writes back a stale overlay value.
+ * Keys owned by URL-driven overlays: the user sheet, each product's registered `deepLinkParam` (its sheet or dialog),
+ * the attachment dialog's `groupId` and the app's own in `appOverlaySearchKeys`. The hook's state leaves them out: an
+ * overlay's write neither re-renders the table behind it nor scrolls its table bar back up, and setSearch never writes
+ * back a stale overlay value.
  */
 const isOverlaySearchKey = (key: string) =>
-  key === 'userSheetId' || key === 'groupId' || appConfig.productEntityTypes.some((entityType) => getProductDeepLink(entityType).param === key);
+  key === 'userSheetId' ||
+  key === 'groupId' ||
+  appOverlaySearchKeys.includes(key) ||
+  appConfig.productEntityTypes.some((entityType) => getProductDeepLink(entityType).param === key);
 
 /** Sorted keys and dropped undefined values, so equal search content always serializes to the same string. */
 const serializeSearch = (search: Record<string, unknown>) => {

@@ -2,7 +2,17 @@ import { useMemo } from 'react';
 import { renderValue } from '../cell-renderers';
 import { selectColumnKey } from '../columns';
 import { renderHeaderCell } from '../render-header-cell';
-import type { ActiveModes, BreakpointKey, CalculatedColumn, Column, ColumnMergeRule, DefaultColumnOptions, MergedSlot, TileSide } from '../types';
+import type {
+  ActiveModes,
+  BreakpointKey,
+  CalculatedColumn,
+  Column,
+  ColumnMergeRule,
+  ColumnWidth,
+  DefaultColumnOptions,
+  MergedSlot,
+  TileSide,
+} from '../types';
 import { breakpointOrder, clampColumnWidth, resolveMergeRule, resolveModeOverrides, warnInvalidMergeRule } from '../utils/grid-utils';
 
 type MutableCalculatedColumn<R, SR> = { -readonly [P in keyof CalculatedColumn<R, SR>]: CalculatedColumn<R, SR>[P] };
@@ -16,7 +26,7 @@ const defaultActiveModes: ActiveModes = { compact: false, mobile: false };
 interface CalculatedColumnsArgs<R, SR> {
   rawColumns: readonly Column<R, SR>[];
   defaultColumnOptions: DefaultColumnOptions<R, SR> | undefined | null;
-  getColumnWidth: (column: CalculatedColumn<R, SR>) => string | number;
+  getColumnWidth: (column: CalculatedColumn<R, SR>) => ColumnWidth;
   currentBreakpoint?: BreakpointKey;
   activeModes?: ActiveModes;
 }
@@ -158,6 +168,11 @@ export function useCalculatedColumns<R, SR>({
 
       if (typeof width === 'number') {
         templateColumns.push(`${clampColumnWidth(width, column)}px`);
+      } else if (width.endsWith('%')) {
+        // A maxWidth below minWidth is ignored, as in clampColumnWidth.
+        const { minWidth, maxWidth } = column;
+        const hasMaxWidth = maxWidth !== undefined && maxWidth >= minWidth;
+        templateColumns.push(hasMaxWidth ? `clamp(${minWidth}px, ${width}, ${maxWidth}px)` : `max(${minWidth}px, ${width})`);
       } else {
         // CSS grid minmax distributes remaining space without JS measurement; maxWidth applies only during resize.
         lastAutoColumnIndex = i;

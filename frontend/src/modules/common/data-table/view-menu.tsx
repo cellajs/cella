@@ -196,7 +196,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
   return (
     <TooltipButton className={className} toolTipContent={t('c:view')}>
       <Button ref={triggerRef} variant="outline" className="data-dropdowner-active:bg-accent relative flex" onClick={open}>
-        {hasHidden && <StatusDot variant="primary" pulse={false} className="absolute -top-1 -right-1 z-10" />}
+        {hasHidden && <StatusDot variant="brand" pulse={false} className="absolute -top-1 -right-1 z-10" />}
         <SlidersHorizontalIcon />
         <span className="max-xl:sr-only">{t('c:view')}</span>
         {hasHidden && <span className="sr-only">{t('c:columns_hidden')}</span>}

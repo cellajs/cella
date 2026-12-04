@@ -216,7 +216,6 @@
   "description_too_large.text": "This description is too large to save. Shorten it: until then your edits are not saved.",
   "desktop": "Desktop",
   "details": "Details",
-  "dev_only": "Dev only",
   "device": "Device",
   "disable": "Disable",
   "disable_resource": "Disable {{resource, lowercase}}",

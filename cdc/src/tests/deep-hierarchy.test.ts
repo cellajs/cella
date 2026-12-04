@@ -227,7 +227,7 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
 
 // ── Versioned signals ────────────────────────────────────────────────────────
 
-describe('the version of channel.deleted (getCountDeltas)', () => {
+describe('the versions of channel.deleted and channel.updated (getCountDeltas)', () => {
   const channelChange = (type: string, action: CdcActivity['action'], organizationId: string | null = 'o1') =>
     getCountDeltas(
       tableMetaOf('entity', type),
@@ -239,14 +239,47 @@ describe('the version of channel.deleted (getCountDeltas)', () => {
   const versions = (deltas: ReturnType<typeof getCountDeltas>) =>
     deltas.filter((delta) => Object.keys(delta.deltas).some((key) => key.startsWith('s:')));
 
-  it("moves on the organization's row at the delete of every channel below it, and at no other change of one", () => {
+  it("moves on the organization's row at the delete and the update of every channel below it, and at no create", () => {
     for (const type of ['course', 'courseSection', 'project']) {
       expect(versions(channelChange(type, 'delete'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.deleted': 1 } }]);
+      expect(versions(channelChange(type, 'update'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.updated': 1 } }]);
       expect(versions(channelChange(type, 'create'))).toEqual([]);
-      expect(versions(channelChange(type, 'update'))).toEqual([]);
     }
-    // An organization's activity names no organization: its delete follows the archive of its tenant.
-    expect(versions(channelChange('organization', 'delete', null))).toEqual([]);
+  });
+
+  it("moves `channel.updated` on an organization's own row at its update, and counts nothing at its create, update or delete", () => {
+    const organization = tableMetaOf('entity', 'organization');
+    const row = { id: 'o1', tenantId: 't1', publishedAt: '2026-01-01T00:00:00.000Z', deletedAt: null };
+    const change = (action: CdcActivity['action']) =>
+      getCountDeltas(organization, createActivity(organization, row, action, null, h), row, action === 'update' ? row : null, h);
+
+    expect(change('update')).toEqual([{ channelKey: 'o1', deltas: { 's:channel.updated': 1 } }]);
+    expect(change('create')).toEqual([]);
+    expect(change('delete')).toEqual([]);
+  });
+
+  it('gives each of the channel rows one flush updates a version of its own, as an archive with the channels inside does', () => {
+    const channelUpdate = (type: string, rowData: Record<string, unknown> & { id: string }) =>
+      changeEvent({
+        tableMeta: tableMetaOf('entity', type),
+        action: 'update',
+        rowData: { organizationId: 'o1', ...rowData },
+        oldRowData: { organizationId: 'o1', ...rowData },
+      });
+    const course = channelUpdate('course', { id: 'c1' });
+    const section = channelUpdate('courseSection', { id: 's1', courseId: 'c1' });
+    const project = channelUpdate('project', { id: 'p1', courseId: 'c1', courseSectionId: 's1' });
+    const events = [course, section, project];
+
+    expect(computeBatchUnifiedDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.updated']).toBe(3);
+
+    // Each change carries its own version, with which the API names its row to that row's readers.
+    const signalVersions = signalVersionsOf(events, new Map([['o1', { 's:channel.updated': 12 }]]), h);
+    expect(events.map((event) => signalVersions.get(event))).toEqual([
+      { 'channel.updated': 10 },
+      { 'channel.updated': 11 },
+      { 'channel.updated': 12 },
+    ]);
   });
 
   it('moves once for a cascade, at its root: a channel deleted with an ancestor in the same flush is covered by it', () => {

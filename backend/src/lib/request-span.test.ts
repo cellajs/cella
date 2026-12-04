@@ -58,6 +58,13 @@ describe('requestSpanAttributes', () => {
     });
   });
 
+  it('names the proof a request presented and a known browser, for a request no proof verified', () => {
+    expect(requestSpanAttributes({ presented: 'api_key', knownBrowser: true })).toEqual({
+      'proof.presented': 'api_key',
+      'request.known_browser': true,
+    });
+  });
+
   it('names nothing for a request no guard scoped', () => {
     expect(requestSpanAttributes({})).toEqual({});
   });

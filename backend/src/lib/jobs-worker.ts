@@ -6,6 +6,7 @@ import { waitForBackend } from 'shared/service/wait-for-backend';
 import { setupGracefulShutdown } from 'shared/service/worker-lifecycle';
 import { sleep } from 'shared/utils/sleep';
 import { env } from '#/env';
+import { registerAppCountMetrics } from '#/lib/app-count-metrics';
 import { healthApp } from '#/lib/health';
 import { ensureQueues, scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';
 import { getBackendJobs, getBackendQueues, startDaemons } from '#/lib/module';
@@ -69,8 +70,10 @@ export async function startJobsWorker(options: { port?: number; inProcess?: bool
   await ensureQueues(boss);
   await scheduleJobs(boss);
   await workDeclared(boss);
-  // The one process per deployment reports the database's statistics, under the API's name when folded into it.
+  // The one process per deployment reports the database's statistics and the app's totals, under the API's name when
+  // folded into it.
   registerPostgresMetrics();
+  registerAppCountMetrics();
   const stopDaemons = await startDaemons('jobs');
 
   const nextRuns = getBackendJobs()

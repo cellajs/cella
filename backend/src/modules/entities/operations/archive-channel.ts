@@ -5,8 +5,6 @@ import { channelTables } from '#/db/channel-tables.app';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { toReaders } from '#/modules/entities/stream/audiences';
-import { sendSignal } from '#/modules/entities/stream/send-signal';
 import { accessFrom } from '#/permissions/access';
 import { draftChannelVisibleTo } from '#/permissions/channel-collection-scope';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -75,10 +73,8 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
     return { channel, changedIds, rejectedIds };
   });
 
-  if (changedIds.length) {
-    invalidateCache.org(tenantId, organizationId);
-    await sendSignal('channel.archived', toReaders(buildSubjectFromEntity(channelType, channel)), { organizationId, subjectId: channel.id });
-  }
+  // Each changed row reaches its readers as the versioned `channel.updated`, which CDC moves.
+  if (changedIds.length) invalidateCache.org(tenantId, organizationId);
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, rejectedIds });
 
   return { results: [], rejectedIds };
