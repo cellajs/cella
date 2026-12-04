@@ -54,7 +54,7 @@ export function AuthAlternatives({ items, authStep }: AuthAlternativesProps) {
           <span className="truncate">{single.label}</span>
         </Button>
       ) : (
-        <div role="group" aria-labelledby={captionId} className={cn(glassClass, 'flex flex-col overflow-hidden rounded-xl border')}>
+        <fieldset aria-labelledby={captionId} className={cn(glassClass, 'flex min-w-0 flex-col overflow-hidden rounded-xl border')}>
           {items.map((item, index) => (
             <Button
               key={item.id}
@@ -79,7 +79,7 @@ export function AuthAlternatives({ items, authStep }: AuthAlternativesProps) {
               )}
             </Button>
           ))}
-        </div>
+        </fieldset>
       )}
     </>
   );
