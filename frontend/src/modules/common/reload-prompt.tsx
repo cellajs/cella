@@ -1,5 +1,5 @@
 import { getSerwist } from 'virtual:serwist';
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useIsMutating } from '@tanstack/react-query';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,16 +7,21 @@ import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { checkForUpdate, reloadApp } from '~/utils/app-update';
+import { blockIdleTakeover, watchForIdleTakeover } from '~/utils/idle-takeover';
 
 const swUpdateInterval = 15 * 60 * 1000;
 const reloadToastId = 'reload-prompt';
 
-/** Registers the service worker and, when a new version is waiting, shows a persistent toast to reload. */
+/**
+ * Registers the service worker and, when a new version is waiting, shows a persistent toast to reload. The version
+ * takes over by itself once no tab is in use.
+ */
 export function ReloadPrompt() {
   const { t } = useTranslation();
   // True once a new version is installed and waits to take over
   const [waiting, setWaiting] = useState(false);
   const isOnline = useOnlineManager();
+  const isWriting = useIsMutating() > 0;
 
   useEffect(() => {
     // The dev server serves no worker (main.tsx unregisters leftovers); a build without the PWA has none.
@@ -55,6 +60,10 @@ export function ReloadPrompt() {
       for (const cleanup of cleanups) cleanup();
     };
   }, []);
+
+  useEffect(() => (waiting ? watchForIdleTakeover() : undefined), [waiting]);
+  // A write on its way counts as unsaved work.
+  useEffect(() => (waiting && isWriting ? blockIdleTakeover() : undefined), [waiting, isWriting]);
 
   useEffect(() => {
     if (!waiting) return;

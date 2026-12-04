@@ -156,3 +156,11 @@ A tab boots from cached data first, then goes live, in eight steps:
 6. Route loaders fill the current view.
 7. A **background fill** loads every uncached list and every synced list with a refetch mark, current organization first.
 8. From then on the stream keeps the synced lists fresh, and a catchup on each reconnect fetches what it missed.
+
+## A new release
+
+The service worker of a new release installs beside the running one and waits. Every open tab then shows a prompt. The release takes over when a person reloads through it.
+
+A waiting release also takes over by itself once no tab is in use. A tab is in use for some minutes after its last input. It is also in use while a form holds unsaved changes, and while a write is on its way. Tabs that are not in use reload onto the release. A tab in use keeps its prompt. A screen nobody touches follows each release this way, such as a dashboard on a wall.
+
+Unsaved changes count once a form passes them to `useBeforeUnload`. That hook also asks before the page closes. Unsaved work your app keeps anywhere else needs the same call. A browser without Web Locks only prompts.
