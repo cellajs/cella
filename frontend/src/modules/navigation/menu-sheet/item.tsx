@@ -66,7 +66,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
       activeProps={{ 'data-link-active': true }}
       className="group/menu-sheet-item group-not-has-[:is(a,button):not([data-link-active]):hover]/menu-sheet:data-link-active:bg-hover standalone:[-webkit-touch-callout:none] focus-effect focus-inset active:bg-accent sm:hover:bg-hover sm:hover:text-foreground relative flex h-12 w-full items-center gap-1 rounded-sm select-none data-[compact=true]:h-10"
     >
-      <span className="bg-primary absolute inset-y-3 left-0 w-1 rounded-lg opacity-0 transition-opacity group-data-link-active/menu-sheet-item:opacity-100" />
+      <span className="bg-brand absolute inset-y-3 left-0 w-1 rounded-lg opacity-0 transition-opacity group-data-link-active/menu-sheet-item:opacity-100" />
       {/* Every avatar gap is 1rem: half below the row above, half above this avatar */}
       {isSubitem && isInActiveGroup && <SubmenuConnector />}
       <span className="relative mx-3 my-2 size-8 shrink-0 group-data-[compact=true]/menu-sheet-item:mx-4 group-data-[compact=true]/menu-sheet-item:size-6">
@@ -90,7 +90,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
       )}
       {unseenCount > 0 && (
         <RowEndSlot className="mr-3">
-          <CountBadge count={unseenCount} variant={isInActiveGroup ? 'primary' : 'muted'} className="shrink-0" />
+          <CountBadge count={unseenCount} variant={isInActiveGroup ? 'brand' : 'muted'} className="shrink-0" />
         </RowEndSlot>
       )}
     </Link>

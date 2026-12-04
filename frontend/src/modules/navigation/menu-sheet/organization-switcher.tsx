@@ -77,7 +77,7 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
         <span className={cn('flex min-w-0 items-center gap-3', item.membership.hidden && 'text-muted-foreground')}>
           <EntityAvatar className={cn('size-6 shrink-0', item.membership.hidden && 'opacity-70')} entity={item} />
           <span className="truncate">{item.name}</span>
-          {unseenCount > 0 && <CountBadge count={unseenCount} variant={item.membership.hidden ? 'muted' : 'primary'} className="ml-auto shrink-0" />}
+          {unseenCount > 0 && <CountBadge count={unseenCount} variant={item.membership.hidden ? 'muted' : 'brand'} className="ml-auto shrink-0" />}
         </span>
       </DropdownSelectItem>
     );
@@ -142,7 +142,7 @@ export function OrganizationSwitcher({ organization }: { organization: UserMenuI
         >
           <EntityAvatar className="size-8 shrink-0" entity={organization} />
           <span className="min-w-0 grow truncate text-left">{organization.name}</span>
-          {hasUnseenElsewhere && <StatusDot variant="primary" pulse={false} className="-mr-2" />}
+          {hasUnseenElsewhere && <StatusDot variant="brand" pulse={false} className="-mr-2" />}
           <ChevronsUpDownIcon className="text-faint-foreground size-4 shrink-0" />
         </Button>
       </div>
