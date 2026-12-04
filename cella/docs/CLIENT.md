@@ -42,7 +42,7 @@ The browser holds five kinds of state. When you add state, it goes where its kin
 
 Every screen reads its server data from the query cache, which holds four kinds:
 
-- **Channel entity lists and details**: plain queries, refetched on membership signals.
+- **Channel entity lists and details**: plain queries, refetched on membership and channel signals.
 - **Canonical product lists**: one complete list per home channel, the channel its rows sit directly in, patched live, narrowed with `select()`.
 - **Filtered product lists**: server-side search and sort results. A new row marks them for a refetch.
 - **Session queries**: `me`, memberships, invites, unseen counts.

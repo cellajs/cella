@@ -90,7 +90,7 @@ describe('entities listeners: a membership change on open streams', () => {
       ['signal', { type: 'membership.changed', organizationId: org, subjectId: `mem-${org}-removed-user` }],
     ]);
     expect(staying.sent.map(({ event, data }) => [event, JSON.parse(data)])).toEqual([
-      ['signal', { type: 'membership.changed', organizationId: org, subjectId: null }],
+      ['signal', { type: 'membership.changed', organizationId: org, subjectId: null, spreadWindow: expect.any(Number) }],
     ]);
   });
 

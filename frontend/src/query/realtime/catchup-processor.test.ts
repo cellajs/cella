@@ -46,7 +46,7 @@ vi.mock('~/query/realtime/propagation', async (importOriginal) => {
 });
 
 vi.mock('~/query/realtime/membership-ops', () => ({
-  invalidateChannelList: vi.fn(),
+  markChannelDetailsStale: vi.fn(),
   invalidateMemberQueries: vi.fn(),
   fetchMemberships: vi.fn(),
 }));

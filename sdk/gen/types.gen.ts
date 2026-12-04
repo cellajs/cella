@@ -592,6 +592,10 @@ export type StreamSignal = {
    * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from a worker of an earlier release and on a change delivered again
    */
   version?: number;
+  /**
+   * Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own slot in the window. Absent on a signal to a narrower audience
+   */
+  spreadWindow?: number;
 };
 
 /**

@@ -25,12 +25,20 @@ const tableSignals: Partial<Record<EntityType | ResourceType, VersionedSignal[]>
 const channelDeleted: VersionedSignal = { type: 'channel.deleted', actions: ['delete'], namesRow: true };
 
 /**
+ * Tells a channel's readers that its row changed: its name, its tools, which the channels inside inherit, or its archive
+ * state. An archive that takes the channels inside along sends one for each. An organization's update reaches every
+ * reader of the organization: its signal carries the spread window (`sendSignal`).
+ */
+const channelUpdated: VersionedSignal = { type: 'channel.updated', actions: ['update'], namesRow: true };
+
+/**
  * The versioned signals a change moves. For each, the CDC worker adds 1 to `s:<type>` on the counter row of the
  * change's organization, and catchup returns those versions, so a client that missed the live signal still runs its
  * handler once. The worker reads this file, so it imports nothing of the API.
  * @returns The signals, none for a table without one.
  */
 export function versionedSignalsOf(table: EntityType | ResourceType, action: ActivityAction, h: EntityHierarchy = hierarchy): VersionedSignal[] {
-  const declared = [...(tableSignals[table] ?? []), ...(h.isChannel(table) && table !== 'organization' ? [channelDeleted] : [])];
+  const channelSignals = h.isChannel(table) ? (table === 'organization' ? [channelUpdated] : [channelDeleted, channelUpdated]) : [];
+  const declared = [...(tableSignals[table] ?? []), ...channelSignals];
   return declared.filter(({ actions }) => !actions || actions.includes(action));
 }

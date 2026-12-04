@@ -60,10 +60,14 @@ const entryKey = (productType: ProductEntityType, organizationId: string, channe
   `${productType}:${channelId ?? organizationId}`;
 const groupOf = ({ productType, organizationId }: Pick<DirtyEntry, 'productType' | 'organizationId'>) => `${productType}:${organizationId}`;
 
+/** This client's stable slot in a server spread window for one scope; 0 in a window of 0. */
+export function spreadSlot(scopeKey: string, windowMs: number): number {
+  return windowMs > 0 ? hashSpread(`${sourceId}:${scopeKey}`) % windowMs : 0;
+}
+
 /** The negotiated delay: client tier bounds the server-spread slot. */
 function negotiatedDelay(tier: SyncTier, channelViewKey: string, windowMs: number): number {
-  const spread = windowMs > 0 ? hashSpread(`${sourceId}:${channelViewKey}`) % windowMs : 0;
-  return Math.min(Math.max(tier.min, spread), tier.max);
+  return Math.min(Math.max(tier.min, spreadSlot(channelViewKey, windowMs)), tier.max);
 }
 
 /** Enqueue an announced seq range for lazy fetching; a muted or hidden scope waits until it is opened. */

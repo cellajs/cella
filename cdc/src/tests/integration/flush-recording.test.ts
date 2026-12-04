@@ -466,6 +466,34 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     }
   });
 
+  it("records an organization's own update as about that organization, moves its `channel.updated` and no count, and hands the version to the API", async () => {
+    const storedOrganization = async () =>
+      (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM organizations WHERE id = ${organizationId}`)).rows[0];
+    const oldRow = await storedOrganization();
+    await cdcDb.execute(sql`UPDATE organizations SET name = 'renamed', updated_at = now() WHERE id = ${organizationId}`);
+    const result = parseMessage(dmlMessage('update', 'organizations', await storedOrganization(), oldRow));
+    if (!result) throw new Error('The parser dropped the update of the organization');
+    const sent: unknown[] = [];
+    vi.mocked(wsClient.send).mockImplementation((payload: unknown) => void sent.push(payload));
+    const before = await counts();
+
+    try {
+      await processFlush([[pendingEvent(nextLsn(), result)]]);
+
+      const [activity] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
+      expect(activity).toMatchObject({ type: 'organization.updated', organizationId });
+      // The version moves on the organization's own row, and no count does: the recount counts no organization.
+      const recorded = await counts();
+      expect(recorded).toEqual({ ...before, 's:channel.updated': (before['s:channel.updated'] ?? 0) + 1 });
+      // The API's listener sends the live signal with this version, the one catchup returns to a client that missed it.
+      expect(sent).toMatchObject([
+        { activity: { type: 'organization.updated', organizationId }, signalVersions: { 'channel.updated': recorded['s:channel.updated'] } },
+      ]);
+    } finally {
+      await cdcDb.delete(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
+    }
+  });
+
   it('records a source transaction larger than one statement takes', async () => {
     const id = await insertAttachment();
     const template = await eventFor('insert', id, nextLsn());

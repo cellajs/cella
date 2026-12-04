@@ -27,20 +27,18 @@ export function isOwnMembershipEcho(id: string): boolean {
   return until !== undefined && until > Date.now();
 }
 
-function invalidateAllChannelDetails(): void {
+/** Marks every cached channel detail, to be read again when next shown. */
+export function markChannelDetailsStale(): void {
   for (const channelType of appConfig.channelEntityTypes) {
     queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === channelType && query.queryKey[1] === 'detail', refetchType: 'none' });
   }
 }
 
-/** Invalidate the channel entity list for `channelType`; a null or unregistered type marks every channel detail stale. */
-export function invalidateChannelList(channelType: ChannelEntityType | null): void {
-  if (channelType && hasEntityQueryKeys(channelType)) {
-    // The `list` prefix covers every filtered list variant for this channel type.
-    queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(channelType).list.base, refetchType: 'active' });
-  } else {
-    invalidateAllChannelDetails();
-  }
+/** Refetches where shown, else marks, every list of `channelType`; nothing for a type without registered query keys. */
+export function invalidateChannelList(channelType: ChannelEntityType): void {
+  if (!hasEntityQueryKeys(channelType)) return;
+  // The `list` prefix covers every filtered list variant for this channel type.
+  queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(channelType).list.base, refetchType: 'active' });
 }
 
 /** Member lists and pending invitation lists, of one organization or, without one, of all. */
@@ -75,17 +73,18 @@ export function invalidateChannelDetails(organizationId: string | null): void {
 }
 
 /**
- * Refetches where shown, else marks, the channel lists and the details of a channel and of the channels inside it, after
- * a change that reaches into them, such as an archive or an arrangement of their pages.
+ * Refetches where shown, else marks, the lists of the channel types below the organization, and the details of the
+ * named channels and of the channels inside them, after a change that reaches into them, such as an archive or an
+ * arrangement of their pages. Each list and detail once, however many channels are named. A named organization's
+ * detail is among them, and its lists are the caller's to refresh.
  */
-export function invalidateChannelsInside(channelId: string): void {
+export function invalidateChannelsInside(...channelIds: string[]): void {
   for (const channelType of hierarchy.channelTypes) {
-    if (channelType === 'organization') continue;
-    invalidateChannelList(channelType);
+    if (channelType !== 'organization') invalidateChannelList(channelType);
     if (!hasEntityQueryKeys(channelType)) continue;
     queryClient.invalidateQueries({
       queryKey: getEntityQueryKeys(channelType).detail.base,
-      predicate: ({ state }) => isRecord(state.data) && hierarchy.isAtOrInside(channelType, state.data, channelId),
+      predicate: ({ state: { data } }) => isRecord(data) && channelIds.some((channelId) => hierarchy.isAtOrInside(channelType, data, channelId)),
       refetchType: 'active',
     });
   }
