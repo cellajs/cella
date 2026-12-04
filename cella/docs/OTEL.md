@@ -96,9 +96,11 @@ Three rules keep names alike across services:
 | Family | Emitted by | What it shows |
 | --- | --- | --- |
 | HTTP server, outbound fetch, Postgres query | Backend | Every request except an untraced one and the favicon as one server span, and every query that runs inside a span such as a request's, by the OTel conventions: a request's method, route, path and query, status and the caller's user agent, and a query's text without its values |
+| `job <name>` span | Jobs service | Each run of a cron job and each batch of a queue handler as a root span, with its queries and log lines inside. A failed one records its exception and ends with status ERROR |
 | `nodejs.eventloop.*`, `v8js.*`, `process.*` | Every service | Event loop delay and use, heap and garbage collection, resident memory against its limit, CPU, uptime |
 | `db.client.connection.*` | Every service | Its main pool's connections in use and idle, its maximum, requests waiting |
 | `postgresql.*` | Jobs service | Sessions against the server's limit, lock waits, the WAL its replication slots hold, and more |
+| `user.count`, `organization.count` | Jobs service | The app's accounts with a proven address and its organizations, test tenants left out, counted every 15 minutes |
 | `sync.*` | Backend | A change arriving from CDC and its fan-out to streams |
 | `lens.*`, `schema.*` | Backend | Schema evolution: transform time, warnings, client versions seen |
 | `cdc.*` | CDC | Each WAL message and recorded activity, replication status, the socket to the API |
@@ -141,6 +143,8 @@ An edit leaves three traces on its way from one tab to another, and its activity
 A request span records the page's session as `session.id`, from the request's `baggage`, and who acted and where, as the guards resolve them:
 
 - `user.id`, and `proof.type`: `session`, `api_key` or `access_token`
+- `proof.presented` on a request no proof verified: the kind of proof it carried, by the same names
+- `request.known_browser` on a request no proof verified: `true` when its browser holds the signed device cookie of an earlier sign-in
 - `tenant.id`, `tenant.name`, `tenant.kind`
 - `organization.id`, `organization.name`, `organization.timezone`
 - `user_agent.original`, and the client hints `http.request.header.sec-ch-ua`, `-mobile` and `-platform`
