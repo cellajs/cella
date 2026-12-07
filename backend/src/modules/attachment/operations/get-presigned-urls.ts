@@ -19,7 +19,7 @@ import type {
   attachmentPresignedUrlsBodySchema,
   attachmentVariantSchema,
 } from '#/modules/attachment/attachment-schema';
-import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
+import { getSignedUrlFromKey, shareUrlLifetimeSeconds } from '#/modules/attachment/helpers/signed-url';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { accessFrom } from '#/permissions/access';
 import { findBoundHosts } from '#/permissions/bound-hosts';
@@ -81,8 +81,16 @@ const signReadable = (
   hosts?: ReadonlyMap<string, SubjectForPermission>,
 ): Promise<PresignedUrlsResult> => signFiles(rows, items, readableAttachmentIds(access, rows, hosts));
 
-/** Signs the requested variants of the `rows` whose ids are `readable`, as `signReadable` does once it decided. */
-async function signFiles(rows: AttachmentModel[], items: PresignedUrlsBody['items'], readable: Set<string>): Promise<PresignedUrlsResult> {
+/**
+ * Signs the requested variants of the `rows` whose ids are `readable`, as `signReadable` does once it decided.
+ * @param lifetime - How long each URL lives from when; `getSignedUrlFromKey`'s default when absent.
+ */
+async function signFiles(
+  rows: AttachmentModel[],
+  items: PresignedUrlsBody['items'],
+  readable: Set<string>,
+  lifetime?: { expiresIn: number; signingDate: Date },
+): Promise<PresignedUrlsResult> {
   const pairs = new Map<string, { attachmentId: string; variant: AttachmentVariant }>();
   for (const { attachmentId, variant } of items) pairs.set(`${attachmentId}:${variant}`, { attachmentId, variant });
   const ids = idsOf(items);
@@ -112,6 +120,7 @@ async function signFiles(rows: AttachmentModel[], items: PresignedUrlsBody['item
         bucketName: row.bucketName,
         contentType: declaredTypeOf(row, variant),
         filename: filenameOf(row, variant),
+        ...lifetime,
       });
       return { attachmentId, variant, url };
     }),
@@ -159,8 +168,8 @@ const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & 
 
 /**
  * `getPresignedUrlsOp` for a visitor who presents a share code: signs only the files of the row it opens (`isFileOf`),
- * in its organization, and rejects every other id.
- * @returns Undefined when the code opens no row of `entityType` in the tenant `readCtx` reads.
+ * in its organization, and rejects every other id. Each URL lives `shareUrlLifetimeSeconds`, and never past the share's end.
+ * @returns Undefined when the code opens no row of `entityType` in the tenant `readCtx` reads, or its share ends within a second.
  */
 export async function presignSharedFilesOp(
   readCtx: TenantDbContext,
@@ -172,5 +181,11 @@ export async function presignSharedFilesOp(
   if (!row || typeof row.organizationId !== 'string') return undefined;
   const found = await findLiveAttachmentsIn(readCtx, { ids: idsOf(items), tenantId: readCtx.var.tenantId, organizationId: row.organizationId });
   const files = found.filter(isFileOf(entityType, row));
-  return signFiles(files, items, new Set(files.map((file) => file.id)));
+
+  const signingDate = new Date();
+  const untilEnd =
+    typeof row.shareEndsAt === 'string' ? Math.floor((Date.parse(row.shareEndsAt) - signingDate.getTime()) / 1000) : Number.POSITIVE_INFINITY;
+  const expiresIn = Math.min(shareUrlLifetimeSeconds, untilEnd);
+  if (expiresIn < 1) return undefined;
+  return signFiles(files, items, new Set(files.map((file) => file.id)), { expiresIn, signingDate });
 }

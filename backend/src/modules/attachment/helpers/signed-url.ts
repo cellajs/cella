@@ -9,6 +9,9 @@ import { getS3Client } from '#/lib/object-storage';
  */
 export const urlLifetimeSeconds = 2 * 60 * 60;
 
+/** The most a URL signed under a share lives: it opens its file for this long after `~unshare`, a delete or the share's end. */
+export const shareUrlLifetimeSeconds = 15 * 60;
+
 /**
  * Types a browser shows without running a page: raster images (no SVG), audio, video and PDF. No `+` subtype: a `+xml`
  * type renders as an XML document.
@@ -29,13 +32,14 @@ function dispositionOf(type: 'inline' | 'attachment', filename: string | null): 
 }
 
 /**
- * Presigns a two-hour download URL of an object in `bucketName` of Scaleway Object Storage, with the response type
+ * Presigns a download URL of an object in `bucketName` of Scaleway Object Storage, with the response type
  * and the file's name pinned in the signature: a `contentType` on the inline list is served inline as itself, anything
  * else as an `application/octet-stream` download. The type is the client's claim, so a page declared as an image opens
  * as a broken image, never as a page on the bucket's host. A `blob:` key names no stored object, only a browser's local
  * file: it throws, and is never signed.
  * @param filename - The name a browser saves the file under; null saves it under its key.
- * @param expiresIn - Seconds the link lives; `urlLifetimeSeconds` when absent.
+ * @param expiresIn - Seconds the link lives from `signingDate`; `urlLifetimeSeconds` when absent.
+ * @param signingDate - The moment its lifetime counts from; now when absent.
  */
 export async function getSignedUrlFromKey(
   Key: string,
@@ -44,7 +48,8 @@ export async function getSignedUrlFromKey(
     contentType,
     filename,
     expiresIn = urlLifetimeSeconds,
-  }: { bucketName: string; contentType: string | null; filename: string | null; expiresIn?: number },
+    signingDate,
+  }: { bucketName: string; contentType: string | null; filename: string | null; expiresIn?: number; signingDate?: Date },
 ): Promise<string> {
   if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key names no stored object to sign' });
 
@@ -53,7 +58,7 @@ export async function getSignedUrlFromKey(
     ? { ResponseContentDisposition: dispositionOf('inline', filename), ResponseContentType: type }
     : { ResponseContentDisposition: dispositionOf('attachment', filename), ResponseContentType: 'application/octet-stream' };
 
-  return s3SignedUrl(getS3Client(), new GetObjectCommand({ Bucket: bucketName, Key, ...response }), { expiresIn });
+  return s3SignedUrl(getS3Client(), new GetObjectCommand({ Bucket: bucketName, Key, ...response }), { expiresIn, signingDate });
 }
 
 /**

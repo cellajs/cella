@@ -39,6 +39,7 @@ describe('Share visitor read', async () => {
   let sharedId: string;
   let siblingId: string;
   let code: string;
+  const ending = { id: '', shareCode: '', shareEndsAt: '' };
   const refusals: Record<string, { tenantId: string; shareCode: string }> = {};
 
   const { baseApp } = await import('#/routes');
@@ -79,6 +80,8 @@ describe('Share visitor read', async () => {
     const share = (shareEndsAt: string | null = null) => ({ shareCode: newCode(), shared: true, shareEndsAt });
     const ended = share(new Date(Date.now() - 60_000).toISOString());
     await insert(ended);
+    const endsSoon = share(new Date(Date.now() + 5 * 60_000).toISOString());
+    Object.assign(ending, { ...endsSoon, id: await insert(endsSoon) });
     const deleted = share();
     await insert({ ...deleted, deletedAt: getIsoDate() });
     const draft = share();
@@ -151,6 +154,21 @@ describe('Share visitor read', async () => {
     const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, code, [sharedId, siblingId])).json();
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
     expect(signed.rejectedIds).toEqual([siblingId]);
+  });
+
+  it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
+    const expiryOf = async (shareCode: string, id: string) => {
+      const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, shareCode, [id])).json();
+      const params = new URL(signed.results[0]?.url ?? '').searchParams;
+      const signedAt = (params.get('X-Amz-Date') ?? '').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z');
+      const lifetime = Number(params.get('X-Amz-Expires'));
+      return { lifetime, expiresAt: Date.parse(signedAt) + lifetime * 1000 };
+    };
+
+    expect((await expiryOf(code, sharedId)).lifetime).toBe(15 * 60);
+    const { lifetime, expiresAt } = await expiryOf(ending.shareCode, ending.id);
+    expect(lifetime).toBeGreaterThan(0);
+    expect(expiresAt).toBeLessThanOrEqual(Date.parse(ending.shareEndsAt));
   });
 
   it("must not let a session add to a visitor's read", async () => {

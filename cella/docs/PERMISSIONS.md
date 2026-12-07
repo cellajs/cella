@@ -181,6 +181,8 @@ The link unfurls in a chat with the title, description and image of the row's vi
 
 That page reads the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
 
+A file link signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
+
 ### Drafts
 
 A row whose `publishedAt` is null is a draft, checked before the permission engine. A product draft shows to its author alone.
