@@ -1,7 +1,16 @@
 import type { z } from '@hono/zod-openapi';
-import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo, type SubjectForPermission } from 'shared';
+import {
+  type Access,
+  appConfig,
+  buildSubjectFromEntity,
+  checkAccessBatch,
+  draftVisibleTo,
+  isUnpublishedDraft,
+  type ProductEntityType,
+  type SubjectForPermission,
+} from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';
-import type { ActorBinding, ActorContext } from '#/core/context';
+import type { ActorBinding, ActorContext, TenantDbContext } from '#/core/context';
 import { publicTenantRead, tenantRead } from '#/db/tenant-context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
 import { findAttachmentsByIds, findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
@@ -11,6 +20,7 @@ import type {
   attachmentVariantSchema,
 } from '#/modules/attachment/attachment-schema';
 import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
+import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { accessFrom } from '#/permissions/access';
 import { findBoundHosts } from '#/permissions/bound-hosts';
 
@@ -64,17 +74,19 @@ const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item
  * signed. Missing and denied ids merge into one `rejectedIds` list, so the response is not an existence oracle, and it
  * succeeds even when every item is rejected.
  */
-async function signReadable(
+const signReadable = (
   access: Access<ActorBinding>,
   rows: AttachmentModel[],
   items: PresignedUrlsBody['items'],
   hosts?: ReadonlyMap<string, SubjectForPermission>,
-): Promise<PresignedUrlsResult> {
+): Promise<PresignedUrlsResult> => signFiles(rows, items, readableAttachmentIds(access, rows, hosts));
+
+/** Signs the requested variants of the `rows` whose ids are `readable`, as `signReadable` does once it decided. */
+async function signFiles(rows: AttachmentModel[], items: PresignedUrlsBody['items'], readable: Set<string>): Promise<PresignedUrlsResult> {
   const pairs = new Map<string, { attachmentId: string; variant: AttachmentVariant }>();
   for (const { attachmentId, variant } of items) pairs.set(`${attachmentId}:${variant}`, { attachmentId, variant });
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
-  const readable = readableAttachmentIds(access, rows, hosts);
 
   // A row naming storage outside its organization is refused like a denied one, whatever wrote it: an id is signed
   // for every requested variant or rejected whole.
@@ -135,4 +147,46 @@ export async function getPublicPresignedUrlsOp(
   const rows = await publicTenantRead(tenantId, (readCtx) => findLiveAttachmentsIn(readCtx, { ids, tenantId, organizationId }));
   if (!rows) return { results: [], rejectedIds: ids };
   return signReadable(accessFrom({ var: {} }), rows, items);
+}
+
+/**
+ * Whether `attachment` is a file of the shared `row` of `entityType`: the row itself, an attachment bound to it, or one
+ * its owned embedding lists. A published one alone: a draft is its uploader's.
+ */
+const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & { id: string }) => (attachment: AttachmentModel) => {
+  if (isUnpublishedDraft(attachment)) return false;
+  const fields: Record<string, unknown> = attachment;
+  const embeds = (hostColumn: string) => {
+    const ids = row[hostColumn];
+    return Array.isArray(ids) && ids.includes(attachment.id);
+  };
+  return (
+    (entityType === 'attachment' && attachment.id === row.id) ||
+    appConfig.productBindings.some(
+      ({ boundProductType, hostProductType, column }) =>
+        boundProductType === 'attachment' && hostProductType === entityType && fields[column] === row.id,
+    ) ||
+    appConfig.productEmbeddings.some(
+      ({ embeddedProductType, hostProductType, hostColumn, lifecycle }) =>
+        embeddedProductType === 'attachment' && hostProductType === entityType && lifecycle === 'owned' && embeds(hostColumn),
+    )
+  );
+};
+
+/**
+ * `getPresignedUrlsOp` for a visitor who presents a share code: signs only the files of the row it opens (`isFileOf`),
+ * in its organization, and rejects every other id.
+ * @returns Undefined when the code opens no row of `entityType` in the tenant `readCtx` reads.
+ */
+export async function presignSharedFilesOp(
+  readCtx: TenantDbContext,
+  entityType: ProductEntityType,
+  access: Access,
+  { items }: PresignedUrlsBody,
+): Promise<PresignedUrlsResult | undefined> {
+  const row = await readSharedRow(readCtx, entityType, access);
+  if (!row || typeof row.organizationId !== 'string') return undefined;
+  const found = await findLiveAttachmentsIn(readCtx, { ids: idsOf(items), tenantId: readCtx.var.tenantId, organizationId: row.organizationId });
+  const files = found.filter(isFileOf(entityType, row));
+  return signFiles(files, items, new Set(files.map((file) => file.id)));
 }

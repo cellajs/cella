@@ -2251,6 +2251,133 @@ export type PresignPublicAttachmentUrlsResponses = {
 
 export type PresignPublicAttachmentUrlsResponse = PresignPublicAttachmentUrlsResponses[keyof PresignPublicAttachmentUrlsResponses];
 
+export type OpenAttachmentShareData = {
+  body: {
+    /**
+     * The code of the share link, from the fragment of the page it opens.
+     */
+    shareCode: string;
+  };
+  path: {
+    tenantId: string;
+  };
+  query?: never;
+  url: '/public/tenants/{tenantId}/attachments:open-share';
+};
+
+export type OpenAttachmentShareErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type OpenAttachmentShareError = OpenAttachmentShareErrors[keyof OpenAttachmentShareErrors];
+
+export type OpenAttachmentShareResponses = {
+  /**
+   * Shared attachment
+   */
+  200: {
+    id: string;
+    name: string;
+    filename: string;
+    contentType: string;
+    convertedContentType: string | null;
+    size: number;
+    /**
+     * The stored files of the attachment a visitor may sign, `original` first.
+     */
+    variants: Array<'original' | 'preview' | 'thumbnail' | 'converted'>;
+  };
+};
+
+export type OpenAttachmentShareResponse = OpenAttachmentShareResponses[keyof OpenAttachmentShareResponses];
+
+export type PresignAttachmentShareUrlsData = {
+  body: {
+    /**
+     * The code of the share link, from the fragment of the page it opens.
+     */
+    shareCode: string;
+    items: Array<{
+      attachmentId: string;
+      variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
+    }>;
+  };
+  path: {
+    tenantId: string;
+  };
+  query?: never;
+  url: '/public/tenants/{tenantId}/attachments:presign-share-urls';
+};
+
+export type PresignAttachmentShareUrlsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type PresignAttachmentShareUrlsError = PresignAttachmentShareUrlsErrors[keyof PresignAttachmentShareUrlsErrors];
+
+export type PresignAttachmentShareUrlsResponses = {
+  /**
+   * Presigned URLs
+   */
+  200: {
+    results: Array<{
+      attachmentId: string;
+      variant: 'original' | 'preview' | 'thumbnail' | 'converted';
+      url: string;
+    }>;
+    /**
+     * Identifiers of items that could not be processed
+     */
+    rejectedIds: Array<string>;
+    /**
+     * Map of reason code to rejected item IDs
+     */
+    rejectionReasons?: {
+      [key: string]: Array<string>;
+    };
+  };
+};
+
+export type PresignAttachmentShareUrlsResponse = PresignAttachmentShareUrlsResponses[keyof PresignAttachmentShareUrlsResponses];
+
 export type GetAuthHealthData = {
   body?: never;
   path?: never;

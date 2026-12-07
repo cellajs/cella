@@ -5,7 +5,7 @@ import { attachmentVisitorView } from '#/modules/attachment/attachment-visitor-v
 import { getAttachmentPreviewOp } from '#/modules/attachment/operations/get-attachment-preview';
 import { updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
 import { publicAttachmentHandlers } from '#/modules/attachment/public-handlers';
-import { shareHandlers } from '#/modules/entities/share-handlers';
+import { shareHandlers, visitorHandlers } from '#/modules/entities/share-handlers';
 
 defineBackendModule({
   name: 'attachments',
@@ -24,5 +24,6 @@ defineBackendModule({
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentTags) },
     { path: '/public/tenants/:tenantId/organizations/:organizationId/attachments', app: publicAttachmentHandlers },
+    { path: '/public/tenants/:tenantId/attachments', app: visitorHandlers('attachment', attachmentVisitorView, attachmentTags) },
   ],
 });

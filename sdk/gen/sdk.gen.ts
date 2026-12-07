@@ -327,8 +327,14 @@ import type {
   NotifyBundleData,
   NotifyBundleErrors,
   NotifyBundleResponses,
+  OpenAttachmentShareData,
+  OpenAttachmentShareErrors,
+  OpenAttachmentShareResponses,
   OpenUnsubscribeLinkData,
   OpenUnsubscribeLinkErrors,
+  PresignAttachmentShareUrlsData,
+  PresignAttachmentShareUrlsErrors,
+  PresignAttachmentShareUrlsResponses,
   PresignAttachmentUrlsData,
   PresignAttachmentUrlsErrors,
   PresignAttachmentUrlsResponses,
@@ -586,6 +592,8 @@ import {
   zMarkNotificationsReadResponse,
   zMarkSeenResponse,
   zNotifyBundleResponse,
+  zOpenAttachmentShareResponse,
+  zPresignAttachmentShareUrlsResponse,
   zPresignAttachmentUrlsResponse,
   zPresignPublicAttachmentUrlsResponse,
   zPublishOrganizationResponse,
@@ -948,6 +956,59 @@ export const presignPublicAttachmentUrls = <ThrowOnError extends boolean = true>
     responseValidator: async (data) => await zPresignPublicAttachmentUrlsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Open shared attachment
+ *
+ * Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.
+ *
+ * **POST /public/tenants/{tenantId}/attachments:open-share** ·· [openAttachmentShare](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/public/tenants/{tenantId}/attachments:open-share) ·· _attachments · cella · product_
+ *
+ * @param {openAttachmentShareData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.body.shareCode - `string`
+ * @returns Possible status codes: 200, 400, 404, 413, 415, 429
+ */
+export const openAttachmentShare = <ThrowOnError extends boolean = true>(
+  options: Options<OpenAttachmentShareData, ThrowOnError>,
+): RequestResult<OpenAttachmentShareResponses, OpenAttachmentShareErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<OpenAttachmentShareResponses, OpenAttachmentShareErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zOpenAttachmentShareResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/public/tenants/{tenantId}/attachments:open-share',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get presigned URLs of a shared attachment
+ *
+ * Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.
+ *
+ * **POST /public/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/public/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
+ *
+ * @param {presignAttachmentShareUrlsData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.body.shareCode - `string`
+ * @param {object[]} options.body.items - `object[]`
+ * @returns Possible status codes: 200, 400, 404, 413, 415, 429
+ */
+export const presignAttachmentShareUrls = <ThrowOnError extends boolean = true>(
+  options: Options<PresignAttachmentShareUrlsData, ThrowOnError>,
+): RequestResult<PresignAttachmentShareUrlsResponses, PresignAttachmentShareUrlsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<PresignAttachmentShareUrlsResponses, PresignAttachmentShareUrlsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zPresignAttachmentShareUrlsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/public/tenants/{tenantId}/attachments:presign-share-urls',
     ...options,
     headers: {
       'Content-Type': 'application/json',

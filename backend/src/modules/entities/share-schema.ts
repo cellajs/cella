@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { shareCodeLength } from 'shared/share-link';
 import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
 
 /** A share's end: an instant still ahead, or null for a share without an end. */
@@ -32,3 +33,8 @@ export const sharedQuerySchema = z
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'))
   .openapi({ description: 'Only the rows a share link opens (true) or only the others (false); both when left out.' });
+
+/** What a visitor presents: the share code, read from the fragment of the share's page. */
+export const shareCodeBodySchema = z.object({
+  shareCode: z.string().max(shareCodeLength).openapi({ description: 'The code of the share link, from the fragment of the page it opens.' }),
+});

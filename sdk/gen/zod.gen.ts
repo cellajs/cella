@@ -1463,6 +1463,59 @@ export const zPresignPublicAttachmentUrlsResponse = z.object({
   rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
+export const zOpenAttachmentShareBody = z.object({
+  shareCode: z.string().max(12),
+});
+
+export const zOpenAttachmentSharePath = z.object({
+  tenantId: z.string().max(50),
+});
+
+/**
+ * Shared attachment
+ */
+export const zOpenAttachmentShareResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  filename: z.string(),
+  contentType: z.string(),
+  convertedContentType: z.string().nullable(),
+  size: z.int(),
+  variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted'])),
+});
+
+export const zPresignAttachmentShareUrlsBody = z.object({
+  shareCode: z.string().max(12),
+  items: z
+    .array(
+      z.object({
+        attachmentId: z.uuid(),
+        variant: z.enum(['original', 'preview', 'thumbnail', 'converted']).optional().default('original'),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+export const zPresignAttachmentShareUrlsPath = z.object({
+  tenantId: z.string().max(50),
+});
+
+/**
+ * Presigned URLs
+ */
+export const zPresignAttachmentShareUrlsResponse = z.object({
+  results: z.array(
+    z.object({
+      attachmentId: z.uuid(),
+      variant: z.enum(['original', 'preview', 'thumbnail', 'converted']),
+      url: z.string(),
+    }),
+  ),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+});
+
 /**
  * Auth health status
  */

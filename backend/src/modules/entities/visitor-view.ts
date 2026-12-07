@@ -1,6 +1,8 @@
 import type { z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { DbContext } from '#/core/context';
+import { errorTitle } from '#/core/error';
+import { problemJsonType } from '#/schemas/error-response-schemas';
 
 /** The unfurl of a share's short link in a chat. */
 export interface ShareUnfurl {
@@ -30,4 +32,13 @@ export interface VisitorView<TRow = Record<string, unknown>, S extends z.ZodType
 export const setShareAnswerHeaders = (ctx: Context) => {
   ctx.header('Referrer-Policy', 'no-referrer');
   ctx.header('X-Robots-Tag', 'noindex, nofollow');
+};
+
+/**
+ * The one answer of a share read that opens nothing, whatever the reason: its body leaves out the request id, path and
+ * time an error's body holds. Two refusals answer the same bytes.
+ */
+export const shareNotFound = (ctx: Context) => {
+  const body = { type: 'not_found', title: errorTitle('not_found', 404), status: 404, detail: 'This link opens nothing.', severity: 'warn' } as const;
+  return ctx.json(body, 404, { 'Content-Type': problemJsonType });
 };

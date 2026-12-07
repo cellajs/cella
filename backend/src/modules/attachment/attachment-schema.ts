@@ -6,7 +6,7 @@ import { createInsertSchema, createSelectSchema, describeFields } from '#/db/uti
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
-import { sharedQuerySchema } from '#/modules/entities/share-schema';
+import { shareCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
 import { placementFieldsSchema, validatePlacement } from '#/permissions/product-placement';
 import {
   batchResponseSchema,
@@ -148,6 +148,9 @@ export const attachmentPresignedUrlsBodySchema = z.object({
 });
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
+
+/** The files of a shared row a visitor asks to sign, with the share code they present. */
+export const presignShareUrlsBodySchema = shareCodeBodySchema.extend(attachmentPresignedUrlsBodySchema.shape);
 
 /** What a share link of an attachment shows a visitor: the file, and nothing of where it lives or who keeps it. */
 export const attachmentVisitorViewSchema = z.object({

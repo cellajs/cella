@@ -1,9 +1,13 @@
+import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig, type ProductEntityType } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
-import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
-import { singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
-import { shareBodySchema, shareLinkSchema, unshareBodySchema } from '#/modules/entities/share-schema';
-import { tenantOrgParamSchema, validIdSchema } from '#/schemas';
+import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
+import { presignedUrlLimiter, shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
+import { attachmentPresignedUrlSchema, presignShareUrlsBodySchema } from '#/modules/attachment/attachment-schema';
+import { shareBodySchema, shareCodeBodySchema, shareLinkSchema, unshareBodySchema } from '#/modules/entities/share-schema';
+import { batchResponseSchema, tenantOrgParamSchema, validIdSchema } from '#/schemas';
+
+const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
 
 /**
  * `~share` and `~unshare` on one row of a product type with a visitor view, the operations `share<Type>` and
@@ -11,7 +15,7 @@ import { tenantOrgParamSchema, validIdSchema } from '#/schemas';
  */
 export const shareRoutes = (entityType: ProductEntityType, tags: string[]) => {
   const idParam = appConfig.entityIdColumnKeys[entityType];
-  const typeName = `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
+  const typeName = typeNameOf(entityType);
   const params = tenantOrgParamSchema.extend({ [idParam]: validIdSchema });
   const common = {
     xEnabledBy: { product: entityType },
@@ -45,4 +49,45 @@ export const shareRoutes = (entityType: ProductEntityType, tags: string[]) => {
   });
 
   return { share, unshare, idParam };
+};
+
+/**
+ * `~open-share` and `~presign-share-urls` of a product type with a visitor view, the operations `open<Type>Share` and
+ * `presign<Type>ShareUrls`: what a visitor who presents a share code reads, in the tenant the path names. The code goes
+ * in the body, out of every URL and log line.
+ */
+export const visitorRoutes = <S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) => {
+  const typeName = typeNameOf(entityType);
+  const params = z.object({ tenantId: validIdSchema });
+  const refusals =
+    "A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.";
+  const common = { xEnabledBy: { product: entityType }, xGuard: [publicGuard] };
+
+  const { [`open${typeName}Share`]: open } = createXRoutes(tags, {
+    [`open${typeName}Share`]: xRoute({
+      ...common,
+      xRateLimiter: [shareLinkLimiter],
+      method: 'post',
+      path: '/~open-share',
+      summary: `Open shared ${entityType}`,
+      description: `Answers the ${entityType} a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. ${refusals}`,
+      request: { params, body: jsonBody(shareCodeBodySchema) },
+      responses: { 200: json(`Shared ${entityType}`, viewSchema) },
+    }),
+  });
+
+  const { [`presign${typeName}ShareUrls`]: presign } = createXRoutes(tags, {
+    [`presign${typeName}ShareUrls`]: xRoute({
+      ...common,
+      xRateLimiter: [shareLinkLimiter, presignedUrlLimiter],
+      method: 'post',
+      path: '/~presign-share-urls',
+      summary: `Get presigned URLs of a shared ${entityType}`,
+      description: `Signs download URLs for up to 50 files of the ${entityType} a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. ${refusals}`,
+      request: { params, body: jsonBody(presignShareUrlsBodySchema) },
+      responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
+    }),
+  });
+
+  return { open, presign };
 };

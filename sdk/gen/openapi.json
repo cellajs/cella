@@ -7945,6 +7945,243 @@
         }
       }
     },
+    "/public/tenants/{tenantId}/attachments:open-share": {
+      "post": {
+        "security": [],
+        "operationId": "openAttachmentShare",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Open shared attachment",
+        "description": "Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["shareLinkLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shareCode": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "description": "The code of the share link, from the fragment of the page it opens."
+                  }
+                },
+                "required": ["shareCode"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Shared attachment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "convertedContentType": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["original", "preview", "thumbnail", "converted"]
+                      },
+                      "description": "The stored files of the attachment a visitor may sign, `original` first."
+                    }
+                  },
+                  "required": ["id", "name", "filename", "contentType", "convertedContentType", "size", "variants"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/public/tenants/{tenantId}/attachments:presign-share-urls": {
+      "post": {
+        "security": [],
+        "operationId": "presignAttachmentShareUrls",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Get presigned URLs of a shared attachment",
+        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["shareLinkLimiter", "presignedUrlLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shareCode": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "description": "The code of the share link, from the fragment of the page it opens."
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attachmentId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "variant": {
+                          "type": "string",
+                          "enum": ["original", "preview", "thumbnail", "converted"],
+                          "default": "original"
+                        }
+                      },
+                      "required": ["attachmentId"]
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                },
+                "required": ["shareCode", "items"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Presigned URLs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "variant": {
+                            "type": "string",
+                            "enum": ["original", "preview", "thumbnail", "converted"]
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["attachmentId", "variant", "url"]
+                      }
+                    },
+                    "rejectedIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Identifiers of items that could not be processed"
+                    },
+                    "rejectionReasons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Map of reason code to rejected item IDs"
+                    }
+                  },
+                  "required": ["results", "rejectedIds"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/auth/health": {
       "get": {
         "security": [],
