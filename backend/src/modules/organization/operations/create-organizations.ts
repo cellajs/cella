@@ -42,7 +42,7 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
 
   if (itemsToCreate.length === 0) return { results: [], ...rejectionState };
 
-  const creatorRole = 'admin' as const;
+  const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
   // An organization and its creator's membership commit together: an organization left without its admin would hold
   // the tenant's one slot where only a system admin reaches it.

@@ -22,7 +22,7 @@ import {
   deepReadPolicies as deepPolicies,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix, getAllDecisions } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
 import { unboundColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
@@ -113,9 +113,12 @@ const randomPolicies = (random: () => number): PolicyMatrix =>
     if (entityType !== 'attachment') return;
     const builders = channels as unknown as Record<string, Record<string, (perms: { read: PolicyCellInput }) => void>>;
     for (const ctx of chain) {
-      for (const role of hierarchy.getRoles(ctx)) {
-        builders[ctx][role]({ read: randomReadValue(random) });
-      }
+      const roles = hierarchy.getRoles(ctx);
+      const cells = inRoleOrder(
+        roles.map(() => randomReadValue(random)),
+        false,
+      );
+      for (const [i, role] of roles.entries()) builders[ctx][role]({ read: cells[i] });
     }
   });
 
@@ -359,7 +362,17 @@ const randomDeepScenario = (random: () => number, entityType: ProductEntityType 
   if (random() < 0.5) memberships.push(deepMembership('project', 'p1', pick(random, deepChannelRoles.project)));
   if (random() < 0.3) memberships.push(deepMembership('project', 'p3', pick(random, deepChannelRoles.project)));
   const readValue = () => (entityType === 'user' ? pick(random, [0, 1] as const) : randomReadValue(random));
-  const policies = deepPolicies(readValue, undefined, entityType === 'user' ? 'user' : 'item');
+  const roleCells = new Map<string, PolicyCellInput | undefined>(
+    Object.entries(deepChannelRoles).flatMap(([channelType, roles]) => {
+      const cells = inRoleOrder(roles.map(readValue), entityType === 'user');
+      return roles.map((role, i) => [`${channelType}:${role}`, cells[i]] as const);
+    }),
+  );
+  const policies = deepPolicies(
+    (channelType, role) => roleCells.get(`${channelType}:${role}`) ?? 0,
+    undefined,
+    entityType === 'user' ? 'user' : 'item',
+  );
   const userId = random() < 0.9 ? pick(random, users) : undefined;
   return { policies, memberships: userId === undefined ? [] : memberships, userId, entityType };
 };
@@ -493,7 +506,8 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 
   it('scopes a non-elevated course grant to course-HOMED rows only', async () => {
     const scenario: DeepScenario = {
-      policies: deepPolicies((channelType, role) => (channelType === 'course' && role === 'student' ? 1 : 0)),
+      // Staff hold the cell too: the least role holds none another role lacks.
+      policies: deepPolicies((channelType) => (channelType === 'course' ? 1 : 0)),
       memberships: [deepMembership('course', 'c1', 'student')],
       userId: 'u1',
     };
@@ -517,7 +531,7 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 
   it("matches a home-scoped 'own' grant only on the author's home-level rows", async () => {
     const scenario: DeepScenario = {
-      policies: deepPolicies((channelType, role) => (channelType === 'course' && role === 'student' ? 'own' : 0)),
+      policies: deepPolicies((channelType) => (channelType === 'course' ? 'own' : 0)),
       memberships: [deepMembership('course', 'c1', 'student')],
       userId: 'u1',
     };

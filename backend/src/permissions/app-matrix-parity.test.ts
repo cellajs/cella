@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, SubjectForPermission, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix, getAllDecisions } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { getSeedDb } from '#/db/db';
@@ -87,8 +87,14 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
         hierarchy.allTypes as never,
         (({ entityType, channels }: { entityType: string; channels: Record<string, Record<string, (cells: object) => void>> }) => {
           if (entityType !== product) return;
-          for (const level of chain)
-            for (const role of hierarchy.getRoles(level)) channels[level]?.[role]?.({ read: pick(random, [0, 1, 'own'] as PolicyCellInput[]) });
+          for (const level of chain) {
+            const roles = hierarchy.getRoles(level);
+            const cells = inRoleOrder(
+              roles.map(() => pick(random, [0, 1, 'own'] as PolicyCellInput[])),
+              false,
+            );
+            for (const [i, role] of roles.entries()) channels[level]?.[role]?.({ read: cells[i] });
+          }
         }) as never,
         { hierarchy },
       );

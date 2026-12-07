@@ -19,7 +19,9 @@ const policies = (read: 0 | 1) =>
   configurePolicyMatrix(
     ['user'],
     ({ entityType, channels }) => {
-      if (entityType === 'user') channels.organization[memberRole]({ read });
+      if (entityType !== 'user') return;
+      channels.organization[adminRole]({ read: 1 });
+      channels.organization[memberRole]({ read });
     },
     { hierarchy: nested },
   );

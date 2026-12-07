@@ -70,7 +70,7 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
     ? await findMemberPreviewsByChannels(ctx, {
         channelType: entityType,
         channelIds: organizations.filter((org) => checkAccess(access, 'read', buildPeopleSubject(entityType, org)).allowed).map((org) => org.id),
-        role: hierarchy.getRoles(entityType)[0],
+        role: hierarchy.getMostPrivilegedRole(entityType),
         limit: 3,
       })
     : null;

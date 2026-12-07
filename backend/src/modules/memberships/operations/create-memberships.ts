@@ -58,7 +58,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const adds = planned('add');
   const resends = planned('resend');
   // A higher role replaces a lower one, never the other way. Unheld, a raise releases a held invitation to go out now.
-  const raised = resends.filter(({ invitation }) => channelRoles.indexOf(role) < channelRoles.indexOf(invitation.role));
+  const raised = resends.filter(({ invitation }) => hierarchy.outranks(channelType, role, invitation.role));
   const raisedIds = new Set(raised.map(({ invitation }) => invitation.id));
 
   // Seats: new invitations and, at the organization, members added at once. A resend and a member take none.

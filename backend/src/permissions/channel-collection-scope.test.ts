@@ -17,6 +17,7 @@ const policies: PolicyMatrix = configurePolicyMatrix(
     builders.organization.admin({ read: 1, update: 1 });
     builders.organization.member({ read: 1 });
     builders.course.staff({ read: 1, update: 1 });
+    builders.courseSection.staff({ read: 1 });
     builders.courseSection.student({ read: 1 });
   },
   deepOverrides,

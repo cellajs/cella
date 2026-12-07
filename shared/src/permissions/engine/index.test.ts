@@ -158,7 +158,7 @@ describe('home scoping on a deep chain', () => {
   // Organization admins and course and section staff are elevated; members and students are not.
   const cellsByRole: Record<string, Cells> = {
     admin: { create: 1, read: 1, update: 'own', delete: 0 },
-    staff: { create: 0, read: 1, update: 'own', delete: 'own' },
+    staff: { create: 1, read: 1, update: 1, delete: 'own' },
     owner: { create: 1, read: 1, update: 1, delete: 0 },
     member: { create: 1, read: 1, update: 'own', delete: 0 },
     student: { create: 1, read: 1, update: 1, delete: 'own' },

@@ -164,13 +164,8 @@ export const mayUpdateOrganization = (organization: OrganizationModel, userId: s
 
 /** The organization role a person gets for `role`: the highest at or below it that may not update the organization. */
 const belowOrganizationUpdate = (organization: OrganizationModel, userId: UserId, role: string): OrganizationRole => {
-  const roles = hierarchy.getRoles('organization');
-  const names: readonly string[] = roles;
-  const from = names.indexOf(role);
-  return (
-    (from < 0 ? undefined : roles.slice(from).find((candidate) => !mayUpdateOrganization(organization, userId, candidate))) ??
-    hierarchy.getLeastPrivilegedRole('organization')
-  );
+  const atOrBelow = hierarchy.getRoles('organization').filter((candidate) => !hierarchy.outranks('organization', candidate, role));
+  return atOrBelow.find((candidate) => !mayUpdateOrganization(organization, userId, candidate)) ?? hierarchy.getLeastPrivilegedRole('organization');
 };
 
 interface ApplyLtiRoleOpts {

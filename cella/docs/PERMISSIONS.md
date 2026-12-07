@@ -87,7 +87,7 @@ export const roles = createRoleRegistry(["admin", "member"] as const);
 
 export const hierarchy = createEntityHierarchy(roles)
   .user()
-  .organization({ roles: roles.all, elevated: ["admin"] })
+  .organization({ roles: ["admin", "member"], elevated: ["admin"] })
   .product("attachment", { parent: "organization" })
   .build();
 ```
@@ -137,7 +137,7 @@ Say your app makes projects the parent of attachments. An organization member th
 
 A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one. An organization membership at a role `organizationRoles` names ends after the commit that ends its holder's last membership below the organization, a channel's delete included (`memberships-listeners.ts`); one at the organization's most privileged role stays.
 
-You declare a channel's roles from most to least privileged. That order decides who may grant what:
+You declare a channel's roles from most to least privileged, the elevated ones first. The configuration refuses to load when its cells contradict that order: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The order decides who may grant what:
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.

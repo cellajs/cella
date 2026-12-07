@@ -67,11 +67,13 @@ const scenarios: PolicyScenario[] = [
         case 'project':
           channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
           channels.organization.member({ read: 1 });
+          channels.project.admin({ read: 1, update: 1, delete: 1 });
           channels.project.member({ read: 1, update: 'own' });
           channels.project.guest({ read: 'own' });
           break;
         case 'task':
           channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
+          channels.project.admin({ create: 1, read: 1, update: 1, delete: 1 });
           channels.project.member({ create: 1, read: 'own', update: 'own', delete: 'own' });
           channels.project.guest({ read: 'own' });
           break;
@@ -94,7 +96,10 @@ const scenarios: PolicyScenario[] = [
           channels.project.member({ create: 1, read: 1, update: 'own' });
           break;
         case 'label':
+          channels.organization.admin({ read: 1 });
           channels.organization.member({ read: 1 });
+          channels.project.admin({ read: 1 });
+          channels.project.member({ read: 1 });
           channels.project.guest({ read: 1 });
           break;
       }

@@ -46,6 +46,12 @@ const only =
   (ct: DeepChannelType, r: string): PolicyCellInput =>
     ct === channelType && r === role ? cell : 0;
 
+/** A read policy granting every role of one channel: a channel's least role may hold no cell another role lacks. */
+const everyRoleOf =
+  (channelType: DeepChannelType, cell: PolicyCellInput = 1) =>
+  (ct: DeepChannelType): PolicyCellInput =>
+    ct === channelType ? cell : 0;
+
 describe('resolveViewReadStatus', () => {
   it.each<[string, string, StatusOpts]>([
     ['an org-wide unconditional read', 'ok', { read: only('organization', 'admin'), memberships: [membership('organization', rootId, 'admin')] }],
@@ -59,9 +65,9 @@ describe('resolveViewReadStatus', () => {
     [
       'an organization grant that reaches only the rows homed at the organization',
       'opaque',
-      { read: only('organization', 'member'), memberships: [membership('organization', rootId, 'member')], hierarchy: deepElevatedHierarchy },
+      { read: everyRoleOf('organization'), memberships: [membership('organization', rootId, 'member')], hierarchy: deepElevatedHierarchy },
     ],
-    ['a conditional read', 'opaque', { read: only('organization', 'member', 'own'), memberships: [membership('organization', rootId, 'member')] }],
+    ['a conditional read', 'opaque', { read: everyRoleOf('organization', 'own'), memberships: [membership('organization', rootId, 'member')] }],
     ['no read route', 'forbidden', {}],
   ])('%s answers %s', (_name, expected, opts) => {
     expect(statusFor(opts)).toBe(expected);
@@ -73,7 +79,7 @@ describe('resolveViewReadStatus', () => {
       .organization({ roles: deepChannelRoles.organization, elevated: ['admin'] })
       .product('item', { parent: 'organization' })
       .build();
-    const opts = { read: only('organization', 'member'), memberships: [membership('organization', rootId, 'member')], hierarchy: flatHierarchy };
+    const opts = { read: everyRoleOf('organization'), memberships: [membership('organization', rootId, 'member')], hierarchy: flatHierarchy };
     expect(statusFor(opts)).toBe('ok');
   });
 });

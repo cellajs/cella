@@ -31,7 +31,7 @@ const policies: PolicyMatrix = configurePolicyMatrix(
   ({ entityType, channels }) => {
     if ((entityType as string) !== 'project') return;
     const builders = channels as unknown as Record<string, Record<string, (perms: Record<string, 0 | 1>) => void>>;
-    builders.organization.admin({ read: 1, update: 1 });
+    builders.organization.admin({ create: 1, read: 1, update: 1 });
     builders.organization.member({ create: 1 });
     builders.course.staff({ read: 1, update: 1 });
     builders.course.student({ read: 1 });

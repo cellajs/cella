@@ -21,7 +21,7 @@ export const hierarchy = createEntityHierarchy(roles)
   // Only org admins are elevated: their product grants reach rows homed anywhere in the org, a member's
   // only rows homed at the organization. Elevating a role that a sub-channel's `organizationRoles` maps to
   // gives every member of that sub-channel the role's product grants in all its siblings.
-  .organization({ roles: roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
+  .organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
   .product('attachment', { parent: 'organization' })
   .product('bundle', { parent: 'organization' })
   .build();

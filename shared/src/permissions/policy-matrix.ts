@@ -2,9 +2,19 @@ import type { ChannelEntityType, EntityRole, EntityType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
 import { recordFromKeys } from '../config-builder/utils.ts';
 import { type AccessScopes, deriveAccessScopes } from './access-scopes.ts';
-import { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
+import { buildPolicyIndex } from './engine/check.ts';
+import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { isRowCondition } from './row-conditions.ts';
-import type { ChannelPolicyBuilder, EntityPolicies, PolicyCallback, PolicyConfiguration, PolicyEntry, PolicyMatrix, PolicySetter } from './types.ts';
+import type {
+  ChannelPolicyBuilder,
+  EntityPolicies,
+  PolicyCallback,
+  PolicyCell,
+  PolicyConfiguration,
+  PolicyEntry,
+  PolicyMatrix,
+  PolicySetter,
+} from './types.ts';
 import type { VisitorViews } from './visitor-views.ts';
 
 const createChannelPolicyBuilder = (entityType: EntityType, channelType: ChannelEntityType, roles: readonly EntityRole[], entries: PolicyEntry[]) => {
@@ -44,6 +54,52 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
   return builder;
 };
 
+/** A cell's reach for the order checks: a row condition opens more than 0 and less than 1. */
+export const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
+
+/**
+ * Refuses, per channel, a role order the matrix contradicts: the order is the rank that grants and the least-role
+ * fallbacks read. Elevated roles come first, a later role holds no channel or `user` cell an earlier one lacks, and the
+ * last role, which every inviter may hand out and unasked paths give, holds no cell of any type another role lacks.
+ */
+const assertRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
+  for (const channelType of channelEntityTypes) {
+    const roles = hierarchy.getRoles(channelType);
+    const isElevated = (role: string) => hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+    const firstPlain = roles.findIndex((role) => !isElevated(role));
+    const lateElevated = firstPlain < 0 ? undefined : roles.slice(firstPlain).find(isElevated);
+    if (lateElevated) {
+      throw new Error(
+        `[Permission] "${channelType}.${lateElevated}" is elevated but declared after "${channelType}.${roles[firstPlain]}", which is not. ` +
+          "Declare a channel's roles most to least privileged, the elevated ones first.",
+      );
+    }
+
+    for (const entityType of entityTypes) {
+      const index = buildPolicyIndex(policies, entityType);
+      const ordered = entityType === 'user' || hierarchy.isChannel(entityType);
+      roles.forEach((later, position) => {
+        const isLast = position === roles.length - 1;
+        if (!ordered && !isLast) return;
+        for (const earlier of roles.slice(0, position)) {
+          for (const action of appConfig.entityActions) {
+            const held = index.get(`${channelType}:${later}`)?.[action] ?? 0;
+            if (cellReach(held) <= cellReach(index.get(`${channelType}:${earlier}`)?.[action] ?? 0)) continue;
+            const cell = `${action}: ${JSON.stringify(held)} on '${entityType}'`;
+            throw new Error(
+              ordered
+                ? `[Permission] "${channelType}.${later}" holds ${cell}, which "${channelType}.${earlier}", declared before it, lacks. ` +
+                    'Roles are declared most to least privileged: reorder them, or give the earlier role the cell.'
+                : `[Permission] "${channelType}.${later}" is the channel's least role, which every inviter may hand out, and holds ${cell}, ` +
+                    `which "${channelType}.${earlier}" lacks. Give the cell to every role of the channel, or take it from the least one.`,
+            );
+          }
+        }
+      });
+    }
+  }
+};
+
 export interface PermissionsConfigResult {
   policyMatrix: PolicyMatrix;
   visitorViews: VisitorViews;
@@ -55,7 +111,7 @@ export interface PermissionsConfigResult {
  * Builds the policy matrix, the visitor views and the access scopes from the app's callback, which runs once per
  * channel and product type and once for `user`; an omitted action denies. @see visitor-views.ts
  * @throws Error for a channel role set twice on one type, a `user` cell other than `read: 1`, a visitor view on anything
- * but a product type, and when the callback throws for `user`.
+ * but a product type, a role order the cells contradict, and when the callback throws for `user`.
  */
 export const configurePermissions = (
   entityTypes: readonly EntityType[],
@@ -65,7 +121,8 @@ export const configurePermissions = (
   const policies: PolicyMatrix = {};
   const visitorViews: VisitorViews = {};
 
-  const { channelEntityTypes, getRoles } = resolveHierarchy(overrides);
+  const resolved = resolveHierarchy(overrides);
+  const { channelEntityTypes, getRoles } = resolved;
 
   for (const entityType of entityTypes) {
     const entries: PolicyEntry[] = [];
@@ -99,6 +156,7 @@ export const configurePermissions = (
 
     if (entries.length > 0) policies[entityType] = entries;
   }
+  assertRoleOrder(entityTypes, policies, resolved);
 
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };
 };
