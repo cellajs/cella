@@ -93,14 +93,10 @@ export const useOrganizationCreateMutation = () => {
 
   return useMutation<BatchCreateOrganizationsResponse['results'][number], ApiError, MutationData<BatchCreateOrganizationsData>>({
     mutationKey: keys.create,
-    // The create form shows a taken handle on its field.
-    meta: { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' },
     mutationFn: async ({ path, body }) => {
-      const { results, rejectionReasons } = await batchCreateOrganizations({ path, body });
-      // A tenant without a free slot is refused with a 403, so a single create comes back empty when its slug is taken.
+      const { results } = await batchCreateOrganizations({ path, body });
       const [created] = results;
       if (created) return created;
-      if (rejectionReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType: 'organization', severity: 'warn' });
       throw new ApiError({ status: 422, type: 'create_resource', entityType: 'organization', severity: 'error' });
     },
     onSuccess: (createdOrganization) => {
