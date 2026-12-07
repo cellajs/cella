@@ -12,13 +12,17 @@ import {
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
+import { loadTenant } from '#/modules/tenants/load-tenant';
+import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
 /** What answering an invitation reads of the user's request; a sign-in builds it before the user has a session. */
-export type InvitationAnswerContext = { var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> };
+export type InvitationAnswerContext = {
+  var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'refusedTenants'>>;
+};
 
 interface HandleMembershipInvitationOpts {
   /**
@@ -33,7 +37,8 @@ interface HandleMembershipInvitationOpts {
  * are one already; declining marks it declined. Either way its links go, and the answer is its organization as `ChannelBase`.
  * @throws AppError 404 `not_found` for a missing, held, declined or another user's invitation alike, 409 `user_mismatch` when
  * a token accept loses the bind to another account, 403 `channel_archived` for an accept into an archived channel, 403
- * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself.
+ * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, and
+ * the 403 of a tenant that refuses the user now (`tenantRefusalError`): an accept into it seats no one.
  */
 export async function handleMembershipInvitationOp(
   ctx: InvitationAnswerContext,
@@ -51,6 +56,12 @@ export async function handleMembershipInvitationOp(
     : await findPendingInvitationForUser(ctx, { id: invitationId, userId });
 
   if (!invitation) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id: invitationId } });
+  if (acceptOrDecline === 'accept') {
+    const tenant = await loadTenant(invitation.tenantId);
+    const status = tenant ? tenantRefusal(tenant) : 'deleted';
+    const refusal = status ? { reason: status } : ctx.var.refusedTenants?.get(invitation.tenantId);
+    if (refusal) throw tenantRefusalError(refusal);
+  }
 
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };

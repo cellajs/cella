@@ -7,6 +7,7 @@ import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { loadTenant } from '#/modules/tenants/load-tenant';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { sanitizeBlockMediaUrls } from '#/modules/yjs/helpers/sanitize-block-media';
@@ -62,10 +63,9 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   ]);
   // The entity row's foreign keys hold both, so a miss is a tenant removed since that read.
   if (!tenant || !organization) throw gone();
-  // As `tenantGuard` refuses every request to a tenant that is not active; the relay keeps the edits and retries.
-  if (tenant.status !== 'active') {
-    throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus: tenant.status } });
-  }
+  // As `tenantGuard` refuses every request to a tenant that serves no one; the relay keeps the edits and retries.
+  const tenantStatus = tenantRefusal(tenant);
+  if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 
   for (const editorId of input.editors) {
     const user = users.find((candidate) => candidate.id === editorId);

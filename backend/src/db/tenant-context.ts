@@ -9,7 +9,7 @@ import { markContextOpened } from '#/db/write-transaction';
 import { writeContextMessage } from '#/lib/write-context';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { getIsoDate } from '#/utils/iso-date';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 
 /** What each live tenant transaction runs as, so a nested request for the same tenant joins it on its connection. */
 const openTransactions = new WeakMap<DbOrTx, TenantSessionVars & { readOnly: boolean }>();
@@ -41,9 +41,11 @@ const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, 
 };
 
 /**
- * The tenant of an organization the actor is admitted to: through its binding there, and for a system admin through the
- * organization row. A client's organization id only selects among them.
- * @throws AppError 404 for an organization the actor holds no binding in, unless a system admin asks for one that exists.
+ * The tenant of an organization the actor is admitted to: through its binding there, which holds only while the tenant
+ * serves the actor (the guard that set the actor decided), and for a system admin through the organization row of a
+ * tenant that serves, as `tenantGuard` admits one. A client's organization id only selects among them.
+ * @throws AppError 404 for an organization the actor holds no binding in, unless a system admin asks for one that exists
+ *   in a tenant that serves.
  */
 const admittedTenantOf = async (ctx: ActorContext, organizationId: string): Promise<string> => {
   const { actor, isSystemAdmin } = ctx.var;
@@ -56,8 +58,9 @@ const admittedTenantOf = async (ctx: ActorContext, organizationId: string): Prom
   const [organization] = isSystemAdmin
     ? await baseDb.select({ tenantId: organizationsTable.tenantId }).from(organizationsTable).where(eq(organizationsTable.id, organizationId))
     : [];
-  if (!organization) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  return organization.tenantId;
+  const tenant = organization && (await loadTenant(organization.tenantId));
+  if (!tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+  return tenant.id;
 };
 
 /** `set_config` is transaction-local; inside a savepoint it reverts on rollback but survives release. */
@@ -119,8 +122,7 @@ export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<
  */
 export const publicTenantRead = async <T>(tenantId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
   const tenant = await loadTenant(tenantId);
-  const serves =
-    tenant?.status === 'active' && (!tenant.expiresAt || tenant.expiresAt > getIsoDate()) && appConfig.tenantKinds[tenant.kind].publicSharing;
+  const serves = !!tenant && !tenantRefusal(tenant) && appConfig.tenantKinds[tenant.kind].publicSharing;
   return serves ? tenantReadById(tenantId, (tx) => fn({ var: { db: tx, tenantId } })) : undefined;
 };
 

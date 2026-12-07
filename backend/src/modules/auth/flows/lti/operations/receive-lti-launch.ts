@@ -6,6 +6,7 @@ import type { StorageExchange } from '#/modules/auth/flows/lti/helpers/platform-
 import type { ltiLaunchFormSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { isLtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById } from '#/modules/connections/connections-queries';
+import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
@@ -15,13 +16,13 @@ const dbCtx = { var: { db: baseDb } };
  * exchange that reads the login's value back from the frame's own storage, or else from platform storage, and posts
  * it, with the ID token and the state, same-origin to the finish route, which checks them all. The state names the
  * connection whose platform answers.
- * @throws AppError 401 `lti_platform_unknown` for a state of no active LTI connection, 401 `lti_launch_invalid` when
+ * @throws AppError 401 `lti_platform_unknown` for a state of no LTI connection that serves (`connectionServes`), 401 `lti_launch_invalid` when
  *   the platform posted an error or no ID token.
  */
 export async function receiveLtiLaunchOp(form: z.infer<typeof ltiLaunchFormSchema>): Promise<StorageExchange> {
   const state = decodeLaunchState(form.state);
   const connection = state && (await findConnectionById(dbCtx, { id: state.connection }));
-  if (!state || !connection || !isLtiConnection(connection) || connection.status !== 'active') {
+  if (!state || !connection || !isLtiConnection(connection) || !(await connectionServes(connection))) {
     throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { issuer: null } });
   }
 

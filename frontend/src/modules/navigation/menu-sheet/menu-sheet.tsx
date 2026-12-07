@@ -9,6 +9,7 @@ import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import { MenuSheetOrganization } from '~/modules/navigation/menu-sheet/organization-menu';
 import { OrganizationSwitcher } from '~/modules/navigation/menu-sheet/organization-switcher';
 import { MenuSheetSection } from '~/modules/navigation/menu-sheet/section';
+import { SignInRefusedAlerts } from '~/modules/navigation/menu-sheet/sign-in-refused-alerts';
 import { NavSheetFrame } from '~/modules/navigation/nav-sheet-frame';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { OfflineMenuAlert } from '~/modules/navigation/offline-mark';
@@ -25,7 +26,7 @@ export function MenuSheet() {
   // Only a desktop nav bar holds organization buttons; elsewhere the switcher picks
   const hasOrganizationButtons = navBar && !isMobile;
 
-  const { menu, isLoading } = useMenu(user?.id);
+  const { menu, refusedTenants, isLoading } = useMenu(user?.id);
 
   const organizations = menuOrganizations(menu);
   const routeOrganizationId = useRouteOrganizationId(organizations);
@@ -53,6 +54,7 @@ export function MenuSheet() {
       <MenuSheetHeader />
       {/* Not in the header, which hides from sm up when the nav bar goes home */}
       <OfflineMenuAlert />
+      <SignInRefusedAlerts refusedTenants={refusedTenants} />
       {organization && !hasOrganizationButtons && <OrganizationSwitcher organization={organization} />}
       <ContentKeyTransition contentKey={organization?.id ?? 'all'}>
         {organization ? <MenuSheetOrganization organization={organization} menu={menu} hasSwitcher={!hasOrganizationButtons} /> : renderedSections}

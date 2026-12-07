@@ -7,9 +7,10 @@ import { menuEntityTypes, menuItemsFromList } from '~/modules/navigation/menu-sh
 import { useChannelListQueries } from '~/query/basic/use-channel-list-queries';
 
 /**
- * The menu, rebuilt whenever one of its entity lists or the user's memberships change. It is built from the query
- * results themselves, never from a cache read keyed on their update times: the React Compiler drops a value that only
- * sits in a dependency array, and the menu then stays as it was after a mute, a hide or a reorder.
+ * The menu, rebuilt whenever one of its entity lists or the user's memberships change, with the tenants whose sign-in
+ * policy refuses this sign-in. It is built from the query results themselves, never from a cache read keyed on their
+ * update times: the React Compiler drops a value that only sits in a dependency array, and the menu then stays as it
+ * was after a mute, a hide or a reorder.
  */
 export function useMenu(userId: string | undefined) {
   const lists = useChannelListQueries(menuEntityTypes, { memberUserId: userId ?? '' }, !!userId);
@@ -22,5 +23,5 @@ export function useMenu(userId: string | undefined) {
   const isLoading = lists.some(({ query }) => query.isLoading);
   const error = lists.find(({ query }) => query.error)?.query.error;
 
-  return { menu, isLoading, error };
+  return { menu, refusedTenants: myMemberships?.refusedTenants ?? [], isLoading, error };
 }

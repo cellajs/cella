@@ -61,7 +61,7 @@ Say a tenant allows only its federation and such a person signs in with a passke
 
 On a user-level route the tenant's memberships lend a refused session nothing. Under a refused method the person still reads:
 
-- `GET /organizations` and `/me/memberships`: their organizations and memberships, so the menu offers the way in
+- `GET /me/memberships`: the tenant's organization id and entry path without the organization, which the menu offers as the way in
 - `GET /notifications`: their own inbox, where a row from the tenant names no actor, channel or item
 
 They see none of the tenant's people.

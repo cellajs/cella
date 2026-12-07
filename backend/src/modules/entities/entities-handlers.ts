@@ -16,7 +16,7 @@ import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
 import { ensureStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/helpers';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
-import { type MembershipBaseModel, membershipBindings } from '#/modules/memberships/helpers/select';
+import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 import { isSystemAccessAllowed } from '#/utils/system-access';
 
@@ -71,14 +71,19 @@ const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>
     .join();
 
 /**
- * Whether the user's memberships differ from the cached rows a stream connected with: a membership event of the moment
- * the stream connected reached no subscriber of it. Read after the registration and past the cache: any later event
- * reaches the stream through the listener. A read that fails counts as a difference.
+ * Whether the user's memberships differ from the admitted rows a stream connected with, those of the tenants that
+ * refused it aside: a membership event of the moment the stream connected reached no subscriber of it. Read after the
+ * registration and past the cache: any later event reaches the stream through the listener. A read that fails counts
+ * as a difference.
  */
-async function membershipsChangedSince(userId: string, cached: readonly MembershipBaseModel[]): Promise<boolean> {
+async function membershipsChangedSince(
+  userId: string,
+  admitted: readonly MembershipBaseModel[],
+  refused: ReadonlyMap<string, unknown>,
+): Promise<boolean> {
   try {
     const { memberships } = await readMemberships(userId);
-    return grantsOf(memberships) !== grantsOf(cached);
+    return grantsOf(memberships.filter(({ tenantId }) => !refused.has(tenantId))) !== grantsOf(admitted);
   } catch (error) {
     log.error('Failed to read the memberships of a stream that connected', { error, userId });
     return true;
@@ -86,11 +91,9 @@ async function membershipsChangedSince(userId: string, cached: readonly Membersh
 }
 
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
-  const { user, actor, memberships, isSystemAdmin, session } = ctx.var;
-  // The rows the sign-in policy admits: a tenant that refuses the session gets no topic and decides no frame.
-  const bindings = membershipBindings(actor);
+  const { user, memberships, refusedTenants, isSystemAdmin, session } = ctx.var;
   // A memberless stream carries its user topic alone.
-  const isOutsider = session.authStrategy === 'anonymous' || bindings.length === 0;
+  const isOutsider = session.authStrategy === 'anonymous' || memberships.length === 0;
 
   const admitted = admittedStreams.get(user.id) ?? 0;
   if (
@@ -103,7 +106,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
   admittedStreams.set(user.id, admitted + 1);
   if (isOutsider) outsiderStreams += 1;
 
-  const organizationIds = new Set(bindings.map((membership) => membership.organizationId));
+  const organizationIds = new Set(memberships.map((membership) => membership.organizationId));
 
   return streamSSE(ctx, async (stream) => {
     // Admission ends in the tick that registers, so the stream is counted throughout. onAbort skips a listener added
@@ -124,7 +127,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       organizationIds,
       isSystemAdmin,
       systemAccessAllowed: isSystemAccessAllowed(ctx),
-      memberships: bindings,
+      memberships,
     };
 
     // The user topic carries self-membership events whatever organizations it registered on, so a membership in a new
@@ -141,7 +144,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       }),
     );
 
-    if (await membershipsChangedSince(user.id, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
+    if (await membershipsChangedSince(user.id, memberships, refusedTenants)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 
     // Every ping says whether a CDC worker reads: without one, live changes are late and the client falls back to a stale time.
     await keepAlive(stream, () => (cdcWebSocketServer.isWorkerAway() ? workerAwayPing : ''));

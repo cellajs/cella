@@ -13,6 +13,7 @@ import { baseDb as db, getAdminDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
@@ -25,6 +26,7 @@ import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
@@ -540,6 +542,52 @@ describe('LTI launch at the app as an LTI tool', async () => {
     });
     expect(deleted.response.status).toBe(204);
     expect((await redeemHandoff(fetchApp, handoffCodeOf(unredeemed), hereKey)).status).toBe(401);
+  });
+
+  // Attack: the operator suspends a tenant, or its demo runs out, while its platform keeps launching. No launch may seat
+  // anyone or redeem a hand-over issued before, and the demo's end needs no write.
+  it('refuses launches into a suspended tenant or a demo past its end as an unknown platform, and seats no one', async () => {
+    const hour = 60 * 60 * 1000;
+    const written = async () => ({
+      memberships: (await db.select().from(membershipsTable)).length,
+      identities: (await db.select().from(identitiesTable)).length,
+    });
+    const refusesLaunches = async (connected: Connected) => {
+      const handedOver = (await launch(connected)).response;
+      expect(handedOver.status).toBe(303);
+      const started = await login(connected);
+      return async () => {
+        const before = await written();
+        const query = new URLSearchParams({ iss: connected.issuer, client_id: connected.clientId, login_hint: 'hint' });
+        expect((await fetchApp(`/auth/lti/login?${query}`)).status).toBe(401);
+        const idToken = await sign(launchClaims(connected, started.nonce), connected.platform);
+        await expectRefusalPage(await finish({ id_token: idToken, state: started.state, storage_value: started.value }), 401, 'lti_platform_unknown');
+        expect((await redeemHandoff(fetchApp, handoffCodeOf(handedOver), browserKeyCookieOf(handedOver)?.pair ?? '')).status).toBe(401);
+        expect(await written()).toEqual(before);
+      };
+    };
+
+    const suspended = await connect(await fakePlatform('platform-a'));
+    const afterSuspension = await refusesLaunches(suspended);
+    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, suspended.org.tenantId));
+    invalidateCache.tenant(suspended.org.tenantId);
+    await afterSuspension();
+
+    const [demoTenant] = await db
+      .insert(tenantsTable)
+      .values({ name: 'Demo', kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() })
+      .returning();
+    const [demoOrg] = await db
+      .insert(organizationsTable)
+      .values({ ...mockOrganization(), tenantId: demoTenant.id })
+      .returning();
+    const afterItsEnd = await refusesLaunches(await connect(await fakePlatform('platform-b'), { org: demoOrg }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(Date.now() + 2 * hour);
+    await afterItsEnd();
   });
 
   // Bug: a launch on the app's own site, where the frame sends the device id of the app's tab, revoked the person's

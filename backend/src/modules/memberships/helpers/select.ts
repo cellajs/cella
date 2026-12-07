@@ -36,5 +36,5 @@ export const membershipAsSeenBy = <M extends Pick<MembershipBaseModel, 'userId' 
 /** A user's binding is its membership row; a service account's binding is not. Narrows `actor.bindings` elements. */
 export const isMembershipRow = (grant: ActorBinding): grant is MembershipBaseModel => 'userId' in grant;
 
-/** A user's bindings: the membership rows the tenants' sign-in policies admit (`userGuard`). A service account has none. */
+/** A user's bindings: the membership rows of the tenants that serve the request now (`setAdmittedUserActor`). A service account has none. */
 export const membershipBindings = (actor: Actor): MembershipBaseModel[] => (actor.kind === 'user' ? actor.bindings : []);

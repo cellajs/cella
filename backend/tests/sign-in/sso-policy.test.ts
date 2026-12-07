@@ -5,7 +5,7 @@ import { assumeMembersReadPeople } from '../members-read-people';
 /** Addresses compare lower case: a generated local part must be too. */
 const suffix = () => nanoid(6).toLowerCase();
 
-import { catchUpMyStream, getAuthHealth, getMyAuth, getOrganization, getTokenData, listUsers, sendMagicLink } from 'sdk';
+import { catchUpMyStream, getAuthHealth, getMyAuth, getOrganization, getTokenData, listMyMemberships, listUsers, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -177,6 +177,33 @@ describe("the tenant's sign-in policy", async () => {
     expect(await streamOn({ authStrategy: 'passkey' })).toEqual({ registered: false, inCatchup: false });
     // Positive control: through the tenant's own connection.
     expect(await streamOn({ authStrategy: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
+  });
+
+  it('offers a session the policy refuses only the way in to the tenant on its memberships list', async () => {
+    const { organization, connection } = await seed({}, ['surfconext']);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+
+    const listed = async (session: Parameters<typeof createTestSession>[1]) =>
+      (await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } })).data;
+
+    expect(await listed({ authStrategy: 'passkey' })).toMatchObject({
+      results: [],
+      refusedTenants: [
+        {
+          tenantId: organization.tenantId,
+          organizationId: organization.id,
+          reason: 'sso_required',
+          connectionId: connection.id,
+          entryPath: `/auth/sso/${connection.id}`,
+        },
+      ],
+    });
+    // Positive control: through the tenant's own connection.
+    expect(await listed({ authStrategy: 'surfconext', connectionId: connection.id })).toMatchObject({
+      results: [{ organizationId: organization.id }],
+      refusedTenants: [],
+    });
   });
 
   it('mails no magic link to an address the institution proved while the tenant excludes magic links', async () => {

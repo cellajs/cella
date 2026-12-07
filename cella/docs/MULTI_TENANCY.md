@@ -98,7 +98,7 @@ A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tena
 
 ## Tenant lifecycle
 
-A tenant's status decides whether requests reach it. A tenant is `active`, `suspended` or `deleted`. `tenantGuard` refuses every request to a tenant that is not active or is past its `expiresAt`. The refusal counts at once in the process that changed the status, and within seconds in any other.
+A tenant's status decides whether requests reach it. A tenant is `active`, `suspended` or `deleted`. A tenant that is not active or is past its `expiresAt` serves no one: `tenantGuard` refuses every request to it, its memberships count on no other route, and its connections take no sign-in, launch or member import. The refusal counts at once in the process that changed the status, and within seconds in any other.
 
 Deleting its organization marks a tenant deleted. A system admin also marks one deleted when a contract ends. The organization then leaves every member's memberships and lists. Their open streams end, so their apps drop it.
 

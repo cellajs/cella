@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, gt, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { TenantKind } from 'shared';
 import type { DbContext } from '#/core/context';
@@ -10,6 +10,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { normalizeRestrictions, publicSharingTenantKinds } from '#/modules/tenants/tenant-restrictions';
+import { servingTenantRow } from '#/modules/tenants/tenant-serving';
 import { type InsertTenantModel, type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
 import { minimalBaseColumns, toMinimalBase } from '#/schemas/minimal-base';
@@ -127,8 +128,7 @@ export const findOrphanTenant = async (ctx: DbContext, { createdBy }: TenantCrea
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
   const memberOf = ctx.var.db.select({ tenantId: membershipsTable.tenantId }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep removes it
-  const running = and(eq(tenantsTable.kind, 'demo'), eq(tenantsTable.status, 'active'), gt(tenantsTable.expiresAt, getIsoDate()));
-  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), running) });
+  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), servingTenantRow()) });
 };
 
 /**
@@ -137,7 +137,7 @@ export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: strin
  * @public
  */
 export const publiclyServedTenant = (tenantId: AnyPgColumn): SQL =>
-  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'active' AND (${tenantsTable.expiresAt} IS NULL OR ${tenantsTable.expiresAt} > ${getIsoDate()}) AND ${tenantsTable.kind} IN ${publicSharingTenantKinds()})`;
+  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${servingTenantRow()} AND ${tenantsTable.kind} IN ${publicSharingTenantKinds()})`;
 
 /** Makes demo builds wait for each other until the transaction ends, so a burst at the day's cap counts one at a time. */
 export const lockDemoCreation = async (ctx: DbContext) => {

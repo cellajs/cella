@@ -20,14 +20,11 @@ export async function getUnseenCountsOp(ctx: UserContext) {
 
   // No memberships means no channels to badge: administrator bypass widens rows inside an organization, not the organization set.
   if (memberships.length === 0) return {};
-  // A tenant whose sign-in policy refuses the session holds no binding: its memberships badge nothing.
-  const admitted = new Set(ctx.var.actor.bindings.map((binding) => binding.organizationId));
 
   // Read scopes are org-scoped, so counts run per org, and inside a tenant read because entity tables have row-level security.
   const windowStart = Date.parse(seenWindowStart());
   const orgGroups = new Map<string, { id: string; cutoff: string }[]>();
   for (const m of memberships) {
-    if (!admitted.has(m.organizationId)) continue;
     const channels = orgGroups.get(m.organizationId) ?? [];
     const cutoff = new Date(Math.max(windowStart, Date.parse(m.createdAt))).toISOString();
     // A user holds one membership per channel, so each channel is listed once.

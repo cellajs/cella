@@ -31,6 +31,7 @@ import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
@@ -244,7 +245,7 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
 
 /**
  * Redeems the hand-over of a finished launch (an `lti-handoff` token) for the embedded session's token: spent once,
- * only beside the browser key the launch bound it to, and only while its connection is active and its person exists.
+ * only beside the browser key the launch bound it to, and only while its connection serves (`connectionServes`) and its person exists.
  * Then the session starts (`setEmbeddedSession`).
  * @throws AppError 401 `lti-handoff_not_found` without the browser key, for a spent, foreign or orphaned hand-over,
  *   401 `lti-handoff_expired`, and 403 `system_access_forbidden` as a sign-in.
@@ -257,6 +258,7 @@ export async function redeemLtiHandoffOp(ctx: Context<Env>, code: string): Promi
     handoff.connectionId ? findConnectionById(dbCtx, { id: handoff.connectionId }) : undefined,
     handoff.userId ? findUserById(dbCtx, { id: handoff.userId }) : undefined,
   ]);
-  if (connection?.status !== 'active' || !user) throw new AppError(401, 'lti-handoff_not_found', 'warn', { meta: { tokenId: handoff.id } });
+  if (!connection || !(await connectionServes(connection)) || !user)
+    throw new AppError(401, 'lti-handoff_not_found', 'warn', { meta: { tokenId: handoff.id } });
   return setEmbeddedSession(ctx, user, { connectionId: connection.id, browserKey });
 }

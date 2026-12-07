@@ -1,7 +1,7 @@
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
+import { setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
-import { tenantsRefusingActor } from '#/middlewares/guard/sign-in-policy';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
 import { getAuthCookie, resolveSession } from '#/modules/auth/core';
 import { isSystemAccessAllowed } from '#/utils/system-access';
@@ -9,8 +9,8 @@ import { isSystemAccessAllowed } from '#/utils/system-access';
 /**
  * Authenticates the session and sets user, session facts, memberships and base db context: the session comes from the
  * session cache or one read shared by the requests presenting it, the memberships from the cache at its bindings
- * version. The actor's bindings leave out the memberships of a tenant whose sign-in policy refuses the session. An
- * embedded (`lti`) session holds only the memberships in its connection's tenant, and never acts as system admin.
+ * version. Only the memberships of a tenant that serves the session now count (`setAdmittedUserActor`). An embedded
+ * (`lti`) session holds only the memberships in its connection's tenant, and never acts as system admin.
  */
 export const userGuard = xMiddleware(
   {
@@ -38,16 +38,14 @@ export const userGuard = xMiddleware(
     const held = await loadMemberships(user.id, bindingsVersion);
     const memberships = embedded ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held;
     const actor = {
-      kind: 'user',
+      kind: 'user' as const,
       id: user.id,
-      bindings: memberships,
+      bindings: [],
       scopes: null,
       authStrategy: session.authStrategy,
       connectionId: session.connectionId,
-    } as const;
-    const refused = ctx.var.isSystemAdmin ? new Set<string>() : await tenantsRefusingActor(ctx, actor, memberships);
-    ctx.set('memberships', memberships);
-    ctx.set('actor', refused.size ? { ...actor, bindings: memberships.filter(({ tenantId }) => !refused.has(tenantId)) } : actor);
+    };
+    await setAdmittedUserActor(ctx, actor, memberships);
 
     if (ctx.req.method === 'GET') updateLastSeenAt(user.id);
 

@@ -7251,6 +7251,19 @@ export type ListMyMembershipsResponses = {
      * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
      */
     positionLost?: true;
+    /**
+     * The tenants whose sign-in policy refuses this sign-in, which `results` leaves out: each names the organization and the institution to sign in through. A suspended, deleted or expired tenant shows in neither.
+     */
+    refusedTenants: Array<{
+      tenantId: string;
+      organizationId: string;
+      reason: 'sso_required';
+      connectionId: string;
+      /**
+       * The SSO entry page that signs the person in through the tenant's connection.
+       */
+      entryPath: string;
+    }>;
   };
 };
 

@@ -36,6 +36,8 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
     ofAnotherUser && !ctx.var.isSystemAdmin ? await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) }) : undefined;
   // One answer for a missing user and an unseen one: it never tells whether a user exists.
   if (whereCallerSeesUser?.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
+  // The caller's own list holds the organizations of the tenants that serve them now.
+  const ownOrganizationIds = isSystemAdmin || ofAnotherUser ? undefined : [...new Set(memberships.map(({ organizationId }) => organizationId))];
 
   // The listed user's hidden rows and role are theirs alone: as a filter on another user's list they are refused, never
   // dropped. The menu-order default names the caller's own menu, so another user's list comes by name.
@@ -50,7 +52,7 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
   const { items: organizations, total } = await findOrganizationsPaginated(ctx, {
     isSystemAdmin,
     targetUserId,
-    organizationIds: whereCallerSeesUser,
+    organizationIds: whereCallerSeesUser ?? ownOrganizationIds,
     q,
     sort: ofAnotherUser && sort === 'displayOrder' ? ('name' as const) : sort,
     order,

@@ -9,6 +9,7 @@ import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { RoleBinding } from '#/modules/service-accounts/service-accounts-schema';
+import type { TenantRefusal } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';
 
@@ -41,6 +42,9 @@ type ServiceActor = {
  */
 export type Actor = UserActor | ServiceActor;
 export type ActorBinding = Actor['bindings'][number];
+
+/** A tenant that refuses the actor now, with the organization its bindings there name. */
+export type RefusedTenant = TenantRefusal & { organizationId: string };
 
 /** Minimal context for query functions that only need a database connection. */
 export type DbContext = { var: Pick<Env['Variables'], 'db'> };
@@ -91,10 +95,15 @@ export type Env = {
     /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`assertNotArchived`). */
     archivedChannelIds?: ReadonlySet<string>;
     /**
-     * A user's membership rows, with the join time and the inviter's id; a service actor has none. `actor.bindings` holds
-     * the same rows less those of a tenant whose sign-in policy refuses the session (`userGuard`).
+     * A user's membership rows in the tenants that serve the request now, with the join time and the inviter's id: the
+     * rows `actor.bindings` holds (`setAdmittedUserActor`). A service actor has none.
      */
     memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
+    /**
+     * The tenants the actor holds bindings in that refuse it now, by id, which no membership or binding of the request
+     * holds. Read only to tell the actor why or where to sign in, never to grant.
+     */
+    refusedTenants: ReadonlyMap<string, RefusedTenant>;
     /** The authenticated session's facts (`userGuard` only). */
     session: SessionFacts;
     /**

@@ -3089,7 +3089,7 @@ export const getUploadToken = <ThrowOnError extends boolean = true>(
 /**
  * Get my memberships
  *
- * Returns the memberships of the current user across all channel entities.
+ * Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now, and the way in to each tenant whose sign-in policy refuses it.
  *
  * **GET /me/memberships** ·· [listMyMemberships](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/memberships) ·· _me · cella_
  *

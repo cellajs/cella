@@ -11,6 +11,7 @@ import {
   type ServedConnection,
 } from '#/modules/connections/connections-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
@@ -72,7 +73,7 @@ interface FindActiveSsoConnectionByClaimOpts {
   claimValue: string;
 }
 
-/** The active SSO connection that accepts the asserted institution value, for a sign-in that started without one. */
+/** The active SSO connection of a tenant that serves, which accepts the asserted institution value, for a sign-in that started without one. */
 export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) => {
   const [row] = await ctx.var.db
     .select()
@@ -82,6 +83,7 @@ export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federatio
         eq(connectionsTable.kind, 'sso'),
         eq(connectionsTable.federation, federation),
         eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.tenantId),
         arrayOverlaps(connectionsTable.claimValues, [claimValue]),
       ),
     )
@@ -271,7 +273,7 @@ interface FindActiveLtiConnectionsOpts {
   clientIds?: string[];
 }
 
-/** The active LTI connections of a platform's issuer, whichever tenant holds them: what a launch is checked against. */
+/** The active LTI connections of a platform's issuer, whichever tenant that serves holds them: what a launch is checked against. */
 export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientIds }: FindActiveLtiConnectionsOpts) => {
   const rows = await ctx.var.db
     .select()
@@ -280,6 +282,7 @@ export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientI
       and(
         eq(connectionsTable.kind, 'lti'),
         eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.tenantId),
         eq(connectionsTable.issuer, issuer),
         clientIds === undefined ? undefined : inArray(connectionsTable.clientId, clientIds),
       ),

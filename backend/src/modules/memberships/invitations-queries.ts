@@ -10,6 +10,7 @@ import { type InvitationStatus, invitationsTable } from '#/modules/memberships/i
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
@@ -309,8 +310,8 @@ export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: st
 };
 
 /**
- * The user's pending invitations, each with its channel's base columns and, for a channel below the organization, the
- * organization's name. A held one stays hidden until its channel's publish releases it.
+ * The user's pending invitations in tenants that serve now, each with its channel's base columns and, for a channel
+ * below the organization, the organization's name. A held one stays hidden until its channel's publish releases it.
  */
 export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: { userId: string }) => {
   const results = await Promise.all(
@@ -328,7 +329,12 @@ export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: {
       const joined = isOrganization ? query : query.innerJoin(organizationsTable, eq(organizationsTable.id, invitationsTable.organizationId));
 
       const rows = await joined.where(
-        and(eq(invitationsTable.channelType, channelType), eq(invitationsTable.userId, userId), eq(invitationsTable.status, 'pending')),
+        and(
+          eq(invitationsTable.channelType, channelType),
+          eq(invitationsTable.userId, userId),
+          eq(invitationsTable.status, 'pending'),
+          servingTenantWhere(invitationsTable.tenantId),
+        ),
       );
       return rows.map((row) => ({ ...row, organizationName: isOrganization ? null : row.organizationName }));
     }),

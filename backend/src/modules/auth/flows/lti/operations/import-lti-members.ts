@@ -22,6 +22,7 @@ import { findConnectionById, holdConnection } from '#/modules/connections/connec
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
@@ -107,7 +108,8 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
       resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, tenantId: connection.tenantId }),
     ]);
     // Joining an archived channel is a create inside it, which an archive refuses.
-    if (connection.status !== 'active' || tenant?.status !== 'active' || !organization || !channel || channel.archived) return record(0, 'inactive');
+    if (connection.status !== 'active' || !tenant || tenantRefusal(tenant) || !organization || !channel || channel.archived)
+      return record(0, 'inactive');
 
     const readFrom = getIsoDate();
     const read = await readLtiMembers(connection, context.membershipsUrl, options);

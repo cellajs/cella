@@ -3,6 +3,7 @@ import type { Actor, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
+import { setAdmittedServiceActor, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadCachedApiKey } from '#/middlewares/guard/api-key-cache';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { routeTarget } from '#/middlewares/guard/route-target';
@@ -38,24 +39,28 @@ export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, c
   }
 };
 
-/** A service account acts with its stored bindings, masked by the scopes of the key or token that is its `proof`; no machine proof is system admin. */
-export const setServiceActor = (
+/**
+ * A service account acts with its stored bindings while its tenant serves (`setAdmittedServiceActor`), masked by the
+ * scopes of the key or token that is its `proof`; no machine proof is system admin.
+ */
+export const setServiceActor = async (
   ctx: Context<Env>,
   account: ServiceAccountModel,
   scopes: Actor['scopes'],
   proof: NonNullable<Env['Variables']['proof']>,
 ) => {
-  ctx.set('actor', { kind: 'service', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
   ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
+  await setAdmittedServiceActor(ctx, { kind: 'service', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
 };
 
 /**
- * A token from the app's own authorization server: verified locally, bound to this route's tenant, it runs as
- * the user who consented (masked by the token's scopes) or as the service account behind a `client_credentials`
- * grant, and only while the grant policy holds the grant or API key it names. Tokens and keys never carry system
- * admin: that stays with a session and its IP allow-list. An installed LTI tool's token is for `ltiToolGuard` alone.
+ * A token from the app's own authorization server: verified locally, bound to this route's tenant, it runs as the
+ * user who consented (masked by the token's scopes, with their memberships in that tenant alone) or as the service
+ * account behind a `client_credentials` grant, and only while the grant policy holds the grant or API key it names.
+ * Tokens and keys never carry system admin: that stays with a session and its IP allow-list. An installed LTI tool's
+ * token is for `ltiToolGuard` alone.
  */
 export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: { tenantId: string; organizationId?: string }): Promise<void> => {
   const token = await verifyAccessToken(jwt, scope);
@@ -63,22 +68,26 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, scope: {
 
   if (token.kind === 'user') {
     const { user, bindingsVersion } = await resolveUserToken(token);
-    const memberships = await loadMemberships(user.id, bindingsVersion);
+    const held = await loadMemberships(user.id, bindingsVersion);
     ctx.set('user', user);
-    ctx.set('memberships', memberships);
-    ctx.set('actor', {
-      kind: 'user',
-      id: user.id,
-      bindings: memberships,
-      scopes: token.scopes,
-      authStrategy: token.authStrategy,
-      connectionId: token.connectionId,
-    });
     ctx.set('proof', { type: 'access_token', id: token.grantId });
     ctx.set('isSystemAdmin', false);
     ctx.set('db', baseDb);
+    const actor = {
+      kind: 'user' as const,
+      id: user.id,
+      bindings: [],
+      scopes: token.scopes,
+      authStrategy: token.authStrategy,
+      connectionId: token.connectionId,
+    };
+    await setAdmittedUserActor(
+      ctx,
+      actor,
+      held.filter(({ tenantId }) => tenantId === token.tenantId),
+    );
   } else {
-    setServiceActor(ctx, await resolveServiceToken(token), token.scopes, { type: 'access_token', id: token.keyId });
+    await setServiceActor(ctx, await resolveServiceToken(token), token.scopes, { type: 'access_token', id: token.keyId });
   }
 };
 
@@ -131,7 +140,7 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
   if (refusal) throw unauthorized(refusal);
   const { apiKey, account } = resolved;
   updateLastSeenAt(account.id);
-  setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
+  await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
 };
 
 /**

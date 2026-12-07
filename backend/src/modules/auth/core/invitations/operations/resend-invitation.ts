@@ -8,6 +8,7 @@ import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitation
 import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
 import { stampWaitlistRequestMailed } from '#/modules/requests/requests-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
@@ -30,7 +31,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
     loadTenant(invitation.tenantId),
     resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId }),
   ]);
-  if (tenant?.status !== 'active' || !organization) return;
+  if (!tenant || tenantRefusal(tenant) || !organization) return;
 
   const tenantCtx = { var: { db: ctx.var.db, tenantId: tenant.id, tenant } };
   await mailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {

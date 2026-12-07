@@ -55,14 +55,17 @@ const readSignInMethods = async (ctx: UserContext, userId: string) => {
 
 /**
  * How the signed-in user signs in, for the account page: passkeys, TOTP, the identities of enabled OAuth providers, the
- * institutions of the user's tenants with the identity held through each, and the sessions list.
+ * institutions of the user's tenants that serve them, or refuse only this sign-in by their policy, with the identity
+ * held through each, and the sessions list.
  */
 export async function getMyAuthOp(ctx: UserContext) {
   const sessions = await readSessions(ctx);
   const { oauth, ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
   const oauthIdentities = oauth.flatMap(({ provider, ...identity }) => (isEnabledProvider(provider) ? [{ provider, ...identity }] : []));
 
-  const tenantIds = [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))];
+  // A tenant whose sign-in policy refuses the session still offers its institution: connecting it is the way in.
+  const refusedByPolicy = [...ctx.var.refusedTenants].flatMap(([tenantId, { reason }]) => (reason === 'sso_required' ? [tenantId] : []));
+  const tenantIds = [...new Set([...ctx.var.memberships.map(({ tenantId }) => tenantId), ...refusedByPolicy])];
   const identityAt = (connectionId: string) => {
     const identity = ssoIdentities.find((sso) => sso.connectionId === connectionId);
     return identity ? { email: identity.email, createdAt: identity.createdAt, lastUsedAt: identity.lastSignInAt } : null;

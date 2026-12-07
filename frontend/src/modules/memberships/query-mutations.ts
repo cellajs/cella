@@ -1,6 +1,6 @@
 import { onlineManager, type QueryKey, useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import type { InviteMembersResponse, MembershipBase, UpdateMembershipResponse } from 'sdk';
+import type { InviteMembersResponse, ListMyMembershipsResponse, MembershipBase, UpdateMembershipResponse } from 'sdk';
 import { batchDeleteMembers, deleteInvitation, inviteMembers, updateMembership } from 'sdk';
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { ApiError } from '~/lib/api';
@@ -23,7 +23,6 @@ import { forEachListQuery, getQueryItems, getSimilarQueries, isInfiniteQueryData
 import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
 import { queryClient } from '~/query/query-client';
 import { noteOwnMembershipWrite } from '~/query/realtime/membership-ops';
-import type { QueryData } from '~/query/types';
 
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
@@ -36,9 +35,9 @@ export const getApiIncludedMembership = (entity: { included?: { membership?: Mem
 
 /** Writes to myMemberships, which every membership reader looks up. An uncached list starts empty unless `onlyIfCached`. */
 const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
-  queryClient.setQueryData<QueryData<MembershipBase>>(meKeys.memberships, (oldData) => {
+  queryClient.setQueryData<ListMyMembershipsResponse>(meKeys.memberships, (oldData) => {
     const results = write(oldData?.results ?? []);
-    if (!oldData) return onlyIfCached ? oldData : { results, totalSize: results.length };
+    if (!oldData) return onlyIfCached ? oldData : { results, totalSize: results.length, refusedTenants: [] };
     return { ...oldData, results, totalSize: results.length };
   });
 };
