@@ -1,9 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { type ShareAttachmentResponse, shareAttachment, unshareAttachment } from 'sdk';
+import { type ShareAttachmentResponse, shareAttachment, unshareAttachment, updateAttachment } from 'sdk';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { defineBackendModule } from '#/lib/module';
+import type { MutationPayload } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, expectRefusal } from '../helpers';
@@ -23,7 +26,9 @@ describe('Product shares', async () => {
   let member: { id: string; sessionCookie: string };
   let uploader: { id: string; sessionCookie: string };
   const othersRowId = generateId();
+  const ownRowId = generateId();
   const demoRowId = generateId();
+  const handled: MutationPayload<'attachment.updated'>[] = [];
 
   const request = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({
     path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId },
@@ -47,6 +52,14 @@ describe('Product shares', async () => {
     await joinAttachmentHome(org, home, member.id);
     await joinAttachmentHome(org, home, uploader.id);
     await insertAttachmentIn(home, { id: othersRowId, tenantId: live.tenantId, createdBy: uploader.id, publishedAt: getIsoDate() });
+    await insertAttachmentIn(home, { id: ownRowId, tenantId: live.tenantId, createdBy: live.user.id, publishedAt: getIsoDate() });
+    defineBackendModule({
+      name: 'product-shares-probe',
+      owner: 'app',
+      scope: ['backend'],
+      description: 'Records what a write of a shared row hands its handlers',
+      onMutation: { 'attachment.updated': async (_ctx, payload) => void handled.push(payload) },
+    });
 
     demo = await createTestTenant(call, 'shares-demo', 'demo');
     const demoOrg = { id: demo.organization.id, tenantId: demo.tenantId };
@@ -79,5 +92,24 @@ describe('Product shares', async () => {
     const ended = await call(unshareAttachment, request(live, othersRowId, live.sessionCookie));
     expect(ended.response.status).toBe(204);
     expect(await shareOf(othersRowId)).toEqual({ shared: false, shareCode: null });
+  });
+
+  it('must not hand the code to a handler of the share write or of a later update of the shared row', async () => {
+    expect((await call(shareAttachment, request(live, ownRowId, live.sessionCookie))).response.status).toBe(200);
+    const { shareCode } = (await shareOf(ownRowId)) ?? {};
+    const renamed = await call(updateAttachment, {
+      ...request(live, ownRowId, live.sessionCookie),
+      body: { ops: { name: 'Renamed' }, stx: mockStxFor('name') },
+    });
+    expect(renamed.response.status).toBe(200);
+
+    const writes = handled.filter(({ after }) => after?.some(({ id }) => id === ownRowId));
+    expect(writes).toHaveLength(2);
+    for (const { before = [], after = [] } of writes) {
+      for (const row of [...before, ...after]) {
+        expect(row).not.toHaveProperty('shareCode');
+        expect(JSON.stringify(row)).not.toContain(shareCode);
+      }
+    }
   });
 });

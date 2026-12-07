@@ -49,6 +49,7 @@ export type EntityModel<T extends keyof typeof entityTables> = (typeof entityTab
 
 type AllTrackedTables = typeof entityTables & typeof resourceTables;
 export type TrackedType = keyof AllTrackedTables;
+export type TrackedTable<T extends TrackedType> = AllTrackedTables[T];
 export type TrackedModel<T extends TrackedType> = AllTrackedTables[T]['$inferSelect'];
 
 /** The table of an entity type, typed to that type's own table. */

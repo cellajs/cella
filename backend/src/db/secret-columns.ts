@@ -3,10 +3,10 @@ import type { productColumns } from '#/db/utils/product-columns';
 import type { shareColumns } from '#/db/utils/share-columns';
 
 /**
- * Secret-bearing columns, by table name: the one declaration that three consumers derive from. `createSelectSchema`
- * omits them from every response schema, the log redaction list censors them in backend and worker logs, and the CDC
- * worker strips them from the row image before it leaves the worker. A leaf module on purpose, which every consumer
- * reads without a cycle: at runtime it imports only the app's leaf.
+ * Secret-bearing columns, by table name: the one declaration that four consumers derive from. `createSelectSchema`
+ * omits them from every response schema, the log redaction list censors them in backend and worker logs, the CDC
+ * worker strips them from the row image before it leaves the worker, and `dispatchMutation` from each row it hands a
+ * handler. A leaf module on purpose, which every consumer reads without a cycle: at runtime it imports only the app's leaf.
  *
  * A test fails when a column anywhere in the schema matches `secretColumnPattern` and is listed in neither map, so a
  * new secret column cannot reach the wire or the logs by being forgotten.
