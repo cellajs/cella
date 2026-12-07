@@ -2,6 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { appConfig, type EntityRole } from 'shared';
 import type { DbContext, OrgContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
@@ -273,29 +274,46 @@ export const findInvitationsPaginated = async (ctx: DbContext, opts: FindInvitat
 };
 
 interface RaiseInvitationsOpts {
-  ids: string[];
+  /** Each with the role the caller read it at. */
+  invitations: { id: string; role: EntityRole }[];
   role: EntityRole;
   by: UserId;
   /** Move a held invitation to pending, for the raising request to mail now. */
   release: boolean;
 }
 
-/** Raises open invitations to `role` in place: a link already sent keeps working, now for the higher role. */
-export const raiseInvitations = async (ctx: DbContext, { ids, role, by, release }: RaiseInvitationsOpts) => {
-  if (!ids.length) return;
+/**
+ * Raises open invitations to `role` in place: a link already sent keeps working, now for the higher role.
+ * @throws AppError 409 `write_conflict` when one went, was declined or holds another role than read: nothing is raised.
+ */
+export const raiseInvitations = async (ctx: DbContext, { invitations, role, by, release }: RaiseInvitationsOpts) => {
+  if (!invitations.length) return;
   const at = getIsoDate();
-  await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
+  const named = or(...invitations.map((invitation) => and(eq(invitationsTable.id, invitation.id), eq(invitationsTable.role, invitation.role))));
+  await writeTransaction(ctx, async (txCtx) => {
+    const raised = await txCtx.var.db
       .update(invitationsTable)
       .set({ role, ...(release && statusValues('pending', at)), ...updateStamps(by, at) })
-      .where(and(inArray(invitationsTable.id, ids), ne(invitationsTable.status, 'declined'))),
-  );
+      .where(and(named, ne(invitationsTable.status, 'declined')))
+      .returning({ id: invitationsTable.id });
+    if (raised.length < invitations.length) throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+  });
 };
 
-/** Deletes invitations by id; their tokens go with them. */
-export const deleteInvitations = async (ctx: DbContext, { ids }: { ids: string[] }) => {
+/**
+ * Deletes invitations by id, their tokens with them; given `heldRole`, only while each still holds it.
+ * @throws AppError 409 `write_conflict` when, given `heldRole`, one went or holds another: nothing is deleted.
+ */
+export const deleteInvitations = async (ctx: DbContext, { ids, heldRole }: { ids: string[]; heldRole?: EntityRole }) => {
   if (!ids.length) return;
-  await writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(invitationsTable).where(inArray(invitationsTable.id, ids)));
+  await writeTransaction(ctx, async (txCtx) => {
+    const deleted = await txCtx.var.db
+      .delete(invitationsTable)
+      .where(and(inArray(invitationsTable.id, ids), heldRole === undefined ? undefined : eq(invitationsTable.role, heldRole)))
+      .returning({ id: invitationsTable.id });
+    if (heldRole !== undefined && deleted.length < ids.length)
+      throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+  });
 };
 
 /** Declines a pending invitation as its invitee. */

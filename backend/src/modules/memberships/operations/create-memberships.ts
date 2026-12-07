@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubject, hierarchy } from 'shared';
+import { buildSubject, buildSubjectFromEntity, checkRoleGrant, type EntityRole, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -16,7 +16,8 @@ import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/mem
 import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
 import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
-import { assertManagesMember, assertRoleGrant } from '#/permissions/role-grant';
+import { accessFrom } from '#/permissions/access';
+import { assertManagesMember, assertRoleGrant, type ManageMembersContext, withStoredMemberships } from '#/permissions/role-grant';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -25,22 +26,31 @@ type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.inf
 type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
 
 /**
+ * Refuses an inviter who may not hand out `role` on the channel (`assertManagesMember`), or the roles an accept brings
+ * along above it: the accept has no inviter to ask.
+ */
+const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole) => {
+  const entity = await assertManagesMember(ctx, channel, [role], 'update');
+  for (const along of membershipsBroughtAlong(entity, role, findMenuParent(channel.channelType))) {
+    const subject = buildSubject(along.channelType, channelIdColumnsOf(entity), { id: along.channelId });
+    assertRoleGrant(ctx, { subject, role: along.role, action: 'update' });
+  }
+  return entity;
+};
+
+/**
  * Invites each address as its plan says, for an inviter who may update the channel and read its people: a new invitation, the earlier one sent again (a higher role replaces a lower
- * one), an organization member added at once, or a declined invitation or a member left out.
+ * one), an organization member added at once, or a declined invitation or a member left out. An earlier invitation at a
+ * role the inviter may not hand out is left out as rejected.
  * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done. Returns
  * what happened to each address.
  */
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
 
-  const entity = await assertManagesMember(ctx, { channelId, channelType }, [role], 'update');
+  const stored = await withStoredMemberships(ctx);
+  const entity = await assertInvites(stored, { channelId, channelType }, role);
   assertTenantInvites(ctx.var.tenant);
-
-  // The memberships an accept brings along above the channel are checked here too: the accept has no inviter to ask.
-  for (const along of membershipsBroughtAlong(entity, role, findMenuParent(channelType))) {
-    const subject = buildSubject(along.channelType, channelIdColumnsOf(entity), { id: along.channelId });
-    assertRoleGrant(ctx, { subject, role: along.role, action: 'update' });
-  }
 
   // Held: invites are recorded but emails are held and existing users are not added, all released at publish.
   const held = isHeldInvitation(channelType, entity, role);
@@ -49,7 +59,13 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const planned = <O extends PlannedAddress['outcome']>(outcome: O) => plan.filter((item): item is Planned<O> => item.outcome === outcome);
   const invites = planned('invite');
   const adds = planned('add');
-  const resends = planned('resend');
+  // An invitation goes out again only from someone who may hand out the role it holds: a new link retires the old one.
+  const subject = buildSubjectFromEntity(channelType, entity);
+  const mayResend = ({ invitation }: Planned<'resend'>) => checkRoleGrant(accessFrom(stored), { subject, role: invitation.role, action: 'update' });
+  const resends = planned('resend').filter(mayResend);
+  const rejectedEmails = planned('resend')
+    .filter((item) => !mayResend(item))
+    .map(({ email }) => email);
   // A higher role replaces a lower one, never the other way. Unheld, a raise releases a held invitation to go out now.
   const raised = resends.filter(({ invitation }) => hierarchy.outranks(channelType, role, invitation.role));
   const raisedIds = new Set(raised.map(({ invitation }) => invitation.id));
@@ -68,6 +84,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   // for a membership (`membershipColumns`) commits with it.
   const writing = db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
+    await assertInvites(await withStoredMemberships({ var: { ...ctx.var, db: tx } }), { channelId, channelType }, role);
     const seats = {
       tenantId,
       organizationId: organization.id,
@@ -95,7 +112,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
         channelId: entity.id,
       })),
     });
-    await raiseInvitations(txCtx, { ids: [...raisedIds], role, by: user.id, release: !held });
+    await raiseInvitations(txCtx, { invitations: raised.map(({ invitation }) => invitation), role, by: user.id, release: !held });
     return { createdMemberships, inserted };
   });
   // Refused seats or a failed write send no mail: what the take reserved goes back.
@@ -124,5 +141,6 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     channelId,
   });
 
-  return { results: createdMemberships.map((membership) => membershipAsSeenBy(membership, user.id)), outcomes: plan.map(toInviteOutcome), held };
+  const outcomes = plan.filter(({ email }) => !rejectedEmails.includes(email)).map(toInviteOutcome);
+  return { results: createdMemberships.map((membership) => membershipAsSeenBy(membership, user.id)), outcomes, rejectedEmails, held };
 }

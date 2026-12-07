@@ -1,9 +1,10 @@
 import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
+import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
-import { assertManagesMember } from '#/permissions/role-grant';
+import { assertManagesMember, countedRole, withStoredMemberships } from '#/permissions/role-grant';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -19,16 +20,23 @@ type DeleteMembershipsInput = z.infer<typeof channelRefSchema> & { userIds: stri
 export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
   // Read first for their roles: nothing about them answers before the checks have.
   const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId });
-  await assertManagesMember(
-    ctx,
-    { channelId, channelType },
-    targets.map((target) => target.role),
-    'delete',
-  );
   const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 
-  if (targets.length) {
-    const deleted = await deleteMembershipsByIds(ctx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
+  const deleted = await writeTransaction(ctx, async (txCtx) => {
+    const stored = await withStoredMemberships(
+      txCtx,
+      targets.map((target) => target.userId),
+    );
+    await assertManagesMember(
+      stored,
+      { channelId, channelType },
+      targets.map((target) => countedRole(channelType, target.role)),
+      'delete',
+    );
+    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
+  });
+
+  if (deleted.length) {
     // A removed member's open streams stop reading through these memberships at the commit; the CDC delivery repeats it.
     const deletedIds = deleted.map((row) => row.id);
     for (const userId of new Set(deleted.map((row) => row.userId))) updateStreamMemberships(userId, deletedIds);

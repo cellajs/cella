@@ -1,3 +1,4 @@
+import { hierarchy } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -37,8 +38,9 @@ interface HandleMembershipInvitationOpts {
  * are one already; declining marks it declined. Either way its links go, and the answer is its organization as `ChannelBase`.
  * @throws AppError 404 `not_found` for a missing, held, declined or another user's invitation alike, 409 `user_mismatch` when
  * a token accept loses the bind to another account, 403 `channel_archived` for an accept into an archived channel, 403
- * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, and
- * the 403 of a tenant that refuses the user now (`tenantRefusalError`): an accept into it seats no one.
+ * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, 400
+ * `invalid_role` for an accept of a role its channel no longer declares, and the 403 of a tenant that refuses the user
+ * now (`tenantRefusalError`): an accept into it seats no one.
  */
 export async function handleMembershipInvitationOp(
   ctx: InvitationAnswerContext,
@@ -57,6 +59,10 @@ export async function handleMembershipInvitationOp(
 
   if (!invitation) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id: invitationId } });
   if (acceptOrDecline === 'accept') {
+    // A role the configuration dropped since the invite is given to nobody; the inviter may withdraw the invitation.
+    const declared: readonly string[] = hierarchy.getRoles(invitation.channelType);
+    if (!declared.includes(invitation.role)) throw new AppError(400, 'invalid_role', 'warn', { entityType: invitation.channelType });
+
     const tenant = await loadTenant(invitation.tenantId);
     const status = tenant ? tenantRefusal(tenant) : 'deleted';
     const refusal = status ? { reason: status } : ctx.var.refusedTenants?.get(invitation.tenantId);

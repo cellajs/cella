@@ -1,7 +1,8 @@
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { writeTransaction } from '#/db/write-transaction';
 import { deleteInvitations, findInvitationInOrg } from '#/modules/memberships/invitations-queries';
-import { assertManagesMember } from '#/permissions/role-grant';
+import { assertManagesMember, countedRole, withStoredMemberships } from '#/permissions/role-grant';
 import { log } from '#/utils/logger';
 
 /**
@@ -9,6 +10,7 @@ import { log } from '#/utils/logger';
  * caller needs to manage members at its role on the invited channel (`assertManagesMember`). A missing, foreign or
  * declined row is 404: a decline is the invitee's answer, and its row keeps the address from being invited again until
  * the sweep removes it.
+ * @throws AppError 409 `write_conflict` when the invitation went or changed role after the check read it.
  */
 export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) {
   const invitation = await findInvitationInOrg(ctx, { id });
@@ -16,9 +18,11 @@ export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) 
 
   // Withdrawing removes a row, as removing a member does, so an archived channel allows it.
   const channel = { channelId: invitation.channelId, channelType: invitation.channelType };
-  await assertManagesMember(ctx, channel, [invitation.role], 'update', { ignoreArchive: true });
-
-  await deleteInvitations(ctx, { ids: [invitation.id] });
+  await writeTransaction(ctx, async (txCtx) => {
+    const role = countedRole(invitation.channelType, invitation.role);
+    await assertManagesMember(await withStoredMemberships(txCtx), channel, [role], 'update', { ignoreArchive: true });
+    await deleteInvitations(txCtx, { ids: [invitation.id], heldRole: invitation.role });
+  });
 
   log.info('Membership invitation withdrawn', { invitationId: invitation.id });
 }

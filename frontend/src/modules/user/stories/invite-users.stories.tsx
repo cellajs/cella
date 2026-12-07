@@ -68,7 +68,7 @@ const meta = {
 
       requests.push({ path: url.pathname, search: url.search, body });
       if (url.pathname.endsWith('/users:invite')) return json({ results: [], rejectedIds: [], invitationCount: body.emails.length });
-      return json({ results: [], outcomes, held: false });
+      return json({ results: [], outcomes, rejectedEmails: [], held: false });
     });
     const success = spyOn(toaster, 'success');
 

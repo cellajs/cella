@@ -76,7 +76,7 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 - **API key or access token:** every decision narrows to its scopes.
 - **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
-A membership change reaches every check within seconds.
+A membership change reaches every check within seconds. Managing members counts it at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write.
 
 ## The policy consulted
 
@@ -141,8 +141,9 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, since the accept has no inviter to ask. Refused when the accept brings a membership above the channel, at a role above the inviter's. Withdrawing or resending one is checked as handing out its role.
+- **Invitations:** checked when sent, since the accept has no inviter to ask. Refused when the accept brings a membership above the channel, at a role above the inviter's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again.
 - **Least role:** anyone may give the least-privileged role.
+- **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** a system admin, or an elevated role above the channel.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
