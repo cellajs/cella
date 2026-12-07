@@ -25,13 +25,14 @@ describe('Tenant access', async () => {
   const { baseApp } = await import('#/routes');
 
   /** A route behind tenantGuard alone, so the guard is the only barrier. */
-  const checkSlug = async (tenantId: string, sessionCookie: string) => {
+  const checkSlug = async (tenantId: string, sessionCookie: string, slug = 'tenant-access-free-slug') => {
     const response = await baseApp.request(`/tenants/${tenantId}:check-slug`, {
       method: 'POST',
       headers: { ...defaultHeaders, Cookie: sessionCookie },
-      body: JSON.stringify({ slug: 'tenant-access-free-slug', entityType: 'organization' }),
+      body: JSON.stringify({ slug, entityType: 'organization' }),
     });
-    return { status: response.status, error: response.status === 204 ? null : ((await response.json()) as ErrorResponse) };
+    // 204 free and 409 taken carry no body.
+    return { status: response.status, error: response.status < 400 || response.status === 409 ? null : ((await response.json()) as ErrorResponse) };
   };
 
   const setStatus = async (tenantId: string, status: 'active' | 'suspended') => {
@@ -100,6 +101,23 @@ describe('Tenant access', async () => {
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
     expect(response.status).toBe(201);
+  });
+
+  // The template's one channel type is the organization: a tenant without one yet stands in for Globex.
+  it("must not tell another tenant's channel slug via ~check-slug or a create", async () => {
+    const acme = await createTestOrganization();
+    const founder = await createTestUser('tenant-access-slug-prober@security-test.com');
+    const sessionCookie = await createTestSession(founder);
+    const globex = await createdTenant(founder.id, false);
+
+    expect((await checkSlug(globex.id, sessionCookie, acme.slug)).status).toBe(204);
+    const { response, data } = await call(batchCreateOrganizations, {
+      path: { tenantId: globex.id },
+      body: [{ id: `temp-${generateId()}`, name: 'Globex', slug: acme.slug }],
+      headers: { ...defaultHeaders, Cookie: sessionCookie },
+    });
+    expect(response.status).toBe(201);
+    expect(data).toMatchObject({ results: [{ slug: acme.slug, tenantId: globex.id }], rejectedIds: [] });
   });
 
   it("must not leave the tenant's one organization without its creator when the create fails halfway", async () => {

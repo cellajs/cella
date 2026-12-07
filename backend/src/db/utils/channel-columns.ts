@@ -1,4 +1,4 @@
-import { boolean, jsonb, varchar } from 'drizzle-orm/pg-core';
+import { boolean, jsonb, type PgColumn, unique, varchar } from 'drizzle-orm/pg-core';
 import type { ChannelEntityType } from 'shared';
 import { channelCodeLength } from 'shared/share-link';
 import type { ToolsConfig } from 'shared/tools-config';
@@ -11,7 +11,8 @@ import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
 /** The columns of every channel table: the tenant entity columns, slug, share code, images, publication, `public`, archive state, tools and path. */
 export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   ...tenantEntityColumns(entityType),
-  slug: varchar({ length: maxLength.field }).unique().notNull(),
+  /** Unique inside its tenant alone, through {@link channelSlugConstraints}. */
+  slug: varchar({ length: maxLength.field }).notNull(),
   /** Names the channel in share links; the insert trigger draws it from `channel_codes` and it never changes. */
   code: varchar({ length: channelCodeLength }).notNull().default(''),
   thumbnailUrl: varchar({ length: maxLength.url }),
@@ -24,3 +25,12 @@ export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   toolsConfig: jsonb().$type<ToolsConfig>().notNull().default({}),
   ...channelPathColumn(entityType),
 });
+
+/**
+ * `<table>_tenant_id_slug_key`, for every channel table's constraint list: a slug names one channel inside its tenant,
+ * and a slug check or create in one tenant tells nothing about another's. Migrating refuses a channel table without it,
+ * or with a unique key on `slug` alone (`99-verify`).
+ */
+export const channelSlugConstraints = (tableName: string, table: { tenantId: PgColumn; slug: PgColumn }) => [
+  unique(`${tableName}_tenant_id_slug_key`).on(table.tenantId, table.slug),
+];

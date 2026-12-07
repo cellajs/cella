@@ -230,15 +230,23 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
   return entities as Array<EntityModel<T>>;
 };
 
-/** Whether a live row of `entityType` holds `slug` in any tenant: a slug is unique across tenants. Answers no row. */
-export const slugTaken = async (ctx: DbContext, { entityType, slug }: { entityType: ChannelEntityType | 'user'; slug: string }) => {
-  const table: TableWithIdAndSlug = getEntityTable(entityType);
+/** The rows a slug must be free among: a channel's tenant, or every user, since a user spans tenants. */
+export type SlugLookup = { entityType: ChannelEntityType; tenantId: string } | { entityType: 'user' };
+
+/**
+ * Whether a live row of the lookup holds `slug`. Answers no row.
+ * @throws An empty `tenantId`.
+ */
+export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup & { slug: string }) => {
+  const table: TableWithIdAndSlug = getEntityTable(lookup.entityType);
+  const identity = eq(table.slug, slug);
   const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
+  const where = 'tenantId' in lookup ? lookupWhere(getEntityTable(lookup.entityType), lookup.tenantId, identity) : and(identity, live);
   const [row] = await ctx.var.db
     .select({ id: table.id })
     // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
     .from(table as any)
-    .where(and(eq(table.slug, slug), live))
+    .where(where)
     .limit(1);
   return !!row;
 };

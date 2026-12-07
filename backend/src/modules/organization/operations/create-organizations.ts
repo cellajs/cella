@@ -40,7 +40,7 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
   if (availableSlots <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
 
   const slugs = items.map((item) => item.slug);
-  const slugAvailability = await checkSlugsAvailable(ctx, slugs, 'organization');
+  const slugAvailability = await checkSlugsAvailable(ctx, slugs, { entityType: 'organization', tenantId });
 
   const slugFiltered = filterWithRejection(items, (item) => slugAvailability.get(item.slug) === true, 'slug_exists');
 

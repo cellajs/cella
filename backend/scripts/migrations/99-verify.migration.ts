@@ -1,4 +1,5 @@
 import { getTableName } from 'drizzle-orm';
+import { appConfig } from 'shared';
 import {
   adminOnlyTruncateTriggerName,
   adminOnlyWriteTriggerName,
@@ -123,6 +124,7 @@ const searchPathSetting = (role: string): string => `  IF NOT EXISTS (
 export function verifyBlock(): SideEffectBlock {
   const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
   const organizationsTable = getTableName(entityTables.organization);
+  const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
   // A key that is no plain identifier throws here: the JSON literals below go in unquoted.
   textArray([...Object.keys(runtimeGrants), ...Object.keys(relayGrants)]);
   const jsonbLiteral = (grants: Record<string, string[]>) => `'${JSON.stringify(grants)}'::jsonb`;
@@ -252,6 +254,22 @@ ${searchPathSetting('yjs_role')}
       AND a.attname = 'tenant_id'
   ) THEN missing := array_append(missing, 'unique-tenant:${organizationsTable}'); END IF;
 
+  -- Every channel table keys its slug inside the tenant (channelSlugConstraints). A unique key on slug alone would let a
+  -- create or a slug check in one tenant tell another tenant's channel names.
+  missing := missing || ARRAY(
+    SELECT 'unique-tenant-slug:' || e.tbl FROM unnest(${textArray(channelTables)}) AS e(tbl)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_index i
+      JOIN pg_attribute t ON t.attrelid = i.indrelid AND t.attname = 'tenant_id'
+      JOIN pg_attribute s ON s.attrelid = i.indrelid AND s.attname = 'slug'
+      WHERE i.indrelid = to_regclass('public.' || e.tbl) AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 2
+        AND ARRAY[i.indkey[0], i.indkey[1]] @> ARRAY[t.attnum, s.attnum]));
+  missing := missing || ARRAY(
+    SELECT 'unique-slug:' || e.tbl FROM unnest(${textArray(channelTables)}) AS e(tbl)
+    WHERE EXISTS (
+      SELECT 1 FROM pg_index i JOIN pg_attribute s ON s.attrelid = i.indrelid AND s.attname = 'slug'
+      WHERE i.indrelid = to_regclass('public.' || e.tbl) AND i.indisunique AND i.indnkeyatts = 1 AND i.indkey[0] = s.attnum));
+
   -- Grants: on every table, a partition included, the runtime role and the relay's login hold exactly the privileges their maps give
 ${grantCheck('runtime_role', 'runtime_grants', 'grant')}
 ${grantCheck('yjs_role', 'relay_grants', 'relay-grant')}
@@ -326,7 +344,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
     ],
   };
 }

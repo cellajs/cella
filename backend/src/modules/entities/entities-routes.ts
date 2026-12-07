@@ -15,7 +15,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Check slug availability',
     description:
-      'Checks whether a given slug is available for the specified entity type. A slug is unique across all tenants. Primarily used to prevent slug collisions before creating or updating an entity.',
+      'Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
     responses: { 204: { description: 'Slug is available' }, 409: { description: 'Slug is taken' } },
   }),

@@ -1,18 +1,19 @@
 import { nanoid } from 'shared/utils/nanoid';
 import type { DbContext } from '#/core/context';
-import { checkSlugAvailable, type EntityTypeWithSlug } from '#/modules/entities/operations/check-slug';
+import type { SlugLookup } from '#/modules/entities/entities-queries';
+import { checkSlugAvailable } from '#/modules/entities/operations/check-slug';
 import { slugFromName } from '#/utils/slug';
 
 /** The shortest slug `validSlugSchema` accepts. */
 const minSlugLength = 2;
 
-const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, entityType: EntityTypeWithSlug, taken: Set<string>): Promise<string> => {
-  const isFree = async (slug: string) => !taken.has(slug) && (await checkSlugAvailable(ctx, slug, entityType));
+const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLookup, taken: Set<string>): Promise<string> => {
+  const isFree = async (slug: string) => !taken.has(slug) && (await checkSlugAvailable(ctx, slug, lookup));
 
   if (baseSlug.length >= minSlugLength && (await isFree(baseSlug))) return baseSlug;
 
   // A name that leaves no slug characters takes the entity type, kebab-cased, as its base.
-  const kebabType = entityType.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  const kebabType = lookup.entityType.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   const withSuffix = `${baseSlug || kebabType}-${nanoid(6)}`;
   if (await isFree(withSuffix)) return withSuffix;
 
@@ -27,14 +28,14 @@ const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, entityType: Enti
  * batch end up with different slugs. A slug that another request takes between this check and the insert still fails
  * on the unique index.
  * @param names - The names of the batch, in insert order.
- * @param entityType - The channel type, or `user`, whose table the slugs must be free in.
+ * @param lookup - The channel type and its tenant, or `user`, whose rows the slugs must be free among.
  * @returns One slug per name, in the same order, each passing `validSlugSchema`.
  */
-export const generateUniqueSlugs = async (ctx: DbContext, names: string[], entityType: EntityTypeWithSlug): Promise<string[]> => {
+export const generateUniqueSlugs = async (ctx: DbContext, names: string[], lookup: SlugLookup): Promise<string[]> => {
   const taken = new Set<string>();
   const slugs: string[] = [];
   for (const name of names) {
-    const slug = await pickUniqueSlug(ctx, slugFromName(name), entityType, taken);
+    const slug = await pickUniqueSlug(ctx, slugFromName(name), lookup, taken);
     taken.add(slug);
     slugs.push(slug);
   }

@@ -210,7 +210,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `organization-db.ts` has them, plus `tenantId`; `...channelRelationConstraints('<name>s', table, '<name>')`
   (an index and a composite tenant key per ancestor column, cascading with it);
   `unique('<name>s_tenant_id_unique').on(table.tenantId, table.id)` (the target of the composite tenant keys
-  of the tables below it and the membership tables) and `organizationForeignKey(table)`.
+  of the tables below it and the membership tables), `...channelSlugConstraints('<name>s', table)` (the slug's
+  unique key inside the tenant, which migrating refuses a channel table without) and `organizationForeignKey(table)`.
 - A lazy getter in `backend/src/db/channel-tables.app.ts`.
 - `<name>-schema.ts`: `evolutionContract.channel('<name>', { createItem, updateBody })`. App counts
   on its `included.counts` go in `appChannelCountFields` in `backend/src/schemas/schemas.app.ts`; the
@@ -227,9 +228,9 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   from the locked row (`filterNoOpFields`), the operation calls `assertPreconditionsChecked` and returns that row,
   as `updateOrganization` does.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
-  slugs with `checkSlugsAvailable` and reject a taken one as `slug_exists` (where the server picks the
-  slug, `generateUniqueSlugs(ctx, names, '<name>')`); apply the quota; for a parent below the
-  organization, read it and refuse one from another organization;
+  slugs with `checkSlugsAvailable(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
+  `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
+  apply the quota; for a parent below the organization, read it and refuse one from another organization;
   `canCreateEntity(ctx, buildSubject('<name>', { organizationId, <parent>Id }))` (the organization
   skips it). One transaction inserts the rows, dispatches `<name>.created` and inserts the creator's
   membership with `insertMemberships` (role `hierarchy.getMostPrivilegedRole('<name>')`). Run it in

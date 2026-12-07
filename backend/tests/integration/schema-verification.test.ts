@@ -123,6 +123,16 @@ describe('Schema verification', () => {
         'tenant-column-missing:verify_probe',
       ],
       ['a second organization per tenant', 'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_key', 'unique-tenant:organizations'],
+      [
+        'a channel slug without its key per tenant',
+        'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_slug_key',
+        'unique-tenant-slug:organizations',
+      ],
+      [
+        'a channel slug unique across tenants',
+        'ALTER TABLE organizations ADD CONSTRAINT verify_probe_slug UNIQUE (slug)',
+        'unique-slug:organizations',
+      ],
       ['a runtime grant beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
     ];
 

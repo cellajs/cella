@@ -19,7 +19,7 @@ export async function updateMeOp(ctx: UserContext, input: UpdateMeInput) {
   const { slug, givenName, familyName } = input;
 
   if (slug && slug !== user.slug) {
-    const slugAvailable = await checkSlugAvailable(ctx, slug, 'user');
+    const slugAvailable = await checkSlugAvailable(ctx, slug, { entityType: 'user' });
     if (!slugAvailable) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'user', meta: { slug } });
   }
 

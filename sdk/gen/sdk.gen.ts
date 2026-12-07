@@ -2264,7 +2264,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
 /**
  * Check slug availability
  *
- * Checks whether a given slug is available for the specified entity type. A slug is unique across all tenants. Primarily used to prevent slug collisions before creating or updating an entity.
+ * Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.
  *
  * **POST /tenants/{tenantId}:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}:check-slug) ·· _entities · cella_
  *

@@ -33,7 +33,7 @@ No script: manual.
 ## Manual steps
 
 1. Pass `tenantId` to each `resolveEntity` and `resolveEntities` call: `ctx.var.tenantId` behind `tenantGuard`, else the `tenantId` of the row that named the id (an invitation, an LTI context, a share code).
-2. Replace `resolveEntity(ctx, { bySlug: true, ... })` used as a slug check with `slugTaken(ctx, { entityType, slug })`.
+2. Replace `resolveEntity(ctx, { bySlug: true, ... })` used as a slug check with `slugTaken(ctx, { entityType, slug, tenantId })`.
 3. Change `publicTenantRead(tenantId, (tx) => fn({ var: { db: tx } }))` to `publicTenantRead(tenantId, (readCtx) => fn(readCtx))`, and read a channel on a public route through `getValidChannel` inside it.
 4. Pass `{ var: { db: tx, tenantId } }` to `findBoundHosts` outside a request.
 5. Mount `orgGuard` on every route whose write is homed below the organization.
