@@ -25,6 +25,7 @@ Where the old machine kept serving, the deploy deleted the new one. A stop-first
    - a package the image lacks: `pnpm boot:check` catches one missing from `dependencies`
    - a secret value of several lines ([Runtime secret delivery](../DEPLOYMENT.md#runtime-secret-delivery))
    - an image older than a change to the database or the secrets it expects
+   - a privilege of the runtime role that the release refuses, named in the migrate companion's error: [open the database](#open-the-database) and take it back
    - node-postgres checking the TLS hostname against the IP it dialed
    - "an apply makes it": run **apply**, then the same target
 

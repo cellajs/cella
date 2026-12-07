@@ -4,6 +4,7 @@ import { membershipRuleTriggers } from '#/db/membership-rules';
 import { partitionConfigs } from '#/db/retention-rules';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
+import { jobsSchema } from '#/lib/pg-boss';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
@@ -28,8 +29,9 @@ function textArray(items: readonly string[]): string {
  * derive expected state from the same TypeScript sources: table classification from
  * `10-rls`, the policy name from `rls-helpers`, triggers from `immutability-triggers` and `membership-rules`.
  * Each check is one query over arrays of expected objects that appends what the catalog lacks.
+ * Every release runs the same SQL again after the job store install (`migrate-database.ts`).
  */
-async function run(): Promise<SideEffectBlock> {
+export function verifyBlock(): SideEffectBlock {
   const { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls } = classifyRlsTables();
   const crudTables = [...rlsTables, ...fullCrudTables];
   const ownedTables = [...rlsTables, 'activities'];
@@ -71,10 +73,35 @@ BEGIN
     RAISE EXCEPTION 'verify: runtime_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
   END IF;
 
-  -- The runtime role must stay RLS-subject.
-  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role' AND (rolbypassrls OR rolsuper)) THEN
-    missing := array_append(missing, 'role:runtime_role:bypasses-rls');
-  END IF;
+  -- The runtime role holds no attribute, membership or object that its grants cannot take back, and no privilege beyond
+  -- them: a widening by an app or the provider fails the release by name.
+  missing := missing || ARRAY(
+    SELECT 'role-attribute:runtime_role:' || a.attribute
+    FROM pg_roles r CROSS JOIN LATERAL (VALUES ('superuser', r.rolsuper), ('bypassrls', r.rolbypassrls),
+      ('createrole', r.rolcreaterole), ('createdb', r.rolcreatedb), ('replication', r.rolreplication)) AS a(attribute, held)
+    WHERE r.rolname = 'runtime_role' AND a.held);
+  missing := missing || ARRAY(
+    SELECT 'role-membership:runtime_role:' || roleid::regrole::text FROM pg_auth_members WHERE member = 'runtime_role'::regrole);
+  missing := missing || ARRAY(
+    SELECT 'owned-by-runtime_role:' || o.name FROM (
+      SELECT oid::regclass::text FROM pg_class WHERE relowner = 'runtime_role'::regrole
+      UNION ALL SELECT oid::regprocedure::text FROM pg_proc WHERE proowner = 'runtime_role'::regrole
+      UNION ALL SELECT oid::regtype::text FROM pg_type WHERE typowner = 'runtime_role'::regrole AND typrelid = 0
+      UNION ALL SELECT nspname::text FROM pg_namespace WHERE nspowner = 'runtime_role'::regrole) AS o(name));
+  missing := missing || ARRAY(
+    SELECT 'schema-create:runtime_role:' || nspname FROM pg_namespace
+    -- This session's temporary schema answers CREATE for any role with TEMP on the database.
+    WHERE has_schema_privilege('runtime_role', oid, 'CREATE') AND oid <> pg_my_temp_schema());
+  missing := missing || ARRAY(
+    SELECT 'table-privilege:runtime_role:' || c.oid::regclass::text || ':' || p.privilege
+    FROM pg_class c CROSS JOIN unnest(${textArray(['TRUNCATE', 'TRIGGER', 'REFERENCES', 'MAINTAIN'])}) AS p(privilege)
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND has_table_privilege('runtime_role', c.oid, p.privilege)
+      AND c.relnamespace IN (SELECT oid FROM pg_namespace WHERE nspname = ANY (${textArray(['public', jobsSchema])})));
+  missing := missing || ARRAY(
+    SELECT 'definer-execute:runtime_role:' || p.oid::regprocedure::text FROM pg_proc p
+    -- A trigger function runs only as its trigger.
+    WHERE p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+      AND has_function_privilege('runtime_role', p.oid, 'EXECUTE'));
 
   -- Name resolution: owner sessions search public, then their temporary tables. A schema the runtime role could create,
   -- or one named after a login, is where a planted object waits for a session without that setting.
@@ -184,12 +211,12 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role not BYPASSRLS and without database CREATE, no schema named after a login, admin_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function, no schema named after a login, admin_role's search_path`,
     ],
   };
 }
 
 export const sideEffect: SideEffectProducer = {
   name: 'Verify',
-  produce: run,
+  produce: async () => verifyBlock(),
 };

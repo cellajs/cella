@@ -105,8 +105,8 @@ A system admin restores a tenant by setting it active again, and gives it an end
 
 The migrations set the boundary up and assert it, and the tests inspect and attack it:
 
-- Migration `10-rls`: sets the boundary up.
-- Migration `99-verify`: asserts the state `10-rls` leaves, and a failed assertion rolls the migration back.
+- Migration `10-rls`: sets the boundary up, and every release grants the runtime role its privileges again.
+- Migration `99-verify`: asserts the state `10-rls` leaves and that the runtime role holds no attribute, membership, object or privilege beyond its grants. Every release asserts it again, and a failed assertion fails the release.
 - `rls-security.test.ts` and `schema-verification.test.ts`: inspect the migrated catalog, never repair it.
 - `backend/tests/security/cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
 - `pnpm test:core:runtime`: the runtime-role run.

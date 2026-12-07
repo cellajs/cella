@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
 import { syncBulkMarkerPrefix } from 'shared/sync/replication';
@@ -19,8 +20,8 @@ async function runMigrations(db: DB): Promise<void> {
 }
 
 /**
- * Brings the database to this release: the roles the migrations grant to, the schema migrations, then the job store,
- * in that order. A step added here reaches the migrate companion (`SERVICE=migrate`, which `pnpm migrate` and
+ * Brings the database to this release: the roles the migrations grant to, the schema migrations, the job store, then
+ * the grants and the verify of the side-effect migration once more, in that order. A step added here reaches the migrate companion (`SERVICE=migrate`, which `pnpm migrate` and
  * `pnpm dev` start) and `pnpm seed`, which both run this sequence. Every step is idempotent.
  * @param purpose - Names the admin connection in the error thrown when `DATABASE_ADMIN_URL` is missing.
  * @param announce - Receives a line naming each step before it runs.
@@ -40,4 +41,11 @@ export async function migrateDatabase(purpose: string, announce: (step: string) 
   announce('Installing job store...');
   const { installJobsSchema } = await import('./install-jobs-schema');
   await installJobsSchema();
+
+  // A restore or the provider widens the runtime role between side-effect changes: its table grants end here, and what
+  // a grant cannot take back fails the release by name.
+  announce('Granting roles and verifying the database...');
+  const { runtimeGrantsSql } = await import('../migrations/10-rls.migration');
+  const { verifyBlock } = await import('../migrations/99-verify.migration');
+  await migrationDb.execute(sql.raw(`${runtimeGrantsSql()}\n${verifyBlock().sql}`));
 }

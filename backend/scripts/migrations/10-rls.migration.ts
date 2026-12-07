@@ -104,8 +104,39 @@ export function classifyRlsTables(): {
   return { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls };
 }
 
-async function run(): Promise<SideEffectBlock> {
+/**
+ * Grants both roles their table privileges in `public` from none and gives `admin_role` its `search_path` in this
+ * database. The side effect runs it, and so does every release (`migrate-database.ts`): a grant made outside the
+ * migrations, such as a provider's privilege on every table, ends at the next release, and a restore that dropped the
+ * setting gets it back.
+ */
+export function runtimeGrantsSql(): string {
   const { rlsTables, fullCrudTables, readOnlyTables } = classifyRlsTables();
+  return `DO $$
+BEGIN
+  REVOKE ALL ON ALL TABLES IN SCHEMA public FROM runtime_role;
+  REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role;
+${rlsTables.map((t) => `  GRANT SELECT, INSERT, UPDATE, DELETE ON ${t} TO runtime_role;`).join('\n')}
+${fullCrudTables.map((t) => `  GRANT SELECT, INSERT, UPDATE, DELETE ON ${t} TO runtime_role;`).join('\n')}
+${readOnlyTables.map((t) => `  GRANT SELECT ON ${t} TO runtime_role;`).join('\n')}
+
+  -- Grants: admin_role (full access; also used by the CDC worker)
+  GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;
+  GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO admin_role;
+
+  -- Grants: pg_catalog usage for JSONB operators
+  GRANT USAGE ON SCHEMA pg_catalog TO runtime_role;
+
+  -- Every owner session, a pool outside createPgConnection and an operator's psql included, resolves names in public
+  -- first and its temporary tables last. A role may set its own defaults, and one row per database lets the
+  -- databases of one server migrate at once.
+  EXECUTE format('ALTER ROLE admin_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
+END $$;
+`;
+}
+
+async function run(): Promise<SideEffectBlock> {
+  const { rlsTables } = classifyRlsTables();
 
   // Migration SQL
 
@@ -133,35 +164,16 @@ ${rlsTables.map((t) => `    ALTER TABLE ${t} OWNER TO admin_role;`).join('\n')}
 
 ${rlsTables.map((t) => `    ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;\n    ALTER TABLE ${t} NO FORCE ROW LEVEL SECURITY;`).join('\n')}
 
-    -- Grants: runtime_role (subject to RLS), from none. A grant made outside the migrations, such as a
-    -- provider's database privilege on every table, ends here.
-    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM runtime_role;
-    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role;
-${rlsTables.map((t) => `    GRANT SELECT, INSERT, UPDATE, DELETE ON ${t} TO runtime_role;`).join('\n')}
-${fullCrudTables.map((t) => `    GRANT SELECT, INSERT, UPDATE, DELETE ON ${t} TO runtime_role;`).join('\n')}
-${readOnlyTables.map((t) => `    GRANT SELECT ON ${t} TO runtime_role;`).join('\n')}
-
-    -- Grants: admin_role (full access; also used by the CDC worker)
-    GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;
-    GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO admin_role;
-
-    -- Grants: pg_catalog usage for JSONB operators
-    GRANT USAGE ON SCHEMA pg_catalog TO runtime_role;
-
-    -- Every owner session, a pool outside createPgConnection and an operator's psql included, resolves names in public
-    -- first and its temporary tables last. A role may set its own defaults, and one row per database lets the
-    -- databases of one server migrate at once.
-    EXECUTE format('ALTER ROLE admin_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
-
     RAISE NOTICE 'RLS setup complete.';
   EXCEPTION WHEN OTHERS THEN
-    -- Fail LOUDLY: swallowing this rolled back ownership, RLS and every grant in
-    -- one silent NOTICE: the app then boots with no table grants (every request 403s)
-    -- or, worse, without enforced RLS.
+    -- Fail LOUDLY: swallowing this rolled back ownership and RLS in one silent NOTICE: the app
+    -- then boots without enforced RLS.
     RAISE EXCEPTION 'RLS setup failed: % (SQLSTATE: %)', SQLERRM, SQLSTATE;
   END;
 END $$;
-`;
+--> statement-breakpoint
+-- Grants: runtime_role (subject to RLS), from none
+${runtimeGrantsSql()}`;
 
   return {
     tag: 'rls_setup',
