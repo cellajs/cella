@@ -138,6 +138,11 @@ describe('Schema verification', () => {
       ['a shared mark out of step with its code', 'ALTER TABLE attachments DROP CONSTRAINT attachments_shared_check', 'share-check:attachments'],
       ['a share code on a type without a visitor view', 'ALTER TABLE bundles ADD COLUMN share_code varchar(12)', 'share-undeclared:bundles'],
       ['a runtime grant beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
+      [
+        'a trigger that fills the deletion queue as its writer',
+        'ALTER FUNCTION queue_deleted_storage_organizations() SECURITY INVOKER',
+        'definer:queue_deleted_storage_organizations',
+      ],
     ];
 
     it.each(refusals)('refuses %s', async (_name, change, finding) => {

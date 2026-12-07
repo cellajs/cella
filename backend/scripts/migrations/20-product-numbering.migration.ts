@@ -19,6 +19,9 @@ export const numberTriggerName = (tableName: string) => `${tableName}_number_tri
  * inserted at 0 and takes its number in the update that publishes it. And a numbered row that moves to another channel
  * takes the next number there. Numbers left behind are never handed out again.
  *
+ * The trigger runs as `admin_role`, the owner of the counter rows, which the runtime role may not read or write: a
+ * number comes only from an insert, a publish or a move.
+ *
  * A newly numbered table's rows at 0 are numbered once, oldest first, before its trigger exists, which would refuse that update.
  */
 function run(): SideEffectBlock {
@@ -72,7 +75,8 @@ CREATE TRIGGER ${numberTriggerName(name)} BEFORE INSERT OR UPDATE ON ${name} FOR
     .join('\n--> statement-breakpoint\n');
 
   const migrationSql = `-- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
-CREATE OR REPLACE FUNCTION ${assignNumberFunctionName}() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION public.${assignNumberFunctionName}() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   draft boolean := false;
   publishing boolean := false;
@@ -109,6 +113,12 @@ ${homeBranches}
   RETURN NEW;
 END;
 $$;
+--> statement-breakpoint
+ALTER FUNCTION public.${assignNumberFunctionName}() OWNER TO admin_role;
+--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION public.${assignNumberFunctionName}() FROM PUBLIC;
+--> statement-breakpoint
+ALTER TABLE public.${counter} OWNER TO admin_role;
 --> statement-breakpoint
 ${triggers}`;
 

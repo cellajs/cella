@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, getColumns, getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { appConfig, entityIdColumnName, type ProductEntityType, seenWindowMs } from 'shared';
+import { numberedProductTypes } from 'shared/numbered-products';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { testAdminRoleDatabaseUrl, testRelayDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -947,6 +948,53 @@ const rlsSuiteReady = await (async () => {
 
       expect(rows[0]?.removed).toBe(false);
       expect(getRows(await adminDb.execute(sql`SELECT id FROM organizations WHERE id = ${TEST_ORG_A}`))).toHaveLength(1);
+    });
+  });
+
+  // The deletion queue and the number counters take rows only from their definer triggers: a forged queue row would have
+  // the hourly purge delete an organization's files, and a forged counter would repeat or skip numbers.
+  describe('Definer-fed tables', () => {
+    const attachments = iterableRlsProducts.filter(([type]) => type === 'attachment');
+    const numberedProducts = iterableRlsProducts.filter(([type]) => numberedProductTypes.includes(type));
+
+    /** Deletes a test row as the owner, with the queue row its delete leaves. */
+    const removeRow = async (table: string, id: string) => {
+      await adminDb.execute(sql.raw(`DELETE FROM ${table} WHERE id = '${id}'`));
+      await adminDb.execute(sql`DELETE FROM deleted_storage WHERE entity_id = ${id}`);
+    };
+
+    it.each([
+      [
+        'deleted_storage',
+        sql`INSERT INTO deleted_storage (entity_type, entity_id, tenant_id, organization_id) VALUES ('organization', ${TEST_ORG_A}, ${TEST_TENANT_A}, ${TEST_ORG_A})`,
+      ],
+      [
+        'product_numbering',
+        sql`INSERT INTO product_numbering (tenant_id, organization_id, channel_id, product_type) VALUES (${TEST_TENANT_A}, ${TEST_ORG_A}, ${TEST_ORG_A}, ${appConfig.productEntityTypes[0]})`,
+      ],
+    ])('must not write %s as runtime_role', async (_tableName, statement) => {
+      await expect(unwrapDrizzle(runtimeDb.execute(statement))).rejects.toMatchObject({ code: '42501' });
+    });
+
+    it.skipIf(attachments.length === 0)('queues an attachment the runtime role deletes in its tenant', async () => {
+      const [, attachment] = attachments[0];
+      const id = randomUUID();
+      await attachment.insert(adminDb, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A });
+      await queryAsRuntimeRole(TEST_TENANT_A, (tx) => tx.execute(sql`DELETE FROM attachments WHERE id = ${id}`));
+
+      const queued = getRows(await adminDb.execute(sql`SELECT tenant_id, organization_id FROM deleted_storage WHERE entity_id = ${id}`));
+      await removeRow(attachment.table, id);
+      expect(queued).toEqual([{ tenant_id: TEST_TENANT_A, organization_id: TEST_ORG_A }]);
+    });
+
+    it.skipIf(numberedProducts.length === 0)('numbers a row the runtime role inserts at 0', async () => {
+      const [, numbered] = numberedProducts[0];
+      const id = randomUUID();
+      await queryAsRuntimeRole(TEST_TENANT_A, (tx) => numbered.insert(tx, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A }));
+
+      const [row] = getRows<{ number: number }>(await adminDb.execute(sql.raw(`SELECT number FROM ${numbered.table} WHERE id = '${id}'`)));
+      await removeRow(numbered.table, id);
+      expect(row.number).toBeGreaterThan(0);
     });
   });
 

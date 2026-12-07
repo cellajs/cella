@@ -21,6 +21,7 @@ import { deletionQueueTriggers } from './10-deletion-queue.migration';
 import { retentionProcedure } from './10-retention.migration';
 import { classifyRlsTables, runtimeFunctions, runtimeGrantsSql } from './10-rls.migration';
 import { loggedAgainTables, unloggedTables } from './10-unlogged.migration';
+import { assignNumberFunctionName } from './20-product-numbering.migration';
 
 const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 
@@ -36,6 +37,17 @@ const runtimeDefinerFunctions = [
   'find_shared_row',
 ];
 
+/**
+ * Definer trigger functions, each with its reason: each fills a table of `definerFedTables`, which the runtime role may
+ * not write. A trigger fires its function without EXECUTE, and PostgreSQL calls a trigger function only as a trigger.
+ */
+const definerTriggerFunctions = [
+  // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
+  ...deletionQueueTriggers.map(({ functionName }) => functionName),
+  // Hands out the next number of a row's home channel: a counter set by hand would repeat or skip numbers.
+  assignNumberFunctionName,
+];
+
 /** A `text[]` literal. Items go in unquoted, so each must be a plain identifier. */
 function textArray(items: readonly string[]): string {
   const unsafe = items.find((item) => !/^\w+$/.test(item));
@@ -44,6 +56,15 @@ function textArray(items: readonly string[]): string {
 }
 
 const inPublic = `relnamespace = 'public'::regnamespace`;
+
+/** Each of `functions` in public runs as `admin_role` with `search_path` pinned, and PUBLIC may not execute it. */
+const definerCheck = (functions: readonly string[]): string => `  missing := missing || ARRAY(
+    SELECT 'definer:' || e.fn FROM unnest(${textArray(functions)}) AS e(fn)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = e.fn AND p.prosecdef
+        AND p.proowner = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (p.proconfig)
+        AND NOT has_function_privilege('public', p.oid, 'EXECUTE')));`;
 
 /**
  * The refusals for a login a service runs as, each finding named after it: no attribute, membership or object that
@@ -84,12 +105,7 @@ function loginRefusals(login: string, definers: readonly string[]): string {
     WHERE p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
       AND has_function_privilege('${login}', p.oid, 'EXECUTE')
       AND NOT (p.pronamespace = 'public'::regnamespace AND p.proname = ANY (${textArray(definers)})));
-  missing := missing || ARRAY(
-    SELECT 'definer:' || e.fn FROM unnest(${textArray(definers)}) AS e(fn)
-    WHERE NOT EXISTS (
-      SELECT 1 FROM pg_proc p
-      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = e.fn AND p.prosecdef
-        AND p.proowner = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (p.proconfig)));`;
+${definerCheck(definers)}`;
 }
 
 /**
@@ -126,7 +142,8 @@ const searchPathSetting = (role: string): string => `  IF NOT EXISTS (
  * Every release runs the same SQL again after the job store install (`migrate-database.ts`).
  */
 export function verifyBlock(): SideEffectBlock {
-  const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
+  const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, definerFedTables, tenantTablesOutsideRls, tablesWithoutTenant } =
+    classifyRlsTables();
   const organizationsTable = getTableName(entityTables.organization);
   const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
   const productTablesWhere = (shareable: boolean) =>
@@ -135,7 +152,7 @@ export function verifyBlock(): SideEffectBlock {
   // A key that is no plain identifier throws here: the JSON literals below go in unquoted.
   textArray([...Object.keys(runtimeGrants), ...Object.keys(relayGrants)]);
   const jsonbLiteral = (grants: Record<string, string[]>) => `'${JSON.stringify(grants)}'::jsonb`;
-  const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName)];
+  const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName), ...definerFedTables];
   const expectedTriggers = [
     ...allImmutabilityTables.map(({ tableName }) => ({ tableName, triggerName: immutableKeysTriggerName(tableName) })),
     ...allAdminOnlyWriteTables.flatMap(({ tableName }) => [
@@ -184,6 +201,14 @@ BEGIN
   -- and no privilege beyond them: a widening by an app or the provider fails the release by name.
 ${loginRefusals('runtime_role', runtimeDefinerFunctions)}
 ${loginRefusals('yjs_role', [])}
+
+  -- Definer-fed tables take rows from their definer triggers alone, and the runtime role writes none of them, whatever an
+  -- app's grant map gives it.
+${definerCheck(definerTriggerFunctions)}
+  missing := missing || ARRAY(
+    SELECT 'definer-fed-write:' || e.tbl || ':' || p.priv
+    FROM unnest(${textArray(definerFedTables)}) AS e(tbl) CROSS JOIN unnest(${textArray(['INSERT', 'UPDATE'])}) AS p(priv)
+    WHERE has_table_privilege('runtime_role', to_regclass('public.' || e.tbl), p.priv));
 
   -- TEMP reaches every login through PUBLIC, which only the database's owner takes back: the relay holds none of its
   -- own, and its pinned search_path keeps a temporary table from shadowing one in public.
@@ -375,7 +400,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, the share columns, key and check on ${productTablesWhere(true).length} shareable product tables and none on ${productTablesWhere(false).length} others, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, the share columns, key and check on ${productTablesWhere(true).length} shareable product tables and none on ${productTablesWhere(false).length} others, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, ${definerTriggerFunctions.length} definer trigger functions and no runtime write on ${definerFedTables.length} definer-fed tables, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
     ],
   };
 }

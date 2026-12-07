@@ -18,6 +18,7 @@ export function classifyRlsTables(): {
   runtimeGrants: Record<string, RuntimePrivilege[]>;
   relayGrants: Record<string, RuntimePrivilege[]>;
   relayLockedTables: string[];
+  definerFedTables: string[];
   tenantTablesOutsideRls: string[];
   tablesWithoutTenant: string[];
 } {
@@ -36,6 +37,9 @@ export function classifyRlsTables(): {
   // Product entity tables, the Yjs session and update-log tables, and the app's tenant tables use RLS.
   const additionalRlsTables = [getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
   const rlsTables = [...entityTableNames.filter((t) => !channelTableNames.includes(t)), ...additionalRlsTables];
+
+  // Owned by `admin_role` and written only by its definer trigger functions: a request fires them and writes no row of its own.
+  const definerFedTables = ['deleted_storage', 'product_numbering'];
 
   const crud: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
   const read: RuntimePrivilege[] = ['SELECT'];
@@ -75,9 +79,9 @@ export function classifyRlsTables(): {
     product_counters: ['SELECT', 'INSERT', 'UPDATE'],
     seen_by: ['SELECT', 'INSERT'],
     notifications: ['SELECT', 'INSERT', 'UPDATE'],
-    // Filled by triggers that run as the writer; the cleanup job deletes from the queue.
-    deleted_storage: crud,
-    product_numbering: crud,
+    // Definer-fed: the hourly purge reads the deletion queue and clears what it handled.
+    deleted_storage: ['SELECT', 'DELETE'],
+    product_numbering: [],
     // The CDC worker owns the sync state and its incident log; the API only reads them.
     system_roles: read,
     sync_state: read,
@@ -119,10 +123,9 @@ export function classifyRlsTables(): {
     'service_accounts',
     'api_keys',
     'oauth_clients',
-    // Written only by a database function or the CDC worker, never by a request.
+    // Written only by the CDC worker or a definer trigger, never by a request.
     'activities',
-    'product_numbering',
-    'deleted_storage',
+    ...definerFedTables,
     ...appTenantTablesOutsideRls,
   ];
 
@@ -139,7 +142,7 @@ export function classifyRlsTables(): {
     ...appTablesWithoutTenant,
   ];
 
-  return { rlsTables, runtimeGrants, relayGrants, relayLockedTables, tenantTablesOutsideRls, tablesWithoutTenant };
+  return { rlsTables, runtimeGrants, relayGrants, relayLockedTables, definerFedTables, tenantTablesOutsideRls, tablesWithoutTenant };
 }
 
 /**
