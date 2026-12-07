@@ -195,13 +195,15 @@ A backup holds the accounts deleted after it was taken. A deletion someone asked
 SELECT a.id FROM actors a LEFT JOIN users u ON u.id = a.id WHERE a.kind = 'user' AND u.id IS NULL;
 ```
 
-Restore the backup, then re-grant both roles:
+Restore the backup, then re-grant both roles. The runtime role gets `readonly`, the least level it connects with: the provider's `all` grants it every privilege on every table.
 
 ```bash
 scw rdb backup restore <backup-id> instance-id=<instance-id> database-name=<database> region=<region>
 scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<database> user-name=admin_role permission=all
-scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<database> user-name=runtime_role permission=all
+scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<database> user-name=runtime_role permission=readonly
 ```
+
+Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role its own privileges, as every release does. Until it runs, the app reads but writes nothing.
 
 Then delete those accounts again. Their sessions go with the `users` rows:
 
