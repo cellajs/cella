@@ -30,6 +30,13 @@ app.use('*', async (ctx, next) => {
   if (ctx.res.headers.get('Content-Security-Policy')?.includes('frame-ancestors')) ctx.res.headers.delete('X-Frame-Options');
 });
 
+// A response that names no cache policy is kept by no cache: a shared cache in front of the API would hand one
+// person's answer to the next. A route that may be kept, such as health or a key set, names its own.
+app.use('*', async (ctx, next) => {
+  await next();
+  if (!ctx.res.headers.has('Cache-Control')) ctx.res.headers.set('Cache-Control', 'private, no-store');
+});
+
 app.use(
   '*',
   secureHeaders({
