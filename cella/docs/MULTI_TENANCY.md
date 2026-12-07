@@ -79,7 +79,7 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 
 A system admin of the app is not `admin_role`: their requests use the runtime connection and normal request scope.
 
-You can leave the admin connection out of an API that runs no migrations, seeds or retention. Its request handlers then cannot reach an RLS-bypassing connection. Never call `getAdminDb()` from a request handler.
+The admin connection serves no request: `getAdminDb()` throws inside one, and Biome refuses its import in `backend/src` outside the files `biome.jsonc` lists. A public read runs under `publicTenantRead` on the runtime connection. You can leave the admin connection out of an API that runs no migrations, seeds or retention.
 
 ## Tenant kinds
 

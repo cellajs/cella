@@ -4,6 +4,7 @@ import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
 import { createPgConnection, type DB, isPool, type SessionTimeouts } from '#/db/create-connection';
 import { migrateSessionTimeouts } from '#/db/migrate-timeouts';
 import { env } from '#/env';
+import { ambientRequest } from '#/utils/logger';
 
 export type { DB, DbOrTx, Tx } from '#/db/create-connection';
 
@@ -63,13 +64,17 @@ export const openDedicatedConnection = async (onError: (error: Error) => void): 
 let adminConnection: DB | undefined;
 
 /**
- * The admin pool, the table owner that bypasses RLS, opened on first use and never at import. The API
- * serves without `DATABASE_ADMIN_URL` when it runs no in-process jobs, and a
- * request handler cannot reach an RLS-bypassing connection in a process that was never given one.
- * Call it where the connection is used: at module scope it throws or opens the pool at import.
- * @param purpose - Names the caller in the error thrown when the credential is absent.
+ * The admin pool, the table owner that bypasses RLS, opened on first use and never at import. It serves no request:
+ * a request reads through the runtime pool, a public read under `publicTenantRead`, and Biome refuses this import in
+ * `backend/src` outside the files the owner override of `biome.jsonc` lists. The API serves without
+ * `DATABASE_ADMIN_URL` when it runs no in-process jobs. Call it where the connection is used: at module scope it
+ * throws or opens the pool at import.
+ * @param purpose - Names the caller in the error thrown.
+ * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
 export const getAdminDb = (purpose: string): DB => {
+  if (ambientRequest())
+    throw new Error(`Admin database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
   if (env.NODB) throw new Error(`Admin database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
   // The migrate companion bounds every admin statement, so a blocked lock fails the release with a named error.

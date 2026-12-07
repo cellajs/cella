@@ -280,7 +280,11 @@
               "options": {
                 "paths": {
                   "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
-                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  }
                 },
                 "patterns": [
                   {
@@ -320,6 +324,10 @@
                 "paths": {
                   "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  },
                   "#/db/tenant-context": {
                     "importNames": ["tenantReadById", "tenantContextById"],
                     "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
@@ -349,6 +357,10 @@
                 "paths": {
                   "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  },
                   "#/db/tenant-context": {
                     "importNames": ["tenantReadById", "tenantContextById"],
                     "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
@@ -410,6 +422,41 @@
               "level": "error",
               "options": {
                 "paths": {
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tokens-db"],
+                    "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The owner override: files that reach the table owner outside any request, since getAdminDb throws inside one.
+      // The migrate companion, the retention job and tests. Tests in the token module keep that module's override.
+      "includes": [
+        "backend/src/main.migrate.ts",
+        "backend/src/modules/entities/operations/run-retention.ts",
+        "backend/src/**/*.test.ts",
+        "!backend/src/modules/auth/core/tokens/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
                 },
                 "patterns": [
