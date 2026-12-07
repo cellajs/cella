@@ -1,7 +1,9 @@
 import { appConfig } from 'shared';
+import { mockUuid, withFakerSeed } from '#/mocks';
 
-/** A content-hash name as the asset writer gives it: the SHA-256 of the copied bytes. */
-const mockAssetUrl = (seed: string, extension: string) => `${appConfig.mediaAssetOrigin}/${seed.repeat(64 / seed.length)}.${extension}`;
+/** A content-hash name in an organization's folder, as the asset writer gives it: the SHA-256 of the copied bytes. */
+const mockAssetUrl = (seed: string, extension: string) =>
+  `${appConfig.mediaAssetOrigin}/${withFakerSeed('link-cards:organization', mockUuid)}/link-cards/${seed.repeat(64 / seed.length)}.${extension}`;
 
 export const mockImageAsset = () => ({ url: mockAssetUrl('3f1a', 'jpg'), width: 1200, height: 630, contentType: 'image/jpeg' as const });
 

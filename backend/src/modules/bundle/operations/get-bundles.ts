@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import type { SQL } from 'drizzle-orm';
+import { eq, type SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { requestScopeWhere } from '#/db/utils/request-scope';
@@ -16,8 +16,8 @@ import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 type GetBundlesInput = z.infer<typeof bundleListQuerySchema>;
 
 /**
- * A page of the bundles the caller may read in the organization: their own, as the policy's row condition compiles to
- * SQL. A range read (`afterSeq`, `untilSeq`) includes deleted rows, as tombstones.
+ * A page of the bundles the caller created and may read in the organization, a system admin's too. A range read
+ * (`afterSeq`, `untilSeq`) includes deleted rows, as tombstones.
  */
 export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { offset, limit }: PageWindow) {
   const organizationId = ctx.var.organization.id;
@@ -26,7 +26,11 @@ export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { of
 
   const access = accessFrom(ctx);
   const readFilter = resolveCollectionReadFilter(access, 'bundle', organizationId);
-  const filters: SQL[] = [requestScopeWhere(ctx, bundlesTable, 'bundle'), buildCollectionReadWhere(readFilter, bundlesTable, access, organizationId)];
+  const filters: SQL[] = [
+    requestScopeWhere(ctx, bundlesTable, 'bundle'),
+    buildCollectionReadWhere(readFilter, bundlesTable, access, organizationId),
+    eq(bundlesTable.createdBy, ctx.var.actor.id),
+  ];
 
   const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPaginated(readCtx, { filters, q, ...orderBy, limit, offset, range }), {
     includeDeleted: !!range,

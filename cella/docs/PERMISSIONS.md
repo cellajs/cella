@@ -331,7 +331,7 @@ A system admin holds the `admin` system role, which counts only on a request fro
 
 A system admin opens any organization from the system panel and sees the pages a member sees, with every control. Nobody acts as another user. A support change runs as the admin and shows under the admin's name in the organization's activities.
 
-A system admin never reaches a user's inbox, menu or preferences. Of a user's account security they reach only recovery, with a step-up of their own: signing the person out everywhere or removing a lost factor, each mailed to the person. They join a collaborative description with only their account's access.
+A system admin never reaches a user's inbox, menu, preferences or exports. Of a user's account security they reach only recovery, with a step-up of their own: signing the person out everywhere or removing a lost factor, each mailed to the person. They join a collaborative description with only their account's access.
 
 Support reads before it writes, in the users table and the organization's members page. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. The organization's admins can read both moves as activities.
 

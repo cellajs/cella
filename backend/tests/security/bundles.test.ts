@@ -462,6 +462,13 @@ describe('Bundles', async () => {
     const url = new URL((data as { url: string }).url);
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     expect(url.searchParams.get('response-content-disposition')).toContain('attachment');
+
+    // Past its end, before the nightly expiry tombstones it.
+    await adminDb
+      .update(bundlesTable)
+      .set({ expiresAt: new Date(Date.now() - hour).toISOString() })
+      .where(eq(bundlesTable.id, id));
+    await expectRefusal(await download(), 409, 'bundle_state');
   });
 
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
@@ -512,14 +519,22 @@ describe('Bundles', async () => {
     expect(vi.mocked(deleteStoredObjects)).toHaveBeenCalledWith(appConfig.s3.privateBucketName, [keyOf(id)]);
   });
 
-  it("must not let a system admin start a volume of another person's bundle with the system admin's own reach", async () => {
-    const { id } = await create();
+  it("must not let a system admin read, list, refresh, download or start another person's bundle", async () => {
+    const { id, volume } = await started();
+    await notify(id, 1, volume.token, completed(volume.assemblyId));
+    const bundlePath = { ...path(), bundleId: id };
     const sysAdminUser = await createSystemAdminUser('bundle-sysadmin@security-test.com');
     const sysAdmin = { id: sysAdminUser.id, sessionCookie: await createTestSession(sysAdminUser) };
 
-    expect((await call(getBundle, { path: { ...path(), bundleId: id }, headers: as(sysAdmin) })).response.status).toBe(200);
+    await expectRefusal(await call(getBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRefusal(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(sysAdmin) }), 404, 'not_found');
     await expectRefusal(await start(id, { volume: 1, files: [fileOf(draftId)], textCount: 0, textBytes: 0 }, sysAdmin), 404, 'not_found');
-    expect(sentAssemblies()).toEqual([]);
+    const { data } = await call(listBundles, { path: path(), headers: as(sysAdmin) });
+    expect((data as ListBundlesResponse).results.map((row) => row.id)).not.toContain(id);
+
+    // Positive control: its creator downloads it.
+    expect((await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(creator) })).response.status).toBe(200);
   });
 
   it('must not let a member create a bundle', async () => {

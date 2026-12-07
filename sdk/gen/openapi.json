@@ -3211,7 +3211,7 @@
         "required": ["url", "width", "height", "contentType"],
         "description": "An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.",
         "example": {
-          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
           "width": 1200,
           "height": 630,
           "contentType": "image/jpeg"
@@ -13320,13 +13320,13 @@
                   "description": "Three teams, one board and a weekly review: what changed after a quarter.",
                   "publisher": "Example",
                   "image": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
                     "width": 1200,
                     "height": 630,
                     "contentType": "image/jpeg"
                   },
                   "icon": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
                     "width": 180,
                     "height": 180,
                     "contentType": "image/png"
@@ -13428,7 +13428,7 @@
         "operationId": "importLinkImage",
         "tags": ["link-cards", "cella"],
         "summary": "Import an image",
-        "description": "Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
+        "description": "Copies an image from another site into the organization's folder of the app's public bucket, which goes with the organization, and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -13481,7 +13481,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
                   "width": 1200,
                   "height": 630,
                   "contentType": "image/jpeg"

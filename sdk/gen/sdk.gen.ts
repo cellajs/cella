@@ -2422,7 +2422,7 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
 /**
  * Import an image
  *
- * Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
+ * Copies an image from another site into the organization's folder of the app's public bucket, which goes with the organization, and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image** ·· [importLinkImage](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image) ·· _link-cards · cella_
  *

@@ -16,12 +16,12 @@ const downloadMaxBytes = 8 * 1024 * 1024;
 const storedMaxBytes = 2 * 1024 * 1024;
 
 /**
- * Stores an image at the public bucket's root under the SHA-256 of its bytes, where uploads never land: they live under
- * an organization's prefix. The same bytes always name the same object, which is written once and kept for the life of
- * the app.
+ * Stores an image in the public bucket's `<organizationId>/link-cards/` folder under the SHA-256 of its bytes, where
+ * uploads never land: they live under `<organizationId>/<userId>`. The same bytes name the same object of an
+ * organization, written once, and the organization's purge removes it.
  */
-const storeAsset = async (bytes: Buffer, { contentType, extension, width, height }: ImageHeader): Promise<ImageAsset> => {
-  const key = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
+const storeAsset = async (organizationId: string, bytes: Buffer, { contentType, extension, width, height }: ImageHeader): Promise<ImageAsset> => {
+  const key = `${organizationId}/link-cards/${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
   const bucket = appConfig.s3.publicBucketName;
   if ((await storedObjectSize(bucket, key)) === null) {
     const command = new PutObjectCommand({
@@ -37,16 +37,17 @@ const storeAsset = async (bytes: Buffer, { contentType, extension, width, height
 };
 
 /**
- * Copies an image from another site into the public bucket (`storeAsset`). Its bytes decide its format, whatever its
- * `Content-Type` or file name says: a JPEG, PNG, GIF or WebP of at most 2 MB.
+ * Copies an image from another site into the organization's folder of the public bucket (`storeAsset`). Its bytes
+ * decide its format, whatever its `Content-Type` or file name says: a JPEG, PNG, GIF or WebP of at most 2 MB.
+ * @param organizationId The request's organization, whose storage prefix holds the copy.
  * @param signal Ends the download before its own time limit does.
  * @throws AppError 400 `link_card_unavailable` for an answer other than 200, `not_image` for other bytes, `too_large`
  *   past 2 MB, and what `guardedFetch` throws; 503 without S3 keys.
  */
-export const importImage = async (url: string, signal?: AbortSignal): Promise<ImageAsset> => {
+export const importImage = async (url: string, organizationId: string, signal?: AbortSignal): Promise<ImageAsset> => {
   const { body } = await fetchLink(url, { accept: 'image/*', maxBytes: downloadMaxBytes, signal });
   const image = readImageHeader(body);
   if (!image) throw linkUnavailable('not_image', url);
   if (body.length > storedMaxBytes) throw linkUnavailable('too_large', url);
-  return storeAsset(body, image);
+  return storeAsset(organizationId, body, image);
 };

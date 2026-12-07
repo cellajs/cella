@@ -20,8 +20,8 @@ const cardBudgetMs = 12_000;
 /** A page's head sits in its first kilobytes; a page past this cap is not read at all. */
 const pageMaxBytes = 1024 * 1024;
 
-/** Reads the page, then copies its image and icon in parallel; without S3 keys the card is text alone. */
-const readCard = async (url: string): Promise<LinkCard> => {
+/** Reads the page, then copies its image and icon into the organization's folder in parallel; without S3 keys the card is text alone. */
+const readCard = async (url: string, organizationId: string): Promise<LinkCard> => {
   const budget = AbortSignal.timeout(cardBudgetMs);
   const page = await fetchLink(url, { accept: 'text/html,application/xhtml+xml', maxBytes: pageMaxBytes });
   const contentType = page.headers.get('content-type') ?? '';
@@ -30,7 +30,7 @@ const readCard = async (url: string): Promise<LinkCard> => {
   const head = extractHead(page.body, contentType, page.url);
   const iconUrl = head.icon ?? new URL('/favicon.ico', page.url).href;
   const copies = isObjectStorageConfigured()
-    ? await Promise.allSettled([head.image ? importImage(head.image, budget) : null, importImage(iconUrl, budget)])
+    ? await Promise.allSettled([head.image ? importImage(head.image, organizationId, budget) : null, importImage(iconUrl, organizationId, budget)])
     : [];
   const [image, icon] = copies.map((copy) => (copy.status === 'fulfilled' ? copy.value : null));
 
@@ -50,10 +50,11 @@ const readCard = async (url: string): Promise<LinkCard> => {
  * The card of a page, from this process's cache or read now (`readCard`); callers asking for one URL at once share a
  * read. Takes no tenant or user: a card is the same for every reader.
  * @param url A URL the request schema accepted; its fragment is dropped.
+ * @param organizationId The request's organization, whose folder a card read now copies its images into.
  * @param refresh Reads the page again past a cached card or failure, and caches the new answer.
  * @throws AppError 400 `link_card_unavailable` or what `guardedFetch` throws, the same for five minutes.
  */
-export const resolveCard = async (url: string, refresh = false): Promise<LinkCard & { cached: boolean }> => {
+export const resolveCard = async (url: string, organizationId: string, refresh = false): Promise<LinkCard & { cached: boolean }> => {
   const target = new URL(url);
   target.hash = '';
   const key = target.href;
@@ -66,7 +67,7 @@ export const resolveCard = async (url: string, refresh = false): Promise<LinkCar
   }
 
   try {
-    const card = refresh ? await readCard(key) : await cards.load(key, () => readCard(key));
+    const card = refresh ? await readCard(key, organizationId) : await cards.load(key, () => readCard(key, organizationId));
     if (refresh) cards.set(key, card);
     return { ...card, cached: false };
   } catch (err) {

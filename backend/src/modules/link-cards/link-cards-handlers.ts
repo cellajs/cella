@@ -8,9 +8,9 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(linkCardRoutes.resolveLinkCard, async (ctx) => {
   const { url, refresh } = ctx.req.valid('json');
-  return ctx.json(await resolveCard(url, refresh), 200);
+  return ctx.json(await resolveCard(url, ctx.var.organization.id, refresh), 200);
 });
 
-app.openapi(linkCardRoutes.importLinkImage, async (ctx) => ctx.json(await importImage(ctx.req.valid('json').url), 200));
+app.openapi(linkCardRoutes.importLinkImage, async (ctx) => ctx.json(await importImage(ctx.req.valid('json').url, ctx.var.organization.id), 200));
 
 export const linkCardHandlers = app;

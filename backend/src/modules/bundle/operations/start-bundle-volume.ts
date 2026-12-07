@@ -20,8 +20,8 @@ import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bu
 import { type BundleVolumeState, bundleContract, type bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
 import { assertBundlesAvailable, bundleRequestRefused, bundleStateRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
+import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 import { accessFrom } from '#/permissions/access';
-import { getValidProduct } from '#/permissions/get-valid-product';
 import { newHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -92,9 +92,7 @@ interface Claim {
  */
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
   return tenantContext(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
-    const { entity } = await getValidProduct(txCtx, bundleId, 'bundle', 'read', { forUpdate: true });
-    // A system admin reads every bundle, and a volume packs the files the caller reads: only the creator starts one
-    if (entity.createdBy !== ctx.var.actor.id) throw new AppError(404, 'not_found', 'warn', { entityType: 'bundle' });
+    const entity = await getOwnBundle(txCtx, bundleId, { forUpdate: true });
     assertBundlesAvailable();
     // The served row lacks the secret column; the lock above holds the row this read finds
     const bundle = { ...entity, assemblies: (await findBundleStorage(txCtx, entity))?.assemblies ?? {} };
