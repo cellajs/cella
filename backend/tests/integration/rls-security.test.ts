@@ -3,7 +3,7 @@ import { eq, getColumns, getTableName, sql, TransactionRollbackError } from 'dri
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { appConfig, entityIdColumnName, type ProductEntityType, seenWindowMs } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
-import { testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { testAdminRoleDatabaseUrl, testRelayDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb, type DbOrTx } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';
@@ -947,6 +947,22 @@ const rlsSuiteReady = await (async () => {
 
       expect(rows[0]?.removed).toBe(false);
       expect(getRows(await adminDb.execute(sql`SELECT id FROM organizations WHERE id = ${TEST_ORG_A}`))).toHaveLength(1);
+    });
+  });
+
+  // The Yjs relay logs in as yjs_role: whoever takes over the relay's connection grants no role and joins no channel.
+  describe('Relay login', () => {
+    let relayDb: NodePgDatabase;
+
+    beforeAll(() => {
+      relayDb = drizzle({ connection: { connectionString: testRelayDatabaseUrl, connectionTimeoutMillis: 5_000 } });
+    });
+
+    it.each([
+      ['memberships', sql`UPDATE memberships SET role = role WHERE false`],
+      ['system_roles', sql`INSERT INTO system_roles (id, user_id, role) VALUES (${randomUUID()}, ${TEST_USER_A}, 'admin')`],
+    ])('must not write %s as yjs_role', async (_tableName, statement) => {
+      await expect(unwrapDrizzle(relayDb.execute(statement))).rejects.toMatchObject({ code: '42501' });
     });
   });
 

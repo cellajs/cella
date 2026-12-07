@@ -16,7 +16,7 @@ import { logNotifier } from './log-notifier';
 /**
  * Every read and write runs as the system (no user context) under the document's own tenant, the one its entity row
  * states, and carries that tenant id as a predicate, so the result is the same with RLS bypassed. Both tables are
- * fail-closed under RLS: a contextless query on the runtime role returns zero rows and no error.
+ * fail-closed under RLS: a contextless query on the relay's role returns zero rows and no error.
  */
 function asSystem<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return withRlsTx(tenantId, fn);
@@ -191,7 +191,7 @@ async function findStaleDocumentsOfTenant(tenantId: string, olderThanMs: number)
  * fail-closed policy returns nothing.
  */
 export async function findStaleDocuments(olderThanMs: number): Promise<YjsDocScope[]> {
-  // `tenants` sits outside RLS, so the runtime role lists it without context.
+  // `tenants` sits outside RLS, so the relay's role lists it without context.
   const tenantIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
   const stale: YjsDocScope[] = [];
   for (let i = 0; i < tenantIds.length; i += sweepTenantConcurrency) {

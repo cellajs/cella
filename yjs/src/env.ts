@@ -10,6 +10,11 @@ loadRootEnv(import.meta.url);
 const envSchema = workerEnvBase.extend({
   // A local stack defaults to the dev container; a deployed one receives it as a runtime secret.
   DATABASE_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'runtime_role')) : z.url(),
+  // The password of the relay's own login, yjs_role, which the release sets: the relay logs in with it on DATABASE_URL's
+  // server. A deployed relay refuses to start without it; a local one without it logs in as the runtime role.
+  DATABASE_YJS_ROLE_PASSWORD: appConfig.isDeployed
+    ? z.string().min(16, 'DATABASE_YJS_ROLE_PASSWORD must be at least 16 characters')
+    : z.string().optional(),
 
   // The public half of the backend's token key: verifies editor tokens, cannot sign one.
   YJS_TOKEN_PUBLIC_KEY: z.string().refine(

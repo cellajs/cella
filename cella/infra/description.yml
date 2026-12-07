@@ -158,6 +158,12 @@ runtimeSecrets:
     generation: random
     rotatable: true
     services: [backend, yjs]
+  DATABASE_YJS_ROLE_PASSWORD:
+    secretName: database-yjs-role-password
+    description: "Password of the Yjs relay's database login, yjs_role, which the release sets before the relay starts"
+    generation: random
+    rotatable: true
+    services: [backend, yjs]
   # Not rotatable, like the next: it protects stored data, which a new value would leave unreadable or unmatched.
   DATA_HASH_SECRET:
     # The store name predates the rename and stays: a deployed value carries over.

@@ -27,3 +27,4 @@ export const testCdcDatabaseUrl = localDatabaseUrl('test', 'postgres', cdcTestDa
 export const testDatabaseUrl = localDatabaseUrl('test', 'postgres', testDatabaseName);
 export const testRuntimeDatabaseUrl = localDatabaseUrl('test', 'runtime_role', testDatabaseName);
 export const testAdminRoleDatabaseUrl = localDatabaseUrl('test', 'admin_role', testDatabaseName);
+export const testRelayDatabaseUrl = localDatabaseUrl('test', 'yjs_role', testDatabaseName);

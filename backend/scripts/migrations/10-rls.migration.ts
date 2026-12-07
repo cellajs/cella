@@ -16,6 +16,8 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 export function classifyRlsTables(): {
   rlsTables: string[];
   runtimeGrants: Record<string, RuntimePrivilege[]>;
+  relayGrants: Record<string, RuntimePrivilege[]>;
+  relayLockedTables: string[];
   tenantTablesOutsideRls: string[];
   tablesWithoutTenant: string[];
 } {
@@ -88,6 +90,22 @@ export function classifyRlsTables(): {
     ...appRuntimeGrants,
   };
 
+  // What the Yjs relay does on each table as `yjs_role`: it authorizes an editor from the memberships, the product row
+  // and the archive flag of its home channel below the organization, lists the tenants for its sweep, keeps the
+  // documents and their logs, and counts connections in the rate limit store. A table no entry names gets no privilege.
+  const organizationTableName = getTableName(entityTables.organization);
+  const productTableNames = appConfig.productEntityTypes.map((entityType) => getTableName(entityTables[entityType as keyof typeof entityTables]));
+  const relayGrants: Record<string, RuntimePrivilege[]> = {
+    ...Object.fromEntries([...channelTableNames.filter((t) => t !== organizationTableName), ...productTableNames].map((t) => [t, read])),
+    [getTableName(membershipsTable)]: read,
+    tenants: read,
+    [getTableName(yjsDocumentsTable)]: crud,
+    [getTableName(yjsUpdatesTable)]: ['SELECT', 'INSERT', 'DELETE'],
+    rate_limits: crud,
+  };
+  // A seed reads its product row FOR SHARE, which needs UPDATE on one column: `id`, which the immutable-keys trigger refuses to change.
+  const relayLockedTables = productTableNames;
+
   // Tables with a tenant_id and no tenant policy, grouped by the reason each stays out; the verify block refuses any other.
   const tenantTablesOutsideRls = [
     // A user's reads span tenants (menu, invitations, inbox), and LTI rows go with their channel.
@@ -125,7 +143,7 @@ export function classifyRlsTables(): {
     ...appTablesWithoutTenant,
   ];
 
-  return { rlsTables, runtimeGrants, tenantTablesOutsideRls, tablesWithoutTenant };
+  return { rlsTables, runtimeGrants, relayGrants, relayLockedTables, tenantTablesOutsideRls, tablesWithoutTenant };
 }
 
 /**
@@ -142,22 +160,31 @@ export const runtimeFunctions = [
   'remove_due_tenant',
 ];
 
+/** `GRANT` statements of a per-table map; a table whose entry is empty gets none. */
+const grantStatements = (grants: Record<string, RuntimePrivilege[]>, login: string): string =>
+  Object.entries(grants)
+    .filter(([, privileges]) => privileges.length > 0)
+    .map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${table} TO ${login};`)
+    .join('\n');
+
 /**
- * Grants both roles their table privileges in `public` from none, the runtime role {@link runtimeFunctions} alone, and
- * gives `admin_role` its `search_path` in this database. The side effect runs it after every block that creates a
- * table or function, and so does every release (`migrate-database.ts`): a grant made outside the migrations, such as a
- * provider's privilege on every table, ends at the next release, and a restore that dropped the setting gets it back.
+ * Grants the runtime role, the relay's `yjs_role` and `admin_role` their table privileges in `public` from none, the
+ * runtime role {@link runtimeFunctions} alone, and gives `admin_role` and `yjs_role` their `search_path` in this
+ * database. The side effect runs it after every block that creates a table or function, and so does every release
+ * (`migrate-database.ts`): a grant made outside the migrations, such as a provider's privilege on every table, ends at
+ * the next release, and a restore that dropped a setting gets it back.
  */
 export function runtimeGrantsSql(): string {
-  const { runtimeGrants } = classifyRlsTables();
-  const granted = Object.entries(runtimeGrants).filter(([, privileges]) => privileges.length > 0);
+  const { runtimeGrants, relayGrants, relayLockedTables } = classifyRlsTables();
   return `DO $$
 BEGIN
-  REVOKE ALL ON ALL TABLES IN SCHEMA public FROM runtime_role;
-  REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role;
-${granted.map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${table} TO runtime_role;`).join('\n')}
+  REVOKE ALL ON ALL TABLES IN SCHEMA public FROM runtime_role, yjs_role;
+  REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role, yjs_role;
+${grantStatements(runtimeGrants, 'runtime_role')}
+${grantStatements(relayGrants, 'yjs_role')}
+${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;`).join('\n')}
 
-  REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA public FROM PUBLIC, runtime_role;
+  REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA public FROM PUBLIC, runtime_role, yjs_role;
   ALTER DEFAULT PRIVILEGES FOR ROLE admin_role REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
   GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map((name) => `public.${name}`).join(', ')} TO runtime_role;
 
@@ -170,6 +197,8 @@ ${granted.map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${ta
   -- first and its temporary tables last. A role may set its own defaults, and one row per database lets the
   -- databases of one server migrate at once.
   EXECUTE format('ALTER ROLE admin_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
+  -- The relay's log listener connects outside its pool.
+  EXECUTE format('ALTER ROLE yjs_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
 END $$;
 `;
 }
@@ -186,14 +215,15 @@ async function run(): Promise<SideEffectBlock> {
 -- natively (migrations, seeds, maintenance, CDC seq stamping) without the BYPASSRLS attribute,
 -- which managed providers such as Scaleway do not grant. runtime_role stays RLS-subject.
 -- RLS enforces tenant-level isolation only; org-level isolation is application-layer (orgGuard).
--- Requires runtime_role and admin_role: a database migrated without them would run with no
+-- Requires runtime_role, yjs_role and admin_role: a database migrated without them would run with no
 -- ownership, no RLS and no grants, so their absence aborts the migration.
 
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role')
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'yjs_role')
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'admin_role') THEN
-    RAISE EXCEPTION 'RLS setup: runtime_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
+    RAISE EXCEPTION 'RLS setup: runtime_role, yjs_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
   END IF;
 
   BEGIN

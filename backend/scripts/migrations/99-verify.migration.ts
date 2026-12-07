@@ -38,6 +38,80 @@ function textArray(items: readonly string[]): string {
   return `'{${items.join(',')}}'::text[]`;
 }
 
+const inPublic = `relnamespace = 'public'::regnamespace`;
+
+/**
+ * The refusals for a login a service runs as, each finding named after it: no attribute, membership or object that
+ * its grants cannot take back, no CREATE on the database or on a schema, no table privilege beyond DML in `public` or
+ * the job store, and EXECUTE on no definer function beyond `definers`, each of which runs as `admin_role` with
+ * `search_path` pinned.
+ */
+function loginRefusals(login: string, definers: readonly string[]): string {
+  return `  missing := missing || ARRAY(
+    SELECT 'role-attribute:${login}:' || a.attribute
+    FROM pg_roles r CROSS JOIN LATERAL (VALUES ('superuser', r.rolsuper), ('bypassrls', r.rolbypassrls),
+      ('createrole', r.rolcreaterole), ('createdb', r.rolcreatedb), ('replication', r.rolreplication)) AS a(attribute, held)
+    WHERE r.rolname = '${login}' AND a.held);
+  missing := missing || ARRAY(
+    SELECT 'role-membership:${login}:' || roleid::regrole::text FROM pg_auth_members WHERE member = '${login}'::regrole);
+  missing := missing || ARRAY(
+    SELECT 'owned-by-${login}:' || o.name FROM (
+      SELECT oid::regclass::text FROM pg_class WHERE relowner = '${login}'::regrole
+      UNION ALL SELECT oid::regprocedure::text FROM pg_proc WHERE proowner = '${login}'::regrole
+      UNION ALL SELECT oid::regtype::text FROM pg_type WHERE typowner = '${login}'::regrole AND typrelid = 0
+      UNION ALL SELECT nspname::text FROM pg_namespace WHERE nspowner = '${login}'::regrole) AS o(name));
+  missing := missing || ARRAY(
+    SELECT 'schema-create:${login}:' || nspname FROM pg_namespace
+    -- This session's temporary schema answers CREATE for any role with TEMP on the database.
+    WHERE has_schema_privilege('${login}', oid, 'CREATE') AND oid <> pg_my_temp_schema());
+  -- A schema the login could create is where a planted object waits for a session without a pinned search_path.
+  IF has_database_privilege('${login}', current_database(), 'CREATE') THEN
+    missing := array_append(missing, 'database-create:${login}');
+  END IF;
+  missing := missing || ARRAY(
+    SELECT 'table-privilege:${login}:' || c.oid::regclass::text || ':' || p.privilege
+    FROM pg_class c CROSS JOIN unnest(${textArray(['TRUNCATE', 'TRIGGER', 'REFERENCES', 'MAINTAIN'])}) AS p(privilege)
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND has_table_privilege('${login}', c.oid, p.privilege)
+      AND c.relnamespace IN (SELECT oid FROM pg_namespace WHERE nspname = ANY (${textArray(['public', jobsSchema])})));
+  missing := missing || ARRAY(
+    SELECT 'definer-execute:${login}:' || p.oid::regprocedure::text FROM pg_proc p
+    -- A trigger function runs only as its trigger.
+    WHERE p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+      AND has_function_privilege('${login}', p.oid, 'EXECUTE')
+      AND NOT (p.pronamespace = 'public'::regnamespace AND p.proname = ANY (${textArray(definers)})));
+  missing := missing || ARRAY(
+    SELECT 'definer:' || e.fn FROM unnest(${textArray(definers)}) AS e(fn)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = e.fn AND p.prosecdef
+        AND p.proowner = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (p.proconfig)));`;
+}
+
+/**
+ * The DML `login` holds on every table in `public`, a partition included, against its per-table map, in both
+ * directions; findings start with `finding`.
+ * @param grants - The name of the plpgsql variable that holds the map as jsonb.
+ */
+function grantCheck(login: string, grants: string, finding: string): string {
+  return `  missing := missing || ARRAY(
+    SELECT CASE WHEN g.expected THEN '${finding}:' ELSE '${finding}-excess:' END || g.tbl || ':' || g.priv
+    FROM (
+      SELECT c.relname::text, p.priv, has_table_privilege('${login}', c.oid, p.priv), COALESCE((${grants} -> c.relname::text) ? p.priv, false)
+      FROM pg_class c CROSS JOIN unnest(${textArray(PRIVILEGES)}) AS p(priv)
+      WHERE c.${inPublic} AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+    ) AS g(tbl, priv, held, expected)
+    WHERE g.held <> g.expected);
+  missing := missing || ARRAY(
+    SELECT '${finding}-table:' || e.tbl FROM jsonb_object_keys(${grants}) AS e(tbl) WHERE to_regclass('public.' || e.tbl) IS NULL);`;
+}
+
+/** Whether `role` has its own setting in this database that resolves names in public first and its temporary tables last. */
+const searchPathSetting = (role: string): string => `  IF NOT EXISTS (
+    SELECT 1 FROM pg_db_role_setting
+    WHERE setrole = '${role}'::regrole AND 'search_path=public, pg_temp' = ANY (setconfig)
+      AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
+  ) THEN missing := array_append(missing, 'role-setting:${role}:search_path'); END IF;`;
+
 /**
  * Builds the final assertions for the combined side-effect migration, causing any missing
  * end state to roll back the transaction. Assertions share producer preconditions and
@@ -47,11 +121,11 @@ function textArray(items: readonly string[]): string {
  * Every release runs the same SQL again after the job store install (`migrate-database.ts`).
  */
 export function verifyBlock(): SideEffectBlock {
-  const { rlsTables, runtimeGrants, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
+  const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
   const organizationsTable = getTableName(entityTables.organization);
-  // A key that is no plain identifier throws here: the JSON literal below goes in unquoted.
-  textArray(Object.keys(runtimeGrants));
-  const grantMap = `'${JSON.stringify(runtimeGrants)}'::jsonb`;
+  // A key that is no plain identifier throws here: the JSON literals below go in unquoted.
+  textArray([...Object.keys(runtimeGrants), ...Object.keys(relayGrants)]);
+  const jsonbLiteral = (grants: Record<string, string[]>) => `'${JSON.stringify(grants)}'::jsonb`;
   const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName)];
   const expectedTriggers = [
     ...allImmutabilityTables.map(({ tableName }) => ({ tableName, triggerName: immutableKeysTriggerName(tableName) })),
@@ -78,7 +152,6 @@ export function verifyBlock(): SideEffectBlock {
 
   const persistence = [...unloggedTables.map((table) => ({ table, kind: 'u' })), ...loggedAgainTables.map((table) => ({ table, kind: 'p' }))];
   const partitionedTables = textArray(partitionConfigs.map(({ name }) => name));
-  const inPublic = `relnamespace = 'public'::regnamespace`;
 
   const migrationSql = `-- Side-effect verification
 -- Asserts the end state of every previous block. A failed assertion aborts (and rolls
@@ -87,64 +160,34 @@ export function verifyBlock(): SideEffectBlock {
 DO $$
 DECLARE
   missing text[] := '{}';
-  runtime_grants jsonb := ${grantMap};
+  runtime_grants jsonb := ${jsonbLiteral(runtimeGrants)};
+  relay_grants jsonb := ${jsonbLiteral(relayGrants)};
 BEGIN
   -- Roles are a hard precondition: without them the RLS, trigger and grant blocks could not
   -- have run, and a database that skipped them must never pass verification.
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role')
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'yjs_role')
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'admin_role') THEN
-    RAISE EXCEPTION 'verify: runtime_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
+    RAISE EXCEPTION 'verify: runtime_role, yjs_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
   END IF;
 
-  -- The runtime role holds no attribute, membership or object that its grants cannot take back, and no privilege beyond
-  -- them: a widening by an app or the provider fails the release by name.
-  missing := missing || ARRAY(
-    SELECT 'role-attribute:runtime_role:' || a.attribute
-    FROM pg_roles r CROSS JOIN LATERAL (VALUES ('superuser', r.rolsuper), ('bypassrls', r.rolbypassrls),
-      ('createrole', r.rolcreaterole), ('createdb', r.rolcreatedb), ('replication', r.rolreplication)) AS a(attribute, held)
-    WHERE r.rolname = 'runtime_role' AND a.held);
-  missing := missing || ARRAY(
-    SELECT 'role-membership:runtime_role:' || roleid::regrole::text FROM pg_auth_members WHERE member = 'runtime_role'::regrole);
-  missing := missing || ARRAY(
-    SELECT 'owned-by-runtime_role:' || o.name FROM (
-      SELECT oid::regclass::text FROM pg_class WHERE relowner = 'runtime_role'::regrole
-      UNION ALL SELECT oid::regprocedure::text FROM pg_proc WHERE proowner = 'runtime_role'::regrole
-      UNION ALL SELECT oid::regtype::text FROM pg_type WHERE typowner = 'runtime_role'::regrole AND typrelid = 0
-      UNION ALL SELECT nspname::text FROM pg_namespace WHERE nspowner = 'runtime_role'::regrole) AS o(name));
-  missing := missing || ARRAY(
-    SELECT 'schema-create:runtime_role:' || nspname FROM pg_namespace
-    -- This session's temporary schema answers CREATE for any role with TEMP on the database.
-    WHERE has_schema_privilege('runtime_role', oid, 'CREATE') AND oid <> pg_my_temp_schema());
-  missing := missing || ARRAY(
-    SELECT 'table-privilege:runtime_role:' || c.oid::regclass::text || ':' || p.privilege
-    FROM pg_class c CROSS JOIN unnest(${textArray(['TRUNCATE', 'TRIGGER', 'REFERENCES', 'MAINTAIN'])}) AS p(privilege)
-    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND has_table_privilege('runtime_role', c.oid, p.privilege)
-      AND c.relnamespace IN (SELECT oid FROM pg_namespace WHERE nspname = ANY (${textArray(['public', jobsSchema])})));
-  missing := missing || ARRAY(
-    SELECT 'definer-execute:runtime_role:' || p.oid::regprocedure::text FROM pg_proc p
-    -- A trigger function runs only as its trigger.
-    WHERE p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
-      AND has_function_privilege('runtime_role', p.oid, 'EXECUTE')
-      AND NOT (p.pronamespace = 'public'::regnamespace AND p.proname = ANY (${textArray(runtimeDefinerFunctions)})));
-  missing := missing || ARRAY(
-    SELECT 'definer:' || e.fn FROM unnest(${textArray(runtimeDefinerFunctions)}) AS e(fn)
-    WHERE NOT EXISTS (
-      SELECT 1 FROM pg_proc p
-      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = e.fn AND p.prosecdef
-        AND p.proowner = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (p.proconfig)));
+  -- The runtime role and the relay's login hold no attribute, membership or object that their grants cannot take back,
+  -- and no privilege beyond them: a widening by an app or the provider fails the release by name.
+${loginRefusals('runtime_role', runtimeDefinerFunctions)}
+${loginRefusals('yjs_role', [])}
 
-  -- Name resolution: owner sessions search public, then their temporary tables. A schema the runtime role could create,
-  -- or one named after a login, is where a planted object waits for a session without that setting.
-  IF has_database_privilege('runtime_role', current_database(), 'CREATE') THEN
-    missing := array_append(missing, 'database-create:runtime_role');
+  -- TEMP reaches every login through PUBLIC, which only the database's owner takes back: the relay holds none of its
+  -- own, and its pinned search_path keeps a temporary table from shadowing one in public.
+  IF has_database_privilege('yjs_role', current_database(), 'TEMP') AND NOT has_database_privilege('public', current_database(), 'TEMP') THEN
+    missing := array_append(missing, 'database-temp:yjs_role');
   END IF;
+
+  -- Name resolution: owner and relay sessions search public, then their temporary tables. A schema named after a login
+  -- is where a planted object waits for a session without that setting.
   missing := missing || ARRAY(
     SELECT 'schema-named-after-login:' || n.nspname FROM pg_namespace n JOIN pg_roles r ON r.rolname = n.nspname WHERE r.rolcanlogin);
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_db_role_setting
-    WHERE setrole = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (setconfig)
-      AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
-  ) THEN missing := array_append(missing, 'role-setting:admin_role:search_path'); END IF;
+${searchPathSetting('admin_role')}
+${searchPathSetting('yjs_role')}
 
   -- Functions (created unconditionally by their blocks)
   missing := missing || ARRAY(
@@ -209,17 +252,22 @@ BEGIN
       AND a.attname = 'tenant_id'
   ) THEN missing := array_append(missing, 'unique-tenant:${organizationsTable}'); END IF;
 
-  -- Grants: on every table, a partition included, the runtime role holds exactly the privileges its map gives
+  -- Grants: on every table, a partition included, the runtime role and the relay's login hold exactly the privileges their maps give
+${grantCheck('runtime_role', 'runtime_grants', 'grant')}
+${grantCheck('yjs_role', 'relay_grants', 'relay-grant')}
+
+  -- Beyond its tables' privileges the relay holds UPDATE on the id of each product row it locks, and nothing on a column
   missing := missing || ARRAY(
-    SELECT CASE WHEN g.expected THEN 'grant:' ELSE 'grant-excess:' END || g.tbl || ':' || g.priv
+    SELECT CASE WHEN g.expected THEN 'relay-column-grant:' ELSE 'relay-column-grant-excess:' END || g.tbl || '.' || g.col || ':' || g.priv
     FROM (
-      SELECT c.relname::text, p.priv, has_table_privilege('runtime_role', c.oid, p.priv), COALESCE((runtime_grants -> c.relname::text) ? p.priv, false)
-      FROM pg_class c CROSS JOIN unnest(${textArray(PRIVILEGES)}) AS p(priv)
-      WHERE c.${inPublic} AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-    ) AS g(tbl, priv, held, expected)
+      SELECT c.relname::text, a.attname::text, p.priv, has_column_privilege('yjs_role', c.oid, a.attnum, p.priv),
+        p.priv = 'UPDATE' AND a.attname = 'id' AND c.relname::text = ANY (${textArray(relayLockedTables)})
+      FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+      -- The privileges a column takes; one on the whole table is the check above's.
+      CROSS JOIN unnest('{SELECT,INSERT,UPDATE,REFERENCES}'::text[]) AS p(priv)
+      WHERE c.${inPublic} AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND NOT has_table_privilege('yjs_role', c.oid, p.priv)
+    ) AS g(tbl, col, priv, held, expected)
     WHERE g.held <> g.expected);
-  missing := missing || ARRAY(
-    SELECT 'grant-table:' || e.tbl FROM jsonb_object_keys(runtime_grants) AS e(tbl) WHERE to_regclass('public.' || e.tbl) IS NULL);
 
   -- Functions in public the runtime role executes: the listed ones and no other (a trigger function needs no EXECUTE)
   missing := missing || ARRAY(
@@ -233,6 +281,10 @@ BEGIN
   missing := missing || ARRAY(
     SELECT 'function:' || e.fn FROM unnest(${textArray(runtimeFunctions)}) AS e(fn)
     WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = e.fn));
+  missing := missing || ARRAY(
+    SELECT 'relay-function-execute-excess:' || p.oid::regprocedure::text FROM pg_proc p
+    WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+      AND has_function_privilege('yjs_role', p.oid, 'EXECUTE'));
 
   -- UNLOGGED, and tables logged again
   missing := missing || ARRAY(
@@ -274,7 +326,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, no schema named after a login, admin_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
     ],
   };
 }

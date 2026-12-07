@@ -78,6 +78,9 @@ export default async function globalSetup(project: TestProject) {
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'runtime_role') THEN
         CREATE ROLE runtime_role WITH LOGIN PASSWORD 'dev_password';
       END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') THEN
+        CREATE ROLE yjs_role WITH LOGIN PASSWORD 'dev_password';
+      END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_role') THEN
         CREATE ROLE admin_role WITH LOGIN PASSWORD 'dev_password';
       ELSE
@@ -147,7 +150,7 @@ function postgresErrorCode(error: unknown): string | undefined {
 async function prepareDatabase(url: string) {
   const pool = new pg.Pool({ connectionString: url });
   try {
-    await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role; GRANT ALL ON SCHEMA public TO admin_role;');
+    await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role; GRANT ALL ON SCHEMA public TO admin_role;');
     await migrate(drizzle({ client: pool }), { migrationsFolder, migrationsSchema: 'drizzle-backend' });
 
     const { rows } = await pool.query<{ enabled: boolean; forced: boolean; granted: boolean; owner: string }>(`

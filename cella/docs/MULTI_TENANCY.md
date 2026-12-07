@@ -77,6 +77,7 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 | Role | RLS | Used by |
 | --- | --- | --- |
 | `runtime_role` | Enforced | API requests and enabled services using the runtime connection |
+| `yjs_role` | Enforced | The Yjs relay: it writes only its documents, their update log and its rate limits, and reads the rows that authorize an editor |
 | `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, the removal of a due tenant, and CDC replication or stamping |
 
 A system admin of the app is not `admin_role`: their requests use the runtime connection and normal request scope.
@@ -107,8 +108,8 @@ A system admin restores a tenant by setting it active again, and gives it an end
 
 The migrations set the boundary up and assert it, and the tests inspect and attack it:
 
-- Migration `10-rls`: sets the boundary up, and every release grants the runtime role again, per table, only the privileges its code uses.
-- Migration `99-verify`: asserts the state `10-rls` leaves and that the runtime role holds no attribute, membership, object or privilege beyond its grants. Every release asserts it again, and a failed assertion fails the release.
+- Migration `10-rls`: sets the boundary up, and every release grants the runtime role and the relay's role again, per table, only the privileges their code uses.
+- Migration `99-verify`: asserts the state `10-rls` leaves and that neither the runtime role nor the relay's role holds an attribute, membership, object or privilege beyond its grants. Every release asserts it again, and a failed assertion fails the release.
 - `rls-security.test.ts` and `schema-verification.test.ts`: inspect the migrated catalog, never repair it.
 - `backend/tests/security/cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
 - `pnpm test:core:runtime`: the runtime-role run.

@@ -4,16 +4,26 @@ import type pg from 'pg';
 import { appConfig, type ChannelEntityType, hierarchy, toColumnName, toTableName, type YjsDocKey, type YjsDocScope } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { memberRoleIn } from 'shared/testing/member-policy';
+import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { createPgConnection, type Tx, transactionOpenedWith } from '#/db/create-connection';
+import { tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { descriptionToUpdate } from '#/modules/yjs/helpers/description-update';
 import type { YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { mergeLog, mergeState } from '#/modules/yjs/helpers/yjs-state';
 import { type AppendResult, appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';
 import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { findYjsDocument } from '#/modules/yjs/yjs-queries';
-import { db, withRlsTx } from '../../data/db';
 import { findDocument } from '../../data/storage';
 
-// Seeds rows as the superuser (bypassing RLS) for the relay's integration tests, whose code under test connects as runtime_role.
+// Seeds rows as the superuser (bypassing RLS) for the relay's integration tests, whose code under test connects as yjs_role.
+
+// The API's writes run on its own login, the runtime role, beside the relay's pool.
+const backendDb = createPgConnection(testRuntimeDatabaseUrl, { name: 'yjs-test-backend', max: 2 });
+
+/** Runs `fn` in a tenant transaction as the API opens one, on the runtime role. */
+export function asBackend<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, { includeDeleted = false } = {}): Promise<T> {
+  return transactionOpenedWith(backendDb, tenantTransactionOpening({ tenantId, includeDeleted }, false), fn);
+}
 
 function quoteIdent(identifier: string) {
   return `"${identifier.replaceAll('"', '""')}"`;
@@ -205,7 +215,7 @@ export function outsideUpdate(read: YjsDocumentRead, description: string): Uint8
 
 /** Appends an outside write's update as the backend does: a server-origin row, notified unless `notify` is false. */
 export function appendOutsideWrite(scope: YjsDocScope, update: Uint8Array, generation: string, notify = true): Promise<AppendResult> {
-  return withRlsTx(scope.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId: null, generation, notify }));
+  return asBackend(scope.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId: null, generation, notify }));
 }
 
 /**
@@ -219,12 +229,12 @@ export async function pushOverHttp(
   userId: string,
   { notice = true }: { notice?: boolean } = {},
 ): Promise<AppendResult> {
-  const result = await withRlsTx(scope.tenantId, (tx) =>
+  const result = await asBackend(scope.tenantId, (tx) =>
     appendYjsUpdate({ var: { db: tx } }, { doc: scope, update, userId, generation, notify: false }),
   );
   if (notice && result.status === 'appended') {
     const { tenantId, entityType, entityId } = scope;
-    await notifyYjsLog({ var: { db } }, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
+    await notifyYjsLog({ var: { db: backendDb } }, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
   }
   return result;
 }
@@ -239,7 +249,7 @@ export function recordOutsideWrite(
   description: string,
   { notify = true, updateEntity = false }: { notify?: boolean; updateEntity?: boolean } = {},
 ): Promise<AppendResult | null> {
-  return withRlsTx(scope.tenantId, async (tx) => {
+  return asBackend(scope.tenantId, async (tx) => {
     if (updateEntity) {
       await tx.execute(
         sql`UPDATE ${sql.raw(`"${toTableName(scope.entityType)}"`)} SET "description" = ${description} WHERE "id" = ${scope.entityId}`,

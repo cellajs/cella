@@ -28,8 +28,9 @@ export default defineProject({
       NODE_ENV: 'test',
       YJS_TOKEN_PUBLIC_KEY: testYjsTokenPublicKey,
       YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
-      // The relay connects as the RLS-subject runtime role in production; integration tests do the same.
       DATABASE_URL: testRuntimeDatabaseUrl,
+      // The relay logs in as its own RLS-subject role, yjs_role, as in production.
+      DATABASE_YJS_ROLE_PASSWORD: 'dev_password',
     },
   },
 });

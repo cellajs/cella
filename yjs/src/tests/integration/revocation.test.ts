@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildSyncUpdate, createSignedToken, mapUpdate, openSocket, readMap, startRelayServer, until } from '../helpers';
 import { cleanupSeed, joinAttachmentHome, seedAttachment, seedEntityHierarchy, seedMembership, seedOrg, seedUser, storedState } from './seed';
 
-// The real upgrade handler, authorization, relay and storage over the real database (runtime_role); only the
+// The real upgrade handler, authorization, relay and storage over the real database (yjs_role); only the
 // backend's materialize route and the connection limiter are stubbed.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 vi.mock('../../sync/materialize', async (importOriginal) => ({

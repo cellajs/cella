@@ -204,7 +204,7 @@ scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<d
 scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<database> user-name=runtime_role permission=readonly
 ```
 
-Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role its own privileges, as every release does. Until it runs, the app reads but writes nothing.
+Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role and the relay's role their own privileges, as every release does. Until it runs, the app reads but writes nothing.
 
 Then delete those accounts again. Their sessions go with the `users` rows:
 

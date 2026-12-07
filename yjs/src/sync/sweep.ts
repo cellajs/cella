@@ -14,7 +14,7 @@ let running: Promise<void> | null = null;
  * left behind, and the rows clients posted over HTTP while they could not reach a relay. A log the backend did not
  * write waits for a later sweep. A live session stamps its row every yjsLiveStampMs, so a relay generation started
  * next to a running one never lists that one's documents, and a document with a session on this relay is left to it.
- * Listing runs per tenant inside tenant-scoped transactions, so the sweep sees rows under the RLS-subject runtime role.
+ * Listing runs per tenant inside tenant-scoped transactions: under RLS the relay's role sees a tenant's rows only there.
  * One sweep runs at a time on a relay: a call while one runs returns that one.
  */
 export function materializeOrphanedLogs(): Promise<void> {
