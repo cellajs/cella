@@ -3045,6 +3045,7 @@ export const zInviteMembersResponse = z.object({
     }),
   ),
   outcomes: z.array(zInviteOutcome),
+  rejectedEmails: z.array(z.email().min(4).max(255)),
   held: z.boolean(),
 });
 

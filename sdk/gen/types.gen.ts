@@ -7708,6 +7708,7 @@ export type InviteMembersResponses = {
       displayOrder?: number;
     }>;
     outcomes: Array<InviteOutcome>;
+    rejectedEmails: Array<string>;
     held: boolean;
   };
 };

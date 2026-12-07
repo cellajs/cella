@@ -85,7 +85,8 @@ describe('Role grants above the actor', async () => {
   };
 
   const fixture = async (name: string): Promise<Fixture> => {
-    const label = `${name}-${nanoid(6)}`;
+    // Lowercase, as an invite body stores an address.
+    const label = `${name}-${nanoid(6)}`.toLowerCase();
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
     const otherAdmin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-other-admin`, adminRole);
@@ -193,12 +194,60 @@ describe('Role grants above the actor', async () => {
       const asSysAdmin = { ...sysAdmin, sessionCookie: await createTestSession(sysAdmin) };
       expect((await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole)).response.status).toBe(200);
     });
+
+    it('must not mail an invitation at the top role again by inviting its address at their own role', async () => {
+      const shared = await fixture('again');
+      const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
+      expect(response.status).toBe(200);
+      expect(data).toMatchObject({ outcomes: [], rejectedEmails: [shared.topInvitee] });
+      expect((await invitationsTo(shared.topInvitee)).map(({ role, mailedAt }) => ({ role, mailedAt }))).toEqual([
+        { role: adminRole, mailedAt: null },
+      ]);
+
+      // Rightful control: an invitation at their own role goes out again.
+      const again = await invite(shared, shared.member, shared.invitee, memberRole);
+      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], rejectedEmails: [] });
+    });
   });
 
-  describe('must not act on a role the actor no longer holds', () => {
+  describe('must not act on a role that changed under the request', () => {
+    type Writer = Pick<typeof db, 'update'>;
     const demotion = async (user: User, org: Fixture['org']) => {
       const { id } = await orgMembershipOf(user.id, org.id);
-      return (on: Pick<typeof db, 'update'>) => on.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
+      return (on: Writer) => on.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
+    };
+
+    /** Runs `write` in a transaction left open; the returned commit waits until a request blocks on its rows. */
+    const inFlight = async (write: (tx: Writer) => Promise<unknown>) => {
+      let end = () => {};
+      const ended = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      let holding: (pid: number) => void = () => {};
+      const held = new Promise<number>((resolve) => {
+        holding = resolve;
+      });
+      const done = db.transaction(async (tx) => {
+        await write(tx);
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        holding(rows[0].pid);
+        await ended;
+      });
+      onTestFinished(async () => {
+        end();
+        await done.catch(() => undefined);
+      });
+      const pid = await held;
+      return async () => {
+        await vi.waitFor(async () => {
+          const { rows } = await db.execute<{ waiting: number }>(
+            sql`select count(*)::int as waiting from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`,
+          );
+          expect(rows[0].waiting).toBe(1);
+        });
+        end();
+        await done;
+      };
     };
 
     it("must not promote themselves while this process's cached session still names them at the top role", async () => {
@@ -217,40 +266,26 @@ describe('Role grants above the actor', async () => {
       const { org, admin, otherAdmin } = shared;
       // A third holder keeps the organization's last admin rule from answering first.
       await createFactorOrgUser(call, org.tenantId, org.id, `mutual-third-${nanoid(6)}`, adminRole);
-      // The admin's demotion of the other admin is in flight: its transaction holds the row until the test ends it.
-      let end = () => {};
-      const ended = new Promise<void>((resolve) => {
-        end = resolve;
-      });
-      let holding: (pid: number) => void = () => {};
-      const held = new Promise<number>((resolve) => {
-        holding = resolve;
-      });
-      const demote = await demotion(otherAdmin, org);
-      const demoting = db.transaction(async (tx) => {
-        await demote(tx);
-        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-        holding(rows[0].pid);
-        await ended;
-      });
-      onTestFinished(async () => {
-        end();
-        await demoting.catch(() => undefined);
-      });
-      const pid = await held;
+      const commit = await inFlight(await demotion(otherAdmin, org));
 
       const attempt = setRole(shared, otherAdmin, admin, memberRole);
-      await vi.waitFor(async () => {
-        const { rows } = await db.execute<{ waiting: number }>(
-          sql`select count(*)::int as waiting from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`,
-        );
-        expect(rows[0].waiting).toBe(1);
-      });
-      end();
-      await demoting;
+      await commit();
 
       await expectRoleRefusal(await attempt);
       expect((await orgMembershipOf(admin.id, org.id)).role).toBe(adminRole);
+    });
+
+    it('must not withdraw an invitation raised to the top role while the withdrawal checks it', async () => {
+      const shared = await fixture('raised');
+      const [invitation] = await invitationsTo(shared.invitee);
+      const commit = await inFlight((tx) => tx.update(invitationsTable).set({ role: adminRole }).where(eq(invitationsTable.id, invitation.id)));
+
+      const path = { tenantId: shared.org.tenantId, organizationId: shared.org.id, invitationId: invitation.id };
+      const attempt = call(deleteInvitation, { path, headers: headers(shared.member) });
+      await commit();
+
+      await expectRefusal(await attempt, 409, 'write_conflict');
+      expect((await invitationsTo(shared.invitee)).map(({ role }) => role)).toEqual([adminRole]);
     });
   });
 

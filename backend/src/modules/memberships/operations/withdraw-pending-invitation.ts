@@ -10,6 +10,7 @@ import { log } from '#/utils/logger';
  * caller needs to manage members at its role on the invited channel (`assertManagesMember`). A missing, foreign or
  * declined row is 404: a decline is the invitee's answer, and its row keeps the address from being invited again until
  * the sweep removes it.
+ * @throws AppError 409 `write_conflict` when the invitation went or changed role after the check read it.
  */
 export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) {
   const invitation = await findInvitationInOrg(ctx, { id });
@@ -19,7 +20,7 @@ export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) 
   const channel = { channelId: invitation.channelId, channelType: invitation.channelType };
   await writeTransaction(ctx, async (txCtx) => {
     await assertManagesMember(await withStoredMemberships(txCtx), channel, [invitation.role], 'update', { ignoreArchive: true });
-    await deleteInvitations(txCtx, { ids: [invitation.id] });
+    await deleteInvitations(txCtx, { ids: [invitation.id], heldRole: invitation.role });
   });
 
   log.info('Membership invitation withdrawn', { invitationId: invitation.id });

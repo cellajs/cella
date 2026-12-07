@@ -122,7 +122,7 @@ export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInv
     membershipInvite(
       { body, path, query, channel },
       {
-        onSuccess: ({ outcomes, held, unsent }) => report({ outcomes, rejected: [], unsent, held }),
+        onSuccess: ({ outcomes, rejectedEmails, held, unsent }) => report({ outcomes, rejected: rejectedEmails, unsent, held }),
       },
     );
   };
