@@ -1,21 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CalculatedColumn, ColumnWidths, ResizedWidth } from '../types';
-import { max, min } from '../utils/grid-utils';
+import { clampColumnWidth } from '../utils/grid-utils';
 
-interface ResizeSnapshot<R, SR> {
-  readonly resizingCol: CalculatedColumn<R, SR>;
-  readonly initialWidth: number;
-  readonly allWidths: ReadonlyMap<string, number>;
-  /** Columns to the right of the handle */
-  readonly rightCols: readonly CalculatedColumn<R, SR>[];
-  /** Columns to the left of the handle, nearest-first */
-  readonly leftCols: readonly CalculatedColumn<R, SR>[];
-}
-
-const getWidth = <R, SR>(widths: ReadonlyMap<string, number>, col: CalculatedColumn<R, SR>): number => widths.get(col.key) ?? col.minWidth;
-
-/** Auto columns stay flexible until a resize, which pins every column to its pixel width. */
+/** A resize pins the column it moves to a pixel width; every other column keeps its own track. */
 export function useColumnWidths<R, SR>(
   columns: readonly CalculatedColumn<R, SR>[],
   templateColumns: readonly string[],
@@ -24,8 +12,6 @@ export function useColumnWidths<R, SR>(
   onColumnWidthsChange: (columnWidths: ColumnWidths) => void,
 ) {
   const [columnToAutoResize, setColumnToAutoResize] = useState<{ readonly key: string; readonly width: 'max-content' } | null>(null);
-
-  const resizeSnapshotRef = useRef<ResizeSnapshot<R, SR> | null>(null);
 
   const newTemplateColumns = [...templateColumns];
   let needsMeasurement = false;
@@ -65,94 +51,12 @@ export function useColumnWidths<R, SR>(
       return;
     }
 
-    // Snapshot all widths and neighbor lists on first move
-    if (!resizeSnapshotRef.current) {
-      const allWidths = measureAllColumnWidths(gridRef);
-      resizeSnapshotRef.current = {
-        resizingCol: column,
-        initialWidth: allWidths.get(column.key) ?? 0,
-        allWidths,
-        rightCols: columns.slice(column.idx + 1),
-        leftCols: columns.slice(0, column.idx).reverse(),
-      };
-    }
-
-    const redistributed = redistributeWidths(resizeSnapshotRef.current, nextWidth);
-
     const newColumnWidths = new Map(columnWidths);
-    for (const col of columns) {
-      const w = redistributed.get(col.key);
-      if (w !== undefined) newColumnWidths.set(col.key, w);
-    }
-
+    newColumnWidths.set(column.key, clampColumnWidth(nextWidth, column));
     flushSync(() => onColumnWidthsChange(newColumnWidths));
   }
 
-  function handleColumnResizeEnd() {
-    resizeSnapshotRef.current = null;
-  }
-
-  return { gridTemplateColumns, handleColumnResize, handleColumnResizeEnd } as const;
-}
-
-/** Redistribute drag width through the nearest right column, then other columns within minimums. */
-function redistributeWidths<R, SR>(snapshot: ResizeSnapshot<R, SR>, rawWidth: number): Map<string, number> {
-  const { resizingCol, initialWidth, allWidths, rightCols, leftCols } = snapshot;
-
-  const resizedWidth = max(resizingCol.minWidth, resizingCol.maxWidth != null ? min(rawWidth, resizingCol.maxWidth) : rawWidth);
-  const delta = resizedWidth - initialWidth;
-  const overflow = max(0, resizingCol.minWidth - rawWidth);
-
-  const newWidths = new Map(allWidths);
-  newWidths.set(resizingCol.key, resizedWidth);
-
-  if (delta === 0 && overflow === 0) return newWidths;
-
-  if (delta > 0) shrinkColumns(rightCols, newWidths, delta);
-  else if (delta < 0) growColumns(rightCols, newWidths, -delta);
-
-  if (overflow > 0 && leftCols.length > 0) {
-    const actualShrunk = shrinkColumns(leftCols, newWidths, overflow);
-    if (actualShrunk > 0) growColumns(rightCols, newWidths, actualShrunk);
-  }
-
-  return newWidths;
-}
-
-/** Shrinks the nearest neighbor first, then the rest proportionally, and returns the amount actually shrunk. */
-function shrinkColumns<R, SR>(cols: readonly CalculatedColumn<R, SR>[], widths: Map<string, number>, amount: number): number {
-  if (cols.length === 0 || amount <= 0) return 0;
-  let remaining = amount;
-
-  const neighbor = cols[0];
-  const neighborWidth = getWidth(widths, neighbor);
-  const neighborTake = min(remaining, max(0, neighborWidth - neighbor.minWidth));
-  widths.set(neighbor.key, neighborWidth - neighborTake);
-  remaining -= neighborTake;
-
-  if (remaining > 0 && cols.length > 1) {
-    const others = cols.slice(1);
-    const totalAvailable = others.reduce((sum, col) => sum + max(0, getWidth(widths, col) - col.minWidth), 0);
-
-    if (totalAvailable > 0) {
-      const take = min(remaining, totalAvailable);
-      for (const col of others) {
-        const w = getWidth(widths, col);
-        const share = ((w - col.minWidth) / totalAvailable) * take;
-        widths.set(col.key, max(col.minWidth, w - share));
-      }
-      remaining -= take;
-    }
-  }
-
-  return amount - remaining;
-}
-
-/** Grow columns equally by distributing `amount`. Reads current widths so growth stacks. */
-function growColumns<R, SR>(cols: readonly CalculatedColumn<R, SR>[], widths: Map<string, number>, amount: number): void {
-  if (cols.length === 0 || amount <= 0) return;
-  const share = amount / cols.length;
-  for (const col of cols) widths.set(col.key, getWidth(widths, col) + share);
+  return { gridTemplateColumns, handleColumnResize } as const;
 }
 
 function measureColumnWidth(gridRef: React.RefObject<HTMLDivElement | null>, key: string) {

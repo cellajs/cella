@@ -16,7 +16,6 @@ interface HeaderCellProps<R, SR> {
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
   selectCell: (idx: number) => void;
   onColumnResize: (column: CalculatedColumn<R, SR>, width: ResizedWidth) => void;
-  onColumnResizeEnd: () => void;
   shouldFocusGrid: boolean;
   column: CalculatedColumn<R, SR>;
   isCellSelected: boolean;
@@ -26,7 +25,6 @@ export function HeaderCell<R, SR>({
   column,
   isCellSelected,
   onColumnResize,
-  onColumnResizeEnd,
   sortColumns,
   onSortColumnsChange,
   selectCell,
@@ -94,9 +92,7 @@ export function HeaderCell<R, SR>({
       const offset = key === 'ArrowLeft' ? -10 : 10;
       const newWidth = clampColumnWidth(width + offset, column);
       if (newWidth === width) return;
-      // Each key press is a whole resize: the next one, on any column, measures the widths anew
       onColumnResize(column, newWidth);
-      onColumnResizeEnd();
     }
   }
 
@@ -118,14 +114,14 @@ export function HeaderCell<R, SR>({
     >
       {content}
 
-      {resizable && <ResizeHandle column={column} onColumnResize={onColumnResize} onColumnResizeEnd={onColumnResizeEnd} />}
+      {resizable && <ResizeHandle column={column} onColumnResize={onColumnResize} />}
     </div>
   );
 }
 
-type ResizeHandleProps<R, SR> = Pick<HeaderCellProps<R, SR>, 'column' | 'onColumnResize' | 'onColumnResizeEnd'>;
+type ResizeHandleProps<R, SR> = Pick<HeaderCellProps<R, SR>, 'column' | 'onColumnResize'>;
 
-function ResizeHandle<R, SR>({ column, onColumnResize, onColumnResizeEnd }: ResizeHandleProps<R, SR>) {
+function ResizeHandle<R, SR>({ column, onColumnResize }: ResizeHandleProps<R, SR>) {
   const resizingOffsetRef = useRef<number>(undefined);
   const initialLeftRef = useRef<number>(undefined);
 
@@ -155,7 +151,6 @@ function ResizeHandle<R, SR>({ column, onColumnResize, onColumnResizeEnd }: Resi
   }
 
   function onLostPointerCapture() {
-    onColumnResizeEnd();
     resizingOffsetRef.current = undefined;
     initialLeftRef.current = undefined;
   }

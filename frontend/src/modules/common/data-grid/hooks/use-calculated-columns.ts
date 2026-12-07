@@ -160,13 +160,17 @@ export function useCalculatedColumns<R, SR>({
     const templateColumns: string[] = [];
 
     let hasFlexColumn = false;
-    let lastAutoColumnIndex = -1;
+    // The last flexible column a resize pinned, and whether any column so far was pinned
+    let lastPinnedIndex = -1;
+    let afterPinned = false;
 
     for (let i = 0; i < columns.length; i++) {
       const column = columns[i];
       const width = getColumnWidth(column);
+      const isPinned = width !== column.width;
 
       if (typeof width === 'number') {
+        if (column.width === 'auto') lastPinnedIndex = i;
         templateColumns.push(`${clampColumnWidth(width, column)}px`);
       } else if (width.endsWith('%')) {
         // A maxWidth below minWidth is ignored, as in clampColumnWidth.
@@ -175,15 +179,22 @@ export function useCalculatedColumns<R, SR>({
         templateColumns.push(hasMaxWidth ? `clamp(${minWidth}px, ${width}, ${maxWidth}px)` : `max(${minWidth}px, ${width})`);
       } else {
         // CSS grid minmax distributes remaining space without JS measurement; maxWidth applies only during resize.
-        lastAutoColumnIndex = i;
         hasFlexColumn = true;
         templateColumns.push(`minmax(${column.minWidth}px, ${column.minWidth}fr)`);
       }
+
+      // Right of a pinned column a fixed column gives up its width down to its minimum before the grid overflows,
+      // after the flexible columns: CSS grid grows these to their width before it hands out any fr.
+      if (afterPinned && !isPinned && width !== 'auto') templateColumns[i] = `minmax(${column.minWidth}px, ${templateColumns[i]})`;
+      if (isPinned) afterPinned = true;
     }
 
-    // Ensure at least one column can grow to fill remaining space
-    if (!hasFlexColumn && templateColumns.length > 0) {
-      const idx = lastAutoColumnIndex !== -1 ? lastAutoColumnIndex : templateColumns.length - 1;
+    // With no flexible column left, the last one a resize pinned fills the grid and keeps its width as a minimum
+    if (!hasFlexColumn && lastPinnedIndex !== -1) {
+      templateColumns[lastPinnedIndex] = `minmax(${templateColumns[lastPinnedIndex]}, 1fr)`;
+    } else if (!hasFlexColumn && templateColumns.length > 0) {
+      // Ensure at least one column can grow to fill remaining space
+      const idx = templateColumns.length - 1;
       const col = columns[idx];
       templateColumns[idx] = `minmax(${col.minWidth}px, ${col.minWidth}fr)`;
     }

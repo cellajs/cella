@@ -190,10 +190,13 @@
   --color-code-type: var(--code-type);
   --color-code-number: var(--code-number);
   --color-code-boolean: var(--code-boolean);
-  /* An app's identity color for special buttons and for the marks of the current item and of what waits (its line, a
-     dot, a count): each mode's primary unless brand/ sets one apart. */
+  /* An app's identity color for special buttons and for the marks of what waits (a dot, a count): each mode's primary
+     unless brand/ sets one apart. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  /* The mark of the current item: a tab's line, the menu's current line, the scroll spy's bar. Each mode's primary,
+     until an app's stylesheet sets `--indicator`. */
+  --color-indicator: var(--indicator);
   /* The ink `currentColor` takes in the logo's drawings. */
   --color-logo-ink: var(--logo-ink);
   --color-primary: var(--primary);
@@ -807,6 +810,7 @@
     /* High-emphasis actions and on-states: solid buttons, checked controls, links, selection. */
     --primary: oklch(0.2061 0.006 285.56);
     --primary-foreground: oklch(0.9627 0 0);
+    --indicator: var(--primary);
     /* Lower-emphasis filled actions, such as Cancel. */
     --secondary: oklch(0.9575 0.0044 285.76);
     --secondary-foreground: var(--foreground);
@@ -892,6 +896,7 @@
     --popover-foreground: var(--foreground);
     --primary: oklch(0.9851 0 0);
     --primary-foreground: oklch(0.3138 0.0102 285.63);
+    --indicator: var(--primary);
     --secondary: oklch(0.3138 0.0102 285.63);
     --secondary-foreground: var(--foreground);
     --muted: oklch(0.3138 0.0102 285.63);

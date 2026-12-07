@@ -681,21 +681,10 @@ const rlsSuiteReady = await (async () => {
     );
 
     // The tables with membership channel columns, each as a row of tenant A; lti_resource_links needs an installation,
-    // and schema-verification checks its keys. The immutability trigger freezes the columns on memberships and invitations.
-    const ltiContextId = randomUUID();
-    const ltiContextRow = (id: string) => ({
-      id,
-      tenant_id: TEST_TENANT_A,
-      organization_id: TEST_ORG_A,
-      issuer: 'https://rls.test',
-      context_id: id,
-      channel_type: 'organization',
-      channel_id: TEST_ORG_A,
-    });
+    // and schema-verification checks its keys. The immutability trigger freezes the columns on all three, so none moves.
     const membershipChannelTables = [
       {
         table: 'memberships',
-        movableRowId: null,
         row: (id: string) => ({
           id,
           tenant_id: TEST_TENANT_A,
@@ -709,7 +698,6 @@ const rlsSuiteReady = await (async () => {
       },
       {
         table: 'invitations',
-        movableRowId: null,
         row: (id: string) => ({
           id,
           tenant_id: TEST_TENANT_A,
@@ -720,14 +708,25 @@ const rlsSuiteReady = await (async () => {
           organization_id: TEST_ORG_A,
         }),
       },
-      { table: 'lti_contexts', movableRowId: ltiContextId, row: ltiContextRow },
+      {
+        table: 'lti_contexts',
+        row: (id: string) => ({
+          id,
+          tenant_id: TEST_TENANT_A,
+          organization_id: TEST_ORG_A,
+          issuer: 'https://rls.test',
+          context_id: id,
+          channel_type: 'organization',
+          channel_id: TEST_ORG_A,
+        }),
+      },
     ];
 
     const membershipCases = subOrganizationTypes.flatMap((type) =>
-      membershipChannelTables.flatMap(({ table, movableRowId, row }) => {
+      membershipChannelTables.flatMap(({ table, row }) => {
         const column = entityIdColumnName(type);
         const insert = (channelId: string) => insertRow(table, { ...row(randomUUID()), [column]: channelId });
-        return referenceCase(table, column, type, insert, movableRowId ? { rowId: movableRowId, channelId: null } : null);
+        return referenceCase(table, column, type, insert, null);
       }),
     );
 
@@ -744,12 +743,10 @@ const rlsSuiteReady = await (async () => {
           await seedEntityHierarchy(foreign.plan, TEST_TENANT_B, TEST_USER_B, 'rls-fk-b');
           await seedEntityHierarchy(local.plan, TEST_TENANT_A, TEST_USER_A, 'rls-fk-a');
         }
-        await insertRow('lti_contexts', ltiContextRow(ltiContextId));
       });
 
       afterAll(async () => {
         if (!rolesAvailable || !requiredTablesAvailable) return;
-        await adminDb.execute(sql`DELETE FROM lti_contexts WHERE id = ${ltiContextId}`);
         await cleanupEntityHierarchy(adminDb, ...[...channelPairs.values()].flatMap(({ foreign, local }) => [foreign.plan, local.plan]));
       });
 

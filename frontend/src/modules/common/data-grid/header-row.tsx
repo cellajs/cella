@@ -7,7 +7,6 @@ interface HeaderRowProps<R, SR> {
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
   columns: readonly CalculatedColumn<R, SR>[];
   onColumnResize: (column: CalculatedColumn<R, SR>, width: ResizedWidth) => void;
-  onColumnResizeEnd: () => void;
   /** Selects the header cell of the column at this index. */
   selectCell: (idx: number) => void;
   selectedCellIdx: number | undefined;
@@ -17,7 +16,6 @@ interface HeaderRowProps<R, SR> {
 function HeaderRow<R, SR>({
   columns,
   onColumnResize,
-  onColumnResizeEnd,
   sortColumns,
   onSortColumnsChange,
   selectedCellIdx,
@@ -34,7 +32,7 @@ function HeaderRow<R, SR>({
         <HeaderCell<R, SR>
           key={column.key}
           column={column}
-          {...{ onColumnResize, onColumnResizeEnd, onSortColumnsChange, sortColumns, selectCell }}
+          {...{ onColumnResize, onSortColumnsChange, sortColumns, selectCell }}
           isCellSelected={selectedCellIdx === column.idx}
           shouldFocusGrid={shouldFocusGrid && index === 0}
         />
