@@ -2,11 +2,10 @@ import { type AnyColumn, and, eq, inArray, isNotNull, isNull, or, type SQL, sql 
 import {
   type Access,
   hierarchy as appHierarchy,
+  buildPolicyIndex,
   type ChannelEntityType,
   type ChannelIdColumns,
   entityIdColumnKey,
-  getEntityPolicies,
-  getPolicyPermissions,
   policyMatrix,
 } from 'shared';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
@@ -40,12 +39,12 @@ export const resolveChannelCollectionReadScope = (
   access: Access<ChannelScopeGrant>,
   channelType: Exclude<ChannelEntityType, 'organization'>,
   organizationId: string,
-  { policies: allPolicies = policyMatrix, hierarchy = appHierarchy }: Omit<ReadRules, 'publicGrants'> = {},
+  { policies = policyMatrix, hierarchy = appHierarchy }: Omit<ReadRules, 'publicGrants'> = {},
 ): ChannelCollectionReadScope => {
   if ('visitor' in access) return { orgWide: null, ancestorScopes: [] };
   if (access.isSystemAdmin) return { orgWide: 'all', ancestorScopes: [] };
 
-  const policies = getEntityPolicies(allPolicies, channelType);
+  const policyIndex = buildPolicyIndex(policies, channelType);
   const ancestors = hierarchy.getOrderedAncestors(channelType);
 
   let orgWide: ChannelCollectionReadScope['orgWide'] = null;
@@ -59,7 +58,7 @@ export const resolveChannelCollectionReadScope = (
     const isOrganization = grantLevel === 'organization';
     if (isOrganization && membership.channelId !== organizationId) continue;
 
-    const permissions = getPolicyPermissions(policies, grantLevel, membership.role);
+    const permissions = policyIndex.get(`${grantLevel}:${membership.role}`);
     if (permissions?.read !== 1) continue;
     const managed = permissions.update === 1;
 

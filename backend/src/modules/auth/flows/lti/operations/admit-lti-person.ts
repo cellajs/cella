@@ -1,11 +1,10 @@
 import {
+  buildPolicyIndex,
   buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
   type EntityHierarchy,
   type EntityType,
-  getEntityPolicies,
-  getPolicyPermissions,
   hierarchy,
   type OrganizationRole,
   type PolicyMatrix,
@@ -53,7 +52,7 @@ export const assertBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierar
         );
       if (resolved.elevatedGrants.has(`organization:${organizationRole}`)) throw refusal('is elevated');
       const grants = judged.flatMap((type) =>
-        Object.entries(getPolicyPermissions(getEntityPolicies(policies, type), 'organization', organizationRole) ?? {})
+        Object.entries(buildPolicyIndex(policies, type).get(`organization:${organizationRole}`) ?? {})
           .filter(([, cell]) => cell !== 0)
           .map(([action, cell]) => `${type}.${action} = ${cell}`),
       );

@@ -1,10 +1,9 @@
 import {
   type Access,
+  buildPolicyIndex,
   type ChannelEntityType,
   publicReadGrants as configuredPublicReadGrants,
   type EntityHierarchy,
-  getEntityPolicies,
-  getPolicyPermissions,
   isRowCondition,
   type PolicyMatrix,
   type ProductEntityType,
@@ -63,7 +62,7 @@ const resolveScopes = (
   channels: readonly ChannelEntityType[],
   publicGrants: PublicReadGrants,
 ): CollectionReadFilter => {
-  const entityPolicies = getEntityPolicies(policies, entityType);
+  const policyIndex = buildPolicyIndex(policies, entityType);
   // Scopes of one level, condition and home scoping share an entry, so a member of many channels compiles one IN list.
   const byKey = new Map<string, ReadScope>();
   const add = (channelType: ChannelEntityType, channelId: string, condition?: RowConditionName, homeOnly = false) => {
@@ -88,7 +87,7 @@ const resolveScopes = (
         : membership.organizationId === organizationId && !!membership.channelId && channels.includes(level);
     if (!inOrganization) continue;
 
-    const read = getPolicyPermissions(entityPolicies, level, membership.role)?.read ?? 0;
+    const read = policyIndex.get(`${level}:${membership.role}`)?.read ?? 0;
     const homeOnly = level !== channels[0] && !elevatedGrants.has(`${level}:${membership.role}`);
     if (read === 1 && level === 'organization' && !homeOnly) return { orgWide: true, scopes: [] };
     if (read === 1) add(level, membership.channelId, undefined, homeOnly);

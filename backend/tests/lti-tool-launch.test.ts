@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { decodeJwt, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { nanoid } from 'nanoid';
 import { deleteLtiConnection, getMe, getOrganization, inviteMembers, listMyMemberships } from 'sdk';
-import { appConfig, getEntityPolicies, getPolicyPermissions, hierarchy, policyMatrix } from 'shared';
+import { appConfig, buildPolicyIndex, hierarchy, policyMatrix } from 'shared';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -72,7 +72,7 @@ overrideConfig(appConfig.has, { ltiPlatform: true });
 /** The organization role of a person whose context role is the top one: the highest that may not update the organization. */
 const topLtiOrganizationRole = hierarchy
   .getRoles('organization')
-  .find((role) => getPolicyPermissions(getEntityPolicies(policyMatrix, 'organization'), 'organization', role)?.update !== 1);
+  .find((role) => buildPolicyIndex(policyMatrix, 'organization').get(`organization:${role}`)?.update !== 1);
 
 describe('LTI launch at the app as an LTI tool', async () => {
   const call = await createAppClient();

@@ -51,6 +51,19 @@ describe('missing policy rows', () => {
   });
 });
 
+describe('a channel role set twice', () => {
+  it('is refused, whichever call would win', () => {
+    expect(() =>
+      configureWidePermissions(({ entityType, channels }) => {
+        if (entityType === 'attachment') {
+          channels.organization[memberRole]({ read: 1 });
+          channels.organization[memberRole]({ read: 'own' });
+        }
+      }),
+    ).toThrow(`"organization.${memberRole}" is set twice on 'attachment'`);
+  });
+});
+
 describe('row conditions on create', () => {
   const configure = configureWidePermissions;
 

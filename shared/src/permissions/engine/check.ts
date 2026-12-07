@@ -39,7 +39,7 @@ export const getMembershipIndex = <T extends AccessMembership>(memberships: T[])
   return index;
 };
 
-/** Indexes one entity type's policies by channel type and role. */
+/** Indexes one entity type's policies by channel type and role: the matrix's one reader, for the engine and the list scopes alike. */
 export const buildPolicyIndex = (policies: PolicyMatrix, entityType: EntityType): PolicyIndex => {
   const index: PolicyIndex = new Map();
   const entityPolicies = policies[entityType] ?? [];

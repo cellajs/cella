@@ -5,22 +5,18 @@ import { type AccessScopes, deriveAccessScopes } from './access-scopes.ts';
 import { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import type { PublicReadGrants } from './public-read.ts';
 import { isRowCondition } from './row-conditions.ts';
-import type {
-  ChannelPolicyBuilder,
-  EntityActionPermissions,
-  EntityPolicies,
-  PolicyCallback,
-  PolicyConfiguration,
-  PolicyEntry,
-  PolicyMatrix,
-  PolicySetter,
-} from './types.ts';
+import type { ChannelPolicyBuilder, EntityPolicies, PolicyCallback, PolicyConfiguration, PolicyEntry, PolicyMatrix, PolicySetter } from './types.ts';
 
 const createChannelPolicyBuilder = (entityType: EntityType, channelType: ChannelEntityType, roles: readonly EntityRole[], entries: PolicyEntry[]) => {
   const builder: Record<string, PolicySetter> = {};
 
   for (const role of roles) {
     builder[role] = (permissions) => {
+      if (entries.some((entry) => entry.channelType === channelType && entry.role === role)) {
+        throw new Error(
+          `[Permission] "${channelType}.${role}" is set twice on '${entityType}'. Set each channel role once, with all its actions in one call.`,
+        );
+      }
       // Expand to a full record so the engine always reads an explicit value; an omitted action
       // defaults to 0 (denied).
       const fullPermissions = recordFromKeys(appConfig.entityActions, (action) => {
@@ -58,7 +54,8 @@ export interface PermissionsConfigResult {
 /**
  * Builds the policy matrix, the public read grants and the access scopes from the app's callback, which runs once per
  * channel and product type and once for `user`; an omitted action denies. @see public-read.ts
- * @throws Error for a `user` cell other than `read: 1`, for public read on `user`, and when the callback throws for `user`.
+ * @throws Error for a channel role set twice on one type, a `user` cell other than `read: 1`, public read on `user`, and
+ * when the callback throws for `user`.
  */
 export const configurePermissions = (
   entityTypes: readonly EntityType[],
@@ -110,7 +107,3 @@ export const configurePolicyMatrix = (entityTypes: readonly EntityType[], callba
 
 /** Total lookup: an entity type the matrix does not cover yields no entries, which the engine reads as denied. */
 export const getEntityPolicies = (policies: PolicyMatrix, entityType: EntityType): EntityPolicies => policies[entityType] ?? [];
-
-/** A channel/role pair with no entry yields `undefined`, which callers read as denied. */
-export const getPolicyPermissions = (policies: EntityPolicies, channelType: string, role: string): EntityActionPermissions | undefined =>
-  policies.find((policy) => policy.channelType === channelType && policy.role === role)?.permissions;

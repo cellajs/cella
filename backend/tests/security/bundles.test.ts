@@ -13,7 +13,7 @@ import {
   type StartBundleVolumeResponse,
   startBundleVolume,
 } from 'sdk';
-import { appConfig, getEntityPolicies, getPolicyPermissions, policyMatrix } from 'shared';
+import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'shared';
 import { bundleLimits, liveBundlesPerCreator } from 'shared/bundle/limits';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +38,7 @@ const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 
-type EntityActionPermissions = NonNullable<ReturnType<typeof getPolicyPermissions>>;
+type EntityActionPermissions = NonNullable<ReturnType<PolicyIndex['get']>>;
 
 /**
  * The bundle policy these tests assume for the organization's most privileged role and its default one, set for each
@@ -52,7 +52,7 @@ function assumeBundlePolicy() {
   let saved: [EntityActionPermissions, EntityActionPermissions][] = [];
   beforeEach(() => {
     saved = assumed.map(([role, cells]) => {
-      const permissions = getPolicyPermissions(getEntityPolicies(policyMatrix, 'bundle'), 'organization', role);
+      const permissions = buildPolicyIndex(policyMatrix, 'bundle').get(`organization:${role}`);
       if (!permissions) throw new Error(`The bundle policy has no organization row for ${role}`);
       const before = { ...permissions };
       Object.assign(permissions, cells);

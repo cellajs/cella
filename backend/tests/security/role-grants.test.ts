@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { batchDeleteMembers, createApiKey, createServiceAccount, updateMembership, updateServiceAccount } from 'sdk';
-import { type EntityRole, getEntityPolicies, getPolicyPermissions, type OrganizationRole, policyMatrix } from 'shared';
+import { buildPolicyIndex, type EntityRole, type OrganizationRole, policyMatrix } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -48,7 +48,7 @@ interface Row {
  */
 describe('Role grants above the actor', async () => {
   const call = await createAppClient();
-  const memberCell = getPolicyPermissions(getEntityPolicies(policyMatrix, 'organization'), 'organization', memberRole);
+  const memberCell = buildPolicyIndex(policyMatrix, 'organization').get(`organization:${memberRole}`);
   if (!memberCell) throw new Error(`The organization policy has no cell for ${memberRole}`);
   const configured = { ...memberCell };
 
