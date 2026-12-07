@@ -21267,7 +21267,7 @@
         "tags": ["requests", "cella"],
         "summary": "Delete requests",
         "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
           "required": true,
@@ -22482,7 +22482,7 @@
         "tags": ["system", "cella"],
         "summary": "Invite to system",
         "description": "Invites one or more users to the system via email. Can be used to onboard system level users or admins.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
@@ -22631,8 +22631,8 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user comes back in `rejectedIds`.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
           "required": true,
@@ -22727,7 +22727,7 @@
         "tags": ["system", "cella"],
         "summary": "Update user",
         "description": "Updates a user identified by ID.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -22767,13 +22767,6 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "languageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "newsletter": {
-                    "type": "boolean"
-                  },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
@@ -22810,13 +22803,6 @@
                     "minLength": 1,
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "languageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "newsletter": {
-                    "type": "boolean"
                   },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
@@ -23008,7 +22994,7 @@
         "tags": ["system", "cella"],
         "summary": "Newsletter to members",
         "description": "Sends a newsletter to members of one or more specified organizations.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -23398,7 +23384,7 @@
         "tags": ["tenants", "cella"],
         "summary": "Update a tenant",
         "description": "Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24113,7 +24099,7 @@
         "x-enabled-by": {
           "strategy": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24236,7 +24222,7 @@
         "x-enabled-by": {
           "strategy": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24413,7 +24399,7 @@
         "x-enabled-by": {
           "strategy": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {

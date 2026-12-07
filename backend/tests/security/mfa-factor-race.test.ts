@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
-import { adminDb, createTotpUser } from '../helpers';
+import { adminDb, createTotpUser, insertPasskey } from '../helpers';
 import { createAppClient } from '../test-client';
-import { clearSecurityTestData, insertPasskey, passkeysOf } from './helpers';
+import { clearSecurityTestData, passkeysOf } from './helpers';
 import { insertSteppedUpSession } from './session-helpers';
 
 /** A point inside the MFA toggle's transaction: after its factor check under the lock, before it writes the flag. */

@@ -3983,8 +3983,6 @@ export const zUpdateUserBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .nullish(),
-  languageCode: z.enum(['en']).optional(),
-  newsletter: z.boolean().optional(),
   thumbnailUrl: z.string().max(2048).nullish(),
   slug: z
     .string()

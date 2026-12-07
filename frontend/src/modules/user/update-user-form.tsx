@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { User } from 'sdk';
-import { zUpdateUserBody } from 'sdk/zod.gen';
+import { zUpdateMeBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
 import { useBeforeUnload } from '~/hooks/use-before-unload';
@@ -22,7 +22,7 @@ import { useUpdateUser } from '~/modules/user/query';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';
 
-const formSchema = zUpdateUserBody.pick({ thumbnailUrl: true, givenName: true, familyName: true, slug: true, languageCode: true, newsletter: true });
+const formSchema = zUpdateMeBody.pick({ thumbnailUrl: true, givenName: true, familyName: true, slug: true, languageCode: true, newsletter: true });
 
 type FormValues = z.infer<typeof formSchema>;
 

@@ -5,10 +5,10 @@ import { baseDb } from '#/db/db';
 import { activeDaysTable } from '#/modules/actors/active-days-db';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { defaultHeaders } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, expectRefusal, sessionsOf } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, expectRefusal, insertPasskey, sessionsOf } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
-import { insertPasskey, passkeysOf } from './helpers';
+import { passkeysOf } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 

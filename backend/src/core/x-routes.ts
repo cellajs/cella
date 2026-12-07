@@ -74,6 +74,13 @@ const assertGuardOrder = (route: string, xMiddlewares: XMiddlewareHandler[]): Se
   return provided;
 };
 
+/** Refuses at load a system admin write that lacks a recent second factor: a route behind `sysAdminGuard` that is no `get` lists `stepUpFactorGuard`. */
+const assertSystemWriteStepsUp = (route: string, method: string, xMiddlewares: XMiddlewareHandler[]) => {
+  const guards = new Set(xMiddlewares.map((mw) => mw.name));
+  if (method === 'get' || !guards.has('sysAdminGuard') || guards.has('stepUpFactorGuard')) return;
+  throw new Error(`[routes] ${route}: a system admin write needs a second factor proven on the session. Add stepUpFactorGuard to xGuard.`);
+};
+
 /**
  * Whether an anonymous session is kept out of the route: it reaches a tenant's routes through its memberships, which
  * the tenant guard binds it to, and every other route that authenticates it only when the route admits it (`xAnonymous`).
@@ -234,6 +241,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   // Each marked middleware, then the limiters a guard runs itself, so the document lists them and their errors.
   const xMiddlewares = [...switchGate, ...extensionMiddleware, ...existing.filter(isMarked)].flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   const provided = assertGuardOrder(route, xMiddlewares);
+  assertSystemWriteStepsUp(route, config.method, xMiddlewares);
   if (!provided.has('actor') && !provided.has('public')) {
     throw new Error(
       `[routes] ${route}: no guard in xGuard proves who acts. Start it with a guard that authenticates, or use [publicGuard] for a route anyone may call.`,

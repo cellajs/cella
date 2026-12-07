@@ -1,9 +1,9 @@
 import { nanoid } from 'nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cookieChange, createTestUser, expectRefusal, sessionsOf } from '../helpers';
+import { cookieChange, createTestUser, expectRefusal, insertPasskey, sessionsOf } from '../helpers';
 import { type PasskeyAssertion, type SoftwarePasskey, softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, insertPasskey, passkeyChallenge, passkeySignIn, passkeysOf } from './helpers';
+import { clearSecurityTestData, passkeyChallenge, passkeySignIn, passkeysOf } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
