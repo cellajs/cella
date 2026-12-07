@@ -63,7 +63,7 @@ CDC tracks the tables in the backend's entity and resource table maps and ignore
 
 ### Collect
 
-Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it drop the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush.
+Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it drop the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush. A transaction over the change limit leaves no activities, whoever wrote it: CDC discards it, names it in an incident and rebuilds the books.
 
 ### Record
 
@@ -78,6 +78,8 @@ After the commit CDC hands the changes to the API. Product rows go as one messag
 The API opens each write transaction with a context message: the actor, the proof it acted with, the request and its trace, and where the request came from, as hashes. CDC records that context with each change of the transaction. A change without one records `source: none`, as a write from a console, a migration or the retention procedure does.
 
 A security event, such as a sign-in or a refused request, is a message of its own outside any transaction. CDC records it once, however often it is delivered, and it outlives the rollback of the request it refused.
+
+A context message or a security event is as trustworthy as SQL the runtime role runs: any login can emit one. An activity names the actor its transaction claimed.
 
 ## Internal API socket
 
