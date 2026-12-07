@@ -172,7 +172,7 @@ const envSchema = z
     ...appEnvShape,
   })
   .superRefine((values, ctx) => {
-    for (const name of missingServiceSecrets(values)) {
+    for (const name of missingServiceSecrets(values, appConfig.services)) {
       ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required when SERVICE=${values.SERVICE}` });
     }
     for (const [name, message] of appEnvIssues(values)) ctx.addIssue({ code: 'custom', path: [name], message });

@@ -53,11 +53,28 @@ function withAppWorkerReaders(readers: Record<ServiceSecret, readonly ProcessSer
   return readers;
 }
 
+/** A service an app may switch off in `appConfig.services`, with secrets that exist for it alone. */
+type SwitchedService = 'cdc' | 'yjs';
+
+/** The service each such secret exists for, the switch its routes name in `xEnabledBy`. */
+const secretSwitches: Readonly<Partial<Record<ServiceSecret, SwitchedService>>> = {
+  CDC_SECRET: 'cdc',
+  YJS_TOKEN_PRIVATE_KEY: 'yjs',
+  YJS_RELAY_SECRET: 'yjs',
+};
+
 /**
  * The service-bound secrets a process running `values.SERVICE` reads and `values` lacks.
  * @param values - Environment values; an empty string counts as absent.
+ * @param services - `appConfig.services`: the secret of a service switched off there is never missing.
  * @returns The missing secret names, in table order.
  */
-export function missingServiceSecrets(values: { SERVICE: ProcessService } & Partial<Record<ServiceSecret, unknown>>): ServiceSecret[] {
-  return serviceSecretNames.filter((name) => serviceSecrets[name].includes(values.SERVICE) && !values[name]);
+export function missingServiceSecrets(
+  values: { SERVICE: ProcessService } & Partial<Record<ServiceSecret, unknown>>,
+  services: Readonly<Record<SwitchedService, { enabled: boolean }>>,
+): ServiceSecret[] {
+  return serviceSecretNames.filter((name) => {
+    const service = secretSwitches[name];
+    return (!service || services[service].enabled) && serviceSecrets[name].includes(values.SERVICE) && !values[name];
+  });
 }
