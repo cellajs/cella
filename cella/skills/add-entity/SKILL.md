@@ -296,6 +296,8 @@ exist need a data migration that gives them the new id column.
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
   Keep the four share columns out of the create and update bodies: the contract refuses them at load.
+  Declare `visitorView: <name>VisitorView` in the backend module, a `VisitorView` whose schema holds what a
+  visitor reads and no id but the row's own and its files', copied from `attachment-visitor-view.ts`.
 - **Notifications**: `notifications: true` in the backend module (or the readers of
   `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

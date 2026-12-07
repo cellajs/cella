@@ -5763,9 +5763,11 @@ export type PreviewChannelLinkErrors = {
    */
   400: BadRequestError;
   /**
-   * Not found
+   * Link refused
+   *
+   * A channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there.
    */
-  404: NotFoundError;
+  404: unknown;
   /**
    * Too many requests
    */
@@ -5797,9 +5799,11 @@ export type PreviewProductLinkErrors = {
    */
   400: BadRequestError;
   /**
-   * Not found
+   * Link refused
+   *
+   * A channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there.
    */
-  404: NotFoundError;
+  404: unknown;
   /**
    * Too many requests
    */

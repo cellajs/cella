@@ -1,5 +1,5 @@
 import { appConfig, isBoundRow } from 'shared';
-import { type FileKindName, fileKindOf } from 'shared/file-kind';
+import { fileKindOf } from 'shared/file-kind';
 import { buildNotificationLink } from 'shared/notification-link';
 import { formatBytes } from 'shared/utils/format-bytes';
 import type { DbContext } from '#/core/context';
@@ -9,22 +9,9 @@ import type { LinkedChannel, LinkPreview } from '#/lib/module';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
 import { findAttachmentHost, findLinkedAttachment } from '#/modules/attachment/attachment-queries';
+import { kindWords } from '#/modules/attachment/attachment-visitor-view';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findMovedEntityId } from '#/modules/numbering/numbering-queries';
-
-const kindWords: Record<FileKindName, string> = {
-  spreadsheet: 'Spreadsheet',
-  presentation: 'Presentation',
-  archive: 'Archive',
-  image: 'Image',
-  video: 'Video',
-  audio: 'Audio',
-  json: 'JSON file',
-  pdf: 'PDF',
-  document: 'Document',
-  text: 'Text file',
-  file: 'File',
-};
 
 const notFound = () => new AppError(404, 'not_found', 'warn', { entityType: 'attachment', willRedirect: true });
 

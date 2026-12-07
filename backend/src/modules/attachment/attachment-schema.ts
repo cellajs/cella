@@ -148,3 +148,14 @@ export const attachmentPresignedUrlsBodySchema = z.object({
 });
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
+
+/** What a share link of an attachment shows a visitor: the file, and nothing of where it lives or who keeps it. */
+export const attachmentVisitorViewSchema = z.object({
+  id: validUuidSchema,
+  name: z.string(),
+  filename: z.string(),
+  contentType: z.string(),
+  convertedContentType: z.union([z.string(), z.null()]),
+  size: z.number().int(),
+  variants: z.array(attachmentVariantSchema).openapi({ description: 'The stored files of the attachment a visitor may sign, `original` first.' }),
+});

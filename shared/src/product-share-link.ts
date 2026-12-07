@@ -16,3 +16,10 @@ export const productShareLink = (code: string, entityType: ProductEntityType, nu
   const letter = productLinkLetter(entityType);
   return `${linkOrigin}/${code}${letter && number > 0 ? `/${letter}${number}` : ''}`;
 };
+
+/**
+ * The app page a share link sends a browser on to: the row's tenant and type in the path, its code in the fragment,
+ * which no server receives and no `Referer` carries. `share` is no tenant id, which has six characters.
+ */
+export const sharedRowUrl = (tenantId: string, entityType: ProductEntityType, code: string): string =>
+  `${frontendOrigin}/share/${tenantId}/${entityType}#code=${code}`;

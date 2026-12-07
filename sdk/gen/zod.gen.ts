@@ -2449,15 +2449,15 @@ export const zImportLinkImageResponse = zImageAsset;
 export const zPreviewChannelLinkPath = z.object({
   code: z
     .string()
-    .length(7)
-    .regex(/^[0-9][a-z0-9]{6}$/),
+    .max(12)
+    .regex(/^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$/),
 });
 
 export const zPreviewProductLinkPath = z.object({
   code: z
     .string()
-    .length(7)
-    .regex(/^[0-9][a-z0-9]{6}$/),
+    .max(12)
+    .regex(/^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$/),
   key: z
     .string()
     .max(11)

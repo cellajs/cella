@@ -2515,7 +2515,7 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
 /**
  * Preview channel link
  *
- * Serves the link preview of the channel a code names and sends a browser on to it: the target of its share link.
+ * Serves the link preview of the channel a 7-character code names and sends a browser on to it: the target of its share link. A 12-character code is a share: the preview of the one row that holds it, from its visitor view, which sends a browser on to the app page of the share.
  *
  * **GET /links/{code}** ·· [previewChannelLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
  *
@@ -2535,7 +2535,7 @@ export const previewChannelLink = <ThrowOnError extends boolean = true>(
 /**
  * Preview product link
  *
- * Serves the link preview of a product named by its number in the channel a code names, such as `t42`, and sends a browser on to it.
+ * Serves the link preview of a product named by its number in the channel a 7-character code names, such as `t42`, and sends a browser on to it. After a 12-character share code the key is a label: it must name the shared row, and it opens nothing.
  *
  * **GET /links/{code}/{key}** ·· [previewProductLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
  *

@@ -472,7 +472,7 @@
     },
     {
       "name": "links",
-      "description": "Share links: `/{code}` names a channel by the code it was given at creation, and `/{code}/t42` a numbered product in it. The routes serve the preview a module declares for it, which unfurls in chats and sends a browser on into the app.",
+      "description": "Share links: a 7-character `/{code}` names a channel by the code it was given at creation, and `/{code}/t42` a numbered product in it. A 12-character code opens the one product row shared under it. The routes serve the preview a module declares for it, which unfurls in chats and sends a browser on into the app.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -13826,16 +13826,15 @@
         "operationId": "previewChannelLink",
         "tags": ["links", "cella"],
         "summary": "Preview channel link",
-        "description": "Serves the link preview of the channel a code names and sends a browser on to it: the target of its share link.",
+        "description": "Serves the link preview of the channel a 7-character code names and sends a browser on to it: the target of its share link. A 12-character code is a share: the preview of the one row that holds it, from its visitor view, which sends a browser on to the app page of the share.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "minLength": 7,
-              "maxLength": 7,
-              "pattern": "^[0-9][a-z0-9]{6}$"
+              "maxLength": 12,
+              "pattern": "^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$"
             },
             "required": true,
             "name": "code",
@@ -13850,7 +13849,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "$ref": "#/components/responses/NotFoundError"
+            "description": "Link refused\n\nA channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -13864,16 +13863,15 @@
         "operationId": "previewProductLink",
         "tags": ["links", "cella"],
         "summary": "Preview product link",
-        "description": "Serves the link preview of a product named by its number in the channel a code names, such as `t42`, and sends a browser on to it.",
+        "description": "Serves the link preview of a product named by its number in the channel a 7-character code names, such as `t42`, and sends a browser on to it. After a 12-character share code the key is a label: it must name the shared row, and it opens nothing.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "minLength": 7,
-              "maxLength": 7,
-              "pattern": "^[0-9][a-z0-9]{6}$"
+              "maxLength": 12,
+              "pattern": "^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$"
             },
             "required": true,
             "name": "code",
@@ -13898,7 +13896,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "$ref": "#/components/responses/NotFoundError"
+            "description": "Link refused\n\nA channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
