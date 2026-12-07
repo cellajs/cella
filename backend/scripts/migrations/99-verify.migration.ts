@@ -76,6 +76,19 @@ BEGIN
     missing := array_append(missing, 'role:runtime_role:bypasses-rls');
   END IF;
 
+  -- Name resolution: owner sessions search public, then their temporary tables. A schema the runtime role could create,
+  -- or one named after a login, is where a planted object waits for a session without that setting.
+  IF has_database_privilege('runtime_role', current_database(), 'CREATE') THEN
+    missing := array_append(missing, 'database-create:runtime_role');
+  END IF;
+  missing := missing || ARRAY(
+    SELECT 'schema-named-after-login:' || n.nspname FROM pg_namespace n JOIN pg_roles r ON r.rolname = n.nspname WHERE r.rolcanlogin);
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_db_role_setting
+    WHERE setrole = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (setconfig)
+      AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
+  ) THEN missing := array_append(missing, 'role-setting:admin_role:search_path'); END IF;
+
   -- Functions (created unconditionally by their blocks)
   missing := missing || ARRAY(
     SELECT 'function:' || e.fn FROM unnest(${textArray(functionNames)}) AS e(fn)
@@ -171,7 +184,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role not BYPASSRLS`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role not BYPASSRLS and without database CREATE, no schema named after a login, admin_role's search_path`,
     ],
   };
 }

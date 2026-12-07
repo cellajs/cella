@@ -148,6 +148,11 @@ ${readOnlyTables.map((t) => `    GRANT SELECT ON ${t} TO runtime_role;`).join('\
     -- Grants: pg_catalog usage for JSONB operators
     GRANT USAGE ON SCHEMA pg_catalog TO runtime_role;
 
+    -- Every owner session, a pool outside createPgConnection and an operator's psql included, resolves names in public
+    -- first and its temporary tables last. A role may set its own defaults, and one row per database lets the
+    -- databases of one server migrate at once.
+    EXECUTE format('ALTER ROLE admin_role IN DATABASE %I SET search_path = public, pg_temp', current_database());
+
     RAISE NOTICE 'RLS setup complete.';
   EXCEPTION WHEN OTHERS THEN
     -- Fail LOUDLY: swallowing this rolled back ownership, RLS and every grant in
