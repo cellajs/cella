@@ -2,10 +2,19 @@ import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { useSyncExternalStore } from 'react';
-import { type Attachment, getAttachment, type ListAttachmentsData, listAttachments } from 'sdk';
+import {
+  type Attachment,
+  getAttachment,
+  type ListAttachmentsData,
+  listAttachments,
+  type OpenAttachmentShareResponse,
+  openAttachmentShare,
+  presignAttachmentShareUrls,
+} from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
 import type { ApiError } from '~/lib/api';
+import type { VisitorViewProps } from '~/lib/entity-modules';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import type {
   CreateAttachmentInput,
@@ -26,6 +35,7 @@ import {
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, cacheUpdate, cancelKeepingMark, removeDetailQueriesById, writeKeepingMark } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
@@ -354,6 +364,36 @@ export const useAttachmentUnshareMutation = () => {
     onSuccess: (_data, variables) => patchCachedShare(queryClient, variables, { shared: false, shareEndsAt: null }),
   });
 };
+
+/** A visitor's read of the file a share code opens, through the share's own route alone. */
+export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>
+  useQuery({
+    ...useVisitorQueryOptions('attachment'),
+    queryFn: ({ signal }) => openAttachmentShare({ path: { tenantId }, body: { shareCode }, signal }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/** Signs again before a URL signed under a share expires, which it does after 15 minutes at most. */
+const shareResignMs = 10 * 60 * 1000;
+
+/** URLs of a shared file's variants, signed by the share's own route alone, again while the page is visible and on its return to view. */
+export const useSharedAttachmentUrls = (
+  { tenantId, shareCode }: VisitorViewProps,
+  attachmentId: string,
+  variants: OpenAttachmentShareResponse['variants'],
+) =>
+  useQuery({
+    ...useVisitorQueryOptions('attachment-urls'),
+    queryFn: ({ signal }) =>
+      presignAttachmentShareUrls({
+        path: { tenantId },
+        body: { shareCode, items: variants.map((variant) => ({ attachmentId, variant })) },
+        signal,
+      }),
+    staleTime: shareResignMs,
+    refetchInterval: shareResignMs,
+    refetchOnWindowFocus: true,
+  });
 
 /** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
 export const prepareAttachmentDelete = (

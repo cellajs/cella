@@ -294,7 +294,11 @@ exist need a data migration that gives them the new id column.
   Declare `visitorView: <name>VisitorView` in the backend module, a `VisitorView` whose schema holds what a
   visitor reads and no id but the row's own and its files', copied from `attachment-visitor-view.ts`, and mount
   `{ path: '/public/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
-  which adds the visitor's `~open-share` and `~presign-share-urls`.
+  which adds the visitor's `~open-share` and `~presign-share-urls`. On the frontend, copy the attachment's
+  `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its `attachment-visitor-view.tsx` as
+  the type's view, which the module's `product` declares lazily as `visitorView`. Offer the share in the row menu
+  with `ShareLinkForm` over the type's `~share` and `~unshare` mutations (`share-attachment.tsx`), and show
+  `ShareMark` in a column.
 - **Notifications**: `notifications: true` in the backend module (or the readers of
   `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

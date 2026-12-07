@@ -25,6 +25,7 @@ Routes are files in `src/routes/`, and the router's Vite plugin generates `route
 - `_public/`: pages anyone can open, with `_marketing/`, `auth/` and `docs/` below it.
 - `_app/`: pages behind sign-in. Its `beforeLoad` is the gate: a signed-out visit goes to sign in and comes back. A page under `_public` that needs an account calls `requireSession` in its own `beforeLoad`.
 - `_app/$tenantId.$organizationSlug/`: pages inside one organization.
+- `share.$tenantId.$entityType.tsx`: a share link's page, outside both layouts, since it reads no session.
 
 A layout names itself in `staticData.boundary`. The router's default error and not-found components read from it which layouts still stand around a failed route, and from `staticData.errorHome` where their home button leads. A route whose loader or page throws `notFound()` declares `notFoundComponent` itself. A load that outlasts a second shows the default pending spinner where the page will be.
 

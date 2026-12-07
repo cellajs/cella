@@ -1099,6 +1099,8 @@
   "share.link": "Share link",
   "share.link.text": "Whoever holds the link opens <strong>{{name}}</strong> without an account, until the share ends.",
   "share.offline.text": "You are offline. Sharing needs a connection.",
+  "share.opens_nothing": "This link opens nothing",
+  "share.opens_nothing.text": "Its share may have ended, or what it opened is gone. Ask whoever sent the link for a new one.",
   "share.until": "Shared until {{date}}",
   "share.without_end": "Shared with no end date",
   "shared": "Shared",

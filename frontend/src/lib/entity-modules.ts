@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';
 import { onFrontendModuleRegister } from '~/lib/module';
 import type { BundleSection } from '~/modules/bundle/types';
@@ -54,7 +55,15 @@ export interface ProductModuleConfig {
   bundleSection?: BundleSection;
   /** The page that lists these rows when it is not their channel's own, such as a settings card its `hash` names; a deep link opens it. */
   pageRoute?: (location: ProductLocation) => ProductPageRoute;
+  /**
+   * What a share link's page shows of one of these rows, the frontend half of the backend module's `visitorView`. It
+   * reads through the type's `open<Type>Share` and `presign<Type>ShareUrls` alone; a type without one opens nothing there.
+   */
+  visitorView?: ComponentType<VisitorViewProps>;
 }
+
+/** The share a visitor's page presents: the code comes from the page's fragment and stays in memory. */
+export type VisitorViewProps = { tenantId: string; shareCode: string };
 
 /** A product's own page, and the section of it a link scrolls to. */
 export type ProductPageRoute = ChannelRoute & { hash?: string };
@@ -129,6 +138,8 @@ export const getDeclaredBundleSection = (entityType: ProductEntityType): BundleS
 export const getDeclaredChannelBundleSection = (entityType: ChannelEntityType): BundleSection | undefined => channels.get(entityType)?.bundleSection;
 
 export const getProductPageRoute = (entityType: ProductEntityType) => products.get(entityType)?.pageRoute;
+
+export const getVisitorView = (entityType: ProductEntityType) => products.get(entityType)?.visitorView;
 
 /** Icon for a product's per-member stat column; the members table falls back to a generic one. */
 export const getMemberStatIcon = (entityType: ProductEntityType): IconComponent | undefined => products.get(entityType)?.memberStatIcon;
