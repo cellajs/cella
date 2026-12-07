@@ -2,6 +2,7 @@ import { and, eq, getColumns, inArray, isNull, or, type SQL, sql } from 'drizzle
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type Access, entityIdColumnKey, type RowConditionName } from 'shared';
 import { bindingColumnOf } from '#/db/binding-columns';
+import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import type { CollectionReadFilter } from '#/permissions/collection-scope';
 
 /** A never-matching predicate: the SQL analogue of a check-form returning `false`. */
@@ -32,14 +33,14 @@ const compileRowConditionSql = (name: RowConditionName, table: AnyPgTable, acces
  * The predicate of a product list, never unset: an empty scope cannot become a missing filter that leaks the table.
  * An org-wide filter reads the rows of `organizationId`, a filter without scopes reads none, and any other filter
  * OR-combines its scopes: per scope, its level's id column in its ids, its condition, and NULL in the columns of
- * `deeperChannels`.
+ * `deeperChannels`. A draft is on no list, its author's included.
  * @param organizationId - The organization the filter was resolved for.
  */
 export const buildCollectionReadWhere = (filter: CollectionReadFilter, table: AnyPgTable, access: Access, organizationId: string): SQL => {
   const where = readScopeWhere(filter, table, access, organizationId);
   // A bound row is part of its host and read only through it, on no list of its own type.
   const bindingColumn = bindingColumnOf(table);
-  return bindingColumn ? (and(where, isNull(bindingColumn)) ?? where) : where;
+  return and(where, bindingColumn && isNull(bindingColumn), publishedRowsPredicate(table)) ?? where;
 };
 
 /** The scopes of {@link buildCollectionReadWhere} as one predicate. */

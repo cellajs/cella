@@ -1,4 +1,4 @@
-import { eq, getColumns, isNotNull, or, type SQL } from 'drizzle-orm';
+import { and, eq, getColumns, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 
 /** Type guard: the table declares the opt-in `publishedAt` draft column. */
@@ -18,4 +18,11 @@ export function draftVisibleRowsPredicate(table: AnyPgTable, actorId: string): S
   const { createdBy } = getColumns(table) as Record<string, PgColumn | undefined>;
   if (!createdBy) return isNotNull(table.publishedAt);
   return or(isNotNull(table.publishedAt), eq(createdBy, actorId));
+}
+
+/** The actor's own drafts, which no list holds. Undefined for a table without drafts or without `createdBy`. */
+export function ownDraftsPredicate(table: AnyPgTable, actorId: string): SQL | undefined {
+  if (!hasPublishedAt(table)) return undefined;
+  const { createdBy } = getColumns(table) as Record<string, PgColumn | undefined>;
+  return createdBy && and(isNull(table.publishedAt), eq(createdBy, actorId));
 }

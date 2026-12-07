@@ -5,7 +5,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { homeChannelIdSql } from '#/db/utils/home-channel';
-import { hasPublishedAt, publishedRowsPredicate } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/published-predicate';
 import { seenByTable } from '#/modules/seen/seen-by-db';
 import { getEntityTable } from '#/tables';
 import { isoDateAgo } from '#/utils/iso-date';
@@ -54,8 +54,6 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
       or(...cutoffGroups.map(({ cutoff, ids }) => and(inArray(channelIdColumn, ids), gt(recency, cutoff)))),
       sql`NOT EXISTS (SELECT 1 FROM ${seenByTable} WHERE ${seenByTable.userId} = ${userId} AND ${seenByTable.productId} = ${orgTable.id})`,
       hasDeletedAt(entityTable) ? isNull(entityTable.deletedAt) : undefined,
-      // Feed parity: unpublished drafts are hidden from every feed, so they are never unseen.
-      publishedRowsPredicate(entityTable),
       scopeWhere,
     ];
 

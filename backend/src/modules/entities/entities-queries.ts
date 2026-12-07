@@ -6,7 +6,7 @@ import type { ActorContext, DbContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
-import { hasPublishedAt, publishedRowsPredicate } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/published-predicate';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
@@ -241,14 +241,12 @@ export const findChangedEntityDeltaIds = async (
 ) => {
   const table = getEntityTable(entityType);
   const deletedAtSelect = hasDeletedAt(table) ? sql.raw('deleted_at') : sql.raw('NULL');
-  // Drafts are outside the sync engine, so their seq bumps must not yield ids to sync back.
-  const published = publishedRowsPredicate(table);
 
   // pg returns an int8 `seq` as text and a timestamptz as a Date.
   const result = await ctx.var.db.execute<{ id: string; deletedAt: Date | null; seq: string }>(sql`
     SELECT id, ${deletedAtSelect} AS "deletedAt", seq
     FROM ${table}
-    WHERE seq > ${afterSeq} AND organization_id = ${organizationId}${published ? sql` AND ${published}` : sql``} AND ${readWhere}
+    WHERE seq > ${afterSeq} AND organization_id = ${organizationId} AND ${readWhere}
     LIMIT ${limit}
   `);
 

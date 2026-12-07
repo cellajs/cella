@@ -1,9 +1,9 @@
-import { eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
+import { eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import type { SeenTrackedProductType } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantContext } from '#/db/tenant-context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
-import { draftVisibleRowsPredicate } from '#/db/utils/published-predicate';
+import { ownDraftsPredicate } from '#/db/utils/published-predicate';
 import { findSeenCandidates, insertSeenBy, type OrgScopedEntityTable, seenRecencySql, seenWindowStart } from '#/modules/seen/seen-queries';
 import { accessFrom } from '#/permissions/access';
 import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
@@ -28,15 +28,15 @@ export async function markSeenOp(ctx: UserContext, entityIds: string[], productT
   const access = accessFrom(ctx);
   const readFilter = resolveCollectionReadFilter(access, productType, organization.id);
 
+  const readWhere = buildCollectionReadWhere(readFilter, entityTable, access, organization.id);
+  const ownDrafts = ownDraftsPredicate(entityTable, user.id);
   const filters: SQL[] = [
     inArray(orgTable.id, entityIds),
     eq(orgTable.organizationId, organization.id),
     gt(seenRecencySql(orgTable), seenWindowStart()),
-    buildCollectionReadWhere(readFilter, entityTable, access, organization.id),
+    (ownDrafts && or(readWhere, ownDrafts)) ?? readWhere,
   ];
   if (hasDeletedAt(entityTable)) filters.push(isNull(entityTable.deletedAt));
-  const draftVisible = draftVisibleRowsPredicate(entityTable, user.id);
-  if (draftVisible) filters.push(draftVisible);
 
   // Use tenantContext to set RLS session vars; entity tables have row-level security.
   const newCount = await tenantContext(ctx, async (txCtx) => {

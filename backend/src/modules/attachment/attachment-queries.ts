@@ -9,7 +9,6 @@ import { imageColumns } from '#/db/storage-columns';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import { exactTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
 import { homeChannelId } from '#/db/utils/number-column';
-import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import { requestScopeWhere } from '#/db/utils/request-scope';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
@@ -84,19 +83,15 @@ interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentLis
 }
 
 /**
- * A page of attachments with their audit users and view counts. Normal reads hide deleted rows and every read hides
- * unpublished drafts; a range read passes deleted rows through so caches can drop them. The total is the page length
- * for a range read, the `e:c:attachment` counter for an org-wide read without search, else a COUNT.
+ * A page of attachments with their audit users and view counts, of the rows `filters` admit. Normal reads hide deleted
+ * rows; a range read passes deleted rows through so caches can drop them. The total is the page length for a range
+ * read, the `e:c:attachment` counter for an org-wide read without search, else a COUNT.
  */
 export const findAttachmentsPaginated = async (ctx: ActorContext, opts: FindAttachmentsPaginatedOpts) => {
   const { db } = ctx.var;
   const { organizationId, orgWide, q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(attachmentsTable, range);
   const filters = [...opts.filters, ...rangeRead.where];
-
-  // Drafts stay out for their uploader too: one range answer serves every reader. Undefined for a table without drafts.
-  const publishedOnly = publishedRowsPredicate(attachmentsTable);
-  if (publishedOnly) filters.push(publishedOnly);
 
   const search = searchFilter([attachmentsTable.name, attachmentsTable.filename, attachmentsTable.contentType, attachmentsTable.keywords], q);
   if (search) filters.push(search);
