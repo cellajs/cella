@@ -19,8 +19,6 @@ import { setHasNavigated, setSkipPageEnter } from '~/utils/nav-transition';
 export const router = createRouter({
   scrollRestoration: true,
   scrollRestorationBehavior: 'instant',
-  // Stored in sessionStorage: a fragment, which may hold a share code, stays out of the key.
-  getScrollRestorationKey: (location) => location.state.__TSR_key || `${location.pathname}${location.searchStr}`,
   defaultHashScrollIntoView: { block: 'start', behavior: 'instant' },
   routeTree,
   defaultPreload: false,
