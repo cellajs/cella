@@ -32,10 +32,10 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
     if (!existing) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
 
     const statusChanged = otherUpdates.status !== undefined && otherUpdates.status !== existing.status;
-    const { authStrategies } = otherUpdates;
-    const policyChanged =
-      !!authStrategies &&
-      (authStrategies.length !== existing.authStrategies.length || authStrategies.some((strategy) => !existing.authStrategies.includes(strategy)));
+    // Compared as sets: a list sent with a duplicate may name fewer methods at the same length.
+    const sent = new Set(otherUpdates.authStrategies);
+    const stored = new Set(existing.authStrategies);
+    const policyChanged = !!otherUpdates.authStrategies && (sent.size !== stored.size || [...sent].some((strategy) => !stored.has(strategy)));
     // Merged onto the stored patch: a member the update leaves out stays absent and keeps following the config.
     const restrictions = restrictionsUpdate && applyMergePatch(await findStoredRestrictions(txCtx, { id: tenantId }), restrictionsUpdate);
     const values = { ...otherUpdates, ...(restrictions && { restrictions }) };

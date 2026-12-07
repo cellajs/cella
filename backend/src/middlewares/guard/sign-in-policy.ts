@@ -12,7 +12,11 @@ type UserActor = Extract<Actor, { kind: 'user' }>;
  * identity are untouched. Only a mismatch or a federation sign-in pays for the lookup: a session's method and
  * connection are in the cached facts.
  */
-export const refusingConnection = async (ctx: DbContext, actor: UserActor, tenant: TenantModel): Promise<{ id: string } | undefined> => {
+export const refusingConnection = async (
+  ctx: DbContext,
+  actor: Pick<UserActor, 'id' | 'authStrategy' | 'connectionId'>,
+  tenant: TenantModel,
+): Promise<{ id: string } | undefined> => {
   if (tenant.authStrategies.length === 0) return undefined;
   const strategy = actor.authStrategy ?? null;
   const allowed = !!strategy && tenant.authStrategies.includes(strategy);

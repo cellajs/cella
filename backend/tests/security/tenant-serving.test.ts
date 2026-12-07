@@ -5,6 +5,7 @@ import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
@@ -16,7 +17,7 @@ import { createInvitation } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
-import { asSession, cancelOpenStreams, openStream } from './session-helpers';
+import { asSession, cancelOpenStreams, expectClosedWith, expectStillOpen, openStream } from './session-helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 // An upload token needs uploads on, and an app's config may turn them off.
@@ -112,5 +113,24 @@ describe('A tenant that no longer serves its members', async () => {
     });
     vi.setSystemTime(Date.now() + 2 * hour);
     expect(await whatTheySee(acme)).toEqual(nothingOfAcme);
+  });
+
+  // A stream registers its topics once: a demo that ends by the clock writes nothing that could close it.
+  it("must close a stream registered on a demo at the first recheck past the demo's end", async () => {
+    const acme = await seedAcme({ kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() });
+    const { id, cookie } = await insertTestSession(acme.ben);
+    const stream = await openStream(acme.ben.id, asSession(id, cookie));
+
+    // Positive control: before its end the demo admits the session, and the recheck leaves the stream open.
+    await recheckStreamSessions();
+    expectStillOpen(acme.ben.id, stream);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(Date.now() + 2 * hour);
+    await recheckStreamSessions();
+    await expectClosedWith(stream, 'access_changed');
   });
 });

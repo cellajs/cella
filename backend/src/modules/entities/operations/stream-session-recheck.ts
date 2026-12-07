@@ -1,8 +1,10 @@
 import { baseDb } from '#/db/db';
-import { findSessionStates, type SessionModel, sessionRefusal } from '#/modules/auth/core';
+import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
+import { findSessionStates, sessionRefusal } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { findSystemRoleHolders } from '#/modules/system/system-queries';
 import { log } from '#/utils/logger';
 
@@ -15,11 +17,11 @@ const recheckIntervalMs = 60_000;
 let recheckTimer: ReturnType<typeof setInterval> | null = null;
 let rechecking = false;
 
-type SessionState = Pick<SessionModel, 'userId' | 'revokedAt' | 'revocationReason' | 'expiresAt'>;
+type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
+type HeldMembership = Awaited<ReturnType<typeof findMembershipsByUserIds>>[number];
 
-/** Why a stream must close now, or null while its session still holds what the stream was opened with. */
-function staleStreamReason(subscriber: StreamSubscriber, sessionsById: Map<string, SessionState>, systemAdmins: Set<string>): EndingReason | null {
-  const session = sessionsById.get(subscriber.sessionId);
+/** Why a stream must close now for its session or system role, or null while both still hold what the stream was opened with. */
+function staleSessionReason(subscriber: StreamSubscriber, session: SessionState | undefined, systemAdmins: Set<string>): EndingReason | null {
   if (!session) return 'session_deleted';
   // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
   const refusal = sessionRefusal(session);
@@ -31,13 +33,24 @@ function staleStreamReason(subscriber: StreamSubscriber, sessionsById: Map<strin
   return null;
 }
 
+/** The organizations of the memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
+async function admittedOrganizations(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]): Promise<Set<string>> {
+  const person = { id: subscriber.userId, authStrategy: session.authStrategy, connectionId: session.connectionId };
+  const { admitted } = await admitUserMemberships(dbCtx, { person, isSystemAdmin: subscriber.isSystemAdmin }, sessionMemberships(held, session));
+  return new Set(admitted.map(({ organizationId }) => organizationId));
+}
+
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
+
 /**
  * Reads the session behind every open stream again and closes each stream that must end: its session expired, was
  * revoked between its session check and its registration (the revoke closes only the streams registered by then) or
- * went with its user, or the system role was removed or granted since the stream connected (the client reconnects on
- * `access_changed`).
+ * went with its user, or the system role was removed or granted since the stream connected. A stream whose session
+ * the tenants now admit to other organizations than the stream registered on closes too: a demo ended by the clock, a
+ * sign-in policy refuses the session since an identity was connected, or another process changed a tenant. The client
+ * reconnects on `access_changed`.
  */
-async function recheckStreamSessions(): Promise<void> {
+export async function recheckStreamSessions(): Promise<void> {
   const subscribers = streamSubscriberManager.all();
   if (subscribers.length === 0) return;
 
@@ -48,13 +61,31 @@ async function recheckStreamSessions(): Promise<void> {
   ];
   const admins = adminIds.length === 0 ? [] : await findSystemRoleHolders(dbCtx, { userIds: adminIds, role: 'admin' });
 
-  const sessionsById = new Map(sessions.map(({ id, ...state }) => [id, state]));
+  const sessionsById = new Map(sessions.map((session) => [session.id, session]));
   const systemAdmins = new Set(admins.map(({ userId }) => userId));
 
-  const stale = subscribers.flatMap((subscriber) => {
-    const reason = staleStreamReason(subscriber, sessionsById, systemAdmins);
-    return reason ? [{ subscriber, reason }] : [];
-  });
+  const stale: { subscriber: StreamSubscriber; reason: EndingReason }[] = [];
+  const live: { subscriber: StreamSubscriber; session: SessionState }[] = [];
+  for (const subscriber of subscribers) {
+    const session = sessionsById.get(subscriber.sessionId);
+    const reason = staleSessionReason(subscriber, session, systemAdmins);
+    if (reason) stale.push({ subscriber, reason });
+    else if (session) live.push({ subscriber, session });
+  }
+
+  if (live.length > 0) {
+    const userIds = [...new Set(live.map(({ subscriber }) => subscriber.userId))];
+    const heldByUser = Map.groupBy(await findMembershipsByUserIds(dbCtx, { userIds }), ({ userId }) => userId);
+    const admissions = await Promise.all(
+      live.map(async ({ subscriber, session }) => ({
+        subscriber,
+        organizationIds: await admittedOrganizations(subscriber, session, heldByUser.get(subscriber.userId) ?? []),
+      })),
+    );
+    for (const { subscriber, organizationIds } of admissions) {
+      if (!sameIds(organizationIds, subscriber.organizationIds)) stale.push({ subscriber, reason: 'admission_changed' });
+    }
+  }
   if (stale.length === 0) return;
 
   await closeStreams(stale);

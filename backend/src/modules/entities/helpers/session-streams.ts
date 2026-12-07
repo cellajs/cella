@@ -21,6 +21,7 @@ export type EndingReason =
   | 'memberships_changed'
   | 'tenant_status_changed'
   | 'tenant_policy_changed'
+  | 'admission_changed'
   | 'resync';
 
 const revoked: StreamErrorPayload = { code: 'unauthorized', message: 'Session revoked' };
@@ -42,6 +43,7 @@ const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   memberships_changed: { code: 'access_changed', message: 'Memberships changed while the stream connected' },
   tenant_status_changed: { code: 'access_changed', message: "The tenant's status changed" },
   tenant_policy_changed: { code: 'access_changed', message: "The tenant's sign-in policy changed" },
+  admission_changed: { code: 'access_changed', message: 'The organizations the session may act in changed' },
   resync: { code: 'resync', message: 'Sync books were rebuilt' },
 };
 

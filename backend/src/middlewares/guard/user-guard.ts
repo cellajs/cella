@@ -1,6 +1,6 @@
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
-import { setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
+import { sessionMemberships, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
 import { getAuthCookie, resolveSession } from '#/modules/auth/core';
@@ -9,8 +9,8 @@ import { isSystemAccessAllowed } from '#/utils/system-access';
 /**
  * Authenticates the session and sets user, session facts, memberships and base db context: the session comes from the
  * session cache or one read shared by the requests presenting it, the memberships from the cache at its bindings
- * version. Only the memberships of a tenant that serves the session now count (`setAdmittedUserActor`). An embedded
- * (`lti`) session holds only the memberships in its connection's tenant, and never acts as system admin.
+ * version. Only the memberships of a tenant that serves the session now count (`setAdmittedUserActor`), and an embedded
+ * (`lti`) session holds only those in its connection's tenant (`sessionMemberships`). It never acts as system admin.
  */
 export const userGuard = xMiddleware(
   {
@@ -25,7 +25,7 @@ export const userGuard = xMiddleware(
   async (ctx, next) => {
     // A refused cookie is deleted, so the browser stops presenting it.
     const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx, { clearOnError: true });
-    // A platform reaches only the tenant that trusts it, whatever else the account belongs to.
+    // A platform reaches only the tenant that trusts it, with no system role.
     const embedded = session.authStrategy === 'lti';
 
     ctx.set('user', user);
@@ -36,7 +36,6 @@ export const userGuard = xMiddleware(
     ctx.set('db', baseDb);
 
     const held = await loadMemberships(user.id, bindingsVersion);
-    const memberships = embedded ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held;
     const actor = {
       kind: 'user' as const,
       id: user.id,
@@ -45,7 +44,7 @@ export const userGuard = xMiddleware(
       authStrategy: session.authStrategy,
       connectionId: session.connectionId,
     };
-    await setAdmittedUserActor(ctx, actor, memberships);
+    await setAdmittedUserActor(ctx, actor, sessionMemberships(held, { authStrategy: session.authStrategy, connectionTenantId }));
 
     if (ctx.req.method === 'GET') updateLastSeenAt(user.id);
 

@@ -83,11 +83,18 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
   return result;
 };
 
-/** What decides whether these sessions still back a stream: user, revocation and expiry. */
+/**
+ * What decides whether these sessions still back a stream: user, revocation and expiry, and what admits their
+ * memberships: method, connection and the connection's tenant.
+ */
 export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   ctx.var.db
-    .select(pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt']))
+    .select({
+      ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authStrategy', 'connectionId']),
+      connectionTenantId: connectionsTable.tenantId,
+    })
     .from(sessionsTable)
+    .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(inArray(sessionsTable.id, ids));
 
 /** The session when it is still live, neither revoked nor expired; undefined otherwise. */
