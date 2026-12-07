@@ -70,8 +70,5 @@ export const assertTenantPublicSharing = ({ kind }: { kind: TenantKind }): void 
   throw new AppError(403, 'restrict_by_tenant_kind', 'warn', { meta: { resource: 'public', kind } });
 };
 
-/** The kinds whose tenants share with the public: what a public read or a link preview serves content of. */
-export const publicSharingTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].publicSharing);
-
 /** Stored restrictions laid over the current defaults: `{}` reads as the config, and a row gains the fields it predates or a patch removed. */
 export const normalizeRestrictions = (stored?: MergePatch<Restrictions> | null): Restrictions => applyMergePatch(defaultRestrictions(), stored ?? {});

@@ -77,9 +77,7 @@ export function classifyRlsTables(): {
     notifications: ['SELECT', 'INSERT', 'UPDATE'],
     // Filled by triggers that run as the writer; the cleanup job deletes from the queue.
     deleted_storage: crud,
-    channel_codes: crud,
     product_numbering: crud,
-    product_number_moves: crud,
     // The CDC worker owns the sync state and its incident log; the API only reads them.
     system_roles: read,
     sync_state: read,
@@ -123,9 +121,7 @@ export function classifyRlsTables(): {
     'oauth_clients',
     // Written only by a database function or the CDC worker, never by a request.
     'activities',
-    'channel_codes',
     'product_numbering',
-    'product_number_moves',
     'deleted_storage',
     ...appTenantTablesOutsideRls,
   ];
@@ -154,8 +150,6 @@ export function classifyRlsTables(): {
 export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   'fold_search',
-  // The channel-code trigger calls it on an insert into a channel table.
-  'next_channel_code',
   // The due-tenant sweep (`deleteDueTenant`): a definer function that reads dueness itself.
   'remove_due_tenant',
   // A share's short link: a definer function that answers ids for an exact code.

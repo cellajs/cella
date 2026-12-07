@@ -1,10 +1,12 @@
 import { randomInt } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, getTableName, sql } from 'drizzle-orm';
 import { type ShareAttachmentResponse, shareAttachment } from 'sdk';
+import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import { getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { adminDb } from '../helpers';
@@ -17,8 +19,8 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 /**
  * A share link answers one 404 page for every link that opens nothing: whoever holds a link learns nothing from changing
- * its label or a character, and nothing tells an ended share, a deleted or unpublished row or a tenant that serves no
- * public read apart from a code that never existed.
+ * its label or a character, and nothing tells an ended share, a deleted or unpublished row, a tenant that serves no
+ * public read or a 7-character channel link apart from a code that never existed.
  */
 describe('Share links', async () => {
   const call = await createAppClient();
@@ -84,6 +86,8 @@ describe('Share links', async () => {
       'a deleted row': `/links/${deleted.shareCode}`,
       'an unpublished row': `/links/${draft.shareCode}`,
       'a tenant that serves no public read': `/links/${demoShare.shareCode}`,
+      'a channel link': '/links/4k9qx2m',
+      "a channel link with a file's number": `/links/4k9qx2m/${label}`,
     });
   });
 
@@ -114,5 +118,21 @@ describe('Share links', async () => {
       expect(response.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
       expect(await response.text(), reason).toBe(reference);
     }
+  });
+
+  it("answers no channel's code: no channel table holds one and no channel schema names one", async () => {
+    const tables = appConfig.channelEntityTypes.map((type) => getTableName(getEntityTable(type)));
+    const { rows } = await adminDb.execute<{ table_name: string }>(
+      sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'code' AND table_name IN ${tables}`,
+    );
+    expect(rows).toEqual([]);
+
+    const { components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'channel codes', version: '0' } });
+    const schemas: Record<string, { $ref?: string; properties?: Record<string, { $ref?: string; enum?: unknown[] }> }> = components?.schemas ?? {};
+    const channelSchemas = Object.entries(schemas).filter(([, schema]) =>
+      appConfig.channelEntityTypes.some((type) => type === schema.properties?.entityType?.enum?.[0]),
+    );
+    expect(channelSchemas.length).toBeGreaterThan(0);
+    for (const [name, schema] of channelSchemas) expect(schema.properties, name).not.toHaveProperty('code');
   });
 });

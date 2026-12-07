@@ -826,7 +826,6 @@ export const zOrganization = z.object({
     ])
     .nullable(),
   slug: z.string().max(255),
-  code: z.string().max(7),
   thumbnailUrl: z.string().max(2048).nullable(),
   bannerUrl: z.string().max(2048).nullable(),
   publishedAt: z.string().nullable(),
@@ -2464,18 +2463,18 @@ export const zImportLinkImagePath = z.object({
  */
 export const zImportLinkImageResponse = zImageAsset;
 
-export const zPreviewChannelLinkPath = z.object({
+export const zPreviewShareLinkPath = z.object({
   code: z
     .string()
     .max(12)
-    .regex(/^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$/),
+    .regex(/^[0-9][a-z0-9]*$/),
 });
 
-export const zPreviewProductLinkPath = z.object({
+export const zPreviewLabeledShareLinkPath = z.object({
   code: z
     .string()
     .max(12)
-    .regex(/^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$/),
+    .regex(/^[0-9][a-z0-9]*$/),
   key: z
     .string()
     .max(11)

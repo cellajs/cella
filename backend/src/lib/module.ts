@@ -132,40 +132,6 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
   loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
 }
 
-/** A share link's preview page: its title, the Open Graph title and description, and the frontend url it sends a browser on to. */
-export interface LinkPreview {
-  title: string;
-  ogTitle: string;
-  description: string;
-  redirectUrl: string;
-  /** The Open Graph image, a path on the frontend; the app's `/thumbnail.jpg` when absent. */
-  image?: string;
-  /** Whether search engines may index the page: only for what anyone may read. */
-  indexable: boolean;
-}
-
-/** The channel a share link's code names. */
-export interface LinkedChannel {
-  code: string;
-  tenantId: string;
-  channelType: ChannelEntityType;
-  channelId: string;
-}
-
-/**
- * What a channel module's share link `/{code}` shows, or a 404 for what it does not show. `ctx` is a read-only RLS
- * transaction of the code's tenant, opened only for a tenant that serves public reads.
- */
-export interface ChannelShareLink {
-  channelType: ChannelEntityType;
-  preview(ctx: DbContext, channel: LinkedChannel): Promise<LinkPreview>;
-}
-
-/** What `/{code}/{letter}{n}` shows for a numbered product: its row `n` in that channel, or a 404. `ctx` is as {@link ChannelShareLink}'s. */
-export interface ProductShareLink {
-  preview(ctx: DbContext, channel: LinkedChannel, number: number): Promise<LinkPreview>;
-}
-
 /** The channel a membership is being inserted for. */
 export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
 
@@ -231,10 +197,6 @@ export interface BackendModule extends ModuleConfig {
   signals?: StreamSignalDeclaration[];
   /** Security events this module records as activities (see {@link SecurityEventDeclaration}). */
   securityEvents?: SecurityEventDeclaration[];
-  /** The preview of its channel's share link (see {@link ChannelShareLink}). */
-  channelShareLink?: ChannelShareLink;
-  /** The preview of its numbered rows' share links (see {@link ProductShareLink}). */
-  productShareLink?: ProductShareLink;
   /** What a share link of `productEntity` shows a visitor (see {@link VisitorView}): a type with `visitorView()` declares one. */
   visitorView?: VisitorView;
   /** Handler apps the API entrypoint mounts (see {@link BackendRoute}); the composition root is the mount list. */
@@ -270,8 +232,6 @@ export function defineBackendModule(module: BackendModule): void {
     notifications: _notifications,
     signals: _signals,
     securityEvents: _securityEvents,
-    channelShareLink: _channelShareLink,
-    productShareLink: _productShareLink,
     visitorView: _visitorView,
     worker,
     ...metadata

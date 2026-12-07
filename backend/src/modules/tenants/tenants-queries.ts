@@ -9,7 +9,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { normalizeRestrictions, publicSharingTenantKinds } from '#/modules/tenants/tenant-restrictions';
+import { normalizeRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { servingTenantRow } from '#/modules/tenants/tenant-serving';
 import { type InsertTenantModel, type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
@@ -130,14 +130,6 @@ export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: strin
   // A demo past its end or deleted is over before the sweep removes it
   return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), servingTenantRow()) });
 };
-
-/**
- * Admits a row to a public lookup by the tenant `tenantId` names, as `publicTenantRead` decides before it reads: active,
- * not past its end and of a kind that shares with the public. For a lookup by a key of no tenant.
- * @public
- */
-export const publiclyServedTenant = (tenantId: AnyPgColumn): SQL =>
-  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${servingTenantRow()} AND ${tenantsTable.kind} IN ${publicSharingTenantKinds()})`;
 
 /** Makes demo builds wait for each other until the transaction ends, so a burst at the day's cap counts one at a time. */
 export const lockDemoCreation = async (ctx: DbContext) => {

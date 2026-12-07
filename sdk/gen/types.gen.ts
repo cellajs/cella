@@ -1016,7 +1016,6 @@ export type Organization = {
       }
     | null;
   slug: string;
-  code: string;
   thumbnailUrl: string | null;
   bannerUrl: string | null;
   publishedAt: string | null;
@@ -5807,7 +5806,7 @@ export type ImportLinkImageResponses = {
 
 export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
-export type PreviewChannelLinkData = {
+export type PreviewShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5816,7 +5815,7 @@ export type PreviewChannelLinkData = {
   url: '/links/{code}';
 };
 
-export type PreviewChannelLinkErrors = {
+export type PreviewShareLinkErrors = {
   /**
    * Bad request
    */
@@ -5824,7 +5823,7 @@ export type PreviewChannelLinkErrors = {
   /**
    * Link refused
    *
-   * A channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there.
+   * A code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
    */
   404: unknown;
   /**
@@ -5833,16 +5832,16 @@ export type PreviewChannelLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type PreviewChannelLinkError = PreviewChannelLinkErrors[keyof PreviewChannelLinkErrors];
+export type PreviewShareLinkError = PreviewShareLinkErrors[keyof PreviewShareLinkErrors];
 
-export type PreviewChannelLinkResponses = {
+export type PreviewShareLinkResponses = {
   /**
    * Success
    */
   200: unknown;
 };
 
-export type PreviewProductLinkData = {
+export type PreviewLabeledShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5852,7 +5851,7 @@ export type PreviewProductLinkData = {
   url: '/links/{code}/{key}';
 };
 
-export type PreviewProductLinkErrors = {
+export type PreviewLabeledShareLinkErrors = {
   /**
    * Bad request
    */
@@ -5860,7 +5859,7 @@ export type PreviewProductLinkErrors = {
   /**
    * Link refused
    *
-   * A channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there.
+   * A code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
    */
   404: unknown;
   /**
@@ -5869,9 +5868,9 @@ export type PreviewProductLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type PreviewProductLinkError = PreviewProductLinkErrors[keyof PreviewProductLinkErrors];
+export type PreviewLabeledShareLinkError = PreviewLabeledShareLinkErrors[keyof PreviewLabeledShareLinkErrors];
 
-export type PreviewProductLinkResponses = {
+export type PreviewLabeledShareLinkResponses = {
   /**
    * Success
    */

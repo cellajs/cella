@@ -40,7 +40,7 @@ export const demoLimiter = rateLimiter('limit', 'demo', ['ip'], {
   description: 'Demos taken from each IP address a day; a browser that holds a demo gets it back without taking another.',
 });
 
-/** Share links that name nothing, per IP: what guessing channel codes runs into. A link that resolves costs nothing. */
+/** Share links that name nothing, per IP: what guessing share codes runs into. A link that resolves costs nothing. */
 export const shareLinkLimiter = rateLimiter('fail', 'shareLink', ['ip'], {
   // Under the 24-hour bucket's 100 failures: this budget's one-hour block is the one a client meets first
   limits: { points: 50, duration: 60 * 60, blockDuration: 60 * 60 },

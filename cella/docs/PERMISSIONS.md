@@ -206,7 +206,7 @@ The engine refuses a bound row asked about directly, system admins included, and
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
 | Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
-| Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and the share-link preview shows it as private |
+| Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share link |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |
 | Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
 | Collaborative editing | The Yjs relay refuses it |

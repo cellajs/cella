@@ -32,8 +32,7 @@ type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };
 /**
  * Looks a channel entity up by ID (or slug when `bySlug`) inside the context's tenant; throws 404 when it is missing or
  * belongs to another tenant. Never hand the row to a client from here: it runs no permission check, and the caller's
- * own action check authorizes (the create check on the row being placed, a collection read filter). A public route
- * takes its tenant from `publicTenantRead`, which serves only a tenant that shares with the public.
+ * own action check authorizes (the create check on the row being placed, a collection read filter).
  */
 export const resolveChannelInScope = async <T extends ChannelEntityType>(
   ctx: TenantDbContext,

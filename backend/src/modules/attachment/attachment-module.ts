@@ -2,7 +2,6 @@ import { defineBackendModule } from '#/lib/module';
 import { attachmentHandlers } from '#/modules/attachment/attachment-handlers';
 import { attachmentTags } from '#/modules/attachment/attachment-routes';
 import { attachmentVisitorView } from '#/modules/attachment/attachment-visitor-view';
-import { getAttachmentPreviewOp } from '#/modules/attachment/operations/get-attachment-preview';
 import { updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
 import { shareHandlers, visitorHandlers } from '#/modules/entities/share-handlers';
 
@@ -16,7 +15,6 @@ defineBackendModule({
     notification source for mentions.`,
   productEntity: 'attachment',
   yjsMaterializer: updateAttachmentOp,
-  productShareLink: { preview: getAttachmentPreviewOp },
   visitorView: attachmentVisitorView,
   notifications: true,
   routes: [

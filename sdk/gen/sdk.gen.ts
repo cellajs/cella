@@ -338,12 +338,12 @@ import type {
   PresignAttachmentUrlsData,
   PresignAttachmentUrlsErrors,
   PresignAttachmentUrlsResponses,
-  PreviewChannelLinkData,
-  PreviewChannelLinkErrors,
-  PreviewChannelLinkResponses,
-  PreviewProductLinkData,
-  PreviewProductLinkErrors,
-  PreviewProductLinkResponses,
+  PreviewLabeledShareLinkData,
+  PreviewLabeledShareLinkErrors,
+  PreviewLabeledShareLinkResponses,
+  PreviewShareLinkData,
+  PreviewShareLinkErrors,
+  PreviewShareLinkResponses,
   PublishOrganizationData,
   PublishOrganizationErrors,
   PublishOrganizationResponses,
@@ -2543,41 +2543,41 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Preview channel link
+ * Preview share link
  *
- * Serves the link preview of the channel a 7-character code names and sends a browser on to it: the target of its share link. A 12-character code is a share: the preview of the one row that holds it, from its visitor view, which sends a browser on to the app page of the share.
+ * Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.
  *
- * **GET /links/{code}** ·· [previewChannelLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
+ * **GET /links/{code}** ·· [previewShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
  *
- * @param {previewChannelLinkData} options
+ * @param {previewShareLinkData} options
  * @param {string} options.path.code - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
-export const previewChannelLink = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewChannelLinkData, ThrowOnError>,
-): RequestResult<PreviewChannelLinkResponses, PreviewChannelLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<PreviewChannelLinkResponses, PreviewChannelLinkErrors, ThrowOnError, 'data'>({
+export const previewShareLink = <ThrowOnError extends boolean = true>(
+  options: Options<PreviewShareLinkData, ThrowOnError>,
+): RequestResult<PreviewShareLinkResponses, PreviewShareLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<PreviewShareLinkResponses, PreviewShareLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}',
     ...options,
   });
 
 /**
- * Preview product link
+ * Preview labeled share link
  *
- * Serves the link preview of a product named by its number in the channel a 7-character code names, such as `t42`, and sends a browser on to it. After a 12-character share code the key is a label: it must name the shared row, and it opens nothing.
+ * Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.
  *
- * **GET /links/{code}/{key}** ·· [previewProductLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
+ * **GET /links/{code}/{key}** ·· [previewLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
  *
- * @param {previewProductLinkData} options
+ * @param {previewLabeledShareLinkData} options
  * @param {string} options.path.code - `string`
  * @param {string} options.path.key - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
-export const previewProductLink = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewProductLinkData, ThrowOnError>,
-): RequestResult<PreviewProductLinkResponses, PreviewProductLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<PreviewProductLinkResponses, PreviewProductLinkErrors, ThrowOnError, 'data'>({
+export const previewLabeledShareLink = <ThrowOnError extends boolean = true>(
+  options: Options<PreviewLabeledShareLinkData, ThrowOnError>,
+): RequestResult<PreviewLabeledShareLinkResponses, PreviewLabeledShareLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<PreviewLabeledShareLinkResponses, PreviewLabeledShareLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}/{key}',
     ...options,

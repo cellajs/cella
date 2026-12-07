@@ -472,7 +472,7 @@
     },
     {
       "name": "links",
-      "description": "Share links: a 7-character `/{code}` names a channel by the code it was given at creation, and `/{code}/t42` a numbered product in it. A 12-character code opens the one product row shared under it. The routes serve the preview a module declares for it, which unfurls in chats and sends a browser on into the app.",
+      "description": "Share links: a 12-character `/{code}` opens the one product row shared under it, and `/{code}/a7` adds a label that names the row. The routes serve the unfurl of the row's visitor view, which sends a browser on to the share's page in the app.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -4386,10 +4386,6 @@
             "type": "string",
             "maxLength": 255
           },
-          "code": {
-            "type": "string",
-            "maxLength": 7
-          },
           "thumbnailUrl": {
             "type": ["string", "null"],
             "maxLength": 2048
@@ -4612,7 +4608,6 @@
           "updatedAt",
           "updatedBy",
           "slug",
-          "code",
           "thumbnailUrl",
           "bannerUrl",
           "publishedAt",
@@ -4642,7 +4637,6 @@
           "name": "Spencer, Pouros and Bergnaum",
           "updatedAt": "2024-12-25T15:04:42.969Z",
           "slug": "spencer-pouros-and-bergnaum",
-          "code": "8vuvhag",
           "thumbnailUrl": null,
           "bannerUrl": null,
           "createdBy": null,
@@ -4652,15 +4646,15 @@
           "toolsConfig": {},
           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
           "shortName": "Spencer,",
-          "regionCode": "NZ",
-          "timeZone": "America/Lower_Princes",
+          "regionCode": "TD",
+          "timeZone": "Europe/Vaduz",
           "defaultLanguageCode": "en",
           "languageCodes": ["en"],
           "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-          "color": "#b9e6c9",
+          "color": "#cda6af",
           "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
           "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-          "chatSupport": false,
+          "chatSupport": true,
           "organizationFlags": {},
           "setupConfig": {},
           "included": {
@@ -13878,10 +13872,10 @@
     "/links/{code}": {
       "get": {
         "security": [],
-        "operationId": "previewChannelLink",
+        "operationId": "previewShareLink",
         "tags": ["links", "cella"],
-        "summary": "Preview channel link",
-        "description": "Serves the link preview of the channel a 7-character code names and sends a browser on to it: the target of its share link. A 12-character code is a share: the preview of the one row that holds it, from its visitor view, which sends a browser on to the app page of the share.",
+        "summary": "Preview share link",
+        "description": "Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -13889,7 +13883,7 @@
             "schema": {
               "type": "string",
               "maxLength": 12,
-              "pattern": "^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$"
+              "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -13904,7 +13898,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "description": "Link refused\n\nA channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there."
+            "description": "Link refused\n\nA code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -13915,10 +13909,10 @@
     "/links/{code}/{key}": {
       "get": {
         "security": [],
-        "operationId": "previewProductLink",
+        "operationId": "previewLabeledShareLink",
         "tags": ["links", "cella"],
-        "summary": "Preview product link",
-        "description": "Serves the link preview of a product named by its number in the channel a 7-character code names, such as `t42`, and sends a browser on to it. After a 12-character share code the key is a label: it must name the shared row, and it opens nothing.",
+        "summary": "Preview labeled share link",
+        "description": "Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -13926,7 +13920,7 @@
             "schema": {
               "type": "string",
               "maxLength": 12,
-              "pattern": "^[0-9](?:[a-z0-9]{6}|[a-z0-9]{11})$"
+              "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -13951,7 +13945,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "description": "Link refused\n\nA channel code that names nothing redirects to the app's error page. A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser there."
+            "description": "Link refused\n\nA code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -19454,7 +19448,6 @@
                       "name": "Anderson - Ferry",
                       "updatedAt": "2024-11-21T01:19:53.533Z",
                       "slug": "anderson-ferry",
-                      "code": "0cwpxta",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -19464,12 +19457,12 @@
                       "toolsConfig": {},
                       "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
                       "shortName": "Anderson",
-                      "regionCode": "NC",
-                      "timeZone": "America/Indiana/Marengo",
+                      "regionCode": "BA",
+                      "timeZone": "America/Moncton",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@anderson-ferry.example",
-                      "color": "#eebf5e",
+                      "color": "#dfeb6e",
                       "websiteUrl": "https://anderson-ferry.example",
                       "welcomeText": "Welcome to Anderson - Ferry!",
                       "chatSupport": true,
@@ -19524,7 +19517,6 @@
                       "name": "Wiegand, Harber and Stark-Abshire",
                       "updatedAt": "2024-10-29T04:35:17.725Z",
                       "slug": "wiegand-harber-and-stark-abshire",
-                      "code": "0sr6ute",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -19534,15 +19526,15 @@
                       "toolsConfig": {},
                       "path": "772a771f-c150-465e-9635-46594859fc3d",
                       "shortName": "Wiegand,",
-                      "regionCode": "GN",
-                      "timeZone": "Australia/Eucla",
+                      "regionCode": "AS",
+                      "timeZone": "Europe/Gibraltar",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@wiegand-harber-and-stark-abshire.example",
-                      "color": "#1e01df",
+                      "color": "#a3cb87",
                       "websiteUrl": "https://wiegand-harber-and-stark-abshire.example",
                       "welcomeText": "Welcome to Wiegand, Harber and Stark-Abshire!",
-                      "chatSupport": true,
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
@@ -19711,7 +19703,6 @@
                       "name": "Conroy, Kerluke and Rowe",
                       "updatedAt": "2024-04-18T21:12:59.543Z",
                       "slug": "conroy-kerluke-and-rowe",
-                      "code": "8lwtksu",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -19721,15 +19712,15 @@
                       "toolsConfig": {},
                       "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
                       "shortName": "Conroy,",
-                      "regionCode": "BH",
-                      "timeZone": "Pacific/Noumea",
+                      "regionCode": "SJ",
+                      "timeZone": "Asia/Kuala_Lumpur",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@conroy-kerluke-and-rowe.example",
-                      "color": "#77b86b",
+                      "color": "#dbcbc1",
                       "websiteUrl": "https://conroy-kerluke-and-rowe.example",
                       "welcomeText": "Welcome to Conroy, Kerluke and Rowe!",
-                      "chatSupport": true,
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
@@ -19781,7 +19772,6 @@
                       "name": "Lemke, Bode and Reichel-Klocko",
                       "updatedAt": "2024-02-24T16:36:46.247Z",
                       "slug": "lemke-bode-and-reichel-klocko",
-                      "code": "654qw5f",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -19791,15 +19781,15 @@
                       "toolsConfig": {},
                       "path": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
                       "shortName": "Lemke,",
-                      "regionCode": "PW",
-                      "timeZone": "Asia/Tokyo",
+                      "regionCode": "NR",
+                      "timeZone": "America/Aruba",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@lemke-bode-and-reichel-klocko.example",
-                      "color": "#6ddad3",
+                      "color": "#2ad39a",
                       "websiteUrl": "https://lemke-bode-and-reichel-klocko.example",
                       "welcomeText": "Welcome to Lemke, Bode and Reichel-Klocko!",
-                      "chatSupport": true,
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
@@ -19964,7 +19954,6 @@
                           "name": "Spencer, Pouros and Bergnaum",
                           "updatedAt": "2024-12-25T15:04:42.969Z",
                           "slug": "spencer-pouros-and-bergnaum",
-                          "code": "8vuvhag",
                           "thumbnailUrl": null,
                           "bannerUrl": null,
                           "createdBy": null,
@@ -19974,15 +19963,15 @@
                           "toolsConfig": {},
                           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                           "shortName": "Spencer,",
-                          "regionCode": "NZ",
-                          "timeZone": "America/Lower_Princes",
+                          "regionCode": "TD",
+                          "timeZone": "Europe/Vaduz",
                           "defaultLanguageCode": "en",
                           "languageCodes": ["en"],
                           "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-                          "color": "#b9e6c9",
+                          "color": "#cda6af",
                           "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
                           "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-                          "chatSupport": false,
+                          "chatSupport": true,
                           "organizationFlags": {},
                           "setupConfig": {},
                           "included": {
@@ -20264,7 +20253,7 @@
             "application/json": {
               "example": {
                 "name": "Spencer, Pouros and Bergnaum Group",
-                "timeZone": "America/Lower_Princes"
+                "timeZone": "Europe/Vaduz"
               },
               "schema": {
                 "type": "object",
@@ -20414,7 +20403,7 @@
             "application/merge-patch+json": {
               "example": {
                 "name": "Spencer, Pouros and Bergnaum Group",
-                "timeZone": "America/Lower_Princes"
+                "timeZone": "Europe/Vaduz"
               },
               "schema": {
                 "type": "object",
@@ -20668,7 +20657,6 @@
                     "name": "Spencer, Pouros and Bergnaum",
                     "updatedAt": "2024-12-25T15:04:42.969Z",
                     "slug": "spencer-pouros-and-bergnaum",
-                    "code": "8vuvhag",
                     "thumbnailUrl": null,
                     "bannerUrl": null,
                     "createdBy": null,
@@ -20678,15 +20666,15 @@
                     "toolsConfig": {},
                     "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                     "shortName": "Spencer,",
-                    "regionCode": "NZ",
-                    "timeZone": "America/Lower_Princes",
+                    "regionCode": "TD",
+                    "timeZone": "Europe/Vaduz",
                     "defaultLanguageCode": "en",
                     "languageCodes": ["en"],
                     "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-                    "color": "#b9e6c9",
+                    "color": "#cda6af",
                     "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
                     "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-                    "chatSupport": false,
+                    "chatSupport": true,
                     "organizationFlags": {},
                     "setupConfig": {},
                     "included": {
