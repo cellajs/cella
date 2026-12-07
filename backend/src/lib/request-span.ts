@@ -5,8 +5,7 @@ import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { type UsageDays, usageDays } from '#/middlewares/active-days';
 import type { ProofType } from '#/modules/activities/activities-db';
-import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
-import { asksForEmbeddedSession } from '#/modules/auth/core/sessions/operations/resolve-session';
+import { asksForEmbeddedSession, getAuthCookie } from '#/modules/auth/core';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 import { apiKeyFrom, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
 
