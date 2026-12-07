@@ -21,8 +21,10 @@ reads the user's memberships in the document's tenant alone.
 
 ## Blast radius
 
-Breaking for app code that calls `resolveEntity`, `resolveEntities`, the bound-host helpers or `publicTenantRead`, and
-for an app's channel or product create route that mounts no `orgGuard`. No database, lens or `clientCacheVersion` change.
+Breaking for app code that calls `resolveEntity`, `resolveEntities`, the bound-host helpers or `publicTenantRead`, for
+an app's channel or product create route that mounts no `orgGuard`, and for a context an app builds by hand to call a
+write operation below the organization: a job, a hook such as `onDemoCreated`. No database, lens or
+`clientCacheVersion` change.
 
 ## Run
 
@@ -35,6 +37,7 @@ No script: manual.
 3. Change `publicTenantRead(tenantId, (tx) => fn({ var: { db: tx } }))` to `publicTenantRead(tenantId, (readCtx) => fn(readCtx))`, and read a channel on a public route through `getValidChannel` inside it.
 4. Pass `{ var: { db: tx, tenantId } }` to `findBoundHosts` outside a request.
 5. Mount `orgGuard` on every route whose write is homed below the organization.
+6. Give each context built by hand that reaches `assertNotArchived`, `isArchivedFor` or `canCreateEntity` its `archivedChannelIds`: `loadArchivedChannelIds(ctx, { tenantId, organizationId })` where an archived channel must refuse the write, an empty set where it must not. The typecheck does not catch a missing one: the write answers 500. The template's Yjs materializer context states an empty set, so a description edited before its channel was archived still saves.
 
 ## Verify
 

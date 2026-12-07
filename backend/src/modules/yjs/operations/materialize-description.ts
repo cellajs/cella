@@ -32,7 +32,8 @@ interface MaterializeDescriptionResult {
  * no editor may, or the tenant is suspended or archived, the write is refused (403) and the relay keeps the edits. A server-origin row of the document's log
  * outside `serverRowIds` is an outside write committed after the relay read its window: the write is refused (409), so
  * it never overwrites that write, and the relay retries with a window that holds it. An archived home channel refuses
- * nothing here: the context holds no archived channel ids, so edits in flight when the channel was archived still save.
+ * nothing here: the context states an empty set of archived channel ids. Edits in flight when the channel was archived
+ * still save.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
   const { entityType } = input;
@@ -83,6 +84,8 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
         tenant,
         organizationId: organization.id,
         organization: { ...withOrganizationDefaults(organization), membership },
+        // Stated, since the archive check refuses a write below the organization on a context that names no set.
+        archivedChannelIds: new Set<string>(),
       },
     };
 
