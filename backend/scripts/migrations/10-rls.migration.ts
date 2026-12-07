@@ -158,6 +158,8 @@ export const runtimeFunctions = [
   'next_channel_code',
   // The due-tenant sweep (`deleteDueTenant`): a definer function that reads dueness itself.
   'remove_due_tenant',
+  // A share's short link: a definer function that answers ids for an exact code.
+  'find_shared_row',
 ];
 
 /** `GRANT` statements of a per-table map; a table whose entry is empty gets none. */

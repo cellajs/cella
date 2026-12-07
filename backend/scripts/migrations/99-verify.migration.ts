@@ -31,6 +31,9 @@ const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 const runtimeDefinerFunctions = [
   // Removes a tenant only when it is due, read again under the row lock; the runtime role holds no DELETE on tenants.
   'remove_due_tenant',
+  // Finds the row a share code opens across tenants: the short link names no tenant, and the runtime role reads product
+  // tables only inside one. It answers tenant, type and id for an exact code, and the read under that tenant decides.
+  'find_shared_row',
 ];
 
 /** A `text[]` literal. Items go in unquoted, so each must be a plain identifier. */

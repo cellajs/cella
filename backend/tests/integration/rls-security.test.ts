@@ -950,6 +950,36 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
+  // A share's short link names no tenant: `find_shared_row` is the one read across tenants, and it answers ids for an
+  // exact code, never for a pattern, a prefix or a row without one.
+  describe('Share lookup', () => {
+    const code = '7rls9share2x';
+
+    beforeAll(async () => {
+      await adminDb.execute(sql`UPDATE attachments SET share_code = ${code}, shared = true WHERE id = ${TEST_ATTACHMENT_A}`);
+    });
+
+    afterAll(async () => {
+      await adminDb.execute(sql`UPDATE attachments SET share_code = NULL, shared = false WHERE id = ${TEST_ATTACHMENT_A}`);
+    });
+
+    it('answers tenant, type and id alone for the exact code, outside any tenant', async () => {
+      expect(getRows(await runtimeDb.execute(sql`SELECT id FROM attachments WHERE share_code = ${code}`))).toEqual([]);
+      const rows = getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${code})`));
+      expect(rows).toEqual([{ tenant_id: TEST_TENANT_A, entity_type: 'attachment', id: TEST_ATTACHMENT_A }]);
+    });
+
+    it.each([
+      ['a pattern', '%'],
+      ['a prefix', code.slice(0, -1)],
+      ['a pattern of its length', `${code.slice(0, -1)}_`],
+      ['another case', code.toUpperCase()],
+      ['no code', ''],
+    ])('must not answer %s', async (_case, presented) => {
+      expect(getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${presented})`))).toEqual([]);
+    });
+  });
+
   // The Yjs relay logs in as yjs_role: whoever takes over the relay's connection grants no role and joins no channel.
   describe('Relay login', () => {
     let relayDb: NodePgDatabase;
