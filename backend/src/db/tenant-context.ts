@@ -1,11 +1,13 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import type { ActorContext, TenantDbContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { markContextOpened } from '#/db/write-transaction';
 import { writeContextMessage } from '#/lib/write-context';
+import { organizationsTable } from '#/modules/organization/organization-db';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { getIsoDate } from '#/utils/iso-date';
 
@@ -38,6 +40,26 @@ const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, 
   return result;
 };
 
+/**
+ * The tenant of an organization the actor is admitted to: through its binding there, and for a system admin through the
+ * organization row. A client's organization id only selects among them.
+ * @throws AppError 404 for an organization the actor holds no binding in, unless a system admin asks for one that exists.
+ */
+const admittedTenantOf = async (ctx: ActorContext, organizationId: string): Promise<string> => {
+  const { actor, isSystemAdmin } = ctx.var;
+  const bound =
+    actor.kind === 'service'
+      ? actor.bindings.some((binding) => binding.organizationId === organizationId) && actor.tenantId
+      : actor.bindings.find((binding) => binding.organizationId === organizationId)?.tenantId;
+  if (bound) return bound;
+
+  const [organization] = isSystemAdmin
+    ? await baseDb.select({ tenantId: organizationsTable.tenantId }).from(organizationsTable).where(eq(organizationsTable.id, organizationId))
+    : [];
+  if (!organization) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+  return organization.tenantId;
+};
+
 /** `set_config` is transaction-local; inside a savepoint it reverts on rollback but survives release. */
 const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT set_config('app.include_deleted', ${String(value)}, true)`);
 
@@ -45,16 +67,19 @@ const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT 
  * A tenant transaction for a request: `fn` gets a clone of the context whose `db` is the transaction. A context already
  * inside a tenant transaction for the same tenant joins it as a savepoint, so `fn` sees the open transaction's
  * uncommitted rows and a throw above it still rolls everything back; this is what lets a module hook, such as
- * `onDemoCreated`, call an operation that opens its own transaction.
+ * `onDemoCreated`, call an operation that opens its own transaction. The tenant is the guard's, or the one
+ * `organizationId` selects (`admittedTenantOf`).
+ * @throws AppError 404 for an organization the actor is not admitted to (`admittedTenantOf`).
  * @throws When the open transaction belongs to another tenant, or is read only while the request is not.
  */
 const requestTransaction = async <T>(
   ctx: ActorContext,
-  tenantId: string,
+  organizationId: string | undefined,
   includeDeleted: boolean,
   readOnly: boolean,
   fn: (txCtx: ActorContext) => Promise<T>,
 ): Promise<T> => {
+  const tenantId = organizationId ? await admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
   const open = openTransactions.get(ctx.var.db);
   if (!open) return tenantTransaction({ tenantId, includeDeleted }, readOnly, (tx) => fn({ var: { ...ctx.var, db: tx } }));
 
@@ -101,8 +126,11 @@ export const tenantContextById = <T>(tenantId: string, fn: (tx: Tx) => Promise<T
 
 /** Which tenant a request transaction runs as, and whether it reaches soft-deleted rows. */
 type RequestTransactionOptions = {
-  /** The tenant a route without `tenantGuard` resolved itself, such as an org-scoped list on bare `baseDb`. Default: `ctx.var.tenantId`. */
-  tenantId?: string;
+  /**
+   * Opens the tenant of this organization, on a route without `tenantGuard` that reads several (`admittedTenantOf`).
+   * Default: `ctx.var.tenantId`.
+   */
+  organizationId?: string;
   /** Sets `app.include_deleted`: reads see tombstones, and an UPDATE's WHERE reaches them, since the tenant policy filters it too. */
   includeDeleted?: boolean;
 };
@@ -114,12 +142,12 @@ type RequestTransactionOptions = {
 export const tenantRead = <T>(
   ctx: ActorContext,
   fn: (readCtx: ActorContext) => Promise<T>,
-  { tenantId = ctx.var.tenantId, includeDeleted = false }: RequestTransactionOptions = {},
-): Promise<T> => requestTransaction(ctx, tenantId, includeDeleted, true, fn);
+  { organizationId, includeDeleted = false }: RequestTransactionOptions = {},
+): Promise<T> => requestTransaction(ctx, organizationId, includeDeleted, true, fn);
 
 /** Read-write tenant RLS transaction for a request's writes: the tenant policy checks each row read or written against its session variables. */
 export const tenantContext = <T>(
   ctx: ActorContext,
   fn: (txCtx: ActorContext) => Promise<T>,
-  { tenantId = ctx.var.tenantId, includeDeleted = false }: RequestTransactionOptions = {},
-): Promise<T> => requestTransaction(ctx, tenantId, includeDeleted, false, fn);
+  { organizationId, includeDeleted = false }: RequestTransactionOptions = {},
+): Promise<T> => requestTransaction(ctx, organizationId, includeDeleted, false, fn);

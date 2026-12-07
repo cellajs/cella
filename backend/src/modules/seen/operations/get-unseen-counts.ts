@@ -20,21 +20,24 @@ export async function getUnseenCountsOp(ctx: UserContext) {
 
   // No memberships means no channels to badge: administrator bypass widens rows inside an organization, not the organization set.
   if (memberships.length === 0) return {};
+  // A tenant whose sign-in policy refuses the session holds no binding: its memberships badge nothing.
+  const admitted = new Set(ctx.var.actor.bindings.map((binding) => binding.organizationId));
 
   // Read scopes are org-scoped, so counts run per org, and inside a tenant read because entity tables have row-level security.
   const windowStart = Date.parse(seenWindowStart());
-  const orgGroups = new Map<string, { tenantId: string; channels: { id: string; cutoff: string }[] }>();
+  const orgGroups = new Map<string, { id: string; cutoff: string }[]>();
   for (const m of memberships) {
-    const group = orgGroups.get(m.organizationId) ?? { tenantId: m.tenantId, channels: [] };
+    if (!admitted.has(m.organizationId)) continue;
+    const channels = orgGroups.get(m.organizationId) ?? [];
     const cutoff = new Date(Math.max(windowStart, Date.parse(m.createdAt))).toISOString();
     // A user holds one membership per channel, so each channel is listed once.
-    if (seenGroupingChannelTypes.has(m.channelType)) group.channels.push({ id: m.channelId, cutoff });
-    orgGroups.set(m.organizationId, group);
+    if (seenGroupingChannelTypes.has(m.channelType)) channels.push({ id: m.channelId, cutoff });
+    orgGroups.set(m.organizationId, channels);
   }
 
   const results: Record<string, Record<string, number>> = {};
 
-  for (const [organizationId, { tenantId, channels }] of orgGroups) {
+  for (const [organizationId, channels] of orgGroups) {
     const scopeWhereByType: Partial<Record<SeenTrackedProductType, SQL>> = {};
     const readableTypes: SeenTrackedProductType[] = [];
 
@@ -53,7 +56,7 @@ export async function getUnseenCountsOp(ctx: UserContext) {
     const unseenRows = await tenantRead(
       ctx,
       (readCtx) => findUnseenCountsByUser(readCtx, { userId: user.id, channels, productTypes: readableTypes, scopeWhereByType }),
-      { tenantId },
+      { organizationId },
     );
 
     for (const row of unseenRows) {

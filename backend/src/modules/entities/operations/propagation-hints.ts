@@ -27,9 +27,7 @@ export async function buildPropagationHints(
   orgCounters: Map<string, { frontiers: Record<string, number> }>,
 ): Promise<void> {
   if (embeddedProductTypes.size === 0 || views.length === 0) return;
-  const { memberships } = ctx.var;
   const access = accessFrom(ctx);
-  const tenantByOrganization = new Map(memberships.map((membership) => [membership.organizationId, membership.tenantId]));
 
   // Org-view cursors per (org, embeddedProductType).
   const cursorFor = new Map<string, number>();
@@ -39,10 +37,6 @@ export async function buildPropagationHints(
   }
 
   for (const [organizationId, scope] of Object.entries(organizations)) {
-    // Without a membership in the organization the caller has no tenant there and reads nothing.
-    const tenantId = tenantByOrganization.get(organizationId);
-    if (!tenantId) continue;
-
     const hints: CatchupOrganizationSummary['propagation'] = [];
     const frontiers = orgCounters.get(organizationId)?.frontiers ?? {};
 
@@ -67,7 +61,7 @@ export async function buildPropagationHints(
             readWhere,
             limit: maxHintRows + 1,
           }),
-        { tenantId, includeDeleted: true },
+        { organizationId, includeDeleted: true },
       );
       // No changed row the caller may read.
       if (untilSeq === null) continue;
