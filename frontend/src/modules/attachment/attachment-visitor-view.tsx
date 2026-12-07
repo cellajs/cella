@@ -1,7 +1,7 @@
 import { DownloadIcon, FlameKindlingIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { OpenAttachmentShareResponse } from 'sdk';
+import type { OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { useDownloader } from '~/hooks/use-downloader';
 import type { VisitorViewProps } from '~/lib/entity-modules';
@@ -13,45 +13,63 @@ import { ShareOpensNothing } from '~/modules/share/share-opens-nothing';
 import { Button } from '~/modules/ui/button';
 
 type Variant = OpenAttachmentShareResponse['variants'][number];
+type Signed = PresignAttachmentShareUrlsResponse | undefined;
+
+const urlOf = (signed: Signed, variant: Variant) => signed?.results.find((result) => result.variant === variant)?.url;
+
+function ReadFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <ContentPlaceholder icon={FlameKindlingIcon} title="c:error">
+      <Button variant="secondary" onClick={onRetry}>
+        {t('c:try_again')}
+      </Button>
+    </ContentPlaceholder>
+  );
+}
 
 /** A shared file as its visitor reads it: its name and size, a download of the original, and the file itself. */
 export function AttachmentVisitorView(share: VisitorViewProps) {
-  const { t } = useTranslation();
   const opened = useSharedAttachment(share);
 
   if (opened.isPending) return <PageSpinner />;
   if (opened.error?.status === 404) return <ShareOpensNothing />;
-  if (opened.isError) {
-    return (
-      <ContentPlaceholder icon={FlameKindlingIcon} title="c:error">
-        <Button variant="secondary" onClick={() => opened.refetch()}>
-          {t('c:try_again')}
-        </Button>
-      </ContentPlaceholder>
-    );
-  }
+  if (opened.isError) return <ReadFailed onRetry={() => opened.refetch()} />;
   return <SharedFile file={opened.data} share={share} />;
 }
 
 function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share: VisitorViewProps }) {
   const { t } = useTranslation();
   const { download, isInProgress } = useDownloader();
-  const [resignedOnError, setResignedOnError] = useState(false);
+  // The URL the renderer shows, kept while newer signings arrive: a new URL restarts a video, an audio or a PDF.
+  const [heldUrl, setHeldUrl] = useState<string>();
+  // Set by a retry until its URL loads: a file whose retried URL fails too stays as it is, never signed in a loop.
+  const [retried, setRetried] = useState(false);
 
   const shown = file.variants.includes('converted') ? 'converted' : 'original';
   const signed = useSharedAttachmentUrls(share, file.id, shown === 'original' ? ['original'] : [shown, 'original']);
+  const newestUrl = urlOf(signed.data, shown);
+  const originalUrl = urlOf(signed.data, 'original');
+  if (!heldUrl && newestUrl && !signed.isError) setHeldUrl(newestUrl);
 
-  const urlOf = (variant: Variant) => signed.data?.results.find((result) => result.variant === variant)?.url;
-  const shownUrl = urlOf(shown);
-  const originalUrl = urlOf('original');
+  if (signed.error?.status === 404 || (signed.data && !newestUrl)) return <ShareOpensNothing />;
+  if (!heldUrl && signed.isError) {
+    return (
+      <ReadFailed
+        onRetry={() => {
+          setRetried(false);
+          void signed.refetch();
+        }}
+      />
+    );
+  }
 
-  if (signed.error?.status === 404 || (signed.data && !shownUrl)) return <ShareOpensNothing />;
-
-  // A file that fails to load, as one whose URL expired while the device slept, signs again once.
-  const resignOnce = () => {
-    if (resignedOnError) return;
-    setResignedOnError(true);
-    void signed.refetch();
+  // A URL that fails to load, as one that expired while the device slept, gives way to the newest, signed again when stale.
+  const retry = async () => {
+    if (retried) return;
+    setRetried(true);
+    const newest = newestUrl !== heldUrl && !signed.isStale ? signed : await signed.refetch();
+    setHeldUrl(newest.isError ? undefined : urlOf(newest.data, shown));
   };
 
   return (
@@ -66,13 +84,13 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
           {t('c:download')}
         </Button>
       </header>
-      {/* React passes a media element's load error up its tree. */}
-      <div className="relative min-h-0 flex-1" onError={resignOnce}>
+      {/* React passes a media element's load and its failure up its tree. */}
+      <div className="relative min-h-0 flex-1" onError={retry} onLoad={() => setRetried(false)} onLoadedData={() => setRetried(false)}>
         <AttachmentRender
           containerClassName="relative flex h-full items-center justify-center overflow-hidden"
           itemClassName="object-contain"
           type={(shown === 'converted' && file.convertedContentType) || file.contentType}
-          url={shownUrl ?? ''}
+          url={heldUrl ?? ''}
           filename={file.filename}
           alt={file.name || file.filename}
           imagePanZoom

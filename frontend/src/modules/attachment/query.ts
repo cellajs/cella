@@ -370,7 +370,7 @@ export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** Signs again before a URL signed under a share expires, which it does after 15 minutes at most. */
+/** Signs again before a URL signed under a share expires, which it does after 15 minutes at most: the newest waits for a download and for a renderer whose URL fails. */
 const shareResignMs = 10 * 60 * 1000;
 
 /** URLs of a shared file's variants, signed by the share's own route alone, again while the page is visible and on its return to view. */
