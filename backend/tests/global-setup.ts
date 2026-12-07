@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/testing/test-db';
 import type { TestProject } from 'vitest/node';
+import { serverVersionRefusal } from '#/db/server-version';
 import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,14 +35,23 @@ export default async function globalSetup(project: TestProject) {
 
   const client = new pg.Client({ connectionString: DATABASE_URL });
 
+  let versionNum: number;
   try {
     await client.connect();
-    await client.query('SELECT 1');
+    const { rows } = await client.query<{ version: number }>(`SELECT current_setting('server_version_num')::int AS version`);
+    versionNum = rows[0].version;
     await client.end();
   } catch (error) {
     console.error(`\n${crossMark}  Backend tests require Postgres but cannot connect`);
     console.error(`   DATABASE_URL: ${DATABASE_URL}`);
     console.error('   Run `pnpm docker:test` (or `pnpm dev`) to start Postgres, then run tests again.\n');
+    process.exit(1);
+  }
+
+  const refusal = serverVersionRefusal(versionNum);
+  if (refusal) {
+    console.error(`\n${crossMark}  ${refusal}: the test database runs an image older than backend/db/Dockerfile`);
+    console.error('   Run `pnpm docker:test`, which rebuilds it, then run tests again.\n');
     process.exit(1);
   }
 

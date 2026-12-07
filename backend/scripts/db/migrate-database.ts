@@ -3,6 +3,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
 import { syncBulkMarkerPrefix } from 'shared/sync/replication';
 import { type DB, getAdminDb, migrateConfig } from '#/db/db';
+import { serverVersionRefusal } from '#/db/server-version';
 import { createDbRoles } from './create-db-roles';
 
 /**
@@ -20,14 +21,20 @@ async function runMigrations(db: DB): Promise<void> {
 }
 
 /**
- * Brings the database to this release: the roles the migrations grant to, the schema migrations, the job store, then
- * the grants and the verify of the side-effect migration once more, in that order. A step added here reaches the migrate companion (`SERVICE=migrate`, which `pnpm migrate` and
- * `pnpm dev` start) and `pnpm seed`, which both run this sequence. Every step is idempotent.
+ * Brings the database to this release: a check of the server's version, the roles the migrations grant to, the schema
+ * migrations, the job store, then the grants and the verify of the side-effect migration once more, in that order. A
+ * step added here reaches the migrate companion (`SERVICE=migrate`, which `pnpm migrate` and `pnpm dev` start) and
+ * `pnpm seed`, which both run this sequence. Every step is idempotent.
  * @param purpose - Names the admin connection in the error thrown when `DATABASE_ADMIN_URL` is missing.
  * @param announce - Receives a line naming each step before it runs.
  */
 export async function migrateDatabase(purpose: string, announce: (step: string) => void = () => {}): Promise<void> {
   const migrationDb = getAdminDb(purpose);
+
+  announce('Checking the server version...');
+  const { rows } = await migrationDb.execute<{ version: number }>(sql`SELECT current_setting('server_version_num')::int AS version`);
+  const refusal = serverVersionRefusal(rows[0].version);
+  if (refusal) throw new Error(`${refusal}: upgrade the database server before this deploy`);
 
   announce('Ensuring DB roles...');
   await createDbRoles();

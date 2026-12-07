@@ -26,6 +26,7 @@ Where the old machine kept serving, the deploy deleted the new one. A stop-first
    - a secret value of several lines ([Runtime secret delivery](../DEPLOYMENT.md#runtime-secret-delivery))
    - an image older than a change to the database or the secrets it expects
    - a privilege of the runtime role that the release refuses, named in the migrate companion's error: [open the database](#open-the-database) and take it back
+   - a database instance below the PostgreSQL release `backend/src/db/server-version.ts` names: every deploy fails until the instance runs it
    - node-postgres checking the TLS hostname against the IP it dialed
    - "an apply makes it": run **apply**, then the same target
 
