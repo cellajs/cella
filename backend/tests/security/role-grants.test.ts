@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {
+  acceptInvitation,
   batchDeleteMembers,
   createApiKey,
   createServiceAccount,
@@ -18,7 +19,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, type ErrorResponse, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, type ErrorResponse, expectRefusal } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient, type TestResult } from '../test-client';
@@ -286,6 +287,43 @@ describe('Role grants above the actor', async () => {
 
       await expectRefusal(await attempt, 409, 'write_conflict');
       expect((await invitationsTo(shared.invitee)).map(({ role }) => role)).toEqual([adminRole]);
+    });
+  });
+
+  describe('a role the configuration no longer declares', () => {
+    // Stored before the configuration dropped it: the column takes any name.
+    const retired = sql`'retired'`;
+
+    it('counts as the least role for a removal and is given to nobody', async () => {
+      const { org, admin, member } = await fixture('retired');
+      await db
+        .update(membershipsTable)
+        .set({ role: retired })
+        .where(eq(membershipsTable.id, (await orgMembershipOf(member.id, org.id)).id));
+
+      const removed = await call(batchDeleteMembers, {
+        path: { tenantId: org.tenantId, organizationId: org.id },
+        query: { channelId: org.id, channelType: 'organization' },
+        body: { ids: [member.id] },
+        headers: headers(admin),
+      });
+      expect(removed.response.status).toBe(200);
+      expect(await orgMembershipOf(member.id, org.id)).toBeUndefined();
+
+      const invitee = await createTestUser(`retired-${nanoid(6).toLowerCase()}@security-test.com`);
+      const { inactiveMembership: invitation } = await createInvitation({
+        organization: org,
+        email: invitee.email,
+        createdBy: admin.id,
+        boundTo: invitee.id,
+      });
+      await db.update(invitationsTable).set({ role: retired }).where(eq(invitationsTable.id, invitation.id));
+      const accepted = await call(acceptInvitation, {
+        path: { invitationId: invitation.id },
+        headers: headers({ sessionCookie: await createTestSession(invitee) }),
+      });
+      await expectRefusal(accepted, 400, 'invalid_role');
+      expect(await orgMembershipOf(invitee.id, org.id)).toBeUndefined();
     });
   });
 

@@ -143,6 +143,7 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
 - **Invitations:** checked when sent, since the accept has no inviter to ask. Refused when the accept brings a membership above the channel, at a role above the inviter's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again.
 - **Least role:** anyone may give the least-privileged role.
+- **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** a system admin, or an elevated role above the channel.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
