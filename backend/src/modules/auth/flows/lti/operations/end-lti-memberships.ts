@@ -41,8 +41,8 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
   await lockIdentityKey(ctx, { kind: 'lti', tenantId: connection.tenantId, provider: connection.issuer, subject: person.subject });
   const ending = await releaseLtiContextMemberships(ctx, { contextId: context.id, userId: person.userId, before });
 
-  const below = ending.filter(({ channelType }) => channelType !== 'organization').map(({ id }) => id);
-  const deleted = below.length ? await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { ids: below }) : [];
+  const below = ending.filter(({ channelType }) => channelType !== 'organization').map(({ id }) => ({ id }));
+  const deleted = await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { rows: below });
   const ended = deleted.map(({ id }) => id);
   const seat = ending.find(({ channelType }) => channelType === 'organization');
   if (seat && isOrganizationRole(seat.role) && !mayUpdateOrganization(organization, person.userId, seat.role)) {

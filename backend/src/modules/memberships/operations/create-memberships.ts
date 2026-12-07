@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubject, buildSubjectFromEntity, hierarchy } from 'shared';
+import { buildSubject, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -16,9 +16,7 @@ import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/mem
 import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
 import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
-import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertRoleGrant } from '#/permissions/role-grant';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { assertManagesMember, assertRoleGrant } from '#/permissions/role-grant';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -35,15 +33,10 @@ type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { ou
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
 
-  const channelRoles = hierarchy.getRoles(channelType);
-  if (!channelRoles.includes(role)) throw new AppError(400, 'invalid_role', 'warn', { entityType: channelType });
-
-  const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
-  assertReadsPeople(ctx, channelType, entity);
+  const entity = await assertManagesMember(ctx, { channelId, channelType }, [role], 'update');
   assertTenantInvites(ctx.var.tenant);
 
   // The memberships an accept brings along above the channel are checked here too: the accept has no inviter to ask.
-  assertRoleGrant(ctx, { subject: buildSubjectFromEntity(channelType, entity), role, action: 'update' });
   for (const along of membershipsBroughtAlong(entity, role, findMenuParent(channelType))) {
     const subject = buildSubject(along.channelType, channelIdColumnsOf(entity), { id: along.channelId });
     assertRoleGrant(ctx, { subject, role: along.role, action: 'update' });

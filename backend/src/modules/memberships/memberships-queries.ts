@@ -3,6 +3,7 @@ import { and, count, eq, exists, inArray, lte, ne, notExists, or, type SQL, sql 
 import { alias } from 'drizzle-orm/pg-core';
 import type { Access, ChannelEntityType, EntityRole } from 'shared';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import type { ActorId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
@@ -121,19 +122,33 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
 
 /**
  * Deletes memberships by id, only those of the request's organization; an organization membership takes its user's memberships below it along.
+ * A row named with the role its caller read goes only while it still holds that role.
  * @returns Every membership it deleted, those below included.
+ * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
  */
-export const deleteMembershipsByIds = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, { ids }: { ids: string[] }) => {
+export const deleteMembershipsByIds = async (
+  ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },
+  { rows }: { rows: { id: string; heldRole?: EntityRole }[] },
+) => {
+  // No row named: without it the condition below would name every organization membership.
+  if (!rows.length) return [];
   const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
-  return writeTransaction(ctx, ({ var: { db } }) => {
+  const named = or(
+    ...rows.map(({ id, heldRole }) => and(eq(membershipsTable.id, id), heldRole === undefined ? undefined : eq(membershipsTable.role, heldRole))),
+  );
+  return writeTransaction(ctx, async ({ var: { db } }) => {
     const leaving = db
       .select({ userId: membershipsTable.userId })
       .from(membershipsTable)
-      .where(and(inArray(membershipsTable.id, ids), ofOrganization, eq(membershipsTable.channelType, 'organization')));
-    return db
+      .where(and(named, ofOrganization, eq(membershipsTable.channelType, 'organization')));
+    const deleted = await db
       .delete(membershipsTable)
-      .where(and(ofOrganization, or(inArray(membershipsTable.id, ids), inArray(membershipsTable.userId, leaving))))
+      .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
       .returning({ id: membershipsTable.id, userId: membershipsTable.userId });
+    const changed = rows.filter((row) => row.heldRole !== undefined && !deleted.some((gone) => gone.id === row.id));
+    if (changed.length)
+      throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
+    return deleted;
   });
 };
 
@@ -170,13 +185,25 @@ export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, rol
   return gone.length > 0;
 };
 
-/** Updates a membership of the request's organization and returns the row; null when none has the id. */
-export const updateMembership = async (ctx: OrgContext, { id, values }: { id: string; values: Partial<typeof membershipsTable.$inferInsert> }) => {
+/**
+ * Updates a membership of the request's organization and returns the row; null when none has the id, or, given
+ * `heldRole`, when its role is no longer the one the caller read.
+ */
+export const updateMembership = async (
+  ctx: OrgContext,
+  { id, values, heldRole }: { id: string; values: Partial<typeof membershipsTable.$inferInsert>; heldRole?: EntityRole },
+) => {
   const [updated] = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
     db
       .update(membershipsTable)
       .set(values)
-      .where(and(eq(membershipsTable.id, id), eq(membershipsTable.organizationId, organizationId)))
+      .where(
+        and(
+          eq(membershipsTable.id, id),
+          eq(membershipsTable.organizationId, organizationId),
+          heldRole === undefined ? undefined : eq(membershipsTable.role, heldRole),
+        ),
+      )
       .returning(),
   );
   return updated ?? null;

@@ -1,6 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { batchDeleteMembers, createApiKey, createServiceAccount, updateMembership, updateServiceAccount } from 'sdk';
+import {
+  batchDeleteMembers,
+  createApiKey,
+  createServiceAccount,
+  deleteInvitation,
+  resendInvitation,
+  updateMembership,
+  updateServiceAccount,
+} from 'sdk';
 import { buildPolicyIndex, type EntityRole, type OrganizationRole, policyMatrix } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -26,6 +34,8 @@ interface Fixture {
   member: User;
   /** A pending invitation at the member role, sent by the admin. */
   invitee: string;
+  /** A pending invitation at the top role, sent by the admin. */
+  topInvitee: string;
   /** A service account at the top role with one key, and a disabled one, both the admin's. */
   account: string;
   apiKey: string;
@@ -80,11 +90,13 @@ describe('Role grants above the actor', async () => {
     const member = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-member`, memberRole);
     const invitee = `${label}-invitee@security-test.com`;
     await createInvitation({ organization: org, email: invitee, createdBy: admin.id });
+    const topInvitee = `${label}-top-invitee@security-test.com`;
+    await createInvitation({ organization: org, email: topInvitee, createdBy: admin.id, role: adminRole });
     const { serviceAccount: account, apiKey } = await serviceAccount(org, admin, adminRole);
     const { serviceAccount: disabled } = await serviceAccount(org, admin, adminRole);
     const path = { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: disabled.id };
     expect((await call(updateServiceAccount, { path, body: { status: 'disabled' }, headers: headers(admin) })).response.status).toBe(200);
-    return { org, admin, otherAdmin, member, invitee, account: account.id, apiKey: apiKey.id, disabledAccount: disabled.id };
+    return { org, admin, otherAdmin, member, invitee, topInvitee, account: account.id, apiKey: apiKey.id, disabledAccount: disabled.id };
   };
 
   const invite = ({ org }: Fixture, actor: User, email: string, role: EntityRole) => inviteToOrganization(org, [email], role, actor.sessionCookie);
@@ -95,6 +107,11 @@ describe('Role grants above the actor', async () => {
       headers: headers(actor),
     });
   const accountPath = ({ org }: Fixture, serviceAccountId: string) => ({ tenantId: org.tenantId, organizationId: org.id, serviceAccountId });
+  const topInvitationPath = async ({ org, topInvitee }: Fixture) => {
+    const [invitation] = await invitationsTo(topInvitee);
+    if (!invitation) throw new Error('The fixture holds no invitation at the top role');
+    return { tenantId: org.tenantId, organizationId: org.id, invitationId: invitation.id };
+  };
 
   /** Every refusal names the rule, so a refusal by the action check before it fails the row. */
   const expectRoleRefusal = async ({ response, error }: TestResult) => {
@@ -139,6 +156,18 @@ describe('Role grants above the actor', async () => {
           }),
         unchanged: async ({ org, otherAdmin }) => expect(await orgMembershipOf(otherAdmin.id, org.id)).toBeDefined(),
         okStatus: 200,
+      },
+      {
+        act: 'withdraw an invitation at the top role',
+        attempt: async (fixture, actor) => call(deleteInvitation, { path: await topInvitationPath(fixture), headers: headers(actor) }),
+        unchanged: async ({ topInvitee }) => expect(await invitationsTo(topInvitee)).toHaveLength(1),
+        okStatus: 204,
+      },
+      {
+        act: 'resend an invitation at the top role',
+        attempt: async (fixture, actor) => call(resendInvitation, { path: await topInvitationPath(fixture), headers: headers(actor) }),
+        unchanged: async ({ topInvitee }) => expect((await invitationsTo(topInvitee)).map(({ mailedAt }) => mailedAt)).toEqual([null]),
+        okStatus: 204,
       },
     ];
 

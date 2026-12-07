@@ -7,11 +7,11 @@ import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 
 // The permission engine on the nested fixture: courses, sections and projects below the organization, where power from
-// above reaches a channel a person may hold a membership in. Admins, staff and owners may update their channel and those
-// below, members, students and followers only read.
+// above reaches a channel a person may hold a membership in. Admins and staff, elevated, may update their channel and
+// those below, owners their project; members, students and followers only read.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const { deepEntityTypes, deepHierarchy, deepOverrides } = await import('shared/testing/deep-fixture');
+  const { deepEntityTypes, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
   const { configurePolicyMatrix, getAllDecisions } = await import('shared/testing/policies');
   const editors = new Set(['admin', 'staff', 'owner']);
   // The matrix builder is typed by the app's entities and roles; the deep fixture's are cast, as its other suites do.
@@ -23,24 +23,22 @@ vi.mock('shared', async (importOriginal) => {
       for (const roles of Object.values(builders))
         for (const [role, build] of Object.entries(roles)) build({ read: 1, update: editors.has(role) ? 1 : 0 });
     },
-    deepOverrides,
+    { hierarchy: nested },
   );
   const idColumns: Record<string, string> = { organization: 'organizationId', course: 'courseId', courseSection: 'courseSectionId' };
   return {
     ...actual,
-    hierarchy: deepHierarchy,
-    isChannel: deepHierarchy.isChannel,
-    isProduct: deepHierarchy.isProduct,
+    hierarchy: nested,
+    isChannel: nested.isChannel,
+    isProduct: nested.isProduct,
     buildSubjectFromEntity: (entityType: string, entity: Record<string, unknown> & { id: string }) => ({
       entityType,
       id: entity.id,
-      channelIds: Object.fromEntries(
-        deepHierarchy.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null]),
-      ),
+      channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
     }),
     checkAccess: (access: { memberships: ActorBinding[]; actorId: string }, action: 'read' | 'update', subject: SubjectForPermission) => {
       const { can, membership } = getAllDecisions(policies, access.memberships, subject, {
-        hierarchy: deepHierarchy,
+        hierarchy: nested,
         actorId: access.actorId,
       });
       return { allowed: can[action], membership };

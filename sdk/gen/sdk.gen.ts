@@ -3452,7 +3452,7 @@ export const listInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Resend pending invitation
  *
- * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires update permission on the invited channel; the public auth resend endpoint stays for invitees holding an expired token.
+ * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend** ·· [resendInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend) ·· _memberships · cella_
  *
@@ -3475,7 +3475,7 @@ export const resendInvitation = <ThrowOnError extends boolean = true>(
 /**
  * Withdraw pending invitation
  *
- * Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires update permission on the invited channel.
+ * Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires what sending it requires: update permission on the invited channel and the right to hand out its role.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}** ·· [deleteInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/DELETE/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}) ·· _memberships · cella_
  *

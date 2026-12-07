@@ -70,7 +70,7 @@ type Cells = Partial<Record<EntityActionType, PolicyCellInput>>;
 const orderRoles = createRoleRegistry(['admin', 'member', 'owner'] as const);
 type OrderRole = (typeof orderRoles.all)[number];
 
-/** Loads an organization of `roles` with one product below it, `cells` keyed by entity type and role. */
+/** Loads an organization of `roles` with a channel and a product below it, `cells` of its roles keyed by entity type and role. */
 const loadOrder = (
   roles: readonly OrderRole[],
   cells: Partial<Record<string, Partial<Record<OrderRole, Cells>>>>,
@@ -79,6 +79,7 @@ const loadOrder = (
   const hierarchy = createEntityHierarchy(orderRoles)
     .user()
     .organization({ roles, elevated })
+    .channel('project', { parent: 'organization', roles: ['admin', 'member'] })
     .product('attachment', { parent: 'organization' })
     .build();
   const callback = ({ entityType, channels }: { entityType: string; channels: Record<'organization', Record<string, (cells: Cells) => void>> }) => {
@@ -120,5 +121,15 @@ describe('a role order the cells contradict', () => {
   ])('$order', ({ load, refusal }) => {
     if (refusal === null) expect(load).not.toThrow();
     else expect(load).toThrow(refusal);
+  });
+});
+
+describe('a channel managed from above', () => {
+  it('is refused to a role that is not elevated, which would hand out every role of the channel', () => {
+    const renames = { project: { admin: manages, member: { read: 1, update: 'own' } } } as const;
+    expect(loadOrder(['admin', 'member'], renames, ['admin'])).toThrow(
+      `"organization.member" holds update: "own" on 'project', a channel below its own, and is not elevated`,
+    );
+    expect(loadOrder(['admin', 'member'], { project: { admin: manages, member: { read: 1 } } }, ['admin'])).not.toThrow();
   });
 });

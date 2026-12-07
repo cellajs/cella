@@ -1,5 +1,5 @@
 import type { Access, ChannelEntityType, EntityHierarchy, EntityType, PolicyMatrix } from 'shared';
-import { deepEntityTypes, deepHierarchy, deepOverrides } from 'shared/testing/deep-fixture';
+import { deepElevatedHierarchy, deepEntityTypes } from 'shared/testing/deep-fixture';
 import { configurePolicyMatrix } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
@@ -9,6 +9,7 @@ import { actorMembership } from './tests/actor-membership';
 const orgId = 'org-1';
 
 // Deep synthetic hierarchy: `project` read grants at three ancestor levels, with and without `update` (the draft-visibility split).
+// Organization admins and course staff are elevated: only they manage a project from above.
 const policies: PolicyMatrix = configurePolicyMatrix(
   deepEntityTypes as unknown as readonly EntityType[],
   ({ entityType, channels }) => {
@@ -20,7 +21,7 @@ const policies: PolicyMatrix = configurePolicyMatrix(
     builders.courseSection.staff({ read: 1 });
     builders.courseSection.student({ read: 1 });
   },
-  deepOverrides,
+  { hierarchy: deepElevatedHierarchy },
 );
 
 const membership = (channelType: string, channelId: string, role: string) => actorMembership(channelType, channelId, role, orgId);
@@ -32,7 +33,7 @@ const accessOf = (memberships: MembershipBaseModel[], isSystemAdmin = false): Ac
   scopes: null,
 });
 
-const rules = { policies, hierarchy: deepHierarchy as unknown as EntityHierarchy };
+const rules = { policies, hierarchy: deepElevatedHierarchy as unknown as EntityHierarchy };
 
 const resolve = (memberships: MembershipBaseModel[], isSystemAdmin = false): ChannelCollectionReadScope =>
   resolveChannelCollectionReadScope(accessOf(memberships, isSystemAdmin), 'project' as Exclude<ChannelEntityType, 'organization'>, orgId, rules);

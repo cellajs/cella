@@ -165,7 +165,8 @@ describe('home scoping on a deep chain', () => {
     follower: { read: 1, update: 'own' },
   };
 
-  // Every entity type gets the role's cells on each channel of its chain.
+  // Every entity type gets the role's cells on each channel of its chain; on a channel below its own, a role that is not
+  // elevated keeps only create and read.
   const policies = configurePolicyMatrix(
     deepEntityTypes as unknown as readonly EntityType[],
     ({ entityType, channels }) => {
@@ -173,7 +174,12 @@ describe('home scoping on a deep chain', () => {
       const builders = channels as unknown as Record<string, Record<string, (cells: Cells) => void>>;
       const chain = [...(hierarchy.isChannel(entityType) ? [entityType as string] : []), ...hierarchy.getOrderedAncestors(entityType)];
       for (const channelType of chain) {
-        for (const role of deepChannelRoles[channelType as DeepChannelType]) builders[channelType][role]?.(cellsByRole[role]);
+        for (const role of deepChannelRoles[channelType as DeepChannelType]) {
+          const { create, read } = cellsByRole[role];
+          const managesFromAbove =
+            channelType === entityType || !hierarchy.isChannel(entityType) || hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+          builders[channelType][role]?.(managesFromAbove ? cellsByRole[role] : { create, read });
+        }
       }
     },
     { hierarchy },

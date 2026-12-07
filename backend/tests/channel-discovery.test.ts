@@ -1,7 +1,7 @@
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { boolean, pgTable, varchar } from 'drizzle-orm/pg-core';
 import type { Access, ChannelEntityType, EntityHierarchy, EntityType, PolicyMatrix } from 'shared';
-import { deepEntityTypes, deepHierarchy, deepOverrides } from 'shared/testing/deep-fixture';
+import { deepElevatedHierarchy, deepEntityTypes } from 'shared/testing/deep-fixture';
 import { configurePolicyMatrix } from 'shared/testing/policies';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
@@ -25,7 +25,7 @@ const ORG_ID = 'org-1';
 const CHANNEL_TYPE = 'project' as Exclude<ChannelEntityType, 'organization'>;
 
 // Discovery matrix: org admins manage everything, plain org members get create-only (no blanket read),
-// course staff manage (drafts included), course students read published rows only.
+// course staff manage (drafts included), course students read published rows only. Admins and staff are elevated.
 const policies: PolicyMatrix = configurePolicyMatrix(
   deepEntityTypes as unknown as readonly EntityType[],
   ({ entityType, channels }) => {
@@ -36,7 +36,7 @@ const policies: PolicyMatrix = configurePolicyMatrix(
     builders.course.staff({ read: 1, update: 1 });
     builders.course.student({ read: 1 });
   },
-  deepOverrides,
+  { hierarchy: deepElevatedHierarchy },
 );
 
 /** Scratch channel table: the minimal shape of a sub-org channel row. */
@@ -128,7 +128,7 @@ const listChannels = async (userId: string, opts: ListOpts = {}): Promise<Listed
   const discoveryScope = resolveChannelCollectionReadScope(access, CHANNEL_TYPE, ORG_ID, {
     policies,
     // The deep fixture's hierarchy has channel types the app's `EntityHierarchy` type does not name.
-    hierarchy: deepHierarchy as unknown as EntityHierarchy,
+    hierarchy: deepElevatedHierarchy as unknown as EntityHierarchy,
   });
   const scopeWhere = buildChannelListReadWhere(discoveryScope, readColumns, { includeArchived: opts.includeArchived });
 

@@ -121,7 +121,7 @@ You change the two files together: the matrix names the hierarchy's channels and
 A product row's **home** is the channel it lives in: the product's declared parent, or a channel above it when you declare the parent's id nullable in `nullableAncestors` and the row leaves it empty. Each membership is homed at its channel.
 
 - **Self** rows, on the channel itself: what the channel's members may do to it.
-- **Elevation** rows, on an ancestor channel: what a parent's member may do to the child. Only they grant `create`, since nobody is a member of a channel that does not exist yet.
+- **Parent** rows, on an ancestor channel: what a parent's member may do to the child. Only they grant `create`, since nobody is a member of a channel that does not exist yet. Only an elevated role may hold `update` or `delete` there: managing a channel hands out every role of it.
 - **Home** rows, the only kind a product has: what a role may do to the rows homed at its channel. `create` grants creating inside that channel.
 - **People** (`user`) have home rows too. Only `read` may be granted, and it decides whom a role sees ([What members see](#what-members-see)).
 
@@ -141,9 +141,9 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, since the accept has no inviter to ask. Refused when the accept brings a membership above the channel, at a role above the inviter's.
+- **Invitations:** checked when sent, since the accept has no inviter to ask. Refused when the accept brings a membership above the channel, at a role above the inviter's. Withdrawing or resending one is checked as handing out its role.
 - **Least role:** anyone may give the least-privileged role.
-- **Any role:** a system admin, or anyone whose `update` or `delete` grant reaches the channel from an ancestor.
+- **Any role:** a system admin, or an elevated role above the channel.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
 You may name a `defaultRole` for a channel: the role a person or an API key's account starts at when nobody picks one. Without it the default is the least role. It changes none of the rules above: the least role stays the one anyone may give.

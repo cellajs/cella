@@ -6,7 +6,6 @@ import {
   type WideChannelType,
   type WideProductType,
   type WideRole,
-  wideHierarchy,
   wideMembership,
   wideOverrides,
   wideRoles,
@@ -31,6 +30,9 @@ interface PolicyScenario {
   result: ReturnType<typeof configureWidePermissions>;
   hierarchy: EntityHierarchy;
 }
+
+// Organization admins manage projects from above, which only an elevated role may.
+const ownConditionalHierarchy = makeWideHierarchy({ organization: ['admin'] });
 
 const scenarios: PolicyScenario[] = [
   {
@@ -78,8 +80,8 @@ const scenarios: PolicyScenario[] = [
           channels.project.guest({ read: 'own' });
           break;
       }
-    }),
-    hierarchy: wideHierarchy,
+    }, ownConditionalHierarchy),
+    hierarchy: ownConditionalHierarchy,
   },
   {
     name: 'visitor view + elevated roles',

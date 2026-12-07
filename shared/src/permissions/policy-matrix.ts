@@ -100,6 +100,29 @@ const assertRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMat
   }
 };
 
+/**
+ * Refuses an `update` or `delete` cell held by a role that is not elevated on a channel type below its own channel:
+ * managing a channel from above hands out every role of it, which only an elevated role may.
+ */
+const assertParentManagersElevated = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy }: ResolvedHierarchy) => {
+  for (const entityType of entityTypes) {
+    if (!hierarchy.isChannel(entityType)) continue;
+    const index = buildPolicyIndex(policies, entityType);
+    for (const channelType of hierarchy.getOrderedAncestors(entityType)) {
+      for (const role of hierarchy.getRoles(channelType)) {
+        if (hierarchy.elevatedGrants.has(`${channelType}:${role}`)) continue;
+        const cells = index.get(`${channelType}:${role}`);
+        const action = cells && (['update', 'delete'] as const).find((managing) => cells[managing] !== 0);
+        if (!cells || !action) continue;
+        throw new Error(
+          `[Permission] "${channelType}.${role}" holds ${action}: ${JSON.stringify(cells[action])} on '${entityType}', a channel below its own, ` +
+            `and is not elevated. Managing a channel from above hands out every role of it: elevate the role, or give the cell to a role of '${entityType}'.`,
+        );
+      }
+    }
+  }
+};
+
 export interface PermissionsConfigResult {
   policyMatrix: PolicyMatrix;
   visitorViews: VisitorViews;
@@ -111,7 +134,8 @@ export interface PermissionsConfigResult {
  * Builds the policy matrix, the visitor views and the access scopes from the app's callback, which runs once per
  * channel and product type and once for `user`; an omitted action denies. @see visitor-views.ts
  * @throws Error for a channel role set twice on one type, a `user` cell other than `read: 1`, a visitor view on anything
- * but a product type, a role order the cells contradict, and when the callback throws for `user`.
+ * but a product type, a role order the cells contradict, an `update` or `delete` cell a role that is not elevated holds on
+ * a channel below its own, and when the callback throws for `user`.
  */
 export const configurePermissions = (
   entityTypes: readonly EntityType[],
@@ -157,6 +181,7 @@ export const configurePermissions = (
     if (entries.length > 0) policies[entityType] = entries;
   }
   assertRoleOrder(entityTypes, policies, resolved);
+  assertParentManagersElevated(entityTypes, policies, resolved);
 
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };
 };
