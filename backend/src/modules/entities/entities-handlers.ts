@@ -39,10 +39,12 @@ app.openapi(entityRoutes.unarchiveChannel, async (ctx) => {
 // Caps bound memory and dispatch CPU for the single-process stream; both reject with 429 so
 // clients use their normal reconnect backoff.
 const maxStreamsPerUser = 10;
-// One actor's accounts can fill this cap for every tenant: a stream belongs to a user, memberless or not, so no per-tenant share binds.
 const maxStreamSubscribers = 5000;
-/** The share of that cap anonymous sessions may hold together: throwaway accounts never crowd out a member's stream. */
-const maxAnonymousStreamSubscribers = maxStreamSubscribers / 10;
+/**
+ * The share of that cap outsiders may hold together: anonymous sessions and accounts no tenant admits. Accounts anyone
+ * can make never crowd out a member's stream.
+ */
+const maxOutsiderStreamSubscribers = maxStreamSubscribers / 10;
 /** The wait a capped connect is told, in seconds: the client's first reconnect delay, since a cap frees no slot at a known time. */
 const streamCapRetryAfter = 5;
 
@@ -51,8 +53,8 @@ const streamCapRetryAfter = 5;
  * registration, so the per-user cap counts them too, and parallel connects cannot all pass it.
  */
 const admittedStreams = new Map<string, number>();
-/** Streams of anonymous sessions, admitted or registered, against {@link maxAnonymousStreamSubscribers}. */
-let anonymousStreams = 0;
+/** Streams of outsiders, admitted or registered, against {@link maxOutsiderStreamSubscribers}. */
+let outsiderStreams = 0;
 
 /** Gives back one admitted stream of `userId`, at its registration or when it fails before one. */
 function releaseAdmission(userId: string): void {
@@ -87,18 +89,19 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
   const { user, actor, memberships, isSystemAdmin, session } = ctx.var;
   // The rows the sign-in policy admits: a tenant that refuses the session gets no topic and decides no frame.
   const bindings = membershipBindings(actor);
-  const isAnonymous = session.authStrategy === 'anonymous';
+  // A memberless stream carries its user topic alone.
+  const isOutsider = session.authStrategy === 'anonymous' || bindings.length === 0;
 
   const admitted = admittedStreams.get(user.id) ?? 0;
   if (
     streamSubscriberManager.size >= maxStreamSubscribers ||
     streamSubscriberManager.getByTopic(userTopic(user.id)).length + admitted >= maxStreamsPerUser ||
-    (isAnonymous && anonymousStreams >= maxAnonymousStreamSubscribers)
+    (isOutsider && outsiderStreams >= maxOutsiderStreamSubscribers)
   ) {
     throw new AppError(429, 'too_many_requests', 'warn', { meta: { reason: 'stream_subscriber_cap', retryAfter: streamCapRetryAfter } });
   }
   admittedStreams.set(user.id, admitted + 1);
-  if (isAnonymous) anonymousStreams += 1;
+  if (isOutsider) outsiderStreams += 1;
 
   const organizationIds = new Set(bindings.map((membership) => membership.organizationId));
 
@@ -108,7 +111,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     await writeOffset(stream);
     releaseAdmission(user.id);
     if (stream.aborted) {
-      if (isAnonymous) anonymousStreams -= 1;
+      if (isOutsider) outsiderStreams -= 1;
       return;
     }
 
@@ -132,7 +135,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
 
     stream.onAbort(
       context.bind(context.active(), () => {
-        if (isAnonymous) anonymousStreams -= 1;
+        if (isOutsider) outsiderStreams -= 1;
         streamSubscriberManager.unregister(subscriber.id);
         log.debug('Stream subscriber disconnected', { subscriberId: subscriber.id });
       }),

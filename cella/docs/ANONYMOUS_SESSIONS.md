@@ -52,7 +52,7 @@ Lasting access never depends on the route layer: whatever the routes say, an acc
 
 The session ends at its expiry or at its sign-out. A sign-out deletes the account at once, with an organization only it manages, as a demo's: nothing could sign it back in. Otherwise the account goes with the last tenant that held it (`removeDueTenants` removes the anonymous accounts a removed tenant leaves with no membership). An app's fixture account without an `emails` row follows the same rule.
 
-Your flow limits its own minting: the demo has `appConfig.demo.perDay`, a per-address limiter and the bot check. Anonymous sessions together hold a tenth of the stream cap: throwaway accounts never crowd out a member's stream.
+Your flow limits its own minting: the demo has `appConfig.demo.perDay`, a per-address limiter and the bot check. Anonymous sessions and accounts without a membership together hold a tenth of the stream cap: throwaway accounts never crowd out a member's stream.
 
 ## An identity later
 
