@@ -189,8 +189,8 @@ export async function enableMFAForUser(userId: string) {
 }
 
 /**
- * A user with the `admin` system role and a passkey: a session `createTestSession` makes counts as a passkey sign-in
- * within the step-up window, which every system admin write asks for.
+ * A user with the `admin` system role and a passkey: the role counts only for an account with a second factor, and a
+ * session `createTestSession` makes counts as a passkey sign-in within the step-up window, which every write asks for.
  */
 export async function createSystemAdminUser(email: string) {
   const user = await createTestUser(email);

@@ -272,10 +272,10 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
 | `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](./LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of the three proofs | 401, 403 |
-| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required` |
+| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required`, `step_up_required` |
 | `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it, or a system admin | 404 |
 | `stepUpGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the action asks | 403 `step_up_required` |
-| `sysAdminGuard` | A system admin from an allowed IP address | 403 |
+| `sysAdminGuard` | A system admin from an allowed IP address, with a second factor proven on a write | 403 `no_sysadmin`, `step_up_required` |
 
 ## Refusals
 
@@ -329,7 +329,7 @@ If you change what members see, change the privacy statement too: it tells users
 
 ## System admins
 
-A system admin holds the `admin` system role, which counts only on a request from an allowed address ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action. The guards let them through without a membership, on a session only.
+A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action. The guards let them through without a membership, on a session only.
 
 A system admin opens any organization from the system panel and sees the pages a member sees, with every control. Nobody acts as another user. A support change runs as the admin and shows under the admin's name in the organization's activities.
 

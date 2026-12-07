@@ -70,6 +70,9 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   return { steppedUp: provenAt !== null, methods: [...factors, ...recovery], factor, proof: byStamp ? row.stampedVia : null, provenAt };
 };
 
+/** The refusal of an action the session has not stepped up for: 403 `step_up_required` with what the user can offer in `meta.methods`. */
+export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
+
 /**
  * Refuses an action of `tier` on a session that does not stand stepped up for it. An anonymous session never reaches
  * this: the routes that step up admit none.
@@ -78,6 +81,6 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
  */
 export const requireStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
   const state = await readStepUp(ctx, tier);
-  if (!state.steppedUp) throw new AppError(403, 'step_up_required', 'info', { meta: { methods: state.methods } });
+  if (!state.steppedUp) throw stepUpRequired(state.methods);
   return state;
 };

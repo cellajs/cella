@@ -57,11 +57,11 @@
           },
           "sysAdminGuard": {
             "name": "System admin",
-            "description": "Requires the system admin role and a request from an allowed IP address."
+            "description": "Requires the system admin role, a request from an allowed IP address and an account with a second factor. A write also needs that factor proven on the session in the last 10 minutes."
           },
           "tenantGuard": {
             "name": "Tenant",
-            "description": "Requires membership in this tenant. System admins also pass, and so does the tenant's creator until it has an organization."
+            "description": "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization."
           },
           "tokenGuard": {
             "name": "Access token",

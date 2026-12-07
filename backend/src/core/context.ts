@@ -4,7 +4,7 @@ import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';
 import type { ProofType } from '#/modules/activities/activities-db';
-import type { AuthStrategy, SessionFacts } from '#/modules/auth/core';
+import type { AuthStrategy, SessionFacts, StepUpMethod } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -89,6 +89,11 @@ export type Env = {
     actor: Actor;
     user: UserModel;
     isSystemAdmin: boolean;
+    /**
+     * What the user can offer to act with the system role the session holds but may not use on this request (`userGuard`
+     * only): `sysAdminGuard` and `tenantGuard` answer `step_up_required` with it. Unset where the role counts or is absent.
+     */
+    withheldSystemRole?: StepUpMethod[];
     /** `orgGuard` merges the config defaults under the row's sparse flags. */
     organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
     organizationId: string;

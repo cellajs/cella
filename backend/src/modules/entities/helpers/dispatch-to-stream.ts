@@ -31,7 +31,7 @@ export interface StreamSubscriber {
   sessionId: string;
   organizationIds: Set<string>;
   isSystemAdmin: boolean;
-  /** Whether it connected from an address allowed system access: with the role, it reads as system admin. */
+  /** Whether it connected from an address allowed system access, by an account with a second factor: with the role, it reads as system admin. */
   systemAccessAllowed: boolean;
   memberships: MembershipBaseModel[];
 }
