@@ -304,10 +304,12 @@ exist need a data migration that gives them the new id column.
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). A host write keeps only the ids `filterExistingProductIds` returns.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
 - **Tables that are no entity**: register them in `backend/src/db/product-tables.app.ts`:
-  `appPartitionConfigs` for a time-partitioned table with retention (its period from
-  `appConfig.retention`), `appFullCrudTables` or `appReadOnlyTables` for a table outside RLS that
-  the runtime role needs, `appRlsTables` for one that holds a tenant's rows under the tenant policy,
-  `appSweepRules` for plain rows that age out, and `appUnloggedTables` for one a crash may empty.
+  `appRlsTables` for a table that holds a tenant's rows, with a `tenant_id` and the tenant policy,
+  `appFullCrudTables` or `appReadOnlyTables` for a table outside RLS that the runtime role needs,
+  `appTablesWithoutTenant` with its reason for one that has an `organization_id` or a key to a
+  tenant table and no `tenant_id`, `appPartitionConfigs` for a time-partitioned table with retention
+  (its period from `appConfig.retention`), `appSweepRules` for plain rows that age out, and
+  `appUnloggedTables` for one a crash may empty.
   The RLS migration revokes the runtime role's grants on every table first: a table outside
   `appRlsTables`, `appFullCrudTables` and `appReadOnlyTables` is closed to it.
 - **Rows that come with another entity** (default labels in each new project): `onMutation:

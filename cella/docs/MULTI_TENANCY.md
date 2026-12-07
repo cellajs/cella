@@ -35,6 +35,8 @@ RLS guards the tables that hold a tenant's content. The RLS migration enables it
 
 Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. Migration `99-verify` refuses a tenant table on neither list, and your app names its own in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
 
+A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. Migration `99-verify` refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names its own in `appTablesWithoutTenant`.
+
 Every product row has a tenant and a channel it sits directly in: the hierarchy rejects a product without a channel parent.
 
 ## Tenant helpers
@@ -62,7 +64,7 @@ The policy works beside guards, foreign keys and triggers:
 | Actor may perform the action | Guards and the permission engine | Every mutation path must call them |
 | Initial tenant and organization | The server derives them from the guarded context, and the policy refuses a row of another tenant | The policy trusts the tenant the transaction names |
 | Update or delete targets | The operation's query uses guarded ids and channel scope, and the policy keeps the statement inside its tenant | Channel scope inside a tenant is the application's |
-| Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. Tenant and organization are 1:1. | Does not authorize the actor |
+| Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. A tenant holds one organization, for good: RLS keeps organizations apart only through it, and `99-verify` refuses a database without the unique key on `organizations.tenant_id`. | Does not authorize the actor |
 | A channel reference stays in its tenant | A composite `(tenant_id, <channel>_id)` foreign key on every column that names a channel below the organization: product ancestors, a channel's own ancestors, and the membership, invitation and LTI channel columns. On those four tables a check ties `channel_id` to the id column of its `channel_type`. | Host id arrays and other polymorphic ids (`entity_id`, the `channel_id` of a notification or a channel code) are not covered. A null id is not checked. |
 | Product identity cannot move | A trigger makes `tenant_id` and `organization_id` immutable after insert, keeps a tombstone once it is written, and keeps the bucket and every stored file key of a row that stores files | Does not validate the insert. An ancestor below the organization may change, inside the tenant. |
 | Sign-in and machine access keep their meaning | Immutability triggers on the columns that say what a row is, whose it is or what it proves: a tenant's kind, a session's account, an identity's provider and subject, a key's hash and scopes, the channel of an LTI context or tab. A revocation is written once, and an expiry only moves earlier. | Does not validate the insert. The runtime role can still delete a row and insert another. |

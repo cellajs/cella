@@ -38,7 +38,8 @@ function textArray(items: readonly string[]): string {
  * Every release runs the same SQL again after the job store install (`migrate-database.ts`).
  */
 export function verifyBlock(): SideEffectBlock {
-  const { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls } = classifyRlsTables();
+  const { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
+  const organizationsTable = getTableName(entityTables.organization);
   const crudTables = [...rlsTables, ...fullCrudTables];
   const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName)];
   const expectedTriggers = [
@@ -170,6 +171,24 @@ BEGIN
     WHERE c.${inPublic} AND c.relkind IN ('r', 'p') AND NOT c.relispartition
       AND c.relname::text <> ALL (${textArray([...rlsTables, ...tenantTablesOutsideRls])}));
 
+  -- Every table without a tenant_id that has an organization_id or a foreign key to a table with a tenant_id is exempt by name
+  missing := missing || ARRAY(
+    SELECT 'tenant-column-missing:' || c.relname FROM pg_class c
+    WHERE c.${inPublic} AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+      AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+      AND (EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)
+        OR EXISTS (
+          SELECT 1 FROM pg_constraint con JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+          WHERE con.conrelid = c.oid AND con.contype = 'f'))
+      AND c.relname::text <> ALL (${textArray(tablesWithoutTenant)}));
+
+  -- A tenant holds one organization, for good: tenant isolation keeps organizations apart only through it.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+    WHERE i.indrelid = to_regclass('public.${organizationsTable}') AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 1
+      AND a.attname = 'tenant_id'
+  ) THEN missing := array_append(missing, 'unique-tenant:${organizationsTable}'); END IF;
+
   -- Grants per classification: CRUD tables hold every privilege, read-only tables SELECT and nothing else
   missing := missing || ARRAY(
     SELECT CASE WHEN g.expected THEN 'grant:' ELSE 'grant-excess:' END || g.tbl || ':' || g.priv
@@ -220,7 +239,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function, no schema named after a login, admin_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function, no schema named after a login, admin_role's search_path`,
     ],
   };
 }

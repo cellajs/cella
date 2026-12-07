@@ -1,7 +1,7 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
-import { appFullCrudTables, appReadOnlyTables, appRlsTables, appTenantTablesOutsideRls } from '#/db/product-tables.app';
+import { appFullCrudTables, appReadOnlyTables, appRlsTables, appTablesWithoutTenant, appTenantTablesOutsideRls } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -18,6 +18,7 @@ export function classifyRlsTables(): {
   fullCrudTables: string[];
   readOnlyTables: string[];
   tenantTablesOutsideRls: string[];
+  tablesWithoutTenant: string[];
 } {
   const entityTableNames = Object.entries(entityTables)
     .filter(([entityType]) => entityType !== 'user')
@@ -102,7 +103,20 @@ export function classifyRlsTables(): {
     ...appTenantTablesOutsideRls,
   ];
 
-  return { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls };
+  // Tables without a tenant_id that name an organization or key to a tenant table, each with its reason; the verify block
+  // refuses any other. A table that holds a tenant's rows carries a tenant_id.
+  const tablesWithoutTenant = [
+    // A user's own: the pair outlives a membership and goes with the user row as much as with the organization.
+    'active_days',
+    // A user's sign-in spans tenants; its connection names the trust it came through.
+    'sessions',
+    // Each extends a row of one tenant and is read only through it: its service account, or its context and membership.
+    'lti_installations',
+    'lti_context_memberships',
+    ...appTablesWithoutTenant,
+  ];
+
+  return { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls, tablesWithoutTenant };
 }
 
 /**

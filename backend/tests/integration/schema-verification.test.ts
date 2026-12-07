@@ -1,8 +1,9 @@
 import { getTableName, sql } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { baseDb as adminDb } from '#/db/db';
+import { baseDb as adminDb, getAdminDb } from '#/db/db';
 import { entityTables } from '#/tables';
+import { verifyBlock } from '../../scripts/migrations/99-verify.migration';
 
 /** Product entities with a parent org (tasks, labels, attachments) have RLS and composite FK. */
 const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
@@ -104,6 +105,33 @@ describe('Schema verification', () => {
 
       const keys = rows.map(({ columns, ...key }) => ({ ...key, columns: [...columns].sort() }));
       expect(keys, `Keys on ${tableName}.${column}`).toEqual([{ columns: [column, 'tenant_id'].sort(), target: channelTable, on_delete: 'c' }]);
+    });
+  });
+
+  // The template never trips these checks of the verify block: each runs after a change an app could make, on the admin
+  // connection, in a transaction that rolls back.
+  describe('Verify block refusals', () => {
+    const refusals: [name: string, change: string, finding: string][] = [
+      [
+        'a table with an organization_id and no tenant_id',
+        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, organization_id uuid NOT NULL)',
+        'tenant-column-missing:verify_probe',
+      ],
+      [
+        'a table keyed to a tenant table with no tenant_id',
+        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, membership_id uuid REFERENCES memberships (id))',
+        'tenant-column-missing:verify_probe',
+      ],
+      ['a second organization per tenant', 'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_key', 'unique-tenant:organizations'],
+    ];
+
+    it.each(refusals)('refuses %s', async (_name, change, finding) => {
+      const run = getAdminDb('test setup').transaction(async (tx) => {
+        await tx.execute(sql.raw(change));
+        await tx.execute(sql.raw(verifyBlock().sql));
+      });
+      // The cause holds only the findings; the failed query's text names every finding.
+      await expect(run).rejects.toMatchObject({ cause: { message: expect.stringContaining(finding) } });
     });
   });
 });
