@@ -84,8 +84,8 @@ export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<
 
 /**
  * Read-only RLS transaction for a public read, on a route without `tenantGuard`: `fn` runs only for a tenant that is
- * active, not past its end and of a kind that shares with the public (`appConfig.tenantKinds`). A lookup that finds the
- * tenant from a key of no tenant, such as a share code, filters on `publiclyServedTenant` itself.
+ * active, not past its end and of a kind that shares with the public (`appConfig.tenantKinds`). A share link reads its
+ * code's tenant id first and its rows here.
  * @returns undefined for an unknown tenant or one no public read serves, without running `fn`.
  */
 export const publicTenantRead = async <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T | undefined> => {

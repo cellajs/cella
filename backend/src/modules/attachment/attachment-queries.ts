@@ -17,7 +17,6 @@ import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachme
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
 import { getOrganizationPublishedCount, productViewCountJoin, productViewCountSelect } from '#/modules/entities/entities-queries';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
-import { publiclyServedTenant } from '#/modules/tenants/tenants-queries';
 import { usersTable } from '#/modules/user/user-db';
 import { getEntityTable } from '#/tables';
 import { getOrderColumns } from '#/utils/order-column';
@@ -176,7 +175,7 @@ export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindN
   return new Set(rows.map((row) => row.key));
 };
 
-/** The live attachment a share link names, by its number in its home channel or by id, with no request scope. */
+/** The live attachment a share link names, by its number in its home channel or by id, in the tenant `ctx` reads. */
 export const findLinkedAttachment = async (ctx: DbContext, ref: { channelId: string; number: number } | { id: string }) => {
   const named =
     'id' in ref
@@ -185,7 +184,7 @@ export const findLinkedAttachment = async (ctx: DbContext, ref: { channelId: str
   const [attachment] = await ctx.var.db
     .select()
     .from(attachmentsTable)
-    .where(and(named, isNull(attachmentsTable.deletedAt), publiclyServedTenant(attachmentsTable.tenantId)))
+    .where(and(named, isNull(attachmentsTable.deletedAt)))
     .limit(1);
   return attachment;
 };

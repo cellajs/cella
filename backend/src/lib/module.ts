@@ -151,13 +151,16 @@ export interface LinkedChannel {
   channelId: string;
 }
 
-/** What a channel module's share link `/{code}` shows, served by the links module outside any tenant; a 404 for what it does not show. */
+/**
+ * What a channel module's share link `/{code}` shows, or a 404 for what it does not show. `ctx` is a read-only RLS
+ * transaction of the code's tenant, opened only for a tenant that serves public reads.
+ */
 export interface ChannelShareLink {
   channelType: ChannelEntityType;
   preview(ctx: DbContext, channel: LinkedChannel): Promise<LinkPreview>;
 }
 
-/** What `/{code}/{letter}{n}` shows for a numbered product: its row `n` in that channel, or a 404. */
+/** What `/{code}/{letter}{n}` shows for a numbered product: its row `n` in that channel, or a 404. `ctx` is as {@link ChannelShareLink}'s. */
 export interface ProductShareLink {
   preview(ctx: DbContext, channel: LinkedChannel, number: number): Promise<LinkPreview>;
 }

@@ -133,7 +133,7 @@ export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: strin
 
 /**
  * Admits a row to a public lookup by the tenant `tenantId` names, as `publicTenantRead` decides before it reads: active,
- * not past its end and of a kind that shares with the public. For a lookup by a key of no tenant, such as a share code.
+ * not past its end and of a kind that shares with the public. For a lookup by a key of no tenant.
  * @public
  */
 export const publiclyServedTenant = (tenantId: AnyPgColumn): SQL =>

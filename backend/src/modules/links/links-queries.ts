@@ -1,10 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import type { LinkedChannel } from '#/lib/module';
 import { channelCodesTable } from '#/modules/links/links-db';
-import { publiclyServedTenant } from '#/modules/tenants/tenants-queries';
 
-/** The channel a code names, with no request scope; undefined for an unknown code or a tenant no public read serves. */
+/** The channel a code names, in any tenant: its preview reads under `publicTenantRead` of the tenant it names. */
 export const findChannelByCode = async (ctx: DbContext, code: string): Promise<LinkedChannel | undefined> => {
   const [channel] = await ctx.var.db
     .select({
@@ -14,7 +13,7 @@ export const findChannelByCode = async (ctx: DbContext, code: string): Promise<L
       channelId: channelCodesTable.channelId,
     })
     .from(channelCodesTable)
-    .where(and(eq(channelCodesTable.code, code), publiclyServedTenant(channelCodesTable.tenantId)))
+    .where(eq(channelCodesTable.code, code))
     .limit(1);
   return channel;
 };

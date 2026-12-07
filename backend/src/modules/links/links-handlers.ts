@@ -1,8 +1,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { productLinkLetter } from 'shared/numbered-products';
-import type { DbContext, Env } from '#/core/context';
+import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { getAdminDb } from '#/db/db';
+import { publicTenantRead } from '#/db/tenant-context';
 import { type ChannelShareLink, onBackendModuleRegister, type ProductShareLink } from '#/lib/module';
 import { linkPreviewPage } from '#/modules/links/link-preview-page';
 import { findChannelByCode } from '#/modules/links/links-queries';
@@ -19,27 +19,26 @@ onBackendModuleRegister(({ name, productEntity, channelShareLink, productShareLi
   productPreviews.set(letter, productShareLink.preview);
 });
 
-// Share links resolve for anonymous visitors, with no tenant context to scope RLS by: previews read as admin.
-// Resolved per request so a process without the admin credential still boots and only these routes fail.
-const adminCtx = (): DbContext => ({ var: { db: getAdminDb('share link preview') } });
-
 const notFound = () => new AppError(404, 'not_found', 'warn', { willRedirect: true });
 
 const app = new OpenAPIHono<Env>();
 
 app.openapi(linkRoutes.previewChannelLink, async (ctx) => {
-  const channel = await findChannelByCode(adminCtx(), ctx.req.valid('param').code);
+  const channel = await findChannelByCode(ctx, ctx.req.valid('param').code);
   const preview = channel && channelPreviews.get(channel.channelType);
-  if (!channel || !preview) throw notFound();
-  return ctx.html(linkPreviewPage(await preview(adminCtx(), channel)));
+  const page = channel && preview && (await publicTenantRead(channel.tenantId, (tx) => preview({ var: { db: tx } }, channel)));
+  if (!page) throw notFound();
+  return ctx.html(linkPreviewPage(page));
 });
 
 app.openapi(linkRoutes.previewProductLink, async (ctx) => {
   const { code, key } = ctx.req.valid('param');
-  const channel = await findChannelByCode(adminCtx(), code);
+  const channel = await findChannelByCode(ctx, code);
   const preview = productPreviews.get(key[0]);
-  if (!channel || !preview) throw notFound();
-  return ctx.html(linkPreviewPage(await preview(adminCtx(), channel, Number(key.slice(1)))));
+  const number = Number(key.slice(1));
+  const page = channel && preview && (await publicTenantRead(channel.tenantId, (tx) => preview({ var: { db: tx } }, channel, number)));
+  if (!page) throw notFound();
+  return ctx.html(linkPreviewPage(page));
 });
 
 export const linkHandlers = app;
