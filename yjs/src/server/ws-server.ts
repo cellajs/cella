@@ -13,13 +13,15 @@ import { logListenerStatus, stopLogListener } from '../data/listener';
 import { logNotifier } from '../data/log-notifier';
 import { env } from '../env';
 import { log } from '../lib/pino';
-import { getActiveClientCount, getActiveDocumentCount } from '../sync/session-manager';
 import { setupConnectionHandler, setupUpgradeHandler } from './upgrade';
 
 let httpServer: ServerType | null = null;
 let wss: WebSocketServer | null = null;
 
-/** The shared health app, on the bare path and under `/yjs`: the two paths `stripYjsPrefix` accepts. */
+/**
+ * The shared health app, on the bare path and under `/yjs`: the two paths `stripYjsPrefix` accepts. Its answer is
+ * public and carries statuses alone. The counts of sockets, documents and clients go to OTEL (`lib/tracing`).
+ */
 export function buildHttpApp(): Hono {
   const version = env.RELEASE_SHA;
   const healthApp = createHealthApp({
@@ -32,16 +34,7 @@ export function buildHttpApp(): Hono {
       const status = lagging === 'healthy' && listener === 'connecting' ? 'degraded' : lagging;
       return {
         httpStatus: 200,
-        body: {
-          status,
-          version,
-          uptime: Math.floor(process.uptime()),
-          connections: getConnectionCount(),
-          documents: getActiveDocumentCount(),
-          clients: getActiveClientCount(),
-          eventLoopLagMs,
-          listener,
-        },
+        body: { status, version, uptime: Math.floor(process.uptime()), listener },
       };
     },
   });
@@ -96,7 +89,7 @@ export async function closeWsServer(): Promise<void> {
   log.info('Yjs worker stopped');
 }
 
-/** Open editor sockets on this relay, for health and metrics. */
+/** Open editor sockets on this relay, for metrics. */
 export function getConnectionCount(): number {
   return wss?.clients.size ?? 0;
 }

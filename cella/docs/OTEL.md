@@ -161,15 +161,15 @@ It records an exception only for an answer of 500 or above. A service reads a ca
 
 ## Health endpoints
 
-Every HTTP service answers `GET /health` with a shallow 204 for the agent behind the load balancer's check and for liveness probes. `?depth=full` returns JSON diagnostics:
+Every HTTP service answers `GET /health` with a shallow 204 for the agent behind the load balancer's check and for liveness probes. `?depth=full` returns JSON diagnostics. Anyone may read them. A public service answers statuses and reasons, never a count: the counts are metrics.
 
 | Service | Full depth adds |
 | --- | --- |
-| Backend | API and database components, one for each enabled service (CDC, Yjs, MCP, OAuth, jobs), event-loop lag, memory |
+| Backend | The status and reason of the API, the database and each enabled service (CDC, Yjs, MCP, OAuth, jobs) |
 | CDC | Its grade and reasons, replication and slot state, the socket to the API |
-| Yjs | Connection, document and client counts |
-| MCP | API and database components, event-loop lag, memory |
+| Yjs | Its status and the log listener's |
+| MCP | The status and reason of the API and the database |
 | OAuth | Database and signing key components |
-| Jobs service | API, database and jobs components, event-loop lag, memory |
+| Jobs service | The status and reason of the API, the database and the jobs |
 
 The diagnostics are a JSON body of the app's own, not the `application/health+json` format of the health-check draft. A component is `healthy`, `degraded` or `unhealthy`. Degraded is slow, not down: it warns and passes a deploy. Unhealthy needs a person and fails a deploy's smoke step.

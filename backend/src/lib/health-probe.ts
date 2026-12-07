@@ -30,22 +30,15 @@ async function runProbe(baseUrl: string): Promise<ProbeResult> {
   }
 }
 
-const yjsDetailKeys = ['connections', 'documents', 'clients', 'eventLoopLagMs', 'listener'];
-
-/** Curate the yjs worker's flat health body into component details. */
-function extractYjsDetails(body: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(yjsDetailKeys.map((key) => [key, body[key] ?? null] as const));
-}
-
 /** Curate the oauth worker's envelope into the status of each of its checks (database, signing key, invalidation). */
 function extractOauthDetails(body: Record<string, unknown>): Record<string, unknown> {
   const components = (body.components ?? {}) as Record<string, { status?: string }>;
   return Object.fromEntries(Object.entries(components).map(([name, component]) => [name, component.status ?? null]));
 }
 
-/** The sibling workers the api process probes, in the order the health response lists them; the mcp worker's status is its whole answer. */
+/** The sibling workers the api process probes, in the order the health response lists them; the yjs and mcp workers' status is their whole answer. */
 export const probedWorkers = [
-  { name: 'yjs', url: appConfig.yjsUrl, details: extractYjsDetails },
+  { name: 'yjs', url: appConfig.yjsUrl, details: () => ({}) },
   { name: 'mcp', url: appConfig.mcpUrl, details: () => ({}) },
   { name: 'oauth', url: appConfig.oauthUrl, details: extractOauthDetails },
 ] as const;

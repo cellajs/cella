@@ -24,7 +24,7 @@ describe('Health endpoint', () => {
     expect(text).toBe('');
   });
 
-  it('GET /health?depth=full returns full diagnostics, as a 503 while a worker is unhealthy', async () => {
+  it('GET /health?depth=full returns the status and reason of each component alone, as a 503 while a worker is unhealthy', async () => {
     const res = await fetchHealth('?depth=full');
     const body = (await res.json()) as Record<string, any>;
     const components = body.components as Record<string, any>;
@@ -40,9 +40,8 @@ describe('Health endpoint', () => {
     expect(components).toHaveProperty('jobs');
     expect(['healthy', 'degraded']).toContain(components.jobs.status);
     expect(['healthy', 'unhealthy']).toContain(components.database.status);
-    expect(components.api.details).toHaveProperty('heapUsedMb');
-    expect(components.api.details).toHaveProperty('heapTotalMb');
-    expect(components.api.details).toHaveProperty('rssMb');
+    // The answer is public: no count, measurement or diagnostic detail of any component.
+    for (const component of Object.values(components)) expect(Object.keys(component).filter((key) => key !== 'reason')).toEqual(['status']);
   });
 
   it("must not show a failed job store read's own message in the unauthenticated diagnostics", async () => {
@@ -73,28 +72,13 @@ describe('Health endpoint', () => {
     try {
       const text = await (await fetchHealth('?depth=full')).text();
       expect(text).not.toContain('cdc_marker');
-      expect(JSON.parse(text).components.cdc.details.failure).toMatchObject({ position: '0/1', count: 2 });
+      expect(JSON.parse(text).components.cdc).toEqual({ status: 'degraded', reason: 'reading_again' });
     } finally {
       cdcWebSocketServer.close();
     }
   });
 
-  it('GET /health?depth=full cdc section has expected shape', async () => {
-    const res = await fetchHealth('?depth=full');
-    const body = (await res.json()) as Record<string, any>;
-    const cdc = body.components?.cdc as Record<string, any>;
-
-    expect(cdc).toHaveProperty('status');
-    expect(cdc).toHaveProperty('checkedVia');
-    expect(cdc).toHaveProperty('details');
-    expect(cdc.details).toHaveProperty('wsConnected');
-    expect(cdc.details).toHaveProperty('lastMessageAt');
-    expect(cdc.details).toHaveProperty('messages');
-    expect(cdc.details).toHaveProperty('parseErrors');
-    expect(['healthy', 'degraded', 'unhealthy']).toContain(cdc.status);
-  });
-
-  it("GET /health?depth=full passes the CDC worker's own grade, reasons and details on", async () => {
+  it("GET /health?depth=full passes the CDC worker's own grade and reasons on", async () => {
     const { cdcWebSocketServer } = await import('#/lib/cdc-websocket');
     const handlers: Record<string, (data: Buffer) => void> = {};
     const socket = {
@@ -117,9 +101,7 @@ describe('Health endpoint', () => {
       const res = await fetchHealth('?depth=full');
       const cdc = ((await res.json()) as Record<string, any>).components.cdc;
 
-      expect(cdc).toMatchObject({ status: 'degraded', checkedVia: 'push', reason: 'reading_again,wal_lag_high' });
-      expect(cdc.details).toMatchObject({ wsConnected: true, replication: 'stopped', lagBytes: 5, parseErrors: 0 });
-      expect(cdc.ageMs).toBeGreaterThanOrEqual(0);
+      expect(cdc).toEqual({ status: 'degraded', reason: 'reading_again,wal_lag_high' });
     } finally {
       cdcWebSocketServer.close();
     }

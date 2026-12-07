@@ -103,13 +103,15 @@ async function getHealthResponse(): Promise<{ response: HealthResponse; httpStat
 }
 
 /**
- * The health routes of both listeners, built once: `GET /health` answers 204 and `?depth=full` the diagnostics above
- * (503 when any component is unhealthy), both with the release SHA the load balancer contract requires.
+ * The health routes of both listeners, built once: `GET /health` answers 204 and `?depth=full` the status and reason
+ * of each component above (503 when any is unhealthy), both with the release SHA the load balancer contract requires.
+ * The answer is public: a component's details, an app's included, never leave the process.
  */
 export const healthApp = createHealthApp({
   version: env.RELEASE_SHA,
   full: async () => {
     const { response, httpStatus } = await getHealthResponse();
-    return { httpStatus, body: { ...response, version: env.RELEASE_SHA } };
+    const components = Object.fromEntries(Object.entries(response.components).map(([name, { status, reason }]) => [name, { status, reason }]));
+    return { httpStatus, body: { ...response, components, version: env.RELEASE_SHA } };
   },
 });
