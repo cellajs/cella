@@ -1,18 +1,20 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {
   batchDeleteMembers,
   createApiKey,
   createServiceAccount,
   deleteInvitation,
+  getMe,
   resendInvitation,
   updateMembership,
   updateServiceAccount,
 } from 'sdk';
 import { buildPolicyIndex, type EntityRole, type OrganizationRole, policyMatrix } from 'shared';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
@@ -190,6 +192,65 @@ describe('Role grants above the actor', async () => {
       const sysAdmin = await createSystemAdminUser('grant-sysadmin@security-test.com');
       const asSysAdmin = { ...sysAdmin, sessionCookie: await createTestSession(sysAdmin) };
       expect((await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole)).response.status).toBe(200);
+    });
+  });
+
+  describe('must not act on a role the actor no longer holds', () => {
+    const demotion = async (user: User, org: Fixture['org']) => {
+      const { id } = await orgMembershipOf(user.id, org.id);
+      return (on: Pick<typeof db, 'update'>) => on.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
+    };
+
+    it("must not promote themselves while this process's cached session still names them at the top role", async () => {
+      const shared = await fixture('stale');
+      const { org, otherAdmin } = shared;
+      // A first request caches the other admin's memberships in this process; another process then demotes them.
+      expect((await call(getMe, { headers: headers(otherAdmin) })).response.status).toBe(200);
+      await (await demotion(otherAdmin, org))(db);
+
+      await expectRoleRefusal(await setRole(shared, otherAdmin, otherAdmin, adminRole));
+      expect((await orgMembershipOf(otherAdmin.id, org.id)).role).toBe(memberRole);
+    });
+
+    it('must not demote a holder of the top role who demotes them at the same moment', async () => {
+      const shared = await fixture('mutual');
+      const { org, admin, otherAdmin } = shared;
+      // A third holder keeps the organization's last admin rule from answering first.
+      await createFactorOrgUser(call, org.tenantId, org.id, `mutual-third-${nanoid(6)}`, adminRole);
+      // The admin's demotion of the other admin is in flight: its transaction holds the row until the test ends it.
+      let end = () => {};
+      const ended = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      let holding: (pid: number) => void = () => {};
+      const held = new Promise<number>((resolve) => {
+        holding = resolve;
+      });
+      const demote = await demotion(otherAdmin, org);
+      const demoting = db.transaction(async (tx) => {
+        await demote(tx);
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        holding(rows[0].pid);
+        await ended;
+      });
+      onTestFinished(async () => {
+        end();
+        await demoting.catch(() => undefined);
+      });
+      const pid = await held;
+
+      const attempt = setRole(shared, otherAdmin, admin, memberRole);
+      await vi.waitFor(async () => {
+        const { rows } = await db.execute<{ waiting: number }>(
+          sql`select count(*)::int as waiting from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`,
+        );
+        expect(rows[0].waiting).toBe(1);
+      });
+      end();
+      await demoting;
+
+      await expectRoleRefusal(await attempt);
+      expect((await orgMembershipOf(admin.id, org.id)).role).toBe(adminRole);
     });
   });
 

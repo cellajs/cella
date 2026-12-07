@@ -110,6 +110,19 @@ export const findMembershipsByUserIdsAndChannel = async (ctx: DbContext, { userI
     .from(membershipsTable)
     .where(and(inArray(membershipsTable.userId, userIds), eq(membershipsTable.channelId, channelId)));
 
+/**
+ * The memberships of these users in one organization, as `MembershipBase`, locked in id order until the caller's
+ * transaction ends: a change of one in flight commits first. Two callers that lock rows in common take them in the same
+ * order: they wait in turn and never deadlock.
+ */
+export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId: string }) =>
+  ctx.var.db
+    .select(membershipBaseSelect)
+    .from(membershipsTable)
+    .where(and(eq(membershipsTable.organizationId, organizationId), inArray(membershipsTable.userId, userIds)))
+    .orderBy(membershipsTable.id)
+    .for('no key update');
+
 /** Sets a membership's role, written by `by`; for a server flow that already read the row, outside any organization scope. */
 export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) => {
   await writeTransaction(ctx, (txCtx) =>

@@ -76,7 +76,7 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 - **API key or access token:** every decision narrows to its scopes.
 - **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
-A membership change reaches every check within seconds.
+A membership change reaches every check within seconds. Managing members counts it at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write.
 
 ## The policy consulted
 

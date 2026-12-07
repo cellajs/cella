@@ -1,7 +1,8 @@
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { writeTransaction } from '#/db/write-transaction';
 import { deleteInvitations, findInvitationInOrg } from '#/modules/memberships/invitations-queries';
-import { assertManagesMember } from '#/permissions/role-grant';
+import { assertManagesMember, withStoredMemberships } from '#/permissions/role-grant';
 import { log } from '#/utils/logger';
 
 /**
@@ -16,9 +17,10 @@ export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) 
 
   // Withdrawing removes a row, as removing a member does, so an archived channel allows it.
   const channel = { channelId: invitation.channelId, channelType: invitation.channelType };
-  await assertManagesMember(ctx, channel, [invitation.role], 'update', { ignoreArchive: true });
-
-  await deleteInvitations(ctx, { ids: [invitation.id] });
+  await writeTransaction(ctx, async (txCtx) => {
+    await assertManagesMember(await withStoredMemberships(txCtx), channel, [invitation.role], 'update', { ignoreArchive: true });
+    await deleteInvitations(txCtx, { ids: [invitation.id] });
+  });
 
   log.info('Membership invitation withdrawn', { invitationId: invitation.id });
 }

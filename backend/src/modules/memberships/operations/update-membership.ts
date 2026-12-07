@@ -4,13 +4,14 @@ import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
+import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
 import { type membershipUpdateBodySchema, personalViewKeys } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertManagesMember } from '#/permissions/role-grant';
+import { assertManagesMember, withStoredMemberships } from '#/permissions/role-grant';
 import { log } from '#/utils/logger';
 
 type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
@@ -37,21 +38,6 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
   const updatedType = membershipToUpdate.channelType;
   const channel = { channelId: membershipToUpdate.channelId, channelType: updatedType };
 
-  // A role change is an act on the channel: nobody raises a member past their own role or changes one who outranks
-  // them. A member's own view needs no more than reading the channel.
-  if (role !== undefined) await assertManagesMember(ctx, channel, [role, membershipToUpdate.role], 'update');
-  else await getValidChannel(ctx, channel.channelId, updatedType, 'read');
-
-  // Hide, mute and order are the member's own view of the channel: nobody sets them for someone else.
-  const isActorsMembership = membershipToUpdate.userId === actorId;
-  if (setsPersonalView && !isActorsMembership) {
-    throw new AppError(403, 'forbidden', 'warn', { entityType: 'user', meta: { membership: membershipId } });
-  }
-
-  if (hidden && !isChannelHideable(updatedType)) {
-    throw new AppError(400, 'invalid_request', 'warn', { entityType: updatedType, meta: { reason: 'not_hideable' } });
-  }
-
   const orderToUpdate =
     displayOrder === undefined && hidden !== undefined && hidden !== membershipToUpdate.hidden
       ? getHideMoveOrder(ctx.var.memberships, updatedType, hidden)
@@ -66,7 +52,27 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
   };
   // A role change writes only while the row holds the role the checks read.
   const heldRole = role === undefined ? undefined : membershipToUpdate.role;
-  const updatedMembership = await updateMembership(ctx, { id: membershipId, values, heldRole });
+
+  const updatedMembership = await writeTransaction(ctx, async (txCtx) => {
+    // A role change is an act on the channel: nobody raises a member past their own role or changes one who outranks
+    // them. A member's own view needs no more than reading the channel.
+    if (role !== undefined) {
+      const stored = await withStoredMemberships(txCtx, [membershipToUpdate.userId]);
+      await assertManagesMember(stored, channel, [role, membershipToUpdate.role], 'update');
+    } else await getValidChannel(txCtx, channel.channelId, updatedType, 'read');
+
+    // Hide, mute and order are the member's own view of the channel: nobody sets them for someone else.
+    const isActorsMembership = membershipToUpdate.userId === actorId;
+    if (setsPersonalView && !isActorsMembership) {
+      throw new AppError(403, 'forbidden', 'warn', { entityType: 'user', meta: { membership: membershipId } });
+    }
+
+    if (hidden && !isChannelHideable(updatedType)) {
+      throw new AppError(400, 'invalid_request', 'warn', { entityType: updatedType, meta: { reason: 'not_hideable' } });
+    }
+
+    return updateMembership(txCtx, { id: membershipId, values, heldRole });
+  });
   if (!updatedMembership && heldRole !== undefined) {
     throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { membership: membershipId } });
   }
