@@ -227,7 +227,7 @@ Archiving closes a channel below the organization to writes and keeps it readabl
 
 - **No writes.** It refuses every write to itself, every create inside it and every change to a product homed in it, system admins included.
 - **Still readable.** It reads and streams as before. A list shows it when asked.
-- **Nobody stuck.** A member can still be removed or leave.
+- **Nobody stuck.** A member can still be removed or leave, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
 - **Nested channels keep their state.** The archive action offers to include them, with a default each app sets.

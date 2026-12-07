@@ -22,7 +22,8 @@ export interface ValidProductResult<K extends ProductEntityType> {
  *
  * `forUpdate` locks the row until the caller's transaction ends. An update that merges its change with the stored row
  * (field timestamps, list deltas) reads it this way: without the lock two overlapping updates each merge with the row
- * the other is about to replace, and the later write drops what the earlier one merged.
+ * the other is about to replace, and the later write drops what the earlier one merged. `ignoreArchive` skips the
+ * archive check: for ending a share, which an archive must not keep open.
  * @throws AppError 404 when the product is not found or the caller may not read it.
  * @throws AppError 403 `channel_archived` when its home channel is archived and `action` is no read.
  * @throws AppError 403 `forbidden` when the caller reads it but may not perform `action`.
@@ -32,7 +33,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   id: string,
   entityType: K,
   action: Exclude<EntityActionType, 'create'>,
-  { forUpdate = false }: { forUpdate?: boolean } = {},
+  { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
 ): Promise<ValidProductResult<K>> => {
   // Product routes run behind tenantGuard + orgGuard; a route defined without them is a bug, not a request error.
   const { tenantId, organizationId } = requestScope(ctx, entityType);
@@ -64,7 +65,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   // A row the caller may not read reads as missing too: a 403 would confirm the id. 403 is for an action denied on a
   // row the caller reads.
   if (!allows('read')) throw notFound();
-  assertNotArchived(ctx, action, subject);
+  if (!ignoreArchive) assertNotArchived(ctx, action, subject);
   if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }

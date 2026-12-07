@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import { buildSubjectFromEntity, type ProductEntityType, scopeAllows, visitorViews } from 'shared';
+import { type ProductEntityType, scopeAllows, visitorViews } from 'shared';
 import { productShareLink } from 'shared/product-share-link';
 import { shareCodeLength } from 'shared/share-link';
 import type { ActorContext } from '#/core/context';
@@ -18,7 +18,6 @@ import type { shareBodySchema, unshareBodySchema } from '#/modules/entities/shar
 import { assertTenantPublicSharing } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
-import { assertNotArchived } from '#/permissions/archive';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { type EntityModel, getEntityTable, type TrackedModel } from '#/tables';
@@ -121,9 +120,9 @@ export async function shareProductOp(ctx: ActorContext, entityType: ProductEntit
   return share;
 }
 
-/** Whether the caller may update the row, as `getValidProduct` decides it. */
+/** Whether the caller may update the row, as `getValidProduct` decides it whether or not its home is archived. */
 const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: string) =>
-  getValidProduct(txCtx, id, entityType, 'update').then(
+  getValidProduct(txCtx, id, entityType, 'update', { ignoreArchive: true }).then(
     () => true,
     (error: unknown) => {
       if (error instanceof AppError && error.status === 403) return false;
@@ -133,14 +132,13 @@ const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: strin
 
 /**
  * Ends the share of a product row: the link opens it no more. An updater of the row, its sharer and an admin of its
- * organization may end it; a row not shared is left as stored.
- * @throws AppError 404 when the caller cannot read the row; 403 when it is none of the three, or the row's channel is archived.
+ * organization may end it, in an archived channel too; a row not shared is left as stored.
+ * @throws AppError 404 when the caller cannot read the row; 403 when it is none of the three.
  */
 export async function unshareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof unshareBodySchema>) {
   const table = shareTableOf(entityType);
   await tenantContext(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'read', { forUpdate: true });
-    assertNotArchived(txCtx, 'update', buildSubjectFromEntity(entityType, entity));
 
     const actorId = txCtx.var.actor.id;
     const stored = await storedShare(txCtx, table, entity.id);
