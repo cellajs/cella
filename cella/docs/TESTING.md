@@ -83,6 +83,7 @@ pnpm test
 | `pnpm test` | Everything, with a coverage summary |
 | `pnpm test:storybook` | Storybook component tests in headless Chromium. Not part of `pnpm test` ([see below](#storybook)) |
 | `pnpm app-shape:check` | The core suites again under a config shaped like an app's. Runs on the release PR and nightly |
+| `pnpm test:registry` | The suites that iterate the app's own routes, types, tables and policy. Runs on a PR ready for review that changes a service or `shared` |
 
 The `TEST_MODE` env var selects `core` or `full`. You gate a test to `full` with `describe.skipIf(process.env.TEST_MODE !== 'full')`.
 

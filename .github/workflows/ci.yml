@@ -5,7 +5,8 @@ permissions: {}
 
 # CI runs on pull requests (there is no merge queue) and nightly on main. Its tiers of checks:
 #   • Every PR: lint (with the schema cache-bust gate and what merging owes an operator), frontend-build,
-#     build-services, and docker-images when the image inputs changed. Cheap, for fast feedback.
+#     build-services, and docker-images when the image inputs changed. Cheap, for fast feedback. Once ready for review,
+#     build-services also runs `pnpm test:registry` when the PR changes a service or shared.
 #   • Release PR and an app's upgrade PR, once ready for review: the heavy suites (every test suite, every docker-images
 #     target). Merging the release PR cuts the release + deploy, so gating its merge gates production. On feature PRs
 #     these jobs are skipped.
@@ -193,6 +194,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
+          # The registry step compares the PR's merge commit with its first parent, the base it merges into.
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Install the workspace
@@ -216,6 +219,17 @@ jobs:
       # `--tests` also runs the sign-in and connections suites under that config, on the database the boot used.
       - name: Typecheck and run the sign-in tests as a new app
         run: pnpm template:check --tests
+
+      # The suites that iterate the app's own routes, types, tables and policy, under its own config, on the database the
+      # boot migrated. A draft skips them: marking it ready runs them.
+      - name: Run the suites that iterate the app's registries
+        if: ${{ !github.event.pull_request.draft }}
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- backend shared cdc yjs; then
+            echo "No change to a service or shared; skipping the registry suites."
+          else
+            pnpm test:registry
+          fi
 
   # The test suites against PostgreSQL, one job per suite, so the release PR waits for the longest one. Heavy: runs on
   # the release PR, and in an app on the upgrade PR (`cella/upgrade/<stamp>`, the branch `pnpm cella upgrade` opens), where
