@@ -11,7 +11,7 @@ import {
   type ServedConnection,
 } from '#/modules/connections/connections-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
+import { servingTenantRow, servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
@@ -219,12 +219,12 @@ export const findActiveSsoConnectionsByTenants = async (ctx: DbContext, { tenant
     .where(and(inArray(connectionsTable.tenantId, tenantIds), eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active')));
 };
 
-/** The federations with at least one active connection: the generic entrance shows a button per federation. */
+/** The federations with at least one active connection of a tenant that serves: the generic entrance shows a button per federation. */
 export const findActiveSsoFederations = async (ctx: DbContext) => {
   const rows = await ctx.var.db
     .selectDistinct({ federation: connectionsTable.federation })
     .from(connectionsTable)
-    .where(and(eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active')));
+    .where(and(eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active'), servingTenantWhere(connectionsTable.tenantId)));
   return rows.map(({ federation }) => federation);
 };
 
@@ -245,16 +245,12 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
 /**
  * The connection and tenant policy that govern an address proven through a federation: the ledger row's proof
  * names the federation, the account's identity through it names the connection, the connection's tenant holds the
- * policy. Undefined for an address proven any other way.
+ * policy. Undefined for an address proven any other way, and while the connection is not active or its tenant serves
+ * no one (`connectionServes`).
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
   const [row] = await ctx.var.db
-    .select({
-      connectionId: connectionsTable.id,
-      name: connectionsTable.name,
-      status: connectionsTable.status,
-      authStrategies: tenantsTable.authStrategies,
-    })
+    .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authStrategies: tenantsTable.authStrategies })
     .from(emailsTable)
     .innerJoin(
       identitiesTable,
@@ -262,7 +258,7 @@ export const findAddressGovernance = async (ctx: DbContext, { email }: { email: 
     )
     .innerJoin(connectionsTable, eq(connectionsTable.id, identitiesTable.connectionId))
     .innerJoin(tenantsTable, eq(tenantsTable.id, connectionsTable.tenantId))
-    .where(eq(emailsTable.email, email))
+    .where(and(eq(emailsTable.email, email), eq(connectionsTable.status, 'active'), servingTenantRow()))
     .limit(1);
   return row;
 };

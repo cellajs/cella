@@ -82,14 +82,15 @@ const mailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccoun
   // Asked once: it decides whether the address may sign up and tells the sign-up mail it completes an invitation.
   const invited = !existingUser && (await hasPendingInvitation(dbCtx, { email }));
 
-  // An address an institution proved inherits its tenant's sign-in policy: while that policy excludes magic links,
-  // the address sends none and is pointed at the institution's entry. The user keeps every other method and address.
+  // An address an institution proved inherits its tenant's sign-in policy, as long as the connection serves: while that
+  // policy excludes magic links, the address sends none and is pointed at the institution's entry. The user keeps every
+  // other method and address.
   // The one exception is a link asked for right after signing in at that same institution, which is how an account
   // whose institution identifier changed gets back in: the link then takes the institution account and the mailbox
   // together, more than either alone.
   if (existingUser) {
     const governance = await findAddressGovernance(dbCtx, { email });
-    const excludesMagic = governance?.status === 'active' && governance.authStrategies.length > 0 && !governance.authStrategies.includes('magic');
+    const excludesMagic = !!governance && governance.authStrategies.length > 0 && !governance.authStrategies.includes('magic');
     if (excludesMagic && governance.connectionId !== assertedThrough) {
       const { connectionId, name: institution } = governance;
       const entryPath = `/auth/sso/${connectionId}`;

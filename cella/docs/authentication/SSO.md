@@ -66,7 +66,7 @@ On a user-level route the tenant's memberships lend a refused session nothing. U
 
 They see none of the tenant's people.
 
-An address proven through a federation inherits the policy for magic links. While the tenant excludes `magic`:
+An address proven through a federation inherits the policy for magic links. While the tenant serves and excludes `magic`:
 
 - No magic link is sent for that address. The account gets a mail pointing to its institution's sign-in.
 - The request answers 204 as for any address. Only a browser that signed in to that account before gets `sso_required`.

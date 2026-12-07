@@ -11,6 +11,7 @@ import {
   getMyAuth,
   getOrganization,
   getTokenData,
+  invokeToken,
   listMyMemberships,
   listUsers,
   sendMagicLink,
@@ -27,18 +28,21 @@ import { organizationTopic, streamSubscriberManager } from '#/modules/entities/s
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import type { StreamCatchupResponse } from '#/schemas';
-import { ssoRequiredEmail } from '../../emails';
+import { magicLinkEmail, ssoRequiredEmail } from '../../emails';
 import { defaultHeaders, memberRole } from '../fixtures';
 import {
   authCookie,
+  CookieJar,
   createOrganizationAdminUser,
   createSystemAdminUser,
   createTestOrganization,
   createTestSession,
   createTestUser,
   expectRefusal,
+  insertOrgMembership,
   insertTestSession,
   linkIdentity,
+  mailedLink,
   mailsTo,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
@@ -266,6 +270,45 @@ describe("the tenant's sign-in policy", async () => {
     // The policy allows magic links again: the address is a sign-in identifier as before.
     await setPolicy(organization.tenantId, []);
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
+  });
+
+  // Bug: with the tenant whose institution proved an address suspended, its policy still refused the magic link, and its
+  // person could reach none of their other tenants. The policy governs the address again once the tenant is restored.
+  it("lets an address governed by a suspended tenant sign in by magic link to the person's other tenants", async () => {
+    const { organization: governing, connection } = await seed({}, ['surfconext']);
+    const other = await createTestOrganization();
+    const email = `l.jansen-${suffix()}@hu.nl`;
+    const user = await createOrganizationAdminUser(email, governing.id, memberRole, governing.tenantId);
+    await insertOrgMembership(user.id, other, { role: memberRole, displayOrder: 2 });
+    await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+    await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, email));
+    const setStatus = async (status: 'active' | 'suspended') => {
+      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, governing.tenantId));
+      invalidateCache.tenant(governing.tenantId);
+    };
+
+    await setStatus('suspended');
+    const browser = new CookieJar();
+    const requested = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
+    expect(requested.response.status).toBe(204);
+    browser.absorb(requested.response);
+    await vi.waitFor(() => expect(mailsTo(email)).toMatchObject([{ template: magicLinkEmail }]));
+    const { token } = mailedLink('magicLinkUrl', email);
+
+    // Restored, the tenant's policy governs the address again. Checked before the link signs in, which proves the
+    // address by its mailbox.
+    await setStatus('active');
+    const deviceId = nanoid(24);
+    await enrollDevice(user.id, deviceId);
+    const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
+    await expectRefusal(await call(sendMagicLink, { body: { email }, headers: ownBrowser }), 403, 'sso_required');
+
+    await setStatus('suspended');
+    const signedIn = await call(invokeToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: browser.header() } });
+    expect(signedIn.response.status).toBe(302);
+    browser.absorb(signedIn.response);
+    const { data } = await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: browser.header() } });
+    expect(data).toMatchObject({ results: [{ organizationId: other.id }], refusedTenants: [], totalSize: 1 });
   });
 });
 
