@@ -5,7 +5,7 @@ import { assumeMembersReadPeople } from '../members-read-people';
 /** Addresses compare lower case: a generated local part must be too. */
 const suffix = () => nanoid(6).toLowerCase();
 
-import { getAuthHealth, getMyAuth, getOrganization, getTokenData, listUsers, sendMagicLink } from 'sdk';
+import { catchUpMyStream, getAuthHealth, getMyAuth, getOrganization, getTokenData, listUsers, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -13,8 +13,10 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { enrollDevice } from '#/modules/auth/core/devices/operations/enroll-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
+import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
+import type { StreamCatchupResponse } from '#/schemas';
 import { ssoRequiredEmail } from '../../emails';
 import { defaultHeaders, memberRole } from '../fixtures';
 import {
@@ -24,10 +26,12 @@ import {
   createTestSession,
   createTestUser,
   expectRefusal,
+  insertTestSession,
   linkIdentity,
   mailsTo,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
+import { asSession, cancelOpenStreams, openStream } from '../security/session-helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
@@ -41,7 +45,10 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
   isFederationConfigured: () => true,
 }));
 
-afterEach(async () => await clearDatabase());
+afterEach(async () => {
+  await cancelOpenStreams();
+  await clearDatabase();
+});
 
 /** A tenant with its organization and a connection to an institution; `authStrategies` is the tenant's sign-in policy. */
 const seed = async (overrides: Partial<InsertConnectionModel> = {}, authStrategies: string[] = []) => {
@@ -150,6 +157,26 @@ describe("the tenant's sign-in policy", async () => {
     expect(await listed({ authStrategy: 'magic' })).not.toContain(colleague.id);
     // Positive control: through the tenant's own connection.
     expect(await listed({ authStrategy: 'surfconext', connectionId: connection.id })).toContain(colleague.id);
+  });
+
+  it("must not register a session the policy refuses on the tenant's stream topics or catchup", async () => {
+    const { organization, connection } = await seed({}, ['surfconext']);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+
+    const streamOn = async (opts: Parameters<typeof insertTestSession>[1]) => {
+      const { id, cookie } = await insertTestSession(student, opts);
+      const session = asSession(id, cookie);
+      await openStream(student.id, session);
+      const registered = streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id);
+      const { data } = await call(catchUpMyStream, { body: { views: [] }, headers: session.headers });
+      return { registered, inCatchup: organization.id in (data as StreamCatchupResponse).organizations };
+    };
+
+    // REST answers a passkey session `sso_required`: the stream must hand it nothing of the tenant either.
+    expect(await streamOn({ authStrategy: 'passkey' })).toEqual({ registered: false, inCatchup: false });
+    // Positive control: through the tenant's own connection.
+    expect(await streamOn({ authStrategy: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
   });
 
   it('mails no magic link to an address the institution proved while the tenant excludes magic links', async () => {

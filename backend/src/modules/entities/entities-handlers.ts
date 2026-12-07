@@ -16,7 +16,7 @@ import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
 import { ensureStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/helpers';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import { type MembershipBaseModel, membershipBindings } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 import { isSystemAccessAllowed } from '#/utils/system-access';
 
@@ -69,14 +69,14 @@ const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>
     .join();
 
 /**
- * Whether the user's memberships differ from those a stream registered with: a membership event of the moment the
- * stream connected reached no subscriber of it. Read after the registration and past the cache, so any later event
- * reaches the stream through the listener; a read that fails counts as a difference.
+ * Whether the user's memberships differ from the cached rows a stream connected with: a membership event of the moment
+ * the stream connected reached no subscriber of it. Read after the registration and past the cache: any later event
+ * reaches the stream through the listener. A read that fails counts as a difference.
  */
-async function membershipsChangedSince(userId: string, registered: readonly MembershipBaseModel[]): Promise<boolean> {
+async function membershipsChangedSince(userId: string, cached: readonly MembershipBaseModel[]): Promise<boolean> {
   try {
     const { memberships } = await readMemberships(userId);
-    return grantsOf(memberships) !== grantsOf(registered);
+    return grantsOf(memberships) !== grantsOf(cached);
   } catch (error) {
     log.error('Failed to read the memberships of a stream that connected', { error, userId });
     return true;
@@ -84,7 +84,9 @@ async function membershipsChangedSince(userId: string, registered: readonly Memb
 }
 
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
-  const { user, memberships, isSystemAdmin, session } = ctx.var;
+  const { user, actor, memberships, isSystemAdmin, session } = ctx.var;
+  // The rows the sign-in policy admits: a tenant that refuses the session gets no topic and decides no frame.
+  const bindings = membershipBindings(actor);
   const isAnonymous = session.authStrategy === 'anonymous';
 
   const admitted = admittedStreams.get(user.id) ?? 0;
@@ -98,7 +100,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
   admittedStreams.set(user.id, admitted + 1);
   if (isAnonymous) anonymousStreams += 1;
 
-  const organizationIds = new Set(memberships.map((membership) => membership.organizationId));
+  const organizationIds = new Set(bindings.map((membership) => membership.organizationId));
 
   return streamSSE(ctx, async (stream) => {
     // Admission ends in the tick that registers, so the stream is counted throughout. onAbort skips a listener added
@@ -119,7 +121,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       organizationIds,
       isSystemAdmin,
       systemAccessAllowed: isSystemAccessAllowed(ctx),
-      memberships,
+      memberships: bindings,
     };
 
     // The user topic carries self-membership events whatever organizations it registered on, so a membership in a new

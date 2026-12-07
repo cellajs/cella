@@ -8,6 +8,7 @@ import { tenantReadById } from '#/db/tenant-context';
 import { env } from '#/env';
 import { signedUploadParams } from '#/lib/transloadit';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import { membershipBindings } from '#/modules/memberships/helpers/select';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { accessFrom } from '#/permissions/access';
 
@@ -22,7 +23,7 @@ const systemUploadSub = (ctx: UserContext) => {
  * else the organization reads as missing.
  */
 const organizationUploadSub = (ctx: UserContext, organizationId?: string) => {
-  const isMember = ctx.var.memberships.some((membership) => membership.organizationId === organizationId);
+  const isMember = ctx.var.actor.bindings.some((binding) => binding.organizationId === organizationId);
   const outsideOrganization = organizationId && !isMember && !ctx.var.isSystemAdmin;
   if (outsideOrganization) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
   return [organizationId, ctx.var.user.id].filter((part): part is string => typeof part === 'string').join('/');
@@ -41,7 +42,7 @@ const assertMayUploadAttachments = (ctx: UserContext, organizationId?: string) =
   if (!isSwitchOn({ product: 'attachment' })) throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });
   if (ctx.var.isSystemAdmin) return;
   // A membership row holds its channel's id and the ids above it: the scope of an attachment homed in that channel.
-  const homes = ctx.var.memberships
+  const homes = membershipBindings(ctx.var.actor)
     .filter((membership) => membership.organizationId === organizationId)
     .map((membership) => buildSubject('attachment', membership));
   const results = checkAccessBatch(accessFrom(ctx), 'create', homes);
@@ -54,7 +55,7 @@ const assertMayUploadAttachments = (ctx: UserContext, organizationId?: string) =
  * @throws AppError 403 `restrict_by_app` at the quota, with the cap in `meta.quota`.
  */
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
-  const tenantId = ctx.var.memberships.find((membership) => membership.organizationId === organizationId)?.tenantId;
+  const tenantId = membershipBindings(ctx.var.actor).find((membership) => membership.organizationId === organizationId)?.tenantId;
   const tenant = tenantId ? await loadTenant(tenantId) : undefined;
   if (!tenant || ctx.var.isSystemAdmin) return maxFilesPerUpload;
   const quota = tenant.restrictions.quotas.attachment;

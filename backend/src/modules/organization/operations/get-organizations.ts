@@ -4,7 +4,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { toMembershipBase } from '#/modules/memberships/helpers/select';
+import { membershipBindings, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { findOrganizationsPaginated } from '#/modules/organization/organization-queries';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
@@ -21,7 +21,8 @@ import type { PageWindow } from '#/utils/list-page';
  * a user the caller does not see anywhere, missing and unseen alike.
  */
 export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof organizationListQuerySchema>, { offset, limit }: PageWindow) {
-  const { user, memberships } = ctx.var;
+  const { user } = ctx.var;
+  const memberships = membershipBindings(ctx.var.actor);
   const { q, orderBy, memberUserId, role, excludeHidden, include, kind } = input;
   const { sort, order } = orderBy;
 

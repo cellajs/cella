@@ -14,9 +14,9 @@ import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
  * the versions of the versioned signals and embedding propagation hints.
  */
 export async function streamCatchupOp(ctx: UserContext, { views = [] }: z.infer<typeof streamCatchupBodySchema>): Promise<StreamCatchupResponse> {
-  const { memberships } = ctx.var;
   const access = accessFrom(ctx);
-  const organizationIds = [...new Set(memberships.map((membership) => membership.organizationId))];
+  // The sign-in policy's rows: a tenant that refuses the session gets no organization entry.
+  const organizationIds = [...new Set(ctx.var.actor.bindings.map((binding) => binding.organizationId))];
 
   // One read of the counter rows: a system admin may declare views on organizations it holds no membership in.
   const keys = [...new Set([...organizationIds, ...views.map((view) => view.organizationId)])];
