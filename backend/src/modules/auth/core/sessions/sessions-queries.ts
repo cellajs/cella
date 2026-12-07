@@ -12,6 +12,7 @@ import {
 } from '#/modules/auth/core/sessions/sessions-db';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
+import { connectionsTable } from '#/modules/connections/connections-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { userSelect } from '#/modules/user/helpers/select';
@@ -58,8 +59,8 @@ interface FindSessionBySecretOpts {
 }
 
 /**
- * The session a token's hash names, whether revoked or expired, with its user, the user's system role and the version
- * of the user's bindings. Undefined for an unknown hash.
+ * The session a token's hash names, whether revoked or expired, with its user, the user's system role, the version of
+ * the user's bindings and the tenant of the connection it came through. Undefined for an unknown hash.
  */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
   const [result] = await ctx.var.db
@@ -70,11 +71,13 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
       user: userSelect,
       systemRole: systemRolesTable.role,
       bindingsVersion: actorsTable.bindingsVersion,
+      connectionTenantId: connectionsTable.tenantId,
     })
     .from(sessionsTable)
     .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
     .innerJoin(actorsTable, eq(actorsTable.id, usersTable.id))
     .leftJoin(systemRolesTable, eq(systemRolesTable.userId, usersTable.id))
+    .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(eq(sessionsTable.secretHash, secretHash))
     .limit(1);
   return result;

@@ -3,13 +3,13 @@ import type { AddressInfo } from 'node:net';
 import { and, eq, sql } from 'drizzle-orm';
 import { decodeJwt, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { nanoid } from 'nanoid';
-import { deleteLtiConnection, getMe, inviteMembers } from 'sdk';
+import { deleteLtiConnection, getMe, getOrganization, inviteMembers, listMyMemberships } from 'sdk';
 import { appConfig, getEntityPolicies, getPolicyPermissions, hierarchy, policyMatrix } from 'shared';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/error';
-import { baseDb as db } from '#/db/db';
+import { baseDb as db, getAdminDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
@@ -25,11 +25,21 @@ import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { authCookie, cookieChange, createTestOrganization, createTestUser, sentMails, sessionRow } from './helpers';
+import {
+  authCookie,
+  cookieChange,
+  createTestOrganization,
+  createTestSession,
+  createTestUser,
+  insertOrgMembership,
+  sentMails,
+  sessionRow,
+} from './helpers';
 import { approveLtiTool, fetchApp, launchLtiTab, pageExchange, placeLtiTool, registerAppAtItself } from './lti-helpers';
 import {
   browserKeyCookieOf,
@@ -438,6 +448,28 @@ describe('LTI launch at the app as an LTI tool', async () => {
     });
     expect(deleted.response.status).toBe(204);
     expect((await me(embeddedHeaders(embedded))).status).toBe(401);
+  });
+
+  // Attack: an app converts an LTI account, which joins another tenant, or the account is a system admin. A platform
+  // admin who signs in as that person through the platform reaches only the tenant the connection belongs to.
+  it("reaches only its connection's tenant on an embedded session, whatever else the account belongs to", async () => {
+    const connected = await connect(await fakePlatform('platform-bound'));
+    const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
+    const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
+    const [globex, initech] = [await createTestOrganization(), await createTestOrganization()];
+    await insertOrgMembership(userId, globex, { role: adminRole, displayOrder: 2 });
+    await getAdminDb('test setup').insert(systemRolesTable).values({ userId, role: 'admin' });
+
+    const organizationOn = async (headers: Record<string, string>, org: TestOrganization) =>
+      (await call(getOrganization, { path: { tenantId: org.tenantId, organizationId: org.id }, headers })).response.status;
+    expect(await organizationOn(embeddedHeaders(embedded), connected.org)).toBe(200);
+    expect(await organizationOn(embeddedHeaders(embedded), globex)).toBe(403);
+    expect(await organizationOn(embeddedHeaders(embedded), initech)).toBe(403);
+    const { data } = await call(listMyMemberships, { headers: embeddedHeaders(embedded) });
+    expect(data).toMatchObject({ results: [{ tenantId: connected.org.tenantId }], totalSize: 1 });
+
+    // Positive control: the account's own session reaches the other tenant.
+    expect(await organizationOn({ Cookie: await createTestSession({ id: userId }) }, globex)).toBe(200);
   });
 
   // Attack: a token in a query is easier to carry off than a header. Only the event stream, which an EventSource opens

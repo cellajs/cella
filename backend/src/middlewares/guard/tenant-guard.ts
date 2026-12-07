@@ -19,7 +19,8 @@ const holdsFoothold = async (ctx: Context<Env>, actor: Actor, tenant: TenantMode
   if (actor.kind === 'service') return actor.bindings.length > 0;
   const rows = ctx.var.memberships ?? actor.bindings;
   if (ctx.var.isSystemAdmin || rows.some((row) => row.tenantId === tenant.id)) return true;
-  if (tenant.createdBy !== actor.id) return false;
+  // An embedded session's one tenant is its connection's, which has its organization.
+  if (tenant.createdBy !== actor.id || actor.authStrategy === 'lti') return false;
   return (await countOrganizationsByTenant(ctx, { tenantId: tenant.id })) === 0;
 };
 

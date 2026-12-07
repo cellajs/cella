@@ -9,7 +9,8 @@ import { isSystemAccessAllowed } from '#/utils/system-access';
 /**
  * Authenticates the session and sets user, session facts, memberships and base db context: the session comes from the
  * session cache or one read shared by the requests presenting it, the memberships from the cache at its bindings
- * version. The actor's bindings leave out the memberships of a tenant whose sign-in policy refuses the session.
+ * version. The actor's bindings leave out the memberships of a tenant whose sign-in policy refuses the session. An
+ * embedded (`lti`) session holds only the memberships in its connection's tenant, and never acts as system admin.
  */
 export const userGuard = xMiddleware(
   {
@@ -23,16 +24,19 @@ export const userGuard = xMiddleware(
   },
   async (ctx, next) => {
     // A refused cookie is deleted, so the browser stops presenting it.
-    const { session, user, hasSystemRole, bindingsVersion } = await resolveSession(ctx, { clearOnError: true });
+    const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx, { clearOnError: true });
+    // A platform reaches only the tenant that trusts it, whatever else the account belongs to.
+    const embedded = session.authStrategy === 'lti';
 
     ctx.set('user', user);
     ctx.set('session', session);
     ctx.set('proof', { type: 'session', id: session.id });
     ctx.set('stepUpCookie', getAuthCookie(ctx, 'session-step-up'));
-    ctx.set('isSystemAdmin', hasSystemRole && isSystemAccessAllowed(ctx));
+    ctx.set('isSystemAdmin', !embedded && hasSystemRole && isSystemAccessAllowed(ctx));
     ctx.set('db', baseDb);
 
-    const memberships = await loadMemberships(user.id, bindingsVersion);
+    const held = await loadMemberships(user.id, bindingsVersion);
+    const memberships = embedded ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held;
     const actor = {
       kind: 'user',
       id: user.id,

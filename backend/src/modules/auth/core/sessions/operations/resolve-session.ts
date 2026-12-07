@@ -24,6 +24,8 @@ export interface ResolvedSession {
   hasSystemRole: boolean;
   /** `actors.bindings_version` at this read: the version the user's cached memberships must match. */
   bindingsVersion: string;
+  /** The tenant of the connection the session came through; null for a session through none or a deleted connection. */
+  connectionTenantId: string | null;
 }
 
 /** Why a session row no longer backs a request or a stream; null while it is live. */
@@ -53,8 +55,8 @@ export const readSession = async (sessionToken: string): Promise<ResolvedSession
     const refusal = sessionRefusal({ revokedAt: result.revokedAt, expiresAt: result.session.expiresAt });
     if (refusal) throw new AppError(401, refusal, 'warn');
 
-    const { session, browserKeyHash, user, systemRole, bindingsVersion } = result;
-    return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion };
+    const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionTenantId } = result;
+    return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionTenantId };
   });
 
   if (isExpiredDate(entry.session.expiresAt)) throw new AppError(401, 'session_expired', 'warn');

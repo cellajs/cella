@@ -289,6 +289,8 @@ A launch ends on a page under `/embed`: the app without its navigation, account 
 
 The embedded session belongs to the one frame its launch opened. The launch hands that frame a one-use code in its address, and the page trades it at once for the session's token, which it keeps in its memory alone.
 
+The embedded session acts only in the tenant of the connection that launched it, whatever else the account belongs to, and never as a system admin.
+
 The browser keeps a key for the platform's site in a cookie no script reads, set at the first launch there and kept by later ones. A request counts only when its token and that key belong to one session. A token taken out of the browser is worth nothing, and so is the cookie alone, which every frame of the app on the platform's page sends.
 
 Every frame on a platform's site keeps its own session, in one tab or several, for one person or several. Each open of an LTI tab is a launch and a session, and beyond a cap per person the oldest of them end.
