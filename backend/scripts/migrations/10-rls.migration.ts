@@ -1,5 +1,6 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
+import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
 import { appFullCrudTables, appReadOnlyTables, appRlsTables, appTenantTablesOutsideRls } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -160,7 +161,8 @@ BEGIN
   BEGIN
     -- Table ownership and enabled (not forced) RLS
 ${rlsTables.map((t) => `    ALTER TABLE ${t} OWNER TO admin_role;`).join('\n')}
-    ALTER TABLE activities OWNER TO admin_role;
+    -- The admin-only write guard admits the owner of these.
+${allAdminOnlyWriteTables.map(({ tableName }) => `    ALTER TABLE ${tableName} OWNER TO admin_role;`).join('\n')}
 
 ${rlsTables.map((t) => `    ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;\n    ALTER TABLE ${t} NO FORCE ROW LEVEL SECURITY;`).join('\n')}
 

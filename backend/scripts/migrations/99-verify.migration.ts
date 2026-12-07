@@ -1,5 +1,11 @@
 import { getTableName } from 'drizzle-orm';
-import { adminOnlyWriteTriggerName, allAdminOnlyWriteTables, allImmutabilityTables, immutableKeysTriggerName } from '#/db/immutability-triggers';
+import {
+  adminOnlyTruncateTriggerName,
+  adminOnlyWriteTriggerName,
+  allAdminOnlyWriteTables,
+  allImmutabilityTables,
+  immutableKeysTriggerName,
+} from '#/db/immutability-triggers';
 import { membershipRuleTriggers } from '#/db/membership-rules';
 import { partitionConfigs } from '#/db/retention-rules';
 import { tenantPolicyName } from '#/db/rls-helpers';
@@ -34,10 +40,13 @@ function textArray(items: readonly string[]): string {
 export function verifyBlock(): SideEffectBlock {
   const { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls } = classifyRlsTables();
   const crudTables = [...rlsTables, ...fullCrudTables];
-  const ownedTables = [...rlsTables, 'activities'];
+  const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName)];
   const expectedTriggers = [
     ...allImmutabilityTables.map(({ tableName }) => ({ tableName, triggerName: immutableKeysTriggerName(tableName) })),
-    ...allAdminOnlyWriteTables.map(({ tableName }) => ({ tableName, triggerName: adminOnlyWriteTriggerName(tableName) })),
+    ...allAdminOnlyWriteTables.flatMap(({ tableName }) => [
+      { tableName, triggerName: adminOnlyWriteTriggerName(tableName) },
+      { tableName, triggerName: adminOnlyTruncateTriggerName(tableName) },
+    ]),
     ...membershipRuleTriggers,
     ...deletionQueueTriggers,
     ...boundHostTriggers.flatMap(({ tableName, triggers }) => triggers.map(({ triggerName }) => ({ tableName, triggerName }))),
