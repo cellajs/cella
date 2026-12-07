@@ -973,9 +973,9 @@ export const zApiKey = z.object({
   name: z.string().max(255),
   prefix: z.string().max(255),
   last4: z.string().max(4),
-  scopes: z
-    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write']))
-    .nullable(),
+  scopes: z.array(
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+  ),
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
   createdBy: z

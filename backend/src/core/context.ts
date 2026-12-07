@@ -14,8 +14,8 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';
 
 /**
- * A user: its bindings are its membership rows; a session is unmasked, a delegated token (OAuth) carries the token's
- * scopes. `authStrategy` and `connectionId` say how the person signed in: the session's method and SSO connection, or
+ * A user: its bindings are its membership rows; a session is unmasked (`scopes: null`, which nothing else holds), a
+ * delegated token (OAuth) carries the token's scopes. `authStrategy` and `connectionId` say how the person signed in: the session's method and SSO connection, or
  * those of the session that authorized a delegated token; null when a token predates the claim.
  */
 type UserActor = {
@@ -27,13 +27,13 @@ type UserActor = {
   connectionId?: string | null;
 };
 
-/** A service account behind an API key: `bindings` are its stored role bindings, `scopes` the key's mask (null = unmasked). */
+/** A service account behind an API key or token: `bindings` are its stored role bindings, `scopes` the key's or token's mask. */
 type ServiceActor = {
   kind: 'service';
   id: ServiceAccountId;
   tenantId: string;
   bindings: RoleBinding[];
-  scopes: readonly AccessScope[] | null;
+  scopes: readonly AccessScope[];
 };
 
 /**

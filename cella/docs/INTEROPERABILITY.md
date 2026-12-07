@@ -63,7 +63,7 @@ Access scopes narrow a key or token: every entity type with a policy has `<type>
 - **Narrowing only:** a key or token holding `attachment:read` reads what its role reads, nothing else.
 - **Route scope:** every route a key or token reaches declares a scope, or a list it takes any one of. A scoped key or token reads an organization without its counts.
 - **Unknown scope:** fails closed.
-- **No mask:** a session is unmasked, and so is a key issued with `scopes: 'all'`. A key always states its scopes, and a rolled key keeps those of the key it replaces, with its expiry.
+- **No mask:** only a session is unmasked. A key issued with `scopes: 'all'` holds every scope there is at issue, and an entity type added later needs a new key. A key always states its scopes, and a rolled key keeps those of the key it replaces, with its expiry.
 - **REST refusal:** a route outside the scopes answers 403 `forbidden` with `reason: 'insufficient_scope'` and the route's `scope`. Any other check answers as for an actor without the permission. Neither carries an `insufficient_scope` challenge.
 - **MCP refusal:** names the scope to step up to.
 - **One list:** the same ids appear in the OpenAPI `oauth2` scheme, discovery documents and the consent screen.

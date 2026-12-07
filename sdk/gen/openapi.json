@@ -4979,10 +4979,10 @@
             "maxLength": 4
           },
           "scopes": {
-            "type": ["array", "null"],
+            "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
             }
           },
           "expiresAt": {

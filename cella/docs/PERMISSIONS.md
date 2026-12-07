@@ -74,7 +74,7 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 
 - **Session:** unmasked.
 - **API key or access token:** every decision narrows to its scopes.
-- **People:** a key or token that carries scopes reads them only with `user:read`. A key issued with `all` reads them as its actor does.
+- **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
 A membership change reaches every check within seconds.
 
