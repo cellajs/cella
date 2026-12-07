@@ -147,7 +147,7 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   lti_installations: { fixed: ['service_account_id'], writeOnce: ['approved_at'] },
   lti_resource_links: { fixed: ['id', ...invitationImmutableColumns, 'installation_id'] },
   oauth_clients: { fixed: ['tenant_id'] },
-  signing_keys: { fixed: ['alg', 'private_jwk', 'public_jwk'] },
+  signing_keys: { fixed: ['alg', 'private_jwk'] },
 };
 
 const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
