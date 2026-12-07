@@ -4,6 +4,7 @@ import { findSessionStates, sessionRefusal } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { findSystemRoleHolders } from '#/modules/system/system-queries';
 import { log } from '#/utils/logger';
@@ -33,14 +34,39 @@ function staleSessionReason(subscriber: StreamSubscriber, session: SessionState 
   return null;
 }
 
-/** The organizations of the memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
-async function admittedOrganizations(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]): Promise<Set<string>> {
+/** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
+async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]) {
   const person = { id: subscriber.userId, authStrategy: session.authStrategy, connectionId: session.connectionId };
   const { admitted } = await admitUserMemberships(dbCtx, { person, isSystemAdmin: subscriber.isSystemAdmin }, sessionMemberships(held, session));
-  return new Set(admitted.map(({ organizationId }) => organizationId));
+  return admitted;
 }
 
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
+
+/** The grants a stream decides with: a membership's id and role. */
+const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>[]) =>
+  memberships
+    .map(({ id, role }) => `${id}:${role}`)
+    .sort()
+    .join();
+
+/**
+ * Whether the memberships the stream's session acts with now differ from the admitted rows it connected with: a
+ * membership event of the moment it connected reached no subscriber of it. Read after the registration and past the
+ * cache, and admitted as `userGuard` admits: an embedded session compares its connection's tenant alone. Any later
+ * event reaches the stream through the listener. A read that fails counts as a difference.
+ */
+export async function membershipsChangedSince(subscriber: StreamSubscriber, connectedWith: readonly MembershipBaseModel[]): Promise<boolean> {
+  try {
+    const [session] = await findSessionStates(dbCtx, { ids: [subscriber.sessionId] });
+    if (!session) return true;
+    const held = await findMembershipsByUserIds(dbCtx, { userIds: [subscriber.userId] });
+    return grantsOf(await admittedMemberships(subscriber, session, held)) !== grantsOf(connectedWith);
+  } catch (error) {
+    log.error('Failed to read the memberships of a stream that connected', { error, userId: subscriber.userId });
+    return true;
+  }
+}
 
 /**
  * Reads the session behind every open stream again and closes each stream that must end: its session expired, was
@@ -79,10 +105,11 @@ export async function recheckStreamSessions(): Promise<void> {
     const admissions = await Promise.all(
       live.map(async ({ subscriber, session }) => ({
         subscriber,
-        organizationIds: await admittedOrganizations(subscriber, session, heldByUser.get(subscriber.userId) ?? []),
+        admitted: await admittedMemberships(subscriber, session, heldByUser.get(subscriber.userId) ?? []),
       })),
     );
-    for (const { subscriber, organizationIds } of admissions) {
+    for (const { subscriber, admitted } of admissions) {
+      const organizationIds = new Set(admitted.map(({ organizationId }) => organizationId));
       if (!sameIds(organizationIds, subscriber.organizationIds)) stale.push({ subscriber, reason: 'admission_changed' });
     }
   }

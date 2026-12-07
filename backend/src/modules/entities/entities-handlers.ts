@@ -5,7 +5,6 @@ import { workerAwayPing } from 'shared/sync/stream-ping';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { cdcWebSocketServer } from '#/lib/cdc-websocket';
-import { readMemberships } from '#/middlewares/guard/membership-cache';
 import '#/modules/entities/entities-listeners';
 import { entityRoutes } from '#/modules/entities/entities-routes';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
@@ -13,10 +12,9 @@ import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
 import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
-import { ensureStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
+import { ensureStreamSessionRecheck, membershipsChangedSince } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/helpers';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 import { isSystemAccessAllowed } from '#/utils/system-access';
 
@@ -63,35 +61,8 @@ function releaseAdmission(userId: string): void {
   else admittedStreams.delete(userId);
 }
 
-/** The grants a stream decides with: a membership's id and role. */
-const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>[]) =>
-  memberships
-    .map(({ id, role }) => `${id}:${role}`)
-    .sort()
-    .join();
-
-/**
- * Whether the user's memberships differ from the admitted rows a stream connected with, those of the tenants that
- * refused it aside: a membership event of the moment the stream connected reached no subscriber of it. Read after the
- * registration and past the cache: any later event reaches the stream through the listener. A read that fails counts
- * as a difference.
- */
-async function membershipsChangedSince(
-  userId: string,
-  admitted: readonly MembershipBaseModel[],
-  refused: ReadonlyMap<string, unknown>,
-): Promise<boolean> {
-  try {
-    const { memberships } = await readMemberships(userId);
-    return grantsOf(memberships.filter(({ tenantId }) => !refused.has(tenantId))) !== grantsOf(admitted);
-  } catch (error) {
-    log.error('Failed to read the memberships of a stream that connected', { error, userId });
-    return true;
-  }
-}
-
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
-  const { user, memberships, refusedTenants, isSystemAdmin, session } = ctx.var;
+  const { user, memberships, isSystemAdmin, session } = ctx.var;
   // A memberless stream carries its user topic alone.
   const isOutsider = session.authStrategy === 'anonymous' || memberships.length === 0;
 
@@ -144,7 +115,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       }),
     );
 
-    if (await membershipsChangedSince(user.id, memberships, refusedTenants)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
+    if (await membershipsChangedSince(subscriber, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 
     // Every ping says whether a CDC worker reads: without one, live changes are late and the client falls back to a stale time.
     await keepAlive(stream, () => (cdcWebSocketServer.isWorkerAway() ? workerAwayPing : ''));

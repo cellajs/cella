@@ -22,6 +22,7 @@ import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person'
 import { setsUpLtiContext } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
+import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
@@ -41,6 +42,7 @@ import {
   insertOrgMembership,
   sentMails,
   sessionRow,
+  sessionsOf,
 } from './helpers';
 import { approveLtiTool, fetchApp, launchLtiTab, pageExchange, placeLtiTool, registerAppAtItself } from './lti-helpers';
 import {
@@ -54,6 +56,7 @@ import {
   type TestOauthServer,
 } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
+import { expectStillOpen, readStream } from './security/session-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
@@ -472,6 +475,29 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     // Positive control: the account's own session reaches the other tenant.
     expect(await organizationOn({ Cookie: await createTestSession({ id: userId }) }, globex)).toBe(200);
+  });
+
+  // Bug: the stream compared every membership of the account with the embedded session's, which holds its connection's
+  // tenant alone, and closed right after connecting whenever the account belonged to another tenant too.
+  it('keeps the event stream of an embedded session open while its account belongs to another tenant too', async () => {
+    const connected = await connect(await fakePlatform('platform-a'));
+    const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
+    const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
+    await insertOrgMembership(userId, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
+    const [{ id: sessionId }] = (await sessionsOf(userId)).filter(({ authStrategy }) => authStrategy === 'lti');
+
+    const response = await fetchApp(`/me/stream?${new URLSearchParams({ [embeddedSessionParam]: embedded.token })}`, {
+      headers: { Cookie: embedded.cookie },
+    });
+    expect(response.status).toBe(200);
+    const stream = readStream(response, sessionId);
+    onTestFinished(() => stream.cancel());
+    // The first ping follows the check the stream runs once it registered.
+    await vi.waitFor(() => expect(stream.ended() || stream.events.some(({ event }) => event === 'ping')).toBe(true));
+    expectStillOpen(userId, stream);
+
+    await recheckStreamSessions();
+    expectStillOpen(userId, stream);
   });
 
   // Attack: a token in a query is easier to carry off than a header. Only the event stream, which an EventSource opens
