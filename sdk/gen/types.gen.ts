@@ -5523,10 +5523,6 @@ export type ResolveLinkCardResponses = {
      * When the API read the page
      */
     fetchedAt: string;
-    /**
-     * Whether the card came from the cache, without reading the page
-     */
-    cached: boolean;
   };
 };
 

@@ -18,5 +18,4 @@ export const mockLinkCardResponse = () => ({
   image: mockImageAsset(),
   icon: { url: mockAssetUrl('9c0d', 'png'), width: 180, height: 180, contentType: 'image/png' as const },
   fetchedAt: '2026-10-21T09:03:11.000Z',
-  cached: false,
 });

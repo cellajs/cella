@@ -2380,7 +2380,6 @@ export const zResolveLinkCardResponse = z.object({
   image: zImageAsset.nullable(),
   icon: zImageAsset.nullable(),
   fetchedAt: z.string(),
-  cached: z.boolean(),
 });
 
 export const zImportLinkImageBody = z.object({

@@ -13257,7 +13257,7 @@
         "operationId": "resolveLinkCard",
         "tags": ["link-cards", "cella"],
         "summary": "Resolve a link card",
-        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
+        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the tenant's card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -13331,8 +13331,7 @@
                     "height": 180,
                     "contentType": "image/png"
                   },
-                  "fetchedAt": "2026-10-21T09:03:11.000Z",
-                  "cached": false
+                  "fetchedAt": "2026-10-21T09:03:11.000Z"
                 },
                 "schema": {
                   "type": "object",
@@ -13383,13 +13382,9 @@
                     "fetchedAt": {
                       "type": "string",
                       "description": "When the API read the page"
-                    },
-                    "cached": {
-                      "type": "boolean",
-                      "description": "Whether the card came from the cache, without reading the page"
                     }
                   },
-                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt", "cached"]
+                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt"]
                 }
               }
             }

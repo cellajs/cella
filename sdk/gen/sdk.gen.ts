@@ -2394,7 +2394,7 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Resolve a link card
  *
- * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
+ * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the tenant's card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
  *
