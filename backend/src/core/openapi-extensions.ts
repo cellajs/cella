@@ -25,7 +25,6 @@ const extensionMap = {
     required: false,
     kind: 'metadata',
   },
-  'x-cache': { id: 'xCache', description: 'Answers the endpoint may give from memory, ahead of its guards', required: false, kind: 'middleware' },
   'x-guard': { id: 'xGuard', description: 'Authorization middleware applied to the endpoint', required: true, kind: 'middleware' },
   'x-anonymous': {
     id: 'xAnonymous',
@@ -33,6 +32,12 @@ const extensionMap = {
       'An anonymous session (an account without an identity, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`',
     required: false,
     kind: 'metadata',
+  },
+  'x-cache': {
+    id: 'xCache',
+    description: 'Answers the endpoint may give from memory, after its guards and ahead of its rate limiter',
+    required: false,
+    kind: 'middleware',
   },
   'x-rate-limiter': { id: 'xRateLimiter', description: 'Rate limiting rules applied to the endpoint', required: false, kind: 'middleware' },
   'x-tool': { id: 'xTool', description: 'MCP tool registration metadata', required: false, kind: 'metadata' },
@@ -60,7 +65,7 @@ export type XMiddlewareHandler<E extends Env = Env> = MiddlewareHandler<E> & {
   __limiters?: XMiddlewareHandler[];
 };
 
-/** The extension types whose values are middleware: `x-cache`, `x-guard` and `x-rate-limiter`. */
+/** The extension types whose values are middleware: `x-guard`, `x-cache` and `x-rate-limiter`. */
 type MiddlewareExtensionType = { [K in ExtensionType]: (typeof extensionMap)[K]['kind'] extends 'middleware' ? K : never }[ExtensionType];
 
 type SpecificationExtensions = Record<MiddlewareExtensionType, string[]>;
@@ -96,21 +101,21 @@ export type XRouteProps = {
   xScope?: AccessScope | readonly AccessScope[];
   /** The config switch the route belongs to; `createXRoute` refuses the route while it is off, before its guards. */
   xEnabledBy?: ConfigSwitch;
-  /** Runs ahead of the guards and may answer in their place, as `sharedRangeAnswers` does for a key that stands for a read scope. */
-  xCache?: MiddlewareArray;
   xGuard: MiddlewareArray;
   /**
    * Admits an anonymous session to a route that binds the session to no tenant; such a route refuses one by default.
    * A route with a tenant guard needs it not: the session's memberships bind it there.
    */
   xAnonymous?: true;
+  /** Runs after the guards and may answer ahead of the limiter, as `sharedRangeAnswers` does for readers of one read class. */
+  xCache?: MiddlewareArray;
   xRateLimiter?: MiddlewareArray;
   xTool?: XTool;
 };
 
 export type ExtensionPropId = keyof XRouteProps;
 
-/** The middleware a route's extension props hold (`xCache`, `xGuard`, `xRateLimiter`), in the order they apply. */
+/** The middleware a route's extension props hold (`xGuard`, `xCache`, `xRateLimiter`), in the order they apply. */
 export const collectExtensionMiddleware = (config: XRouteProps): XMiddlewareHandler[] =>
   Object.values(extensionMap)
     .filter((extension) => extension.kind === 'middleware')
@@ -125,7 +130,7 @@ export const createMetadataExtensions = (config: XRouteProps): Record<string, un
   );
 
 /**
- * A route's `x-cache`, `x-guard` and `x-rate-limiter` lists: `getValue` names the route's middleware of each type. A
+ * A route's `x-guard`, `x-cache` and `x-rate-limiter` lists: `getValue` names the route's middleware of each type. A
  * list no route has to declare is left out while it is empty.
  */
 export function createSpecificationExtensions(getValue: (key: MiddlewareExtensionType) => string[]): Partial<SpecificationExtensions> {

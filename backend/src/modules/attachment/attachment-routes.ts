@@ -1,7 +1,7 @@
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
-import { rangeKeyParameter, sharedRangeAnswers } from '#/middlewares/range-answers';
+import { sharedRangeAnswers } from '#/middlewares/range-answers';
 import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockBatchAttachmentsResponse,
@@ -43,7 +43,6 @@ export const attachmentRoutes = createXRoutes(['attachments', 'cella', 'product'
     summary: 'Get attachments',
     description: 'Returns a paginated list of attachments for the organization.',
     request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
-    parameters: [rangeKeyParameter],
     responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockPaginatedAttachmentsResponse()) },
   }),
   batchCreateAttachments: xRoute({

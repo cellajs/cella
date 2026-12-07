@@ -196,11 +196,11 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
 
 /**
  * Wraps `createRoute` with extension middleware, documented in OpenAPI as `x-*` properties. A request passes, in this
- * order: the error page (a 302 or 303 route), the config switch gate (`xEnabledBy`), `xCache`, `xGuard` with, right after the
+ * order: the error page (a 302 or 303 route), the config switch gate (`xEnabledBy`), `xGuard` with, right after the
  * guard that authenticates the session, the anonymous gate of a user-level route that does not admit an anonymous
- * session (`xAnonymous`, documented as `x-anonymous`), `xRateLimiter`, the preconditions of a route for one channel or
- * product (`preconditionTarget`: entity tags and `If-Match`, unless the app names the route in `appGateExceptions`),
- * the route's own `middleware`, then validation and the handler. A route that is off answers before any guard shows
+ * session (`xAnonymous`, documented as `x-anonymous`), `xCache`, `xRateLimiter`, the preconditions of a route for one
+ * channel or product (`preconditionTarget`: entity tags and `If-Match`, unless the app names the route in
+ * `appGateExceptions`), the route's own `middleware`, then validation and the handler. A route that is off answers before any guard shows
  * how it authenticates: the switch needs no caller.
  * `middleware` runs after the guards and may read the actor.
  * A GET route that declares no limiter takes `readLimiter`, and a limiter a guard runs itself (`limiters`) is

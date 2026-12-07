@@ -82,6 +82,6 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
 | A kept range answer predates a write | A write that commits moves its tenant's count, and an answer read under an earlier count is served to no one, a request that waited for that read included (`tenantWriteCount`, `sharedRangeAnswers`) | | |
-| A range key outlives its reader's access | The key answers until it ends, as long as a session that ended in another process still passes (`rangeKeyLifetimeMs`) | | |
-| One client replays a range key | A kept answer serves a bounded number of requests, and the next one runs the route and its limiter (`sharedRangeAnswers`) | | |
+| A reader loses access or changes role while an answer is kept | Its range fetch passes the guards first and takes only an answer kept for its own read class, which holds its roles (`readClassOf`) | | |
+| One client replays a range fetch | A kept answer serves a bounded number of requests, and the next one runs the route and its limiter (`maxServesPerAnswer`) | | |
 | A row is written outside the API process's tenant transactions: by another API process, or by CDC's reference strip | | A kept answer holds the older row until it ends (`rangeAnswerLifetimeMs`) | None, an open finding: a tab that takes it keeps the older row until the row changes again. An app runs one API process |

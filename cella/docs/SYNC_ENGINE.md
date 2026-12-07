@@ -107,13 +107,13 @@ When an update moves rows where a subscriber can no longer read them, that subsc
 
 ### Shared answers
 
-Shared answers keep a `change` from costing one database read per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without shared answers, the API runs its guards and reads the same rows 50 times.
+Shared answers keep a `change` from costing one database read per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without shared answers, the API reads the same rows 50 times.
 
-With shared answers, the frame carries a **range key** for the readers to fetch with. The first fetch runs as any request does. The other 49 take its answer without passing the guards or reading the database. Three rules keep that safe:
+With shared answers, every fetch passes the guards as any request does. The first fetch of a **read class** reads the database, and the others of that class take its answer without reading it or spending read budget. Three rules keep that safe:
 
-- A key is a read scope and lasts seconds. Readers whose scopes differ get different keys.
-- A kept answer serves only the URL it was read under and never outlives a write of its tenant: the writer's next fetch reads the database.
-- A product list route opts in with `xCache` only when its answer to a range fetch depends on the read scope and the URL alone.
+- A read class holds the reader's read scope, its roles in the organization and the scope mask of its API key or token. Readers who differ in any of them never share an answer.
+- A kept answer serves only the URL it was read under, lasts seconds and never outlives a write of its tenant: the writer's next fetch reads the database.
+- A product list route opts in with `xCache` only when its answer to a range fetch depends on the read class and the URL alone: no row carries a field that differs per user.
 
 ## Client
 

@@ -17,19 +17,6 @@
         "kind": "metadata"
       },
       {
-        "key": "x-cache",
-        "id": "xCache",
-        "description": "Answers the endpoint may give from memory, ahead of its guards",
-        "required": false,
-        "kind": "middleware",
-        "values": {
-          "sharedRangeAnswers": {
-            "name": "Shared range answers",
-            "description": "The readers of one change frame share the answer to its range fetch for 2 seconds. A request that sends the frame key in `x-range-key` may get that answer without passing the guards: the key came over the stream of a reader with the same read scope and lasts 10 seconds."
-          }
-        }
-      },
-      {
         "key": "x-guard",
         "id": "xGuard",
         "description": "Authorization middleware applied to the endpoint",
@@ -92,6 +79,19 @@
         "description": "An anonymous session (an account without an identity, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`",
         "required": false,
         "kind": "metadata"
+      },
+      {
+        "key": "x-cache",
+        "id": "xCache",
+        "description": "Answers the endpoint may give from memory, after its guards and ahead of its rate limiter",
+        "required": false,
+        "kind": "middleware",
+        "values": {
+          "sharedRangeAnswers": {
+            "name": "Shared range answers",
+            "description": "Readers who passed the guards with the same read scope, roles and scope mask share the answer to one range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it spends no read budget."
+          }
+        }
       },
       {
         "key": "x-rate-limiter",
@@ -3112,11 +3112,6 @@
             },
             "required": ["embeddedProductType", "update", "remove"],
             "description": "Embedded-product propagation hint for cross-product cache invalidation"
-          },
-          "rangeKey": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Key of the receivers who read the same rows, valid for seconds. Sent in `x-range-key` with the range fetch this frame causes, it lets the fetch take the answer another receiver was just given; absent for a receiver who shares its read scope with no one"
           }
         },
         "required": ["action", "productType", "organizationId", "tenantId", "channelId", "path", "rows", "overflow", "spreadWindow", "propagation"],
@@ -5733,16 +5728,18 @@
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachments",
         "description": "Returns a paginated list of attachments for the organization.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-tool": {
+          "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
+          "approvalRequired": false,
+          "entity": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-cache": ["sharedRangeAnswers"],
+        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
         "parameters": [
-          {
-            "name": "x-range-key",
-            "in": "header",
-            "description": "The `rangeKey` of the change frame that caused a range read (`afterSeq`, `untilSeq`): the read may then take the answer just given to a reader of the same rows.",
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          },
           {
             "schema": {
               "type": "string",
@@ -5872,17 +5869,6 @@
             "in": "query"
           }
         ],
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-tool": {
-          "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
-          "approvalRequired": false,
-          "entity": "attachment"
-        },
-        "x-cache": ["sharedRangeAnswers"],
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
         "responses": {
           "200": {
             "description": "Attachments",
