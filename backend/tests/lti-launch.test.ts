@@ -6,9 +6,11 @@ import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { lisContextRoles, lisContextTypes, lisInstitutionRoles, ltiClaims } from '#/lib/lti-vocabulary';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
+import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import { createSystemAdminUser, createTestSession, expectRefusal } from './helpers';
 import { installFakeLtiTool, type LtiSide, orgWithAdmin, placeLtiTool } from './lti-helpers';
@@ -213,6 +215,24 @@ describe('LTI launch', async () => {
       headers: org.headers,
     });
     await expectRefusal(placed, 409, 'lti_installation_not_active');
+  });
+
+  // Attack: the operator suspends the tenant between a launch's start and its ID token, which would carry the person's
+  // roles in the tenant to the LTI tool.
+  it('refuses a launch whose tenant was suspended after its start', async () => {
+    const org = await orgWithAdmin();
+    const tool = await installTool(org, 'peer-review.example.com');
+    const resourceLinkId = await placeLtiTool(org, tool.installationId);
+
+    // Positive control: while the tenant serves, the launch signs.
+    expect((await authorize(await startLaunch(org, resourceLinkId), tool.redirectUri)).fields).toHaveProperty('id_token');
+
+    const started = await startLaunch(org, resourceLinkId);
+    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, org.org.tenantId));
+    invalidateCache.tenant(org.org.tenantId);
+    const launch = await authorize(started, tool.redirectUri);
+    expect(launch.fields).toMatchObject({ error: 'access_denied' });
+    expect(launch.fields).not.toHaveProperty('id_token');
   });
 
   it('refuses a start by someone who cannot read the channel, and a launch by someone removed since the start', async () => {
