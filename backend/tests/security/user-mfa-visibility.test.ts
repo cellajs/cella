@@ -5,7 +5,14 @@ import { getAdminDb } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
-import { createOrganizationAdminUser, createTestOrganization, createTestSession, enableMFAForUser, insertOrgMembership } from '../helpers';
+import {
+  createOrganizationAdminUser,
+  createTestOrganization,
+  createTestSession,
+  enableMFAForUser,
+  insertOrgMembership,
+  insertPasskey,
+} from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -73,6 +80,8 @@ describe('The MFA setting of other users', async () => {
 
     const sysAdminUser = await createOrgUser(call, tenantId, organizationId, 'mfa-sysadmin');
     await getAdminDb('test setup').insert(systemRolesTable).values({ userId: sysAdminUser.id, role: 'admin', createdAt: mockPastIsoDate() });
+    // The role counts only for an account with a second factor.
+    await insertPasskey(sysAdminUser);
     sysAdmin = sysAdminUser;
   });
 

@@ -17,11 +17,12 @@ import {
   createTestUser,
   createTotpUser,
   expectRefusal,
+  insertPasskey,
   sessionRow,
 } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, insertPasskey, passkeyChallenge, passkeySignIn } from './helpers';
+import { clearSecurityTestData, passkeyChallenge, passkeySignIn } from './helpers';
 import {
   asSession,
   cancelOpenStreams,

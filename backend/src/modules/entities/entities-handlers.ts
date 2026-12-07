@@ -97,7 +97,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       sessionId: session.id,
       organizationIds,
       isSystemAdmin,
-      systemAccessAllowed: isSystemAccessAllowed(ctx),
+      systemAccessAllowed: isSystemAccessAllowed(ctx) && !ctx.var.withheldSystemRole,
       memberships,
     };
 

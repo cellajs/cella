@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "479fa6f2-0075-4aec-8b95-39e87ba40c79",
+  "prevIds": [
+    "1c3d6857-e196-4932-8c81-cfab31bde916"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "api_keys",
+        "scopes"
+      ],
+      "writes": [
+        "s|colprop|public.api_keys.scopes.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "n|col|public.api_keys.scopes"
+      ],
+      "sqlHash": "3134d957ef8bd084"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"api_keys\",\"scopes\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

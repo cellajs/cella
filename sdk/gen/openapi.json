@@ -57,11 +57,11 @@
           },
           "sysAdminGuard": {
             "name": "System admin",
-            "description": "Requires the system admin role and a request from an allowed IP address."
+            "description": "Requires the system admin role, a request from an allowed IP address and an account with a second factor. A write also needs that factor proven on the session in the last 10 minutes."
           },
           "tenantGuard": {
             "name": "Tenant",
-            "description": "Requires membership in this tenant. System admins also pass, and so does the tenant's creator until it has an organization."
+            "description": "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization."
           },
           "tokenGuard": {
             "name": "Access token",
@@ -4979,10 +4979,10 @@
             "maxLength": 4
           },
           "scopes": {
-            "type": ["array", "null"],
+            "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
             }
           },
           "expiresAt": {
@@ -7191,10 +7191,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": ["attachment:read"]
+            "apiKey": ["attachment:write"]
           },
           {
-            "oauth2": ["attachment:read"]
+            "oauth2": ["attachment:write"]
           }
         ],
         "operationId": "linkAttachmentKeys",
@@ -13138,10 +13138,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": []
+            "apiKey": ["organization:write"]
           },
           {
-            "oauth2": []
+            "oauth2": ["organization:write"]
           }
         ],
         "operationId": "archiveChannel",
@@ -13262,10 +13262,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": []
+            "apiKey": ["organization:write"]
           },
           {
-            "oauth2": []
+            "oauth2": ["organization:write"]
           }
         ],
         "operationId": "unarchiveChannel",
@@ -15937,7 +15937,25 @@
       "post": {
         "security": [
           {
-            "oauth2": []
+            "oauth2": ["organization:read"]
+          },
+          {
+            "oauth2": ["organization:write"]
+          },
+          {
+            "oauth2": ["attachment:read"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          },
+          {
+            "oauth2": ["user:read"]
           }
         ],
         "operationId": "handleMcp",
@@ -20081,7 +20099,7 @@
         "operationId": "getOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get organization",
-        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead.",
+        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -21267,7 +21285,7 @@
         "tags": ["requests", "cella"],
         "summary": "Delete requests",
         "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
           "required": true,
@@ -22482,7 +22500,7 @@
         "tags": ["system", "cella"],
         "summary": "Invite to system",
         "description": "Invites one or more users to the system via email. Can be used to onboard system level users or admins.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "requestBody": {
           "required": true,
@@ -22631,8 +22649,8 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user comes back in `rejectedIds`.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
           "required": true,
@@ -22727,7 +22745,7 @@
         "tags": ["system", "cella"],
         "summary": "Update user",
         "description": "Updates a user identified by ID.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -22767,13 +22785,6 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "languageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "newsletter": {
-                    "type": "boolean"
-                  },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
@@ -22810,13 +22821,6 @@
                     "minLength": 1,
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "languageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "newsletter": {
-                    "type": "boolean"
                   },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
@@ -23008,7 +23012,7 @@
         "tags": ["system", "cella"],
         "summary": "Newsletter to members",
         "description": "Sends a newsletter to members of one or more specified organizations.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -23398,7 +23402,7 @@
         "tags": ["tenants", "cella"],
         "summary": "Update a tenant",
         "description": "Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24113,7 +24117,7 @@
         "x-enabled-by": {
           "strategy": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24236,7 +24240,7 @@
         "x-enabled-by": {
           "strategy": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -24413,7 +24417,7 @@
         "x-enabled-by": {
           "strategy": "sso"
         },
-        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard", "tenantGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {

@@ -94,9 +94,9 @@ export const toolAction = (method: string): EntityActionType => (method.toUpperC
  */
 export type XRouteProps = {
   /**
-   * The scope a scoped API key or access token needs on a route whose guards accept one, or every scope of a list; it
-   * fills that route's security requirements. An MCP tool route leaves it out: its scope follows from `xTool`, as the
-   * MCP server enforces it.
+   * The scope a scoped API key or access token needs on a route whose guards accept one, or any one scope of a list: it
+   * fills that route's security requirements, and the scope gate refuses a key or token that covers none of them. A
+   * route a key or token reaches without it fails at load. An MCP tool route leaves it out: its scope follows from `xTool`.
    */
   xScope?: AccessScope | readonly AccessScope[];
   /** The config switch the route belongs to; `createXRoute` refuses the route while it is off, before its guards. */

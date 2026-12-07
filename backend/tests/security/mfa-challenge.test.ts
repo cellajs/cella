@@ -1,11 +1,22 @@
 import { signInWithTotp } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, cookieChange, createMfaToken, createTotpUser, expectRefusal, sessionsOf, tokenRowOf, totpCode, wrongTotpCode } from '../helpers';
+import {
+  authCookie,
+  cookieChange,
+  createMfaToken,
+  createTotpUser,
+  expectRefusal,
+  insertPasskey,
+  sessionsOf,
+  tokenRowOf,
+  totpCode,
+  wrongTotpCode,
+} from '../helpers';
 import { type PasskeyAssertion, softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, insertPasskey, passkeyChallenge, passkeySignIn } from './helpers';
+import { clearSecurityTestData, passkeyChallenge, passkeySignIn } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp'] });
 

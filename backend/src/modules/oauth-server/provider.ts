@@ -33,11 +33,11 @@ const maxAssertionLifetime = 5 * 60;
 const authorizationRoutes = new Set(['authorization', 'pushed_authorization_request']);
 
 /**
- * The secret key a service account presented at the token endpoint, per request (null scopes: an unscoped key), with the
- * account's tenant. Client authentication records it; the resource lookup that follows keeps the token in that tenant
- * and caps it at the key's scopes, and the token names the key.
+ * The secret key a service account presented at the token endpoint, per request, with the account's tenant. Client
+ * authentication records it; the resource lookup that follows keeps the token in that tenant and caps it at the key's
+ * scopes, and the token names the key.
  */
-const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[] | null; tenantId: string }>();
+const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; tenantId: string }>();
 
 /**
  * The scopes a token may carry. A key narrows its service account and never widens it, so a service account's token
@@ -51,8 +51,7 @@ function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
   const key = presentedKeys.get(ctx);
   // No recorded key means client authentication did not run for this request: grant nothing.
   if (!key) return [];
-  const held = key.scopes;
-  return accessScopes.offered.filter((scope) => !held || accessScopes.covers(held, scope));
+  return accessScopes.offered.filter((scope) => accessScopes.covers(key.scopes, scope));
 }
 
 /**
@@ -320,7 +319,7 @@ export async function createProvider(): Promise<Provider> {
       if (!found || apiKeyRefusal(found.apiKey, found.account)) return false;
       const { apiKey, account } = found;
       const ctx = Provider.ctx;
-      if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes ?? null, tenantId: account.tenantId });
+      if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes, tenantId: account.tenantId });
       return true;
     }
     return typeof this.clientSecret === 'string' && safeEqual(this.clientSecret, presented);

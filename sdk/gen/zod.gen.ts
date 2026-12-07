@@ -973,9 +973,9 @@ export const zApiKey = z.object({
   name: z.string().max(255),
   prefix: z.string().max(255),
   last4: z.string().max(4),
-  scopes: z
-    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write']))
-    .nullable(),
+  scopes: z.array(
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+  ),
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
   createdBy: z
@@ -3983,8 +3983,6 @@ export const zUpdateUserBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .nullish(),
-  languageCode: z.enum(['en']).optional(),
-  newsletter: z.boolean().optional(),
   thumbnailUrl: z.string().max(2048).nullish(),
   slug: z
     .string()

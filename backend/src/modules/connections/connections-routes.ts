@@ -29,7 +29,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     method: 'post',
     path: '/',
     xEnabledBy: { strategy: 'sso' },
-    xGuard: [userGuard, sysAdminGuard, tenantGuard],
+    xGuard: [userGuard, sysAdminGuard, tenantGuard, stepUpFactorGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create connection',
     description:
@@ -41,7 +41,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     method: 'patch',
     path: '/{connectionId}',
     xEnabledBy: { strategy: 'sso' },
-    xGuard: [userGuard, sysAdminGuard, tenantGuard],
+    xGuard: [userGuard, sysAdminGuard, tenantGuard, stepUpFactorGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update connection',
     description: 'Changes the name, domains, IdP entity ids, status or provisioning of a connection; the federation stays what it was.',
@@ -52,7 +52,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     method: 'delete',
     path: '/{connectionId}',
     xEnabledBy: { strategy: 'sso' },
-    xGuard: [userGuard, sysAdminGuard, tenantGuard],
+    xGuard: [userGuard, sysAdminGuard, tenantGuard, stepUpFactorGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete connection',
     description:

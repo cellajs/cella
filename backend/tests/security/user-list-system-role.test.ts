@@ -2,7 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
-import { createSystemAdminUser, createTestOrganization, createTestSession, type ErrorResponse, expectRefusal, rawJsonRequest } from '../helpers';
+import {
+  createSystemAdminUser,
+  createTestOrganization,
+  createTestSession,
+  type ErrorResponse,
+  expectRefusal,
+  insertPasskey,
+  rawJsonRequest,
+} from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -36,6 +44,8 @@ describe('System roles in the user list', async () => {
     // A system admin who is also a member here, so the member's list includes them.
     sysAdmin = await createOrgUser(call, organization.tenantId, organization.id, 'role-list-sysadmin');
     await getAdminDb('test setup').insert(systemRolesTable).values({ userId: sysAdmin.id, role: 'admin', createdAt: mockPastIsoDate() });
+    // The role counts only for an account with a second factor.
+    await insertPasskey(sysAdmin);
   });
 
   afterAll(async () => await clearSecurityTestData());

@@ -4,6 +4,7 @@ import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { routeTarget } from '#/middlewares/guard/route-target';
 import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
+import { stepUpRequired } from '#/modules/auth/core';
 import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { type TenantRefusal, tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
@@ -37,7 +38,8 @@ const unboundRefusal = async (ctx: Context<Env>, actor: Actor, tenant: TenantMod
  * guard that set the actor decided (`setAdmittedUserActor`), or an unbound foothold ({@link holdsUnboundFoothold}). A
  * missing tenant, one the actor holds no foothold in and an inactive one without a foothold get one identical 403,
  * which says only "not yours": a tenant id is no secret. Why a tenant refuses shows only past that check
- * (`refusedTenants`). Sets the tenant context; orgGuard resolves organizations.
+ * (`refusedTenants`). A system admin whose role `userGuard` withheld is asked to step up there. Sets the tenant
+ * context; orgGuard resolves organizations.
  */
 export const tenantGuard = xMiddleware(
   {
@@ -47,7 +49,8 @@ export const tenantGuard = xMiddleware(
     requires: ['actor'],
     provides: ['tenant'],
     name: 'Tenant',
-    description: "Requires membership in this tenant. System admins also pass, and so does the tenant's creator until it has an organization.",
+    description:
+      "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization.",
   },
   async (ctx, next) => {
     const { tenantId } = routeTarget(ctx);
@@ -63,6 +66,7 @@ export const tenantGuard = xMiddleware(
     const bound = actor.bindings.length > 0 && (actor.kind === 'service' || actor.bindings.some((binding) => binding.tenantId === tenantId));
     const refused = ctx.var.refusedTenants.get(tenantId);
     if (!tenant || !(bound || refused || (await holdsUnboundFoothold(ctx, actor, tenant)))) {
+      if (ctx.var.withheldSystemRole) throw stepUpRequired(ctx.var.withheldSystemRole);
       throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant' } });
     }
     const refusal = refused ?? (bound ? null : await unboundRefusal(ctx, actor, tenant));

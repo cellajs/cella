@@ -4,7 +4,7 @@ import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';
 import type { ProofType } from '#/modules/activities/activities-db';
-import type { AuthStrategy, SessionFacts } from '#/modules/auth/core';
+import type { AuthStrategy, SessionFacts, StepUpMethod } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -14,8 +14,8 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';
 
 /**
- * A user: its bindings are its membership rows; a session is unmasked, a delegated token (OAuth) carries the token's
- * scopes. `authStrategy` and `connectionId` say how the person signed in: the session's method and SSO connection, or
+ * A user: its bindings are its membership rows; a session is unmasked (`scopes: null`, which nothing else holds), a
+ * delegated token (OAuth) carries the token's scopes. `authStrategy` and `connectionId` say how the person signed in: the session's method and SSO connection, or
  * those of the session that authorized a delegated token; null when a token predates the claim.
  */
 type UserActor = {
@@ -27,13 +27,13 @@ type UserActor = {
   connectionId?: string | null;
 };
 
-/** A service account behind an API key: `bindings` are its stored role bindings, `scopes` the key's mask (null = unmasked). */
+/** A service account behind an API key or token: `bindings` are its stored role bindings, `scopes` the key's or token's mask. */
 type ServiceActor = {
   kind: 'service';
   id: ServiceAccountId;
   tenantId: string;
   bindings: RoleBinding[];
-  scopes: readonly AccessScope[] | null;
+  scopes: readonly AccessScope[];
 };
 
 /**
@@ -89,6 +89,11 @@ export type Env = {
     actor: Actor;
     user: UserModel;
     isSystemAdmin: boolean;
+    /**
+     * What the user can offer to act with the system role the session holds but may not use on this request (`userGuard`
+     * only): `sysAdminGuard` and `tenantGuard` answer `step_up_required` with it. Unset where the role counts or is absent.
+     */
+    withheldSystemRole?: StepUpMethod[];
     /** `orgGuard` merges the config defaults under the row's sparse flags. */
     organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
     organizationId: string;

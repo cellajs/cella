@@ -24,7 +24,7 @@ The sign-in page first asks for the address. A browser that signed in to that ac
 
 A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challenge when the account requires one. A provider or institutional sign-in starts a session of the app's own. Signing out at the provider or the institution ends nothing here.
 
-From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one.
+From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. Without a passkey or authenticator app they act as a plain user, and a system route answers `step_up_required` offering `enroll`.
 
 Run the API behind exactly one proxy that appends the connecting peer's address, as the template's load balancer does. Without such a proxy, a client can choose the address the allowlist and rate limits read.
 
@@ -102,7 +102,7 @@ How much proof an action asks depends on what it does:
 
 | Action | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
-| Mint an API key, create or re-enable a service account, consent to an OAuth client | factor | set up a factor | set up a factor |
+| Mint an API key, create or re-enable a service account, consent to an OAuth client, any system admin write | factor | set up a factor | set up a factor |
 | Set up a passkey or authenticator app, connect a provider, end another session, delete the account | factor | passes | emailed code |
 | Delete a passkey or the authenticator app, turn MFA on or off | factor | | |
 

@@ -31,6 +31,7 @@ import {
   createTestUser,
   createTotpUser,
   expectRefusal,
+  insertPasskey,
   insertTestSession,
   membersOf,
   sessionRow,
@@ -39,7 +40,7 @@ import {
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, insertPasskey, passkeyChallenge, passkeysOf } from './helpers';
+import { clearSecurityTestData, createOrgUser, passkeyChallenge, passkeysOf } from './helpers';
 import {
   asSession,
   insertSession,

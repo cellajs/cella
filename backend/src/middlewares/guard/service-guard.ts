@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
-import type { Actor, Env } from '#/core/context';
+import type { AccessScope } from 'shared';
+import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
@@ -46,7 +47,7 @@ export const challengeRefusal = async <T>(ctx: Context<Env>, ref: ResourceRef, c
 export const setServiceActor = async (
   ctx: Context<Env>,
   account: ServiceAccountModel,
-  scopes: Actor['scopes'],
+  scopes: readonly AccessScope[],
   proof: NonNullable<Env['Variables']['proof']>,
 ) => {
   ctx.set('proof', proof);

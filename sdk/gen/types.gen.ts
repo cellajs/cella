@@ -1167,7 +1167,7 @@ export type ApiKey = {
   name: string;
   prefix: string;
   last4: string;
-  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write'> | null;
+  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'>;
   expiresAt: string | null;
   revokedAt: string | null;
   createdBy:
@@ -10150,8 +10150,6 @@ export type UpdateUserData = {
     description?: string | null;
     givenName?: string | null;
     familyName?: string | null;
-    languageCode?: 'en';
-    newsletter?: boolean;
     thumbnailUrl?: string | null;
     slug?: string;
   };

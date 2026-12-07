@@ -74,7 +74,7 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 
 - **Session:** unmasked.
 - **API key or access token:** every decision narrows to its scopes.
-- **People:** a key or token that carries scopes reads them only with `user:read`. A key issued with `all` reads them as its actor does.
+- **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
 A membership change reaches every check within seconds.
 
@@ -272,10 +272,10 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
 | `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](./LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of the three proofs | 401, 403 |
-| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required` |
+| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required`, `step_up_required` |
 | `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it, or a system admin | 404 |
 | `stepUpGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the action asks | 403 `step_up_required` |
-| `sysAdminGuard` | A system admin from an allowed IP address | 403 |
+| `sysAdminGuard` | A system admin from an allowed IP address, with a second factor proven on a write | 403 `no_sysadmin`, `step_up_required` |
 
 ## Refusals
 
@@ -288,8 +288,9 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | Situation | Answer | Why |
 | --- | --- | --- |
 | The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
-| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the entity's scope reads it as missing too |
+| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own reads it as missing too |
 | An action denied on a row the caller reads, a create the placement denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
+| A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
 | A role above the caller's on the channel: granted, brought along by an accept, held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
@@ -329,11 +330,11 @@ If you change what members see, change the privacy statement too: it tells users
 
 ## System admins
 
-A system admin holds the `admin` system role, which counts only on a request from an allowed address ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action. The guards let them through without a membership, on a session only.
+A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action. The guards let them through without a membership, on a session only.
 
 A system admin opens any organization from the system panel and sees the pages a member sees, with every control. Nobody acts as another user. A support change runs as the admin and shows under the admin's name in the organization's activities.
 
-A system admin never reaches a user's inbox, menu, preferences or exports. Of a user's account security they reach only recovery, with a step-up of their own: signing the person out everywhere or removing a lost factor, each mailed to the person. They join a collaborative description with only their account's access.
+A system admin never reaches a user's inbox, menu, preferences or exports. Every write of theirs needs a second factor proven on the session within the step-up window. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each mailed to the person. Recovery and deletion never reach their own account or another system admin's. They join a collaborative description with only their account's access.
 
 Support reads before it writes, in the users table and the organization's members page. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. The organization's admins can read both moves as activities.
 

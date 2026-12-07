@@ -1,15 +1,16 @@
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { getMe } from 'sdk';
-import { type ConfigSwitch, isSwitchOn } from 'shared';
+import { type AccessScope, accessScopes, type ConfigSwitch, isSwitchOn } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { appGateExceptions } from '#/core/gate-exceptions.app';
-import { defaultHeaders } from '../fixtures';
+import { adminRole, defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
+import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
 
 // Every sign-in method on, so a route's config switch lets the request through to the guard under test.
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'oauth', 'magic', 'sso'], enabledOAuthProviders: ['github', 'google', 'microsoft'] });
@@ -25,9 +26,16 @@ interface Operation {
   parameters: string[];
   /** Answers with an event stream, which stays open. */
   streams: boolean;
+  /** The scopes an API key may hold to pass, any one of them; null where no API key is accepted. */
+  keyScopes: AccessScope[] | null;
 }
 
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
+
+const keyScopesOf = (security: Record<string, string[]>[] | undefined): AccessScope[] | null => {
+  const requirements = (security ?? []).filter((requirement) => 'apiKey' in requirement);
+  return requirements.length ? accessScopes.parse(requirements.flatMap((requirement) => requirement.apiKey).join(' ')) : null;
+};
 
 /** Every operation of the API with its guard chain (`x-guard`), limiters and config switch (`x-enabled-by`), from the app's own OpenAPI document. */
 const operationsOf = (app: OpenAPIHono<Env>): Operation[] => {
@@ -46,6 +54,7 @@ const operationsOf = (app: OpenAPIHono<Env>): Operation[] => {
           enabledBy: operation['x-enabled-by'] as ConfigSwitch | undefined,
           parameters: (operation.parameters ?? []).flatMap((parameter) => ('name' in parameter ? [parameter.name] : [])),
           streams: Object.values(operation.responses ?? {}).some((response) => 'content' in response && !!response.content?.['text/event-stream']),
+          keyScopes: keyScopesOf(operation.security),
         },
       ];
     }),
@@ -133,6 +142,44 @@ describe('Route guards', async () => {
       const answer = await request(operation, sysAdmin.sessionCookie);
       const body: { type?: unknown } | undefined = await answer.json().catch(() => undefined);
       expect(body?.type, nameOf(operation)).not.toBe('no_sysadmin');
+    }
+  });
+
+  it('must not take a system admin write via a session without a recent second factor', async () => {
+    // A lifted cookie of a system admin who holds a passkey, signed in past the step-up window.
+    const admin = await createSystemAdminUser('route-guards-stale-sysadmin@security-test.com');
+    const stale = await createTestSession(admin, { ageMs: 11 * 60 * 1000 });
+    const writes = sysAdminOnly.filter(({ method }) => method !== 'GET');
+    expect(writes.length).toBeGreaterThanOrEqual(9);
+    for (const operation of writes) {
+      await expectRefusal(await request(operation, stale), 403, 'step_up_required', nameOf(operation));
+    }
+  });
+
+  it('must not take an API key on any route its scopes leave out', async () => {
+    const admin = await createFactorOrgUser(call, tenant.id, tenant.organizationId, 'route-guards-key-admin', adminRole);
+    const keys = await Promise.all(
+      (['attachment:read', 'bundle:read'] as const).map(async (scope) => {
+        const { clientSecret } = await serviceAccountWithKey({ id: tenant.organizationId, tenantId: tenant.id }, admin.sessionCookie, {
+          scopes: [scope],
+        });
+        return { scope, headers: bearerHeaders(clientSecret) };
+      }),
+    );
+    const keyed = operations.filter((operation): operation is Operation & { keyScopes: AccessScope[] } => operation.keyScopes !== null);
+    expect(keyed.length).toBeGreaterThanOrEqual(15);
+    for (const operation of keyed) {
+      // Every route declares a scope (refused at load otherwise): a key whose scope covers none of them is refused.
+      expect(operation.keyScopes.length, nameOf(operation)).toBeGreaterThan(0);
+      const key = keys.find(({ scope }) => !operation.keyScopes.some((needed) => accessScopes.covers([scope], needed)));
+      if (!key) continue;
+      const answer = await baseApp.request(pathOf(operation), {
+        method: operation.method,
+        headers: key.headers,
+        body: operation.method === 'GET' ? undefined : '{}',
+      });
+      const { type, reason } = await answer.json();
+      expect({ status: answer.status, type, reason }, nameOf(operation)).toEqual({ status: 403, type: 'forbidden', reason: 'insufficient_scope' });
     }
   });
 

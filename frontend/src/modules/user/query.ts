@@ -1,5 +1,15 @@
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { batchDeleteUsers, countSystemInvitations, getUser, type ListUsersData, listUsers, type UpdateUserData, type User, updateUser } from 'sdk';
+import {
+  batchDeleteUsers,
+  countSystemInvitations,
+  getUser,
+  type ListUsersData,
+  listUsers,
+  type UpdateMeData,
+  type UpdateUserData,
+  type User,
+  updateUser,
+} from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { useUpdateSelfMutation } from '~/modules/me/query';
@@ -69,8 +79,12 @@ export const useUpdateUser = (userId: string) => {
   const selfMutation = useUpdateSelfMutation();
   const adminMutation = useUserUpdateMutation();
 
-  const mutate = (body: UpdateUserData['body'], options?: { onSuccess?: (user: User) => void }) =>
-    isSelf ? selfMutation.mutate(body, options) : adminMutation.mutate({ path: { userId }, body }, options);
+  const mutate = (body: UpdateMeData['body'], options?: { onSuccess?: (user: User) => void }) => {
+    if (isSelf) return selfMutation.mutate(body, options);
+    // A preference stays the user's own: the system update takes none.
+    const { contrast: _contrast, languageCode: _languageCode, newsletter: _newsletter, ...profile } = body;
+    adminMutation.mutate({ path: { userId }, body: profile }, options);
+  };
 
   return { mutate, isPending: selfMutation.isPending || adminMutation.isPending };
 };
