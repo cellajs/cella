@@ -3738,7 +3738,7 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Get organization
  *
- * Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead.
+ * Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}** ·· [getOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/{tenantId}/organizations/{organizationId}) ·· _organizations · cella · channel_
  *

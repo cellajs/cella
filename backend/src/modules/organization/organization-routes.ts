@@ -54,7 +54,8 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     xGuard: [actorGuard, tenantGuard],
     xScope: 'organization:read',
     summary: 'Get organization',
-    description: 'Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead.',
+    description:
+      'Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.',
     request: { params: tenantOrgParamSchema.extend({ organizationId: validIdOrSlugSchema }), query: slugIncludeQuerySchema },
     responses: { 200: json('Organization', organizationSchema), ...errors(404) },
   }),

@@ -20,6 +20,7 @@ import { preconditionHeaders, preconditionResponses, preconditionsMiddleware, pr
 import { anonymousGate } from '#/middlewares/anonymous-gate';
 import { configSwitchGate } from '#/middlewares/config-switch';
 import { readLimiter } from '#/middlewares/rate-limiter/limiters';
+import { scopeGate } from '#/middlewares/scope-gate';
 import { type ErrorCode, sharedErrorResponses } from '#/schemas/error-response-schemas';
 
 /**
@@ -44,8 +45,15 @@ type RouteOptions = Parameters<typeof createRoute>[0] & XRouteProps & { operatio
 
 /** A session is never narrowed, so of a route's security schemes only the key and the token carry its scope. */
 const scopedSchemes = new Set(['apiKey', 'oauth2']);
-const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): SecurityRequirement =>
-  Object.fromEntries(Object.entries(requirement).map(([scheme, held]) => [scheme, scopedSchemes.has(scheme) ? scopes : held]));
+const takesKeyOrToken = (requirement: SecurityRequirement) => Object.keys(requirement).some((scheme) => scopedSchemes.has(scheme));
+
+/** A key's or token's requirement once per scope: the scopes of a list are alternatives, as OpenAPI reads requirements. */
+const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): SecurityRequirement[] =>
+  takesKeyOrToken(requirement)
+    ? scopes.map((scope) =>
+        Object.fromEntries(Object.entries(requirement).map(([scheme, held]) => [scheme, scopedSchemes.has(scheme) ? [scope] : held])),
+      )
+    : [requirement];
 
 /**
  * The route `createXRoute` makes of a config: its own responses plus the shared error responses for the statuses it
@@ -184,8 +192,11 @@ export const assertMountPath = (path: string, routePaths: string[]) => {
 const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof sharedErrorResponses, C> =>
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
 
-/** The error statuses a route's chain answers with before its handler, each with what answers it. */
-const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], preconditioned: boolean, gated: boolean): Map<ErrorCode, string> => {
+/**
+ * The error statuses a route's chain answers with before its handler, each with what answers it.
+ * @param gates - The names of the gates `createXRoute` places after the guard that sets the actor, each refusing with 403.
+ */
+const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], preconditioned: boolean, gates: string[]): Map<ErrorCode, string> => {
   const owners = new Map<ErrorCode, string>();
   const claim = (code: ErrorCode, owner: string) => {
     if (!owners.has(code)) owners.set(code, owner);
@@ -197,7 +208,7 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
   }
   if (preconditioned) for (const code of [400, 412] as const) claim(code, 'the preconditions');
   for (const mw of xMiddlewares) for (const code of mw.__errors ?? []) claim(code, mw.name);
-  if (gated) claim(403, 'the anonymous gate');
+  for (const gate of gates) claim(403, gate);
   return owners;
 };
 
@@ -205,7 +216,7 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
  * Wraps `createRoute` with extension middleware, documented in OpenAPI as `x-*` properties. A request passes, in this
  * order: the error page (a 302 or 303 route), the config switch gate (`xEnabledBy`), `xGuard` with, right after the
  * guard that authenticates the session, the anonymous gate of a user-level route that does not admit an anonymous
- * session (`xAnonymous`, documented as `x-anonymous`), `xCache`, `xRateLimiter`, the preconditions of a route for one
+ * session (`xAnonymous`, documented as `x-anonymous`) and the scope gate of a route a key or token reaches, `xCache`, `xRateLimiter`, the preconditions of a route for one
  * channel or product (`preconditionTarget`: entity tags and `If-Match`, unless the app names the route in
  * `appGateExceptions`), the route's own `middleware`, then validation and the handler. A route that is off answers before any guard shows
  * how it authenticates: the switch needs no caller.
@@ -247,16 +258,34 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
       `[routes] ${route}: no guard in xGuard proves who acts. Start it with a guard that authenticates, or use [publicGuard] for a route anyone may call.`,
     );
   }
-  const gated = keepsAnonymousOut(route, provided, config.xAnonymous === true);
-  // An anonymous session is refused for what it is: the gate follows the guard that authenticates the session, ahead of any guard after it.
+  // Security follows the guard: every chain holds one that authenticates or admits anyone, and the first that declares schemes decides.
+  const guardSecurity = xMiddlewares.find((mw) => mw.__security !== undefined)?.__security;
+  if (!guardSecurity) throw new Error(`[routes] ${route}: no guard in xGuard declares the schemes it accepts. Give its xMiddleware a security.`);
+  const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
+  const scopes = declared ? [declared].flat() : [];
+  const keyReachable = (config.security ?? guardSecurity).some(takesKeyOrToken);
+  if (keyReachable && !scopes.length) {
+    throw new Error(`[routes] ${route}: an API key or access token reaches it, but it declares no scope. Give it xScope, or xTool for an MCP tool.`);
+  }
+
+  // An anonymous session and a key or token outside the route's scopes are refused for what they are: the gates follow
+  // the guard that authenticates, ahead of any guard after it.
+  const gates: { name: string; mw: MiddlewareHandler<Env> }[] = [];
+  if (keepsAnonymousOut(route, provided, config.xAnonymous === true)) gates.push({ name: 'the anonymous gate', mw: anonymousGate });
+  if (keyReachable) gates.push({ name: 'the scope gate', mw: scopeGate(scopes) });
   const gateAt = extensionMiddleware.findIndex((mw) => mw.__provides?.includes('actor')) + 1;
-  const guarded = gated ? [...extensionMiddleware.slice(0, gateAt), anonymousGate, ...extensionMiddleware.slice(gateAt)] : extensionMiddleware;
+  const guarded = [...extensionMiddleware.slice(0, gateAt), ...gates.map(({ mw }) => mw), ...extensionMiddleware.slice(gateAt)];
   const middleware = [...operation, ...errorPage, ...switchGate, ...guarded, ...preconditions, ...existing];
   const specificationExtensions = createSpecificationExtensions((key) =>
     xMiddlewares.filter((mw) => mw.__extensionType === key && mw.name).map((mw) => mw.name),
   );
 
-  const owners = chainErrors(config, xMiddlewares, !!target, gated);
+  const owners = chainErrors(
+    config,
+    xMiddlewares,
+    !!target,
+    gates.map(({ name }) => name),
+  );
   for (const [code, owner] of owners) {
     if (config.responses[code] === sharedErrorResponses[code]) {
       throw new Error(`[routes] ${route}: errors(${code}) repeats the ${code} that ${owner} answers with. Drop it.`);
@@ -270,13 +299,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
       .filter((status) => status >= 400 && status < 500),
   );
 
-  // Security follows the guard: every chain holds one that authenticates or admits anyone, and the first that declares schemes decides.
-  const guardSecurity = xMiddlewares.find((mw) => mw.__security !== undefined)?.__security;
-  if (!guardSecurity) throw new Error(`[routes] ${route}: no guard in xGuard declares the schemes it accepts. Give its xMiddleware a security.`);
-  // A list's scopes share one requirement, which OpenAPI reads as all of them.
-  const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
-  const scopes = declared ? [declared].flat() : [];
-  const security = scopes.length ? guardSecurity.map((requirement) => withScopes(requirement, scopes)) : guardSecurity;
+  const security = scopes.length ? guardSecurity.flatMap((requirement) => withScopes(requirement, scopes)) : guardSecurity;
 
   // An MCP call carries the caller's access token and nothing else, so a tool route whose guards take none can never run.
   const accepted = config.security ?? security;

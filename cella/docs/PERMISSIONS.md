@@ -288,8 +288,9 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | Situation | Answer | Why |
 | --- | --- | --- |
 | The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
-| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the entity's scope reads it as missing too |
+| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own reads it as missing too |
 | An action denied on a row the caller reads, a create the placement denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
+| A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
 | A role above the caller's on the channel: granted, brought along by an accept, held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |

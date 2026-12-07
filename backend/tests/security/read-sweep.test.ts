@@ -289,15 +289,17 @@ describe('Read sweep of every route that names a row', async () => {
             const url = urlFor(caller, id);
             const response = await request(caller, operation.method, url, operation.method === 'patch' ? updateBody(operation) : undefined);
             const text = await response.text();
+            const body = JSON.parse(text || '{}') as ErrorResponse;
             return {
               status: response.status,
-              refusal: JSON.stringify(refusalOf(JSON.parse(text || '{}') as ErrorResponse)),
+              // A 401 refuses a proof the route does not take, and the scope gate a key outside the route's scopes: both before any row.
+              beforeAnyRow: response.status === 401 || (response.status === 403 && body.reason === 'insufficient_scope'),
+              refusal: JSON.stringify(refusalOf(body)),
               leaked: leaks(text, url),
             };
           };
           const [probe, missing] = [await answer(target.id), await answer(generateId())];
-          // A 401 refuses a proof the route does not take, before any row.
-          if (probe.status !== 404 && probe.status !== 401) failures.push(`${label} answers ${probe.status}`);
+          if (probe.status !== 404 && !probe.beforeAnyRow) failures.push(`${label} answers ${probe.status}`);
           else if (probe.refusal !== missing.refusal) failures.push(`${label} answers otherwise than for a missing id`);
           if (probe.leaked.length) failures.push(`${label} names ${probe.leaked.join(', ')}`);
         }

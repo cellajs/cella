@@ -7191,10 +7191,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": ["attachment:read"]
+            "apiKey": ["attachment:write"]
           },
           {
-            "oauth2": ["attachment:read"]
+            "oauth2": ["attachment:write"]
           }
         ],
         "operationId": "linkAttachmentKeys",
@@ -13138,10 +13138,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": []
+            "apiKey": ["organization:write"]
           },
           {
-            "oauth2": []
+            "oauth2": ["organization:write"]
           }
         ],
         "operationId": "archiveChannel",
@@ -13262,10 +13262,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": []
+            "apiKey": ["organization:write"]
           },
           {
-            "oauth2": []
+            "oauth2": ["organization:write"]
           }
         ],
         "operationId": "unarchiveChannel",
@@ -15937,7 +15937,25 @@
       "post": {
         "security": [
           {
-            "oauth2": []
+            "oauth2": ["organization:read"]
+          },
+          {
+            "oauth2": ["organization:write"]
+          },
+          {
+            "oauth2": ["attachment:read"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          },
+          {
+            "oauth2": ["user:read"]
           }
         ],
         "operationId": "handleMcp",
@@ -20081,7 +20099,7 @@
         "operationId": "getOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get organization",
-        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead.",
+        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.",
         "parameters": [
           {
             "name": "If-None-Match",

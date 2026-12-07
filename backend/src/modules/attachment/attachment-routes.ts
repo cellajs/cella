@@ -121,7 +121,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     // Linking the stored variants of a file needs read access only.
-    xScope: 'attachment:read',
+    xScope: 'attachment:write',
     xRateLimiter: [singlePointsLimiter],
     summary: 'Link attachment keys',
     description:

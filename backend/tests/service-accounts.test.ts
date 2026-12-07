@@ -107,8 +107,8 @@ describe('Service accounts and API keys', async () => {
       body: { name: 'Should not happen' },
       headers: bearerHeaders(key),
     });
-    // The mask covers no organization read, so the organization reads as missing.
-    expect(response.status).toBe(404);
+    // The mask covers none of the route's scopes: the route refuses the key before reading the organization.
+    expect(response.status).toBe(403);
   });
 
   it('rejects a revoked key, a browser origin, and a foreign tenant', async () => {
