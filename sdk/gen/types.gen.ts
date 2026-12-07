@@ -2097,7 +2097,7 @@ export type ShareAttachmentResponses = {
    */
   200: {
     /**
-     * The link that opens the row to whoever holds it, the same on each share of the row.
+     * The link that opens the row to whoever holds it, the same on each share of the row until the share ends.
      */
     link: string;
     /**

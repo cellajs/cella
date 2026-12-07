@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { SSEStreamingApi } from 'hono/streaming';
-import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment } from 'sdk';
+import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, type ShareAttachmentResponse, shareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -38,6 +38,7 @@ describe('Share visitor read', async () => {
   let other: TestTenant;
   let sharedId: string;
   let siblingId: string;
+  let renewedId: string;
   let code: string;
   const ending = { id: '', shareCode: '', shareEndsAt: '' };
   const refusals: Record<string, { tenantId: string; shareCode: string }> = {};
@@ -53,6 +54,14 @@ describe('Share visitor read', async () => {
   const presign = (tenantId: string, shareCode: string, ids: string[]) =>
     post(tenantId, 'presign-share-urls', { shareCode, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
   const bodyOf = (response: Response) => response.text();
+  const shareRow = (attachmentId: string, body: { shareEndsAt?: string } = {}) =>
+    call(shareAttachment, {
+      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId },
+      body,
+      headers: { ...defaultHeaders, Cookie: live.sessionCookie },
+    });
+  const codeOf = async (id: string) =>
+    (await adminDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.shareCode;
 
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-read-live');
@@ -68,14 +77,9 @@ describe('Share visitor read', async () => {
 
     sharedId = await insert({ name: 'Plan' });
     siblingId = await insert({ name: 'Budget' });
-    const shared = await call(shareAttachment, {
-      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId: sharedId },
-      body: {},
-      headers: { ...defaultHeaders, Cookie: live.sessionCookie },
-    });
-    expect(shared.response.status).toBe(200);
-    code = (await adminDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId)))[0]
-      ?.shareCode as string;
+    renewedId = await insert({ name: 'Renewed' });
+    expect((await shareRow(sharedId)).response.status).toBe(200);
+    code = (await codeOf(sharedId)) as string;
 
     const share = (shareEndsAt: string | null = null) => ({ shareCode: newCode(), shared: true, shareEndsAt });
     const ended = share(new Date(Date.now() - 60_000).toISOString());
@@ -169,6 +173,23 @@ describe('Share visitor read', async () => {
     const { lifetime, expiresAt } = await expiryOf(ending.shareCode, ending.id);
     expect(lifetime).toBeGreaterThan(0);
     expect(expiresAt).toBeLessThanOrEqual(Date.parse(ending.shareEndsAt));
+  });
+
+  it('must not reopen a share whose end has passed with its old code', async () => {
+    expect((await shareRow(renewedId, { shareEndsAt: new Date(Date.now() + 60_000).toISOString() })).response.status).toBe(200);
+    const oldCode = await codeOf(renewedId);
+    await adminDb
+      .update(attachmentsTable)
+      .set({ shareEndsAt: new Date(Date.now() - 1000).toISOString() })
+      .where(eq(attachmentsTable.id, renewedId));
+
+    const renewed = await shareRow(renewedId);
+    expect(renewed.response.status).toBe(200);
+    const renewedCode = await codeOf(renewedId);
+    expect(renewedCode).not.toBe(oldCode);
+    expect((renewed.data as ShareAttachmentResponse).link).toContain(renewedCode);
+    expect((await open(live.tenantId, renewedCode as string)).status).toBe(200);
+    expect(await bodyOf(await open(live.tenantId, oldCode as string))).toBe(await bodyOf(await open(live.tenantId, newCode())));
   });
 
   it("must not let a session add to a visitor's read", async () => {

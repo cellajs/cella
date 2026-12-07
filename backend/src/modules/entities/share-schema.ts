@@ -23,7 +23,9 @@ export const shareBodySchema = z.object({
 export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 
 export const shareLinkSchema = z.object({
-  link: z.string().openapi({ description: 'The link that opens the row to whoever holds it, the same on each share of the row.' }),
+  link: z
+    .string()
+    .openapi({ description: 'The link that opens the row to whoever holds it, the same on each share of the row until the share ends.' }),
   shareEndsAt: z.union([z.string(), z.null()]).openapi({ description: 'When the link stops opening the row; null for no end.' }),
 });
 

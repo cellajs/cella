@@ -96,8 +96,8 @@ const writeShare = async (
 
 /**
  * Shares a product row the caller may update, in a tenant whose kind shares: its link opens the row to a visitor who
- * holds it. A second call answers the same link: a row already shared keeps its code. `shareEndsAt` moves its end
- * when given.
+ * holds it. A second call while the share lasts answers the same link, and `shareEndsAt` moves its end when given. A
+ * share whose end has passed is over: the call makes a new link, without an end unless `shareEndsAt` gives one.
  * @returns The link and the end of the share.
  * @throws AppError 404 when the caller cannot read the row; 403 when it may not update it, or its tenant shares nothing.
  */
@@ -108,10 +108,12 @@ export async function shareProductOp(ctx: ActorContext, entityType: ProductEntit
     assertTenantPublicSharing(txCtx.var.tenant);
 
     const stored = await storedShare(txCtx, table, entity.id);
-    const shareCode = stored.shareCode ?? generateShareCode();
-    const shareEndsAt = input.shareEndsAt === undefined ? stored.shareEndsAt : input.shareEndsAt && new Date(input.shareEndsAt).toISOString();
+    const lastingCode = stored.shareEndsAt === null || Date.parse(stored.shareEndsAt) > Date.now() ? stored.shareCode : null;
+    const shareCode = lastingCode ?? generateShareCode();
+    const keptEnd = lastingCode ? stored.shareEndsAt : null;
+    const shareEndsAt = input.shareEndsAt === undefined ? keptEnd : input.shareEndsAt && new Date(input.shareEndsAt).toISOString();
 
-    const columns = stored.shareCode ? {} : { shareCode, sharedBy: txCtx.var.actor.id };
+    const columns = lastingCode ? {} : { shareCode, sharedBy: txCtx.var.actor.id };
     await writeShare(txCtx, { entityType, table, entity }, { shared: true, shareEndsAt }, columns, shareStx(input.stx));
     return { link: productShareLink(shareCode, entityType, 'number' in entity ? entity.number : 0), shareEndsAt };
   });
