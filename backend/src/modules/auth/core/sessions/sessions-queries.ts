@@ -152,9 +152,10 @@ interface GetStepUpFactsOpts {
 
 /**
  * What a session's step-up state is decided from, in one query: the proof it was stamped with inside the window, whether
- * it signed in inside the window, which second factors its user holds and whether MFA is on. Undefined when the session
- * row is gone. A stamp counts only with the step-up cookie it went out with, so a copy of the session cookie made before
- * the proof stays unproven; a sign-in counts without it, since no copy of a session cookie predates its sign-in.
+ * it signed in inside the window, which second factors its user holds, whether MFA is on and whether the user holds the
+ * `admin` system role. Undefined when the session row is gone. A stamp counts only with the step-up cookie it went out
+ * with: a copy of the session cookie made before the proof stays unproven. A sign-in counts without it, since no copy of
+ * a session cookie predates its sign-in.
  */
 export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
   // The factors are looked up by the session's user id as a parameter: a select field renders its columns without their
@@ -171,6 +172,7 @@ export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since,
       hasTotp: held.totp,
       mfaRequired: sql<boolean>`exists (select 1 from ${usersTable} where ${usersTable.id} = ${userId} and ${usersTable.mfaRequired})`,
       hasProvenEmail: sql<boolean>`exists (select 1 from ${emailsTable} where ${emailsTable.userId} = ${userId})`,
+      hasSystemRole: sql<boolean>`exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin')`,
     })
     .from(sessionsTable)
     .where(eq(sessionsTable.id, sessionId));

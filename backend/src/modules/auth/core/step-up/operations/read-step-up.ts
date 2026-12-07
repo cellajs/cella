@@ -22,6 +22,9 @@ const factorMethods = ['passkey', 'totp'] as const;
  * emailed code. An account without a proven address is offered nothing by mail, and so cannot enroll either. An app
  * with no factor method on reads `factor` as `account`, since nobody could set one up. Read fresh from the database,
  * so a stamp set in another process counts at once.
+ *
+ * The system role rests on the account's own factor: for a system-role account an SSO sign-in never counts as one, an
+ * emailed code never replaces one it holds, and its first is set up with an emailed code alone.
  */
 export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
   const { session, stepUpCookie } = ctx.var;
@@ -41,9 +44,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const held = { passkey: row.hasPasskey, totp: row.hasTotp };
   const factors = factorMethods.filter((method) => held[method] && isStrategyEnabled(method));
 
+  const ssoCounts = row.stampedVia === 'sso' && !row.hasSystemRole;
+
   if (factors.length === 0) {
     if (effectiveTier === 'factor') {
-      const steppedUp = row.stampedVia === 'sso';
+      const steppedUp = ssoCounts;
       return {
         steppedUp,
         methods: row.hasProvenEmail ? ['enroll'] : [],
@@ -52,8 +57,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
         provenAt: steppedUp ? row.steppedUpAt : null,
       };
     }
-    const provenAt = row.stampedVia ? row.steppedUpAt : signedInRecently ? row.createdAt : null;
-    return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof: row.stampedVia, provenAt };
+    const emailOnly = row.hasSystemRole && effectiveTier === 'enroll';
+    const stamped = emailOnly ? row.stampedVia === 'email' : !!row.stampedVia;
+    const provenAt = stamped ? row.steppedUpAt : signedInRecently && !emailOnly ? row.createdAt : null;
+    const proof = stamped ? row.stampedVia : null;
+    return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof, provenAt };
   }
 
   // Only a factor the user holds counts: an emailed code stands in for one only while setting up a new factor.
@@ -62,10 +70,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const factor = stampedWith ?? signedInWith ?? null;
 
   // With MFA off the mailbox signs the account in, so it may also replace a lost factor without weakening anything.
-  const recovery: StepUpMethod[] = row.mfaRequired || !canEnroll || !row.hasProvenEmail ? [] : [effectiveTier === 'enroll' ? 'email' : 'enroll'];
+  const offersRecovery = canEnroll && row.hasProvenEmail && !row.mfaRequired && !row.hasSystemRole;
+  const recovery: StepUpMethod[] = offersRecovery ? [effectiveTier === 'enroll' ? 'email' : 'enroll'] : [];
   const recovered = recovery.includes('email') && row.stampedVia === 'email';
 
-  const byStamp = !!stampedWith || row.stampedVia === 'sso' || recovered;
+  const byStamp = !!stampedWith || ssoCounts || recovered;
   const provenAt = byStamp ? row.steppedUpAt : signedInWith ? row.createdAt : null;
   return { steppedUp: provenAt !== null, methods: [...factors, ...recovery], factor, proof: byStamp ? row.stampedVia : null, provenAt };
 };

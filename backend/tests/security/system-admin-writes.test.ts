@@ -1,12 +1,40 @@
 import { eq } from 'drizzle-orm';
-import { batchDeleteUsers, getMe, listTenants, updateOrganization } from 'sdk';
+import {
+  batchDeleteUsers,
+  createPasskey,
+  createTotp,
+  deletePasskey,
+  generateTotpKey,
+  getMe,
+  listTenants,
+  sendStepUpCode,
+  toggleMfa,
+  updateOrganization,
+} from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
+import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
+import { usersTable } from '#/modules/user/user-db';
+import { encodeBase32 } from '#/utils/base32';
 import { defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal, getUserByEmail } from '../helpers';
+import {
+  authCookie,
+  createSystemAdminUser,
+  createTestOrganization,
+  createTestSession,
+  createTestUser,
+  enableMFAForUser,
+  expectRefusal,
+  getUserByEmail,
+  insertTestSession,
+  totpCode,
+} from '../helpers';
+import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
 import { clearDatabase } from '../test-utils';
+import { passkeyChallenge, passkeysOf } from './helpers';
+import { asSession, keepCookiesOf, stampSteppedUp, stepUpByEmail, type TestSession } from './session-helpers';
 
 afterEach(async () => await clearDatabase());
 
@@ -63,5 +91,104 @@ describe('System admin writes', async () => {
     const read = await call(listTenants, { headers });
     await expectRefusal(read, 403, 'step_up_required');
     expect(read.error).toMatchObject({ methods: ['enroll'] });
+  });
+});
+
+/**
+ * The system role rests on the account's own factor. Every way to a factor of the thief's own ends without system write
+ * power: a fresh session or an SSO sign-in sets up no factor, the mailbox replaces none an admin holds, and an SSO
+ * sign-in neither removes one nor turns MFA off.
+ */
+describe('System admin factors', async () => {
+  const call = await createAppClient();
+
+  /** A fresh session of `admin` the thief holds: a magic link sign-in, or an SSO sign-in whose institution asserted MFA. */
+  const liftedSession = async (admin: { id: string }, signIn: 'magic' | 'sso') => {
+    const { id, cookie } = await insertTestSession(admin, { authStrategy: 'magic', steppedUpVia: signIn === 'sso' ? 'sso' : undefined });
+    return asSession(id, cookie);
+  };
+
+  /** Sets up an authenticator app on `session` with a secret the thief holds, as the setup dialog does. */
+  const setUpTotp = async (session: TestSession) => {
+    const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
+    const generated = await call(generateTotpKey, { headers: session.headers });
+    const withChallenge = { ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-challenge', secret)}` };
+    return { generated, created: await call(createTotp, { body: { code: totpCode(secret) }, headers: withChallenge }) };
+  };
+
+  /** Registers a passkey the thief holds on `session`. */
+  const registerPasskey = async (session: TestSession) => {
+    const issued = await passkeyChallenge('registration');
+    const attestation = softwarePasskey().attest(issued.challenge);
+    return call(createPasskey, {
+      body: { attestation, nameOnDevice: 'Thief' },
+      headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
+    });
+  };
+
+  const totpsOf = (userId: string) => db.select().from(totpsTable).where(eq(totpsTable.userId, userId));
+
+  /** A system write: deleting a plain user, who stays unless the session holds system power. */
+  const expectNoSystemWrite = async (session: TestSession) => {
+    const target = await createTestUser(`target-${crypto.randomUUID()}@security-test.com`);
+    await expectRefusal(await call(batchDeleteUsers, { body: { ids: [target.id] }, headers: session.headers }), 403, 'step_up_required');
+    expect(await getUserByEmail(target.email)).toHaveLength(1);
+  };
+
+  it('must not set up a first factor through a fresh session or an SSO sign-in of a system admin', async () => {
+    const admin = await createSystemAdminUser('first-factor-admin@security-test.com');
+    await db.delete(passkeysTable).where(eq(passkeysTable.userId, admin.id));
+
+    for (const signIn of ['magic', 'sso'] as const) {
+      const session = await liftedSession(admin, signIn);
+      const { generated, created } = await setUpTotp(session);
+      await expectRefusal(generated, 403, 'step_up_required');
+      await expectRefusal(created, 403, 'step_up_required');
+      await expectRefusal(await registerPasskey(session), 403, 'step_up_required');
+      expect(await totpsOf(admin.id)).toHaveLength(0);
+      expect(await passkeysOf(admin.id)).toHaveLength(0);
+      await expectNoSystemWrite(session);
+    }
+
+    // Positive control: the emailed code sets up the first factor, and the factor it sets up proves the session.
+    const session = await liftedSession(admin, 'magic');
+    await stepUpByEmail(session);
+    const { created } = await setUpTotp(session);
+    expect(created.response.status).toBe(201);
+    keepCookiesOf(session, created.response);
+    const target = await createTestUser('first-factor-target@security-test.com');
+    expect((await call(batchDeleteUsers, { body: { ids: [target.id] }, headers: session.headers })).response.status).toBe(200);
+  });
+
+  it('must not let the mailbox of a system admin who holds a factor set up another or remove one', async () => {
+    const admin = await createSystemAdminUser('mailbox-admin@security-test.com');
+    const [passkey] = await passkeysOf(admin.id);
+    const fresh = await liftedSession(admin, 'magic');
+
+    await expectRefusal(await call(sendStepUpCode, { headers: fresh.headers }), 400, 'invalid_request');
+    // A session stamped by an emailed code all the same sets up and removes nothing.
+    const session = await stampSteppedUp(admin, fresh, 'email');
+    const { generated } = await setUpTotp(session);
+    await expectRefusal(generated, 403, 'step_up_required');
+    await expectRefusal(await registerPasskey(session), 403, 'step_up_required');
+    await expectRefusal(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }), 403, 'step_up_required');
+    expect(await passkeysOf(admin.id)).toHaveLength(1);
+    await expectNoSystemWrite(session);
+  });
+
+  it('must not count an SSO sign-in as the factor of a system admin who holds one', async () => {
+    const admin = await createSystemAdminUser('sso-admin@security-test.com');
+    const [passkey] = await passkeysOf(admin.id);
+    const session = await liftedSession(admin, 'sso');
+
+    await expectRefusal(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }), 403, 'step_up_required');
+    await expectRefusal(await registerPasskey(session), 403, 'step_up_required');
+    expect(await passkeysOf(admin.id)).toHaveLength(1);
+
+    await enableMFAForUser(admin.id);
+    await expectRefusal(await call(toggleMfa, { body: { mfaRequired: false }, headers: session.headers }), 403, 'step_up_required');
+    const [{ mfaRequired }] = await db.select({ mfaRequired: usersTable.mfaRequired }).from(usersTable).where(eq(usersTable.id, admin.id));
+    expect(mfaRequired).toBe(true);
+    await expectNoSystemWrite(session);
   });
 });

@@ -45,11 +45,11 @@
           },
           "stepUpEnrollGuard": {
             "name": "Step-up: new factor",
-            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off."
+            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off. A system administrator proves a factor they hold, and sets up their first with an emailed code."
           },
           "stepUpFactorGuard": {
             "name": "Step-up: second factor",
-            "description": "The user confirms it's them in the last 10 minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first."
+            "description": "The user confirms it's them in the last 10 minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first. A system administrator proves their own passkey or TOTP."
           },
           "stepUpGuard": {
             "name": "Step-up",

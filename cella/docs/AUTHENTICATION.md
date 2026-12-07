@@ -114,6 +114,8 @@ How much proof an action asks depends on what it does:
 
 An emailed code is no factor: it is only as strong as the mailbox. With MFA off, it may set up a new factor after one is lost: the mailbox signs in anyway. With MFA on, the other factor replaces the lost one.
 
+A system administrator steps up only with their own passkey or TOTP, and an SSO sign-in never counts. While they hold a factor, setting up another asks for it, and so do deleting one and turning MFA off. Their first factor rests on the mailbox: only an emailed code sets it up, never a recent sign-in. A system administrator who loses every factor has no way back through the app. Recovery refuses another system administrator as its target.
+
 On the frontend, wrap the action in `withStepUp(action)`. On a `step_up_required` refusal it opens the "Confirm it's you" dialog and runs the action once more.
 
 Acts that only take access away need no step-up: signing out, revoking a key or a connected app, disabling a service account and leaving an organization.
