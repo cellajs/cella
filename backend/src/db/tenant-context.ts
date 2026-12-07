@@ -71,6 +71,9 @@ const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT 
  * `organizationId` selects (`admittedTenantOf`).
  * @throws AppError 404 for an organization the actor is not admitted to (`admittedTenantOf`).
  * @throws When the open transaction belongs to another tenant, or is read only while the request is not.
+ * @throws When `ctx.var.db` is a transaction no tenant helper opened, such as a `writeTransaction`: a tenant
+ *   transaction beside it would take a second connection, which misses its uncommitted rows and can wait forever on
+ *   its locks.
  */
 const requestTransaction = async <T>(
   ctx: ActorContext,
@@ -81,6 +84,7 @@ const requestTransaction = async <T>(
 ): Promise<T> => {
   const tenantId = organizationId ? await admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
   const open = openTransactions.get(ctx.var.db);
+  if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction refused: the context is in a transaction no tenant helper opened');
   if (!open) return tenantTransaction({ tenantId, includeDeleted }, readOnly, (tx) => fn({ var: { ...ctx.var, db: tx } }));
 
   if (open.tenantId !== tenantId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
