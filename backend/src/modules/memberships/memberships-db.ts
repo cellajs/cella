@@ -1,5 +1,5 @@
 import { boolean, doublePrecision, index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, hierarchy, roles } from 'shared';
+import { appConfig, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import {
@@ -31,7 +31,7 @@ export const membershipsTable = snakeCase.table(
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    role: varchar({ enum: roles.all }).notNull().default(hierarchy.getDefaultRole('organization')),
+    role: varchar({ enum: roles.all }).notNull(),
     hidden: boolean().default(false).notNull(),
     muted: boolean().default(false).notNull(),
     displayOrder: doublePrecision().notNull(),

@@ -237,7 +237,7 @@ export async function createOrganizationAdminUser(
 export const insertOrgMembership = (
   userId: string,
   organization: { id: string; tenantId: string },
-  columns: Pick<InsertMembershipModel, 'displayOrder'> & Partial<InsertMembershipModel>,
+  columns: Pick<InsertMembershipModel, 'displayOrder' | 'role'> & Partial<InsertMembershipModel>,
 ) =>
   db.insert(membershipsTable).values({
     id: generateId(),

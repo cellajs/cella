@@ -92,7 +92,7 @@ class EntityHierarchyBuilder<
     elevated?: readonly RO[number][];
     /** Lets an organization start as a draft; see {@link channel}. */
     drafts?: ChannelDrafts<RO[number]>;
-    /** The role a person or an API key's account starts at when nobody picks one, and the `role` column default; see {@link channel}. */
+    /** The role the invite and API key forms preselect; see {@link channel}. */
     defaultRole?: RO[number];
   }): EntityHierarchyBuilder<
     TRoles,
@@ -151,8 +151,8 @@ class EntityHierarchyBuilder<
        */
       drafts?: ChannelDrafts<RO[number]>;
       /**
-       * The role a person starts at when nobody picks one, such as the invite form's preselection. Undeclared, it is the
-       * least privileged role. It opens no grant: the least privileged role stays the one every inviter may hand out.
+       * The role a form preselects, such as the invite form. Undeclared, it is the least privileged role. The server never
+       * reads it: a membership nobody picks a role for takes the least privileged role, which every inviter may hand out.
        * Read through {@link EntityHierarchy.getDefaultRole}.
        */
       defaultRole?: RO[number];
@@ -424,8 +424,8 @@ export class EntityHierarchy<
 
   /**
    * The last declared role: roles are declared most to least privileged, and this one opens least. Security rules
-   * read it: the role every inviter may hand out (`mayGrantRole`), a brought-along membership's fallback and an LTI
-   * admission's. Where a person starts when nobody picks a role is {@link getDefaultRole}. Throws for non-channels.
+   * read it: the role every inviter may hand out (`mayGrantRole`), a brought-along membership's fallback, an LTI
+   * admission's and an institution sign-in's. What a form preselects is {@link getDefaultRole}. Throws for non-channels.
    */
   readonly getLeastPrivilegedRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
     const roles = this.getRoles(channelType);
@@ -435,9 +435,8 @@ export class EntityHierarchy<
   };
 
   /**
-   * The role a person or an API key's account starts at when nobody picks one: the channel's `defaultRole`, else its
-   * least privileged role. It is the invite form's preselection, an institution sign-in's role and the `role` column
-   * default; no permission rule reads it. Throws for non-channels.
+   * The role the invite and API key forms preselect: the channel's `defaultRole`, else its least privileged role. Only
+   * forms read it. Throws for non-channels.
    */
   readonly getDefaultRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
     const entry = this.entities.get(channelType);

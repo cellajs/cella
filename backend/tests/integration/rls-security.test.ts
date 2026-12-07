@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, getColumns, getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { appConfig, entityIdColumnName, type ProductEntityType, seenWindowMs } from 'shared';
+import { appConfig, entityIdColumnName, hierarchy, type ProductEntityType, seenWindowMs } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { testAdminRoleDatabaseUrl, testRelayDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
@@ -692,6 +692,7 @@ const rlsSuiteReady = await (async () => {
           channel_type: 'organization',
           channel_id: TEST_ORG_A,
           user_id: TEST_USER_B,
+          role: hierarchy.getLeastPrivilegedRole('organization'),
           created_by: TEST_USER_A,
           display_order: 1,
           organization_id: TEST_ORG_A,
@@ -705,6 +706,7 @@ const rlsSuiteReady = await (async () => {
           channel_type: 'organization',
           channel_id: TEST_ORG_A,
           email: `${id}@rls.test`,
+          role: hierarchy.getLeastPrivilegedRole('organization'),
           created_by: TEST_USER_A,
           organization_id: TEST_ORG_A,
         }),

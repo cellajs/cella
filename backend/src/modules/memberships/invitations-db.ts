@@ -1,5 +1,5 @@
 import { index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, hierarchy, roles } from 'shared';
+import { appConfig, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
@@ -32,7 +32,7 @@ export const invitationsTable = snakeCase.table(
     userId: uuid()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    role: varchar({ enum: roles.all }).notNull().default(hierarchy.getDefaultRole('organization')),
+    role: varchar({ enum: roles.all }).notNull(),
     status: varchar({ enum: invitationStatuses }).notNull().default('pending'),
     /** Moved only by a write that changes `status`: the decline's moment for a declined row, which the sweep ages. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),

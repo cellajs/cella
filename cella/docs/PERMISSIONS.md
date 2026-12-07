@@ -146,7 +146,7 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **Any role:** a system admin, or an elevated role above the channel.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
-You may name a `defaultRole` for a channel: the role a person or an API key's account starts at when nobody picks one. Without it the default is the least role. It changes none of the rules above: the least role stays the one anyone may give.
+You may name a `defaultRole` for a channel: the role the invite and API key forms preselect. Without it they preselect the least role. The server never reads it: a membership nobody picks a role for, such as an institution sign-in's, takes the least role, and the least role stays the one anyone may give.
 
 ## The permission returned
 

@@ -9,7 +9,7 @@ export const roles = createRoleRegistry(['admin', 'member'] as const);
  * readability is a permission concern, not declared here. Channels may add `elevated` (roles whose product grants
  * cover the whole subtree, compiled into `hierarchy.elevatedGrants`), `drafts` (the channel can
  * start unpublished; `prepareRoles` are invited at once, the rest when it is published) and
- * `defaultRole` (the role people start at when nobody picks one, the least privileged without it);
+ * `defaultRole` (the role the invite and API key forms preselect, the least privileged without it);
  * channels below the organization may add `organizationRoles` (the complete escalation map for auto-created
  * organization membership rows). Declared apart from config.default.ts so its types are inferred before the config
  * object is built.
