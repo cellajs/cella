@@ -68,7 +68,7 @@ The suite proves these attacks fail:
 - **Racing the sign-in plumbing:** concurrent code requests, or sign-in starts that grow the cookie header.
 - **Flooding the sign-in mail:** mail caps sidestepped by a known browser.
 
-Rules for every route live in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts). They cover an app's routes too. `request-bodies.test.ts` beside it checks that every request body is required, bounded and names no server-only column. The backend suite also runs as `runtime_role` to exercise database policies.
+Rules for every route live in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts). They cover an app's routes too. `request-bodies.test.ts` beside it checks that every request body is required, bounded and names no server-only column. `read-sweep.test.ts` sends every route that names a channel or product id a row its caller may not read, for each type of the app, and expects the answer a missing row gets. The backend suite also runs as `runtime_role` to exercise database policies.
 
 ## Running tests
 

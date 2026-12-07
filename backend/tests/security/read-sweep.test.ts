@@ -1,0 +1,296 @@
+import { sql } from 'drizzle-orm';
+import { appConfig, buildPolicyIndex, type ConfigSwitch, hierarchy, isSwitchOn, policyMatrix } from 'shared';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { generateId } from 'shared/utils/entity-id';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { appGateExceptions } from '#/core/gate-exceptions.app';
+import { getAdminDb } from '#/db/db';
+import { hasPublishedAt } from '#/db/utils/published-predicate';
+import { buildInsertableProduct } from '#/mocks';
+import { mockStxFor } from '#/schemas/sync-transaction-mocks';
+import { entityTables, getEntityTable } from '#/tables';
+import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { type ErrorResponse, insertOrgMembership, refusalOf } from '../helpers';
+import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
+import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
+import { createAppClient } from '../test-client';
+import { setTestConfig } from '../test-utils';
+import { clearSecurityTestData, createFactorOrgUser, createOrgUser, createTestTenant } from './helpers';
+
+setTestConfig({ enabledAuthStrategies: ['passkey'] });
+
+type Parameter = { name: string; in: string; schema?: { enum?: unknown[] } };
+type BodySchema = { properties?: { ops?: { properties?: Record<string, { type?: string }> } } };
+
+interface Operation {
+  operationId: string;
+  method: 'get' | 'patch' | 'delete';
+  path: string;
+  pathParameters: Parameter[];
+  isPublic: boolean;
+  /** A product update's ops, which must name one field: the probe sets a string one and the last test checks it stayed unwritten. */
+  ops?: Record<string, { type?: string }>;
+}
+
+/** One of Acme's rows, with the ids of the channels above it by id column, and for a product the channel type it homes in. */
+interface Target {
+  entityType: string;
+  id: string;
+  ids: Record<string, string>;
+  home?: string;
+}
+
+/** Who tries Acme's rows, each on its own tenant's paths; a holder takes one home role, and above it each least role. */
+const callerKinds = [
+  "another tenant's admin",
+  "another tenant's member who is Acme's admin",
+  'a holder of a role whose read cell is not 1',
+  'an API key that may read the organization alone',
+  'a visitor',
+] as const;
+
+interface Caller {
+  kind: (typeof callerKinds)[number];
+  name: string;
+  headers: Record<string, string>;
+  /** The tenant and organization the caller's own paths name. */
+  tenantId: string;
+  organizationId: string;
+  unreadable: Target[];
+}
+
+const { routesWithForeignIds: appRoutesWithForeignIds = {} }: { routesWithForeignIds?: Readonly<Record<string, string>> } = appGateExceptions;
+
+/** Operations that answer an id the caller may not read, each with why that answer reads no row. */
+const routesWithForeignIds: Record<string, string> = {
+  getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
+  ...appRoutesWithForeignIds,
+};
+
+const idKeys: Record<string, string> = appConfig.entityIdColumnKeys;
+const tableOf = new Map(Object.entries(entityTables));
+
+/**
+ * A row its caller may not read answers like a missing one on every route that names it, and shows in no answer the
+ * caller gets (PERMISSIONS.md, Refusals). Routes, rows and callers come from the app's document, hierarchy and policy.
+ */
+describe('Read sweep of every route that names a row', async () => {
+  const call = await createAppClient();
+  const { baseApp } = await import('#/routes');
+  const adminDb = getAdminDb('test setup');
+  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
+
+  const operations: Operation[] = Object.entries(paths).flatMap(([path, item]) =>
+    (['get', 'patch', 'delete'] as const).flatMap((method) => {
+      const operation = item[method];
+      // A switched-off route is refused before any guard, and an event stream stays open.
+      const enabledBy = operation?.['x-enabled-by'] as ConfigSwitch | undefined;
+      if (!operation || (enabledBy && !isSwitchOn(enabledBy))) return [];
+      const streams = Object.values(operation.responses ?? {}).some((response) => 'content' in response && !!response.content?.['text/event-stream']);
+      if (streams) return [];
+      const body =
+        operation.requestBody && 'content' in operation.requestBody ? operation.requestBody.content?.['application/json']?.schema : undefined;
+      return [
+        {
+          operationId: String(operation.operationId),
+          method,
+          path,
+          pathParameters: (operation.parameters ?? []).flatMap((parameter) =>
+            'name' in parameter && parameter.in === 'path' ? [parameter as Parameter] : [],
+          ),
+          isPublic: !!(operation['x-guard'] as string[] | undefined)?.includes('publicGuard'),
+          ops: (body as BodySchema | undefined)?.properties?.ops?.properties,
+        },
+      ];
+    }),
+  );
+  const swept = operations.filter(({ operationId }) => !routesWithForeignIds[operationId]);
+
+  const targets: Target[] = [];
+  const callers: Caller[] = [];
+  let ada: Omit<Caller, 'kind'>;
+  let before: string;
+
+  const request = (caller: Pick<Caller, 'headers'>, method: string, url: string, body?: unknown) =>
+    baseApp.request(url, { method: method.toUpperCase(), headers: caller.headers, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  /** Fills a path from the caller's own tenant and organization, the channels above the target and `id` for the target itself. */
+  const urlOf = ({ path, pathParameters }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) =>
+    pathParameters.reduce((url, { name, schema }) => {
+      const own = name === 'tenantId' ? caller.tenantId : name === 'organizationId' ? caller.organizationId : undefined;
+      const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? String(schema?.enum?.[0] ?? generateId()));
+      return url.replace(`{${name}}`, value);
+    }, path);
+
+  /** A channel update of no field answers the stored row: a read. A product update names one field. */
+  const updateBody = ({ ops }: Operation) => {
+    if (!ops) return {};
+    const field = Object.keys(ops).find((name) => ops[name]?.type === 'string');
+    return field ? { ops: { [field]: 'read sweep' }, stx: mockStxFor(field) } : { ops: {}, stx: mockStxFor() };
+  };
+
+  const snapshot = async () =>
+    JSON.stringify(
+      await Promise.all(targets.map(({ entityType, id }) => adminDb.execute(sql`SELECT * FROM ${tableOf.get(entityType)} WHERE id = ${id}`))),
+    );
+
+  beforeAll(async () => {
+    const acme = await createTestTenant(call, 'sweep-acme');
+    const organization = { id: acme.organization.id, tenantId: acme.tenantId };
+    const acmeOwn = { tenantId: organization.tenantId, organizationId: organization.id };
+    ada = { name: "Acme's admin", headers: { ...defaultHeaders, Cookie: acme.sessionCookie }, ...acmeOwn, unreadable: [] };
+    targets.push({ entityType: 'organization', id: organization.id, ids: { organizationId: organization.id } });
+
+    // One row per product type in its deepest strict home; product types with one home share its channels.
+    const plans = new Map<string, TestEntityHierarchyPlan>();
+    for (const entityType of appConfig.productEntityTypes) {
+      const shape = toStrictHomePlan(
+        buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }),
+      );
+      const home = hierarchy.getOrderedAncestors(entityType).find((type) => shape.channelIdColumns[idKeys[type]]) ?? 'organization';
+      let plan = plans.get(home);
+      if (!plan) {
+        plan = shape;
+        plans.set(home, plan);
+        await seedEntityHierarchy(adminDb, plan, { tenantId: organization.tenantId, createdBy: acme.user.id, slugPrefix: `sweep-${home}` });
+        await joinAttachmentHome(organization, plan, acme.user.id, (type) => hierarchy.getMostPrivilegedRole(type));
+        for (const row of plan.seedChannelRows) {
+          const ids = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
+          targets.push({ entityType: row.channelType, id: row.id, ids: { ...ids, [idKeys[row.channelType]]: row.id } });
+        }
+      }
+      const table = getEntityTable(entityType);
+      const id = generateId();
+      const columns = { id, tenantId: organization.tenantId, ...plan.channelIdColumns, createdBy: acme.user.id, updatedBy: null, deletedBy: null };
+      const row = buildInsertableProduct(
+        entityType,
+        { ...columns, ...(hasPublishedAt(table) && { publishedAt: new Date().toISOString() }) },
+        `sweep-${entityType}`,
+      );
+      // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
+      await adminDb.insert(table).values(row as typeof table.$inferInsert);
+      targets.push({ entityType, id, ids: { ...plan.channelIdColumns, [idKeys[entityType]]: id }, home });
+    }
+    const belowOrganization = targets.filter(({ entityType }) => entityType !== 'organization');
+
+    const globex = await createTestTenant(call, 'sweep-globex');
+    const globexOwn = { tenantId: globex.tenantId, organizationId: globex.organization.id };
+    callers.push({
+      kind: callerKinds[0],
+      name: 'Mallory',
+      headers: { ...defaultHeaders, Cookie: globex.sessionCookie },
+      ...globexOwn,
+      unreadable: targets,
+    });
+
+    const insider = await createOrgUser(call, globex.tenantId, globex.organization.id, 'sweep-insider', memberRole);
+    await insertOrgMembership(insider.id, organization, { role: adminRole, displayOrder: 2 });
+    for (const plan of plans.values()) await joinAttachmentHome(organization, plan, insider.id, (type) => hierarchy.getMostPrivilegedRole(type));
+    callers.push({
+      kind: callerKinds[1],
+      name: 'Ian',
+      headers: { ...defaultHeaders, Cookie: insider.sessionCookie },
+      ...globexOwn,
+      unreadable: targets,
+    });
+
+    // Every channel above the home at its least role: an elevated role there would reach the row.
+    for (const [home, plan] of plans) {
+      if (hierarchy.getOrderedAncestors(home).some((type) => hierarchy.elevatedGrants.has(`${type}:${hierarchy.getLeastPrivilegedRole(type)}`)))
+        continue;
+      for (const role of hierarchy.getRoles(home)) {
+        const unreadable = targets.filter(
+          ({ entityType, home: homeOfRow }) =>
+            homeOfRow === home && hierarchy.isProduct(entityType) && buildPolicyIndex(policyMatrix, entityType).get(`${home}:${role}`)?.read !== 1,
+        );
+        if (unreadable.length === 0) continue;
+        const organizationRole = home === 'organization' ? role : hierarchy.getLeastPrivilegedRole('organization');
+        const holder = await createOrgUser(call, organization.tenantId, organization.id, `sweep-${home}-${role}`, organizationRole);
+        await joinAttachmentHome(organization, plan, holder.id, (type) => (type === home ? role : hierarchy.getLeastPrivilegedRole(type)));
+        callers.push({
+          kind: callerKinds[2],
+          name: `${home} ${role}`,
+          headers: { ...defaultHeaders, Cookie: holder.sessionCookie },
+          ...acmeOwn,
+          unreadable,
+        });
+      }
+    }
+
+    const keyAdmin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'sweep-key-admin', adminRole);
+    const { clientSecret } = await serviceAccountWithKey(organization, keyAdmin.sessionCookie, { scopes: ['organization:read'] });
+    callers.push({ kind: callerKinds[3], name: 'the key', headers: bearerHeaders(clientSecret), ...acmeOwn, unreadable: belowOrganization });
+
+    callers.push({ kind: callerKinds[4], name: 'Eve', headers: defaultHeaders, ...acmeOwn, unreadable: targets });
+
+    before = await snapshot();
+  });
+
+  afterAll(async () => await clearSecurityTestData());
+
+  it('names only operations of the document in its exceptions', () => {
+    const operationIds = new Set(operations.map(({ operationId }) => operationId));
+    expect(Object.keys(routesWithForeignIds).filter((operationId) => !operationIds.has(operationId))).toEqual([]);
+  });
+
+  it("reads each of Acme's rows for Acme's admin on the route that names it and in its list (positive control)", async () => {
+    for (const target of targets) {
+      const suffix = `/{${idKeys[target.entityType]}}`;
+      for (const operation of swept.filter(({ method, path }) => method === 'get' && path.endsWith(suffix))) {
+        expect((await request(ada, 'get', urlOf(operation, ada, target, target.id))).status, operation.operationId).toBe(200);
+        const list = swept.find(({ method, path }) => method === 'get' && path === operation.path.slice(0, -suffix.length));
+        if (list) expect(await (await request(ada, 'get', urlOf(list, ada, target, target.id))).text(), list.operationId).toContain(target.id);
+      }
+    }
+  });
+
+  it.each(callerKinds)('answers %s as if each row it may not read did not exist', async (kind) => {
+    const failures: string[] = [];
+    for (const caller of callers.filter((caller) => caller.kind === kind)) {
+      const reachable = swept.filter(({ isPublic }) => kind !== 'a visitor' || isPublic);
+      // An id the request itself carries is an echo, never a leak.
+      const leaks = (text: string, url: string) =>
+        caller.unreadable.filter(({ id }) => !url.includes(id) && text.includes(id)).map(({ entityType }) => entityType);
+
+      for (const target of caller.unreadable) {
+        for (const operation of reachable.filter(({ pathParameters }) => pathParameters.some(({ name }) => name === idKeys[target.entityType]))) {
+          const label = `${caller.name}: ${operation.method.toUpperCase()} ${operation.operationId} on ${target.entityType}`;
+          const answer = async (id: string) => {
+            const url = urlOf(operation, caller, target, id);
+            const response = await request(caller, operation.method, url, operation.method === 'patch' ? updateBody(operation) : undefined);
+            const text = await response.text();
+            return {
+              status: response.status,
+              refusal: JSON.stringify(refusalOf(JSON.parse(text || '{}') as ErrorResponse)),
+              leaked: leaks(text, url),
+            };
+          };
+          const [probe, missing] = [await answer(target.id), await answer(generateId())];
+          // A 401 refuses a proof the route does not take, before any row.
+          if (probe.status !== 404 && probe.status !== 401) failures.push(`${label} answers ${probe.status}`);
+          else if (probe.refusal !== missing.refusal) failures.push(`${label} answers otherwise than for a missing id`);
+          if (probe.leaked.length) failures.push(`${label} names ${probe.leaked.join(', ')}`);
+        }
+      }
+
+      const ownReads = reachable.filter(
+        ({ method, path, pathParameters }) =>
+          method === 'get' &&
+          path.startsWith('/tenants/{tenantId}') &&
+          pathParameters.every(({ name }) => name === 'tenantId' || name === 'organizationId'),
+      );
+      for (const operation of ownReads) {
+        const url = operation.path.replace('{tenantId}', caller.tenantId).replace('{organizationId}', caller.organizationId);
+        const response = await request(caller, 'get', url);
+        const leaked = leaks(await response.text(), url);
+        if (response.status >= 500) failures.push(`${caller.name}: GET ${operation.operationId} answers ${response.status}`);
+        if (leaked.length) failures.push(`${caller.name}: GET ${operation.operationId} names ${leaked.join(', ')}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("leaves Acme's rows as they were", async () => {
+    expect(await snapshot()).toBe(before);
+  });
+});

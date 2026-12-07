@@ -108,5 +108,5 @@ The migrations set the boundary up and assert it, and the tests inspect and atta
 - Migration `10-rls`: sets the boundary up.
 - Migration `99-verify`: asserts the state `10-rls` leaves, and a failed assertion rolls the migration back.
 - `rls-security.test.ts` and `schema-verification.test.ts`: inspect the migrated catalog, never repair it.
-- `backend/tests/security/cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
+- `backend/tests/security/read-sweep.test.ts`, `cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
 - `pnpm test:core:runtime`: the runtime-role run.

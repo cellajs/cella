@@ -14,9 +14,7 @@ import {
   listMembers,
   listUsers,
   resendInvitation,
-  updateAttachment,
   updateMembership,
-  updateOrganization,
 } from 'sdk';
 import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
@@ -28,7 +26,6 @@ import { mailer } from '#/lib/mailer';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
@@ -80,7 +77,6 @@ describe('Cross-organization API isolation', async () => {
 
   const headers = (as: Session) => ({ ...defaultHeaders, Cookie: as.sessionCookie });
   const attachmentRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
-  const organizationRow = async (id: string) => (await db.select().from(organizationsTable).where(eq(organizationsTable.id, id)))[0];
   const tenantStatus = async (id: string) =>
     (await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, id)))[0]?.status;
   const membershipRow = async (id: string) => (await db.select().from(membershipsTable).where(eq(membershipsTable.id, id)))[0];
@@ -118,12 +114,8 @@ describe('Cross-organization API isolation', async () => {
     await clearSecurityTestData();
   });
 
-  /** Org B's ids on tenant A's path, on every route that takes one. */
+  /** Org B's ids on tenant A's path, on every route that takes one; read-sweep.test.ts tries a channel or product id in a path. */
   const rows: Row[] = [
-    {
-      route: 'listAttachments',
-      attempt: (as) => call(listAttachments, { path: { tenantId: tenant.tenantId, organizationId: orgB.id }, headers: headers(as) }),
-    },
     {
       route: 'batchCreateAttachments',
       attempt: (as) =>
@@ -134,39 +126,11 @@ describe('Cross-organization API isolation', async () => {
         }),
     },
     {
-      route: 'getOrganization',
-      attempt: (as) => call(getOrganization, { path: { tenantId: tenant.tenantId, organizationId: orgB.id }, headers: headers(as) }),
-    },
-    {
-      route: 'updateOrganization',
-      attempt: (as) =>
-        call(updateOrganization, { path: { tenantId: tenant.tenantId, organizationId: orgB.id }, body: { name: 'Hijacked' }, headers: headers(as) }),
-      unchanged: async () => expect((await organizationRow(orgB.id)).name).toBe(orgB.name),
-    },
-    {
       route: 'batchDeleteOrganizations',
       attempt: (as) => call(batchDeleteOrganizations, { path: { tenantId: tenant.tenantId }, body: { ids: [orgB.id] }, headers: headers(as) }),
       refusal: forbidden,
       // The row stays either way, since a delete marks the tenant deleted: the tenant must still be active.
       unchanged: async () => expect(await tenantStatus(orgB.tenantId)).toBe('active'),
-    },
-    {
-      route: 'getAttachment',
-      attempt: (as) =>
-        call(getAttachment, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId: attachmentB.id },
-          headers: headers(as),
-        }),
-    },
-    {
-      route: 'updateAttachment',
-      attempt: (as) =>
-        call(updateAttachment, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId: attachmentB.id },
-          body: { ops: { name: 'Hijacked' }, stx: renameStx() },
-          headers: headers(as),
-        }),
-      unchanged: async () => expect((await attachmentRow(attachmentB.id)).name).toBe(attachmentB.name),
     },
     {
       route: 'batchDeleteAttachments',

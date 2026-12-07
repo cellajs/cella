@@ -330,7 +330,7 @@ exist need a data migration that gives them the new id column.
 
 1. `pnpm check` passes.
 2. `pnpm test`. The suites that loop over every configured type (RLS isolation, schema verification,
-   the product mock registry, request bodies, secret columns) now cover the entity. A failure there
+   the product mock registry, request bodies, secret columns, the read sweep) now cover the entity. A failure there
    is a registration this skill names, never a test to adjust. Add a test only for a rule of the
    entity's own, such as a policy with a row condition ([Testing](../../docs/TESTING.md)).
 3. In the running app (`pnpm seed`, then the `verify` skill): open the page, create, rename and
