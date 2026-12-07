@@ -18,7 +18,7 @@ const barSpring = { type: 'spring', stiffness: 300, damping: 30, mass: 0.8 } as 
 
 /** Bar that marks the active row of a section list. */
 export function IndicatorBar({ layoutId, animate = true, className, style }: IndicatorBarProps) {
-  const barClassName = cn('bg-brand absolute left-2 ml-px w-[0.20rem] rounded-full', className);
+  const barClassName = cn('bg-indicator absolute left-2 ml-px w-[0.20rem] rounded-full', className);
   if (!animate) return <span className={barClassName} style={style} />;
 
   return <motion.span layoutId={layoutId} transition={barSpring} className={barClassName} style={style} />;

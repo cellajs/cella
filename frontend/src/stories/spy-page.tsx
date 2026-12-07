@@ -22,4 +22,4 @@ export function SpyPage({ ids, aside }: { ids: string[]; aside: ReactNode }) {
 export const rowOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-spy-link]') as HTMLElement;
 
 /** The active-row bars under `root`. */
-export const bars = (root: HTMLElement) => root.querySelectorAll('span.bg-primary.rounded-full');
+export const bars = (root: HTMLElement) => root.querySelectorAll('span.bg-indicator.rounded-full');
