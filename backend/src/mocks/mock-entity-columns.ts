@@ -67,6 +67,9 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
   };
 };
 
+/** Mirrors `shareColumns`, for a row that is not shared. */
+export const mockShareColumns = () => ({ shareCode: null, shared: false, sharedBy: null, shareEndsAt: null });
+
 type MockChannelColumns<T extends ChannelEntityType> = MockTenantEntityColumns<T> & {
   slug: string;
   code: string;

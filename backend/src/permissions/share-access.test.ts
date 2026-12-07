@@ -1,0 +1,48 @@
+import { appConfig, buildSubjectFromEntity, checkAccess, type ProductEntityType, visitorViews } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
+import { describe, expect, it } from 'vitest';
+import { generateMockEntityChannelIdColumns } from '#/mocks';
+import { accessFrom, membershipActorVars } from '#/permissions/access';
+
+const shareableTypes = appConfig.productEntityTypes.filter((type) => visitorViews[type]);
+
+/** A share code opens its own live row to a visitor, for read alone, and no other row to anyone. */
+describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityType) => {
+  const code = '4k2v9q7m1x0b';
+  const now = new Date();
+  const row = (fields: Record<string, unknown> = {}) =>
+    buildSubjectFromEntity(entityType, {
+      id: generateId(),
+      ...generateMockEntityChannelIdColumns(entityType),
+      createdBy: generateId(),
+      deletedAt: null,
+      publishedAt: now.toISOString(),
+      shared: true,
+      shareCode: code,
+      shareEndsAt: null,
+      ...fields,
+    });
+  const visitor = (shareCode?: string) => accessFrom({ var: { shareCode } });
+
+  it('opens the row to a visitor who presents its code, for read alone', () => {
+    const subject = row({ shareEndsAt: new Date(now.getTime() + 60_000).toISOString() });
+    expect(checkAccess(visitor(code), 'read', subject).allowed).toBe(true);
+    for (const action of ['update', 'delete'] as const) expect(checkAccess(visitor(code), action, subject).allowed, action).toBe(false);
+  });
+
+  it.each([
+    ["another row's code", row({ shareCode: '7p3n8r2t6w5y' }), code],
+    ['a changed character', row(), `${code.slice(0, -1)}c`],
+    ['no code', row(), undefined],
+    ['a passed end', row({ shareEndsAt: new Date(now.getTime() - 1000).toISOString() }), code],
+    ['a deleted row', row({ deletedAt: now.toISOString() }), code],
+    ['an unpublished draft', row({ publishedAt: null }), code],
+  ])('refuses a visitor with %s', (_case, subject, presented) => {
+    expect(checkAccess(visitor(presented), 'read', subject).allowed).toBe(false);
+  });
+
+  it("never widens a signed-in actor's read, whatever code its request presents", () => {
+    const actor = accessFrom({ var: { ...membershipActorVars(generateId(), []), shareCode: code } });
+    expect(checkAccess(actor, 'read', row()).allowed).toBe(false);
+  });
+});

@@ -51,7 +51,7 @@ Creator-only rules compare the user with the row's `createdBy` value.
 │      │       1           → grant                                │            │
 │      │       condition   → grant iff the row matches            │            │
 │      │       0           → nothing                              │            │
-│      │  4. public read      widens `read` only                  │            │
+│      │  4. public, share    widens `read` only                  │            │
 │      │  5. emit `can`       one boolean per action              │            │
 │      └───┬───────────┬────────────────┬────────────────┬────────┘            │
 │          │           │                │                │                     │
@@ -166,12 +166,13 @@ Each ancestor channel id of a subject is **tri-state**:
 
 ## Row conditions
 
-Two mechanisms read the row's columns:
+Three mechanisms read the row's columns:
 
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
 - **Public read:** widens only `read`, to rows whose `public` flag is set, for any actor, anonymous included.
+- **Share:** widens only a visitor's `read`, to the one row whose share code the visitor presents.
 
-The set is **closed** to `own` and `public`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
+The set is **closed** to `own`, `public` and `shared`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
 
 You declare public read per entity type with `publicRead()`. The server keeps each row's flag equal to its home channel's:
 
@@ -180,6 +181,8 @@ You declare public read per entity type with `publicRead()`. The server keeps ea
 - **Going private:** readers who had a row through its flag alone lose it, as they lose a row that moves.
 
 The file of a public row signs for a visitor on the anonymous presign route, which the same grant decides. An app that declares no public read on attachments signs nothing there.
+
+You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` mark and its end; the code itself reaches no response, log or stream.
 
 ### Drafts
 

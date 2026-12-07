@@ -1,6 +1,7 @@
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
 import type { ProductBinding } from '../../config-builder/types.ts';
 import type { PublicReadGrants } from '../public-read.ts';
+import type { VisitorViews } from '../visitor-views.ts';
 import type { HierarchyOverrides } from './resolve-hierarchy.ts';
 
 export type ChannelIdColumns = EntityIdColumns<ChannelEntityType, string | null>;
@@ -42,6 +43,10 @@ export interface PermissionCheckOptions extends HierarchyOverrides {
   actorId?: string;
   /** The `checkAccess*` wrappers inject the configured grants. @see public-read.ts */
   publicGrants?: PublicReadGrants;
+  /** The types whose rows a visitor reads with their share code; the `checkAccess*` wrappers inject the configured ones. */
+  visitorViews?: VisitorViews;
+  /** The share code a visitor presents, read by the `shared` condition; never set beside `actorId`. */
+  shareCode?: string;
   /** The bindings to read, the app's own when absent. A bound row is refused here and decided through its host (`checkAccess` with the host row). */
   productBindings?: readonly ProductBinding[];
 }

@@ -1,5 +1,5 @@
 import { getTableName } from 'drizzle-orm';
-import { appConfig } from 'shared';
+import { appConfig, toColumnName, visitorViews } from 'shared';
 import {
   adminOnlyTruncateTriggerName,
   adminOnlyWriteTriggerName,
@@ -11,6 +11,7 @@ import { membershipRuleTriggers } from '#/db/membership-rules';
 import { partitionConfigs } from '#/db/retention-rules';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
+import { shareColumns } from '#/db/utils/share-columns';
 import { jobsSchema } from '#/lib/pg-boss';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
@@ -125,6 +126,9 @@ export function verifyBlock(): SideEffectBlock {
   const { rlsTables, runtimeGrants, relayGrants, relayLockedTables, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
   const organizationsTable = getTableName(entityTables.organization);
   const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
+  const productTablesWhere = (shareable: boolean) =>
+    appConfig.productEntityTypes.filter((type) => !!visitorViews[type] === shareable).map((type) => getTableName(entityTables[type]));
+  const shareColumnNames = textArray(Object.keys(shareColumns()).map(toColumnName));
   // A key that is no plain identifier throws here: the JSON literals below go in unquoted.
   textArray([...Object.keys(runtimeGrants), ...Object.keys(relayGrants)]);
   const jsonbLiteral = (grants: Record<string, string[]>) => `'${JSON.stringify(grants)}'::jsonb`;
@@ -270,6 +274,30 @@ ${searchPathSetting('yjs_role')}
       SELECT 1 FROM pg_index i JOIN pg_attribute s ON s.attrelid = i.indrelid AND s.attname = 'slug'
       WHERE i.indrelid = to_regclass('public.' || e.tbl) AND i.indisunique AND i.indnkeyatts = 1 AND i.indkey[0] = s.attnum));
 
+  -- A product type with a visitor view carries the share columns, with the code unique where set and shared held to it
+  -- (shareConstraints). A type without one carries none: no route would end or check a share there.
+  missing := missing || ARRAY(
+    SELECT 'share-column:' || e.tbl || '.' || c.col FROM unnest(${textArray(productTablesWhere(true))}) AS e(tbl)
+    CROSS JOIN unnest(${shareColumnNames}) AS c(col)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_attribute a WHERE a.attrelid = to_regclass('public.' || e.tbl) AND a.attname = c.col AND NOT a.attisdropped));
+  missing := missing || ARRAY(
+    SELECT 'share-code-unique:' || e.tbl FROM unnest(${textArray(productTablesWhere(true))}) AS e(tbl)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_index i JOIN pg_attribute s ON s.attrelid = i.indrelid AND s.attname = 'share_code'
+      WHERE i.indrelid = to_regclass('public.' || e.tbl) AND i.indisunique AND i.indnkeyatts = 1 AND i.indkey[0] = s.attnum));
+  missing := missing || ARRAY(
+    SELECT 'share-check:' || e.tbl FROM unnest(${textArray(productTablesWhere(true))}) AS e(tbl)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_constraint con
+      WHERE con.conrelid = to_regclass('public.' || e.tbl) AND con.contype = 'c'
+        AND pg_get_constraintdef(con.oid) = 'CHECK ((shared = (share_code IS NOT NULL)))'));
+  missing := missing || ARRAY(
+    SELECT 'share-undeclared:' || e.tbl FROM unnest(${textArray(productTablesWhere(false))}) AS e(tbl)
+    WHERE EXISTS (
+      SELECT 1 FROM pg_attribute a
+      WHERE a.attrelid = to_regclass('public.' || e.tbl) AND a.attname = ANY (${shareColumnNames}) AND NOT a.attisdropped));
+
   -- Grants: on every table, a partition included, the runtime role and the relay's login hold exactly the privileges their maps give
 ${grantCheck('runtime_role', 'runtime_grants', 'grant')}
 ${grantCheck('yjs_role', 'relay_grants', 'relay-grant')}
@@ -344,7 +372,7 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, a slug key per tenant and none across tenants on ${channelTables.length} channel tables, the share columns, key and check on ${productTablesWhere(true).length} shareable product tables and none on ${productTablesWhere(false).length} others, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${Object.keys(relayGrants).length} in the relay's and none beyond it, ${relayLockedTables.length} relay row locks, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role and yjs_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, yjs_role without TEMP beyond PUBLIC's or EXECUTE in public, no schema named after a login, admin_role's and yjs_role's search_path`,
     ],
   };
 }

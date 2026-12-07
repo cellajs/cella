@@ -9,14 +9,15 @@ import type { AccessMembership, PermissionCheckOptions, SubjectForPermission } f
 import { validateSubject } from './validation.ts';
 
 /**
- * One actor's inputs to a decision: memberships plus the two actor fields the engine reads. A
- * visitor is `{ memberships: [] }` with no `actorId`, which the `checkAccess*` wrappers map their
- * public `Access` union onto.
+ * One actor's inputs to a decision: memberships plus the actor fields the engine reads. A
+ * visitor is `{ memberships: [] }` with no `actorId`, and the share code it presents, which the
+ * `checkAccess*` wrappers map their public `Access` union onto.
  */
 export interface EngineAccess<T extends AccessMembership = AccessMembership> {
   memberships: T[];
   actorId?: string;
   isSystemAdmin?: boolean;
+  shareCode?: string;
 }
 
 /**
@@ -49,6 +50,7 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
   }
 
   const conditionRow = conditionRowOf(subject);
+  const sharedRead = options?.visitorViews?.[subject.entityType] === true;
 
   const channelLevels: Array<[ChannelEntityType, string]> = [];
   for (const channelType of channels) {
@@ -71,9 +73,11 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
       key = 'A'; // admin bypass reads nothing else from the actor
     } else {
       key = '|';
+      const conditionActor = { actorId: access.actorId, shareCode: access.shareCode };
       for (const name of conditionNames) {
-        key += matchesRowCondition(name, conditionRow, { actorId: access.actorId }) ? '1' : '0';
+        key += matchesRowCondition(name, conditionRow, conditionActor) ? '1' : '0';
       }
+      if (sharedRead) key += matchesRowCondition('shared', conditionRow, conditionActor) ? 's' : '-';
       for (const [channelType, channelId] of channelLevels) {
         const held = membershipIndex.get(`${channelType}:${channelId}`);
         if (held?.length) {
@@ -89,7 +93,9 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
       can = checkWithIndices(membershipIndex, policyIndex, subject, channels, hierarchy, {
         actorId: access.actorId,
         isSystemAdmin: access.isSystemAdmin,
+        shareCode: access.shareCode,
         publicGrants: options?.publicGrants,
+        visitorViews: options?.visitorViews,
         productBindings: options?.productBindings,
       }).can;
       memo.set(key, can);

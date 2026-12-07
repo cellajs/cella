@@ -1,6 +1,9 @@
 /** Characters of a channel code: a digit, then six of `[a-z0-9]`. */
 export const channelCodeLength = 7;
 
+/** Characters of a row's share code: a digit, then eleven of `[a-z0-9]`, about 60 bits. */
+export const shareCodeLength = 12;
+
 /** The path a link key takes after a channel code: one lowercase letter naming the product type, then its number, e.g. `t42`. */
 export const productLinkKeyPattern = '[a-z][1-9][0-9]*';
 

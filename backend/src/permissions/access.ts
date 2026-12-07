@@ -1,9 +1,12 @@
 import type { Access } from 'shared';
 import type { Actor, ActorBinding } from '#/core/context';
 
-/** The guard-populated context fields the access helpers read; the engine's `actorId` is a user's or a service account's id. */
+/**
+ * The guard-populated context fields the access helpers read; the engine's `actorId` is a user's or a service account's
+ * id, and `shareCode` the share code a visitor's request presents.
+ */
 export interface AccessContext {
-  var: { actor?: Pick<Actor, 'id' | 'bindings' | 'scopes'>; isSystemAdmin?: boolean };
+  var: { actor?: Pick<Actor, 'id' | 'bindings' | 'scopes'>; isSystemAdmin?: boolean; shareCode?: string };
 }
 
 /**
@@ -17,7 +20,7 @@ export const membershipActorVars = <B extends ActorBinding>(personId: string, me
 
 /**
  * Actor AND grants in one object for every check and read scope. Hand-assembling one risks pairing one
- * actor's grants with another's identity.
+ * actor's grants with another's identity. A share code counts for a visitor alone: an actor's access drops it.
  */
 export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
   ctx.var.actor
@@ -27,7 +30,7 @@ export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
         memberships: ctx.var.actor.bindings,
         scopes: ctx.var.actor.scopes,
       }
-    : { visitor: true };
+    : { visitor: true, ...(ctx.var.shareCode && { shareCode: ctx.var.shareCode }) };
 
 /** The access without system admin power, for a check that grants none, as the relay authorizes a collaborative edit. */
 export const withoutSystemAdmin = (access: Access<ActorBinding>): Access<ActorBinding> =>

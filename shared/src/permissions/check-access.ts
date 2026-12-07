@@ -1,4 +1,4 @@
-import { accessScopes, policyMatrix, publicReadGrants } from '../../config/permissions-config.ts';
+import { accessScopes, policyMatrix, publicReadGrants, visitorViews } from '../../config/permissions-config.ts';
 import type { EntityActionType, EntityType } from '../../types.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import { draftVisibleTo } from '../published-rows.ts';
@@ -19,9 +19,9 @@ type ActorFields = { actorId: string; isSystemAdmin?: boolean; scopes: readonly 
 
 /**
  * Memberships and actor travel together, so no call site can pair one user's memberships with
- * another's actor. A visitor (a request with no actor) carries no memberships.
+ * another's actor. A visitor (a request with no actor) carries no memberships, and the share code it presents, if any.
  */
-export type Access<T extends AccessMembership = AccessMembership> = (ActorFields & { memberships: T[] }) | { visitor: true };
+export type Access<T extends AccessMembership = AccessMembership> = (ActorFields & { memberships: T[] }) | { visitor: true; shareCode?: string };
 
 /**
  * The scope mask: a scoped API key or access token (one with `scopes`) may do less than its actor's grants allow,
@@ -31,10 +31,10 @@ export type Access<T extends AccessMembership = AccessMembership> = (ActorFields
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
   'visitor' in access || accessScopes.allows(access.scopes, entityType, action);
 
-/** System admins bypass every check; a visitor holds nothing. */
+/** System admins bypass every check; a visitor holds nothing but the share code it presents. */
 const toEngineAccess = <T extends AccessMembership>(access: Access<T>): EngineAccess<T> =>
   'visitor' in access
-    ? { memberships: [] }
+    ? { memberships: [], shareCode: access.shareCode }
     : { memberships: access.memberships, actorId: access.actorId, isSystemAdmin: access.isSystemAdmin === true };
 
 export interface PermissionResult<T extends AccessMembership = AccessMembership> {
@@ -50,8 +50,10 @@ type Bindings = readonly ProductBinding[] | undefined;
 // predicates are the tested database-side projection of the same decisions.
 const accessOptions = <T extends AccessMembership>(engineAccess: EngineAccess<T>, productBindings: Bindings): PermissionCheckOptions => ({
   publicGrants: publicReadGrants,
+  visitorViews,
   actorId: engineAccess.actorId,
   isSystemAdmin: engineAccess.isSystemAdmin,
+  shareCode: engineAccess.shareCode,
   productBindings,
 });
 
@@ -134,7 +136,11 @@ const decideFanout = (
         !!hostReads[i] && (ownCells?.[i] ?? true) && draftVisibleTo(host.row, actorIdOf(access)) && scopeAllows(access, subject.entityType, action),
     );
   }
-  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, { publicGrants: publicReadGrants, productBindings });
+  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, {
+    publicGrants: publicReadGrants,
+    visitorViews,
+    productBindings,
+  });
   return decisions.map((can, i) => {
     const access = accesses[i];
     return can[action] && access !== undefined && scopeAllows(access, subject.entityType, action);

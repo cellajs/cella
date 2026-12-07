@@ -58,6 +58,7 @@ export interface WidePolicyConfiguration {
   entityType: WideEntityType;
   channels: Record<WideChannelType, WideChannelBuilder>;
   publicRead: () => void;
+  visitorView: () => void;
 }
 
 export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;

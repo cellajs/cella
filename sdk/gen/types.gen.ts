@@ -197,6 +197,14 @@ export type Attachment = {
   seq: number;
   number: number;
   /**
+   * Whether a share link opens the file to whoever holds the link, which no read of the file carries.
+   */
+  shared: boolean;
+  /**
+   * When the share link stops opening the file; null for a share without an end.
+   */
+  shareEndsAt: string | null;
+  /**
    * When true, the file is stored in the public bucket and served from the CDN without a presigned URL.
    */
   publicBucket: boolean;

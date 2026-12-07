@@ -3,6 +3,7 @@ import type { ChannelEntityType, ProductEntityType } from 'shared';
 import { normalizeBody, normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/lens-seam';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { resolveServerUpdateOps, resolveUpdateOps } from '#/core/stx/resolve-update';
+import { shareColumns } from '#/db/utils/share-columns';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 import { assertBlockMediaUrls } from '#/utils/validate-block-media';
 
@@ -13,6 +14,16 @@ const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: reado
   const kept = { ...shape };
   for (const key of keys) Reflect.deleteProperty(kept, key);
   return kept;
+};
+
+const shareColumnNames = Object.keys(shareColumns());
+
+/** Refuses at load a body that names a share column: `~share` and `~unshare` alone write them, after their own checks. */
+const assertNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
+  const named = fields.filter((field) => shareColumnNames.includes(field));
+  if (named.length) {
+    throw new Error(`[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only ~share and ~unshare write. Leave it out.`);
+  }
 };
 
 /** One registration point per entity type for version-tolerant create and update body schemas. */
@@ -26,6 +37,8 @@ export const evolutionContract = {
       blockFields?: readonly B[];
     },
   ) {
+    assertNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
+    assertNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
     const blockFields = options.blockFields ?? [];
     return {
       entityType,

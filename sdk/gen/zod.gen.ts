@@ -189,6 +189,8 @@ export const zAttachment = z.object({
   public: z.boolean(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   number: z.int().gte(-2147483648).lte(2147483647),
+  shared: z.boolean(),
+  shareEndsAt: z.string().nullable(),
   publicBucket: z.boolean(),
   bucketName: z.string().max(255),
   groupId: z.uuid().nullable(),

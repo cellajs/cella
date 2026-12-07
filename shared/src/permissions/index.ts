@@ -1,4 +1,4 @@
-export { accessScopes, policyMatrix, publicReadGrants } from '../../config/permissions-config.ts';
+export { accessScopes, policyMatrix, publicReadGrants, visitorViews } from '../../config/permissions-config.ts';
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
 export { allActionsAllowed } from './action-helpers.ts';
 export { archiveVeto } from './archive-veto.ts';
@@ -26,3 +26,4 @@ export type { RowConditionName } from './row-conditions.ts';
 export { isRowCondition } from './row-conditions.ts';
 export type { PolicyCallback, PolicyCell, PolicyCellInput, PolicyMatrix } from './types.ts';
 export { validateAncestorScope } from './validate-ancestor-scope.ts';
+export type { VisitorViews } from './visitor-views.ts';

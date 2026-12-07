@@ -4,12 +4,12 @@ import type { RowConditionName } from './row-conditions.ts';
 /**
  * A cell is the config literal verbatim: the `'own'` name is the value, with nothing to
  * normalize. Typed as the full {@link RowConditionName} union because the name-keyed switches
- * close over that vocabulary, though `'public'` never appears as a cell.
+ * close over that vocabulary, though `'public'` and `'shared'` never appear as a cell.
  */
 export type PolicyCell = 0 | 1 | RowConditionName;
 
-/** `'public'` is excluded: public read is declared per entity type, never as a cell. */
-export type PolicyCellInput = Exclude<PolicyCell, 'public'>;
+/** `'public'` and `'shared'` are excluded: public read and a visitor view are declared per entity type, never as a cell. */
+export type PolicyCellInput = Exclude<PolicyCell, 'public' | 'shared'>;
 
 export type EntityActionPermissions = Record<EntityActionType, PolicyCell>;
 
@@ -36,6 +36,11 @@ export interface PolicyConfiguration {
   channels: ChannelPolicyBuilder;
   /** Call at most once per entity type; omitting it leaves the `public` flag dormant. @see public-read.ts */
   publicRead: () => void;
+  /**
+   * Call at most once per product type: a visitor who presents a row's share code reads that row (`shared`). The type's
+   * table spreads `shareColumns`, and its rows take `~share`. @see visitor-views.ts
+   */
+  visitorView: () => void;
 }
 
 export type PolicyCallback = (config: PolicyConfiguration) => void;

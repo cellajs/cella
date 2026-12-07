@@ -1,5 +1,6 @@
 import { appSecretColumns, appSecretLookingColumns } from '#/db/secret-columns.app';
 import type { productColumns } from '#/db/utils/product-columns';
+import type { shareColumns } from '#/db/utils/share-columns';
 
 /**
  * Secret-bearing columns, by table name: the one declaration that three consumers derive from. `createSelectSchema`
@@ -39,16 +40,25 @@ export const secretLookingColumns = {
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * Product columns only the server reads: `productColumns` gives every product table these search columns, which its SQL
- * filters on. Response schemas, `servedColumns` and `servedRow` leave them out, and the CDC worker strips them from the
- * row image. They hold no secret, and logs keep them.
+ * Secret columns a spread gives a table, by column name: a table that has one keeps it out of responses, logs and the
+ * CDC row image as it keeps its `secretColumns`. `shareCode` (`shareColumns`) opens a shared row to whoever holds it.
  */
-export const serverOnlyColumns = ['keywords'] as const satisfies readonly (keyof ReturnType<typeof productColumns>)[];
+export const spreadSecretColumns = ['shareCode'] as const satisfies readonly (keyof ReturnType<typeof shareColumns>)[];
+
+export type SpreadSecretColumn = (typeof spreadSecretColumns)[number];
+
+/**
+ * Product columns only the server reads: `keywords`, the search column `productColumns` gives every product table, which
+ * its SQL filters on, and `sharedBy` of a shareable one, which `~unshare` checks. Response schemas, `servedColumns` and
+ * `servedRow` leave them out, and the CDC worker strips them from the row image. They hold no secret, and logs keep them.
+ */
+export const serverOnlyColumns = ['keywords', 'sharedBy'] as const satisfies readonly (keyof (ReturnType<typeof productColumns> &
+  ReturnType<typeof shareColumns>))[];
 
 export type ServerOnlyColumn = (typeof serverOnlyColumns)[number];
 
 /** A column name that ends like a stored secret. `tokenId` and `hashedAt` are references and stamps and do not match. */
-export const secretColumnPattern = /(hash|secret|jwk|token|password)$/i;
+export const secretColumnPattern = /(hash|secret|jwk|token|password|sharecode)$/i;
 
 export type SecretColumnTable = keyof typeof secretColumns;
 

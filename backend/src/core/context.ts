@@ -113,6 +113,8 @@ export type Env = {
     proof?: { type: ProofType; id: string };
     /** The content of this browser's step-up cookie (`userGuard` only): the session's step-up stamp counts only with it. */
     stepUpCookie?: string;
+    /** The share code a visitor's request presents, which `accessFrom` hands to the permission engine; an actor's access drops it. */
+    shareCode?: string;
     /** The installed LTI tool the request acts as, with its registration and approval (`ltiToolGuard` only). */
     ltiInstallation?: LtiInstallationRecord;
     requestId: string;

@@ -1,0 +1,265 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d5b3bd46-8def-46b8-9762-6fc6134e1003",
+  "prevIds": [
+    "6c279012-0137-4a53-a947-5a80549a664b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "share_code"
+      ],
+      "writes": [
+        "s|col|public.attachments.share_code",
+        "n|col|public.attachments.share_code",
+        "e|col|public.attachments.share_code"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "shared"
+      ],
+      "writes": [
+        "s|col|public.attachments.shared",
+        "n|col|public.attachments.shared",
+        "e|col|public.attachments.shared"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "shared_by"
+      ],
+      "writes": [
+        "s|col|public.attachments.shared_by",
+        "n|col|public.attachments.shared_by",
+        "e|col|public.attachments.shared_by"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "share_ends_at"
+      ],
+      "writes": [
+        "s|col|public.attachments.share_ends_at",
+        "n|col|public.attachments.share_ends_at",
+        "e|col|public.attachments.share_ends_at"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_share_code_index"
+      ],
+      "writes": [
+        "s|idx|public.attachments_share_code_index",
+        "n|idx|public.attachments_share_code_index",
+        "e|idx|public.attachments_share_code_index",
+        "n|rel|public.attachments_share_code_index"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.share_code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|fk|public.attachments.attachments_shared_by_actors_id_fkey",
+        "n|fk|public.attachments.attachments_shared_by_actors_id_fkey",
+        "e|fk|public.attachments.attachments_shared_by_actors_id_fkey",
+        "n|con|public.attachments.attachments_shared_by_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|tbl|public.actors",
+        "n|sch|public",
+        "n|col|public.attachments.shared_by",
+        "n|col|public.actors.id",
+        "e|uniqueness|public.actors.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|ck|public.attachments.attachments_shared_check",
+        "n|ck|public.attachments.attachments_shared_check",
+        "e|ck|public.attachments.attachments_shared_check",
+        "n|con|public.attachments.attachments_shared_check"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.shared",
+        "n|col|public.attachments.share_code"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "share_code",
+        "type": "varchar(12)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "shared",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "shared_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "share_ends_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "attachments_share_code_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "share_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"share_code\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "attachments_shared_by_actors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "shared_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "attachments_shared_check",
+        "value": "\"shared\" = (\"share_code\" is not null)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

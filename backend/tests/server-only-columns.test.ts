@@ -1,8 +1,8 @@
-import { appConfig, type ProductEntityType } from 'shared';
+import { appConfig, type ProductEntityType, visitorViews } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { serverOnlyColumns } from '#/db/secret-columns';
+import { serverOnlyColumns, spreadSecretColumns } from '#/db/secret-columns';
 import { hasPublishedAt } from '#/db/utils/published-predicate';
 import { env } from '#/env';
 import { buildInsertableProduct } from '#/mocks';
@@ -27,9 +27,13 @@ interface Case {
   shows: () => string[];
 }
 
+/** The names no answer carries: the server-only columns and the share code. */
+const unservedNames = [...serverOnlyColumns, ...spreadSecretColumns];
+
 /**
- * Response schemas omit `serverOnlyColumns`, but no answer is held to its schema at runtime. These look for the names
- * at any depth in the raw bodies of every product's list, range read and single read, and of the template's writes.
+ * Response schemas omit `serverOnlyColumns` and the share code, but no answer is held to its schema at runtime. These
+ * look for the names at any depth in the raw bodies of every product's list, range read and single read, and of the
+ * template's writes, and for the code of each shared row in their text.
  */
 describe('Server-only columns in responses', async () => {
   const call = await createAppClient();
@@ -58,6 +62,8 @@ describe('Server-only columns in responses', async () => {
   let tenant: TestTenant;
   let restoreEnv: () => void;
   const seeded = new Map<ProductEntityType, { plan: TestEntityHierarchyPlan; liveId: string; deletedId: string }>();
+  // The live row of each type with a visitor view is shared under its code.
+  const shareCodes = new Map<ProductEntityType, string>();
   const created = { attachmentId: generateId(), bundleId: generateId() };
 
   const organizationPath = () => `/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`;
@@ -81,6 +87,9 @@ describe('Server-only columns in responses', async () => {
       const table = getEntityTable(entityType);
       const now = new Date().toISOString();
       const [liveId, deletedId] = [generateId(), generateId()];
+      const shareCode = visitorViews[entityType] ? `9${generateId().replaceAll('-', '').slice(-11)}` : undefined;
+      if (shareCode) shareCodes.set(entityType, shareCode);
+      const share = (seq: number) => (shareCode && seq === 1 ? { shareCode, shared: true, sharedBy: tenant.user.id } : {});
       const row = (id: string, seq: number, deletedAt: string | null) =>
         buildInsertableProduct(
           entityType,
@@ -94,6 +103,7 @@ describe('Server-only columns in responses', async () => {
             deletedAt,
             seq,
             ...(hasPublishedAt(table) && { publishedAt: now }),
+            ...share(seq),
           },
           `server-only-${entityType}-${seq}`,
         );
@@ -155,6 +165,13 @@ describe('Server-only columns in responses', async () => {
       shows: () => [created.attachmentId],
     },
     {
+      route: 'PATCH a shared attachment',
+      send: () =>
+        send(`${attachments()}/${seededRows('attachment').liveId}`, { method: 'PATCH', body: { ops: { name: 'Shared' }, stx: mockStxFor('name') } }),
+      status: 200,
+      shows: () => [seededRows('attachment').liveId],
+    },
+    {
       route: 'POST attachments:batch-update',
       send: () =>
         send(`${attachments()}:batch-update`, {
@@ -206,6 +223,7 @@ describe('Server-only columns in responses', async () => {
 
     const text = JSON.stringify(body);
     for (const id of shows()) expect(text).toContain(id);
-    expect(keysNamed(body, serverOnlyColumns)).toEqual([]);
+    expect(keysNamed(body, unservedNames)).toEqual([]);
+    for (const code of shareCodes.values()) expect(text).not.toContain(code);
   });
 });

@@ -45,6 +45,7 @@ export type {
   PublicReadGrants,
   RowConditionName,
   SubjectForPermission,
+  VisitorViews,
 } from './src/permissions/index.ts';
 export {
   type Access,
@@ -75,6 +76,7 @@ export {
   resolveHierarchy,
   scopeAllows,
   validateAncestorScope,
+  visitorViews,
 } from './src/permissions/index.ts';
 export { draftVisibleTo, isUnpublishedDraft } from './src/published-rows.ts';
 export { isSeenTracked, seenGroupingChannelTypes } from './src/sync/seen-tracked.ts';

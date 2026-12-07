@@ -6,6 +6,7 @@ import { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hier
 import type { PublicReadGrants } from './public-read.ts';
 import { isRowCondition } from './row-conditions.ts';
 import type { ChannelPolicyBuilder, EntityPolicies, PolicyCallback, PolicyConfiguration, PolicyEntry, PolicyMatrix, PolicySetter } from './types.ts';
+import type { VisitorViews } from './visitor-views.ts';
 
 const createChannelPolicyBuilder = (entityType: EntityType, channelType: ChannelEntityType, roles: readonly EntityRole[], entries: PolicyEntry[]) => {
   const builder: Record<string, PolicySetter> = {};
@@ -47,15 +48,16 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
 export interface PermissionsConfigResult {
   policyMatrix: PolicyMatrix;
   publicReadGrants: PublicReadGrants;
+  visitorViews: VisitorViews;
   /** Derived from the matrix: the access scope vocabulary for API keys and access tokens. @see access-scopes.ts */
   accessScopes: AccessScopes;
 }
 
 /**
- * Builds the policy matrix, the public read grants and the access scopes from the app's callback, which runs once per
- * channel and product type and once for `user`; an omitted action denies. @see public-read.ts
- * @throws Error for a channel role set twice on one type, a `user` cell other than `read: 1`, public read on `user`, and
- * when the callback throws for `user`.
+ * Builds the policy matrix, the public read grants, the visitor views and the access scopes from the app's callback,
+ * which runs once per channel and product type and once for `user`; an omitted action denies. @see public-read.ts
+ * @throws Error for a channel role set twice on one type, a `user` cell other than `read: 1`, public read on `user`, a
+ * visitor view on anything but a product type, and when the callback throws for `user`.
  */
 export const configurePermissions = (
   entityTypes: readonly EntityType[],
@@ -64,6 +66,7 @@ export const configurePermissions = (
 ): PermissionsConfigResult => {
   const policies: PolicyMatrix = {};
   const publicReadGrants: PublicReadGrants = {};
+  const visitorViews: VisitorViews = {};
 
   const { channelEntityTypes, getRoles } = resolveHierarchy(overrides);
 
@@ -82,6 +85,13 @@ export const configurePermissions = (
         if (publicReadGrants[entityType]) throw new Error(`[Permission] publicRead() called twice for "${entityType}"`);
         publicReadGrants[entityType] = true;
       },
+      visitorView: () => {
+        if (entityType === 'user' || channelEntityTypes.some((type) => type === entityType)) {
+          throw new Error(`[Permission] visitorView() on "${entityType}": a share link opens one product row, never a channel or a person.`);
+        }
+        if (visitorViews[entityType]) throw new Error(`[Permission] visitorView() called twice for "${entityType}"`);
+        visitorViews[entityType] = true;
+      },
     };
 
     try {
@@ -98,7 +108,7 @@ export const configurePermissions = (
     if (entries.length > 0) policies[entityType] = entries;
   }
 
-  return { policyMatrix: policies, publicReadGrants, accessScopes: deriveAccessScopes(policies) };
+  return { policyMatrix: policies, publicReadGrants, visitorViews, accessScopes: deriveAccessScopes(policies) };
 };
 
 /** The policy matrix alone, without public read grants: for tests and callers driving the engine with synthetic policies. */
