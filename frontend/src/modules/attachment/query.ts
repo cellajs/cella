@@ -11,6 +11,7 @@ import type {
   CreateAttachmentInput,
   CreateAttachmentVars,
   DeleteAttachmentVars,
+  ShareAttachmentVars,
   UpdateAttachmentFullVars,
   UpdateAttachmentVars,
 } from '~/modules/attachment/query-mutations';
@@ -19,6 +20,8 @@ import {
   batchUpdateAttachmentsMutationFn,
   createAttachmentsMutationFn,
   deleteAttachmentsMutationFn,
+  shareAttachmentMutationFn,
+  unshareAttachmentMutationFn,
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
@@ -70,7 +73,7 @@ const invalidateOrgLists = (queryClient: QueryClient, organizationId: string) =>
   invalidateIfLastMutation(queryClient, keys.all, keys.list.org(organizationId));
 
 /** Writes an edit into the cached row of the org lists and the detail. */
-const patchCachedAttachment = (queryClient: QueryClient, organizationId: string, row: Attachment, ops: UpdateAttachmentVars['ops']) => {
+const patchCachedAttachment = (queryClient: QueryClient, organizationId: string, row: Attachment, ops: Partial<Attachment>) => {
   const patched = { ...row, ...ops, updatedAt: new Date().toISOString() };
   cacheUpdate(keys.list.org(organizationId), [patched]);
   writeKeepingMark(queryClient, keys.detail.byId(row.id), () => patched);
@@ -139,6 +142,9 @@ const subscribeToAttachments = (onChange: () => void) =>
 export const useCachedAttachmentKey = (attachmentId: string | undefined, variant: keyof Attachment['keys']) =>
   useSyncExternalStore(subscribeToAttachments, () => (attachmentId ? (findAttachmentInCache(attachmentId)?.keys[variant] ?? null) : null));
 
+/** A cached attachment, current as it changes in the cache; undefined while none is cached. */
+export const useCachedAttachment = (attachmentId: string) => useSyncExternalStore(subscribeToAttachments, () => findAttachmentInCache(attachmentId));
+
 /** An attachment by id from the cache, else from the permission-checked endpoint; null when it is gone or denied. */
 export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>
   queryClient
@@ -164,6 +170,7 @@ export const useGroupAttachments = (tenantId: string | undefined, organizationId
 };
 
 type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
+type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 type UpdateData = Awaited<ReturnType<typeof updateAttachmentMutationFn>>;
 type DeleteData = Awaited<ReturnType<typeof deleteAttachmentsMutationFn>>;
 
@@ -311,6 +318,41 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
   };
 
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
+};
+
+/** Writes a share's served mark into the cached row: the write's own echo fetches nothing. */
+const patchCachedShare = (
+  queryClient: QueryClient,
+  { organizationId, id }: ShareAttachmentVars,
+  mark: Pick<Attachment, 'shared' | 'shareEndsAt'>,
+) => {
+  const cached = findAttachmentInCache(id);
+  if (cached) patchCachedAttachment(queryClient, organizationId, cached, mark);
+};
+
+/**
+ * `~share` and `~unshare` need the server: they never pause, queue or replay, and take no mutation defaults.
+ * `gcTime: 0` drops a share from the mutation cache, its link with it, once its control unmounts.
+ */
+const shareMutationOptions = { networkMode: 'always', retry: false, gcTime: 0 } as const;
+
+/** Shares an attachment; the answer's link is the caller's to keep. */
+export const useAttachmentShareMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation<ShareData, ApiError, ShareAttachmentVars>({
+    ...shareMutationOptions,
+    mutationFn: shareAttachmentMutationFn,
+    onSuccess: ({ shareEndsAt }, variables) => patchCachedShare(queryClient, variables, { shared: true, shareEndsAt }),
+  });
+};
+
+export const useAttachmentUnshareMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, ShareAttachmentVars>({
+    ...shareMutationOptions,
+    mutationFn: unshareAttachmentMutationFn,
+    onSuccess: (_data, variables) => patchCachedShare(queryClient, variables, { shared: false, shareEndsAt: null }),
+  });
 };
 
 /** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
