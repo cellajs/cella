@@ -1,6 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { batchCreateAttachments, type ListNotificationsResponse, listNotifications } from 'sdk';
-import { publicReadGrants } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
@@ -14,7 +13,7 @@ import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { runDigest } from '#/modules/notification/operations/run-digest';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { defaultHeaders, memberRole, overrideConfig } from '../fixtures';
+import { defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, mailsTo } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
@@ -172,14 +171,7 @@ describe('Notification access', async () => {
     });
   });
 
-  it("must not mail a left organization's mention via the instant email, even on a row anyone may read", async () => {
-    // A public row reads for any account, so only the organization's membership keeps the leaver out.
-    onTestFinished(overrideConfig(publicReadGrants, { attachment: true }));
-    await adminDb.update(attachmentsTable).set({ public: true }).where(eq(attachmentsTable.id, attachmentIds.mentioning));
-    onTestFinished(
-      async () => void (await adminDb.update(attachmentsTable).set({ public: false }).where(eq(attachmentsTable.id, attachmentIds.mentioning))),
-    );
-
+  it("must not mail a left organization's mention via the instant email", async () => {
     await fanOutMention();
     expect(mailsTo(leaver.email)).toEqual([]);
     const leaverRows = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, leaver.id));

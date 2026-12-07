@@ -158,12 +158,9 @@ interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   bySlug?: boolean;
   /**
    * Locks the row until the caller's transaction ends; needs a read-write transaction. A channel is locked `FOR
-   * UPDATE`, so a create that holds its home's `public` under `forShare` waits for the write or the write for it; a
-   * product `FOR NO KEY UPDATE`, so inserts that reference it do not wait.
+   * UPDATE`. A product is locked `FOR NO KEY UPDATE`: inserts that reference it do not wait.
    */
   forUpdate?: boolean;
-  /** Holds the row against a `forUpdate` of a channel until the caller's transaction ends, for the create that reads its home's `public`. */
-  forShare?: boolean;
 }
 
 /** The live-row condition of a lookup inside one tenant. */
@@ -182,7 +179,7 @@ const lookupWhere = (table: AnyPgTable & { tenantId: PgColumn }, tenantId: strin
  */
 export const resolveEntity = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
-  { entityType, identifier, tenantId, bySlug = false, forUpdate = false, forShare = false }: ResolveEntityOpts<T>,
+  { entityType, identifier, tenantId, bySlug = false, forUpdate = false }: ResolveEntityOpts<T>,
 ): Promise<EntityModel<T> | undefined> => {
   const table: ResolvableTable & { tenantId: PgColumn } = getEntityTable(entityType);
 
@@ -196,8 +193,7 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
     // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
     .from(table as any)
     .where(lookupWhere(table, tenantId, identity));
-  const lock = forUpdate ? (isProduct(entityType) ? 'no key update' : 'update') : forShare ? 'key share' : undefined;
-  const [entity] = lock ? await query.for(lock) : await query;
+  const [entity] = forUpdate ? await query.for(isProduct(entityType) ? 'no key update' : 'update') : await query;
   return entity as EntityModel<T> | undefined;
 };
 

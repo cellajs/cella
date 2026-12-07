@@ -62,8 +62,7 @@ export const assertTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 
 /**
  * Rejects sharing with the public in a tenant whose kind shares nothing (`appConfig.tenantKinds`): a demo hosts no page
- * for anyone. Binds system admins too. `~share` calls it, as does an app's write that sets a row's `public`. A public
- * read gets the same rule from `publicTenantRead`.
+ * for anyone. Binds system admins too. `~share` calls it. A visitor's read gets the same rule from `publicTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
 export const assertTenantPublicSharing = ({ kind }: { kind: TenantKind }): void => {

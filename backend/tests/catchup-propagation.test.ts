@@ -49,7 +49,7 @@ describe('Catchup propagation hints', async () => {
   /** An attachment row of `home`, stamped at `seq`. */
   const attachmentRow = (home: { tenantId: string }, homePlan: TestEntityHierarchyPlan, createdBy: string, seq: number, overrides = {}) => {
     const id = generateId();
-    const columns = { id, tenantId: home.tenantId, ...homePlan.channelIdColumns, createdBy, updatedBy: null, deletedBy: null, public: false };
+    const columns = { id, tenantId: home.tenantId, ...homePlan.channelIdColumns, createdBy, updatedBy: null, deletedBy: null };
     return buildInsertableProduct('attachment', { ...columns, seq, ...overrides }, id);
   };
 

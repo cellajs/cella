@@ -1,4 +1,4 @@
-export { accessScopes, policyMatrix, publicReadGrants, visitorViews } from '../../config/permissions-config.ts';
+export { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
 export { allActionsAllowed } from './action-helpers.ts';
 export { archiveVeto } from './archive-veto.ts';
@@ -21,7 +21,6 @@ export { MissingAncestorError } from './missing-ancestor-error.ts';
 export type { PermissionsConfigResult } from './policy-matrix.ts';
 // `configurePolicyMatrix`, `getAllDecisions` and `checksUnderBindings` are test-only; they live at `shared/testing/policies`, not on this barrel.
 export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
-export type { PublicReadGrants } from './public-read.ts';
 export type { RowConditionName } from './row-conditions.ts';
 export { isRowCondition } from './row-conditions.ts';
 export type { PolicyCallback, PolicyCell, PolicyCellInput, PolicyMatrix } from './types.ts';

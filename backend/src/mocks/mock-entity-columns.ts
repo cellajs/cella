@@ -44,7 +44,6 @@ type MockProductColumns<T extends ProductEntityType> = MockTenantEntityColumns<T
   updatedBy: string | null;
   deletedAt: string | null;
   deletedBy: string | null;
-  public: boolean;
   seq: number;
 };
 
@@ -62,7 +61,6 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
     updatedBy: options.updatedBy === undefined ? createdBy : options.updatedBy,
     deletedAt: options.deletedAt ?? null,
     deletedBy: options.deletedBy ?? null,
-    public: options.public ?? false,
     seq: options.seq ?? faker.number.int({ min: 1, max: 500 }),
   };
 };
@@ -78,7 +76,6 @@ type MockChannelColumns<T extends ChannelEntityType> = MockTenantEntityColumns<T
   createdBy: string | null;
   updatedBy: string | null;
   publishedAt: string | null;
-  public: boolean;
   archived: boolean;
   toolsConfig: ToolsConfig;
   path: string | null;
@@ -101,7 +98,6 @@ export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, o
     createdBy: options.createdBy ?? null,
     updatedBy: options.updatedBy ?? null,
     publishedAt: options.publishedAt === undefined ? base.createdAt : options.publishedAt,
-    public: options.public ?? false,
     archived: options.archived ?? false,
     toolsConfig: options.toolsConfig ?? {},
     path: hierarchy.computeChannelPath(entityType, { id: base.id, ...options.channelIds }),

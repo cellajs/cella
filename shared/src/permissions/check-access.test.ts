@@ -22,7 +22,7 @@ const membership: AccessMembership = {
 } as AccessMembership;
 
 const subject = (id = 'a1'): SubjectForPermission =>
-  ({ entityType: 'attachment', id, channelIds, row: { createdBy: 'u1', public: false, ...unboundColumns('attachment') } }) as never;
+  ({ entityType: 'attachment', id, channelIds, row: { createdBy: 'u1', ...unboundColumns('attachment') } }) as never;
 
 const admin = (scopes: readonly AccessScope[] | null): Access => ({ actorId: 'u1', memberships: [membership], scopes });
 

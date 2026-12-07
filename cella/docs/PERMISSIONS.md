@@ -37,7 +37,7 @@ Creator-only rules compare the user with the row's `createdBy` value.
 │  │ hierarchy-config.ts           │  │ permissions-config.ts               │  │
 │  │   kinds, ancestor chains,     │  │   policy matrix: entity × channel   │  │
 │  │   roles, elevated roles       │  │   × role → 0 | 1 | 'own'            │  │
-│  │                               │  │   public read per entity type       │  │
+│  │                               │  │   visitor view per product type     │  │
 │  └──────────────┬────────────────┘  └────────────────┬────────────────────┘  │
 │                 │                                    │                       │
 │                 └────────────────┬───────────────────┘                       │
@@ -51,7 +51,7 @@ Creator-only rules compare the user with the row's `createdBy` value.
 │      │       1           → grant                                │            │
 │      │       condition   → grant iff the row matches            │            │
 │      │       0           → nothing                              │            │
-│      │  4. public, share    widens `read` only                  │            │
+│      │  4. share            widens `read` only                  │            │
 │      │  5. emit `can`       one boolean per action              │            │
 │      └───┬───────────┬────────────────┬────────────────┬────────┘            │
 │          │           │                │                │                     │
@@ -95,7 +95,7 @@ export const hierarchy = createEntityHierarchy(roles)
 You declare what each role may do in **`shared/config/permissions-config.ts`**, the matrix:
 
 ```ts
-export const { policyMatrix, publicReadGrants, accessScopes } = configurePermissions(
+export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(
   appConfig.entityTypes,
   ({ entityType, channels }) => {
     switch (entityType) {
@@ -166,21 +166,12 @@ Each ancestor channel id of a subject is **tri-state**:
 
 ## Row conditions
 
-Three mechanisms read the row's columns:
+Two mechanisms read the row's columns:
 
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
-- **Public read:** widens only `read`, to rows whose `public` flag is set, for any actor, anonymous included.
 - **Share:** widens only a visitor's `read`, to the one row whose share code the visitor presents.
 
-The set is **closed** to `own`, `public` and `shared`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
-
-You declare public read per entity type with `publicRead()`. The server keeps each row's flag equal to its home channel's:
-
-- **Create or move:** the row takes its home's flag.
-- **Channel flag change:** rewrites the rows homed there in the same transaction, soft-deleted ones included, up to a row cap.
-- **Going private:** readers who had a row through its flag alone lose it, as they lose a row that moves.
-
-The file of a public row signs for a visitor on the anonymous presign route, which the same grant decides. An app that declares no public read on attachments signs nothing there.
+The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
 
 You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` mark and its end; the code itself reaches no response, log or stream.
 
@@ -213,7 +204,7 @@ The engine refuses a bound row asked about directly, system admins included, and
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
 | Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
-| Files | The presign route signs a bound file for a reader of its host. Anonymous presign and bundle exports refuse it, and the share-link preview shows it as private |
+| Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and the share-link preview shows it as private |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |
 | Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
 | Collaborative editing | The Yjs relay refuses it |
@@ -255,7 +246,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
 | Create | `canCreateEntity` | No row exists yet. The subject describes the would-be placement | 403 |
 | Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Collection read | `buildCollectionReadWhere` | Compiles readable scope, row conditions, and public read into one SQL predicate, which leaves drafts out. Never loads rows to reject them. | An empty list |
+| Collection read | `buildCollectionReadWhere` | Compiles readable scope and row conditions into one SQL predicate, which leaves drafts out. Never loads rows to reject them. | An empty list |
 | SSE dispatch | `accessDecisions` | One `checkAccessFanout` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
 | Catchup views | `resolveViewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
 
@@ -263,7 +254,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 When an actor loses access during a Yjs session, the socket closes as its short-lived token expires, and a reconnect is authorized again.
 
-Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization that is bound to no host. If you add an `own` or `public` read cell, scope them yourself, or they count rows a viewer cannot list.
+Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization that is bound to no host. If you add an `own` read cell, scope them yourself, or they count rows a viewer cannot list.
 
 ### Guards
 

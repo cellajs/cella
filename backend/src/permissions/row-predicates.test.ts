@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, pgTable, varchar } from 'drizzle-orm/pg-core';
+import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   type Access,
   appConfig,
@@ -11,7 +11,6 @@ import {
   type PolicyCellInput,
   type PolicyMatrix,
   type ProductEntityType,
-  type PublicReadGrants,
   type SubjectForPermission,
   toColumnName,
 } from 'shared';
@@ -56,8 +55,6 @@ const rootColumnName = toColumnName(rootIdKey);
 const baseColumns = {
   id: varchar('id').primaryKey(),
   createdBy: varchar('created_by'),
-  // Public readability, denormalized onto the row exactly as `productColumns` carries it.
-  public: boolean('public').notNull().default(false),
   [rootIdKey]: varchar(rootColumnName).notNull(),
   // Intermediate nullable ancestors (always null here, rows home at homeType or root), so the
   // compiled scope conditions of elevated intermediate-channel grants find their columns.
@@ -81,20 +78,12 @@ interface ParityRow {
   id: string;
   homeChannelId: string | null;
   createdBy: string | null;
-  public: boolean;
 }
 
-/** Fixed row set: every home-channel (or the single org) × creator × public-or-not. */
+/** Fixed row set: every home-channel (or the single org) × creator. */
 const homeSlots: (string | null)[] = homeType ? homeInstances : [null];
 const parityRows: ParityRow[] = homeSlots.flatMap((homeChannelId) =>
-  [...users, null].flatMap((createdBy) =>
-    [false, true].map((isPublic) => ({
-      id: `${homeChannelId ?? 'root'}:${createdBy ?? 'nobody'}:${isPublic ? 'public' : 'private'}`,
-      homeChannelId,
-      createdBy,
-      public: isPublic,
-    })),
-  ),
+  [...users, null].map((createdBy) => ({ id: `${homeChannelId ?? 'root'}:${createdBy ?? 'nobody'}`, homeChannelId, createdBy })),
 );
 
 /** Deterministic PRNG (mulberry32) so failures reproduce exactly. */
@@ -135,8 +124,6 @@ interface Scenario {
   memberships: MembershipBaseModel[];
   userId: string | undefined;
   isSystemAdmin: boolean;
-  /** Public read grant for `attachment`, or none. */
-  publicGrants: PublicReadGrants;
 }
 
 const scenarioAccess = (scenario: Scenario): Access<MembershipBaseModel> =>
@@ -153,9 +140,6 @@ const membership = (channelType: ChannelEntityType, channelId: string, role: Ent
     channelIds: { organizationId: rootId },
   });
 
-/** A public read grant on `attachment`, in ~30% of scenarios. */
-const randomPublicGrants = (random: () => number): PublicReadGrants => (random() < 0.3 ? { attachment: true } : {});
-
 const randomScenario = (random: () => number): Scenario => {
   const anonymous = random() < 0.1;
   if (anonymous) {
@@ -165,7 +149,6 @@ const randomScenario = (random: () => number): Scenario => {
       userId: undefined,
       // The actor union makes an anonymous system administrator unrepresentable.
       isSystemAdmin: false,
-      publicGrants: randomPublicGrants(random),
     };
   }
 
@@ -182,7 +165,6 @@ const randomScenario = (random: () => number): Scenario => {
     userId: pick(random, users),
     // System administrators may have no membership; collection access must still match row access.
     isSystemAdmin: random() < 0.15,
-    publicGrants: randomPublicGrants(random),
   };
 };
 
@@ -191,8 +173,8 @@ const rowSubject = (row: ParityRow): SubjectForPermission => ({
   id: row.id,
   createdBy: row.createdBy,
   channelIds: { [root]: rootId, ...(homeType && row.homeChannelId !== null ? { [homeType]: row.homeChannelId } : {}) },
-  // Row data every row-derived rule reads: `'own'` via createdBy, public read via the public flag, and no host.
-  row: { createdBy: row.createdBy, public: row.public, ...unboundColumns('attachment') },
+  // Row data every row-derived rule reads: `'own'` via createdBy, and no host.
+  row: { createdBy: row.createdBy, ...unboundColumns('attachment') },
 });
 
 /** Path 1: the engine's per-row read decision. */
@@ -202,7 +184,6 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
     const { can } = getAllDecisions(scenario.policies, scenario.memberships, rowSubject(row), {
       actorId: scenario.userId,
       isSystemAdmin: scenario.isSystemAdmin,
-      publicGrants: scenario.publicGrants,
     });
     if (can.read) readable.add(row.id);
   }
@@ -212,10 +193,7 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
 /** Path 2: the compiled SQL predicate executed against Postgres. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
   const access = scenarioAccess(scenario);
-  const filter = resolveCollectionReadFilter(access, 'attachment', rootId, undefined, {
-    policies: scenario.policies,
-    publicGrants: scenario.publicGrants,
-  });
+  const filter = resolveCollectionReadFilter(access, 'attachment', rootId, undefined, { policies: scenario.policies });
   const where = buildCollectionReadWhere(filter, parityTable, access, rootId);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
@@ -233,7 +211,6 @@ beforeAll(async () => {
     create table test_permission_parity_rows (
       id varchar primary key,
       created_by varchar,
-      public boolean not null default false,
       ${rootColumnName} varchar not null${homeColumnName ? `,\n      ${homeColumnName} varchar not null` : ''}${intermediateColumnsDdl}
     )
   `),
@@ -241,7 +218,6 @@ beforeAll(async () => {
   const values = parityRows.map((r) => ({
     id: r.id,
     createdBy: r.createdBy,
-    public: r.public,
     [rootIdKey]: rootId,
     ...(homeIdKey && r.homeChannelId !== null ? { [homeIdKey]: r.homeChannelId } : {}),
   }));
@@ -260,9 +236,7 @@ describe('row-condition parity: engine check ⊆⊇ compiled SQL', () => {
       const scenario = randomScenario(random);
       const label = `seed 0xa11ce scenario ${i} (memberships: ${scenario.memberships
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
-        .join(', ')}; user: ${scenario.userId ?? 'anonymous'}; sysadmin: ${scenario.isSystemAdmin}; public: ${
-        scenario.publicGrants.attachment ?? 'none'
-      })`;
+        .join(', ')}; user: ${scenario.userId ?? 'anonymous'}; sysadmin: ${scenario.isSystemAdmin})`;
 
       // Engine ⊆⊇ SQL: identical readable row sets.
       const fromEngine = engineReadableIds(scenario);
@@ -288,7 +262,7 @@ describe('row-condition parity: engine check ⊆⊇ compiled SQL', () => {
             'attachment',
             rootId,
             { homeChannelId: requestedHomeChannel },
-            { policies: scenario.policies, publicGrants: scenario.publicGrants },
+            { policies: scenario.policies },
           );
         } catch {
           // 404: no scope at all for the requested home-channel, so the engine must read no row of it.
@@ -420,7 +394,6 @@ const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityH
   const access = deepAccess(scenario);
   const filter = resolveCollectionReadFilter(access, scenario.entityType ?? deepItem, rootId, undefined, {
     policies: scenario.policies,
-    publicGrants: {},
     hierarchy: deepHierarchy,
   });
   const where = buildCollectionReadWhere(filter, deepParityTable, access, rootId);
@@ -486,7 +459,7 @@ describe('deep-chain parity: intermediate ancestor grants agree between engine a
   it('an explicitly requested home-channel narrows a sysadmin read like any other', async () => {
     const sysadmin: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: true, memberships: [], scopes: null };
     const sqlIdsFor = async (requested: { homeChannelId?: string; homeChannelIds?: string[] }) => {
-      const rules = { policies: deepPolicies(() => 0), publicGrants: {}, hierarchy: deepSubtreeHierarchy };
+      const rules = { policies: deepPolicies(() => 0), hierarchy: deepSubtreeHierarchy };
       const filter = resolveCollectionReadFilter(sysadmin, deepItem, rootId, requested, rules);
       const where = buildCollectionReadWhere(filter, deepParityTable, sysadmin, rootId);
       const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
@@ -591,7 +564,6 @@ const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
 const dispatchRow = (row: ParityRow): PermissionRowData => ({
   id: row.id,
   createdBy: row.createdBy,
-  public: row.public,
   ...unboundColumns('attachment'),
   ...rowChannelColumns(row),
   organizationId: rootId,

@@ -15,7 +15,7 @@ vi.mock('shared', async (importOriginal) => {
       shared.policyMatrix,
       accesses.map((access) => ('visitor' in access ? { memberships: [] } : access)),
       subject,
-      { publicGrants: shared.publicReadGrants, productBindings },
+      { productBindings },
     ).map((can) => can[action]);
   return { ...shared, checkAccessFanout, bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings) };
 });

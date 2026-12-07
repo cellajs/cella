@@ -58,7 +58,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
     for (const [index, { stx, draft, ...att }] of fresh.entries()) {
       attachmentContract.assertBlockFields(att, organization.id);
 
-      // The ancestor columns and the public flag come from the home channel's own row, held until the insert commits.
+      // The ancestor columns come from the home channel's own row.
       const { columns: placement } = await resolvePlacement(placeCtx, 'attachment', att);
 
       const attachment = {

@@ -7,7 +7,7 @@ import type { VisitorView } from '#/modules/entities/visitor-view';
 import { pick } from '#/utils/pick';
 
 /** The word a link preview names a file's kind with. */
-export const kindWords: Record<FileKindName, string> = {
+const kindWords: Record<FileKindName, string> = {
   spreadsheet: 'Spreadsheet',
   presentation: 'Presentation',
   archive: 'Archive',

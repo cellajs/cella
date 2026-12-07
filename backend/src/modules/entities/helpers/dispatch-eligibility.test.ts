@@ -10,7 +10,7 @@ import { memberRole } from '../../../../tests/fixtures';
 // it wrote: the sweep then reaches the decision `readerFrames` takes again for a row's author.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { appConfig, hierarchy, publicReadGrants } = shared;
+  const { appConfig, hierarchy } = shared;
   const { configurePolicyMatrix } = await import('shared/testing/policies');
   const { getDecisionsForAccesses } = await import('shared/permissions/engine/resolve-access');
   const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
@@ -23,8 +23,6 @@ vi.mock('shared', async (importOriginal) => {
       policies,
       accesses.map((access) => ('visitor' in access ? { memberships: [] } : access)),
       subject,
-      // Cella grants no public read on attachments, so the sweep's public bit pins a decision only with one granted here.
-      { publicGrants: { ...publicReadGrants, attachment: true } },
     ).map((can) => can[action]);
   return { ...shared, checkAccessFanout };
 });
@@ -146,7 +144,6 @@ describe('dispatch batch eligibility: randomized parity sweep', () => {
       const rows = Array.from({ length: rowCount }, (_, i) =>
         attachmentRow(`att-${iteration}-${i}`, random() < 0.7 ? eventOrg : pick(orgs), {
           createdBy: random() < 0.2 ? null : pick(users),
-          public: random() < 0.3,
           ...(random() < 0.15 ? { publishedAt: null } : random() < 0.3 ? { publishedAt: '2026-07-01T00:00:00Z' } : {}),
         }),
       );

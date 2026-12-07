@@ -149,8 +149,8 @@ async function fanOutRow(
 
 /**
  * Keep only recipients who belong to the row's organization and may read the row, then drop candidates other than
- * mentions whose home membership is muted. A public row reads for any id, so a candidate that names no user, or a user
- * outside the organization (whose row the inbox would never list), is left out by the lookup and the membership.
+ * mentions whose home membership is muted. A candidate that names no user, or a user outside the organization (whose row
+ * the inbox would never list), is left out by the lookup and the membership.
  */
 async function filterByReadAccess(
   tenantId: string,

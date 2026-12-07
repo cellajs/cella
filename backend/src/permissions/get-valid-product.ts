@@ -52,7 +52,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
     throw notFound();
   }
 
-  // The entity doubles as `row`, so 'own' row conditions and public read grants evaluate from real row data.
+  // The entity doubles as `row`, so row conditions evaluate from real row data.
   const subject = buildSubjectFromEntity(entityType, entity);
   const access = accessFrom(ctx);
 

@@ -26,8 +26,8 @@ export const inRequestScope = (ctx: ScopeContext, row: { tenantId: string; organ
   return true;
 };
 
-/** How a channel is looked up: by slug in place of its id, and locked until the caller's transaction ends, `forUpdate` to write it or `forShare` to hold its `public`. */
-type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean; forShare?: boolean };
+/** How a channel is looked up: by slug in place of its id, and `forUpdate` locked until the caller's transaction ends, to write it. */
+type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };
 
 /**
  * Looks a channel entity up by ID (or slug when `bySlug`) inside the context's tenant; throws 404 when it is missing or
@@ -39,10 +39,10 @@ export const resolveChannelInScope = async <T extends ChannelEntityType>(
   ctx: TenantDbContext,
   entityId: string,
   entityType: T,
-  { bySlug = false, forUpdate = false, forShare = false }: ChannelLookup = {},
+  { bySlug = false, forUpdate = false }: ChannelLookup = {},
 ): Promise<EntityModel<T>> => {
   const { tenantId } = ctx.var;
-  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, tenantId, bySlug, forUpdate, forShare });
+  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, tenantId, bySlug, forUpdate });
   if (!entity) throw new AppError(404, 'not_found', 'warn', { entityType });
   return entity;
 };

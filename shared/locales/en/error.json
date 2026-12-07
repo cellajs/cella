@@ -16,8 +16,6 @@
   "bundle_unavailable.text": "This server cannot pack or store exports.",
   "channel_archived": "Archived",
   "channel_archived.text": "What is archived stays as it is, and nobody new joins it.",
-  "channel_too_large": "Too many items to change at once",
-  "channel_too_large.text": "This change would rewrite more items than one write may touch.",
   "confirm-mfa_expired": "Verification step expired",
   "confirm-mfa_expired.text": "Your verification token has expired or is invalid. Sign in again to continue.",
   "confirm-mfa_not_found": "Verification failed",

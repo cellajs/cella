@@ -30,12 +30,10 @@ export function AttachmentsTableBar({
   queryKey,
 }: AttachmentsTableBarProps) {
   const { t } = useTranslation();
-  // A sub-organization channel homes its uploads on itself; the organization row is the
-  // org. A row holds its home channel's `public`, so the optimistic one starts with it.
+  // A sub-organization channel homes its uploads on itself; the organization row is the org.
   const isOrganization = channel.entityType === 'organization';
   const organizationId = channelOrganizationId(channel);
-  const isPublic = 'public' in channel && channel.public === true;
-  const placement = { ...(!isOrganization && { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id }), public: isPublic };
+  const placement = isOrganization ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
   const { open } = useAttachmentsUploadDialog(channel.tenantId, organizationId, placement);
   const can = useCan();
 

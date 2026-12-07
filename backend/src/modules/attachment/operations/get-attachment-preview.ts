@@ -1,16 +1,11 @@
-import { appConfig, isBoundRow } from 'shared';
-import { fileKindOf } from 'shared/file-kind';
+import { appConfig } from 'shared';
 import { buildNotificationLink } from 'shared/notification-link';
-import { formatBytes } from 'shared/utils/format-bytes';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { homeChannelOf } from '#/db/utils/home-channel';
 import type { LinkedChannel, LinkPreview } from '#/lib/module';
-import { withActorRef } from '#/modules/actors/actor-refs';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
 import { findAttachmentHost, findLinkedAttachment } from '#/modules/attachment/attachment-queries';
-import { kindWords } from '#/modules/attachment/attachment-visitor-view';
-import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findMovedEntityId } from '#/modules/numbering/numbering-queries';
 
 const notFound = () => new AppError(404, 'not_found', 'warn', { entityType: 'attachment', willRedirect: true });
@@ -28,13 +23,7 @@ const openUrl = async (ctx: DbContext, attachment: AttachmentModel) => {
   });
 };
 
-const shortDate = (iso: string) => {
-  const date = new Date(iso);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
-};
-
-/** Unfurl of `/{code}/a7` over a picture of the file's kind, never the file; a private file unfurls as a plain private file. */
+/** Unfurl of `/{code}/a7`: every file unfurls as a plain private file. */
 export async function getAttachmentPreviewOp(ctx: DbContext, channel: LinkedChannel, number: number): Promise<LinkPreview> {
   const found = await findLinkedAttachment(ctx, { channelId: channel.channelId, number });
 
@@ -52,34 +41,13 @@ export async function getAttachmentPreviewOp(ctx: DbContext, channel: LinkedChan
     };
   }
 
-  // Anyone holding one link can try every number of its channel. A private file shows no name, kind, size, uploader or
-  // channel, and neither does a bound one: its host decides who reads it.
-  if (!found.public || isBoundRow('attachment', found)) {
-    return {
-      title: 'Private file',
-      ogTitle: 'Private file',
-      description: 'Only people with access can open this file.',
-      redirectUrl: await openUrl(ctx, found),
-      image: '/static/link-previews/file.jpg',
-      indexable: false,
-    };
-  }
-
-  const attachment = await withActorRef(ctx, found);
-  const linked = await resolveEntity(ctx, { entityType: channel.channelType, identifier: channel.channelId, tenantId: channel.tenantId });
-  if (!linked) throw notFound();
-
-  const kind = fileKindOf(attachment.convertedContentType || attachment.contentType);
-  const { filename } = attachment;
-  const extension = filename.lastIndexOf('.') > 0 ? filename.slice(filename.lastIndexOf('.') + 1).toUpperCase() : kindWords[kind];
-  const added = `added ${shortDate(attachment.createdAt)}${attachment.createdBy ? ` by ${attachment.createdBy.name}` : ''}`;
-
+  // Anyone holding one link can try every number of its channel: a file shows no name, kind, size, uploader or channel.
   return {
-    title: `${kindWords[kind]} in ${linked.name || 'Untitled'}`,
-    ogTitle: attachment.name || filename,
-    description: [extension, attachment.size > 0 && formatBytes(attachment.size), added].filter(Boolean).join(' · '),
+    title: 'Private file',
+    ogTitle: 'Private file',
+    description: 'Only people with access can open this file.',
     redirectUrl: await openUrl(ctx, found),
-    image: `/static/link-previews/${kind}.jpg`,
-    indexable: attachment.public,
+    image: '/static/link-previews/file.jpg',
+    indexable: false,
   };
 }

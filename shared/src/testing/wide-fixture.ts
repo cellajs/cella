@@ -7,7 +7,6 @@ import {
   type PermissionsConfigResult,
   type PolicyCallback,
   type PolicyCellInput,
-  type PublicReadGrants,
   type SubjectForPermission,
 } from '../permissions/index.ts';
 
@@ -57,7 +56,6 @@ type WideChannelBuilder = Record<WideRole, (perms: WidePerms) => void>;
 export interface WidePolicyConfiguration {
   entityType: WideEntityType;
   channels: Record<WideChannelType, WideChannelBuilder>;
-  publicRead: () => void;
   visitorView: () => void;
 }
 
@@ -80,6 +78,3 @@ export const wideSubject = (input: {
   channelIds: Partial<Record<WideChannelType, string | null>>;
   row?: Record<string, unknown>;
 }): SubjectForPermission => ({ ...input }) as unknown as SubjectForPermission;
-
-/** For the engine's `publicGrants` option. */
-export const widePublicGrants = (grants: Partial<Record<WideEntityType, true>>): PublicReadGrants => grants as PublicReadGrants;

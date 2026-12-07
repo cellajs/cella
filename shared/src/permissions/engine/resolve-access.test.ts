@@ -80,15 +80,15 @@ const scenarios: PolicyScenario[] = [
     hierarchy: wideHierarchy,
   },
   {
-    name: 'public read + elevated roles',
-    result: configureWidePermissions(({ entityType, channels, publicRead }) => {
+    name: 'visitor view + elevated roles',
+    result: configureWidePermissions(({ entityType, channels, visitorView }) => {
       switch (entityType) {
         case 'organization':
           channels.organization.admin({ read: 1, update: 1, delete: 1 });
           channels.organization.member({ read: 1 });
           break;
         case 'attachment':
-          publicRead();
+          visitorView();
           channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
           channels.organization.member({ create: 1, read: 1 });
           channels.project.member({ create: 1, read: 1, update: 'own' });
@@ -123,7 +123,7 @@ const makeRandomizer = (seed: number) => {
     const channelTypes: WideChannelType[] = ['organization', 'workspace', 'project'];
     const organization = pick(orgs);
     const createdBy = random() < 0.3 ? null : pick(users);
-    const row = { createdBy, ...(random() < 0.3 ? { public: true } : {}) };
+    const row = { createdBy, ...(random() < 0.3 ? { shareCode: 'code-1', shareEndsAt: null, deletedAt: null } : {}) };
 
     if (random() < 0.6) {
       return wideSubject({
@@ -145,7 +145,7 @@ const makeRandomizer = (seed: number) => {
   };
 
   const randomAccess = (): EngineAccess => {
-    if (random() < 0.08) return { memberships: [] }; // anonymous
+    if (random() < 0.08) return { memberships: [], ...(random() < 0.5 && { shareCode: 'code-1' }) }; // anonymous
     const roles: WideRole[] = ['admin', 'member', 'guest'];
     const membershipCount = Math.floor(random() * 4);
     const memberships: AccessMembership[] = Array.from({ length: membershipCount }, () => {
@@ -165,8 +165,8 @@ describe('getDecisionsForAccesses ≍ mapped getAllDecisions', () => {
     it(`agrees on can for every access: ${scenario.name}`, () => {
       const SEED = 0xacce55;
       const { randomSubject, randomAccess } = makeRandomizer(SEED);
-      const { policyMatrix, publicReadGrants } = scenario.result;
-      const baseOptions = { hierarchy: scenario.hierarchy, publicGrants: publicReadGrants };
+      const { policyMatrix, visitorViews } = scenario.result;
+      const baseOptions = { hierarchy: scenario.hierarchy, visitorViews };
 
       for (let iteration = 0; iteration < 150; iteration++) {
         const subject = randomSubject();
@@ -179,6 +179,7 @@ describe('getDecisionsForAccesses ≍ mapped getAllDecisions', () => {
             ...baseOptions,
             actorId: access.actorId,
             isSystemAdmin: access.isSystemAdmin,
+            shareCode: access.shareCode,
           });
           const label = `seed=0x${SEED.toString(16)} scenario=${scenario.name} iteration=${iteration} access=${index}`;
           expect(batch[index], label).toEqual(single.can);

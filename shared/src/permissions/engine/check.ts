@@ -69,7 +69,7 @@ export const checkWithIndices = <T extends AccessMembership>(
   hierarchy: EntityHierarchy,
   options: PermissionCheckOptions,
 ): PermissionDecision<T> => {
-  const { actorId, publicGrants, visitorViews, shareCode } = options;
+  const { actorId, visitorViews, shareCode } = options;
   const primaryChannel = orderedChannels[0];
   if (primaryChannel === undefined) throw new Error(`[Permission] ${subject.entityType} has no channel to check`);
 
@@ -110,8 +110,6 @@ export const checkWithIndices = <T extends AccessMembership>(
     }
   }
 
-  // Public reads are membership-independent but use the same row condition as the SQL compiler.
-  if (publicGrants?.[subject.entityType] && matchesRowCondition('public', conditionRow, conditionActor)) can.read = true;
   // A share widens only a visitor's read, of the one row whose code they present.
   if (visitorViews?.[subject.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
 

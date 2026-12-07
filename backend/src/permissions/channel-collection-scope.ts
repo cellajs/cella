@@ -32,14 +32,14 @@ export interface ChannelCollectionReadScope {
 /**
  * For channel types below the organization: which rows of `channelType` the caller can read via org-root or
  * ancestor-level grants. Own-type memberships are NOT in the result; list queries carry those through their membership
- * join. Row conditions and `publicRead` grants are never compiled here: channel matrices use plain `read: 1`.
+ * join. Row conditions are never compiled here: channel matrices use plain `read: 1`.
  * @public
  */
 export const resolveChannelCollectionReadScope = (
   access: Access<ChannelScopeGrant>,
   channelType: Exclude<ChannelEntityType, 'organization'>,
   organizationId: string,
-  { policies = policyMatrix, hierarchy = appHierarchy }: Omit<ReadRules, 'publicGrants'> = {},
+  { policies = policyMatrix, hierarchy = appHierarchy }: ReadRules = {},
 ): ChannelCollectionReadScope => {
   if ('visitor' in access) return { orgWide: null, ancestorScopes: [] };
   if (access.isSystemAdmin) return { orgWide: 'all', ancestorScopes: [] };
@@ -98,7 +98,7 @@ export const draftChannelVisibleTo = (
   channelType: ChannelEntityType,
   channel: DraftChannelRow,
   access: Access<ChannelScopeGrant>,
-  rules?: Omit<ReadRules, 'publicGrants'>,
+  rules?: ReadRules,
 ): boolean => {
   if (channel.publishedAt !== null) return true;
   if ('visitor' in access) return false;

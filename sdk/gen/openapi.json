@@ -1902,9 +1902,6 @@
               }
             ]
           },
-          "public": {
-            "type": "boolean"
-          },
           "seq": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2003,7 +2000,6 @@
           "description",
           "deletedAt",
           "deletedBy",
-          "public",
           "seq",
           "number",
           "shared",
@@ -2049,7 +2045,6 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "public": false,
           "seq": 447,
           "publishedAt": "2024-05-01T22:40:37.374Z",
           "publicBucket": false,
@@ -2804,9 +2799,6 @@
               }
             ]
           },
-          "public": {
-            "type": "boolean"
-          },
           "seq": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2927,7 +2919,6 @@
           "description",
           "deletedAt",
           "deletedBy",
-          "public",
           "seq",
           "status",
           "scope",
@@ -2972,7 +2963,6 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "public": false,
           "seq": 206,
           "organizationId": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
           "status": "ready",
@@ -4411,9 +4401,6 @@
           "publishedAt": {
             "type": ["string", "null"]
           },
-          "public": {
-            "type": "boolean"
-          },
           "archived": {
             "type": "boolean"
           },
@@ -4629,7 +4616,6 @@
           "thumbnailUrl",
           "bannerUrl",
           "publishedAt",
-          "public",
           "archived",
           "toolsConfig",
           "path",
@@ -4662,7 +4648,6 @@
           "createdBy": null,
           "updatedBy": null,
           "publishedAt": "2024-12-25T15:04:42.969Z",
-          "public": false,
           "archived": false,
           "toolsConfig": {},
           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
@@ -5928,7 +5913,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 108,
                       "publishedAt": "2024-06-13T07:35:15.527Z",
                       "publicBucket": false,
@@ -5975,7 +5959,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 306,
                       "publishedAt": "2024-03-16T09:09:58.231Z",
                       "publicBucket": false,
@@ -6698,7 +6681,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 482,
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
@@ -6745,7 +6727,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 39,
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
@@ -6833,7 +6814,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 482,
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
@@ -6880,7 +6860,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 39,
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
@@ -7089,7 +7068,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 482,
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
@@ -7136,7 +7114,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 39,
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
@@ -7775,163 +7752,6 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls": {
-      "post": {
-        "security": [],
-        "operationId": "presignPublicAttachmentUrls",
-        "tags": ["attachments", "cella", "product"],
-        "summary": "Get presigned URLs as a visitor",
-        "description": "Signs download URLs for up to 50 attachment files of the organization that a reader without a sign-in may read: rows whose public flag is set, on an entity type the app opened with publicRead(). Missing and denied ids come back in one rejectedIds list, and the call succeeds even when every item is rejected; an app without public read on attachments rejects every id.",
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["presignedUrlLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "example": {
-                "items": [
-                  {
-                    "attachmentId": "bad021eb-efc6-48ff-835e-959b96d6abdd",
-                    "variant": "thumbnail"
-                  }
-                ]
-              },
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "attachmentId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "variant": {
-                          "type": "string",
-                          "enum": ["original", "preview", "thumbnail", "converted"],
-                          "default": "original"
-                        }
-                      },
-                      "required": ["attachmentId"]
-                    },
-                    "minItems": 1,
-                    "maxItems": 50
-                  }
-                },
-                "required": ["items"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Presigned URLs",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
-                      "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml?X-Amz-Signature=…"
-                    },
-                    {
-                      "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
-                      "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4?X-Amz-Signature=…"
-                    }
-                  ],
-                  "rejectedIds": []
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "attachmentId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "variant": {
-                            "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted"]
-                          },
-                          "url": {
-                            "type": "string"
-                          }
-                        },
-                        "required": ["attachmentId", "variant", "url"]
-                      }
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "Identifiers of items that could not be processed"
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of reason code to rejected item IDs"
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -12130,7 +11950,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 425,
                       "organizationId": "10af2a4b-700b-463f-920b-c295d29966a0",
                       "status": "ready",
@@ -12190,7 +12009,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 179,
                       "organizationId": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
                       "status": "ready",
@@ -19642,7 +19460,6 @@
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-11-21T01:19:53.533Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
@@ -19713,7 +19530,6 @@
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-10-29T04:35:17.725Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "772a771f-c150-465e-9635-46594859fc3d",
@@ -19901,7 +19717,6 @@
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-04-18T21:12:59.543Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
@@ -19972,7 +19787,6 @@
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-02-24T16:36:46.247Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
@@ -20156,7 +19970,6 @@
                           "createdBy": null,
                           "updatedBy": null,
                           "publishedAt": "2024-12-25T15:04:42.969Z",
-                          "public": false,
                           "archived": false,
                           "toolsConfig": {},
                           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
@@ -20861,7 +20674,6 @@
                     "createdBy": null,
                     "updatedBy": null,
                     "publishedAt": "2024-12-25T15:04:42.969Z",
-                    "public": false,
                     "archived": false,
                     "toolsConfig": {},
                     "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",

@@ -59,7 +59,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   });
   const entities = resolved.filter((entity) => inRequestScope(ctx, entity) && draftShowsTo(ctx, entityType, entity));
 
-  // Each entity doubles as `row`, so row conditions and public read grants evaluate from real row data.
+  // Each entity doubles as `row`, so row conditions evaluate from real row data.
   const subjects = entities.map((entity) => buildSubjectFromEntity(entityType, entity));
   const access = accessFrom(ctx);
   const hosts = subjects.some((subject) => boundHostIdOf(subject))

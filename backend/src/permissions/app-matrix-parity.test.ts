@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { boolean, pgTable, varchar } from 'drizzle-orm/pg-core';
-import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, PublicReadGrants, SubjectForPermission } from 'shared';
+import { pgTable, varchar } from 'drizzle-orm/pg-core';
+import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, SubjectForPermission, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { configurePolicyMatrix, getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,7 +24,6 @@ const table = pgTable('test_app_matrix_rows', {
   courseSectionId: varchar('course_section_id'),
   projectId: varchar('project_id'),
   createdBy: varchar('created_by'),
-  public: boolean('public').notNull().default(false),
 });
 
 interface Row {
@@ -32,7 +31,8 @@ interface Row {
   /** Ancestor id per level, null where the row leaves the level unset. */
   chain: Record<string, string | null>;
   createdBy: string | null;
-  public: boolean;
+  /** A live share's code, which no list reads and no visitor here presents. */
+  shareCode: string | null;
 }
 
 /** Every placement of a product: each subset of its levels below the organization, all on the first or second id. */
@@ -45,7 +45,7 @@ const rowsOf = (hierarchy: EntityHierarchy, product: string): Row[] => {
         chain[level] = (mask >> i) & 1 ? (idsAt(level)[idIndex] ?? null) : null;
       });
       return [...users, null].flatMap((createdBy) =>
-        [false, true].map((isPublic) => ({ id: `${mask}.${idIndex}:${createdBy ?? 'none'}:${isPublic}`, chain, createdBy, public: isPublic })),
+        [null, 'code-1'].map((shareCode) => ({ id: `${mask}.${idIndex}:${createdBy ?? 'none'}:${shareCode}`, chain, createdBy, shareCode })),
       );
     }),
   );
@@ -71,7 +71,7 @@ const pick = <T>(random: () => number, values: readonly T[]): T => {
 
 interface Scenario {
   policies: PolicyMatrix;
-  publicGrants: PublicReadGrants;
+  visitorViews: VisitorViews;
   access: Access<MembershipBaseModel>;
   label: string;
 }
@@ -92,7 +92,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
         }) as never,
         { hierarchy },
       );
-  const publicGrants = real ? permissions.publicReadGrants : ((random() < 0.3 ? { [product]: true } : {}) as PublicReadGrants);
+  const visitorViews = real ? permissions.visitorViews : ((random() < 0.3 ? { [product]: true } : {}) as VisitorViews);
 
   // The fixture's channel types are not the app's, so a membership row of them is cast.
   const membership = (channelType: string, channelId: string, organizationId = rootId) =>
@@ -119,7 +119,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
     policies,
-    publicGrants,
+    visitorViews,
     access,
     label: `${product} scenario ${i} (${real ? 'matrix' : 'random cells'}; ${anonymous ? 'anonymous' : holds})`,
   };
@@ -130,7 +130,7 @@ beforeAll(async () => {
   await seedDb.execute(sql`
     create table test_app_matrix_rows (
       id varchar primary key, organization_id varchar not null, course_id varchar, course_section_id varchar,
-      project_id varchar, created_by varchar, public boolean not null default false
+      project_id varchar, created_by varchar
     )
   `);
 });
@@ -147,11 +147,10 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: comp
     const rows = rowsOf(hierarchy, product);
     await seedDb.execute(sql`delete from test_app_matrix_rows`);
     await seedDb.insert(table).values(
-      rows.map(({ id, chain, createdBy, public: isPublic }) => ({
+      rows.map(({ id, chain, createdBy }) => ({
         id,
         organizationId: rootId,
         createdBy,
-        public: isPublic,
         ...Object.fromEntries(Object.entries(chain).map(([level, channelId]) => [`${level}Id`, channelId])),
       })),
     );
@@ -160,14 +159,21 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: comp
     const random = mulberry32(0xa995 + product.length);
 
     for (let i = 0; i < 100; i++) {
-      const { policies, publicGrants, access, label } = randomScenario(random, fixture, product, i);
-      const rules = { policies, publicGrants, hierarchy };
+      const { policies, visitorViews, access, label } = randomScenario(random, fixture, product, i);
+      const rules = { policies, hierarchy };
       const actor = 'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
 
       const engineRows = rows.filter((row) => {
         // The fixture's entity types are not the app's: its subject is cast, and no binding of the app's applies.
-        const subject = { entityType: product, id: row.id, createdBy: row.createdBy, channelIds: row.chain, row } as unknown as SubjectForPermission;
-        const options = { ...actor, publicGrants, hierarchy, productBindings: [] };
+        const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
+        const subject = {
+          entityType: product,
+          id: row.id,
+          createdBy: row.createdBy,
+          channelIds: row.chain,
+          row: shareRow,
+        } as unknown as SubjectForPermission;
+        const options = { ...actor, visitorViews, hierarchy, productBindings: [] };
         return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, options).can.read;
       });
 
@@ -178,6 +184,8 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: comp
       };
 
       expect(await sqlIds(), label).toEqual(engineRows.map(({ id }) => id).sort());
+      // A visitor without a code reads no row, shared or not, of a type with a visitor view or without one.
+      if ('visitor' in access) expect(engineRows, label).toEqual([]);
 
       if (parent === 'organization') continue;
       for (const homeChannelId of [...idsAt(parent), `${parent}-unknown`]) {

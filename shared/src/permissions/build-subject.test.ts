@@ -52,14 +52,13 @@ describe('buildSubjectFromEntity: carries the row', () => {
 
   const ancestorIds = Object.fromEntries(hierarchy.getOrderedAncestors(product).map((a) => [appConfig.entityIdColumnKeys[a], `test-${a}`]));
 
-  const isPublic = true;
-  const entity = { ...ancestorIds, id: 'e1', createdBy: 'u1', public: isPublic, name: 'irrelevant' };
+  const entity = { ...ancestorIds, id: 'e1', createdBy: 'u1', shareCode: 'code-1', name: 'irrelevant' };
 
   it('passes the row through, so row-derived rules can evaluate', () => {
     const subject = buildSubjectFromEntity(product, entity);
 
     expect(subject.row).toBeDefined();
-    expect(subject.row?.public).toBe(isPublic);
+    expect(subject.row?.shareCode).toBe('code-1');
     expect(subject.createdBy).toBe('u1');
   });
 });

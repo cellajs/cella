@@ -23,9 +23,6 @@ const compileRowConditionSql = (name: RowConditionName, table: AnyPgTable, acces
       const actorId = 'visitor' in access ? undefined : access.actorId;
       return actorId ? eq(resolveColumn(table, 'createdBy', name), actorId) : neverPredicate;
     }
-    // Actor-independent (public read): matches for a visitor too.
-    case 'public':
-      return eq(resolveColumn(table, 'public', name), true);
     // A share opens one row by its code, never a list.
     case 'shared':
       return neverPredicate;

@@ -26,7 +26,7 @@ describe.skipIf(process.env.TEST_DB_ROLE !== 'runtime')('share link previews rea
     const userId = (await createTestUser(`share-${generateId().slice(-8)}@cella.test`)).id;
     const plan = await seedAttachmentHome(organization, userId);
     for (const name of names) {
-      await insertAttachmentIn(plan, { id: generateId(), tenantId: organization.tenantId, createdBy: userId, name, filename: name, public: true });
+      await insertAttachmentIn(plan, { id: generateId(), tenantId: organization.tenantId, createdBy: userId, name, filename: name });
     }
     const { channelId, channelType } = homeChannelOf('attachment', { organizationId: organization.id, ...plan.channelIdColumns });
     const table = channelTables[channelType]();

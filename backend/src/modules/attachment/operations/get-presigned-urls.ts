@@ -11,7 +11,7 @@ import {
 } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';
 import type { ActorBinding, ActorContext, TenantDbContext } from '#/core/context';
-import { publicTenantRead, tenantRead } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
 import { findAttachmentsByIds, findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
 import type {
@@ -131,22 +131,6 @@ export async function getPresignedUrlsOp(ctx: ActorContext, { items }: Presigned
     return { rows, hosts };
   });
   return signReadable(accessFrom(ctx), rows, items, hosts);
-}
-
-/**
- * `getPresignedUrlsOp` for a caller without a sign-in: the rows are read in the organization the URL names, under its
- * tenant's RLS, and the engine decides as for any anonymous reader, whom the row's own `public` flag and the entity's
- * `publicRead()` grant alone let in. Without that grant, or in a tenant no public read serves (`publicTenantRead`),
- * every id is rejected.
- */
-export async function getPublicPresignedUrlsOp(
-  { tenantId, organizationId }: { tenantId: string; organizationId: string },
-  { items }: PresignedUrlsBody,
-): Promise<PresignedUrlsResult> {
-  const ids = idsOf(items);
-  const rows = await publicTenantRead(tenantId, (readCtx) => findLiveAttachmentsIn(readCtx, { ids, tenantId, organizationId }));
-  if (!rows) return { results: [], rejectedIds: ids };
-  return signReadable(accessFrom({ var: {} }), rows, items);
 }
 
 /**

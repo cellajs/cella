@@ -16,7 +16,7 @@ export const attachmentsTable = snakeCase.table(
     ...productColumns('attachment'),
     ...numberColumn,
     ...shareColumns(),
-    /** Storage placement only: bytes in the public S3 bucket, served from the CDN. Row readability for non-members is the separate `public` flag. */
+    /** Storage placement only: bytes in the public S3 bucket, served from the CDN. Who reads the row is the permission engine's. */
     publicBucket: boolean().notNull().default(false),
     bucketName: varchar({ length: maxLength.field }).notNull(),
     /** Upload batch grouping (multi-file uploads shown as one carousel), not ownership. */

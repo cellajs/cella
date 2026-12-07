@@ -130,7 +130,7 @@ export interface TenantKindConfig<Q extends string = string> {
   counted: boolean;
   /** May invite, which mails third parties. */
   invitations: boolean;
-  /** May share with the public: a public channel or product, a link preview of its content. */
+  /** May share with the public: a share link to a product row, a link preview of its content. */
   publicSharing: boolean;
   /** The operator hears of a tenant of this kind being created or removed. */
   operatorNotices: boolean;

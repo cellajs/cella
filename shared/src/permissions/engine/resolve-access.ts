@@ -94,7 +94,6 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
         actorId: access.actorId,
         isSystemAdmin: access.isSystemAdmin,
         shareCode: access.shareCode,
-        publicGrants: options?.publicGrants,
         visitorViews: options?.visitorViews,
         productBindings: options?.productBindings,
       }).can;

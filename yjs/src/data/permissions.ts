@@ -110,7 +110,7 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
       // An archived channel closes the products homed in it, as `archiveVeto` does for the API.
       if (await isHomeArchived(tx, entityType, entity)) return 'denied';
 
-      // The row itself goes into the subject: without it, every row-derived grant ('own', public read) fails closed.
+      // The row itself goes into the subject: without it, every row-derived grant ('own') fails closed.
       const subject = buildSubjectFromEntity(entityType, entity);
 
       // Collaborative editing confers no system-admin bypass, matching the backend materialize endpoint.

@@ -49,8 +49,8 @@ export const uploadedFileKeys = (
 export const parseUploadedAttachments = (
   result: UploadResults<'attachment'>,
   organizationId: string,
-  /** The deepest home channel id column (`{ projectId }`) plus the channel's `public` flag; omitted = org-homed, private. */
-  placement?: Record<string, string | boolean | null>,
+  /** The deepest home channel id column (`{ projectId }`); omitted = org-homed. */
+  placement?: Record<string, string | null>,
 ): Attachment[] => {
   const originalFiles = result[':original'] ?? [];
   const groupId = originalFiles.length > 1 ? generateId() : null;

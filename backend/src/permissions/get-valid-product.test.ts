@@ -37,7 +37,6 @@ describe('getValidProduct request scope', () => {
     entityType: 'attachment',
     tenantId: tenant,
     organizationId: org,
-    public: false,
     ...overrides,
   });
 

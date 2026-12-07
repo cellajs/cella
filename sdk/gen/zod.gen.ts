@@ -186,7 +186,6 @@ export const zAttachment = z.object({
       }),
     ])
     .nullable(),
-  public: z.boolean(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   number: z.int().gte(-2147483648).lte(2147483647),
   shared: z.boolean(),
@@ -394,7 +393,6 @@ export const zBundle = z.object({
       }),
     ])
     .nullable(),
-  public: z.boolean(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   status: z.enum(['draft', 'building', 'ready', 'failed']),
   scope: z.object({
@@ -832,7 +830,6 @@ export const zOrganization = z.object({
   thumbnailUrl: z.string().max(2048).nullable(),
   bannerUrl: z.string().max(2048).nullable(),
   publishedAt: z.string().nullable(),
-  public: z.boolean(),
   archived: z.boolean(),
   toolsConfig: z.object({
     'organization.settings': z
@@ -1430,38 +1427,6 @@ export const zUnshareAttachmentPath = z.object({
  * Share ended
  */
 export const zUnshareAttachmentResponse = z.void();
-
-export const zPresignPublicAttachmentUrlsBody = z.object({
-  items: z
-    .array(
-      z.object({
-        attachmentId: z.uuid(),
-        variant: z.enum(['original', 'preview', 'thumbnail', 'converted']).optional().default('original'),
-      }),
-    )
-    .min(1)
-    .max(50),
-});
-
-export const zPresignPublicAttachmentUrlsPath = z.object({
-  tenantId: z.string().max(50),
-  organizationId: z.string().max(50),
-});
-
-/**
- * Presigned URLs
- */
-export const zPresignPublicAttachmentUrlsResponse = z.object({
-  results: z.array(
-    z.object({
-      attachmentId: z.uuid(),
-      variant: z.enum(['original', 'preview', 'thumbnail', 'converted']),
-      url: z.string(),
-    }),
-  ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
 
 export const zOpenAttachmentShareBody = z.object({
   shareCode: z.string().max(12),

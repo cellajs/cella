@@ -36,7 +36,7 @@ const statusFor = (opts: StatusOpts) => {
     { actorId: 'actor', isSystemAdmin: opts.isSystemAdmin ?? false, memberships: opts.memberships ?? [], scopes: null },
     item,
     rootId,
-    { policies: policies(opts.read ?? (() => 0), { hierarchy }), publicGrants: {}, hierarchy },
+    { policies: policies(opts.read ?? (() => 0), { hierarchy }), hierarchy },
   );
 };
 

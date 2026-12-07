@@ -1,13 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { SSEStreamingApi } from 'hono/streaming';
-import {
-  type OpenAttachmentShareResponse,
-  type PresignAttachmentShareUrlsResponse,
-  type PresignPublicAttachmentUrlsResponse,
-  presignPublicAttachmentUrls,
-  shareAttachment,
-} from 'sdk';
+import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -144,12 +138,13 @@ describe('Share visitor read', async () => {
     const reference = await bodyOf(await open(live.tenantId, newCode()));
     expect(await bodyOf(await presign(live.tenantId, newCode(), [sharedId]))).toBe(reference);
 
-    const anonymous = await call(presignPublicAttachmentUrls, {
-      path: { tenantId: live.tenantId, organizationId: live.organization.id },
-      body: { items: [{ attachmentId: sharedId, variant: 'original' }] },
+    // The presign route that took no share is gone: a signed-out request to it answers 404.
+    const anonymous = await baseApp.request(`/public/tenants/${live.tenantId}/organizations/${live.organization.id}/attachments:presign-urls`, {
+      method: 'POST',
       headers,
+      body: JSON.stringify({ items: [{ attachmentId: sharedId, variant: 'original' }] }),
     });
-    expect((anonymous.data as PresignPublicAttachmentUrlsResponse).results).toEqual([]);
+    expect(anonymous.status).toBe(404);
   });
 
   it("must not sign a file of the share's organization beyond the shared row", async () => {

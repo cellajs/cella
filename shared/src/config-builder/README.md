@@ -6,8 +6,6 @@ Each product entity declares one `parent` channel, which becomes a non-null `<ch
 
 `nullableAncestors` declares ancestors whose id columns are nullable: rows may attach above the declared parent (variable-depth rows, e.g. a course-stream item with `projectId = null`). The chain root stays non-null, and a row always belongs to the root channel.
 
-Public readability is a permission concern, declared per subject with `publicRead()` in `shared/config/permissions-config.ts`, not in the hierarchy.
-
 **App contract**: every tenant-scoped table has `tenant_id`. Tables with an organization parent also have `organization_id` with a composite FK to `organizations(tenant_id, id)`. Covered by `backend/tests/integration/schema-verification.test.ts`.
 
 ## Row-to-channel attribution

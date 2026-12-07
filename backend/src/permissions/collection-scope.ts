@@ -2,12 +2,10 @@ import {
   type Access,
   buildPolicyIndex,
   type ChannelEntityType,
-  publicReadGrants as configuredPublicReadGrants,
   type EntityHierarchy,
   isRowCondition,
   type PolicyMatrix,
   type ProductEntityType,
-  type PublicReadGrants,
   policyMatrix,
   type RowConditionName,
   resolveHierarchy,
@@ -37,7 +35,6 @@ export interface CollectionReadFilter {
 /** The rules a read scope resolves under, each the app's unless a test passes a synthetic one. */
 export interface ReadRules {
   policies?: PolicyMatrix;
-  publicGrants?: PublicReadGrants;
   /** Elevation is read off it (`elevatedGrants`). */
   hierarchy?: EntityHierarchy;
 }
@@ -49,7 +46,7 @@ export const hasNoReadScope = (filter: CollectionReadFilter): boolean => !filter
  * The scopes the caller's grants in one organization add up to. A grant at the product's parent or above it by an
  * elevated role reads its channel's whole subtree, at the organization the whole organization; any other grant reads
  * the rows homed at its channel. A row-condition cell (`read: 'own'`) contributes a conditional scope, so the role can
- * still list, and public read joins as an organization-wide `'public'` scope.
+ * still list.
  * @param channels - Where a row may be homed, most specific first, ending at the organization: a product's ancestors
  * (`[project, course, organization]`), or for `user` every channel, each before its ancestors.
  */
@@ -60,7 +57,6 @@ const resolveScopes = (
   organizationId: string,
   elevatedGrants: ReadonlySet<string>,
   channels: readonly ChannelEntityType[],
-  publicGrants: PublicReadGrants,
 ): CollectionReadFilter => {
   const policyIndex = buildPolicyIndex(policies, entityType);
   // Scopes of one level, condition and home scoping share an entry, so a member of many channels compiles one IN list.
@@ -94,8 +90,6 @@ const resolveScopes = (
     else if (isRowCondition(read)) add(level, membership.channelId, read, homeOnly);
   }
 
-  if (publicGrants[entityType]) add('organization', organizationId, 'public');
-
   return { orgWide: false, scopes: [...byKey.values()] };
 };
 
@@ -112,7 +106,7 @@ export const resolveCollectionReadFilter = (
   requested?: { homeChannelId?: string; homeChannelIds?: string[] },
   rules: ReadRules = {},
 ): CollectionReadFilter => {
-  const { policies = policyMatrix, publicGrants = configuredPublicReadGrants } = rules;
+  const { policies = policyMatrix } = rules;
   const { hierarchy, orderedChannels } = resolveHierarchy(rules);
   const channels = orderedChannels(entityType);
   // The product's parent: where a requested home channel and the narrowed scopes compare.
@@ -132,7 +126,7 @@ export const resolveCollectionReadFilter = (
   }
 
   const memberships = 'visitor' in access ? [] : access.memberships;
-  const filter = resolveScopes(policies, memberships, entityType, organizationId, hierarchy.elevatedGrants, channels, publicGrants);
+  const filter = resolveScopes(policies, memberships, entityType, organizationId, hierarchy.elevatedGrants, channels);
   if (!requested || (requested.homeChannelId === undefined && requested.homeChannelIds === undefined)) return filter;
 
   const homeGranted = filter.scopes.filter((scope) => scope.channelType === homeLevel && !scope.condition && !scope.deeperChannels);

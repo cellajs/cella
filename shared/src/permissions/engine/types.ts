@@ -1,6 +1,5 @@
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
 import type { ProductBinding } from '../../config-builder/types.ts';
-import type { PublicReadGrants } from '../public-read.ts';
 import type { VisitorViews } from '../visitor-views.ts';
 import type { HierarchyOverrides } from './resolve-hierarchy.ts';
 
@@ -24,9 +23,9 @@ export type SubjectForPermission = {
   createdBy?: string | null;
   channelIds: AncestorChannelIds;
   /**
-   * Same-row fields read by row conditions and public read grants. Row-local rules let the
-   * JavaScript check, the compiled SQL and stream dispatch reach the same decision.
-   * @see row-conditions.ts @see public-read.ts
+   * Same-row fields read by row conditions. Row-local rules let the JavaScript check, the compiled SQL and stream
+   * dispatch reach the same decision.
+   * @see row-conditions.ts
    */
   row?: Record<string, unknown>;
 };
@@ -41,8 +40,6 @@ export interface PermissionCheckOptions extends HierarchyOverrides {
   isSystemAdmin?: boolean;
   /** Acting actor id (a user or a service account). Required by `own` conditions. */
   actorId?: string;
-  /** The `checkAccess*` wrappers inject the configured grants. @see public-read.ts */
-  publicGrants?: PublicReadGrants;
   /** The types whose rows a visitor reads with their share code; the `checkAccess*` wrappers inject the configured ones. */
   visitorViews?: VisitorViews;
   /** The share code a visitor presents, read by the `shared` condition; never set beside `actorId`. */

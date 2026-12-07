@@ -1,4 +1,4 @@
-import { accessScopes, policyMatrix, publicReadGrants, visitorViews } from '../../config/permissions-config.ts';
+import { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 import type { EntityActionType, EntityType } from '../../types.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import { draftVisibleTo } from '../published-rows.ts';
@@ -46,10 +46,9 @@ export interface PermissionResult<T extends AccessMembership = AccessMembership>
 /** The product bindings a check reads: the app's own (`undefined`), or a test's own through `checksUnderBindings`. */
 type Bindings = readonly ProductBinding[] | undefined;
 
-// Every entry point injects the same public grants and reads elevation off the app's hierarchy. SQL collection
+// Every entry point injects the same visitor views and reads elevation off the app's hierarchy. SQL collection
 // predicates are the tested database-side projection of the same decisions.
 const accessOptions = <T extends AccessMembership>(engineAccess: EngineAccess<T>, productBindings: Bindings): PermissionCheckOptions => ({
-  publicGrants: publicReadGrants,
   visitorViews,
   actorId: engineAccess.actorId,
   isSystemAdmin: engineAccess.isSystemAdmin,
@@ -137,7 +136,6 @@ const decideFanout = (
     );
   }
   const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, {
-    publicGrants: publicReadGrants,
     visitorViews,
     productBindings,
   });

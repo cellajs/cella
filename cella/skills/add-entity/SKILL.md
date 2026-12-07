@@ -23,7 +23,7 @@ Ask the user what the request leaves open. These are costly to change once rows 
 | Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first, plus `organizationRoles`; optional `elevated`, `drafts` and `defaultRole` |
 | Reference | `attachment` | `organization` (step 5 lists what a channel below it adds) |
 
-Then ask which opt-ins it needs (step 6): a collaborative description, drafts, public read,
+Then ask which opt-ins it needs (step 6): a collaborative description, drafts, share links,
 notifications, unseen badges, member stats, view counts, embedding in another product.
 
 ## 2. Keep it upgrade-safe
@@ -85,11 +85,10 @@ and the renderers.
 - `operations/`, one file per operation:
   - **Create** (`create-attachments.ts`): normalize each item with `<name>Contract.normalizeCreateItem`.
     `checkIdempotency(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
-    per item `assertBlockFields`, `resolvePlacement` (its `columns` on the row, the home channel's
-    `public` among them) and `canCreateEntity(ctx, buildSubjectFromEntity('<name>', row))`, all inside
-    the `tenantContext` of the insert, which holds the home row against a toggle of its flag. The insert
-    runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks the tenant quota under
-    a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
+    per item `assertBlockFields`, `resolvePlacement` (its `columns` on the row) and
+    `canCreateEntity(ctx, buildSubjectFromEntity('<name>', row))`, all inside the `tenantContext` of
+    the insert. The insert runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
+    the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
     The answer holds the rows and `rejectedIds`, and is 201 only when this request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
     transaction, so the merge starts from a locked row; `assertBlockFields` on the ops. The `/{<name>Id}` routes
@@ -287,10 +286,6 @@ exist need a data migration that gives them the new id column.
 - **Shared range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#shared-answers)): on the list route
   `xCache: [sharedRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
   depends on the reader's read class and the URL alone: a field that differs per user rules it out.
-- **Public read**: `publicRead()` in the policy case. A row whose `public` flag is set then reads for
-  anonymous actors too, on reads and on the stream, and the flag follows the home channel's at create,
-  on a move and when the channel's flag changes, with nothing to register. Keep `public` out of the
-  update body: the channel decides it.
 - **Share links**: `visitorView()` in the policy case, `...shareColumns()` and
   `...shareConstraints('<table>', table)` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Tags) }` in the module's routes,

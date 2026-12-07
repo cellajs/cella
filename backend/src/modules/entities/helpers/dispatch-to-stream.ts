@@ -51,14 +51,14 @@ function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): 
 }
 
 /**
- * What a row's read decision takes besides its author: the channel columns it carries, its public flag, whether it is a
- * draft, and the host a row of a bound type names, false when its row data leaves the column out.
+ * What a row's read decision takes besides its author: the channel columns it carries, whether it is a draft, and the
+ * host a row of a bound type names, false when its row data leaves the column out.
  */
 function decisionKey(entityType: string, rowData: PermissionRowData): string {
   const place = channelColumns.filter((columnKey) => columnKey in rowData).map((columnKey) => [columnKey, rowData[columnKey]]);
   const column = bindingOf(entityType)?.column;
   const host = column ? (asRecord(rowData)[column] ?? (column in rowData ? null : false)) : null;
-  return JSON.stringify([place, rowData.public === true, isUnpublishedDraft(rowData), host]);
+  return JSON.stringify([place, isUnpublishedDraft(rowData), host]);
 }
 
 /** The subject a reader of one row needs access to. Returns `null`, fail-closed, on an unpublished draft or a malformed ancestor scope. */

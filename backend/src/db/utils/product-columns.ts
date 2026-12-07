@@ -3,11 +3,10 @@ import { bigint, index, type PgColumn, varchar } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import { tombstoneColumns } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
-import { publicColumn } from '#/db/utils/public-column';
 import { stxColumns } from '#/db/utils/stx-columns';
 import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
 
-/** The columns of every product table: the tenant entity columns, `stx`, description, keywords, the tombstone, `public` and `seq`. */
+/** The columns of every product table: the tenant entity columns, `stx`, description, keywords, the tombstone and `seq`. */
 export const productColumns = <T extends ProductEntityType>(entityType: T) => ({
   ...tenantEntityColumns(entityType),
   name: varchar({ length: maxLength.field }).notNull().default(`New ${entityType}`),
@@ -15,7 +14,6 @@ export const productColumns = <T extends ProductEntityType>(entityType: T) => ({
   description: varchar({ length: maxLength.html }).default(''),
   keywords: varchar({ length: maxLength.html }).notNull().default(''),
   ...tombstoneColumns(),
-  ...publicColumn,
   /** Org sequence driving delta sync. Stamped post-commit by the CDC worker; rows hold the default 0 until then. */
   seq: bigint({ mode: 'number' }).notNull().default(0),
 });

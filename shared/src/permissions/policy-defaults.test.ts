@@ -26,29 +26,6 @@ describe('missing policy rows', () => {
 
     expect(decision.can).toEqual({ create: false, read: false, update: false, delete: false });
   });
-
-  it('still allows membership-independent public reads without policy rows', () => {
-    const { policyMatrix, publicReadGrants } = configurePermissions(
-      wideEntityTypes as unknown as readonly EntityType[],
-      ({ entityType, publicRead }) => {
-        if (entityType === 'attachment') publicRead();
-      },
-      wideOverrides,
-    );
-
-    const decision = getAllDecisions(
-      policyMatrix,
-      [wideMembership('organization', 'org1', 'member')],
-      wideSubject({
-        entityType: 'attachment',
-        channelIds: { organization: 'org1', project: 'project1' },
-        row: { public: true },
-      }),
-      { ...wideOverrides, publicGrants: publicReadGrants },
-    );
-
-    expect(decision.can).toEqual({ create: false, read: true, update: false, delete: false });
-  });
 });
 
 describe('a channel role set twice', () => {

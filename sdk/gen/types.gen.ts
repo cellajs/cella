@@ -193,7 +193,6 @@ export type Attachment = {
         slug: null;
       }
     | null;
-  public: boolean;
   seq: number;
   number: number;
   /**
@@ -448,7 +447,6 @@ export type Bundle = {
         slug: null;
       }
     | null;
-  public: boolean;
   seq: number;
   /**
    * `draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
@@ -1022,7 +1020,6 @@ export type Organization = {
   thumbnailUrl: string | null;
   bannerUrl: string | null;
   publishedAt: string | null;
-  public: boolean;
   archived: boolean;
   toolsConfig: {
     'organization.settings'?: {
@@ -2185,71 +2182,6 @@ export type UnshareAttachmentResponses = {
 };
 
 export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof UnshareAttachmentResponses];
-
-export type PresignPublicAttachmentUrlsData = {
-  body: {
-    items: Array<{
-      attachmentId: string;
-      variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
-    }>;
-  };
-  path: {
-    tenantId: string;
-    organizationId: string;
-  };
-  query?: never;
-  url: '/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls';
-};
-
-export type PresignPublicAttachmentUrlsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type PresignPublicAttachmentUrlsError = PresignPublicAttachmentUrlsErrors[keyof PresignPublicAttachmentUrlsErrors];
-
-export type PresignPublicAttachmentUrlsResponses = {
-  /**
-   * Presigned URLs
-   */
-  200: {
-    results: Array<{
-      attachmentId: string;
-      variant: 'original' | 'preview' | 'thumbnail' | 'converted';
-      url: string;
-    }>;
-    /**
-     * Identifiers of items that could not be processed
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of reason code to rejected item IDs
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
-};
-
-export type PresignPublicAttachmentUrlsResponse = PresignPublicAttachmentUrlsResponses[keyof PresignPublicAttachmentUrlsResponses];
 
 export type OpenAttachmentShareData = {
   body: {
