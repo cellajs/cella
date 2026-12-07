@@ -43,7 +43,7 @@ Product reads and writes run inside a tenant helper from `backend/src/db/tenant-
 
 - `tenantRead` for a request's product reads.
 - `tenantContext` for a request's creates and updates.
-- `tenantReadById` for work with no request behind it, such as notification fan-out.
+- `tenantReadById` for work whose tenant no request input names: a job, a webhook, or a tenant read from a stored row, as notification fan-out does. A module imports it only from a file `biome.jsonc` lists.
 - `tenantContextById`, its read-write sibling, for a scheduled job that works one tenant's rows.
 - `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there or a system admin, and answers 404 otherwise.
 

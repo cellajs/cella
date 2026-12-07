@@ -4,7 +4,7 @@ import { buildSubject, checkAccessBatch, isSwitchOn } from 'shared';
 import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantReadById } from '#/db/tenant-context';
+import { tenantRead } from '#/db/tenant-context';
 import { env } from '#/env';
 import { signedUploadParams } from '#/lib/transloadit';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -61,13 +61,17 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
   const quota = tenant.restrictions.quotas.attachment;
   if (quota === 'unlimited') return maxFilesPerUpload;
 
-  const held = await tenantReadById(tenant.id, async (db) => {
-    const [row] = await db
-      .select({ total: count() })
-      .from(attachmentsTable)
-      .where(and(eq(attachmentsTable.tenantId, tenant.id), isNull(attachmentsTable.deletedAt)));
-    return row.total;
-  });
+  const held = await tenantRead(
+    ctx,
+    async (readCtx) => {
+      const [row] = await readCtx.var.db
+        .select({ total: count() })
+        .from(attachmentsTable)
+        .where(and(eq(attachmentsTable.tenantId, tenant.id), isNull(attachmentsTable.deletedAt)));
+      return row.total;
+    },
+    { organizationId },
+  );
   if (held >= quota) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'attachment', meta: { resource: 'attachment', quota } });
   return Math.min(maxFilesPerUpload, quota - held);
 };

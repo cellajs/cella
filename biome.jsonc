@@ -295,6 +295,49 @@
       }
     },
     {
+      // A module opens a tenant by id only where no request input names it: a webhook proven by its token, the internal
+      // listener, a job, a tenant read from a stored row or one just created. Each such file is listed here.
+      "includes": [
+        "backend/src/modules/**",
+        "!**/*.test.ts",
+        "!backend/src/modules/attachment/operations/release-replaced-images.ts",
+        "!backend/src/modules/bundle/operations/notify-bundle.ts",
+        "!backend/src/modules/bundle/operations/settle-bundle-volume.ts",
+        "!backend/src/modules/entities/operations/clear-deleted-storage.ts",
+        "!backend/src/modules/notification/notification-sources.ts",
+        "!backend/src/modules/notification/operations/fan-out.ts",
+        "!backend/src/modules/notification/operations/readable-subjects.ts",
+        "!backend/src/modules/tenants/operations/create-demo.ts",
+        "!backend/src/modules/tenants/operations/remove-due-tenants.ts",
+        "!backend/src/modules/yjs/operations/materialize-description.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/tenant-context": {
+                    "importNames": ["tenantReadById", "tenantContextById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tokens-db"],
+                    "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       // The token lifecycle module is the one importer of the tokens table.
       "includes": ["backend/src/modules/auth/core/tokens/**"],
       "linter": {
@@ -305,7 +348,11 @@
               "options": {
                 "paths": {
                   "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
-                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/tenant-context": {
+                    "importNames": ["tenantReadById", "tenantContextById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  }
                 }
               }
             }
@@ -330,6 +377,10 @@
                   "#/core/context": {
                     "importNames": ["DbContext", "ActorContext", "OrgContext", "UserContext"],
                     "message": "A module's helpers/ holds database-free code. A function that takes this context reads or writes: make it a query (<module>-queries.ts) or an operation (operations/), or pass the helper the values it needs."
+                  },
+                  "#/db/tenant-context": {
+                    "importNames": ["tenantReadById", "tenantContextById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
                   }
                 },
                 "patterns": [
