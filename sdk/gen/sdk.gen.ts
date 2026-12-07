@@ -878,7 +878,7 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Share attachment
  *
- * Answers the link that opens this attachment to whoever holds it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.
+ * Answers the link that opens this attachment to whoever holds it, beside the attachment as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share** ·· [shareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share) ·· _attachments · cella · product_
  *
@@ -907,7 +907,7 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Unshare attachment
  *
- * Ends the share of this attachment: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.
+ * Ends the share of this attachment and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
  *
@@ -916,7 +916,7 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {object=} options.body.stx - `object` (optional)
- * @returns Possible status codes: 204, 400, 401, 403, 404, 412, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
  */
 export const unshareAttachment = <ThrowOnError extends boolean = true>(
   options: Options<UnshareAttachmentData, ThrowOnError>,

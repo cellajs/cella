@@ -15,7 +15,9 @@ function ShareAttachment({ attachment }: { attachment: Attachment }) {
   return (
     <ShareLinkForm
       row={row}
-      share={(shareEndsAt) => share({ tenantId, organizationId, id, shareEndsAt })}
+      share={(shareEndsAt) =>
+        share({ tenantId, organizationId, id, shareEndsAt }).then(({ link, attachment: written }) => ({ link, updatedAt: written.updatedAt }))
+      }
       unshare={() => unshare({ tenantId, organizationId, id })}
     />
   );

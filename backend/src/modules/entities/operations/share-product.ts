@@ -11,9 +11,11 @@ import { assertNoWriteBetween, assertPreconditionsChecked, preconditionWhere } f
 import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
 import { tenantContext } from '#/db/tenant-context';
 import { requestScopeWhere } from '#/db/utils/request-scope';
+import { servedRow } from '#/db/utils/served-columns';
 import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
+import { withActorRef } from '#/modules/actors/actor-refs';
 import type { shareBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
 import { assertTenantPublicSharing } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
@@ -63,6 +65,7 @@ type ShareWrite = { entityType: ProductEntityType; table: ShareTable; entity: En
 /**
  * Writes a share's served fields through the product's update path, with its code and sharer: one server HLC, the
  * write's stamps, `<type>.updated` with the fields it changed. Nothing when the served fields stay as stored.
+ * @returns The row as written, or as stored when nothing changed.
  * @throws AppError 412 when a write landed after the precondition check.
  */
 const writeShare = async (
@@ -75,7 +78,7 @@ const writeShare = async (
   const resolved = resolveServerUpdateOps(entityType, entity, ops, stx);
   if (!resolved.changed) {
     assertPreconditionsChecked(txCtx, entityType);
-    return;
+    return entity;
   }
 
   // Drizzle types an update of a generic table loosely: the constraint names every key set.
@@ -92,18 +95,22 @@ const writeShare = async (
   // `table` is the table of `entityType`, a link the generic signature cannot state.
   const after = updated as TrackedModel<ProductEntityType>;
   await dispatchMutation(txCtx, `${entityType}.updated`, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
+  return after;
 };
+
+/** A row a share wrote, as an update answers it: less its unserved columns, its writers as references. */
+const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
 /**
  * Shares a product row the caller may update, in a tenant whose kind shares: its link opens the row to a visitor who
  * holds it. A second call while the share lasts answers the same link, and `shareEndsAt` moves its end when given. A
  * share whose end has passed is over: the call makes a new link, without an end unless `shareEndsAt` gives one.
- * @returns The link and the end of the share.
+ * @returns The link, and the row under the type's name as the write left it.
  * @throws AppError 404 when the caller cannot read the row; 403 when it may not update it, or its tenant shares nothing.
  */
 export async function shareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof shareBodySchema>) {
   const table = shareTableOf(entityType);
-  const share = await tenantContext(ctx, async (txCtx) => {
+  const { link, row } = await tenantContext(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true });
     assertTenantPublicSharing(txCtx.var.tenant);
 
@@ -114,12 +121,12 @@ export async function shareProductOp(ctx: ActorContext, entityType: ProductEntit
     const shareEndsAt = input.shareEndsAt === undefined ? keptEnd : input.shareEndsAt && new Date(input.shareEndsAt).toISOString();
 
     const columns = lastingCode ? {} : { shareCode, sharedBy: txCtx.var.actor.id };
-    await writeShare(txCtx, { entityType, table, entity }, { shared: true, shareEndsAt }, columns, shareStx(input.stx));
-    return { link: productShareLink(shareCode, entityType, 'number' in entity ? entity.number : 0), shareEndsAt };
+    const row = await writeShare(txCtx, { entityType, table, entity }, { shared: true, shareEndsAt }, columns, shareStx(input.stx));
+    return { link: productShareLink(shareCode, entityType, 'number' in entity ? entity.number : 0), row };
   });
 
   log.info('Product shared', { entityType, id });
-  return share;
+  return { link, [entityType]: await servedShareRow(ctx, table, row) };
 }
 
 /** Whether the caller may update the row, as `getValidProduct` decides it whether or not its home is archived. */
@@ -135,11 +142,12 @@ const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: strin
 /**
  * Ends the share of a product row: the link opens it no more. An updater of the row, its sharer and an admin of its
  * organization may end it, in an archived channel too; a row not shared is left as stored.
+ * @returns The row as the write left it.
  * @throws AppError 404 when the caller cannot read the row; 403 when it is none of the three.
  */
 export async function unshareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof unshareBodySchema>) {
   const table = shareTableOf(entityType);
-  await tenantContext(ctx, async (txCtx) => {
+  const row = await tenantContext(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'read', { forUpdate: true });
 
     const actorId = txCtx.var.actor.id;
@@ -152,8 +160,9 @@ export async function unshareProductOp(ctx: ActorContext, entityType: ProductEnt
     if (!mayEnd) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
 
     const columns = { shareCode: null, sharedBy: null };
-    await writeShare(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, columns, shareStx(input.stx));
+    return writeShare(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, columns, shareStx(input.stx));
   });
 
   log.info('Product unshared', { entityType, id });
+  return servedShareRow(ctx, table, row);
 }

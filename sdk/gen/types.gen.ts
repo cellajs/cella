@@ -2099,10 +2099,7 @@ export type ShareAttachmentResponses = {
      * The link that opens the row to whoever holds it, the same on each share of the row until the share ends.
      */
     link: string;
-    /**
-     * When the link stops opening the row; null for no end.
-     */
-    shareEndsAt: string | null;
+    attachment: Attachment;
   };
 };
 
@@ -2177,7 +2174,7 @@ export type UnshareAttachmentResponses = {
   /**
    * Share ended
    */
-  204: void;
+  200: Attachment;
 };
 
 export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof UnshareAttachmentResponses];

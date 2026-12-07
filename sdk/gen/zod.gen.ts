@@ -1400,7 +1400,7 @@ export const zShareAttachmentPath = z.object({
  */
 export const zShareAttachmentResponse = z.object({
   link: z.string(),
-  shareEndsAt: z.string().nullable(),
+  attachment: zAttachment,
 });
 
 export const zUnshareAttachmentBody = z.object({
@@ -1425,7 +1425,7 @@ export const zUnshareAttachmentPath = z.object({
 /**
  * Share ended
  */
-export const zUnshareAttachmentResponse = z.void();
+export const zUnshareAttachmentResponse = zAttachment;
 
 export const zOpenAttachmentShareBody = z.object({
   shareCode: z.string().max(12),

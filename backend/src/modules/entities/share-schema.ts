@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import type { ProductEntityType } from 'shared';
 import { shareCodeLength } from 'shared/share-link';
 import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
 
@@ -22,12 +23,14 @@ export const shareBodySchema = z.object({
 
 export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 
-export const shareLinkSchema = z.object({
-  link: z
-    .string()
-    .openapi({ description: 'The link that opens the row to whoever holds it, the same on each share of the row until the share ends.' }),
-  shareEndsAt: z.union([z.string(), z.null()]).openapi({ description: 'When the link stops opening the row; null for no end.' }),
-});
+/** The answer of `~share`: the link, and the row as the write left it under the name of its type. */
+export const shareAnswerSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>
+  z.object({
+    link: z
+      .string()
+      .openapi({ description: 'The link that opens the row to whoever holds it, the same on each share of the row until the share ends.' }),
+    [entityType]: entitySchema,
+  });
 
 /** The `shared` filter of a shareable product's list: `true` reads its shared rows, `false` the others. */
 export const sharedQuerySchema = z

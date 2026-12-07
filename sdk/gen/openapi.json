@@ -7499,7 +7499,7 @@
         "operationId": "shareAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Share attachment",
-        "description": "Answers the link that opens this attachment to whoever holds it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.",
+        "description": "Answers the link that opens this attachment to whoever holds it, beside the attachment as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.",
         "parameters": [
           {
             "name": "If-Match",
@@ -7596,19 +7596,11 @@
                       "type": "string",
                       "description": "The link that opens the row to whoever holds it, the same on each share of the row until the share ends."
                     },
-                    "shareEndsAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "When the link stops opening the row; null for no end."
+                    "attachment": {
+                      "$ref": "#/components/schemas/Attachment"
                     }
                   },
-                  "required": ["link", "shareEndsAt"]
+                  "required": ["link", "attachment"]
                 }
               }
             }
@@ -7656,7 +7648,7 @@
         "operationId": "unshareAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Unshare attachment",
-        "description": "Ends the share of this attachment: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.",
+        "description": "Ends the share of this attachment and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.",
         "parameters": [
           {
             "name": "If-Match",
@@ -7729,8 +7721,15 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Share ended"
+          "200": {
+            "description": "Share ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"

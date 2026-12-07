@@ -1,6 +1,7 @@
 import { defineBackendModule } from '#/lib/module';
 import { attachmentHandlers } from '#/modules/attachment/attachment-handlers';
 import { attachmentTags } from '#/modules/attachment/attachment-routes';
+import { attachmentSchema } from '#/modules/attachment/attachment-schema';
 import { attachmentVisitorView } from '#/modules/attachment/attachment-visitor-view';
 import { updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
 import { shareHandlers, visitorHandlers } from '#/modules/entities/share-handlers';
@@ -19,7 +20,7 @@ defineBackendModule({
   notifications: true,
   routes: [
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },
-    { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentTags) },
+    { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentSchema, attachmentTags) },
     { path: '/public/tenants/:tenantId/attachments', app: visitorHandlers('attachment', attachmentVisitorView, attachmentTags) },
   ],
 });

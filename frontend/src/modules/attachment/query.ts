@@ -35,6 +35,7 @@ import {
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { isPassedEndRefusal, shareMarkKeys } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, cacheUpdate, cancelKeepingMark, removeDetailQueriesById, writeKeepingMark } from '~/query/basic/cache-mutations';
@@ -87,6 +88,12 @@ const patchCachedAttachment = (queryClient: QueryClient, organizationId: string,
   const patched = { ...row, ...ops, updatedAt: new Date().toISOString() };
   cacheUpdate(keys.list.org(organizationId), [patched]);
   writeKeepingMark(queryClient, keys.detail.byId(row.id), () => patched);
+};
+
+/** Writes the row a write answered into the org lists and the detail, over the cached row: the write's own echo fetches nothing. */
+const writeAnsweredAttachment = (queryClient: QueryClient, organizationId: string, answered: Attachment, mutatedKeys: string[]) => {
+  const merged = mergeServerResponse({ queryClient, cached: findAttachmentInCache(answered.id), serverEntity: answered, mutatedKeys });
+  writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(answered.id), queryClient });
 };
 
 type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
@@ -244,14 +251,8 @@ const attachmentUpdateOptions = (
       writeKeepingMark(queryClient, keys.detail.byId(context.previousAttachment.id), () => context.previousAttachment);
     }
   },
-  onSuccess: (updatedAttachment, variables) => {
-    const orgKey = keys.list.org(variables.organizationId);
-    const detailKey = keys.detail.byId(updatedAttachment.id);
-    const cached = findAttachmentInCache(updatedAttachment.id);
-    const mutatedKeys = variables.ops ? Object.keys(variables.ops) : [];
-    const merged = mergeServerResponse({ queryClient, cached, serverEntity: updatedAttachment, mutatedKeys });
-    writeEntityToCache({ entity: merged, listKey: orgKey, detailKey, queryClient });
-  },
+  onSuccess: (updatedAttachment, { organizationId, ops }) =>
+    writeAnsweredAttachment(queryClient, organizationId, updatedAttachment, ops ? Object.keys(ops) : []),
   onSettled: (_data, error, variables) => {
     if (error) invalidateOrgLists(queryClient, variables.organizationId);
   },
@@ -330,21 +331,17 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
 };
 
-/** Writes a share's served mark into the cached row: the write's own echo fetches nothing. */
-const patchCachedShare = (
-  queryClient: QueryClient,
-  { organizationId, id }: ShareAttachmentVars,
-  mark: Pick<Attachment, 'shared' | 'shareEndsAt'>,
-) => {
-  const cached = findAttachmentInCache(id);
-  if (cached) patchCachedAttachment(queryClient, organizationId, cached, mark);
-};
-
 /**
  * `~share` and `~unshare` need the server: they never pause, queue or replay, and take no mutation defaults.
- * `gcTime: 0` drops a share from the mutation cache, its link with it, once its control unmounts.
+ * `gcTime: 0` drops a share from the mutation cache, its link with it, once its control unmounts. A refused end shows
+ * in the control as an ended share.
  */
-const shareMutationOptions = { networkMode: 'always', retry: false, gcTime: 0 } as const;
+const shareMutationOptions = {
+  networkMode: 'always',
+  retry: false,
+  gcTime: 0,
+  meta: { suppressGlobalErrorToast: isPassedEndRefusal },
+} as const;
 
 /** Shares an attachment; the answer's link is the caller's to keep. */
 export const useAttachmentShareMutation = () => {
@@ -352,16 +349,16 @@ export const useAttachmentShareMutation = () => {
   return useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: shareAttachmentMutationFn,
-    onSuccess: ({ shareEndsAt }, variables) => patchCachedShare(queryClient, variables, { shared: true, shareEndsAt }),
+    onSuccess: ({ attachment }, { organizationId }) => writeAnsweredAttachment(queryClient, organizationId, attachment, shareMarkKeys),
   });
 };
 
 export const useAttachmentUnshareMutation = () => {
   const queryClient = useQueryClient();
-  return useMutation<void, ApiError, ShareAttachmentVars>({
+  return useMutation<Attachment, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
-    onSuccess: (_data, variables) => patchCachedShare(queryClient, variables, { shared: false, shareEndsAt: null }),
+    onSuccess: (attachment, { organizationId }) => writeAnsweredAttachment(queryClient, organizationId, attachment, shareMarkKeys),
   });
 };
 

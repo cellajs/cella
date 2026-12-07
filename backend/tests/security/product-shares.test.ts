@@ -82,15 +82,21 @@ describe('Product shares', async () => {
   it('must not let a member who neither may update the row, shared it nor administers the organization end its share', async () => {
     const shared = await call(shareAttachment, request(live, othersRowId, uploader.sessionCookie));
     expect(shared.response.status).toBe(200);
-    const { shareCode } = (await shareOf(othersRowId)) ?? {};
-    expect((shared.data as ShareAttachmentResponse).link).toContain(shareCode);
+    const shareCode = (await shareOf(othersRowId))?.shareCode ?? '';
+    const { link, attachment } = shared.data as ShareAttachmentResponse;
+    expect(link).toContain(shareCode);
+    // The answer's row is served: the code travels in the link alone, and the sharer nowhere.
+    expect(attachment).toMatchObject({ id: othersRowId, shared: true });
+    expect(attachment).not.toHaveProperty('sharedBy');
+    expect(JSON.stringify(attachment)).not.toContain(shareCode);
 
     await expectRefusal(await call(unshareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
     expect(await shareOf(othersRowId)).toEqual({ shared: true, shareCode });
 
     // The organization admin may end it.
     const ended = await call(unshareAttachment, request(live, othersRowId, live.sessionCookie));
-    expect(ended.response.status).toBe(204);
+    expect(ended.response.status).toBe(200);
+    expect(ended.data).toMatchObject({ id: othersRowId, shared: false, shareEndsAt: null });
     expect(await shareOf(othersRowId)).toEqual({ shared: false, shareCode: null });
   });
 

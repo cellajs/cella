@@ -288,7 +288,7 @@ exist need a data migration that gives them the new id column.
   depends on the reader's read class and the URL alone: a field that differs per user rules it out.
 - **Share links**: `visitorView()` in the policy case, `...shareColumns()` and
   `...shareConstraints('<table>', table)` in the table, `...mockShareColumns()` in the insert mock and
-  `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Tags) }` in the module's routes,
+  `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
   Keep the four share columns out of the create and update bodies: the contract refuses them at load.
   Declare `visitorView: <name>VisitorView` in the backend module, a `VisitorView` whose schema holds what a

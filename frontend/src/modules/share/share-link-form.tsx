@@ -5,7 +5,7 @@ import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { announce } from '~/modules/common/announce';
 import { CopiedIcon } from '~/modules/common/copied-icon';
-import { type ShareMarkFields, shareStatus } from '~/modules/share/share-status';
+import { isPassedEndRefusal, type ShareMarkFields, useShareStatus } from '~/modules/share/share-status';
 import { Button } from '~/modules/ui/button';
 import { FieldDescription, FieldLabel } from '~/modules/ui/field';
 import { Input } from '~/modules/ui/input';
@@ -13,12 +13,15 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { dateShort } from '~/utils/date-short';
 
 interface ShareLinkFormProps {
-  row: ShareMarkFields & { id: string };
-  /** `~share`, resolving to the link; `shareEndsAt` left out keeps the end of a share that runs. */
-  share: (shareEndsAt?: string | null) => Promise<{ link: string }>;
+  row: ShareMarkFields & { id: string; updatedAt: string | null };
+  /** `~share`, resolving to the link and the `updatedAt` of the row it answers; `shareEndsAt` left out keeps the end of a share that runs. */
+  share: (shareEndsAt?: string | null) => Promise<HeldLink>;
   /** `~unshare`. */
   unshare: () => Promise<unknown>;
 }
+
+/** A link with the version of the row it was answered for. */
+type HeldLink = { link: string; updatedAt: string | null };
 
 /** The local calendar day of `date` as a date input reads it. */
 const inputDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -31,19 +34,25 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
   const { copied, copyToClipboard } = useCopyToClipboard();
-  const [link, setLink] = useState<string | null>(null);
+  const [held, setHeld] = useState<HeldLink | null>(null);
+  const [refusedEnd, setRefusedEnd] = useState<string | null>(null);
   const [lastDay, setLastDay] = useState('');
   const [pending, setPending] = useState(false);
 
-  const status = shareStatus(row);
-  // A share ended here or elsewhere takes its link along.
-  const shownLink = status === 'active' ? link : null;
+  const liveStatus = useShareStatus(row);
+  const status = refusedEnd && refusedEnd === row.shareEndsAt ? 'ended' : liveStatus;
+  // Any write of the row but this dialog's own drops the link: an end and a new share can reach the cache as one row.
+  const shownLink = held && status === 'active' && held.updatedAt === row.updatedAt ? held.link : null;
+  if (held && !shownLink) setHeld(null);
+  const pastDay = lastDay !== '' && lastDay < inputDay(new Date());
   const disabled = pending || !isOnline;
 
-  // The global handler reports a failed request.
-  const run = async (action: () => Promise<void>) => {
+  // The global handler reports a failed request, but for an end that has passed: the dialog shows that itself.
+  const run = async (action: () => Promise<unknown>, onPassedEnd?: () => void) => {
     setPending(true);
-    await action().catch(() => {});
+    await action().catch((error: unknown) => {
+      if (isPassedEndRefusal(error)) onPassedEnd?.();
+    });
     setPending(false);
   };
 
@@ -51,21 +60,29 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
     if (await copyToClipboard(value)) announce(target, t('c:copied'));
   };
 
-  // The share ends as the chosen day ends, on this device's clock.
-  const createLink = () => run(async () => setLink((await share(lastDay ? new Date(`${lastDay}T23:59:59.999`).toISOString() : null)).link));
+  const shareAndHold = async (shareEndsAt?: string) => {
+    const answer = await share(shareEndsAt);
+    setHeld(answer);
+    return answer.link;
+  };
 
-  const copyLink = ({ currentTarget }: MouseEvent<HTMLButtonElement>) =>
-    run(async () => {
-      const answered = shownLink ?? (await share()).link;
-      setLink(answered);
-      await copy(currentTarget, answered);
-    });
+  // The share ends as the chosen day ends, on this device's clock. Without a day, a share made elsewhere meanwhile keeps its end.
+  const createLink = () =>
+    run(
+      () => shareAndHold(lastDay ? new Date(`${lastDay}T23:59:59.999`).toISOString() : undefined),
+      () => setLastDay(''),
+    );
 
-  const endShare = () =>
-    run(async () => {
-      await unshare();
-      setLink(null);
-    });
+  // The end the dialog shows goes along: a share that ended meanwhile is refused, never renewed on other terms.
+  const copyLink = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
+    const shownEnd = row.shareEndsAt;
+    return run(
+      async () => copy(currentTarget, shownLink ?? (await shareAndHold(shownEnd ?? undefined))),
+      () => setRefusedEnd(shownEnd),
+    );
+  };
+
+  const endShare = () => run(unshare);
 
   return (
     <div className="flex flex-col gap-4">
@@ -113,7 +130,7 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
             />
             <FieldDescription>{t('c:share.last_day.text')}</FieldDescription>
           </div>
-          <Button className="w-fit" disabled={disabled} onClick={createLink}>
+          <Button className="w-fit" disabled={disabled || pastDay} onClick={createLink}>
             <Link2Icon />
             {t('c:share.create_link')}
           </Button>

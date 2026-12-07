@@ -4,16 +4,17 @@ import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { presignedUrlLimiter, shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { attachmentPresignedUrlSchema, presignShareUrlsBodySchema } from '#/modules/attachment/attachment-schema';
-import { shareBodySchema, shareCodeBodySchema, shareLinkSchema, unshareBodySchema } from '#/modules/entities/share-schema';
+import { shareAnswerSchema, shareBodySchema, shareCodeBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
 import { batchResponseSchema, tenantOrgParamSchema, validIdSchema } from '#/schemas';
 
 const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
 
 /**
  * `~share` and `~unshare` on one row of a product type with a visitor view, the operations `share<Type>` and
- * `unshare<Type>`, under the `tags` of the module that mounts them at its collection path.
+ * `unshare<Type>`, under the `tags` of the module that mounts them at its collection path. Each answers the row in
+ * `entitySchema`, the type's response schema.
  */
-export const shareRoutes = (entityType: ProductEntityType, tags: string[]) => {
+export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
   const idParam = appConfig.entityIdColumnKeys[entityType];
   const typeName = typeNameOf(entityType);
   const params = tenantOrgParamSchema.extend({ [idParam]: validIdSchema });
@@ -30,9 +31,9 @@ export const shareRoutes = (entityType: ProductEntityType, tags: string[]) => {
       method: 'post',
       path: `/{${idParam}}/~share`,
       summary: `Share ${entityType}`,
-      description: `Answers the link that opens this ${entityType} to whoever holds it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until \`~unshare\`, its end or its deletion.`,
+      description: `Answers the link that opens this ${entityType} to whoever holds it, beside the ${entityType} as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until \`~unshare\`, its end or its deletion.`,
       request: { params, body: jsonBody(shareBodySchema) },
-      responses: { 200: json('Share link', shareLinkSchema) },
+      responses: { 200: json('Share link', shareAnswerSchema(entityType, entitySchema)) },
     }),
   });
 
@@ -42,9 +43,9 @@ export const shareRoutes = (entityType: ProductEntityType, tags: string[]) => {
       method: 'post',
       path: `/{${idParam}}/~unshare`,
       summary: `Unshare ${entityType}`,
-      description: `Ends the share of this ${entityType}: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.`,
+      description: `Ends the share of this ${entityType} and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.`,
       request: { params, body: jsonBody(unshareBodySchema) },
-      responses: { 204: { description: 'Share ended' } },
+      responses: { 200: json('Share ended', entitySchema) },
     }),
   });
 
