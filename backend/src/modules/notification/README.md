@@ -23,7 +23,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A change arrives again, an edit or a republish names a recipient again, or two deliveries of one subject overlap | The insert skips a recipient who holds a row for the subject, under a lock per subject (`insertNotificationsIgnoringDuplicates`) | | |
 | One change carries rows of several writers or subjects | Each row is told under its own activity and writer (`fanOutNotifications`) | | |
 | A mentioned or resolved user names no user, may not read the row, or is outside its organization | Left out before the insert (`filterByReadAccess`) | | |
-| The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership or a system admin role (`recipientStillBelongs`) | | |
+| The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership, or the system role on an account with a second factor (`recipientStillBelongs`) | | |
 | The recipient's tenant is deleted, suspended or past its end | The inbox, its count and the digest leave its rows out (`inboxRows`, `undigestedRows`) | | |
 | The tenant's sign-in policy refuses the session | The inbox and its count leave its rows out (`inboxRows`) | | None for the digest, which reads no session: it names the tenant's items (`undigestedRows`) |
 | The subject is deleted or unpublished, or the recipient may no longer read it | The inbox blanks its names and the digest leaves it out (`findReadableSubjectIds`) | | |

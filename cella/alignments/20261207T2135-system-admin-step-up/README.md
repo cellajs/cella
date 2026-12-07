@@ -2,7 +2,7 @@
 breaking: true
 clientCacheBump: false
 caughtBy: tests
-grep: sysAdminGuard, isSystemAdmin, withheldSystemRole, systemUserUpdateBodySchema, createSystemAdminUser, batchDeleteUsers
+grep: sysAdminGuard, isSystemAdmin, withheldSystemRole, systemUserUpdateBodySchema, createSystemAdminUser, batchDeleteUsers, findSystemRoleHolders, systemRolesTable
 ---
 
 # A system admin needs a second factor, proven on every write
@@ -38,9 +38,10 @@ No script: manual.
 ## Manual steps
 
 1. Each app route with `sysAdminGuard` and a method other than `get` adds `stepUpFactorGuard` to `xGuard`, after `userGuard`.
-2. Each app guard or handler that refuses a request on `!ctx.var.isSystemAdmin` throws `stepUpRequired(ctx.var.withheldSystemRole)` first when that is set, so the client can step up.
-3. Each system admin account sets up a passkey or authenticator app before the upgrade deploys, and a second one where it can: a system admin who loses every factor has no way back through the app.
-4. Each app test that acts as a system admin creates them with `createSystemAdminUser`, which now registers a passkey; a session the test backdates past ten minutes, or signs in with another method, steps up with that passkey before a write. A test that sets up a factor for a system admin without one steps up with an emailed code first.
+2. Each app guard or handler that refuses a request on `!ctx.var.isSystemAdmin` throws `stepUpRequired(ctx.var.withheldSystemRole)` first when that is set, so the client can step up. A `GET` whose system admin branch signs or starts a write, as the upload token does, calls `requireStepUp(ctx, 'factor')` in that branch.
+3. Each app reader that gives a system admin rows outside their memberships without a request (a job, a mail, a push, a stream) asks `findSystemPowerHolders` or `systemPowerSql` from `#/modules/auth/core`, never the `system_roles` row alone.
+4. Each system admin account sets up a passkey or authenticator app before the upgrade deploys, and a second one where it can: a system admin who loses every factor has no way back through the app.
+5. Each app test that acts as a system admin creates them with `createSystemAdminUser`, which now registers a passkey; a session the test backdates past ten minutes, or signs in with another method, steps up with that passkey before a write. A test that sets up a factor for a system admin without one steps up with an emailed code first.
 
 ## Verify
 

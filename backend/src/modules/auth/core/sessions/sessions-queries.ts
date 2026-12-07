@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { type AnyColumn, and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
@@ -10,6 +10,7 @@ import {
   sessionSafeColumns,
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
+import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
 import { connectionsTable } from '#/modules/connections/connections-db';
@@ -200,3 +201,21 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
     .returning({ id: sessionsTable.id });
   return stamped;
 };
+
+/**
+ * The account-level half of system power, as SQL over a user id column in a where clause or a parameter: the `admin`
+ * system role, on an account that holds a factor of a method the app has on. `userGuard` reads the same through
+ * `readStepUp`, and adds the request-level half: an allowed address and, on a write, a factor step-up.
+ */
+export const systemPowerSql = (userId: string | AnyColumn) => {
+  const held = heldFactorsSql(userId);
+  const factorHeld = or(...countingFactorMethods().map((method) => held[method])) ?? sql`false`;
+  return sql`(exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin') and ${factorHeld})`;
+};
+
+/** Which of these users hold system power at the account level ({@link systemPowerSql}). */
+export const findSystemPowerHolders = (ctx: DbContext, { userIds }: { userIds: string[] }) =>
+  ctx.var.db
+    .select({ userId: usersTable.id })
+    .from(usersTable)
+    .where(and(inArray(usersTable.id, userIds), systemPowerSql(usersTable.id)));

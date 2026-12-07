@@ -3,10 +3,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, v
 import { baseDb as db, getAdminDb } from '#/db/db';
 import { env } from '#/env';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
+import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { usersTable } from '#/modules/user/user-db';
 import { overrideConfig } from '../fixtures';
-import { createSystemAdminUser, createTestUser } from '../helpers';
+import { createSystemAdminUser, createTestUser, insertPasskey } from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 import {
@@ -110,8 +111,28 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     expectStillOpen(admin.id, adminStream);
   });
 
+  it('must not keep system-admin reads on a stream via an account that removed its last factor', async () => {
+    const [unproven, admin] = [
+      await createSystemAdminUser('last-factor@security-test.com'),
+      await createSystemAdminUser('kept-factor@security-test.com'),
+    ];
+    const [unprovenSession, adminSession] = [await insertSession(unproven), await insertSession(admin)];
+    const unprovenStream = await openStream(unproven.id, unprovenSession);
+    const adminStream = await openStream(admin.id, adminSession);
+
+    // Removed on another instance: this process hears nothing of it.
+    await db.delete(passkeysTable).where(eq(passkeysTable.userId, unproven.id));
+
+    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+
+    await expectClosedWith(unprovenStream, 'access_changed');
+    expectStillOpen(admin.id, adminStream);
+  });
+
   it('tells a stream to reconnect once its user gains the system role, so it gets system-admin reads', async () => {
     const [promoted, regular] = [await createTestUser('promoted@security-test.com'), await createTestUser('regular@security-test.com')];
+    // The role counts only for an account with a second factor.
+    await insertPasskey(promoted);
     const [promotedSession, regularSession] = [await insertSession(promoted), await insertSession(regular)];
     const promotedStream = await openStream(promoted.id, promotedSession);
     const regularStream = await openStream(regular.id, regularSession);

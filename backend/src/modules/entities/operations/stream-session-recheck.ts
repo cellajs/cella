@@ -1,12 +1,11 @@
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
-import { findSessionStates, sessionRefusal } from '#/modules/auth/core';
+import { findSessionStates, findSystemPowerHolders, sessionRefusal } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/dispatch-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
-import { findSystemRoleHolders } from '#/modules/system/system-queries';
 import { log } from '#/utils/logger';
 
 /** The recheck runs on a timer, without a request, on the base pool. */
@@ -21,13 +20,13 @@ let rechecking = false;
 type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
 type HeldMembership = Awaited<ReturnType<typeof findMembershipsByUserIds>>[number];
 
-/** Why a stream must close now for its session or system role, or null while both still hold what the stream was opened with. */
+/** Why a stream must close now for its session or system power, or null while both still hold what the stream was opened with. */
 function staleSessionReason(subscriber: StreamSubscriber, session: SessionState | undefined, systemAdmins: Set<string>): EndingReason | null {
   if (!session) return 'session_deleted';
   // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
   const refusal = sessionRefusal(session);
   if (refusal) return session.revocationReason ?? refusal;
-  // The stream reads as system admin while the user holds the role and it connected from an allowed address.
+  // The stream reads as system admin while the user holds system power and it connected from an allowed address.
   if (subscriber.isSystemAdmin !== (subscriber.systemAccessAllowed && systemAdmins.has(subscriber.userId))) {
     return subscriber.isSystemAdmin ? 'system_role_removed' : 'system_role_granted';
   }
@@ -71,10 +70,10 @@ export async function membershipsChangedSince(subscriber: StreamSubscriber, conn
 /**
  * Reads the session behind every open stream again and closes each stream that must end: its session expired, was
  * revoked between its session check and its registration (the revoke closes only the streams registered by then) or
- * went with its user, or the system role was removed or granted since the stream connected. A stream whose session
- * the tenants now admit to other organizations than the stream registered on closes too: a demo ended by the clock, a
- * sign-in policy refuses the session since an identity was connected, or another process changed a tenant. The client
- * reconnects on `access_changed`.
+ * went with its user, or system power was lost or gained since the stream connected (the role, or the account's last
+ * factor). A stream whose session the tenants now admit to other organizations than the stream registered on closes
+ * too: a demo ended by the clock, a sign-in policy refuses the session since an identity was connected, or another
+ * process changed a tenant. The client reconnects on `access_changed`.
  */
 export async function recheckStreamSessions(): Promise<void> {
   const subscribers = streamSubscriberManager.all();
@@ -85,7 +84,7 @@ export async function recheckStreamSessions(): Promise<void> {
   const adminIds = [
     ...new Set(subscribers.filter((subscriber) => subscriber.isSystemAdmin || subscriber.systemAccessAllowed).map(({ userId }) => userId)),
   ];
-  const admins = adminIds.length === 0 ? [] : await findSystemRoleHolders(dbCtx, { userIds: adminIds, role: 'admin' });
+  const admins = adminIds.length === 0 ? [] : await findSystemPowerHolders(dbCtx, { userIds: adminIds });
 
   const sessionsById = new Map(sessions.map((session) => [session.id, session]));
   const systemAdmins = new Set(admins.map(({ userId }) => userId));

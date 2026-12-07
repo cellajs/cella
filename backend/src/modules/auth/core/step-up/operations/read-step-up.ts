@@ -1,9 +1,14 @@
-import { isStrategyEnabled } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { getStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
-import { type StepUpMethod, type StepUpState, type StepUpTier, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
+import {
+  countingFactorMethods,
+  type StepUpMethod,
+  type StepUpState,
+  type StepUpTier,
+  stepUpWindow,
+} from '#/modules/auth/core/step-up/helpers/step-up';
 import { hashToken } from '#/utils/hash-token';
 import { isoDateAgo } from '#/utils/iso-date';
 
@@ -11,8 +16,6 @@ const dbCtx = { var: { db: baseDb } };
 
 /** A session as one request presents it: its facts, and the step-up cookie this browser holds. */
 type StepUpContext = { var: Pick<Env['Variables'], 'session' | 'stepUpCookie'> };
-
-const factorMethods = ['passkey', 'totp'] as const;
 
 /**
  * Whether a session stands stepped up now for `tier`, and what its user can offer when it does not (see `stepUpTiers`).
@@ -38,11 +41,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
 
   // An LTI launch is the platform's word, no proof of presence here: an embedded session steps up with nothing.
   const signedInRecently = row.signedInRecently && session.authStrategy !== 'lti';
-  const canEnroll = factorMethods.some((method) => isStrategyEnabled(method));
+  const canEnroll = countingFactorMethods().length > 0;
   const effectiveTier = tier === 'factor' && !canEnroll ? 'account' : tier;
 
   const held = { passkey: row.hasPasskey, totp: row.hasTotp };
-  const factors = factorMethods.filter((method) => held[method] && isStrategyEnabled(method));
+  const factors = countingFactorMethods().filter((method) => held[method]);
 
   const ssoCounts = row.stampedVia === 'sso' && !row.hasSystemRole;
 

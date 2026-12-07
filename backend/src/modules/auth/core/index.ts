@@ -20,7 +20,7 @@ export {
 } from '#/modules/auth/core/sessions/operations/resolve-session';
 export { closeSessions, revokeConnectionSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 export type { SessionFacts, SessionModel, SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
-export { findSessionStates } from '#/modules/auth/core/sessions/sessions-queries';
+export { findSessionStates, findSystemPowerHolders, systemPowerSql } from '#/modules/auth/core/sessions/sessions-queries';
 export { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 export { type StepUpMethod, type StepUpTier, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 export { readStepUp, requireStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';

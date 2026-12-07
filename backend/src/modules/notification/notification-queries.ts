@@ -4,6 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { findSystemPowerHolders, systemPowerSql } from '#/modules/auth/core';
 import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
@@ -16,8 +17,6 @@ import {
   notificationsTable,
 } from '#/modules/notification/notification-db';
 import { notificationRowSchema } from '#/modules/notification/notification-schema';
-import { findSystemRoleHolders } from '#/modules/system/system-queries';
-import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -28,19 +27,16 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /**
- * The recipient still belongs to the notification's organization, or is a system admin. A member who left keeps no
+ * The recipient still belongs to the notification's organization, or holds system power. A member who left keeps no
  * inbox row, digest line or mail from it; what a member may read inside it is checked per row by the callers.
  */
-const recipientStillBelongs = sql`(
+const recipientStillBelongs = () => sql`(
   exists (
     select 1 from ${membershipsTable}
     where ${membershipsTable.userId} = ${notificationsTable.userId}
       and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
   )
-  or exists (
-    select 1 from ${systemRolesTable}
-    where ${systemRolesTable.userId} = ${notificationsTable.userId} and ${systemRolesTable.role} = 'admin'
-  )
+  or ${systemPowerSql(notificationsTable.userId)}
 )`;
 
 /** Whose inbox a request reads, and the tenants whose rows it shows. */
@@ -56,7 +52,7 @@ export interface InboxReader {
 const inboxRows = ({ userId, tenantIds, isSystemAdmin }: InboxReader) =>
   and(
     eq(notificationsTable.userId, userId),
-    recipientStillBelongs,
+    recipientStillBelongs(),
     isSystemAdmin ? servingTenantWhere(notificationsTable.tenantId) : inArray(notificationsTable.tenantId, tenantIds),
   );
 
@@ -228,7 +224,7 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
   const [users, memberships, systemAdmins] = await Promise.all([
     findExistingUserIds(ctx, { ids: unique }),
     findMembershipsByUserIds(ctx, { userIds: unique }),
-    findSystemRoleHolders(ctx, { userIds: unique, role: 'admin' }),
+    findSystemPowerHolders(ctx, { userIds: unique }),
   ]);
 
   const adminIds = new Set(systemAdmins.map((row) => row.userId));
@@ -328,7 +324,7 @@ const undigestedRows = (since: SQL | string, before: string) => sql`${notificati
   and ${notificationsTable.mailedAt} is null
   and ${notificationsTable.createdAt} >= ${since}
   and ${notificationsTable.createdAt} < ${before}
-  and ${recipientStillBelongs}
+  and ${recipientStillBelongs()}
   and ${servingTenantWhere(notificationsTable.tenantId)}`;
 
 interface FindDueDigestRecipientsOpts {
