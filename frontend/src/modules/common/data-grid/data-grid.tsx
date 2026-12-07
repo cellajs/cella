@@ -384,13 +384,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     renderWindowRef.current = [rowOverscanStartIdx, rowOverscanEndIdx];
   });
 
-  const { gridTemplateColumns, handleColumnResize, handleColumnResizeEnd } = useColumnWidths(
-    columns,
-    templateColumns,
-    gridRef,
-    columnWidths,
-    onColumnWidthsChange,
-  );
+  const { gridTemplateColumns, handleColumnResize } = useColumnWidths(columns, templateColumns, gridRef, columnWidths, onColumnWidthsChange);
 
   const maxColIdx = columns.length - 1;
 
@@ -484,7 +478,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
 
   // Stable wrapper identity, so memoized children are not invalidated.
   const handleColumnResizeLatest = useLatestCallback(handleColumnResize);
-  const handleColumnResizeEndLatest = useLatestCallback(handleColumnResizeEnd);
   const onSortColumnsChangeLatest = useLatestCallback(onSortColumnsChange);
   const onCellClickLatest = useLatestCallback(onCellClick);
   const selectHeaderRowLatest = useLatestCallback(selectHeaderRow);
@@ -761,7 +754,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
             <HeaderRow
               columns={columns}
               onColumnResize={handleColumnResizeLatest}
-              onColumnResizeEnd={handleColumnResizeEndLatest}
               sortColumns={sortColumns}
               onSortColumnsChange={onSortColumnsChangeLatest}
               selectedCellIdx={selectedPosition.rowIdx === headerRowIdx ? selectedPosition.idx : undefined}

@@ -72,6 +72,10 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
         // Hide cells that are fully outside the grid's visible bounds
         const cellRight = currentLeft + w;
         cell.style.visibility = cellRight <= gridLeft || currentLeft >= gridRight ? 'hidden' : '';
+        // A fixed cell the grid's edge cuts is clipped there, as the body's cells are
+        const cutLeft = Math.max(0, gridLeft - currentLeft);
+        const cutRight = Math.max(0, cellRight - gridRight);
+        cell.style.clipPath = cutLeft || cutRight ? `inset(0 ${cutRight}px 0 ${cutLeft}px)` : '';
 
         currentLeft += w;
       }
