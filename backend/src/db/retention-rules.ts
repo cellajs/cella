@@ -178,6 +178,14 @@ export const sweepRules: SweepRule[] = [
       row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC, id DESC) AS position FROM push_subscriptions) ranked
       WHERE position > ${cap})`,
   },
+  // A marker tells of writes no activity records: it stays as long as the activities would have.
+  {
+    table: 'sync_bulk_markers',
+    what: 'Markers of transactions the activity history leaves out, such as a migration',
+    period: 'activityDays',
+    anchor: 'creation',
+    aged: ({ after }) => `created_at < now() - ${after}`,
+  },
   // Counters of a removed channel or product: the CDC worker writes them and nothing else deletes them.
   {
     table: 'channel_counters',

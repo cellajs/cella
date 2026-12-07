@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb } from '#/db/db';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
+import { runtimeGrantsSql } from '../../scripts/migrations/10-rls.migration';
 
 const TEST_USER = '00000000-0000-4000-b000-0000000000f1';
 const TEST_ROLE_ROW = '00000000-0000-4000-b000-0000000000f2';
@@ -24,6 +25,22 @@ async function rejectionMessage(run: Promise<unknown>): Promise<string> {
   if (!error) throw new Error('expected the write to be rejected, but it succeeded');
   const { cause } = error as { cause?: unknown };
   return String(cause ?? error);
+}
+
+/** A role no migration names, as a login a provider adds would be: every write and TRUNCATE on `system_roles`. */
+const otherLogin = 'write_guard_probe_login';
+
+/** Runs `statement` as {@link otherLogin}, then rolls back, the role with it. */
+function asOtherLogin(statement: SQL) {
+  return adminDb.transaction(async (tx) => {
+    await tx.execute(
+      sql.raw(
+        `CREATE ROLE ${otherLogin}; GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON system_roles TO ${otherLogin}; SET LOCAL ROLE ${otherLogin}`,
+      ),
+    );
+    await tx.execute(statement);
+    tx.rollback();
+  });
 }
 
 let runtimePool: pg.Pool | undefined;
@@ -52,8 +69,8 @@ const guardSuiteReady = await (async () => {
 
 afterAll(async () => {
   if (runtimePool) {
-    for (const tableName of guardedTables)
-      await adminDb.execute(sql.raw(`REVOKE INSERT, UPDATE, DELETE ON ${tableName} FROM runtime_role`)).catch(() => {});
+    // The grants a release gives, from none.
+    await adminDb.execute(sql.raw(runtimeGrantsSql())).catch(() => {});
     await runtimePool.end().catch(() => {});
   }
   await adminDb.execute(sql`DELETE FROM activities WHERE id = ${TEST_ACTIVITY}`).catch(() => {});
@@ -123,6 +140,26 @@ afterAll(async () => {
 
     const survived = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM activities WHERE id = ${TEST_ACTIVITY}`);
     expect(survived.rows).toHaveLength(1);
+  });
+
+  it('blocks a login that is not the owner from inserting a system role, whatever its grants', async () => {
+    const message = await rejectionMessage(
+      asOtherLogin(sql`INSERT INTO system_roles (id, user_id, role) VALUES (${randomUUID()}, ${TEST_USER}, 'admin')`),
+    );
+    expect(message).toMatch(`not writable by ${otherLogin}`);
+  });
+
+  it('blocks a TRUNCATE of system_roles by a login that is not the owner, whatever its grants', async () => {
+    const message = await rejectionMessage(asOtherLogin(sql`TRUNCATE system_roles`));
+    expect(message).toMatch(`not writable by ${otherLogin}`);
+  });
+
+  it('lets the owner write without being a superuser, as the CDC worker does', async () => {
+    const update = adminDb.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE admin_role`);
+      await tx.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${TEST_USER}`);
+    });
+    await expect(update).resolves.toBeUndefined();
   });
 
   it('still lets the admin connection write system_roles (seeds must work)', async () => {

@@ -58,9 +58,8 @@ export function validateJobDeclarations(
 
 /**
  * Creates every declared queue that is missing and converges the options of the ones that exist,
- * dead-letter targets first because pg-boss requires them to exist. Creating a partitioned queue
- * needs the table owner (the admin DSN of the migrate companion); as the runtime role the
- * creation fails here, so the service never runs without a declared queue.
+ * dead-letter targets first because pg-boss requires them to exist. Runs as the table owner, from the job store's
+ * installer: a partitioned queue creates a table, which the runtime role may not.
  */
 export async function ensureQueues(boss: PgBoss): Promise<void> {
   const queues = declaredQueues();

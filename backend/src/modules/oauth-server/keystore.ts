@@ -1,3 +1,4 @@
+import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { calculateJwkThumbprint, createLocalJWKSet, errors, exportJWK, generateKeyPair, importJWK, type JWK, type JWTVerifyGetKey } from 'jose';
 import { baseDb, type DbOrTx } from '#/db/db';
@@ -29,7 +30,6 @@ async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
       alg,
       status,
       privateJwk: encryptData(JSON.stringify(privateJwk), encryptionPurpose),
-      publicJwk: { ...publicJwk, kid },
     })
     .onConflictDoNothing()
     .returning({ id: signingKeysTable.id });
@@ -96,16 +96,23 @@ export async function currentSigningKeyId(): Promise<string | undefined> {
   return key?.id;
 }
 
+/** The public half of a private JWK, keeping its `kid`, `alg` and `use`. */
+function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
+  return { ...createPublicKey(createPrivateKey({ key, format: 'jwk' })).export({ format: 'jwk' }), kid, alg, use };
+}
+
 async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>> {
-  const rows = await baseDb.select({ publicJwk: signingKeysTable.publicJwk }).from(signingKeysTable);
-  const keySet = createLocalJWKSet({ keys: rows.map((row) => row.publicJwk) });
+  const { keys } = await loadSigningJwks();
+  // A copied row repeats a key, and two keys under one `kid` would verify nothing.
+  const keySet = createLocalJWKSet({ keys: [...new Map(keys.map((key) => [key.kid, publicHalf(key)])).values()] });
   verifyCache = { at: Date.now(), keySet };
   return keySet;
 }
 
 /**
- * Public keys of every key in the keystore, for in-process verification. A `kid` the cached set lacks reads the
- * keystore again: a key minted since the last read, such as the replacement of a deleted signer, verifies at once.
+ * Public keys of every key in the keystore, for in-process verification, each derived from its decrypted private key.
+ * A `kid` the cached set lacks reads the keystore again: a key minted since the last read, such as the replacement of a
+ * deleted signer, verifies at once.
  */
 export async function getPublicJwkSet(): Promise<JWTVerifyGetKey> {
   const cached = verifyCache && Date.now() - verifyCache.at < verifyCacheMs ? verifyCache.keySet : null;

@@ -68,6 +68,7 @@ $$ LANGUAGE plpgsql;`;
 /** Trigger names. Exported so the side-effect migration emits the same names this file does. */
 export const immutableKeysTriggerName = (tableName: string) => `${tableName}_immutable_keys_trigger`;
 export const adminOnlyWriteTriggerName = (tableName: string) => `${tableName}_admin_only_write_trigger`;
+export const adminOnlyTruncateTriggerName = (tableName: string) => `${tableName}_admin_only_truncate_trigger`;
 
 const appendOnlyImmutabilityFunctionSQL = `
 CREATE OR REPLACE FUNCTION append_only_immutable_row() RETURNS TRIGGER AS $$
@@ -77,11 +78,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;`;
 
-/** Blocks runtime_role writes even if provider reconciliation restores table privileges. Admin operations stay allowed. */
+/**
+ * Admits a write or a TRUNCATE only from a role with the privileges of the table's owner, the root's for a partition,
+ * whatever the grants: a login a provider adds later is refused too. A foreign key cascade runs as the referencing
+ * table's owner and passes.
+ */
 const adminOnlyWriteFunctionSQL = `
 CREATE OR REPLACE FUNCTION admin_only_write_row() RETURNS TRIGGER AS $$
 BEGIN
-  IF current_user = 'runtime_role' THEN
+  IF NOT pg_catalog.pg_has_role(current_user, (SELECT relowner FROM pg_catalog.pg_class
+    WHERE oid = COALESCE(pg_catalog.pg_partition_root(TG_RELID), TG_RELID)), 'USAGE') THEN
     RAISE EXCEPTION 'Table % is not writable by %', TG_TABLE_NAME, current_user
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
@@ -147,7 +153,7 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   lti_installations: { fixed: ['service_account_id'], writeOnce: ['approved_at'] },
   lti_resource_links: { fixed: ['id', ...invitationImmutableColumns, 'installation_id'] },
   oauth_clients: { fixed: ['tenant_id'] },
-  signing_keys: { fixed: ['alg', 'private_jwk', 'public_jwk'] },
+  signing_keys: { fixed: ['alg', 'private_jwk'] },
 };
 
 const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
@@ -167,13 +173,17 @@ export const allImmutabilityTables: TableImmutabilityConfig[] = [
 ];
 
 /**
- * Tables only the admin connection writes, whatever the grants say: `system_roles` decides who is a system admin, and
- * the other three are the history CDC keeps (the activities, its sync state and its incidents).
+ * Tables only their owner writes or truncates, whatever the grants say: `system_roles` decides who is a system admin,
+ * three are the history CDC keeps (the activities, its sync state and its incidents), and a row of `sync_bulk_markers`
+ * keeps a transaction out of that history.
  */
-export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = ['system_roles', 'activities', 'sync_state', 'sync_incidents'].map((tableName) => ({
-  tableName,
-  functionName: 'admin_only_write_row',
-}));
+export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = [
+  'system_roles',
+  'activities',
+  'sync_state',
+  'sync_incidents',
+  'sync_bulk_markers',
+].map((tableName) => ({ tableName, functionName: 'admin_only_write_row' }));
 
 /** Every trigger function, which the migration emitter creates ahead of the first `CREATE TRIGGER`. */
 export const allImmutabilityFunctionsSQL: string[] = [

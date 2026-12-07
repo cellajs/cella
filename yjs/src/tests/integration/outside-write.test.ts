@@ -14,6 +14,7 @@ import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
 import { createSignedToken, deferred, startRelayServer, until } from '../helpers';
 import {
+  asBackend,
   cleanupSeed,
   outsideUpdate,
   paragraphs,
@@ -26,7 +27,7 @@ import {
   seedUser,
 } from './seed';
 
-// The relay end to end over the real database (runtime_role) as the backend writes to it: real authorization of entity
+// The relay end to end over the real database (yjs_role) as the backend writes to it: real authorization of entity
 // rows, the seed transaction and the log listener, with outside writes and deletions made as the backend makes them.
 // Only the materialize POST and the connection limiter are stubbed.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
@@ -55,7 +56,7 @@ const { onLogNotice, relayUnseenEverywhere, runCompaction } = await import('../.
 const { postMaterialize } = await import('../../sync/materialize');
 const { getCollab } = await import('../../sync/session-manager');
 const { logListenerStatus, startLogListener, stopLogListener } = await import('../../data/listener');
-const { listenerApplicationName, withRlsTx } = await import('../../data/db');
+const { listenerApplicationName } = await import('../../data/db');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { retireYjsDocuments } = await import('#/modules/yjs/operations/retire-yjs-documents');
@@ -290,7 +291,7 @@ describe('a deleted entity', () => {
 
     // The delete op: a soft delete, in a transaction that may see deleted rows, and the `.deleted` handler's
     // retirement, which notifies `retired`.
-    await withRlsTx(
+    await asBackend(
       tenantId,
       async (tx) => {
         await tx.execute(sql`UPDATE attachments SET deleted_at = now(), deleted_by = ${userId} WHERE id = ${scope.entityId}`);

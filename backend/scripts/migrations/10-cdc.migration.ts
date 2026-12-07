@@ -1,6 +1,7 @@
 import { getTableName } from 'drizzle-orm';
 import pc from 'picocolors';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
+import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName, cdcSlotName } from '../../../cdc/src/constants';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
@@ -42,8 +43,12 @@ async function run(): Promise<SideEffectBlock> {
   const filteredTables = tableSpecs.filter((s) => s.rowFilter);
 
   // Table list for CREATE/ALTER PUBLICATION: no column lists; per-table WHERE for
-  // draft-lifecycle product tables (the draft boundary lives at the source).
-  const tableList = tableSpecs.map((s) => (s.rowFilter ? `${s.tableName} WHERE (${s.rowFilter})` : s.tableName)).join(', ');
+  // draft-lifecycle product tables (the draft boundary lives at the source). The bulk marker table keeps the replica
+  // identity of its key: the worker reads only its inserts.
+  const tableList = [
+    ...tableSpecs.map((s) => (s.rowFilter ? `${s.tableName} WHERE (${s.rowFilter})` : s.tableName)),
+    getTableName(syncBulkMarkersTable),
+  ].join(', ');
 
   const migrationSql = `-- CDC (Change Data Capture) Setup
 -- Sets up PostgreSQL logical replication for the activities CDC worker.

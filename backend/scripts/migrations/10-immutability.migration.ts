@@ -1,4 +1,5 @@
 import {
+  adminOnlyTruncateTriggerName,
   adminOnlyWriteTriggerName,
   allAdminOnlyWriteTables,
   allImmutabilityFunctionsSQL,
@@ -21,10 +22,14 @@ async function run(): Promise<SideEffectBlock> {
     EXECUTE 'CREATE TRIGGER ${triggerName} BEFORE UPDATE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${functionName}()';`;
   });
 
+  // A TRUNCATE fires no row trigger, so a statement trigger runs the same check.
   const adminOnlyWriteTriggers = allAdminOnlyWriteTables.map(({ tableName, functionName }) => {
     const triggerName = adminOnlyWriteTriggerName(tableName);
+    const truncateTriggerName = adminOnlyTruncateTriggerName(tableName);
     return `    EXECUTE 'DROP TRIGGER IF EXISTS ${triggerName} ON ${tableName}';
-    EXECUTE 'CREATE TRIGGER ${triggerName} BEFORE INSERT OR UPDATE OR DELETE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${functionName}()';`;
+    EXECUTE 'CREATE TRIGGER ${triggerName} BEFORE INSERT OR UPDATE OR DELETE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${functionName}()';
+    EXECUTE 'DROP TRIGGER IF EXISTS ${truncateTriggerName} ON ${tableName}';
+    EXECUTE 'CREATE TRIGGER ${truncateTriggerName} BEFORE TRUNCATE ON ${tableName} FOR EACH STATEMENT EXECUTE FUNCTION ${functionName}()';`;
   });
 
   const triggersSql = [...immutableKeysTriggers, ...adminOnlyWriteTriggers].join('\n');

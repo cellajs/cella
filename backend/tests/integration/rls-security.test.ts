@@ -3,7 +3,7 @@ import { eq, getColumns, getTableName, sql, TransactionRollbackError } from 'dri
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { appConfig, entityIdColumnName, type ProductEntityType, seenWindowMs } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
-import { testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { testAdminRoleDatabaseUrl, testRelayDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb, type DbOrTx } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';
@@ -611,8 +611,8 @@ const rlsSuiteReady = await (async () => {
       subOrganizationTypes.map((type) => [type, { foreign: channelOfType(type, TEST_ORG_B), local: channelOfType(type, TEST_ORG_A) }]),
     );
 
-    const insertRow = (table: string, values: Record<string, unknown>) =>
-      adminDb.execute(sql`
+    const insertRow = (table: string, values: Record<string, unknown>, db: Pick<typeof adminDb, 'execute'> = adminDb) =>
+      db.execute(sql`
         INSERT INTO ${sql.raw(quoteIdent(table))} (${sql.join(
           Object.keys(values).map((name) => sql.raw(quoteIdent(name))),
           sql`, `,
@@ -730,6 +730,29 @@ const rlsSuiteReady = await (async () => {
       }),
     );
 
+    // `channel_id` has no key of its own: a CHECK ties it to the id column of its channel type, whose key holds the tenant.
+    const channelIdCases = (channelType: ChannelRow['channelType'] | 'organization', localId: string, foreignId: string) =>
+      membershipChannelTables.map(({ table, row }) => ({
+        name: `${table} (${channelType})`,
+        constraint: `${table}_channel_id_check`,
+        insert: () =>
+          insertRow(
+            table,
+            { ...row(randomUUID()), channel_type: channelType, [entityIdColumnName(channelType)]: localId, channel_id: foreignId },
+            runtimeDb,
+          ),
+      }));
+    const subOrganizationChannelIdCases = [...channelPairs].flatMap(([type, { foreign, local }]) =>
+      channelIdCases(type, local.row.id, foreign.row.id),
+    );
+
+    it.each(channelIdCases('organization', TEST_ORG_A, TEST_ORG_B))(
+      'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+      async ({ insert, constraint }) => {
+        await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
+      },
+    );
+
     const channelReferenceCases = [...productCases, ...channelCases, ...membershipCases];
     const movableCases = channelReferenceCases.flatMap((reference) => (reference.moved ? [{ ...reference, moved: reference.moved }] : []));
 
@@ -753,6 +776,13 @@ const rlsSuiteReady = await (async () => {
       it.each(channelReferenceCases)('must not insert a row of tenant A whose $name names a channel of tenant B', async ({ insert, foreignId }) => {
         await expect(unwrapDrizzle(insert(foreignId))).rejects.toThrow(/foreign key constraint/i);
       });
+
+      it.each(subOrganizationChannelIdCases)(
+        'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+        async ({ insert, constraint }) => {
+          await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
+        },
+      );
 
       it.each(movableCases)('must not move $name of a row of tenant A to a channel of tenant B', async (reference) => {
         await expect(unwrapDrizzle(moveTo(reference, reference.foreignId))).rejects.toThrow(/foreign key constraint/i);
@@ -903,6 +933,36 @@ const rlsSuiteReady = await (async () => {
         await accepted(`UPDATE attachments SET deleted_at = now() WHERE id = '${fileId}'`);
         await refused(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
       });
+    });
+  });
+
+  // A tenant and its organization go only through `remove_due_tenant`: a lost WHERE or injected SQL empties no tenant.
+  describe('Tenant removal', () => {
+    it.each(['organizations', 'tenants'])('must not delete from %s as runtime_role', async (tableName) => {
+      await expect(unwrapDrizzle(runtimeDb.execute(sql.raw(`DELETE FROM ${tableName} WHERE false`)))).rejects.toMatchObject({ code: '42501' });
+    });
+
+    it('must not remove a tenant that is not due through remove_due_tenant', async () => {
+      const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${TEST_TENANT_A}) AS removed`));
+
+      expect(rows[0]?.removed).toBe(false);
+      expect(getRows(await adminDb.execute(sql`SELECT id FROM organizations WHERE id = ${TEST_ORG_A}`))).toHaveLength(1);
+    });
+  });
+
+  // The Yjs relay logs in as yjs_role: whoever takes over the relay's connection grants no role and joins no channel.
+  describe('Relay login', () => {
+    let relayDb: NodePgDatabase;
+
+    beforeAll(() => {
+      relayDb = drizzle({ connection: { connectionString: testRelayDatabaseUrl, connectionTimeoutMillis: 5_000 } });
+    });
+
+    it.each([
+      ['memberships', sql`UPDATE memberships SET role = role WHERE false`],
+      ['system_roles', sql`INSERT INTO system_roles (id, user_id, role) VALUES (${randomUUID()}, ${TEST_USER_A}, 'admin')`],
+    ])('must not write %s as yjs_role', async (_tableName, statement) => {
+      await expect(unwrapDrizzle(relayDb.execute(statement))).rejects.toMatchObject({ code: '42501' });
     });
   });
 

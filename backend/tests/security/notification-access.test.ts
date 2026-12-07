@@ -72,7 +72,7 @@ describe('Notification access', async () => {
 
   /** Fans out the admin's item that mentions both users, then forgets the rows it wrote. */
   const fanOutMention = async () => {
-    onTestFinished(async () => void (await db.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))));
+    onTestFinished(async () => void (await adminDb.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))));
     await fanOutNotifications(createdEvent(attachmentIds.mentioning));
   };
 
@@ -148,7 +148,7 @@ describe('Notification access', async () => {
   });
 
   afterAll(async () => {
-    await db.delete(notificationsTable).where(inArray(notificationsTable.userId, [leaver.id, stayer.id]));
+    await adminDb.delete(notificationsTable).where(inArray(notificationsTable.userId, [leaver.id, stayer.id]));
     await clearSecurityTestData();
   });
 

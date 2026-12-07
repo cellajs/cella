@@ -207,7 +207,7 @@ A **switch** moves one role to its new machine:
 5. The load balancer stops routing to it. Its agent stops the containers after the drain time.
 6. The deploy deletes the old machine.
 
-A role whose new machine served keeps it, whatever fails after. The primary role runs migrations. The migrate companion runs at the boot of its new machine, before the app starts, and must succeed. A migration stuck on a lock fails the deploy. The boot account names the blocker. Run a migration that needs longer outside the deploy, and open its transaction with the bulk marker the companion adds to every migration ([CDC](../../cdc/README.md#operational-constraints)).
+A role whose new machine served keeps it, whatever fails after. The primary role runs migrations. The migrate companion runs at the boot of its new machine, before the app starts, and must succeed. A migration stuck on a lock fails the deploy. The boot account names the blocker. Run a migration that needs longer outside the deploy, and write the bulk marker row first in its transaction, as the companion does for every migration ([CDC](../../cdc/README.md#operational-constraints)).
 
 ## Replacement strategies
 

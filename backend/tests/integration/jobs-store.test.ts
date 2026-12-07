@@ -1,7 +1,8 @@
+import pg from 'pg';
 import { PgBoss } from 'pg-boss';
-import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ensureQueues, scheduleJobs } from '#/lib/jobs';
+import { scheduleJobs } from '#/lib/jobs';
 import { mapJobsComponent, readJobsHealth } from '#/lib/jobs-health';
 import { getBackendJobs } from '#/lib/module';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
@@ -18,25 +19,33 @@ async function waitFor(predicate: () => boolean, timeoutMs = 10_000): Promise<vo
 }
 
 /**
- * The store as production runs it: installed and granted by the owner (the migrate companion,
- * here the test superuser), then enqueued, worked, scheduled and supervised by `runtime_role`
+ * The store as production runs it: installed, granted and given its queues by the owner (the migrate
+ * companion, here the test superuser), then enqueued, worked, scheduled and supervised by `runtime_role`
  * through the grants alone. Uses the test schema, never the development store.
  */
 describe('job store as runtime_role', () => {
   let boss: PgBoss;
+  let owner: PgBoss;
+  let runtime: pg.Pool;
 
   beforeAll(async () => {
     await installJobsSchema();
+    owner = new PgBoss(jobsOptions('producer', { connectionString: testDatabaseUrl }));
+    owner.on('error', () => {});
+    await owner.start();
     boss = new PgBoss(jobsOptions('maintainer', { connectionString: testRuntimeDatabaseUrl }));
     boss.on('error', () => {});
     await boss.start();
+    runtime = new pg.Pool({ connectionString: testRuntimeDatabaseUrl, max: 1 });
     // A queue left behind by an aborted run keeps its policy (createQueue never alters one), so start clean.
-    if (await boss.getQueue(TEST_QUEUE)) await boss.deleteQueue(TEST_QUEUE);
+    if (await owner.getQueue(TEST_QUEUE)) await owner.deleteQueue(TEST_QUEUE);
   });
 
   afterAll(async () => {
-    await boss.deleteAllJobs();
+    await owner.deleteAllJobs();
+    await runtime.end();
     await boss.stop({ graceful: true, timeout: 3_000 });
+    await owner.stop({ graceful: true, timeout: 3_000 });
   });
 
   it('installs into the test schema with every declared job queue', async () => {
@@ -47,8 +56,7 @@ describe('job store as runtime_role', () => {
     }
   });
 
-  it('converges queues and schedules every cron job', async () => {
-    await ensureQueues(boss);
+  it('schedules every cron job', async () => {
     await scheduleJobs(boss);
     const scheduled = (await boss.getSchedules()).map((schedule) => schedule.name).sort();
     expect(scheduled).toEqual(
@@ -60,7 +68,7 @@ describe('job store as runtime_role', () => {
 
   it('enqueues, works and completes a job', async () => {
     // `stately` keeps one job per state and key, so an identical send while one waits collapses into it.
-    await boss.createQueue(TEST_QUEUE, { policy: 'stately', retryLimit: 0 });
+    await owner.createQueue(TEST_QUEUE, { policy: 'stately', retryLimit: 0 });
     const id = await boss.send(TEST_QUEUE, { hello: 'world' }, { singletonKey: 'once' });
     expect(id).not.toBeNull();
     // A second send under the same key collapses into the job still waiting.
@@ -74,7 +82,18 @@ describe('job store as runtime_role', () => {
     await boss.offWork(TEST_QUEUE, { id: workerId, wait: true });
     const [job] = await boss.findJobs(TEST_QUEUE, { id: id as string });
     expect(job?.state).toBe('completed');
-    await boss.deleteQueue(TEST_QUEUE);
+    await owner.deleteQueue(TEST_QUEUE);
+  });
+
+  // The installer runs every pending bam command as the owner, a pg-boss upgrade formats queue.table_name into owner
+  // DDL, and job_table_run executes its argument: injected runtime SQL reaches none of them.
+  it.each([
+    `INSERT INTO ${jobsSchema}.bam (name, version, table_name, command) VALUES ('probe', 1, 'job_common', 'SELECT 1')`,
+    `UPDATE ${jobsSchema}.queue SET table_name = 'job_common' WHERE false`,
+    `SELECT ${jobsSchema}.job_table_run('SELECT 1')`,
+    `TRUNCATE ${jobsSchema}.job_common`,
+  ])('refuses the runtime role %s', async (statement) => {
+    await expect(runtime.query(statement)).rejects.toMatchObject({ code: '42501' });
   });
 
   it('supervises the store as the runtime role', async () => {

@@ -73,10 +73,12 @@ A start that throws fails the service's boot. Every service loads every module, 
 
 Only the installer migrates the job store: every other process connects as the database's runtime role.
 
-- **Installer**: the migrate companion. It installs or upgrades the schema over the admin connection.
+- **Installer**: the migrate companion. It installs or upgrades the schema and creates every declared queue over the admin connection. It refuses to start over a background migration that never completed or a queue table name pg-boss would not derive, and names each.
 - **Producer**: the API. It only enqueues.
 - **Consumer**: a process that works the queues declared without a handler.
-- **Maintainer**: the jobs service, one per deployment: supervision, cron, queue creation and the template's handlers.
+- **Maintainer**: the jobs service, one per deployment: supervision, cron and the template's handlers.
+
+The runtime role cannot delete or empty a queue. A queue is declared on its module, and the release creates it.
 
 ## Operating
 

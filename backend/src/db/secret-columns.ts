@@ -35,8 +35,6 @@ export const secretLookingColumns = {
   // One-way identifiers that group a user's own sessions; the sessions list shows them.
   devices: ['deviceIdHash'],
   sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash'],
-  // The public half of the signing key, served on the JWKS endpoint.
-  signing_keys: ['publicJwk'],
   ...appSecretLookingColumns,
 } as const satisfies Record<string, readonly string[]>;
 

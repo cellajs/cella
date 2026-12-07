@@ -54,7 +54,7 @@ export async function removeDueTenants(): Promise<number> {
     try {
       const counts = operatorNotices ? await countTenantRows(tenant.id) : [];
       const memberIds = await findMemberUserIdsByTenant(dbCtx, { tenantId: tenant.id });
-      const deleted = await deleteDueTenant(dbCtx, { tenantId: tenant.id, ...due });
+      const deleted = await deleteDueTenant(dbCtx, { tenantId: tenant.id });
       // Restored, deleted again or given more time since the listing: kept, and no mail.
       if (!deleted) continue;
       removed += 1;

@@ -1,16 +1,16 @@
 import { sql, TransactionRollbackError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { baseDb } from '#/db/db';
 import { boundHostTrigger, boundHostTriggerSql } from '../scripts/migrations/10-bound-hosts.migration';
+import { adminDb } from './helpers';
 
 const host = '0193e8b2-0000-7000-8000-000000000001';
 const otherHost = '0193e8b2-0000-7000-8000-000000000002';
 const draft = '0193e8b2-0000-7000-8000-000000000003';
 
 type HostRow = { id: string; bound_version: number; stx: Record<string, unknown> };
-type Tx = Parameters<Parameters<typeof baseDb.transaction>[0]>[0];
+type Tx = Parameters<Parameters<typeof adminDb.transaction>[0]>[0];
 
-/** The template declares no binding: the touch runs on two tables made for the test, which the rollback drops again. */
+/** The template declares no binding: the touch runs on two tables the owner makes for the test, which the rollback drops again. */
 describe('the touch of a bound host', () => {
   it('moves each live host once per statement, keeps purges silent and refuses a row that changes its host', async () => {
     const versions: number[][] = [];
@@ -22,7 +22,7 @@ describe('the touch of a bound host', () => {
     };
 
     await expect(
-      baseDb.transaction(async (tx) => {
+      adminDb.transaction(async (tx) => {
         await tx.execute(
           sql`CREATE TABLE public.bound_test_hosts (id uuid PRIMARY KEY, bound_version integer NOT NULL DEFAULT 0, stx jsonb NOT NULL, deleted_at timestamptz)`,
         );

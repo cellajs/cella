@@ -1,5 +1,7 @@
+import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
-import { activityContextPrefix, securityEventPrefix, syncBulkMarkerPrefix } from 'shared/sync/replication';
+import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
+import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { log } from '../lib/pino';
 import { fence, fenceMarkerPrefix } from '../services/fence';
@@ -15,6 +17,9 @@ import { rebuildBooks } from './verify';
 function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
 }
+
+/** Published beside the tracked tables. Only the owner writes it, so no other login can declare a transaction bulk. */
+const syncBulkMarkersTableName = getTableName(syncBulkMarkersTable);
 
 /**
  * Acknowledges a position to the slot and keeps it, so the status timer can repeat it. A service that has stopped
@@ -58,12 +63,13 @@ const txBuffer = new TransactionBuffer((events) => flushBuffer.enqueue(events));
  * fails fails the subscription as a flush does: the transaction is read again, discarded again, and the rebuild tried
  * again.
  */
-async function replaceDiscardedTransaction({ label, changeCount, committedAt }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
+async function replaceDiscardedTransaction({ label, xid, changes, committedAt }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
   await flushBuffer.flush();
   if (flushBuffer.failed) return;
+  const changeCount = Object.values(changes).reduce((sum, count) => sum + count, 0);
   if (changeCount > 0) {
     const error = label === 'oversized' ? `oversized:${changeCount}` : label;
-    await rebuildBooks('bulk_write', { error, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
+    await rebuildBooks('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
   }
   if (await acknowledgeLsn(commitEndLsn)) replicationState.clearFailure();
 }
@@ -158,16 +164,8 @@ async function applyDataMessage(lsn: string, msg: Pgoutput.Message): Promise<voi
       if (msg.prefix === securityEventPrefix) {
         // The API emits every event after its outcome, outside a transaction.
         if (msg.transactional || !msg.messageLsn) return refuseMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
-        const activity = parseSecurityEvent(msg.content);
+        const activity = await parseSecurityEvent(msg.content);
         if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
-        return;
-      }
-      if (msg.prefix === syncBulkMarkerPrefix) {
-        const label = new TextDecoder().decode(msg.content);
-        // The marker is emitted inside its transaction, ahead of the changes; outside one it declares nothing.
-        if (!msg.transactional || !txBuffer.isBuffering) return log.warn('A bulk marker arrived outside a transaction: ignored', { label });
-        log.info('A bulk transaction is declared: its changes are discarded and the books rebuilt at its commit', { label });
-        txBuffer.discard(label);
         return;
       }
       if (msg.prefix !== fenceMarkerPrefix) return;
@@ -187,8 +185,16 @@ async function applyDataMessage(lsn: string, msg: Pgoutput.Message): Promise<voi
   const index = changesInTransaction;
   changesInTransaction += 1;
 
-  // The publication carries tracked tables alone, so every change of a discarded transaction counts, unparsed.
-  if (txBuffer.isDiscarding) return txBuffer.onDiscardedChange();
+  // A marker row declares its transaction bulk only as its first change; any other change of the table is no tracked one.
+  if (msg.relation.name === syncBulkMarkersTableName) {
+    if (index > 0 || msg.tag !== 'insert') return;
+    const label = String(msg.new.label);
+    log.info('A bulk transaction is declared: its changes are discarded and the books rebuilt at its commit', { label });
+    return txBuffer.discard(label);
+  }
+
+  // Every other change of a discarded transaction is of a tracked table: it counts, unparsed.
+  if (txBuffer.isDiscarding) return txBuffer.onDiscardedChange(msg.relation.name);
 
   log.trace('CDC message received', { lsn, tag: msg.tag, table: msg.relation.name });
 

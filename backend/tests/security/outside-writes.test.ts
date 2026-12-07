@@ -11,7 +11,7 @@ import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestUser, expectRefusal, insertOrgMembership } from '../helpers';
+import { adminDb, createTestOrganization, createTestUser, expectRefusal, insertOrgMembership } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -49,8 +49,8 @@ describe('access written outside this process', async () => {
     versions.push(await bindingsVersionOf(user.id));
     await db.update(membershipsTable).set({ muted: true }).where(eq(membershipsTable.userId, user.id));
     versions.push(await bindingsVersionOf(user.id));
-    // Deleting the organization takes the membership by cascade.
-    await db.delete(organizationsTable).where(eq(organizationsTable.id, org.id));
+    // Deleting the organization takes the membership by cascade; only its owner deletes one.
+    await adminDb.delete(organizationsTable).where(eq(organizationsTable.id, org.id));
     versions.push(await bindingsVersionOf(user.id));
 
     expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, user.id))).toEqual([]);

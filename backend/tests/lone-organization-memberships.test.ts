@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type ChannelEntityType, createEntityHierarchy, createRoleRegistry, type EntityHierarchy, type EntityRole } from 'shared';
 import { wideHierarchy } from 'shared/testing/wide-fixture';
 import { generateId } from 'shared/utils/entity-id';
@@ -7,7 +7,7 @@ import { baseDb as db } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { endLoneOrganizationMemberships } from '#/modules/memberships/operations/end-lone-organization-memberships';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
-import { createTestOrganization, createTestUser, insertOrgMembership } from './helpers';
+import { adminDb, createTestOrganization, createTestUser, insertOrgMembership } from './helpers';
 import { clearSecurityTestData } from './security/helpers';
 
 // Roles named apart from any app's: a project membership brings along the organization's `participant`.
@@ -21,13 +21,22 @@ const seated = createEntityHierarchy(roles)
 describe('endLoneOrganizationMemberships', () => {
   let org: OrganizationModel;
   let people = 0;
+  let channelIdCheck: string;
 
+  // The rows below the organization are of `project`, a channel type this worker's database does not know, which its
+  // check on `channel_id` refuses: the file lifts the check and puts it back once the rows are gone.
   beforeAll(async () => {
+    const { rows } = await adminDb.execute<{ definition: string }>(
+      sql`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'memberships_channel_id_check'`,
+    );
+    channelIdCheck = rows[0].definition;
+    await adminDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
     org = await createTestOrganization();
   });
 
   afterAll(async () => {
     await clearSecurityTestData();
+    await adminDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
   });
 
   /** A person with an organization membership at `orgRole` and one membership per project id below it. */

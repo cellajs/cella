@@ -9,7 +9,7 @@ import * as Y from 'yjs';
 import { createSignedToken, startRelayServer, until } from '../helpers';
 import { appendOutsideWrite, cleanupSeed, outsideUpdate, pushOverHttp, seedOrg, storedState } from './seed';
 
-// The real relay end to end over real sockets and the real database (runtime_role). The backend round trips are
+// The real relay end to end over real sockets and the real database (yjs_role). The backend round trips are
 // stubbed: access is granted in the requested scope, the description seeds from a document the test can rewrite, and
 // the materialize POST is recorded. Sessions stamp their rows live every 100 ms; cleanup runs 500 ms after the last leave.
 vi.mock('../../constants', async (importOriginal) => ({
