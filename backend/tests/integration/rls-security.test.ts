@@ -936,6 +936,20 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
+  // A tenant and its organization go only through `remove_due_tenant`: a lost WHERE or injected SQL empties no tenant.
+  describe('Tenant removal', () => {
+    it.each(['organizations', 'tenants'])('must not delete from %s as runtime_role', async (tableName) => {
+      await expect(unwrapDrizzle(runtimeDb.execute(sql.raw(`DELETE FROM ${tableName} WHERE false`)))).rejects.toMatchObject({ code: '42501' });
+    });
+
+    it('must not remove a tenant that is not due through remove_due_tenant', async () => {
+      const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${TEST_TENANT_A}) AS removed`));
+
+      expect(rows[0]?.removed).toBe(false);
+      expect(getRows(await adminDb.execute(sql`SELECT id FROM organizations WHERE id = ${TEST_ORG_A}`))).toHaveLength(1);
+    });
+  });
+
   // The notification fan-out is a worker path off the activity bus: it reads product rows on a tenant-scoped runtime
   // transaction (tenantReadById), never on the admin connection. This pins that the runtime read sees exactly the rows
   // admin_role sees everything as the table owner (RLS enabled, not forced), and nothing without tenant context, so the fan-out can never notify from a partial view.

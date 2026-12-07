@@ -69,7 +69,7 @@ describe('Weekly digest by default', async () => {
   });
 
   afterAll(async () => {
-    await db.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
+    await adminDb.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
     await clearSecurityTestData();
   });
 
@@ -158,7 +158,7 @@ describe('Digest window', async () => {
   });
 
   afterAll(async () => {
-    await db.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
+    await adminDb.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
     await clearSecurityTestData();
   });
 

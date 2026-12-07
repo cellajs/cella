@@ -77,6 +77,9 @@ export interface PartitionConfig {
  */
 export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
 
+/** A table privilege the runtime role's grant map (`classifyRlsTables` in the RLS migration) gives. */
+export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
+
 /** A per-user cap of `appConfig`, such as `maxDevicesPerUser`. */
 export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`>;
 

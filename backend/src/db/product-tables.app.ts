@@ -1,7 +1,7 @@
 import type { ProductEntityType } from 'shared';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
-import type { AppPartitionConfig, ResolvableTable, SweepRule } from '#/tables';
+import type { AppPartitionConfig, ResolvableTable, RuntimePrivilege, SweepRule } from '#/tables';
 
 /**
  * Product tables by type as lazy getters (pinned; apps list theirs): the product half of the
@@ -19,11 +19,11 @@ export const productTables = { attachment: () => attachmentsTable, bundle: () =>
 /** App tables to convert to range partitions; merged after cella's own entries in the partition migration. */
 export const appPartitionConfigs: AppPartitionConfig[] = [];
 
-/** App tables outside RLS that runtime_role may read and write (application-layer guards), merged into the RLS migration grants. */
-export const appFullCrudTables: string[] = [];
-
-/** App tables outside RLS that runtime_role may only read, merged into the RLS migration grants. */
-export const appReadOnlyTables: string[] = [];
+/**
+ * Privileges runtime_role holds on each app table outside RLS, merged over the template's map in the RLS migration: a
+ * table no map names gets none, and the release verify refuses a privilege beyond it. Name only what runtime code uses.
+ */
+export const appRuntimeGrants: Record<string, RuntimePrivilege[]> = {};
 
 /**
  * App tables that are no entity but hold a tenant's rows, put under RLS beside the Yjs tables: each declares the tenant

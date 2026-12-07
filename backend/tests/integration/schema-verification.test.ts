@@ -123,6 +123,7 @@ describe('Schema verification', () => {
         'tenant-column-missing:verify_probe',
       ],
       ['a second organization per tenant', 'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_key', 'unique-tenant:organizations'],
+      ['a runtime grant beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
     ];
 
     it.each(refusals)('refuses %s', async (_name, change, finding) => {

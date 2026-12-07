@@ -215,7 +215,7 @@ interface DueTenantsOpts {
   now: string;
 }
 
-/** The sweep's condition: read when it lists the tenants, and again under the row lock before each delete. */
+/** The sweep's condition when it lists the tenants; `remove_due_tenant` reads its own again before each delete. */
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
@@ -226,27 +226,16 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .from(tenantsTable)
     .where(dueForRemoval(opts));
 
-interface DeleteDueTenantOpts extends DueTenantsOpts {
-  tenantId: string;
-}
-
 /**
- * Deletes a tenant still due under `opts` and its organization in one transaction. It first locks the tenant row and
- * reads it again: a tenant restored, deleted again or given more time since the sweep listed it stays, and a restore
- * that comes later waits for the delete and then finds no row. The organization goes first: its cascade takes the
- * channels, products, memberships and collaborative documents, and their delete triggers queue the stored files. The
- * tenant row then takes its service accounts, API keys and connections.
+ * Deletes a tenant still due and its organization in one transaction, through `remove_due_tenant`. It locks the tenant
+ * row and reads its dueness again: a tenant restored, deleted again or given more time since the sweep listed it stays,
+ * and a restore that comes later waits for the delete and then finds no row. The organization goes first: its cascade
+ * takes the channels, products, memberships and collaborative documents, and their delete triggers queue the stored
+ * files. The tenant row then takes its service accounts, API keys and connections.
  * @returns Whether the tenant was still due and is deleted.
  */
-export const deleteDueTenant = async (ctx: DbContext, { tenantId, ...due }: DeleteDueTenantOpts): Promise<boolean> =>
+export const deleteDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
-    const [row] = await tx
-      .select({ id: tenantsTable.id })
-      .from(tenantsTable)
-      .where(and(eq(tenantsTable.id, tenantId), dueForRemoval(due)))
-      .for('update');
-    if (!row) return false;
-    await tx.delete(organizationsTable).where(eq(organizationsTable.tenantId, tenantId));
-    await tx.delete(tenantsTable).where(eq(tenantsTable.id, tenantId));
-    return true;
+    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${tenantId}) AS removed`);
+    return rows[0].removed;
   });

@@ -6,6 +6,7 @@ import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb } from '#/db/db';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
+import { runtimeGrantsSql } from '../../scripts/migrations/10-rls.migration';
 
 const TEST_USER = '00000000-0000-4000-b000-0000000000f1';
 const TEST_ROLE_ROW = '00000000-0000-4000-b000-0000000000f2';
@@ -68,8 +69,8 @@ const guardSuiteReady = await (async () => {
 
 afterAll(async () => {
   if (runtimePool) {
-    for (const tableName of guardedTables)
-      await adminDb.execute(sql.raw(`REVOKE INSERT, UPDATE, DELETE ON ${tableName} FROM runtime_role`)).catch(() => {});
+    // The grants a release gives, from none.
+    await adminDb.execute(sql.raw(runtimeGrantsSql())).catch(() => {});
     await runtimePool.end().catch(() => {});
   }
   await adminDb.execute(sql`DELETE FROM activities WHERE id = ${TEST_ACTIVITY}`).catch(() => {});

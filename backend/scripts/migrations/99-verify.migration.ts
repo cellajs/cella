@@ -17,10 +17,19 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
 import { boundHostTriggers } from './10-bound-hosts.migration';
 import { deletionQueueTriggers } from './10-deletion-queue.migration';
 import { retentionProcedure } from './10-retention.migration';
-import { classifyRlsTables } from './10-rls.migration';
+import { classifyRlsTables, runtimeFunctions, runtimeGrantsSql } from './10-rls.migration';
 import { loggedAgainTables, unloggedTables } from './10-unlogged.migration';
 
 const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
+
+/**
+ * Definer functions in public the runtime role may execute, each with its reason; the verify refuses EXECUTE on any
+ * other. Each runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks its own input.
+ */
+const runtimeDefinerFunctions = [
+  // Removes a tenant only when it is due, read again under the row lock; the runtime role holds no DELETE on tenants.
+  'remove_due_tenant',
+];
 
 /** A `text[]` literal. Items go in unquoted, so each must be a plain identifier. */
 function textArray(items: readonly string[]): string {
@@ -38,9 +47,11 @@ function textArray(items: readonly string[]): string {
  * Every release runs the same SQL again after the job store install (`migrate-database.ts`).
  */
 export function verifyBlock(): SideEffectBlock {
-  const { rlsTables, fullCrudTables, readOnlyTables, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
+  const { rlsTables, runtimeGrants, tenantTablesOutsideRls, tablesWithoutTenant } = classifyRlsTables();
   const organizationsTable = getTableName(entityTables.organization);
-  const crudTables = [...rlsTables, ...fullCrudTables];
+  // A key that is no plain identifier throws here: the JSON literal below goes in unquoted.
+  textArray(Object.keys(runtimeGrants));
+  const grantMap = `'${JSON.stringify(runtimeGrants)}'::jsonb`;
   const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName)];
   const expectedTriggers = [
     ...allImmutabilityTables.map(({ tableName }) => ({ tableName, triggerName: immutableKeysTriggerName(tableName) })),
@@ -75,6 +86,7 @@ export function verifyBlock(): SideEffectBlock {
 DO $$
 DECLARE
   missing text[] := '{}';
+  runtime_grants jsonb := ${grantMap};
 BEGIN
   -- Roles are a hard precondition: without them the RLS, trigger and grant blocks could not
   -- have run, and a database that skipped them must never pass verification.
@@ -111,7 +123,14 @@ BEGIN
     SELECT 'definer-execute:runtime_role:' || p.oid::regprocedure::text FROM pg_proc p
     -- A trigger function runs only as its trigger.
     WHERE p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
-      AND has_function_privilege('runtime_role', p.oid, 'EXECUTE'));
+      AND has_function_privilege('runtime_role', p.oid, 'EXECUTE')
+      AND NOT (p.pronamespace = 'public'::regnamespace AND p.proname = ANY (${textArray(runtimeDefinerFunctions)})));
+  missing := missing || ARRAY(
+    SELECT 'definer:' || e.fn FROM unnest(${textArray(runtimeDefinerFunctions)}) AS e(fn)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = e.fn AND p.prosecdef
+        AND p.proowner = 'admin_role'::regrole AND 'search_path=public, pg_temp' = ANY (p.proconfig)));
 
   -- Name resolution: owner sessions search public, then their temporary tables. A schema the runtime role could create,
   -- or one named after a login, is where a planted object waits for a session without that setting.
@@ -189,15 +208,30 @@ BEGIN
       AND a.attname = 'tenant_id'
   ) THEN missing := array_append(missing, 'unique-tenant:${organizationsTable}'); END IF;
 
-  -- Grants per classification: CRUD tables hold every privilege, read-only tables SELECT and nothing else
+  -- Grants: on every table, a partition included, the runtime role holds exactly the privileges its map gives
   missing := missing || ARRAY(
     SELECT CASE WHEN g.expected THEN 'grant:' ELSE 'grant-excess:' END || g.tbl || ':' || g.priv
     FROM (
-      SELECT tbl, priv, true FROM unnest(${textArray(crudTables)}) AS tbl, unnest(${textArray(PRIVILEGES)}) AS priv
-      UNION ALL
-      SELECT tbl, priv, priv = 'SELECT' FROM unnest(${textArray(readOnlyTables)}) AS tbl, unnest(${textArray(PRIVILEGES)}) AS priv
-    ) AS g(tbl, priv, expected)
-    WHERE has_table_privilege('runtime_role', 'public.' || g.tbl, g.priv) <> g.expected);
+      SELECT c.relname::text, p.priv, has_table_privilege('runtime_role', c.oid, p.priv), COALESCE((runtime_grants -> c.relname::text) ? p.priv, false)
+      FROM pg_class c CROSS JOIN unnest(${textArray(PRIVILEGES)}) AS p(priv)
+      WHERE c.${inPublic} AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+    ) AS g(tbl, priv, held, expected)
+    WHERE g.held <> g.expected);
+  missing := missing || ARRAY(
+    SELECT 'grant-table:' || e.tbl FROM jsonb_object_keys(runtime_grants) AS e(tbl) WHERE to_regclass('public.' || e.tbl) IS NULL);
+
+  -- Functions in public the runtime role executes: the listed ones and no other (a trigger function needs no EXECUTE)
+  missing := missing || ARRAY(
+    SELECT CASE WHEN g.expected THEN 'function-execute:' ELSE 'function-execute-excess:' END || g.fn
+    FROM (
+      SELECT p.oid::regprocedure::text, has_function_privilege('runtime_role', p.oid, 'EXECUTE'), p.proname = ANY (${textArray(runtimeFunctions)})
+      FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+    ) AS g(fn, held, expected)
+    WHERE g.held <> g.expected);
+  missing := missing || ARRAY(
+    SELECT 'function:' || e.fn FROM unnest(${textArray(runtimeFunctions)}) AS e(fn)
+    WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = e.fn));
 
   -- UNLOGGED, and tables logged again
   missing := missing || ARRAY(
@@ -239,12 +273,20 @@ END $$;
     title: 'Verify, assert end state of all side-effect blocks',
     sql: migrationSql,
     notes: [
-      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, ${crudTables.length} CRUD + ${readOnlyTables.length} read-only grant sets, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function, no schema named after a login, admin_role's search_path`,
+      `asserts: ${expectedTriggers.length} triggers, ${functionNames.length} functions, ${partitionConfigs.length} partitioned tables, ${ownedTables.length} owners, ${rlsTables.length} RLS tables (enabled, not forced), one tenant policy each, ${tenantTablesOutsideRls.length} tenant tables exempt by name, ${tablesWithoutTenant.length} tables without a tenant_id exempt by name, one organization per tenant, ${Object.keys(runtimeGrants).length} tables in the runtime grant map and none beyond it, ${runtimeFunctions.length} runtime functions, ${unloggedTables.length} unlogged, ${loggedAgainTables.length} logged again, 1 publication, runtime_role without an attribute, membership, owned object, database or schema CREATE, non-DML table privilege or callable definer function beyond ${runtimeDefinerFunctions.length} listed, no schema named after a login, admin_role's search_path`,
     ],
   };
 }
 
 export const sideEffect: SideEffectProducer = {
   name: 'Verify',
-  produce: async () => verifyBlock(),
+  // The grants come first, as at every release: they follow every table and function the blocks before create.
+  produce: async () => {
+    const block = verifyBlock();
+    return {
+      ...block,
+      title: 'Grants, then verify the end state of all side-effect blocks',
+      sql: `${runtimeGrantsSql()}--> statement-breakpoint\n${block.sql}`,
+    };
+  },
 };
