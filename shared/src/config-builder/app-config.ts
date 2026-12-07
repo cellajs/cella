@@ -61,8 +61,12 @@ export const configModes = { development, tunnel, staging, production, test } sa
  */
 export const originEnvName = 'APP_ORIGIN';
 
+/** `'production'` in a service bundle (each service's `rolldown.config.ts` defines it); unset in a source run. */
+declare const __BUNDLE_MODE__: ConfigMode | undefined;
+
 // APP_MODE names the config; NODE_ENV stands in where it is unset, so a test run or a production container needs no second variable.
-const rawMode = process.env.APP_MODE || process.env.NODE_ENV || 'development';
+// Without either, a built service runs as production and refuses to start without its production env.
+const rawMode = process.env.APP_MODE || process.env.NODE_ENV || (typeof __BUNDLE_MODE__ === 'string' ? __BUNDLE_MODE__ : 'development');
 // Fail loud: an undefined `configModes` entry would otherwise boot the default configuration
 // for the wrong environment with no error.
 if (!Object.hasOwn(configModes, rawMode)) {
