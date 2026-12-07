@@ -1,0 +1,34 @@
+import { z } from '@hono/zod-openapi';
+import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
+
+/** A share's end: an instant still ahead, or null for a share without an end. */
+const shareEndsAtSchema = z.union([
+  z
+    .string()
+    .max(64)
+    .pipe(z.iso.datetime({ offset: true }))
+    .refine((value) => Date.parse(value) > Date.now(), 'The end of a share lies ahead')
+    .openapi({ format: 'date-time' }),
+  z.null(),
+]);
+
+export const shareBodySchema = z.object({
+  shareEndsAt: shareEndsAtSchema.optional().openapi({
+    description: 'When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own.',
+  }),
+  stx: stxIdsSchema.optional(),
+});
+
+export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
+
+export const shareLinkSchema = z.object({
+  link: z.string().openapi({ description: 'The link that opens the row to whoever holds it, the same on each share of the row.' }),
+  shareEndsAt: z.union([z.string(), z.null()]).openapi({ description: 'When the link stops opening the row; null for no end.' }),
+});
+
+/** The `shared` filter of a shareable product's list: `true` reads its shared rows, `false` the others. */
+export const sharedQuerySchema = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((value) => (value === undefined ? undefined : value === 'true'))
+  .openapi({ description: 'Only the rows a share link opens (true) or only the others (false); both when left out.' });

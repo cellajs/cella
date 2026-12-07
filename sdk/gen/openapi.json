@@ -5879,6 +5879,17 @@
             "required": false,
             "name": "channelId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "description": "Only the rows a share link opens (true) or only the others (false); both when left out."
+            },
+            "required": false,
+            "description": "Only the rows a share link opens (true) or only the others (false); both when left out.",
+            "name": "shared",
+            "in": "query"
           }
         ],
         "responses": {
@@ -7488,6 +7499,282 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "shareAttachment",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Share attachment",
+        "description": "Answers the link that opens this attachment to whoever holds it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shareEndsAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64,
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own."
+                  },
+                  "stx": {
+                    "type": "object",
+                    "properties": {
+                      "mutationId": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "description": "Unique mutation ID"
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Tab/instance identifier for echo prevention"
+                      }
+                    },
+                    "required": ["mutationId", "sourceId"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Share link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": "string",
+                      "description": "The link that opens the row to whoever holds it, the same on each share of the row."
+                    },
+                    "shareEndsAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the link stops opening the row; null for no end."
+                    }
+                  },
+                  "required": ["link", "shareEndsAt"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "unshareAttachment",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Unshare attachment",
+        "description": "Ends the share of this attachment: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stx": {
+                    "type": "object",
+                    "properties": {
+                      "mutationId": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "description": "Unique mutation ID"
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Tab/instance identifier for echo prevention"
+                      }
+                    },
+                    "required": ["mutationId", "sourceId"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Share ended"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"

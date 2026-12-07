@@ -6,6 +6,7 @@ import { createInsertSchema, createSelectSchema, describeFields } from '#/db/uti
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
+import { sharedQuerySchema } from '#/modules/entities/share-schema';
 import { placementFieldsSchema, validatePlacement } from '#/permissions/product-placement';
 import {
   batchResponseSchema,
@@ -123,6 +124,7 @@ export const attachmentListQuerySchema = productListQuerySchema({
   orderBy: orderByQuerySchema(attachmentSortKeys.options, 'createdAt desc'),
   /** Narrows the list to the rows homed at or below one channel; omitted or the organization itself reads org-wide. */
   channelId: validUuidSchema.optional(),
+  shared: sharedQuerySchema,
 });
 
 /** Selectable stored-file variants: the cloud variants of the frontend `BlobVariant`. */

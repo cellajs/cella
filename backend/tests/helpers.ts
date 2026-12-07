@@ -227,12 +227,13 @@ export async function parseResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-/** The tenant is created first; the FK constraint requires it. */
+/** The tenant is created first; the FK constraint requires it. A demo tenant ends a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,
   tenantKind: TenantKind = 'live',
 ): Promise<OrganizationModel> {
-  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant', kind: tenantKind }).returning();
+  const expiresAt = tenantKind === 'demo' ? new Date(Date.now() + 86_400_000).toISOString() : null;
+  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant', kind: tenantKind, expiresAt }).returning();
 
   const orgData = mockOrganization();
   const [organization] = await db

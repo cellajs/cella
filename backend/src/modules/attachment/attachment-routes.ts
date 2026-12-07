@@ -28,7 +28,10 @@ import {
 } from '#/modules/attachment/attachment-schema';
 import { batchResponseSchema, idsWithStxBodySchema, productListResponseSchema, tenantOrgParamSchema } from '#/schemas';
 
-export const attachmentRoutes = createXRoutes(['attachments', 'cella', 'product'], {
+/** OpenAPI tags of the attachment operations. */
+export const attachmentTags = ['attachments', 'cella', 'product'];
+
+export const attachmentRoutes = createXRoutes(attachmentTags, {
   listAttachments: xRoute({
     method: 'get',
     path: '/',

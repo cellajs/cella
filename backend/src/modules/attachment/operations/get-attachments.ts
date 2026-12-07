@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import type { SQL } from 'drizzle-orm';
+import { eq, type SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { requestScopeWhere } from '#/db/utils/request-scope';
@@ -17,12 +17,13 @@ import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 type GetAttachmentsInput = z.infer<typeof attachmentListQuerySchema>;
 
 /**
- * A page of the attachments the caller may read in the organization; `channelId` narrows it to one channel's subtree.
+ * A page of the attachments the caller may read in the organization; `channelId` narrows it to one channel's subtree
+ * and `shared` to the rows a share link opens or the others.
  * A range read (`afterSeq`, `untilSeq`) includes deleted rows, as tombstones.
  */
 export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInput, { offset, limit }: PageWindow) {
   const organizationId = ctx.var.organization.id;
-  const { q, orderBy, channelId } = input;
+  const { q, orderBy, channelId, shared } = input;
   const range = seqRangeOf(input);
 
   const access = accessFrom(ctx);
@@ -38,6 +39,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
   const narrowed = !!channelId && channelId !== organizationId;
   const subtreeWhere = narrowed ? buildSubtreeCoverWhere(attachmentsTable, 'attachment', channelId) : undefined;
   if (subtreeWhere) filters.push(subtreeWhere);
+  if (shared !== undefined) filters.push(eq(attachmentsTable.shared, shared));
 
   const { items: rawItems, total } = await tenantRead(
     ctx,
@@ -45,7 +47,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
       findAttachmentsPaginated(readCtx, {
         organizationId,
         filters,
-        orgWide: readFilter.orgWide && !narrowed,
+        orgWide: readFilter.orgWide && !narrowed && shared === undefined,
         q,
         ...orderBy,
         limit,

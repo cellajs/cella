@@ -1424,6 +1424,10 @@ export type ListAttachmentsData = {
       | 'contentType asc'
       | 'contentType desc';
     channelId?: string;
+    /**
+     * Only the rows a share link opens (true) or only the others (false); both when left out.
+     */
+    shared?: 'true' | 'false';
   };
   url: '/tenants/{tenantId}/organizations/{organizationId}/attachments';
 };
@@ -2020,6 +2024,167 @@ export type BatchDeleteAttachmentsResponses = {
 };
 
 export type BatchDeleteAttachmentsResponse = BatchDeleteAttachmentsResponses[keyof BatchDeleteAttachmentsResponses];
+
+export type ShareAttachmentData = {
+  body: {
+    /**
+     * When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own.
+     */
+    shareEndsAt?: string | null;
+    stx?: {
+      /**
+       * Unique mutation ID
+       */
+      mutationId: string;
+      /**
+       * Tab/instance identifier for echo prevention
+       */
+      sourceId: string;
+    };
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    attachmentId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share';
+};
+
+export type ShareAttachmentErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ShareAttachmentError = ShareAttachmentErrors[keyof ShareAttachmentErrors];
+
+export type ShareAttachmentResponses = {
+  /**
+   * Share link
+   */
+  200: {
+    /**
+     * The link that opens the row to whoever holds it, the same on each share of the row.
+     */
+    link: string;
+    /**
+     * When the link stops opening the row; null for no end.
+     */
+    shareEndsAt: string | null;
+  };
+};
+
+export type ShareAttachmentResponse = ShareAttachmentResponses[keyof ShareAttachmentResponses];
+
+export type UnshareAttachmentData = {
+  body: {
+    stx?: {
+      /**
+       * Unique mutation ID
+       */
+      mutationId: string;
+      /**
+       * Tab/instance identifier for echo prevention
+       */
+      sourceId: string;
+    };
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    attachmentId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare';
+};
+
+export type UnshareAttachmentErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type UnshareAttachmentError = UnshareAttachmentErrors[keyof UnshareAttachmentErrors];
+
+export type UnshareAttachmentResponses = {
+  /**
+   * Share ended
+   */
+  204: void;
+};
+
+export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof UnshareAttachmentResponses];
 
 export type PresignPublicAttachmentUrlsData = {
   body: {

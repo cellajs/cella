@@ -141,7 +141,7 @@ describe('Server-only columns in responses', async () => {
     ];
   });
 
-  // In order: the replay, the updates and the link read the attachment the create wrote.
+  // In order: the replay, the updates, the share and the link read the attachment the create wrote.
   const attachments = () => `${organizationPath()}/attachments`;
   const writes: Case[] = [
     {
@@ -170,6 +170,13 @@ describe('Server-only columns in responses', async () => {
         send(`${attachments()}/${seededRows('attachment').liveId}`, { method: 'PATCH', body: { ops: { name: 'Shared' }, stx: mockStxFor('name') } }),
       status: 200,
       shows: () => [seededRows('attachment').liveId],
+    },
+    {
+      // Its answer is the link; the writes after it answer a shared row.
+      route: 'POST attachments/{attachmentId}:share',
+      send: () => send(`${attachments()}/${created.attachmentId}:share`, { method: 'POST', body: {} }),
+      status: 200,
+      shows: () => [],
     },
     {
       route: 'POST attachments:batch-update',

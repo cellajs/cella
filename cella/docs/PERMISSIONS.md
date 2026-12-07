@@ -184,6 +184,8 @@ The file of a public row signs for a visitor on the anonymous presign route, whi
 
 You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` mark and its end; the code itself reaches no response, log or stream.
 
+A member who may update the row shares it with `~share`, in a tenant whose kind shares with the public, and gets its link: a second share answers the same link and may move its end. `~unshare` ends the share, for whoever may update the row, the member who shared it and an organization admin. The type's list filters by `shared`.
+
 ### Drafts
 
 A row whose `publishedAt` is null is a draft, checked before the permission engine. A product draft shows to its author alone.

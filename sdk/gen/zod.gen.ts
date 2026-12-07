@@ -1166,6 +1166,7 @@ export const zListAttachmentsQuery = z.object({
     .optional()
     .default('createdAt desc'),
   channelId: z.uuid().optional(),
+  shared: z.enum(['true', 'false']).optional(),
 });
 
 /**
@@ -1377,6 +1378,58 @@ export const zBatchDeleteAttachmentsResponse = z.object({
   rejectedIds: z.array(z.string()),
   rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
+
+export const zShareAttachmentBody = z.object({
+  shareEndsAt: z.iso.datetime().max(64).nullish(),
+  stx: z
+    .object({
+      mutationId: z.string().max(36),
+      sourceId: z.string().max(64),
+    })
+    .optional(),
+});
+
+export const zShareAttachmentHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zShareAttachmentPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  attachmentId: z.string().max(50),
+});
+
+/**
+ * Share link
+ */
+export const zShareAttachmentResponse = z.object({
+  link: z.string(),
+  shareEndsAt: z.string().nullable(),
+});
+
+export const zUnshareAttachmentBody = z.object({
+  stx: z
+    .object({
+      mutationId: z.string().max(36),
+      sourceId: z.string().max(64),
+    })
+    .optional(),
+});
+
+export const zUnshareAttachmentHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zUnshareAttachmentPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  attachmentId: z.string().max(50),
+});
+
+/**
+ * Share ended
+ */
+export const zUnshareAttachmentResponse = z.void();
 
 export const zPresignPublicAttachmentUrlsBody = z.object({
   items: z

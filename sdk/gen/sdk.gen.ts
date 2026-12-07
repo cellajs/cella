@@ -404,6 +404,9 @@ import type {
   SendStepUpCodeData,
   SendStepUpCodeErrors,
   SendStepUpCodeResponses,
+  ShareAttachmentData,
+  ShareAttachmentErrors,
+  ShareAttachmentResponses,
   SignInWithPasskeyData,
   SignInWithPasskeyErrors,
   SignInWithPasskeyResponses,
@@ -446,6 +449,9 @@ import type {
   UnarchiveChannelData,
   UnarchiveChannelErrors,
   UnarchiveChannelResponses,
+  UnshareAttachmentData,
+  UnshareAttachmentErrors,
+  UnshareAttachmentResponses,
   UnsubscribeNotificationsData,
   UnsubscribeNotificationsErrors,
   UnsubscribeNotificationsResponses,
@@ -601,6 +607,7 @@ import {
   zSendNewsletterResponse,
   zSendSsoRecoveryLinkResponse,
   zSendStepUpCodeResponse,
+  zShareAttachmentResponse,
   zSignInWithPasskeyResponse,
   zSignInWithTotpResponse,
   zSignOutResponse,
@@ -611,6 +618,7 @@ import {
   zStepUpResponse,
   zToggleMfaResponse,
   zUnarchiveChannelResponse,
+  zUnshareAttachmentResponse,
   zUnsubscribeNotificationsResponse,
   zUpdateAttachmentResponse,
   zUpdateConnectionResponse,
@@ -662,6 +670,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {string=} options.query.afterId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
+ * @param {enum=} options.query.shared - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listAttachments = <ThrowOnError extends boolean = true>(
@@ -855,6 +864,63 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zBatchDeleteAttachmentsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Share attachment
+ *
+ * Answers the link that opens this attachment to whoever holds it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share** ·· [shareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share) ·· _attachments · cella · product_
+ *
+ * @param {shareAttachmentData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.attachmentId - `string`
+ * @param {string | null=} options.body.shareEndsAt - `string | null` (optional)
+ * @param {object=} options.body.stx - `object` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
+ */
+export const shareAttachment = <ThrowOnError extends boolean = true>(
+  options: Options<ShareAttachmentData, ThrowOnError>,
+): RequestResult<ShareAttachmentResponses, ShareAttachmentErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ShareAttachmentResponses, ShareAttachmentErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zShareAttachmentResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Unshare attachment
+ *
+ * Ends the share of this attachment: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
+ *
+ * @param {unshareAttachmentData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.attachmentId - `string`
+ * @param {object=} options.body.stx - `object` (optional)
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 412, 413, 415, 429
+ */
+export const unshareAttachment = <ThrowOnError extends boolean = true>(
+  options: Options<UnshareAttachmentData, ThrowOnError>,
+): RequestResult<UnshareAttachmentResponses, UnshareAttachmentErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<UnshareAttachmentResponses, UnshareAttachmentErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zUnshareAttachmentResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare',
     ...options,
     headers: {
       'Content-Type': 'application/json',

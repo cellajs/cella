@@ -291,6 +291,11 @@ exist need a data migration that gives them the new id column.
   anonymous actors too, on reads and on the stream, and the flag follows the home channel's at create,
   on a move and when the channel's flag changes, with nothing to register. Keep `public` out of the
   update body: the channel decides it.
+- **Share links**: `visitorView()` in the policy case, `...shareColumns()` and
+  `...shareConstraints('<table>', table)` in the table, `...mockShareColumns()` in the insert mock and
+  `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Tags) }` in the module's routes,
+  which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
+  Keep the four share columns out of the create and update bodies: the contract refuses them at load.
 - **Notifications**: `notifications: true` in the backend module (or the readers of
   `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

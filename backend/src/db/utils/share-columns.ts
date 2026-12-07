@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, type PgColumn, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, type PgColumn, type PgTable, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import { shareCodeLength } from 'shared/share-link';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
@@ -27,3 +27,10 @@ export const shareConstraints = (tableName: string, table: Record<'shareCode' | 
   uniqueIndex(`${tableName}_share_code_index`).on(table.shareCode).where(sql`${table.shareCode} is not null`),
   check(`${tableName}_shared_check`, sql`${table.shared} = (${table.shareCode} is not null)`),
 ];
+
+/** A product table with `shareColumns`. */
+export type ShareTable = PgTable &
+  Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt' | 'updatedBy' | 'stx' | 'shareCode' | 'shared' | 'sharedBy' | 'shareEndsAt', PgColumn>;
+
+/** Type guard: the table spreads `shareColumns`. */
+export const hasShareColumns = (table: PgTable): table is ShareTable => 'shareCode' in table;
