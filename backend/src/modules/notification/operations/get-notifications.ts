@@ -6,6 +6,7 @@ import {
   findChannelsMinimal,
   findNotificationsByUser,
   findUsersMinimal,
+  type InboxReader,
 } from '#/modules/notification/notification-queries';
 import type { notificationSchema } from '#/modules/notification/notification-schema';
 import { findContextNames } from '#/modules/notification/notification-sources';
@@ -15,7 +16,7 @@ import { toMinimalBase } from '#/schemas/minimal-base';
 
 type NotificationResponse = z.infer<typeof notificationSchema>;
 
-type GetNotificationsInput = Omit<FindNotificationsOpts, 'userId'>;
+type GetNotificationsInput = Omit<FindNotificationsOpts, keyof InboxReader>;
 
 /**
  * The inbox page plus the unread count, with the actor, channel and subject names the card's
@@ -23,15 +24,20 @@ type GetNotificationsInput = Omit<FindNotificationsOpts, 'userId'>;
  *
  * Both travel together so the badge can never disagree with the list the user is looking at; the
  * client treats this response as the source of truth and any realtime signal only as a hint to
- * refetch it. Rows of an organization the user left are gone from both, and a subject the user
- * may no longer read keeps its row with no actor, no channel and an empty subject name.
+ * refetch it. Rows of an organization the user left, or of a tenant the session may not act in
+ * now, are gone from both, and a subject the user may no longer read keeps its row with no actor,
+ * no channel and an empty subject name.
  */
 export async function getNotificationsOp(ctx: UserContext, input: GetNotificationsInput) {
-  const userId = ctx.var.user.id;
+  const reader = {
+    userId: ctx.var.user.id,
+    tenantIds: [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))],
+    isSystemAdmin: ctx.var.isSystemAdmin,
+  };
 
   const [{ items: rows, total }, unreadCount] = await Promise.all([
-    findNotificationsByUser(ctx, { userId, ...input }),
-    countUnreadByUser(ctx, { userId }),
+    findNotificationsByUser(ctx, { ...reader, ...input }),
+    countUnreadByUser(ctx, reader),
   ]);
 
   const readable = await findReadableSubjectIds(accessFrom(ctx), rows);

@@ -59,12 +59,7 @@ Any other request is refused with `sso_required`. Externals without such an iden
 
 Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required`, while the menu still offers the way in.
 
-On a user-level route the tenant's memberships lend a refused session nothing. Under a refused method the person still reads:
-
-- `GET /me/memberships`: the tenant's organization id and entry path without the organization, which the menu offers as the way in
-- `GET /notifications`: their own inbox, where a row from the tenant names no actor, channel or item
-
-They see none of the tenant's people.
+On a user-level route the tenant's memberships lend a refused session nothing. Under a refused method the person still reads the tenant's organization id and entry path on `GET /me/memberships`, without the organization, which the menu offers as the way in. They see none of the tenant's people or notifications.
 
 An address proven through a federation inherits the policy for magic links. While the tenant serves and excludes `magic`:
 

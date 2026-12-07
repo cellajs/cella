@@ -6,12 +6,14 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import type { ProductActivityEvent } from '#/lib/activity-bus';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { runDigest } from '#/modules/notification/operations/run-digest';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { adminDb, mailsTo } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
@@ -196,6 +198,24 @@ describe('Notification access', async () => {
     const sectionsHtml = digest && 'sectionsHtml' in digest.recipient ? String(digest.recipient.sectionsHtml) : '';
     expect(sectionsHtml).toContain('Fresh item');
     expect(sectionsHtml).not.toContain('Old item');
+  });
+
+  // Attack: the operator suspends the tenant. Its inbox rows keep its organization's name and thumbnail, and its digest
+  // names its items and channels: none of that may reach a member while the tenant serves no one.
+  it("must not list, count or mail a suspended tenant's notifications", async () => {
+    expect((await inbox(stayer)).unreadCount).toBe(2);
+    const setStatus = async (status: 'active' | 'suspended') => {
+      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenant.tenantId));
+      invalidateCache.tenant(tenant.tenantId);
+    };
+    await setStatus('suspended');
+    onTestFinished(() => setStatus('active'));
+
+    const { results: items, unreadCount } = await inbox(stayer);
+    expect(items).toEqual([]);
+    expect(unreadCount).toBe(0);
+    await runDigest(noon());
+    expect(mailsTo(stayer.email)).toEqual([]);
   });
 
   describe('with a member role that reads only its own attachments', () => {
