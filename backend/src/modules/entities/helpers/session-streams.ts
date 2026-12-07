@@ -20,6 +20,7 @@ export type EndingReason =
   | 'system_role_granted'
   | 'memberships_changed'
   | 'tenant_status_changed'
+  | 'tenant_policy_changed'
   | 'resync';
 
 const revoked: StreamErrorPayload = { code: 'unauthorized', message: 'Session revoked' };
@@ -40,6 +41,7 @@ const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   system_role_granted: { code: 'access_changed', message: 'System role granted' },
   memberships_changed: { code: 'access_changed', message: 'Memberships changed while the stream connected' },
   tenant_status_changed: { code: 'access_changed', message: "The tenant's status changed" },
+  tenant_policy_changed: { code: 'access_changed', message: "The tenant's sign-in policy changed" },
   resync: { code: 'resync', message: 'Sync books were rebuilt' },
 };
 
@@ -80,11 +82,15 @@ async function closeStreamsWhere(filter: (subscriber: StreamSubscriber) => boole
 }
 
 /**
- * Closes the streams that hold any of `organizationIds`: their memberships changed without a membership write, as when
- * the tenant is deleted or restored. Each client reconnects, and its catchup reads the memberships again.
+ * Closes the streams that hold any of `organizationIds`: which memberships count changed without a membership write, as
+ * when the tenant is deleted, restored or changes its sign-in policy. Each client reconnects, and its catchup reads the
+ * memberships again.
  */
-export async function closeOrganizationStreams(organizationIds: string[]): Promise<void> {
-  await closeStreamsWhere((subscriber) => organizationIds.some((id) => subscriber.organizationIds.has(id)), 'tenant_status_changed');
+export async function closeOrganizationStreams(
+  organizationIds: string[],
+  reason: 'tenant_status_changed' | 'tenant_policy_changed' = 'tenant_status_changed',
+): Promise<void> {
+  await closeStreamsWhere((subscriber) => organizationIds.some((id) => subscriber.organizationIds.has(id)), reason);
 }
 
 /**

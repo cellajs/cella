@@ -5,7 +5,17 @@ import { assumeMembersReadPeople } from '../members-read-people';
 /** Addresses compare lower case: a generated local part must be too. */
 const suffix = () => nanoid(6).toLowerCase();
 
-import { catchUpMyStream, getAuthHealth, getMyAuth, getOrganization, getTokenData, listMyMemberships, listUsers, sendMagicLink } from 'sdk';
+import {
+  catchUpMyStream,
+  getAuthHealth,
+  getMyAuth,
+  getOrganization,
+  getTokenData,
+  listMyMemberships,
+  listUsers,
+  sendMagicLink,
+  updateTenant,
+} from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -22,6 +32,7 @@ import { defaultHeaders, memberRole } from '../fixtures';
 import {
   authCookie,
   createOrganizationAdminUser,
+  createSystemAdminUser,
   createTestOrganization,
   createTestSession,
   createTestUser,
@@ -31,7 +42,7 @@ import {
   mailsTo,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
-import { asSession, cancelOpenStreams, openStream } from '../security/session-helpers';
+import { asSession, cancelOpenStreams, expectClosedWith, openStream } from '../security/session-helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
@@ -177,6 +188,25 @@ describe("the tenant's sign-in policy", async () => {
     expect(await streamOn({ authStrategy: 'passkey' })).toEqual({ registered: false, inCatchup: false });
     // Positive control: through the tenant's own connection.
     expect(await streamOn({ authStrategy: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
+  });
+
+  it("closes a stream open on the tenant's topics when the tenant comes to require its institution", async () => {
+    const { organization, connection } = await seed();
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+    const admin = await createSystemAdminUser(`admin-${suffix()}@test.com`);
+
+    const { id, cookie } = await insertTestSession(student, { authStrategy: 'passkey' });
+    const stream = await openStream(student.id, asSession(id, cookie));
+    expect(streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id)).toBe(true);
+
+    const updated = await call(updateTenant, {
+      path: { tenantId: organization.tenantId },
+      body: { authStrategies: ['surfconext'] },
+      headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
+    });
+    expect(updated.response.status).toBe(200);
+    await expectClosedWith(stream, 'access_changed');
   });
 
   it('offers a session the policy refuses only the way in to the tenant on its memberships list', async () => {

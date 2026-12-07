@@ -55,7 +55,7 @@ SSO shows on the entry page, the authenticate page and the account page. System 
 - **Own connection.** The session records the federation and the connection. A federation counts only through the tenant's own connection.
 - **Access tokens.** An access token carries the method and connection of the session that consented.
 
-Any other request is refused with `sso_required`. Externals without such an identity are untouched. System admins are exempt.
+Any other request is refused with `sso_required`. Externals without such an identity are untouched. System admins are exempt. A change to the policy ends the open streams on the tenant's organization, and each reconnects under the new one.
 
 Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required`, while the menu still offers the way in.
 
