@@ -10,7 +10,7 @@ tenant's content. It catches application mistakes but is not the main access-con
 
 ## Security contract
 
-The application keeps tenants apart on its own, and RLS only backs it up. Authorization must stay correct with RLS absent or misconfigured: removing RLS broadens no application query. Every entity lookup compares the row's tenant and organization with the request scope. Every organization-bound product query carries a tenant and organization predicate.
+The application keeps tenants apart on its own, and RLS only backs it up. Authorization must stay correct with RLS absent or misconfigured: removing RLS broadens no application query. Every entity lookup takes its tenant into the query: the guard's, or that of the row that named the id. Every organization-bound product query carries a tenant and organization predicate.
 
 Each layer catches the other's failure across tenants, never within one:
 

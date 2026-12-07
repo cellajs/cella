@@ -13,6 +13,7 @@ import { assertNotArchived } from '#/permissions/archive';
  * @throws AppError 403 `forbidden` when the placement denies the create.
  * @throws AppError 403 `channel_archived` when the channel the new row would be homed in is archived.
  * @throws AppError 409 when the subject names another organization than the request.
+ * @throws AppError 500 for a subject below the organization on a context without `orgGuard`.
  */
 export const canCreateEntity = (ctx: ActorContext, subject: SubjectForPermission, host?: SubjectForPermission | null) => {
   const { entityType } = subject;
@@ -27,7 +28,13 @@ export const canCreateEntity = (ctx: ActorContext, subject: SubjectForPermission
 
   // Defense in depth: a subject scoped to an organization must name the organization of the request.
   const { organization } = ctx.var;
+  if (!organization) {
+    if (entityType === 'organization') return;
+    throw new AppError(500, 'server_error', 'error', {
+      entityType,
+      meta: { reason: 'Create below the organization without the organization guard' },
+    });
+  }
   const organizationId = subject.channelIds.organization;
-  const namesOtherOrganization = organization && organizationId && organizationId !== organization.id;
-  if (namesOtherOrganization) throw new AppError(409, 'organization_mismatch', 'error', { entityType });
+  if (organizationId && organizationId !== organization.id) throw new AppError(409, 'organization_mismatch', 'error', { entityType });
 };

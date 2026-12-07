@@ -132,7 +132,7 @@ export async function getPublicPresignedUrlsOp(
   { items }: PresignedUrlsBody,
 ): Promise<PresignedUrlsResult> {
   const ids = idsOf(items);
-  const rows = await publicTenantRead(tenantId, (tx) => findLiveAttachmentsIn({ var: { db: tx } }, { ids, tenantId, organizationId }));
+  const rows = await publicTenantRead(tenantId, (readCtx) => findLiveAttachmentsIn(readCtx, { ids, tenantId, organizationId }));
   if (!rows) return { results: [], rejectedIds: ids };
   return signReadable(accessFrom({ var: {} }), rows, items);
 }

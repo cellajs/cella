@@ -38,11 +38,11 @@ export async function getLtiMembersOp(
   { role, limit, after, rlid }: z.infer<typeof listLtiMembersQuerySchema>,
   search: string,
 ) {
-  const { organizationId, ltiInstallation } = ctx.var;
+  const { tenantId, organizationId, ltiInstallation } = ctx.var;
   const { channelType } = path;
   if (!ltiInstallation) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_installation_missing' } });
   if (rlid) throw new AppError(400, 'lti_rlid_unsupported', 'info');
-  const channel = await resolveEntity(ctx, { entityType: channelType, identifier: path.channelId });
+  const channel = await resolveEntity(ctx, { entityType: channelType, identifier: path.channelId, tenantId });
   if (!channel) throw new AppError(404, 'not_found', 'warn', { entityType: channelType });
   assertReadsPeople(ctx, channelType, channel);
   const access = accessFrom(ctx);

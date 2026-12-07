@@ -150,9 +150,11 @@ export const findSyncGeneration = async (ctx: DbContext): Promise<number> => {
   return state?.generation ?? 1;
 };
 
-interface ResolveEntityOpts<T extends EntityType> {
+interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   entityType: T;
   identifier: string;
+  /** The tenant the row must belong to: the guard's, or the tenant of the row that named the id (an invitation, an LTI context, a share code). */
+  tenantId: string;
   bySlug?: boolean;
   /**
    * Locks the row until the caller's transaction ends; needs a read-write transaction. A channel is locked `FOR
@@ -164,61 +166,81 @@ interface ResolveEntityOpts<T extends EntityType> {
   forShare?: boolean;
 }
 
+/** The live-row condition of a lookup inside one tenant. */
+const lookupWhere = (table: AnyPgTable & { tenantId: PgColumn }, tenantId: string, identity: SQL) => {
+  // A tenant id comes from a guard or a stored row; an empty one is a caller's bug that must not read every tenant.
+  if (!tenantId) throw new Error('Entity lookup refused: no tenant');
+  return and(eq(table.tenantId, tenantId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
+};
+
 /**
- * @internal Never call this from a route handler: it runs no permission check. Use the
- * `getValidChannel` / `getValidProduct` wrappers there, and this only in internal utilities
- * such as slug availability, or self-operations on the caller's own data. The row comes as
- * served (`servedColumns`), since a response may spread it.
+ * A channel or product row by id, or by slug when `bySlug`, inside `tenantId`. It runs no permission check: a route
+ * handler reads through `getValidChannel` or `getValidProduct`. The row comes as served (`servedColumns`), since a
+ * response may spread it.
+ * @returns undefined for a missing or soft-deleted row and for a row of another tenant.
+ * @throws An empty `tenantId`.
  */
-export const resolveEntity = async <T extends EntityType>(
+export const resolveEntity = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
-  { entityType, identifier, bySlug = false, forUpdate = false, forShare = false }: ResolveEntityOpts<T>,
+  { entityType, identifier, tenantId, bySlug = false, forUpdate = false, forShare = false }: ResolveEntityOpts<T>,
 ): Promise<EntityModel<T> | undefined> => {
-  const table = getEntityTable(entityType);
+  const table: ResolvableTable & { tenantId: PgColumn } = getEntityTable(entityType);
 
   // A slug names no row of a type without a slug column.
   if (bySlug && !hasSlug(table)) return undefined;
-  const identityCondition = bySlug && hasSlug(table) ? eq(table.slug, identifier) : eq(table.id, identifier);
-  const condition = hasDeletedAt(table) ? and(identityCondition, isNull(table.deletedAt)) : identityCondition;
+  const identity = bySlug && hasSlug(table) ? eq(table.slug, identifier) : eq(table.id, identifier);
 
   const columns = servedColumns<PgTable>(table);
   const query = ctx.var.db
     .select(columns)
     // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
     .from(table as any)
-    .where(condition);
+    .where(lookupWhere(table, tenantId, identity));
   const lock = forUpdate ? (isProduct(entityType) ? 'no key update' : 'update') : forShare ? 'key share' : undefined;
   const [entity] = lock ? await query.for(lock) : await query;
   return entity as EntityModel<T> | undefined;
 };
 
-/** @internal See {@link resolveEntity} for usage guidelines. */
-export const resolveEntities = async <T extends EntityType>(
+/** The rows of `ids` inside `tenantId`, as {@link resolveEntity} reads one; a missing or foreign id is left out. */
+export const resolveEntities = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
   {
     entityType,
     ids,
+    tenantId,
     forUpdate = false,
   }: {
     entityType: T;
     ids: string[];
+    tenantId: string;
     /** Locks the rows as {@link resolveEntity} locks one, in id order: two writes over shared rows wait in turn and never deadlock. */
     forUpdate?: boolean;
   },
 ): Promise<Array<EntityModel<T>>> => {
   if (!ids.length) return [];
 
-  const table = getEntityTable(entityType);
-  const condition = hasDeletedAt(table) ? and(inArray(table.id, ids), isNull(table.deletedAt)) : inArray(table.id, ids);
-
+  const table: ResolvableTable & { tenantId: PgColumn } = getEntityTable(entityType);
   const columns = servedColumns<PgTable>(table);
   const query = ctx.var.db
     .select(columns)
     // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
     .from(table as any)
-    .where(condition);
+    .where(lookupWhere(table, tenantId, inArray(table.id, ids)));
   const entities = forUpdate ? await query.orderBy(table.id).for(isProduct(entityType) ? 'no key update' : 'update') : await query;
   return entities as Array<EntityModel<T>>;
+};
+
+/** Whether a live row of `entityType` holds `slug` in any tenant: a slug is unique across tenants. Answers no row. */
+export const slugTaken = async (ctx: DbContext, { entityType, slug }: { entityType: ChannelEntityType | 'user'; slug: string }) => {
+  const table: TableWithIdAndSlug = getEntityTable(entityType);
+  const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
+  const [row] = await ctx.var.db
+    .select({ id: table.id })
+    // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
+    .from(table as any)
+    .where(and(eq(table.slug, slug), live))
+    .limit(1);
+  return !!row;
 };
 
 interface FindChangedEntityDeltaIdsOpts {

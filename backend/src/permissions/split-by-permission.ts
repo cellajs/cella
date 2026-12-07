@@ -55,7 +55,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   // Resolve entities (createdBy included for the owner relation).
   const resolved = await tenantRead(ctx, async (readCtx) => {
     if (forUpdate) await lockBoundHostsOf(readCtx, entityType, ids);
-    return resolveEntities(readCtx, { entityType, ids, forUpdate });
+    return resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate });
   });
   const entities = resolved.filter((entity) => inRequestScope(ctx, entity) && draftShowsTo(ctx, entityType, entity));
 

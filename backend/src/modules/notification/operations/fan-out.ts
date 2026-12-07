@@ -170,7 +170,9 @@ async function filterByReadAccess(
   const subject = buildSubjectFromEntity(entityType, row);
   // A bound row notifies the readers of its host row.
   const hostId = boundHostIdOf(subject);
-  const host = hostId ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx } }, [subject]))).get(hostId) ?? null) : null;
+  const host = hostId
+    ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx, tenantId } }, [subject]))).get(hostId) ?? null)
+    : null;
   const decisions = checkAccessFanout(accesses, 'read', subject, host);
 
   return known.flatMap(({ candidate, access }, index) => {

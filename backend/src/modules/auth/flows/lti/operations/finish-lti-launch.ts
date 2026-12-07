@@ -64,7 +64,7 @@ type ContextPlan = { channel: MembershipEntity } | { create: LtiContext; channel
  */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
   const row = await findLtiContext(ctx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId: context.id });
-  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId }));
+  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, tenantId: connection.tenantId }));
 };
 
 /**

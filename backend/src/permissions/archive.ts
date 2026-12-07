@@ -2,20 +2,33 @@ import { archiveVeto, type EntityActionType, type SubjectForPermission } from 's
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 
-/** What the archive check reads: `orgGuard` sets the ids, and a context without that guard holds no archived channel. */
+/** What the archive check reads: the ids `orgGuard` sets. */
 export interface ArchiveContext {
   var: Partial<Pick<Env['Variables'], 'archivedChannelIds'>>;
 }
 
-const noArchivedChannels: ReadonlySet<string> = new Set();
+/**
+ * The archived ids of a context without `orgGuard`. `archiveVeto` asks them only for a write homed below the
+ * organization, and such a write on that context means a route was defined without its guard: a server error, as
+ * `requestScope` answers.
+ */
+const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
+  override has(): boolean {
+    throw new AppError(500, 'server_error', 'error', { meta: { reason: 'Archive check without the organization guard' } });
+  }
+})();
 
-/** Whether the archive of the channel `subject` acts in refuses `action`: the bulk split's form of {@link assertNotArchived}. */
+/**
+ * Whether the archive of the channel `subject` acts in refuses `action`: the bulk split's form of {@link assertNotArchived}.
+ * @throws AppError 500 for a write homed below the organization on a context without `orgGuard`.
+ */
 export const isArchivedFor = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): boolean =>
-  archiveVeto(action, subject, ctx.var.archivedChannelIds ?? noArchivedChannels);
+  archiveVeto(action, subject, ctx.var.archivedChannelIds ?? unguardedArchive);
 
 /**
  * Refuses a write in an archived channel, ahead of the engine and to system admins too.
  * @throws AppError 403 `channel_archived` when the channel `subject` acts in is archived (`archiveVeto`).
+ * @throws AppError 500 for a write homed below the organization on a context without `orgGuard`.
  */
 export const assertNotArchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
   if (isArchivedFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });

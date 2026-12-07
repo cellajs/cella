@@ -1,13 +1,13 @@
 import type { ChannelEntityType } from 'shared';
 import type { DbContext } from '#/core/context';
-import { resolveEntity } from '#/modules/entities/entities-queries';
+import { slugTaken } from '#/modules/entities/entities-queries';
 
 /** The entity types whose rows carry a slug. */
 export type EntityTypeWithSlug = ChannelEntityType | 'user';
 
 /** Whether no row of `entityType` holds `slug`, in any tenant: a slug is unique across tenants. */
 export async function checkSlugAvailable(ctx: DbContext, slug: string, entityType: EntityTypeWithSlug) {
-  return !(await resolveEntity(ctx, { entityType, identifier: slug, bySlug: true }));
+  return !(await slugTaken(ctx, { entityType, slug }));
 }
 
 /** Returns a Map of slug to availability; true means free. */

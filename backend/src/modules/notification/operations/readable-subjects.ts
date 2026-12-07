@@ -21,7 +21,7 @@ export async function findReadableSubjectIds(access: Access, refs: NotificationR
     const { subjects, hosts } = await tenantReadById(tenantId, async (tx) => {
       const rows = await loadSubjectRows(source, tx, ids);
       const subjects = rows.map((row) => buildSubjectFromEntity(source.entityType, row));
-      return { subjects, hosts: await findBoundHosts({ var: { db: tx } }, subjects) };
+      return { subjects, hosts: await findBoundHosts({ var: { db: tx, tenantId } }, subjects) };
     });
     const results = checkAccessBatch(access, 'read', subjects, hosts);
     for (const [id, { allowed }] of results) if (allowed) readable.add(id);

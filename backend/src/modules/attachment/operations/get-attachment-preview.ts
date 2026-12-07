@@ -79,7 +79,7 @@ export async function getAttachmentPreviewOp(ctx: DbContext, channel: LinkedChan
   }
 
   const attachment = await withActorRef(ctx, found);
-  const linked = await resolveEntity(ctx, { entityType: channel.channelType, identifier: channel.channelId });
+  const linked = await resolveEntity(ctx, { entityType: channel.channelType, identifier: channel.channelId, tenantId: channel.tenantId });
   if (!linked) throw notFound();
 
   const kind = fileKindOf(attachment.convertedContentType || attachment.contentType);

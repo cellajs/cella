@@ -28,6 +28,8 @@ interface Operation {
   path: string;
   pathParameters: Parameter[];
   isPublic: boolean;
+  /** The route names a channel in its query (`channelType`, `channelId`) below the caller's own tenant and organization. */
+  channelInQuery: boolean;
   /** A product update's ops, which must name one field: the probe sets a string one and the last test checks it stayed unwritten. */
   ops?: Record<string, { type?: string }>;
 }
@@ -90,15 +92,20 @@ describe('Read sweep of every route that names a row', async () => {
       if (streams) return [];
       const body =
         operation.requestBody && 'content' in operation.requestBody ? operation.requestBody.content?.['application/json']?.schema : undefined;
+      const parameters = (operation.parameters ?? []).flatMap((parameter) => ('name' in parameter ? [parameter as Parameter] : []));
+      const queryNames = parameters.filter((parameter) => parameter.in === 'query').map(({ name }) => name);
+      const pathParameters = parameters.filter((parameter) => parameter.in === 'path');
       return [
         {
           operationId: String(operation.operationId),
           method,
           path,
-          pathParameters: (operation.parameters ?? []).flatMap((parameter) =>
-            'name' in parameter && parameter.in === 'path' ? [parameter as Parameter] : [],
-          ),
+          pathParameters,
           isPublic: !!(operation['x-guard'] as string[] | undefined)?.includes('publicGuard'),
+          channelInQuery:
+            queryNames.includes('channelType') &&
+            queryNames.includes('channelId') &&
+            pathParameters.every(({ name }) => name === 'tenantId' || name === 'organizationId'),
           ops: (body as BodySchema | undefined)?.properties?.ops?.properties,
         },
       ];
@@ -121,6 +128,26 @@ describe('Read sweep of every route that names a row', async () => {
       const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? String(schema?.enum?.[0] ?? generateId()));
       return url.replace(`{${name}}`, value);
     }, path);
+
+  const ownUrlOf = ({ path }: Operation, caller: Omit<Caller, 'kind'>) =>
+    path.replace('{tenantId}', caller.tenantId).replace('{organizationId}', caller.organizationId);
+
+  const queryUrlOf = (operation: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) =>
+    `${ownUrlOf(operation, caller)}?${new URLSearchParams({ channelType: target.entityType, channelId: id })}`;
+  const namesInQuery =
+    (target: Target) =>
+    ({ channelInQuery }: Operation) =>
+      channelInQuery && hierarchy.isChannel(target.entityType);
+
+  /** Each route that names the target, with its URL for an id: in its path, or for a channel in the query of the caller's own path. */
+  const probesOf = (target: Target, reachable: Operation[]) => [
+    ...reachable
+      .filter(({ pathParameters }) => pathParameters.some(({ name }) => name === idKeys[target.entityType]))
+      .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => urlOf(operation, caller, target, id) })),
+    ...reachable
+      .filter(namesInQuery(target))
+      .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => queryUrlOf(operation, caller, target, id) })),
+  ];
 
   /** A channel update of no field answers the stored row: a read. A product update names one field. */
   const updateBody = ({ ops }: Operation) => {
@@ -241,6 +268,9 @@ describe('Read sweep of every route that names a row', async () => {
         const list = swept.find(({ method, path }) => method === 'get' && path === operation.path.slice(0, -suffix.length));
         if (list) expect(await (await request(ada, 'get', urlOf(list, ada, target, target.id))).text(), list.operationId).toContain(target.id);
       }
+      for (const operation of swept.filter(namesInQuery(target)).filter(({ method }) => method === 'get')) {
+        expect((await request(ada, 'get', queryUrlOf(operation, ada, target, target.id))).status, operation.operationId).toBe(200);
+      }
     }
   });
 
@@ -253,10 +283,10 @@ describe('Read sweep of every route that names a row', async () => {
         caller.unreadable.filter(({ id }) => !url.includes(id) && text.includes(id)).map(({ entityType }) => entityType);
 
       for (const target of caller.unreadable) {
-        for (const operation of reachable.filter(({ pathParameters }) => pathParameters.some(({ name }) => name === idKeys[target.entityType]))) {
+        for (const { operation, urlFor } of probesOf(target, reachable)) {
           const label = `${caller.name}: ${operation.method.toUpperCase()} ${operation.operationId} on ${target.entityType}`;
           const answer = async (id: string) => {
-            const url = urlOf(operation, caller, target, id);
+            const url = urlFor(caller, id);
             const response = await request(caller, operation.method, url, operation.method === 'patch' ? updateBody(operation) : undefined);
             const text = await response.text();
             return {
@@ -280,7 +310,7 @@ describe('Read sweep of every route that names a row', async () => {
           pathParameters.every(({ name }) => name === 'tenantId' || name === 'organizationId'),
       );
       for (const operation of ownReads) {
-        const url = operation.path.replace('{tenantId}', caller.tenantId).replace('{organizationId}', caller.organizationId);
+        const url = ownUrlOf(operation, caller);
         const response = await request(caller, 'get', url);
         const leaked = leaks(await response.text(), url);
         if (response.status >= 500) failures.push(`${caller.name}: GET ${operation.operationId} answers ${response.status}`);

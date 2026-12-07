@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   type AccessMembership,
   appConfig,
@@ -19,12 +19,12 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { getTableColumnNames } from '#/modules/yjs/yjs-queries';
 import { withRlsTx } from './db';
 
-/** The user's memberships for the permission engine; the RLS-scoped transaction limits them to the active tenant. */
-async function findMemberships(tx: Tx, userId: string): Promise<AccessMembership[]> {
+/** The user's memberships in the tenant, for the permission engine. */
+async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; tenantId: string }): Promise<AccessMembership[]> {
   return tx
     .select({ channelType: membershipsTable.channelType, channelId: membershipsTable.channelId, role: membershipsTable.role })
     .from(membershipsTable)
-    .where(eq(membershipsTable.userId, userId));
+    .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)));
 }
 
 /** Entity row carrying just the ancestor scope and ownership columns the permission engine needs. */
@@ -95,7 +95,10 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
   return withRlsTx(
     requested.tenantId,
     async (tx): Promise<DocumentAuthorization> => {
-      const [entity, memberships] = await Promise.all([findEntityScope(tx, entityType, requested.entityId), findMemberships(tx, userId)]);
+      const [entity, memberships] = await Promise.all([
+        findEntityScope(tx, entityType, requested.entityId),
+        findMemberships(tx, { userId, tenantId: requested.tenantId }),
+      ]);
 
       if (!entity) return 'deleted';
       // Defense in depth: RLS limits the read to the token's tenant, which a superuser connection would not.

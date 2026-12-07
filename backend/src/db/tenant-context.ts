@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import type { ActorContext } from '#/core/context';
+import type { ActorContext, TenantDbContext } from '#/core/context';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
@@ -85,14 +85,14 @@ export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<
 /**
  * Read-only RLS transaction for a public read, on a route without `tenantGuard`: `fn` runs only for a tenant that is
  * active, not past its end and of a kind that shares with the public (`appConfig.tenantKinds`). A share link reads its
- * code's tenant id first and its rows here.
+ * code's tenant id first and its rows here. `fn` gets the tenant beside the connection, which `getValidChannel` reads.
  * @returns undefined for an unknown tenant or one no public read serves, without running `fn`.
  */
-export const publicTenantRead = async <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T | undefined> => {
+export const publicTenantRead = async <T>(tenantId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
   const tenant = await loadTenant(tenantId);
   const serves =
     tenant?.status === 'active' && (!tenant.expiresAt || tenant.expiresAt > getIsoDate()) && appConfig.tenantKinds[tenant.kind].publicSharing;
-  return serves ? tenantReadById(tenantId, fn) : undefined;
+  return serves ? tenantReadById(tenantId, (tx) => fn({ var: { db: tx, tenantId } })) : undefined;
 };
 
 /** Read-write RLS transaction for a scheduled job that works one tenant's rows, as {@link tenantReadById} reads them. */

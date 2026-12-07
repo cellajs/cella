@@ -26,7 +26,7 @@ const app = new OpenAPIHono<Env>();
 app.openapi(linkRoutes.previewChannelLink, async (ctx) => {
   const channel = await findChannelByCode(ctx, ctx.req.valid('param').code);
   const preview = channel && channelPreviews.get(channel.channelType);
-  const page = channel && preview && (await publicTenantRead(channel.tenantId, (tx) => preview({ var: { db: tx } }, channel)));
+  const page = channel && preview && (await publicTenantRead(channel.tenantId, (readCtx) => preview(readCtx, channel)));
   if (!page) throw notFound();
   return ctx.html(linkPreviewPage(page));
 });
@@ -36,7 +36,7 @@ app.openapi(linkRoutes.previewProductLink, async (ctx) => {
   const channel = await findChannelByCode(ctx, code);
   const preview = productPreviews.get(key[0]);
   const number = Number(key.slice(1));
-  const page = channel && preview && (await publicTenantRead(channel.tenantId, (tx) => preview({ var: { db: tx } }, channel, number)));
+  const page = channel && preview && (await publicTenantRead(channel.tenantId, (readCtx) => preview(readCtx, channel, number)));
   if (!page) throw notFound();
   return ctx.html(linkPreviewPage(page));
 });

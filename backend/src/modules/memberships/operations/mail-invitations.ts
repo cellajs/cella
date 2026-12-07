@@ -47,7 +47,7 @@ async function mailInvitations(ctx: DbContext, { ids, organization, by }: MailIn
 
     const ready: MailBatch[] = [];
     for (const group of Map.groupBy(invitations, ({ channelId, role, createdBy }) => `${channelId}:${role}:${createdBy}`).values()) {
-      const channel = await resolveEntity(txCtx, { entityType: group[0].channelType, identifier: group[0].channelId });
+      const channel = await resolveEntity(txCtx, { entityType: group[0].channelType, identifier: group[0].channelId, tenantId: group[0].tenantId });
       if (!channel) continue;
 
       const tokenRequests = group.flatMap(({ id, email, userId, createdBy }) =>

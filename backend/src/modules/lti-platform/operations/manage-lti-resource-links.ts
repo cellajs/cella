@@ -128,7 +128,7 @@ export async function getLtiInstallationTabsOp(
   for (const channelType of new Set(links.map((link) => link.channelType))) {
     const ids = links.filter((link) => link.channelType === channelType).map((link) => link.channelId);
     // Named without a read check: whoever may update the organization sees every place an LTI tool reads people.
-    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids })) names.set(channel.id, channel.name);
+    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids, tenantId })) names.set(channel.id, channel.name);
     for (const id of (await partitionByPermission(ctx, 'update', channelType, ids)).allowedIds) deletable.add(id);
   }
   // A link whose channel went between the two reads is left out: a channel takes its links along.

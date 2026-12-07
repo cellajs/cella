@@ -1,6 +1,6 @@
 import type { ChannelEntityType, EntityActionType } from 'shared';
 import { buildSubjectFromEntity, checkAccess } from 'shared';
-import type { ActorBinding, DbContext, ScopeContext } from '#/core/context';
+import type { ActorBinding, ScopeContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions, type PreconditionContext } from '#/core/preconditions';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -16,9 +16,8 @@ export interface ValidChannelResult<T extends ChannelEntityType, G extends Actor
 }
 
 /**
- * Whether a row matches every id of the request scope: the single and the batch reads (`splitByPermission`) refuse the
- * same rows. Cross-tenant routes set no scope and the organization row carries no organizationId, so only ids present
- * on both sides are compared.
+ * Whether a row matches every id of the request scope, for the batch read (`splitByPermission`). Only ids present on
+ * both sides are compared: cross-tenant routes set no scope, and the organization row carries no organizationId.
  */
 export const inRequestScope = (ctx: ScopeContext, row: { tenantId: string; organizationId?: string | null }): boolean => {
   const { tenantId, organizationId } = ctx.var;
@@ -31,23 +30,20 @@ export const inRequestScope = (ctx: ScopeContext, row: { tenantId: string; organ
 type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean; forShare?: boolean };
 
 /**
- * Looks a channel entity up by ID (or slug when `bySlug`) inside the request scope; throws 404 when
- * it is missing or belongs to another tenant or organization. No permission check: the caller's own
- * action check authorizes (the create check on the row being placed, a collection read filter), so
- * never hand the row to a client from here. Channel tables sit outside RLS, so this comparison is
- * their tenant isolation.
+ * Looks a channel entity up by ID (or slug when `bySlug`) inside the context's tenant; throws 404 when it is missing or
+ * belongs to another tenant. Never hand the row to a client from here: it runs no permission check, and the caller's
+ * own action check authorizes (the create check on the row being placed, a collection read filter). A public route
+ * takes its tenant from `publicTenantRead`, which serves only a tenant that shares with the public.
  */
 export const resolveChannelInScope = async <T extends ChannelEntityType>(
-  ctx: DbContext & ScopeContext,
+  ctx: TenantDbContext,
   entityId: string,
   entityType: T,
   { bySlug = false, forUpdate = false, forShare = false }: ChannelLookup = {},
 ): Promise<EntityModel<T>> => {
-  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, bySlug, forUpdate, forShare });
-
-  // Missing and out-of-scope rows read as the same 404.
-  if (!entity || !inRequestScope(ctx, entity)) throw new AppError(404, 'not_found', 'warn', { entityType });
-
+  const { tenantId } = ctx.var;
+  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, tenantId, bySlug, forUpdate, forShare });
+  if (!entity) throw new AppError(404, 'not_found', 'warn', { entityType });
   return entity;
 };
 
@@ -64,7 +60,7 @@ export const resolveChannelInScope = async <T extends ChannelEntityType>(
  * @throws AppError 403 `forbidden` when the caller reads the channel but may not perform `action`.
  */
 export const getValidChannel = async <T extends ChannelEntityType>(
-  ctx: DbContext & ScopeContext & AccessContext & PreconditionContext & ArchiveContext,
+  ctx: TenantDbContext & AccessContext & PreconditionContext & ArchiveContext,
   entityId: string,
   entityType: T,
   action: Exclude<EntityActionType, 'create'>,

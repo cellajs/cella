@@ -45,6 +45,9 @@ export type ActorBinding = Actor['bindings'][number];
 /** Minimal context for query functions that only need a database connection. */
 export type DbContext = { var: Pick<Env['Variables'], 'db'> };
 
+/** A connection and the tenant whose rows a lookup reads: the guard's, a tenant transaction's or a row's that named it. */
+export type TenantDbContext = { var: Pick<Env['Variables'], 'db' | 'tenantId'> };
+
 /**
  * The request scope the guard chain set, without an actor: `tenantGuard` sets the tenant, `orgGuard` the organization;
  * cross-tenant routes set none.

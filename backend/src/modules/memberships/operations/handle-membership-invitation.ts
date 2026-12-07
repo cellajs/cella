@@ -61,7 +61,11 @@ export async function handleMembershipInvitationOp(
         if (!bound) throw new AppError(409, 'user_mismatch', 'warn', { meta: { id: invitation.id } });
       }
 
-      const entity = await resolveEntity(txCtx, { entityType: invitation.channelType, identifier: invitation.channelId });
+      const entity = await resolveEntity(txCtx, {
+        entityType: invitation.channelType,
+        identifier: invitation.channelId,
+        tenantId: invitation.tenantId,
+      });
       if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: invitation.channelType });
       // Joining is a create inside the channel, which an archive refuses; the invitation waits for the unarchive.
       if (entity.archived) throw new AppError(403, 'channel_archived', 'warn', { entityType: invitation.channelType });
@@ -86,7 +90,7 @@ export async function handleMembershipInvitationOp(
   });
   if (acceptOrDecline === 'accept') invalidateCache.user(userId);
 
-  const organization = await resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId });
+  const organization = await resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId });
   if (!organization) throw new AppError(404, 'not_found', 'error', { entityType: 'organization' });
 
   // The invitee may have declined and is no member: the answer names the organization, never its settings or writers.

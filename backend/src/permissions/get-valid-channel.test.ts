@@ -14,8 +14,8 @@ vi.mock('shared', async (importOriginal) => ({
 const tenant = 'tenant-a';
 const org = 'org-a';
 
-/** Scope check unit: the entity lookup and permission engine are mocked, so only the tenant/organization comparison is under test. */
-describe('getValidChannel request scope', () => {
+/** The entity lookup and the permission engine are mocked: what is under test is how a verdict becomes a 404 or a 403. */
+describe('getValidChannel refusals', () => {
   const ctx = (scope: Partial<{ tenantId: string; organizationId: string }> = {}, bindings: unknown[] = []) =>
     ({ var: { db: {}, userId: 'user-1', actor: { id: 'user-1', bindings, scopes: null }, ...scope } }) as unknown as UserContext;
 
@@ -26,34 +26,6 @@ describe('getValidChannel request scope', () => {
     vi.mocked(checkAccess)
       .mockReset()
       .mockReturnValue({ allowed: true, membership: null } as ReturnType<typeof checkAccess>);
-  });
-
-  it('compares nothing on a cross-tenant route that set no scope', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(organization as never);
-    await expect(getValidChannel(ctx(), org, 'organization', 'read')).resolves.toEqual({ entity: organization, membership: null });
-  });
-
-  it('reads a foreign-tenant channel as 404 without consulting the engine', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue({ ...organization, tenantId: 'tenant-b' } as never);
-    await expect(getValidChannel(ctx({ tenantId: tenant }), org, 'organization', 'read')).rejects.toMatchObject({ status: 404, type: 'not_found' });
-    expect(checkAccess).not.toHaveBeenCalled();
-  });
-
-  it('skips the organization comparison for the organization row, which carries no organizationId', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(organization as never);
-    await expect(getValidChannel(ctx({ tenantId: tenant, organizationId: org }), org, 'organization', 'read')).resolves.toEqual({
-      entity: organization,
-      membership: null,
-    });
-  });
-
-  it('reads a sub-channel from another organization as 404', async () => {
-    const foreign = { id: 'ch-1', entityType: 'channel', tenantId: tenant, organizationId: 'org-b' };
-    vi.mocked(resolveEntity).mockResolvedValue(foreign as never);
-    await expect(getValidChannel(ctx({ tenantId: tenant, organizationId: org }), 'ch-1', 'organization', 'read')).rejects.toMatchObject({
-      status: 404,
-      type: 'not_found',
-    });
   });
 
   it('reads a channel the engine denies `read` on as 404, whatever the action asked', async () => {
@@ -100,12 +72,5 @@ describe('getValidChannel request scope', () => {
     vi.mocked(resolveEntity).mockResolvedValue(organization as never);
     await expect(resolveChannelInScope(ctx({ tenantId: tenant }), org, 'organization')).resolves.toEqual(organization);
     expect(checkAccess).not.toHaveBeenCalled();
-  });
-
-  it('resolveChannelInScope reads a missing and a foreign-tenant row as the same 404', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(undefined as never);
-    await expect(resolveChannelInScope(ctx({ tenantId: tenant }), org, 'organization')).rejects.toMatchObject({ status: 404, type: 'not_found' });
-    vi.mocked(resolveEntity).mockResolvedValue({ ...organization, tenantId: 'tenant-b' } as never);
-    await expect(resolveChannelInScope(ctx({ tenantId: tenant }), org, 'organization')).rejects.toMatchObject({ status: 404, type: 'not_found' });
   });
 });

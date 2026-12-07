@@ -28,7 +28,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
 
   const [tenant, organization] = await Promise.all([
     loadTenant(invitation.tenantId),
-    resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId }),
+    resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId }),
   ]);
   if (tenant?.status !== 'active' || !organization) return;
 

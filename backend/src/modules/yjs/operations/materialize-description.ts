@@ -40,7 +40,9 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   if (!materializer) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: `No Yjs materializer registered for ${entityType}` } });
 
   const gone = () => new AppError(410, 'not_found', 'warn', { entityType, meta: { reason: 'The entity is gone' } });
-  const row = await tenantReadById(input.tenantId, (tx) => resolveEntity({ var: { db: tx } }, { entityType, identifier: input.entityId }));
+  const row = await tenantReadById(input.tenantId, (tx) =>
+    resolveEntity({ var: { db: tx } }, { entityType, identifier: input.entityId, tenantId: input.tenantId }),
+  );
   if (!row || row.tenantId !== input.tenantId) throw gone();
   if (row.organizationId !== input.organizationId) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { reason: 'Organization does not match the entity' } });
@@ -55,7 +57,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     findUserModelsByIds(dbCtx, { ids: input.editors }),
     findMembershipsByUserIds(dbCtx, { userIds: input.editors }),
     loadTenant(row.tenantId),
-    resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId }),
+    resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId, tenantId: row.tenantId }),
   ]);
   // The entity row's foreign keys hold both, so a miss is a tenant removed since that read.
   if (!tenant || !organization) throw gone();

@@ -104,7 +104,7 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
     const [tenant, organization, channel] = await Promise.all([
       findTenant(dbCtx, { where: eq(tenantsTable.id, connection.tenantId) }),
       findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId }),
-      resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId }),
+      resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, tenantId: connection.tenantId }),
     ]);
     // Joining an archived channel is a create inside it, which an archive refuses.
     if (connection.status !== 'active' || tenant?.status !== 'active' || !organization || !channel || channel.archived) return record(0, 'inactive');

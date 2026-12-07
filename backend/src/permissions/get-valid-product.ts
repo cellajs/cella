@@ -42,7 +42,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
 
   const entity = await tenantRead(ctx, async (readCtx) => {
     if (forUpdate) await lockBoundHostsOf(readCtx, entityType, [id]);
-    return resolveEntity(readCtx, { entityType, identifier: id, forUpdate });
+    return resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate });
   });
 
   // Missing, soft-deleted, foreign-tenant, foreign-organization and invisible-draft rows all read
