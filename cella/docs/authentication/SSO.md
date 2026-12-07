@@ -27,7 +27,7 @@ At the callback, the institution's assertion becomes a session of the app's own:
 
 The institution proves an address only on the connection's domains or their subdomains. It does so only where the federation vouches for its institutions' mailboxes, since the federation passes any address an identity provider releases. An eduID account, whose address can have any domain, proves none this way.
 
-With `jitProvisioning` the account becomes a member of the tenant's organization. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it grants that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
+With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it grants that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
 
 ## The membership role
 

@@ -364,6 +364,29 @@ describe('SSO sign-in through an institution', async () => {
     expect(await membershipsOf(user.id)).toHaveLength(0);
   });
 
+  it("must not seat an institution's people past the tenant's member limit, on a sign-in or a connect", async () => {
+    const { organization, connection } = await seedConnection();
+    await db
+      .update(tenantsTable)
+      .set({ restrictions: { quotas: { user: 1 } } })
+      .where(eq(tenantsTable.id, organization.tenantId));
+    await signInThrough(connection.id);
+    const [first] = await getUserByEmail(studentEmail);
+    expect(await membershipsOf(first.id)).toHaveLength(1);
+
+    // The one seat is taken: the next person signs in, as a member of nothing.
+    const second = 'j.bakker@hu.nl';
+    expect((await signInThrough(connection.id, claimsOf({ sub: 'second-subject', email: second }))).response.status).toBe(302);
+    const [secondUser] = await getUserByEmail(second);
+    expect(await membershipsOf(secondUser.id)).toHaveLength(0);
+
+    const user = await createTestUser('l.jansen@hu.nl');
+    await pinConnect(user);
+    expect((await connectThrough(connection.id, claimsOf({ email: user.email, sub: 'lars-subject' }))).response.status).toBe(302);
+    expect(await identitiesOf(user.id)).toHaveLength(1);
+    expect(await membershipsOf(user.id)).toHaveLength(0);
+  });
+
   it('the role of a granted membership comes from the role seam, which reads every claim of the sign-in', async () => {
     const { organization, connection } = await seedConnection();
     const claims = claimsOf({ eduperson_affiliation: ['employee', 'member'] });
