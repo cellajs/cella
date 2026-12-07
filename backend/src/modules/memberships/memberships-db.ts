@@ -2,7 +2,12 @@ import { boolean, doublePrecision, index, snakeCase, unique, uuid, varchar } fro
 import { appConfig, hierarchy, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIndexes } from '#/db/utils/channel-relation-columns';
+import {
+  membershipChannelColumns,
+  membershipChannelForeignKeys,
+  membershipChannelIdCheck,
+  membershipChannelIndexes,
+} from '#/db/utils/channel-relation-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -46,6 +51,7 @@ export const membershipsTable = snakeCase.table(
     unique('memberships_unique_channel').on(table.tenantId, table.userId, table.channelId),
     organizationForeignKey(table),
     ...membershipChannelForeignKeys(table),
+    membershipChannelIdCheck('memberships', table),
   ],
 );
 

@@ -611,8 +611,8 @@ const rlsSuiteReady = await (async () => {
       subOrganizationTypes.map((type) => [type, { foreign: channelOfType(type, TEST_ORG_B), local: channelOfType(type, TEST_ORG_A) }]),
     );
 
-    const insertRow = (table: string, values: Record<string, unknown>) =>
-      adminDb.execute(sql`
+    const insertRow = (table: string, values: Record<string, unknown>, db: Pick<typeof adminDb, 'execute'> = adminDb) =>
+      db.execute(sql`
         INSERT INTO ${sql.raw(quoteIdent(table))} (${sql.join(
           Object.keys(values).map((name) => sql.raw(quoteIdent(name))),
           sql`, `,
@@ -730,6 +730,29 @@ const rlsSuiteReady = await (async () => {
       }),
     );
 
+    // `channel_id` has no key of its own: a CHECK ties it to the id column of its channel type, whose key holds the tenant.
+    const channelIdCases = (channelType: ChannelRow['channelType'] | 'organization', localId: string, foreignId: string) =>
+      membershipChannelTables.map(({ table, row }) => ({
+        name: `${table} (${channelType})`,
+        constraint: `${table}_channel_id_check`,
+        insert: () =>
+          insertRow(
+            table,
+            { ...row(randomUUID()), channel_type: channelType, [entityIdColumnName(channelType)]: localId, channel_id: foreignId },
+            runtimeDb,
+          ),
+      }));
+    const subOrganizationChannelIdCases = [...channelPairs].flatMap(([type, { foreign, local }]) =>
+      channelIdCases(type, local.row.id, foreign.row.id),
+    );
+
+    it.each(channelIdCases('organization', TEST_ORG_A, TEST_ORG_B))(
+      'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+      async ({ insert, constraint }) => {
+        await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
+      },
+    );
+
     const channelReferenceCases = [...productCases, ...channelCases, ...membershipCases];
     const movableCases = channelReferenceCases.flatMap((reference) => (reference.moved ? [{ ...reference, moved: reference.moved }] : []));
 
@@ -753,6 +776,13 @@ const rlsSuiteReady = await (async () => {
       it.each(channelReferenceCases)('must not insert a row of tenant A whose $name names a channel of tenant B', async ({ insert, foreignId }) => {
         await expect(unwrapDrizzle(insert(foreignId))).rejects.toThrow(/foreign key constraint/i);
       });
+
+      it.each(subOrganizationChannelIdCases)(
+        'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+        async ({ insert, constraint }) => {
+          await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
+        },
+      );
 
       it.each(movableCases)('must not move $name of a row of tenant A to a channel of tenant B', async (reference) => {
         await expect(unwrapDrizzle(moveTo(reference, reference.foreignId))).rejects.toThrow(/foreign key constraint/i);

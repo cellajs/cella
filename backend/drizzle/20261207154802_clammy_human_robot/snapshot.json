@@ -1,0 +1,137 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7a7ffa50-5250-450c-9e5b-5d4c583674f4",
+  "prevIds": [
+    "c5bc55ad-1dd4-49e4-aa6f-96fa373e86f5"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_contexts"
+      ],
+      "writes": [
+        "s|ck|public.lti_contexts.lti_contexts_channel_id_check",
+        "n|ck|public.lti_contexts.lti_contexts_channel_id_check",
+        "e|ck|public.lti_contexts.lti_contexts_channel_id_check",
+        "n|con|public.lti_contexts.lti_contexts_channel_id_check"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public",
+        "n|col|public.lti_contexts.channel_type",
+        "n|col|public.lti_contexts.channel_id",
+        "n|col|public.lti_contexts.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_resource_links"
+      ],
+      "writes": [
+        "s|ck|public.lti_resource_links.lti_resource_links_channel_id_check",
+        "n|ck|public.lti_resource_links.lti_resource_links_channel_id_check",
+        "e|ck|public.lti_resource_links.lti_resource_links_channel_id_check",
+        "n|con|public.lti_resource_links.lti_resource_links_channel_id_check"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public",
+        "n|col|public.lti_resource_links.channel_type",
+        "n|col|public.lti_resource_links.channel_id",
+        "n|col|public.lti_resource_links.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "invitations"
+      ],
+      "writes": [
+        "s|ck|public.invitations.invitations_channel_id_check",
+        "n|ck|public.invitations.invitations_channel_id_check",
+        "e|ck|public.invitations.invitations_channel_id_check",
+        "n|con|public.invitations.invitations_channel_id_check"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public",
+        "n|col|public.invitations.channel_type",
+        "n|col|public.invitations.channel_id",
+        "n|col|public.invitations.organization_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "memberships"
+      ],
+      "writes": [
+        "s|ck|public.memberships.memberships_channel_id_check",
+        "n|ck|public.memberships.memberships_channel_id_check",
+        "e|ck|public.memberships.memberships_channel_id_check",
+        "n|con|public.memberships.memberships_channel_id_check"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.memberships.channel_type",
+        "n|col|public.memberships.channel_id",
+        "n|col|public.memberships.organization_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lti_contexts",
+        "name": "lti_contexts_channel_id_check",
+        "value": "(\"channel_type\" = 'organization' AND \"channel_id\" IS NOT DISTINCT FROM \"organization_id\")",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lti_resource_links",
+        "name": "lti_resource_links_channel_id_check",
+        "value": "(\"channel_type\" = 'organization' AND \"channel_id\" IS NOT DISTINCT FROM \"organization_id\")",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invitations",
+        "name": "invitations_channel_id_check",
+        "value": "(\"channel_type\" = 'organization' AND \"channel_id\" IS NOT DISTINCT FROM \"organization_id\")",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "memberships_channel_id_check",
+        "value": "(\"channel_type\" = 'organization' AND \"channel_id\" IS NOT DISTINCT FROM \"organization_id\")",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

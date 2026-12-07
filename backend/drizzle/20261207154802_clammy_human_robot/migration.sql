@@ -1,0 +1,4 @@
+ALTER TABLE "lti_contexts" ADD CONSTRAINT "lti_contexts_channel_id_check" CHECK (("channel_type" = 'organization' AND "channel_id" IS NOT DISTINCT FROM "organization_id"));--> statement-breakpoint
+ALTER TABLE "lti_resource_links" ADD CONSTRAINT "lti_resource_links_channel_id_check" CHECK (("channel_type" = 'organization' AND "channel_id" IS NOT DISTINCT FROM "organization_id"));--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitations_channel_id_check" CHECK (("channel_type" = 'organization' AND "channel_id" IS NOT DISTINCT FROM "organization_id"));--> statement-breakpoint
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_channel_id_check" CHECK (("channel_type" = 'organization' AND "channel_id" IS NOT DISTINCT FROM "organization_id"));
