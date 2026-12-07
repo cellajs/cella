@@ -10,6 +10,7 @@ import { appConfig } from 'shared';
 import { systemUploadPrefix } from 'shared/upload-visibility';
 import type { z } from 'zod';
 import type { ApiError } from '~/lib/api';
+import { withStepUp } from '~/modules/auth/step-up';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { blocknoteHasContent } from '~/modules/common/blocknote/helpers/blocknote-has-content';
 import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
@@ -49,7 +50,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
   const form = useFormWithDraft<FormValues>(newsletterFormId, { formOptions });
 
   const { mutate: send, isPending } = useMutation<SendNewsletterResponse, ApiError, MutationData<SendNewsletterData>>({
-    mutationFn: (variables) => sendNewsletter(variables),
+    mutationFn: (variables) => withStepUp(() => sendNewsletter(variables)),
     onSuccess: () => {
       if (testOnly) return toaster.success(t('c:success.test_email'));
       form.reset();

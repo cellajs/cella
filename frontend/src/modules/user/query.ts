@@ -12,6 +12,7 @@ import {
 } from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
+import { withStepUp } from '~/modules/auth/step-up';
 import { useUpdateSelfMutation } from '~/modules/me/query';
 import { type accountSetValues, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
@@ -63,7 +64,7 @@ const useUserUpdateMutation = () => {
 
   return useMutation<User, ApiError, MutationData<UpdateUserData>>({
     mutationKey: keys.update,
-    mutationFn: ({ path, body }) => updateUser({ path, body }),
+    mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
     onSuccess: (updatedUser) => {
       cacheUpdate(listKey, [updatedUser]);
       queryClient.invalidateQueries({ queryKey: keys.detail.base });
@@ -97,7 +98,7 @@ export const useUserDeleteMutation = () => {
     mutationKey: keys.delete,
     mutationFn: async (users) => {
       const ids = users.map(({ id }) => id);
-      await batchDeleteUsers({ body: { ids } });
+      await withStepUp(() => batchDeleteUsers({ body: { ids } }));
     },
     onSuccess: (_, users) => {
       cacheRemove(listKey, users);
