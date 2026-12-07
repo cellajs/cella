@@ -102,13 +102,13 @@ describe('Service accounts and API keys', async () => {
 
   it('masks the account grants with the key scopes', async () => {
     const { org, key } = await issueKey({ role: adminRole, scopes: ['attachment:read'] });
-    const { response } = await call(updateOrganization, {
+    const { response, error } = await call(updateOrganization, {
       path: { tenantId: org.tenantId, organizationId: org.id },
       body: { name: 'Should not happen' },
       headers: bearerHeaders(key),
     });
     // The mask covers none of the route's scopes: the route refuses the key before reading the organization.
-    expect(response.status).toBe(403);
+    expect({ status: response.status, error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
   });
 
   it('rejects a revoked key, a browser origin, and a foreign tenant', async () => {

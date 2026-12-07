@@ -111,7 +111,7 @@ describe('OAuth authorization server', async () => {
       body: { name: 'Should not happen' },
       headers: bearerHeaders(jwt),
     });
-    expect(write.response.status).toBe(403);
+    expect({ status: write.response.status, error: write.error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
 
     const otherTenant = await call(listAttachments, { path: { tenantId: 'other01', organizationId: client.org.id }, headers: bearerHeaders(jwt) });
     expect(otherTenant.response.status).toBe(401);

@@ -46,13 +46,15 @@ describe('route helpers', () => {
   });
 
   it('puts a route’s scope, or each scope of its list as an alternative, on the key and the token, never on the session', () => {
-    const scoped = (xScope: Parameters<typeof createXRoute>[0]['xScope']) =>
+    type Config = Parameters<typeof createXRoute>[0];
+    const scoped = (xScope: Config['xScope'], security?: Config['security']) =>
       createXRoute({
         operationId: 'scoped',
         method: 'get',
         path: '/{tenantId}/scoped',
         xGuard: [actorGuard],
         xScope,
+        ...(security && { security }),
         tags: ['things'],
         summary: 'Scoped',
         responses: { 200: json('Thing', itemSchema) },
@@ -72,6 +74,8 @@ describe('route helpers', () => {
     });
     // A key or token reaches the route: without a scope it would pass on any key.
     expect(() => scoped(undefined)).toThrow(/scoped \(get \/\{tenantId\}\/scoped\): an API key or access token reaches it, but it declares no scope/);
+    // The guard decides what reaches the route: security that documents a session alone leaves the key and the token in.
+    expect(() => scoped(undefined, [{ cookieAuth: [] }])).toThrow(/an API key or access token reaches it, but it declares no scope/);
   });
 
   it('documents the error statuses the chain answers with beside the route’s own: validation for a request, the body limit and the media type gate for a body, the read limiter for a read', () => {

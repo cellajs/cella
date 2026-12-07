@@ -263,7 +263,8 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   if (!guardSecurity) throw new Error(`[routes] ${route}: no guard in xGuard declares the schemes it accepts. Give its xMiddleware a security.`);
   const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
   const scopes = declared ? [declared].flat() : [];
-  const keyReachable = (config.security ?? guardSecurity).some(takesKeyOrToken);
+  // The guard decides who reaches the route, whatever its own security documents.
+  const keyReachable = guardSecurity.some(takesKeyOrToken);
   if (keyReachable && !scopes.length) {
     throw new Error(`[routes] ${route}: an API key or access token reaches it, but it declares no scope. Give it xScope, or xTool for an MCP tool.`);
   }

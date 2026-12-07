@@ -21,7 +21,8 @@ any scope, `~link-keys` took a read key for a write, and `include=counts` served
 ## Blast radius
 
 Breaking for an app route a key or token reaches: the API refuses to boot until it declares a scope, and a key outside
-the scope now gets 403 where a list answered an empty page or a 404. An app that never added key-reachable routes is
+the scope now gets 403 where a list answered an empty page or a 404. Its guards decide what reaches it: a `security`
+of its own that lists sessions alone changes nothing. An app that never added key-reachable routes is
 unaffected. No database change.
 
 ## Run
