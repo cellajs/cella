@@ -7,6 +7,7 @@ export const publicGuard = xMiddleware(
     functionName: 'publicGuard',
     type: 'x-guard',
     security: [],
+    provides: ['public'],
     name: 'Public',
     description: 'No sign-in required.',
   },

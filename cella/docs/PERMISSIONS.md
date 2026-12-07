@@ -258,7 +258,7 @@ Aggregates such as member counts, newest-post times and organization totals run 
 
 ### Guards
 
-You list a route's guards in `xGuard`, and they run in that order before the handler. The first proves who acts. The next ones check that the actor is in the tenant and the organization the URL names.
+You list a route's guards in `xGuard`, and they run in that order before the handler. The first proves who acts, or is `publicGuard` on a route anyone may call: a chain with neither is refused when its module loads. The next ones check that the actor is in the tenant and the organization the URL names.
 
 Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an API key or access token may call, `actorGuard` takes the place of `userGuard`. The user's account runs behind `[userGuard]` alone.
 

@@ -44,10 +44,10 @@ export type ExtensionType = keyof typeof extensionMap;
 export type SecurityRequirement = Record<string, string[]>;
 
 /**
- * Request context one guard sets for the guards after it: who acts, a signed-in user's session (`userGuard` only), the
- * tenant, the organization with its archived channel ids.
+ * Request context one guard sets for the guards after it: who acts, or that anyone may call (`publicGuard` only), a
+ * signed-in user's session (`userGuard` only), the tenant, the organization with its archived channel ids.
  */
-export type GuardContext = 'actor' | 'session' | 'tenant' | 'organization';
+export type GuardContext = 'actor' | 'public' | 'session' | 'tenant' | 'organization';
 
 /** A middleware marked by `xMiddleware`: its extension type, the statuses it refuses with and, for a guard, what it accepts, sets and reads. */
 export type XMiddlewareHandler<E extends Env = Env> = MiddlewareHandler<E> & {

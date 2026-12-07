@@ -234,6 +234,11 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   // Each marked middleware, then the limiters a guard runs itself, so the document lists them and their errors.
   const xMiddlewares = [...switchGate, ...extensionMiddleware, ...existing.filter(isMarked)].flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   const provided = assertGuardOrder(route, xMiddlewares);
+  if (!provided.has('actor') && !provided.has('public')) {
+    throw new Error(
+      `[routes] ${route}: no guard in xGuard proves who acts. Start it with a guard that authenticates, or use [publicGuard] for a route anyone may call.`,
+    );
+  }
   const gated = keepsAnonymousOut(route, provided, config.xAnonymous === true);
   // An anonymous session is refused for what it is: the gate follows the guard that authenticates the session, ahead of any guard after it.
   const gateAt = extensionMiddleware.findIndex((mw) => mw.__provides?.includes('actor')) + 1;
@@ -257,8 +262,9 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
       .filter((status) => status >= 400 && status < 500),
   );
 
-  // Security follows the guard: the first guard that declares schemes decides; a route with none is cookie-only.
-  const guardSecurity = xMiddlewares.find((mw) => mw.__security !== undefined)?.__security ?? [{ cookieAuth: [] }];
+  // Security follows the guard: every chain holds one that authenticates or admits anyone, and the first that declares schemes decides.
+  const guardSecurity = xMiddlewares.find((mw) => mw.__security !== undefined)?.__security;
+  if (!guardSecurity) throw new Error(`[routes] ${route}: no guard in xGuard declares the schemes it accepts. Give its xMiddleware a security.`);
   // A list's scopes share one requirement, which OpenAPI reads as all of them.
   const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
   const scopes = declared ? [declared].flat() : [];

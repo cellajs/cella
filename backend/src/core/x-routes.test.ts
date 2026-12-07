@@ -181,6 +181,28 @@ describe('route helpers', () => {
     }
   });
 
+  it('refuses at load a chain that proves nobody, even on a route whose switch is off', () => {
+    const provesNobody = xMiddleware({ functionName: 'signatureGuard', type: 'x-guard', security: [] }, async (_ctx, next) => next());
+    const guarded = (xGuard: XMiddlewareHandler[]) => () =>
+      createXRoute({
+        operationId: 'listTasks',
+        method: 'get',
+        path: '/tasks',
+        xEnabledBy: { service: 'mcp' },
+        xGuard,
+        tags: ['things'],
+        summary: 'List tasks',
+        responses: { 204: { description: 'Done' } },
+      });
+
+    expect(guarded([])).toThrow(/listTasks \(get \/tasks\): no guard in xGuard proves who acts/);
+    expect(guarded([provesNobody])).toThrow(/no guard in xGuard proves who acts/);
+
+    // Positive controls: a public route and a signed-in one.
+    expect(guarded([publicGuard])).not.toThrow();
+    expect(guarded([userGuard])).not.toThrow();
+  });
+
   it('refuses a route whose config switch is off before its guards, and documents the switch as x-enabled-by', async () => {
     const guardRan = vi.fn();
     const guard = xMiddleware({ functionName: 'recordingGuard', type: 'x-guard' }, async (_ctx, next) => {
@@ -192,7 +214,7 @@ describe('route helpers', () => {
       method: 'get',
       path: '/switched',
       xEnabledBy: { service: 'mcp' },
-      xGuard: [guard],
+      xGuard: [publicGuard, guard],
       tags: ['things'],
       summary: 'Switched',
       responses: { 204: { description: 'Done' } },
