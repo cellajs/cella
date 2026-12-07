@@ -13,13 +13,13 @@ export {
   type PermissionResult,
   scopeAllows,
 } from './check-access.ts';
-export { buildPolicyIndex, getAllDecisions, type PolicyIndex } from './engine/check.ts';
+export { buildPolicyIndex, type PolicyIndex } from './engine/check.ts';
 export { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 export { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
 export type { AccessMembership, AncestorChannelIds, ChannelIdColumns, SubjectForPermission } from './engine/types.ts';
 export { MissingAncestorError } from './missing-ancestor-error.ts';
 export type { PermissionsConfigResult } from './policy-matrix.ts';
-// `configurePolicyMatrix` is test-only; it lives at `shared/testing/policies`, not on this barrel.
+// `configurePolicyMatrix`, `getAllDecisions` and `checksUnderBindings` are test-only; they live at `shared/testing/policies`, not on this barrel.
 export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
 export type { PublicReadGrants } from './public-read.ts';
 export type { RowConditionName } from './row-conditions.ts';

@@ -3,7 +3,7 @@ import { buildSubjectFromEntity, checkAccess, type YjsDocScope } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { onBackendModuleRegister } from '#/lib/module';
-import { accessFrom } from '#/permissions/access';
+import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import type { EntityModel } from '#/tables';
 
@@ -36,11 +36,7 @@ export async function authorizeYjsEditor(ctx: OrgContext, { entityType, entityId
   const access = accessFrom(ctx);
   const subject = buildSubjectFromEntity(entityType, entity);
   const editable = editableChecks.get(entityType);
-  if (
-    'visitor' in access ||
-    !checkAccess({ ...access, isSystemAdmin: false }, 'update', subject).allowed ||
-    (editable && !(await editable(ctx, entity)))
-  ) {
+  if ('visitor' in access || !checkAccess(withoutSystemAdmin(access), 'update', subject).allowed || (editable && !(await editable(ctx, entity)))) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
   }
 

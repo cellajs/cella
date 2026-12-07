@@ -1,4 +1,4 @@
-import { type Access, appConfig, buildSubjectFromEntity, type EntityActionType, hierarchy, type SubjectForPermission } from 'shared';
+import { appConfig, buildSubjectFromEntity, hierarchy } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorContext } from '#/core/context';
 import { canCreateEntity } from '#/permissions/can-create';
@@ -6,12 +6,12 @@ import { canCreateEntity } from '#/permissions/can-create';
 // Attachments bound to a bundle through `bundleId`: the template declares no binding, so the test adds one.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
+  const { checksUnderBindings } = await import('shared/testing/policies');
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
   return {
     ...shared,
     bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings),
-    checkAccess: (access: Access, action: EntityActionType, subject: SubjectForPermission, host?: SubjectForPermission | null) =>
-      shared.checkAccess(access, action, subject, host, productBindings),
+    checkAccess: checksUnderBindings(productBindings).checkAccess,
   };
 });
 vi.mock('#/permissions/archive', () => ({ assertNotArchived: () => {} }));

@@ -7,7 +7,6 @@ import {
   checkAccess,
   type EntityHierarchy,
   type EntityRole,
-  getAllDecisions,
   hierarchy,
   type PolicyCellInput,
   type PolicyMatrix,
@@ -24,7 +23,7 @@ import {
   deepReadPolicies as deepPolicies,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions } from 'shared/testing/policies';
 import { unboundColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';

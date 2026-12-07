@@ -1,4 +1,5 @@
-import { type AccessMembership, createEntityHierarchy, getAllDecisions, hierarchy, mayGrantRole } from 'shared';
+import { type AccessMembership, createEntityHierarchy, hierarchy, mayGrantRole } from 'shared';
+import { getAllDecisions } from 'shared/testing/policies';
 import {
   configureWidePermissions,
   type WideRole,

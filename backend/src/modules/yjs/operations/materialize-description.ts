@@ -12,6 +12,7 @@ import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { sanitizeBlockMediaUrls } from '#/modules/yjs/helpers/sanitize-block-media';
 import { getYjsMaterializer, type YjsMaterializerContext } from '#/modules/yjs/yjs-materializers';
 import type { YjsMaterializeBody } from '#/modules/yjs/yjs-schema';
+import { membershipActorVars } from '#/permissions/access';
 import { log } from '#/utils/logger';
 
 /** The editors, the tenant and the organization are read on the base pool: the relay calls without a request context. */
@@ -74,8 +75,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     const ctx: YjsMaterializerContext = {
       var: {
         user,
-        actor: { kind: 'user', id: user.id, bindings, scopes: null },
-        isSystemAdmin: false,
+        ...membershipActorVars(user.id, bindings),
         db: baseDb,
         tenantId: row.tenantId,
         tenant,

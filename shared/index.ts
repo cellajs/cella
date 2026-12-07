@@ -63,7 +63,6 @@ export {
   checkAccessBatch,
   checkAccessFanout,
   checkRoleGrant,
-  getAllDecisions,
   getEntityPolicies,
   isBoundRow,
   isRowCondition,

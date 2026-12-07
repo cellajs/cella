@@ -12,7 +12,7 @@ import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const { deepEntityTypes, deepHierarchy, deepOverrides } = await import('shared/testing/deep-fixture');
-  const { configurePolicyMatrix } = await import('shared/testing/policies');
+  const { configurePolicyMatrix, getAllDecisions } = await import('shared/testing/policies');
   const editors = new Set(['admin', 'staff', 'owner']);
   // The matrix builder is typed by the app's entities and roles; the deep fixture's are cast, as its other suites do.
   const policies = configurePolicyMatrix(
@@ -39,7 +39,7 @@ vi.mock('shared', async (importOriginal) => {
       ),
     }),
     checkAccess: (access: { memberships: ActorBinding[]; actorId: string }, action: 'read' | 'update', subject: SubjectForPermission) => {
-      const { can, membership } = actual.getAllDecisions(policies, access.memberships, subject, {
+      const { can, membership } = getAllDecisions(policies, access.memberships, subject, {
         hierarchy: deepHierarchy,
         actorId: access.actorId,
       });

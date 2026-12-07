@@ -43,12 +43,12 @@ export interface PermissionResult<T extends AccessMembership = AccessMembership>
   membership: T | null;
 }
 
+/** The product bindings a check reads: the app's own (`undefined`), or a test's own through `checksUnderBindings`. */
+type Bindings = readonly ProductBinding[] | undefined;
+
 // Every entry point injects the same public grants and reads elevation off the app's hierarchy. SQL collection
 // predicates are the tested database-side projection of the same decisions.
-const accessOptions = <T extends AccessMembership>(
-  engineAccess: EngineAccess<T>,
-  productBindings?: readonly ProductBinding[],
-): PermissionCheckOptions => ({
+const accessOptions = <T extends AccessMembership>(engineAccess: EngineAccess<T>, productBindings: Bindings): PermissionCheckOptions => ({
   publicGrants: publicReadGrants,
   actorId: engineAccess.actorId,
   isSystemAdmin: engineAccess.isSystemAdmin,
@@ -63,11 +63,7 @@ const homeIdOf = (subject: SubjectForPermission): string | null | undefined =>
     .find(Boolean);
 
 /** Whether `host` is the loaded host row `subject` names, homed in the same channel. */
-const isBoundHost = (
-  subject: SubjectForPermission,
-  host: SubjectForPermission | null,
-  productBindings?: readonly ProductBinding[],
-): host is SubjectForPermission => {
+const isBoundHost = (subject: SubjectForPermission, host: SubjectForPermission | null, productBindings: Bindings): host is SubjectForPermission => {
   const hostId = boundHostIdOf(subject, productBindings);
   return (
     !!host &&
@@ -81,37 +77,87 @@ const isBoundHost = (
 
 const actorIdOf = (access: Access): string | null => ('visitor' in access ? null : access.actorId);
 
-/**
- * The request-path check. A bound row is decided through `host`, its host row as the caller loaded it
- * (`findBoundHosts`): read where the host reads, and any other action where the host reads and the bound type's cell
- * allows it. A host that is missing, another row than the one the subject names, homed elsewhere, or a draft hidden from
- * the actor denies. @see cella/docs/PERMISSIONS.md
- * @param productBindings - The bindings to read, the app's own when absent.
- */
-export const checkAccess = <T extends AccessMembership>(
+const decide = <T extends AccessMembership>(
+  productBindings: Bindings,
   access: Access<T>,
   action: EntityActionType,
   subject: SubjectForPermission,
-  host: SubjectForPermission | null = null,
-  productBindings?: readonly ProductBinding[],
+  host: SubjectForPermission | null,
 ): PermissionResult<T> => {
   if (boundHostIdOf(subject, productBindings) !== null) {
     const denied = { allowed: false, membership: null };
     if (!isBoundHost(subject, host, productBindings) || !draftVisibleTo(host.row, actorIdOf(access))) return denied;
     if (!scopeAllows(access, subject.entityType, action)) return denied;
-    const hostRead = checkAccess(access, 'read', host, null, productBindings);
+    const hostRead = decide(productBindings, access, 'read', host, null);
     if (!hostRead.allowed || action === 'read') return hostRead;
-    return checkAccess(access, action, unboundSubject(subject, productBindings), null, productBindings);
+    return decide(productBindings, access, action, unboundSubject(subject, productBindings), null);
   }
   const engineAccess = toEngineAccess(access);
   const { can, membership } = getAllDecisions(policyMatrix, engineAccess.memberships, subject, accessOptions(engineAccess, productBindings));
   return { allowed: can[action] && scopeAllows(access, subject.entityType, action), membership };
 };
 
+const decideBatch = <T extends AccessMembership>(
+  productBindings: Bindings,
+  access: Access<T>,
+  action: EntityActionType,
+  subjects: SubjectForPermission[],
+  hosts: ReadonlyMap<string, SubjectForPermission>,
+): Map<string, PermissionResult<T>> => {
+  const engineAccess = toEngineAccess(access);
+  const decisions = getAllDecisions(policyMatrix, engineAccess.memberships, subjects, accessOptions(engineAccess, productBindings));
+  const results = new Map<string, PermissionResult<T>>();
+  subjects.forEach((subject, i) => {
+    const key = subject.id ?? `_idx:${i}`;
+    const hostId = boundHostIdOf(subject, productBindings);
+    const decision = decisions.get(key);
+    if (hostId !== null) results.set(key, decide(productBindings, access, action, subject, (hostId && hosts.get(hostId)) || null));
+    else if (decision)
+      results.set(key, { allowed: decision.can[action] && scopeAllows(access, subject.entityType, action), membership: decision.membership });
+  });
+  return results;
+};
+
+const decideFanout = (
+  productBindings: Bindings,
+  accesses: Access[],
+  action: EntityActionType,
+  subject: SubjectForPermission,
+  host: SubjectForPermission | null,
+): boolean[] => {
+  if (boundHostIdOf(subject, productBindings) !== null) {
+    if (!isBoundHost(subject, host, productBindings)) return accesses.map(() => false);
+    const hostReads = decideFanout(productBindings, accesses, 'read', host, null);
+    const ownCells = action === 'read' ? null : decideFanout(productBindings, accesses, action, unboundSubject(subject, productBindings), null);
+    return accesses.map(
+      (access, i) =>
+        !!hostReads[i] && (ownCells?.[i] ?? true) && draftVisibleTo(host.row, actorIdOf(access)) && scopeAllows(access, subject.entityType, action),
+    );
+  }
+  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, { publicGrants: publicReadGrants, productBindings });
+  return decisions.map((can, i) => {
+    const access = accesses[i];
+    return can[action] && access !== undefined && scopeAllows(access, subject.entityType, action);
+  });
+};
+
+/**
+ * The request-path check. A bound row is decided through `host`, its host row as the caller loaded it
+ * (`findBoundHosts`): read where the host reads, and any other action where the host reads and the bound type's cell
+ * allows it. A host that is missing, another row than the one the subject names, homed elsewhere, or a draft hidden from
+ * the actor denies. @see cella/docs/PERMISSIONS.md
+ */
+export const checkAccess = <T extends AccessMembership>(
+  access: Access<T>,
+  action: EntityActionType,
+  subject: SubjectForPermission,
+  host: SubjectForPermission | null = null,
+): PermissionResult<T> => decide(undefined, access, action, subject, host);
+
 /** Whether the actor may hand out a role on a channel under the configured policies: `mayGrantRole`'s rule. */
 export const checkRoleGrant = <T extends AccessMembership>(access: Access<T>, grant: RoleGrant): boolean => {
   const engineAccess = toEngineAccess(access);
-  const options = accessOptions(engineAccess);
+  const options = accessOptions(engineAccess, undefined);
   const allows = (memberships: T[]) => getAllDecisions(policyMatrix, memberships, grant.subject, options).can[grant.action];
   return mayGrantRole(engineAccess.memberships, grant, allows, options);
 };
@@ -126,21 +172,7 @@ export const checkAccessBatch = <T extends AccessMembership>(
   action: EntityActionType,
   subjects: SubjectForPermission[],
   hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
-  productBindings?: readonly ProductBinding[],
-): Map<string, PermissionResult<T>> => {
-  const engineAccess = toEngineAccess(access);
-  const decisions = getAllDecisions(policyMatrix, engineAccess.memberships, subjects, accessOptions(engineAccess, productBindings));
-  const results = new Map<string, PermissionResult<T>>();
-  subjects.forEach((subject, i) => {
-    const key = subject.id ?? `_idx:${i}`;
-    const hostId = boundHostIdOf(subject, productBindings);
-    const decision = decisions.get(key);
-    if (hostId !== null) results.set(key, checkAccess(access, action, subject, (hostId && hosts.get(hostId)) || null, productBindings));
-    else if (decision)
-      results.set(key, { allowed: decision.can[action] && scopeAllows(access, subject.entityType, action), membership: decision.membership });
-  });
-  return results;
-};
+): Map<string, PermissionResult<T>> => decideBatch(undefined, access, action, subjects, hosts);
 
 /**
  * Many actors, one row: stream fan-out and notifications. A bound row is decided as `checkAccess` decides it, through
@@ -152,20 +184,26 @@ export const checkAccessFanout = (
   action: EntityActionType,
   subject: SubjectForPermission,
   host: SubjectForPermission | null = null,
-  productBindings?: readonly ProductBinding[],
-): boolean[] => {
-  if (boundHostIdOf(subject, productBindings) !== null) {
-    if (!isBoundHost(subject, host, productBindings)) return accesses.map(() => false);
-    const hostReads = checkAccessFanout(accesses, 'read', host, null, productBindings);
-    const ownCells = action === 'read' ? null : checkAccessFanout(accesses, action, unboundSubject(subject, productBindings), null, productBindings);
-    return accesses.map(
-      (access, i) =>
-        !!hostReads[i] && (ownCells?.[i] ?? true) && draftVisibleTo(host.row, actorIdOf(access)) && scopeAllows(access, subject.entityType, action),
-    );
-  }
-  const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, { publicGrants: publicReadGrants, productBindings });
-  return decisions.map((can, i) => {
-    const access = accesses[i];
-    return can[action] && access !== undefined && scopeAllows(access, subject.entityType, action);
-  });
-};
+): boolean[] => decideFanout(undefined, accesses, action, subject, host);
+
+/** Test-only, through `shared/testing/policies`: the three checks under bindings of a test's own, where the app declares none. */
+export const checksUnderBindings = (productBindings: readonly ProductBinding[]) => ({
+  checkAccess: <T extends AccessMembership>(
+    access: Access<T>,
+    action: EntityActionType,
+    subject: SubjectForPermission,
+    host: SubjectForPermission | null = null,
+  ): PermissionResult<T> => decide(productBindings, access, action, subject, host),
+  checkAccessBatch: <T extends AccessMembership>(
+    access: Access<T>,
+    action: EntityActionType,
+    subjects: SubjectForPermission[],
+    hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
+  ): Map<string, PermissionResult<T>> => decideBatch(productBindings, access, action, subjects, hosts),
+  checkAccessFanout: (
+    accesses: Access[],
+    action: EntityActionType,
+    subject: SubjectForPermission,
+    host: SubjectForPermission | null = null,
+  ): boolean[] => decideFanout(productBindings, accesses, action, subject, host),
+});

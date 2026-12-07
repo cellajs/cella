@@ -1,17 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { boolean, pgTable, varchar } from 'drizzle-orm/pg-core';
-import {
-  type Access,
-  type EntityHierarchy,
-  getAllDecisions,
-  type PolicyCellInput,
-  type PolicyMatrix,
-  type ProductEntityType,
-  type PublicReadGrants,
-  type SubjectForPermission,
-} from 'shared';
+import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, PublicReadGrants, SubjectForPermission } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { getSeedDb } from '#/db/db';
