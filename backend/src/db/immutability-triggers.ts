@@ -174,12 +174,16 @@ export const allImmutabilityTables: TableImmutabilityConfig[] = [
 
 /**
  * Tables only their owner writes or truncates, whatever the grants say: `system_roles` decides who is a system admin,
- * and the other three are the history CDC keeps (the activities, its sync state and its incidents).
+ * three are the history CDC keeps (the activities, its sync state and its incidents), and a row of `sync_bulk_markers`
+ * keeps a transaction out of that history.
  */
-export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = ['system_roles', 'activities', 'sync_state', 'sync_incidents'].map((tableName) => ({
-  tableName,
-  functionName: 'admin_only_write_row',
-}));
+export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = [
+  'system_roles',
+  'activities',
+  'sync_state',
+  'sync_incidents',
+  'sync_bulk_markers',
+].map((tableName) => ({ tableName, functionName: 'admin_only_write_row' }));
 
 /** Every trigger function, which the migration emitter creates ahead of the first `CREATE TRIGGER`. */
 export const allImmutabilityFunctionsSQL: string[] = [

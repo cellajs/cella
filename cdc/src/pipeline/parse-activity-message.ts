@@ -1,6 +1,9 @@
+import { and, eq } from 'drizzle-orm';
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
 import type { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
+import { entityTables } from '#/tables';
+import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import { metrics } from '../services/cdc-metrics';
 import { nullChannelIds } from '../services/create-activity';
@@ -33,14 +36,30 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
 /** The context of a write from its `activityContextPrefix` message; null for a body that does not parse. */
 export const parseWriteContext = (content: Uint8Array): WriteContext | null => parseBody(activityContextPrefix, content, writeContextSchema);
 
+/** Whether the organization lies in the tenant: one tenant's history never holds another's organization. */
+async function isOrganizationOfTenant(organizationId: string, tenantId: string): Promise<boolean> {
+  const { organization } = entityTables;
+  const [row] = await cdcDb
+    .select({ id: organization.id })
+    .from(organization)
+    .where(and(eq(organization.id, organizationId), eq(organization.tenantId, tenantId)))
+    .limit(1);
+  return row !== undefined;
+}
+
 /**
  * The activity of a security event from its `securityEventPrefix` message, which names no row. Its `createdAt` is the
  * moment in the body: a second delivery has the same key and inserts nothing.
- * @returns null for a body that does not parse.
+ * @returns null for a body that does not parse, or one that names an organization outside its tenant or a removed one.
+ * @throws When the organization cannot be read: the subscription reads the message again.
  */
-export function parseSecurityEvent(content: Uint8Array): SecurityActivity | null {
+export async function parseSecurityEvent(content: Uint8Array): Promise<SecurityActivity | null> {
   const event = parseBody(securityEventPrefix, content, securityEventMessageSchema);
   if (!event) return null;
+  if (event.organizationId && !(event.tenantId && (await isOrganizationOfTenant(event.organizationId, event.tenantId)))) {
+    refuseMessage(securityEventPrefix, 'an organization outside its tenant');
+    return null;
+  }
   const { at, ...recorded } = event;
   return {
     ...nullChannelIds,

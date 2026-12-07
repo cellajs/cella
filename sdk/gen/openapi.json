@@ -828,6 +828,14 @@
         }
       },
       {
+        "table": "sync_bulk_markers",
+        "what": "Markers of transactions the activity history leaves out, such as a migration",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention"
+      },
+      {
         "table": "channel_counters",
         "what": "Counters of a removed channel",
         "period": null,

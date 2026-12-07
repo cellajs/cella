@@ -71,7 +71,8 @@ export function verifyBlock(): SideEffectBlock {
     'apply_count_deltas',
     'fold_search',
   ];
-  const publicationTableCount = [...Object.values(entityTables), ...Object.values(resourceTables)].map(getTableName).length;
+  // The tracked tables and the bulk marker table.
+  const publicationTableCount = [...Object.values(entityTables), ...Object.values(resourceTables)].length + 1;
   // Draft-lifecycle product tables carry a publication row filter (the draft boundary).
   const rowFilteredCount = Object.entries(entityTables).filter(([entityType, table]) => publicationRowFilter(entityType, table)).length;
 
@@ -251,7 +252,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = '${retentionProcedure}' AND pronamespace = 'public'::regnamespace) THEN
     missing := array_append(missing, 'procedure:${retentionProcedure}'); END IF;
 
-  -- CDC publication (${publicationTableCount} tracked tables)
+  -- CDC publication (${publicationTableCount} tables)
   IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = '${cdcPublicationName}') THEN
     missing := array_append(missing, 'publication:${cdcPublicationName}');
   ELSIF (SELECT count(DISTINCT tablename) FROM pg_publication_tables WHERE pubname = '${cdcPublicationName}') <> ${publicationTableCount} THEN

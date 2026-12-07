@@ -1,0 +1,170 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d410f4c8-c636-49c4-bc00-90b66998d9df",
+  "prevIds": [
+    "7a7ffa50-5250-450c-9e5b-5d4c583674f4"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "sync_bulk_markers"
+      ],
+      "writes": [
+        "s|tbl|public.sync_bulk_markers",
+        "n|tbl|public.sync_bulk_markers",
+        "e|tbl|public.sync_bulk_markers",
+        "n|rel|public.sync_bulk_markers",
+        "n|type|public.sync_bulk_markers",
+        "n|rel|public.sync_bulk_markers_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sync_incidents",
+        "xid"
+      ],
+      "writes": [
+        "s|col|public.sync_incidents.xid",
+        "n|col|public.sync_incidents.xid",
+        "e|col|public.sync_incidents.xid"
+      ],
+      "reads": [
+        "n|tbl|public.sync_incidents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sync_incidents",
+        "discarded_changes"
+      ],
+      "writes": [
+        "s|col|public.sync_incidents.discarded_changes",
+        "n|col|public.sync_incidents.discarded_changes",
+        "e|col|public.sync_incidents.discarded_changes"
+      ],
+      "reads": [
+        "n|tbl|public.sync_incidents",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "sync_bulk_markers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_bulk_markers",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_bulk_markers",
+        "name": "label",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_bulk_markers",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_incidents",
+        "name": "xid",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_incidents",
+        "name": "discarded_changes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_bulk_markers",
+        "name": "sync_bulk_markers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

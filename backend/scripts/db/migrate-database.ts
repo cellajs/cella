@@ -1,21 +1,26 @@
-import { sql } from 'drizzle-orm';
+import { getTableName, sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
-import { syncBulkMarkerPrefix } from 'shared/sync/replication';
 import { type DB, getAdminDb, migrateConfig } from '#/db/db';
 import { serverVersionRefusal } from '#/db/server-version';
+import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
 import { createDbRoles } from './create-db-roles';
 
 /**
- * Applies the pending migrations, each opening with the bulk marker: drizzle runs every pending one in one transaction,
- * and the CDC worker records none of that transaction's writes and rebuilds its books at the commit. A backfill of any
- * size passes, and clients see its rows by one refetch. The file hashes drizzle stores stay those of the files.
+ * Applies the pending migrations, each opening with a bulk marker row: drizzle runs every pending one in one
+ * transaction, and the CDC worker records none of the writes of a transaction whose first change is that row and
+ * rebuilds its books at the commit. A backfill of any size passes, and clients see its rows by one refetch. A migration
+ * that runs before the marker table exists writes none. The file hashes drizzle stores stay those of the files.
  * @param db - The admin connection: the migrations grant to the roles it owns.
  */
 async function runMigrations(db: DB): Promise<void> {
+  const markers = `public.${getTableName(syncBulkMarkersTable)}`;
   const migrations = readMigrationFiles(migrateConfig).map((migration) => ({
     ...migration,
-    sql: [`SELECT pg_logical_emit_message(true, '${syncBulkMarkerPrefix}', 'migrate:${migration.name}')`, ...migration.sql],
+    sql: [
+      `DO $$ BEGIN IF to_regclass('${markers}') IS NOT NULL THEN INSERT INTO ${markers} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
+      ...migration.sql,
+    ],
   }));
   await migrate(migrations, db, migrateConfig);
 }
