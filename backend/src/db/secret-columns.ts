@@ -17,6 +17,8 @@ export const secretColumns = {
   bundles: ['assemblies'],
   connections: ['privateJwk'],
   oauth_clients: ['secretHash'],
+  // The OIDC provider's model state: a Session's or an Interaction's payload holds the id its cookie carries, as `jti`.
+  oidc_payloads: ['payload'],
   passkey_challenges: ['challengeHash'],
   // The Web Push auth secret, which the pattern below cannot tell by name.
   push_subscriptions: ['auth'],
