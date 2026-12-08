@@ -4,7 +4,7 @@ import { myMembershipsQueryOptions } from '~/modules/me/query';
 import type { UserMenuItem } from '~/modules/me/types';
 import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
 import { menuEntityTypes, menuItemsFromList } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
-import { useChannelListQueries } from '~/query/basic/use-channel-list-queries';
+import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
 
 /**
  * The menu, rebuilt whenever one of its entity lists or the user's memberships change. It is built from the query

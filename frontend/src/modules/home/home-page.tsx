@@ -16,7 +16,7 @@ import { NoOrganizationAlert } from '~/modules/organization/no-organization-aler
 import { organizationsListQueryOptions } from '~/modules/organization/query';
 import { Button } from '~/modules/ui/button';
 import { useCurrentUser } from '~/modules/user/user-store';
-import { flattenInfiniteData } from '~/query/basic/flatten';
+import { flattenInfiniteData } from '~/query/lists/list-data';
 
 const slot = 'home.sections';
 const organizationAdminRole = hierarchy.getMostPrivilegedRole('organization');

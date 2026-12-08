@@ -35,7 +35,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelProductRoute, getProductPageRoute }));
-vi.mock('~/query/basic/find-in-list-cache', () => ({ findInCache }));
+vi.mock('~/query/lists/find-in-list-cache', () => ({ findInCache }));
 
 /** The test's channel types are the app's, not cella's. */
 const channelType = (type: string) => type as ChannelEntityType;

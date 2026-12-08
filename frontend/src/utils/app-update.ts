@@ -1,4 +1,4 @@
-import { isReachable } from '~/query/offline/connectivity';
+import { isReachable } from '~/query/connectivity';
 
 // A hard reload follows when the waiting worker has not taken control by then
 const activateTimeout = 5000;

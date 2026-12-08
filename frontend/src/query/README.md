@@ -1,3 +1,81 @@
-# Query implementation notes
+# Query
 
-Read [React Client](../../../cella/docs/CLIENT.md) first for the state model, startup sequence, and persistence boundaries. The per-user database and its auth-driven lifecycle are covered there ([The per-user database](../../../cella/docs/CLIENT.md#the-per-user-database), [Cold start to live](../../../cella/docs/CLIENT.md#cold-start-to-live)).
+This folder holds the client's server state: query keys, list reads and the rows written into cached lists, the writes that wait offline and replay, and the client half of the sync engine, which keeps cached rows fresh from the change stream. [React Client](../../../cella/docs/CLIENT.md) gives the state model, the startup sequence and the persistence boundaries.
+
+A module's `query.ts` imports from `lists/` and `writes/`, never from `sync/`, and Biome refuses an import that breaks this.
+
+## lists/
+
+Reading lists and details, and writing rows into the lists and details the cache holds.
+
+- `cache-mutations.ts`: cache writes that keep a query's refetch mark, and list changes applied to every cached list.
+- `channel-enrichment.ts`: adds the ancestor slugs to cached channel rows as they enter the cache.
+- `create-query-keys.ts`: the query keys of an entity type and its list filters.
+- `embedding-hosts.ts`: carries a change of an embedded product into the host rows that embed it.
+- `entity-query-registry.ts`: each entity type's query keys and range fetch, as its module registers them.
+- `fetch-all-pages.ts`: fetches every page of a list that sync keeps fresh.
+- `find-in-list-cache.ts`: finds a cached row in the detail cache or the lists, to seed a detail read.
+- `infinite-query-options.ts`: the token paging of an infinite list query.
+- `list-data.ts`: reads and maps the rows of flat and paged list data.
+- `org-tenant-ids.ts`: the organization and tenant of the route and of a query.
+- `preserve-included.ts`: keeps a detail's cached `included` fields when a read omits them.
+- `read-whole-list.ts`: reads every row of a list for an export, again where a page lost its place.
+- `resolve-channel-by-slug.ts`: finds a channel by its slug, in the cache first.
+- `sync-stale-state.ts`: how long a synced list counts as fresh, from the health of live delivery.
+- `synced-list-options.ts`: the options of a list that sync keeps fresh.
+- `types.ts`: the shapes of the rows written into list caches.
+- `use-channel-list-queries.ts`: runs the list queries of every channel type.
+- `use-list-query-total.ts`: reads the total of a list.
+- `write-rows.ts`: writes rows into every cached list and detail that shows them, at their canonical home.
+
+## writes/
+
+Mutations: the stx each edit carries, the queue of writes that wait offline, their replay, and the steps a product's create, update and delete compose.
+
+- `answered-row.ts`: merges the server's answer into the row an update wrote ahead of it.
+- `array-delta.ts`: the items an edit adds to and removes from an array field.
+- `batched-update.ts`: sends the queued updates of one entity type as one batch request.
+- `create-optimistic.ts`: the row a create shows before the server answers.
+- `mutation-queue.ts`: which mutations wait or are pending, the rows they hold, and the refetch once the last of a key settles.
+- `mutation-retry.ts`: when a failed mutation tries again.
+- `mutation-variables.ts`: the stored shapes of create, update and delete variables, and their versions.
+- `prepared-mutation.ts`: a mutation whose variables are built as the edit is made.
+- `product-create.ts`: the cache steps of a product's create and its rollback.
+- `product-delete.ts`: the cache steps of a product's delete and its rollback.
+- `product-update.ts`: the cache steps of a product's update and its rollback.
+- `replaced-fields.ts`: tells the person when a replayed update lost a field.
+- `stx.ts`: the stx of a write: its mutation id, this tab's source id and a hybrid logical clock per changed field.
+
+## sync/
+
+The client half of the sync engine: the change stream, the catchup after a time away, and the fetches that patch cached rows.
+
+- `background-fill.tsx`: seeds the offline caches once the stream is live.
+- `cache-ops.ts`: removes, marks and patches the cached rows a change or a signal names.
+- `catchup.ts`: brings the cache up to date after the stream was away.
+- `channel-deleted.ts`: clears the caches of a deleted channel.
+- `fetch-prioritizer.ts`: queues, spreads and batches the range fetches that changes call for.
+- `on-screen.ts`: whether a change's rows show on screen, which sets how soon they are fetched.
+- `stream-changes.ts`: handles one change frame of the stream.
+- `stream-manager.ts`: the stream connection, its reconnects and the frames it passes on.
+- `stream-signals.ts`: hands a stream signal to the module that declared it.
+- `sync-events.ts`: the events modules hear for rows synced, removed or missed.
+- `sync-store.ts`: this user's sync cursors, one per organization and product type.
+- `tab-coordinator.tsx`: elects the leader tab that holds the one stream connection and relays its messages to the others.
+
+## Root
+
+- `cache-migration.ts`: runs the lenses over persisted queries and mutations of an older shape.
+- `connectivity.ts`: whether the API is reachable.
+- `idb-kv-storage.ts`: IndexedDB key-value storage for persisted stores.
+- `local-user-db.ts`: the per-user database.
+- `local-user-storage.ts`: the per-user stores and when they load and clear.
+- `local-user-stores.app.ts`: an app's own per-user stores.
+- `memory-query-provider.tsx`: the query provider that persists nothing.
+- `on-error.ts`: the global error toast.
+- `persisted-query-provider.tsx`: the query provider that restores and persists the cache.
+- `persister.ts`: stores and restores the query cache in the per-user database.
+- `query-client.ts`: the one query client and its defaults.
+- `query-meta.ts`: the `meta` of every query and mutation.
+- `stale-release.ts`: marks this release stale once a newer one runs in another tab.
+- `types.ts`: list and query shapes that modules share.

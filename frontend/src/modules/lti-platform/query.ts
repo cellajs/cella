@@ -39,7 +39,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryData, QueryOrgContext } from '~/query/types';
 

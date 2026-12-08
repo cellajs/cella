@@ -14,8 +14,8 @@ import { attachmentStorage } from '~/modules/attachment/offline/storage-service'
 import { findAttachmentInCache } from '~/modules/attachment/query';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
-import { writeRows } from '~/query/basic/apply-entity-to-lists';
-import { getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
+import { getTenantIdForOrg } from '~/query/lists/org-tenant-ids';
+import { writeRows } from '~/query/lists/write-rows';
 import { getLocalUserDb } from '~/query/local-user-db';
 
 /** Attempts to link an uploaded blob's keys to its row; a 404 waits for a create still queued offline. */

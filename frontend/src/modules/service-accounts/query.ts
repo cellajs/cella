@@ -14,7 +14,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 

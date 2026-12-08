@@ -17,12 +17,12 @@ import { useUpdateSelfMutation } from '~/modules/me/query';
 import { type accountSetValues, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
 import { useUserStore } from '~/modules/user/user-store';
-import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { findInCache } from '~/query/basic/find-in-list-cache';
-import { tokenPaging } from '~/query/basic/infinite-query-options';
-import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
+import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { findInCache } from '~/query/lists/find-in-list-cache';
+import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters, MutationData } from '~/query/types';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
 /** The list's params as the system route holds them: the account sets as a list, which the request turns into `includeAnonymous`. */

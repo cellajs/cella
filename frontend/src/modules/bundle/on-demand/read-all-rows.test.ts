@@ -1,7 +1,7 @@
 import '~/query/tests/query-client-env';
 import { describe, expect, it, vi } from 'vitest';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { registerEntityQueryKeys, syncChunkSize } from '~/query/lists/entity-query-registry';
 
 vi.mock('~/utils/wait-for', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/utils/wait-for')>();

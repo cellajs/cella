@@ -18,8 +18,8 @@ import type { MembersTableProps } from '~/modules/memberships/members-table/memb
 import { fetchMembersForExport } from '~/modules/memberships/query';
 import type { Member, MembersRouteSearchParams } from '~/modules/memberships/types';
 import { openInviteDialog } from '~/modules/user/invite-users';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 interface MembersTableBarProps extends MembersTableProps, BaseTableBarProps<Member, MembersRouteSearchParams> {
   canUpdate: boolean;

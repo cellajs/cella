@@ -3,7 +3,7 @@ import { matchesUnseenFilters, seenKeys } from '~/modules/seen/helpers';
 import { isSeenLocally } from '~/modules/seen/seen-store';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
 import { queryClient } from '~/query/query-client';
-import { onRowsMissed, onRowsRemoved, onSyncedRows } from '~/query/realtime/sync-events';
+import { onRowsMissed, onRowsRemoved, onSyncedRows } from '~/query/sync/sync-events';
 
 // Each synced row counts once between exact recounts; older rows are already in the server count.
 const countedIds = new Set<string>();

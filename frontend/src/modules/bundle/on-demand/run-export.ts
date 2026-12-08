@@ -12,7 +12,7 @@ import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-di
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
 import type { ExportDefinition, ExportGaps, ExportOutcome, ExportProgress, ExportRefusal, ExportServerRefusal } from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
-import { createStxForCreate } from '~/query/offline/stx-utils';
+import { createStxForCreate } from '~/query/writes/stx';
 import { pause } from '~/utils/wait-for';
 
 /** What an export includes, each level adding to the one before it: only `files` stores the export on the server. */

@@ -266,7 +266,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `tests/attachment-notifications`: a mention reaches an account without read access. `tests/integration/cdc-event-bus`: two memberships removed in one transaction arrive as one event.
   - `entities/stream/helpers.test.ts`: the heartbeat is a named event and stops with the stream.
 - **Asks:** the fan-out table (change kind x subscriber relation -> frame or nothing); where event names and ids come from; what a deleted tenant's subscribers still receive; the per-user subscriber cap; when each frame is decided, against which copy of the memberships; what delete frames and signals carry; who can inject a change message (the CDC socket, the bus, a notice); whether range, catchup and tombstone reads are the list's filter over a scope the server names; whether notifications, digests and pushes check the read again when sent.
-- **Not this class:** object-level reads and range reads belong to B1. The CDC secret and the internal listener belong to the `internal-listener` test and A6. Sign-up pace and account creation belong to the A classes. The `pg_notify` of the Yjs log and the relay belong to B5. Invitation visibility as a property belongs to B3. Frontend handling of frames (`frontend/src/query/realtime/`) is client code.
+- **Not this class:** object-level reads and range reads belong to B1. The CDC secret and the internal listener belong to the `internal-listener` test and A6. Sign-up pace and account creation belong to the A classes. The `pg_notify` of the Yjs log and the relay belong to B5. Invitation visibility as a property belongs to B3. Frontend handling of frames (`frontend/src/query/sync/`) is client code.
 
 ### B5 Collaborative documents
 - **Gain:** cross-tenant read, integrity.
@@ -343,7 +343,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `boundedRecord` in `backend/src/schemas/common-schemas.ts`.
   - JSON columns (17 files): `tenants.restrictions` in `backend/src/modules/tenants/tenants-db.ts`; `toolsConfig` in `backend/src/db/utils/channel-columns.ts`; organization settings are `organizationFlags` and `setupConfig` in `backend/src/modules/organization/organization-db.ts`.
-  - `frontend/src/query/` cache merges. Persisted stores: `ui-store.ts`, `user-store.ts`, `navigation-store.ts`, `board-store.ts`, `offline-files-store.ts`, `docs-search-store.ts` (under `frontend/src/modules/...`) and `frontend/src/query/realtime/sync-store.ts`.
+  - `frontend/src/query/` cache merges. Persisted stores: `ui-store.ts`, `user-store.ts`, `navigation-store.ts`, `board-store.ts`, `offline-files-store.ts`, `docs-search-store.ts` (under `frontend/src/modules/...`) and `frontend/src/query/sync/sync-store.ts`.
   - `backend/src/utils/merge-patch.ts`: the one merge helper (`applyMergePatch`, RFC 7396, on the row an update locked; `userFlags` merge in SQL, `||` with the nulls stripped). `backend/src/core/stx/*` (stx field maps).
   - `shared/src/config-builder/utils.ts` (`mergeDeep`, config build only; skips `__proto__`, `constructor`, `prototype`).
   - `shared/src/documents/derive-description-core.ts`, `backend/src/modules/yjs/helpers/sanitize-block-media.ts` (`JSON.parse` of block JSON).

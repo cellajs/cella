@@ -6,7 +6,7 @@ import { endSession } from '~/modules/auth/end-session';
 import { ApiErrorDescription } from '~/modules/common/toaster/api-error-description';
 import { RetryWait } from '~/modules/common/toaster/retry-wait';
 import { toaster } from '~/modules/common/toaster/toaster';
-import type { QueryMeta } from '~/query/react-query';
+import type { QueryMeta } from '~/query/query-meta';
 import { getErrorInfo, getErrorMessage } from '~/utils/get-error-info';
 
 /** The toast an API error's severity shows as. */

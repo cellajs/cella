@@ -6,7 +6,7 @@ import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shar
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
-import type { ItemData } from '~/query/basic/types';
+import type { ItemData } from '~/query/lists/types';
 
 // A live row's tombstone fields are empty
 const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);

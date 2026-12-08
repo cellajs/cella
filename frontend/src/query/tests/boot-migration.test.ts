@@ -41,7 +41,7 @@ vi.stubGlobal('sessionStorage', {
 
 const { flushPersister, resetPersister, restorePersistedCache } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
-const { isReleaseStale, resetReleaseStale } = await import('~/query/schema-version-guard');
+const { isReleaseStale, resetReleaseStale } = await import('~/query/stale-release');
 const { migrateCachedEntity } = await import('shared/schema-evolution');
 
 const queuedMutation = (variables: Record<string, unknown>) => ({

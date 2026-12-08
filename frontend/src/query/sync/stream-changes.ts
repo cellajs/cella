@@ -1,0 +1,118 @@
+import type { StreamChange } from 'sdk';
+import { frontendSpanNames } from 'shared/telemetry/tracing';
+import { withSpanSync } from '~/lib/tracing';
+import { userStore } from '~/modules/user/user-store';
+import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/lists/embedding-hosts';
+import { getEntityQueryKeys, type SeqRange } from '~/query/lists/entity-query-registry';
+import * as cacheOps from '~/query/sync/cache-ops';
+import { enqueueRange, invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
+import { publishRowsRemoved } from '~/query/sync/sync-events';
+import { sourceId } from '~/query/writes/stx';
+
+/** Changes carry no entity data: each one is answered with an invalidation or a seq-range fetch. */
+export function handleStreamChange(change: StreamChange): void {
+  const { productType, action, overflow } = change;
+  const subjectIds = overflow ? (overflow.subjectIds ?? []) : change.rows.map(({ subjectId }) => subjectId);
+
+  const spanAttributes = { 'sync.entity_type': productType, 'sync.action': action, 'sync.row_count': subjectIds.length };
+
+  withSpanSync(frontendSpanNames.messageProcess, spanAttributes, () => {
+    if (overflow) handleOverflow(change, overflow);
+    else handleProductChange(change);
+  });
+}
+
+/**
+ * A frame of more rows than it names in full: a create's or update's range goes to the lazy path, a delete or a
+ * move-out removes the rows it names by id. Past those it refetches the lists of the type and recounts unseen, and a
+ * removal drops every cached detail of the type below the frame's channel: the readable ones refetch when opened.
+ */
+function handleOverflow(change: StreamChange, { afterSeq, untilSeq, subjectIds }: NonNullable<StreamChange['overflow']>): void {
+  const { productType, organizationId } = change;
+  invalidateEmbeddingHosts(productType, organizationId);
+  const removal = change.action === 'delete' || change.action === 'moveOut';
+  if (!removal && afterSeq !== null && untilSeq !== null) enqueueAnnouncedRange(change, { afterSeq, untilSeq });
+  else if (removal && subjectIds) removeRows(change, subjectIds);
+  else {
+    invalidateUndelivered(productType, organizationId, [change.path], true);
+    if (removal) cacheOps.removeEntityDetailsBelow(productType, change.channelId ?? organizationId);
+  }
+}
+
+/**
+ * Rows this reader cannot fetch any more: a delete leaves no tombstone, so each detail is marked and the lists refetch,
+ * at once on screen; a move-out drops each row from the cache.
+ */
+function removeRows(change: StreamChange, subjectIds: string[]): void {
+  const { productType, action, organizationId, channelId } = change;
+  const keys = getEntityQueryKeys(productType);
+  for (const subjectId of subjectIds) {
+    if (action === 'moveOut') cacheOps.removeEntity(productType, subjectId, organizationId);
+    else cacheOps.invalidateEntityDetail(subjectId, keys, 'none');
+  }
+  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, tombstones: false });
+  if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);
+}
+
+/** Hands an announced range to the fetch prioritizer, which fetches it on the tier of its rows. */
+function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
+  const { productType, organizationId, tenantId, path, spreadWindow, propagation } = change;
+  enqueueRange({
+    productType,
+    organizationId,
+    tenantId,
+    path,
+    ...range,
+    hasCreates: change.action === 'create',
+    spreadWindow,
+    propagation,
+  });
+}
+
+/** A soft delete's tombstone: a delete whose row stays in its table, with the seq it was stamped at. */
+const isTombstone = (action: StreamChange['action'], { seq }: StreamChange['rows'][number]) => action === 'delete' && seq !== null;
+
+/**
+ * The tab's own create, update or soft delete of a row: its source id and its signed-in user, since every row the tab
+ * wrote shows the source id to its readers. A hard delete is never an echo: its row names the last writer, not the deleter.
+ */
+function isOwnEcho(action: StreamChange['action'], row: StreamChange['rows'][number]): boolean {
+  const { stx, actorId } = row;
+  if ((action === 'delete' && !isTombstone(action, row)) || stx?.sourceId !== sourceId) return false;
+  const userId = userStore.getState().user?.id;
+  return userId !== undefined && actorId === userId;
+}
+
+function handleProductChange(change: StreamChange): void {
+  const { productType, action, propagation } = change;
+
+  // An own echo fetches nothing: the write's answer brings the stored row. A frame of only own rows fetches nothing.
+  const rows = change.rows.filter((row) => {
+    if (!isOwnEcho(action, row)) return true;
+    console.debug('[handleProductChange] Echo: skipped data fetch:', row.stx?.mutationId);
+    return false;
+  });
+  if (rows.length === 0) return;
+
+  // A row in its table goes to the lazy path as the range of its seq, a soft delete's tombstone too: the watermark
+  // advances once its flush settles, and unseen-sync counts the fetched rows. A hard delete, an unpublish or a move-out
+  // leaves no row to fetch.
+  const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isTombstone(action, row));
+  const seqs = fetched.flatMap(({ seq }) => (seq === null ? [] : [seq]));
+  if (seqs.length > 0) enqueueAnnouncedRange(change, { afterSeq: Math.min(...seqs) - 1, untilSeq: Math.max(...seqs) });
+  if (action === 'delete' && fetched.length > 0) {
+    const ids = fetched.map(({ subjectId }) => subjectId);
+    publishRowsRemoved({ productType, organizationId: change.organizationId, channelId: change.channelId, ids, tombstones: true });
+  }
+
+  const gone = rows.filter((row) => !fetched.includes(row));
+  if (gone.length > 0) {
+    removeRows(
+      change,
+      gone.map(({ subjectId }) => subjectId),
+    );
+    if (propagation) propagateEmbeddings(propagation);
+  }
+
+  console.debug(`[handleProductChange] ${productType}:${action} rows=${rows.length}`);
+}

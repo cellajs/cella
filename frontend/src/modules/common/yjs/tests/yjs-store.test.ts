@@ -14,7 +14,7 @@ const warnOnStoragePressure = vi.fn(async (_opts?: { limitsReached?: boolean }) 
 vi.mock('~/modules/common/yjs/storage-warning', () => ({
   warnOnStoragePressure: (opts?: { limitsReached?: boolean }) => warnOnStoragePressure(opts),
 }));
-vi.mock('~/query/realtime/tab-coordinator', () => ({ isLeader: () => true, tabCoordinatorStore: { subscribe: () => () => {} } }));
+vi.mock('~/query/sync/tab-coordinator', () => ({ isLeader: () => true, tabCoordinatorStore: { subscribe: () => () => {} } }));
 
 const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, LocalUserDatabase } = await import('~/query/local-user-db');
 const store = await import('~/modules/common/yjs/yjs-store');

@@ -14,7 +14,7 @@ import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { openDeleteDialog } from '~/modules/common/open-confirm';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { useCan } from '~/modules/entities/use-can';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsRouteSearchParams> & { canUpload: boolean };
 

@@ -166,7 +166,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     key holds the table's `orderBy` as the route's search holds it, and whose fetch sends it unchanged)
     and the detail options, which spread `detailSeed('<name>', id)`. Each fetch spreads `page` into its
     query and ends in `.then(liveItems)`, which types its rows.
-    Both list options are wrapped in `syncedListOptions` (`~/query/basic/synced-list-options`): a list
+    Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
     leaves. The canonical one also passes its scope, `organizationId` and `tenantId`: its read merges
     the changes it overlapped, and it stays fresh for as long as sync does, with no `staleTime` of its
@@ -174,20 +174,20 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     change frame, as bound rows do.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
-    (`~/query/offline/mutation-variables`), with the stx built when the edit is made and passed in the
-    variables. Rows reach the cache through `writeRows` (`~/query/basic/apply-entity-to-lists`), never
+    (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
+    variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
     `setQueryData`: a query then keeps its refetch mark. No `onMutate` cancels a list read.
   - The create shows placeholders from `createOptimisticEntity` through `writeRows`, settles with
-    `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/offline/product-create`).
+    `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`).
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
-    (`~/query/offline/product-update`). The options take the single request and, where the product has a
+    (`~/query/writes/product-update`). The options take the single request and, where the product has a
     batch route, the batch request: updates queued behind one go as one batch, a row's offline edits as
     one update, and `batchable` sends ops with a block field alone. A column the server stamps when
     another one is written goes in `derivedKeys` (a description's columns come from
     `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`,
     `restoreRow` and `writeAnsweredRow`.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
-    (`~/query/offline/product-delete`). A delete with needs of its own composes `removeDeletedRows` and
+    (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows` and
     `restoreDeletedRows`.
   - These steps keep the copies in step that host rows embed (`appConfig.productEmbeddings`): a module
     calls no propagation of its own.

@@ -21,8 +21,8 @@ import { appConfig, type TenantKind } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { tokenPaging } from '~/query/basic/infinite-query-options';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters, MutationData } from '~/query/types';
 
 /** The list's filters as the route holds them: the kinds as a list, which the request joins with commas. */

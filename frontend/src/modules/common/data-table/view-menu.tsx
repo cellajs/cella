@@ -18,8 +18,8 @@ import { StatusDot } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { readWholeList } from '~/query/basic/read-whole-list';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import type { QueryData } from '~/query/types';
 
 export interface ViewMenuSort {

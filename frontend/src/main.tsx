@@ -22,7 +22,7 @@ import { reportReactError, reportRejectedResponse } from '~/lib/monitoring';
 import { AppRouter } from '~/modules/common/app/app-router';
 import { ReloadPrompt } from '~/modules/common/reload-prompt';
 import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
-import { getPageOrganizationId } from '~/query/basic/org-tenant-ids';
+import { getPageOrganizationId } from '~/query/lists/org-tenant-ids';
 import { MemoryQueryProvider } from '~/query/memory-query-provider';
 import { PersistedQueryProvider } from '~/query/persisted-query-provider';
 import { checkForUpdate, reloadOntoWaitingWorker } from '~/utils/app-update';

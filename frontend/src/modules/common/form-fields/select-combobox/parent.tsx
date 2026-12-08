@@ -6,7 +6,7 @@ import { getChannelListQuery } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { ComboboxFormField, type ComboboxSelectProps } from '~/modules/common/form-fields/select-combobox/combobox-select';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
-import { getQueryItems } from '~/query/basic/mutate-query';
+import { getQueryItems } from '~/query/lists/list-data';
 
 type SelectParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   parentType: ChannelEntityType;

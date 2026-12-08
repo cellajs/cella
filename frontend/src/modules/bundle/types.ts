@@ -5,7 +5,7 @@ import type { BundleManifest, BundleManifestContent } from 'shared/bundle/manife
 import type { BundleTableCell } from 'shared/bundle/tables';
 import type { VolumeRefusal } from 'shared/bundle/volumes';
 import type { ZipRefusal } from '~/modules/bundle/on-demand/zip-to-disk';
-import type { ItemData } from '~/query/basic/types';
+import type { ItemData } from '~/query/lists/types';
 import type { QueryOrgContext } from '~/query/types';
 
 export type BundleManifestChannel = BundleManifest['channels'][number];

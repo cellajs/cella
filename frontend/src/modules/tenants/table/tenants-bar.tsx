@@ -3,7 +3,7 @@ import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/t
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
 import { useTenantKindFilter } from '~/modules/tenants/use-tenant-kind-filter';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type TenantsTableBarProps = Omit<BaseTableBarProps<Tenant, TenantsRouteSearchParams>, 'selected' | 'clearSelection'>;
 

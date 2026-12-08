@@ -4,7 +4,7 @@ import { type DehydratedState, dehydrate, QueryClient } from '@tanstack/react-qu
 import { appConfig } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '~/lib/api';
-import type { QueryMeta } from '~/query/react-query';
+import type { QueryMeta } from '~/query/query-meta';
 
 // One lens ordinal, so a store behind it runs the lens pass; `lensPassSaw` records the queue that pass was handed.
 const lensPassSaw = vi.hoisted(() => ({ variables: [] as unknown[] }));
@@ -37,13 +37,13 @@ vi.stubGlobal('sessionStorage', {
 
 const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuery } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
-const { registerVariablesVersion } = await import('~/query/offline/mutation-variables');
-const { resetReleaseStale } = await import('~/query/schema-version-guard');
+const { registerVariablesVersion } = await import('~/query/writes/mutation-variables');
+const { resetReleaseStale } = await import('~/query/stale-release');
 const { authHealthQueryOptions, pendingMagicLinkQueryOptions, tokenDataQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
-const { syncStore } = await import('~/query/realtime/sync-store');
+const { syncStore } = await import('~/query/sync/sync-store');
 
 /** What a browser runs on pagehide: every listener the modules registered for it, taken now since the harness clears a mock's calls before each test. */
 const pageHideListeners: (() => void)[] = addWindowListener.mock.calls.filter(([type]) => type === 'pagehide').map(([, listener]) => listener);

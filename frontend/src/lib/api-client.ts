@@ -8,7 +8,7 @@ import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
-import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
+import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 
 /** The error for a response without the API's error body, as a proxy or load balancer sends one; a 4xx gets no type, so its status describes it. */
 const apiErrorFromStatus = (status: number) => {

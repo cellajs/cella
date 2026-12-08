@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const setDownAlert = vi.hoisted(() => vi.fn());
 
-vi.mock('~/query/offline/connectivity', () => ({ reportNetworkFailure: vi.fn(), reportReachable: vi.fn() }));
+vi.mock('~/query/connectivity', () => ({ reportNetworkFailure: vi.fn(), reportReachable: vi.fn() }));
 vi.mock('~/modules/common/alerter/alert-store', () => ({ alertStore: { getState: () => ({ setDownAlert }) } }));
 
 const { ApiError } = await import('~/lib/api');

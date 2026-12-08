@@ -12,7 +12,7 @@ import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
 import { useCan } from '~/modules/entities/use-can';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import type { Member } from '~/modules/memberships/types';
-import { flattenInfiniteData } from '~/query/basic/flatten';
+import { flattenInfiniteData } from '~/query/lists/list-data';
 import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 import { tw } from '~/utils/tw';

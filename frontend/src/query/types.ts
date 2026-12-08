@@ -1,5 +1,4 @@
 import type { InfiniteData, QueryKey, UseInfiniteQueryOptions } from '@tanstack/react-query';
-import type { ChannelEntityType, EntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import type { EnrichedChannel } from '~/modules/entities/types';
 
@@ -22,9 +21,6 @@ export type BaseQueryResponse<TItem, TPageParam = PageParam> = [QueryKey, BaseQu
 /** Org context needed by mutation defaults for offline persistence. */
 export type QueryOrgContext = { tenantId: string; organizationId: string };
 
-/** Minimal structural query shape shared across heterogeneous query factories. */
-export type QueryOptionsWithKey = { queryKey: readonly unknown[] };
-
 /** Filters the menu, the search sheet and parent pickers pass to a channel's list query; a list ignores the ones it does not take. */
 export interface ChannelListParams {
   q?: string;
@@ -44,15 +40,3 @@ export type ChannelListQueryOptions = UseInfiniteQueryOptions<
 >;
 
 export type ChannelListQuery = (params: ChannelListParams) => ChannelListQueryOptions;
-export type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
-
-/** Structural query shape used by the background fill for both standard and infinite queries. */
-export type EntitySyncQueryOptions = QueryOptionsWithKey & { getNextPageParam?: unknown };
-
-/** Input for building the set of queries to proactively sync for a target entity. */
-export interface BuildEntitySyncQueriesParams {
-  targetEntityId: string;
-  targetEntityType: EntityType;
-  tenantId: string;
-  currentOrganizationId: string;
-}

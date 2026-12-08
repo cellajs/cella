@@ -5,9 +5,12 @@ import { batchDeleteMembers, deleteInvitation, inviteMembers, updateMembership }
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { ApiError } from '~/lib/api';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
+import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { meKeys } from '~/modules/me/query';
+import { noteAnsweredMembership } from '~/modules/memberships/member-refresh';
 import { memberQueryKeys, sendInBatches } from '~/modules/memberships/query';
 import type {
   DeleteMembershipsVariables,
@@ -18,12 +21,9 @@ import type {
   UpdateMembershipVariables,
 } from '~/modules/memberships/types';
 import { getCurrentUser } from '~/modules/user/user-store';
-import { cancelKeepingMark } from '~/query/basic/cache-mutations';
-import { invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
-import { forEachListQuery, getQueryItems, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
-import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
+import { cancelKeepingMark } from '~/query/lists/cache-mutations';
+import { forEachListQuery, getQueryItems, isInfiniteQueryData, mapListItems } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
-import { noteAnsweredMembership } from '~/query/realtime/membership-ops';
 import type { QueryData } from '~/query/types';
 
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>

@@ -3,9 +3,9 @@ import { isRecord } from 'shared/utils/as-record';
 import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsHeld } from '~/lib/reported-budgets';
 import { productTypeOf } from '~/query/cache-migration';
-import { reportLostReplay } from '~/query/offline/lost-replays';
-import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/offline/network-retry';
-import type { QueryMeta } from '~/query/react-query';
+import type { QueryMeta } from '~/query/query-meta';
+import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
+import { reportLostReplay } from '~/query/writes/replaced-fields';
 
 // Lazy import breaks the cycle query-client -> on-error -> end-session -> query-client; a static import makes HMR re-evaluation hit a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>

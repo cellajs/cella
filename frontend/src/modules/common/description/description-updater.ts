@@ -1,9 +1,9 @@
 import type { ProductEntityType } from 'shared';
 import { deriveDescriptionFields } from '~/modules/common/description/description-derivation';
-import { cacheUpdate, writeKeepingMark } from '~/query/basic/cache-mutations';
-import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
-import { findInCache } from '~/query/basic/find-in-list-cache';
-import type { ItemData } from '~/query/basic/types';
+import { cacheUpdate, writeKeepingMark } from '~/query/lists/cache-mutations';
+import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import { findInCache } from '~/query/lists/find-in-list-cache';
+import type { ItemData } from '~/query/lists/types';
 
 type DescribedEntity = { id: string; organizationId: string; description: string | null };
 

@@ -12,7 +12,7 @@ import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChang
 import { extraLocalUserStores } from '~/query/local-user-stores.app';
 import { resetPersister, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
-import { syncStore } from '~/query/realtime/sync-store';
+import { syncStore } from '~/query/sync/sync-store';
 import { longWaitMs } from '~/utils/wait-for';
 
 /** Minimal contract a per-user store must satisfy to join {@link localUserStores}: hydrate on bind, reset on sign-out. */

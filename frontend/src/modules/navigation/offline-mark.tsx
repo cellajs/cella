@@ -6,7 +6,7 @@ import { collapseMotion } from '~/modules/common/motion-presets';
 import { useOfflineMark } from '~/modules/navigation/use-offline-mark';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
-import { recheckNow } from '~/query/offline/connectivity';
+import { recheckNow } from '~/query/connectivity';
 import { cn } from '~/utils/cn';
 
 const explainerId = 'offline_mode';

@@ -16,7 +16,7 @@ import {
   type YDocRecord,
   type YDocUpdateRecord,
 } from '~/query/local-user-db';
-import { isLeader, tabCoordinatorStore } from '~/query/realtime/tab-coordinator';
+import { isLeader, tabCoordinatorStore } from '~/query/sync/tab-coordinator';
 
 /** The longest a load may hold up the provider's connect. */
 export const storeLoadTimeoutMs = 5_000;

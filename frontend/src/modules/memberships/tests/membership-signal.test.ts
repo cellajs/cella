@@ -3,14 +3,14 @@ import type { StreamSignal } from 'sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The organization is registered on the stream, so the handler never reconnects.
-vi.mock('~/query/realtime/stream-manager', () => ({ streamManager: { reconnect: vi.fn() } }));
-vi.mock('~/query/realtime/sync-store', () => ({ syncStore: { getState: () => ({ orgs: { 'org-1': {} } }) } }));
+vi.mock('~/query/sync/stream-manager', () => ({ streamManager: { reconnect: vi.fn() } }));
+vi.mock('~/query/sync/sync-store', () => ({ syncStore: { getState: () => ({ orgs: { 'org-1': {} } }) } }));
 
 const { queryClient } = await import('~/query/query-client');
 const { meKeys } = await import('~/modules/me/query');
 const { noteOwnWrite } = await import('~/lib/own-writes');
-const { noteAnsweredMembership } = await import('~/query/realtime/membership-ops');
-const { handleStreamSignal } = await import('~/query/realtime/signal-handlers');
+const { noteAnsweredMembership } = await import('~/modules/memberships/member-refresh');
+const { handleStreamSignal } = await import('~/query/sync/stream-signals');
 await import('~/modules/memberships/memberships-module');
 
 const membershipChanged = (requestId: string): StreamSignal => ({

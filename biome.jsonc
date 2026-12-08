@@ -274,6 +274,37 @@
       }
     },
     {
+      // A module's query.ts reads lists and writes; the sync engine calls the modules. Repeats the options above, which
+      // an override replaces whole.
+      "includes": ["frontend/src/modules/**/query.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hookform/resolvers/zod": "Resolve a form with `formResolver` from `~/utils/form-resolver`, which leaves a cleared optional field unset."
+                },
+                "patterns": [
+                  {
+                    "group": ["~/query/sync/**"],
+                    "message": "A module's query.ts imports from ~/query/lists and ~/query/writes, never from ~/query/sync (frontend/src/query/README.md)."
+                  },
+                  {
+                    "group": ["lucide-react"],
+                    "importNamePattern": "([A-Za-z0-9]+Icon|LucideProps|LucideProvider)",
+                    "invertImportNamePattern": true,
+                    "message": "Use the *Icon-suffixed lucide name (BellIcon, not Bell). Size icons with size-* classes, never the `size` prop: the global svg.lucide rule overrides its px attributes."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["backend/src/**", "backend/emails/**"],
       "linter": {
         "rules": {

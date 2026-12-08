@@ -3,7 +3,7 @@ import { channelSlotConfig } from '~/lib/placements';
 import { guardNavTabs } from '~/modules/common/page/tab-nav';
 import { loadChannelTabGrants } from '~/modules/entities/use-channel-tab-options';
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
-import { resolveChannelBySlug } from '~/query/basic/resolve-channel-by-slug';
+import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
 import { queryClient } from '~/query/query-client';
 
 type OrganizationRouteContext = { organizationId: string; tenantId: string };

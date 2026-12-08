@@ -165,7 +165,7 @@ vi.mock('~/modules/common/yjs/unsaveable-notices', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/common/yjs/unsaveable-notices')>()),
   showUnsaveableNotice: shownNotices,
 }));
-vi.mock('~/query/realtime/tab-coordinator', () => ({ isLeader: () => false, tabCoordinatorStore: { subscribe: () => () => {} } }));
+vi.mock('~/query/sync/tab-coordinator', () => ({ isLeader: () => false, tabCoordinatorStore: { subscribe: () => () => {} } }));
 vi.mock('~/modules/common/yjs/yjs-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/modules/common/yjs/yjs-store')>();
   return {

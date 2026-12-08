@@ -29,9 +29,9 @@ import type {
   ChannelBundleScope,
 } from '~/modules/bundle/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { getEntityRangeFetch } from '~/query/basic/entity-query-registry';
-import { readRequest } from '~/query/basic/read-whole-list';
-import type { ItemData } from '~/query/basic/types';
+import { getEntityRangeFetch } from '~/query/lists/entity-query-registry';
+import { readRequest } from '~/query/lists/read-whole-list';
+import type { ItemData } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { ChannelListQuery, PageParam, QueryData } from '~/query/types';
 

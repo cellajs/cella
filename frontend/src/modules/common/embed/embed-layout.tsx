@@ -9,8 +9,8 @@ import { Sheeter } from '~/modules/common/sheeter/provider';
 import { ParkedNoticesOnBoot } from '~/modules/common/yjs/parked-notices-on-boot';
 import { SeenTracker } from '~/modules/seen/seen-tracker';
 import { useUserStore } from '~/modules/user/user-store';
-import { StreamSync } from '~/query/realtime/stream-sync';
-import { TabCoordinator } from '~/query/realtime/tab-coordinator';
+import { StreamSync } from '~/query/sync/background-fill';
+import { TabCoordinator } from '~/query/sync/tab-coordinator';
 import { lazyNamed } from '~/utils/lazy-named';
 
 // Both render null until something opens them, so each loads with that interaction.

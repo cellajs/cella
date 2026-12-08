@@ -17,11 +17,11 @@ import {
 import { attachmentStorage, removeStoredFiles } from '~/modules/attachment/offline/storage-service';
 import { attachmentQueryKeys, findAttachmentInCache } from '~/modules/attachment/query';
 import { isPersisted } from '~/modules/attachment/types';
-import { flattenInfiniteData } from '~/query/basic/flatten';
+import { flattenInfiniteData } from '~/query/lists/list-data';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
-import { entityIdsOf } from '~/query/offline/mutation-variables';
 import { queryClient } from '~/query/query-client';
-import { onRowsRemoved, onSyncedRows } from '~/query/realtime/sync-events';
+import { onRowsRemoved, onSyncedRows } from '~/query/sync/sync-events';
+import { entityIdsOf } from '~/query/writes/mutation-variables';
 
 const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
   pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? mimeType.startsWith(pattern.slice(0, -1)) : mimeType === pattern);

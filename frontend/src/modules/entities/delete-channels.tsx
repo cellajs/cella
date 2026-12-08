@@ -3,9 +3,9 @@ import type { ChannelEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import type { TKey } from '~/lib/i18n-locales';
 import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
-import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
+import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type ChannelRow = { id: string; entityType: ChannelEntityType };
 

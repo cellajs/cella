@@ -2,11 +2,12 @@ import type { UseMutationOptions } from '@tanstack/react-query';
 import type { MembershipBase } from 'sdk';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { ApiError } from '~/lib/api';
+import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { addMyMembershipCache, getApiIncludedMembership, upsertMyMembershipCache } from '~/modules/memberships/query-mutations';
-import { cacheCreate, cacheUpdate } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
-import { invalidateIfLastMutation, invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
+import { cacheCreate, cacheUpdate } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** A batch create's answer: the rows it created, and per reason the ids of the rows it rejected. */
 type CreateAnswer<TRow> = { results: TRow[]; rejectionReasons?: Record<string, string[]> };

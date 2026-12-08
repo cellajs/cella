@@ -22,7 +22,7 @@ import {
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { getQueryItems } from '~/query/basic/mutate-query';
+import { getQueryItems } from '~/query/lists/list-data';
 import type { QueryOrgContext } from '~/query/types';
 import { dateRelative } from '~/utils/date-mini';
 import { clockTime, dateShort } from '~/utils/date-short';

@@ -26,7 +26,7 @@ const { attachmentStorage } = await import('~/modules/attachment/offline/storage
 const { attachmentQueryKeys, useAttachmentDeleteMutation } = await import('~/modules/attachment/query');
 const { queryClient } = await import('~/query/query-client');
 const { makeAttachment, makeQueueEntry } = await import('~/modules/attachment/tests/test-setup');
-const { publishRowsRemoved } = await import('~/query/realtime/sync-events');
+const { publishRowsRemoved } = await import('~/query/sync/sync-events');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 

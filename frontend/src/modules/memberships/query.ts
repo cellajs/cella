@@ -12,8 +12,8 @@ import { appConfig } from 'shared';
 import { chunks } from 'shared/utils/chunks';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters } from '~/query/types';
 
 type ChannelInvitationsParams = Pick<ListInvitationsData['query'], 'channelId' | 'channelType'> & ListInvitationsData['path'];

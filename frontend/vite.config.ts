@@ -275,7 +275,7 @@ const viteConfig = {
             // The generated SDK client is read by the query registries during boot.
             { name: 'sdk-gen', test: /[\\/]sdk[\\/]gen[\\/]/, minSize: 0 },
             // App-wide primitives loaded on any real screen, plus the Yjs field registry that
-            // query/realtime reads. `shared/` is excluded because the path shape matches it too.
+            // query/sync reads. `shared/` is excluded because the path shape matches it too.
             {
               name: 'app-core',
               test: (id: string) =>

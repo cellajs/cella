@@ -1,9 +1,9 @@
 import type { ProductEntityType } from 'shared';
 import { isUnpublishedDraft } from 'shared/published-rows';
 import { asRecord } from 'shared/utils/as-record';
-import { getEntityRangeFetch, rowOutsideRange, type SeqRange, seqOf, syncChunkSize } from '~/query/basic/entity-query-registry';
-import { readRequest } from '~/query/basic/read-whole-list';
-import type { ItemData } from '~/query/basic/types';
+import { getEntityRangeFetch, rowOutsideRange, type SeqRange, seqOf, syncChunkSize } from '~/query/lists/entity-query-registry';
+import { readRequest } from '~/query/lists/read-whole-list';
+import type { ItemData } from '~/query/lists/types';
 import type { QueryOrgContext } from '~/query/types';
 
 type RowScope = QueryOrgContext & {

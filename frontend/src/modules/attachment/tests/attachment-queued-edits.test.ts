@@ -23,9 +23,9 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 
 const { attachmentQueryKeys, attachmentsCanonicalOptions, useAttachmentCreateMutation, useAttachmentDeleteMutation, useAttachmentUpdateMutation } =
   await import('~/modules/attachment/query');
-const { fetchRangeAndPatch } = await import('~/query/realtime/cache-ops');
-const { handleStreamChange } = await import('~/query/realtime/stream-handler');
-const { sourceId } = await import('~/query/offline/hlc');
+const { fetchRangeAndPatch } = await import('~/query/sync/cache-ops');
+const { handleStreamChange } = await import('~/query/sync/stream-changes');
+const { sourceId } = await import('~/query/writes/stx');
 const { userStore } = await import('~/modules/user/user-store');
 const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
 

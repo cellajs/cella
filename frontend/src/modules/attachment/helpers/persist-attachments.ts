@@ -1,8 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
 import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDelete } from '~/modules/attachment/query';
-import { createStxForCreate } from '~/query/offline/stx-utils';
 import { queryClient } from '~/query/query-client';
+import { createStxForCreate } from '~/query/writes/stx';
 
 /** Persists attachments through the upload table's queued create, so a block's id never points at no row; resolves once created, or at once while offline. */
 export function persistAttachments(

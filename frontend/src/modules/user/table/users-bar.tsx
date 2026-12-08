@@ -13,7 +13,7 @@ import { DeleteUsers } from '~/modules/user/delete-users';
 import { openInviteDialog } from '~/modules/user/invite-users';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
 import type { BaseUser, UsersRouteSearchParams } from '~/modules/user/types';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersRouteSearchParams>;
 

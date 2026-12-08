@@ -12,8 +12,8 @@ import {
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { tokenPaging } from '~/query/basic/infinite-query-options';
+import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { tokenPaging } from '~/query/lists/infinite-query-options';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 

@@ -5,7 +5,7 @@ import { uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
 import type { UploadResults } from '~/modules/common/uploader/types';
-import { createOptimisticEntity } from '~/query/basic/create-optimistic';
+import { createOptimisticEntity } from '~/query/writes/create-optimistic';
 
 type UploadedFile = UploadResults<'attachment'>[':original'][number];
 

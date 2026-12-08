@@ -16,7 +16,7 @@ import {
   updateNotificationPreferences,
 } from 'sdk';
 import type { ApiError } from '~/lib/api';
-import { cancelKeepingMark } from '~/query/basic/cache-mutations';
+import { cancelKeepingMark } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
 
 export const notificationKeys = { list: ['me', 'notifications'] as const, preferences: ['me', 'notification-preferences'] as const };

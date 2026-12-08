@@ -1,5 +1,5 @@
 import { type InfiniteData, keepPreviousData, type QueryKey, type UseInfiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
-import { getQueryItems } from '~/query/basic/mutate-query';
+import { getQueryItems } from '~/query/lists/list-data';
 import type { QueryData } from '~/query/types';
 
 /** Flattens a paged list query into table rows; a search, filter or sort keeps the previous rows until its own arrive. */

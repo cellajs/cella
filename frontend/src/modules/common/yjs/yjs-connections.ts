@@ -44,8 +44,8 @@ import {
 import { onTabMessage, postTabMessage, type TabMessage, yDocKeyString } from '~/modules/common/yjs/yjs-tab-channel';
 import { userStore } from '~/modules/user/user-store';
 import { getLocalUserDb, type UnsaveableReason, type UnsaveableYDocRecord, type YDocKey, type YDocRecord } from '~/query/local-user-db';
-import { createRowsOf } from '~/query/offline/mutation-variables';
 import { queryClient } from '~/query/query-client';
+import { createRowsOf } from '~/query/writes/mutation-variables';
 import { toWsUrl } from '~/utils/ws-url';
 
 const gracePeriodMs = 30_000;

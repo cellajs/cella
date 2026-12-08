@@ -4,7 +4,7 @@ import i18n from 'i18next';
 import { useEffect } from 'react';
 import { offlineFilesRules, offlineFilesTiers } from '~/modules/attachment/offline/offline-files-store';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
-import { writeKeepingMark } from '~/query/basic/cache-mutations';
+import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getLocalUserDb } from '~/query/local-user-db';
 
 const readFootprint = async () => (getLocalUserDb() ? attachmentStorage.tierFootprint(offlineFilesTiers.map(offlineFilesRules)) : null);

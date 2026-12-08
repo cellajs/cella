@@ -9,7 +9,7 @@ import { sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { Button } from '~/modules/ui/button';
-import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 import { lazyNamed } from '~/utils/lazy-named';
 

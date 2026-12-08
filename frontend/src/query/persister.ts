@@ -8,9 +8,9 @@ import { reportCriticalError } from '~/lib/tracing';
 import { entityTypeOf, migrateMutations, migrateQueryState } from '~/query/cache-migration';
 import { cacheWriteRecords, onCacheWriteRecord } from '~/query/idb-kv-storage';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
-import { isPending } from '~/query/offline/mutation-queue';
-import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/offline/mutation-variables';
-import { isReleaseStale, markReleaseStale } from '~/query/schema-version-guard';
+import { isReleaseStale, markReleaseStale } from '~/query/stale-release';
+import { isPending } from '~/query/writes/mutation-queue';
+import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
 import { onPageHide } from '~/utils/on-page-hide';
 
 type DehydratedQuery = DehydratedState['queries'][number];

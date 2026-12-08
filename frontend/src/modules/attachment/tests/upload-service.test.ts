@@ -38,10 +38,10 @@ vi.mock('@uppy/core', () => ({
 }));
 
 const writeRows = vi.fn();
-vi.mock('~/query/basic/apply-entity-to-lists', () => ({ writeRows: (...args: unknown[]) => writeRows(...args) }));
+vi.mock('~/query/lists/write-rows', () => ({ writeRows: (...args: unknown[]) => writeRows(...args) }));
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
-vi.mock('~/query/basic/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
+vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 
 import { ApiError } from '~/lib/api';

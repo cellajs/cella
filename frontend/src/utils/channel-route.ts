@@ -4,7 +4,7 @@ import { asRecord } from 'shared/utils/as-record';
 import { getChannelProductRoute, getProductDeepLink, getProductPageRoute } from '~/lib/entity-modules';
 import type { AncestorSlugs, EnrichedChannel } from '~/modules/entities/types';
 import type { EntityRoute } from '~/modules/navigation/types';
-import { findInCache } from '~/query/basic/find-in-list-cache';
+import { findInCache } from '~/query/lists/find-in-list-cache';
 import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
 
 /**

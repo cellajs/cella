@@ -9,7 +9,7 @@ import { useRoleSearchFilter } from '~/modules/common/form-fields/use-role-searc
 import type { IconComponent } from '~/modules/common/icons/types';
 import { gridPreviewLimit } from '~/modules/entities/entity-grid/base-entity-grid';
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
-import { useListQueryTotal } from '~/query/basic/use-list-query-total';
+import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type EntityGridBarSearch<TOrderBy extends string> = { q?: string; orderBy: TOrderBy; role?: string };
 

@@ -20,15 +20,15 @@ import { channelCreateOptions, channelUpdateOptions } from '~/modules/entities/c
 import { organizationsSearchDefaults } from '~/modules/organization/search-params-schemas';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { tenantKindsParam } from '~/modules/tenants/query';
-import { cacheUpdate } from '~/query/basic/cache-mutations';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
-import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { findInCache } from '~/query/basic/find-in-list-cache';
-import { refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
-import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
-import { preserveIncluded } from '~/query/basic/preserve-included';
+import { cacheUpdate } from '~/query/lists/cache-mutations';
+import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import { findInCache } from '~/query/lists/find-in-list-cache';
+import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
+import { preserveIncluded } from '~/query/lists/preserve-included';
 import type { ListFilters, MutationData, QueryData } from '~/query/types';
+import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** The list's filters as a route holds them: the tenant kinds as a list, which the request joins with commas. */
 type OrganizationFilters = Omit<ListFilters<NonNullable<ListOrganizationsData['query']>>, 'kind'> & { kind?: TenantKind[] };

@@ -2,10 +2,10 @@ import type { MembershipBase } from 'sdk';
 import { appConfig, type ChannelEntityType, menuSections } from 'shared';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import type { UserMenu, UserMenuItem } from '~/modules/me/types';
 import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
-import { flattenInfiniteData } from '~/query/basic/flatten';
-import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
+import { flattenInfiniteData } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 
 /** Entity types referenced by the menu structure (entity + subentity) */

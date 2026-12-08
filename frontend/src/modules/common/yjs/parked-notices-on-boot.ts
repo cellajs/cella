@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { getLocalUserDb } from '~/query/local-user-db';
-import { tabCoordinatorStore } from '~/query/realtime/tab-coordinator';
+import { tabCoordinatorStore } from '~/query/sync/tab-coordinator';
 
 /** Shows a notice for each edit still parked, as the page loaded; the notice module loads only when there is one. */
 async function showParkedNotices() {

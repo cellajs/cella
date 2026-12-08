@@ -2,7 +2,7 @@ import { type ChannelEntityType, isSwitchOn } from 'shared';
 import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
 import { bundlesCanonicalOptions, mayCreateBundleIn } from '~/modules/bundle/query';
 import { membersListQueryOptions } from '~/modules/memberships/query';
-import type { BuildEntitySyncQueriesParams, EntitySyncQueryOptions } from '~/query/types';
+import type { BuildEntitySyncQueriesParams, EntitySyncQueryOptions } from '~/query/sync/background-fill';
 
 /**
  * The queries the background fill warms when a user opens an entity, per target entity type. App-owned

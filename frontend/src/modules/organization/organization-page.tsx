@@ -15,9 +15,9 @@ import { ArchivedBanner } from '~/modules/entities/archived-banner';
 import { DraftBanner } from '~/modules/entities/draft-banner';
 import { useCan } from '~/modules/entities/use-can';
 import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
+import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { organizationQueryOptions, useOrganizationPublishMutation, useOrganizationUpdateMutation } from '~/modules/organization/query';
-import { findMembership } from '~/query/enrichment/helpers';
 import { cn } from '~/utils/cn';
 import { lazyNamed } from '~/utils/lazy-named';
 
