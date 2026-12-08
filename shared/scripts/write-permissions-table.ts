@@ -4,7 +4,6 @@ import { appConfig, buildPolicyIndex, hierarchy, policyMatrix, resolveHierarchy,
 
 const row = (...cells: readonly string[]) => `| ${cells.join(' | ')} |`;
 
-/** A Markdown table with one line per row, or a line saying the config declares none. */
 const table = (title: string, header: readonly string[], rows: readonly string[][]): string[] => [
   `## ${title}`,
   '',
@@ -12,10 +11,7 @@ const table = (title: string, header: readonly string[], rows: readonly string[]
   '',
 ];
 
-/**
- * The access the config decides, as `permissions.gen.md` holds it: every policy cell the engine reads, each channel's
- * role order and the rest of what grants or withholds a read, one line each. A widened cell is one changed line.
- */
+/** Renders `permissions.gen.md` one fact per line: a widened cell shows as one changed line. */
 function renderPermissionsTable(): string {
   const { orderedChannels } = resolveHierarchy();
   const cells = appConfig.entityTypes.flatMap((entityType) => {

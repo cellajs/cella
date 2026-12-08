@@ -3,7 +3,7 @@ import { appConfig } from './config-builder/app-config.ts';
 type BuiltConfig = typeof appConfig;
 
 /**
- * Who may frame a document under `/embed/`: the LTI platforms `ltiFrameAncestors` names, nobody while it names none.
+ * Who may frame a document under `/embed/`: the LTI platforms in `ltiFrameAncestors`, or nobody when the list is empty.
  * @throws when an entry is no bare origin: a path or a `;` would change the policy.
  */
 export function embedFrameAncestors(config: BuiltConfig): string {
@@ -13,11 +13,7 @@ export function embedFrameAncestors(config: BuiltConfig): string {
   return config.ltiFrameAncestors.join(' ') || "'none'";
 }
 
-/**
- * The frontend's Content-Security-Policy for one environment's config: the app origin, the services off it, the buckets,
- * the map styles, the monitoring DSN, and the support chat's and the upload service's hosts while `has` turns each on. A
- * document under `/embed/` passes `embedFrameAncestors`; every other one is framed by the app alone.
- */
+/** The frontend's Content-Security-Policy for a config; a document under `/embed/` passes `embedFrameAncestors`. */
 export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): string {
   const isEnabled = (slug: 'yjs' | 'mcp'): boolean => config.services[slug].enabled !== false;
   const servicePublicUrl = (slug: 'backend' | 'yjs' | 'mcp'): string => {
@@ -26,10 +22,9 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
     return url;
   };
 
-  // Same-origin services collapse into connect-src 'self'.
   const appOrigin = new URL(config.frontendUrl).origin;
   const originUnlessSelf = (url: string): string => {
-    // ws(s):// normalizes to http(s) for the comparison; WebSocket URLs on the app origin are covered by 'self'.
+    // 'self' also covers WebSocket URLs on the app origin.
     const origin = new URL(url.replace(/^ws/, 'http')).origin;
     return origin === appOrigin ? '' : new URL(url).origin;
   };
@@ -83,7 +78,7 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
     connectSrc,
     `img-src 'self' blob: https: data:`,
     `media-src 'self' blob: data: https://i.ytimg.com ${cspOrigins.chatSupport} ${cspOrigins.s3Buckets} ${cspOrigins.s3Public} ${cspOrigins.s3Private}`,
-    // As an LTI platform the app frames the LTI tools its tenants install, from whatever HTTPS origin they registered.
+    // With `ltiPlatform` on, the app frames each LTI tool a tenant installs, at any HTTPS origin the tenant registered.
     `frame-src 'self' *.youtube.com *.vimeo.com ${cspOrigins.chatSupport}${config.has.ltiPlatform ? ' https:' : ''}`,
     `font-src 'self' data:`,
     `frame-ancestors ${frameAncestors}`,
@@ -96,10 +91,10 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
     .replace(/\s+/g, ' ');
 }
 
-/** The frontend's Permissions-Policy: a page of the app may use the camera and microphone (the uploader), and none asks for a location. */
+/** The app's pages may use the camera and microphone (the uploader); none asks for a location. */
 export const frontendPermissionsPolicy = 'camera=(self), microphone=(self), geolocation=()';
 
-/** The proxy's three header values for the config `APP_MODE` names: the engine reads them through `cella/infra/description.yml`. */
+/** The proxy's header values for this `APP_MODE`; the infra engine reads them through `cella/infra/description.yml`. */
 export const frontendHeaders = {
   csp: frontendCsp(appConfig),
   embedCsp: frontendCsp(appConfig, embedFrameAncestors(appConfig)),

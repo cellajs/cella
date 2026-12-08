@@ -10,23 +10,17 @@ export interface GracefulShutdownOptions {
   log: (msg: string) => void;
   /** How long cleanup may run before the process force-exits. */
   timeoutMs?: number;
-  /** Exports the telemetry still batched (`OtelSDK.forceFlush`); without it a crash's record may not leave before the exit. */
+  /** Exports batched telemetry (`OtelSDK.forceFlush`); without it a crash's record may not leave before the exit. */
   flush?: () => Promise<void>;
 }
 
-/** How long a crash waits for its record to leave before the process exits. */
 const crashFlushMs = 2000;
 
-/** OpenTelemetry's SeverityNumber FATAL, inlined as `otel.ts` inlines INFO: a record of an exception no code caught. */
+/** OTel SeverityNumber FATAL, inlined like INFO in `otel.ts`. */
 const fatalSeverity = 21;
 
 type CrashEvent = 'uncaughtException' | 'unhandledRejection';
 
-/**
- * Writes a crash to stderr and sends it as a FATAL log record with its `exception.*` attributes through the global
- * logger provider, then waits up to `crashFlushMs` for `flush`. A thrown value that is no Error names the event as its
- * type.
- */
 async function reportCrash(name: string, event: CrashEvent, error: unknown, flush: (() => Promise<void>) | undefined) {
   const label = event === 'uncaughtException' ? 'Uncaught exception' : 'Unhandled rejection';
   process.stderr.write(`[${name}] ${label}: ${error instanceof Error ? error.stack : error}\n`);
@@ -39,14 +33,13 @@ async function reportCrash(name: string, event: CrashEvent, error: unknown, flus
     });
     if (flush) await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, crashFlushMs).unref())]);
   } catch {
-    // A report that fails leaves the stderr line
+    // The stderr line is already written when the report fails
   }
 }
 
 /**
- * Shutdown and crash handling for api, cdc and yjs: runs cleanup on SIGINT/SIGTERM, force-exits
- * when cleanup hangs or a second signal arrives, and reports unhandledRejection and
- * uncaughtException to stderr and as a FATAL log record. An uncaught exception then ends the process.
+ * Runs cleanup on SIGINT or SIGTERM and reports crashes; an uncaught exception also ends the process.
+ * The process force-exits when cleanup hangs or a second signal arrives.
  */
 export function setupGracefulShutdown(options: GracefulShutdownOptions): void {
   const { name, cleanup: cleanupFn, log: logFn, timeoutMs = 10_000, flush } = options;
@@ -83,7 +76,7 @@ export function setupGracefulShutdown(options: GracefulShutdownOptions): void {
   });
 
   process.on('uncaughtException', (err) => {
-    // A second crash while the first one's record leaves
+    // A second crash exits without waiting for the first crash's record
     if (crashing) process.exit(1);
     crashing = true;
     void reportCrash(name, 'uncaughtException', err, flush).finally(() => process.exit(1));

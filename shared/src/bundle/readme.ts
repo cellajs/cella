@@ -11,14 +11,13 @@ const code = (text: string) => {
   return longest ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
 };
 
-/** Stored text as plain Markdown on one line, without the controls that show it as other text. */
 const plain = (text: string) => escapeMarkdownText(withoutControls(text.replace(/\s+/g, ' ')).trim());
 
 const byName = <T>([a]: [string, T], [b]: [string, T]) => (a < b ? -1 : a > b ? 1 : 0);
 
 const topFolder = (path: string) => path.slice(0, path.indexOf('/'));
 
-/** The text entries no manifest field names: per top-level folder its documents, and a count of those at the top. */
+/** Counts the text entries no manifest field names, per top-level folder and at the top. */
 const otherTexts = (manifest: BundleManifest, entries: readonly BundleEntry[]) => {
   const named = new Set([
     bundleManifestPath,
@@ -60,7 +59,6 @@ const sectionLines = ({ entityType, count, data, table }: BundleManifest['sectio
   return lines;
 };
 
-/** Per channel type, the channels the manifest lists without a name: an export that could not read them holds no row of them. */
 const unreadChannels = (manifest: BundleManifest) => {
   const counts = new Map<string, number>();
   for (const { entityType, name } of manifest.channels) if (name === null) counts.set(entityType, (counts.get(entityType) ?? 0) + 1);
@@ -106,7 +104,7 @@ const subsetSentence = (subset: BundleManifest['scope']['subset']) => {
   return `${view}: of the ${subset.entityType} rows it holds only those ${subset.kind === 'selection' ? 'that were selected' : 'a filter showed'}.`;
 };
 
-/** The bundle's README.md in plain English: what it holds and how to read it, for a person or an agent handed the zip. */
+/** The bundle's README.md in plain English: what the zip holds and how to read it, for a person or an agent. */
 export function bundleReadme(manifest: BundleManifest, entries: readonly BundleEntry[]): string {
   const { scope, app, sections, fileList, fileCount, volumeCount } = manifest;
   const name = plain(scope.name);

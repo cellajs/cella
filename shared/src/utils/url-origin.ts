@@ -11,9 +11,9 @@ const relativeBase = 'https://relative.invalid';
 const isWebUrl = (url: URL) => url.protocol === 'https:' || url.protocol === 'http:';
 
 /**
- * True when `url` parses to exactly one of `origins`: same scheme, host and port, and no userinfo. Comparing parsed
- * origins, never string prefixes, keeps `<origin>@evil.example` and `<origin>.evil.example` out. `http:` passes only
- * for an allowed origin that is itself `http:` (a local development server); unparseable allowed origins are skipped.
+ * Whether `url` has the scheme, host and port of one of `origins` and no userinfo; unparseable `origins` are skipped.
+ * Only `https:` and `http:` pass, `http:` only for an allowed origin that is itself `http:` (a local dev server).
+ * Compares parsed origins, never string prefixes: `<origin>@evil.example` and `<origin>.evil.example` never pass.
  */
 export const isOriginIn = (url: string, origins: readonly string[]): boolean => {
   const parsed = parseUrl(url);
@@ -26,9 +26,8 @@ export const isOriginIn = (url: string, origins: readonly string[]): boolean => 
 };
 
 /**
- * The host a browser fetches `url` from where it is none of `origins`: a web address, absolute or protocol-relative, read
- * as a browser reads it (capitals, spaces around it, backslashes for slashes). Undefined for a path on the page's own
- * origin, for an address on one of `origins`, and for one no host serves (`data:`, `blob:`, `file:`, `cid:`).
+ * The host a browser fetches `url` from, parsed as a browser parses it, when the host is none of `origins`.
+ * @returns Undefined for a path on the page's origin, an address on `origins` or a scheme no host serves.
  */
 export const otherHost = (url: string, origins: readonly string[]): string | undefined => {
   const absolute = parseUrl(url);

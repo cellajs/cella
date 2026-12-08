@@ -4,16 +4,13 @@ import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
 import type { HierarchyOverrides, PolicyCellInput, PolicyMatrix } from '../permissions/index.ts';
 import { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
 
-// Deep synthetic hierarchy: 4 channel levels with an `item` product whose rows attach at any
-// depth, typed independently of any app config. The path, home-resolution, counter and permission
-// suites all run against this one hierarchy, so every subsystem that must agree on path semantics
-// is tested against the same shape.
+// A four-level channel hierarchy independent of any app config; path, home, counter and permission suites share it.
 export type DeepChannelType = 'organization' | 'course' | 'courseSection' | 'project';
 export type DeepNullableAncestor = 'project' | 'courseSection' | 'course';
 
 export const deepRoles = createRoleRegistry(['admin', 'member', 'staff', 'student', 'owner', 'follower'] as const);
 
-/** Suites asserting per-role behavior key off these. */
+/** The roles each channel level of the deep hierarchy declares. */
 export const deepChannelRoles = {
   organization: ['admin', 'member'],
   course: ['staff', 'student'],
@@ -27,11 +24,7 @@ export const deepEntityTypes = ['user', 'organization', 'course', 'courseSection
 /** Elevated roles per channel (subtree-wide product grants); `deepHierarchy` declares none. */
 export type DeepElevated = { readonly [C in DeepChannelType]?: readonly (typeof deepChannelRoles)[C][number][] };
 
-/**
- * By default every intermediate ancestor of `item` is nullable, so rows attach at any depth.
- * Suites covering nullable boundaries pass a narrower list to keep `course` non-null. `task` is
- * a fixed-depth sibling product for declared-parent fallback assertions.
- */
+/** By default `item` attaches at any depth; `task` is a fixed-depth sibling for declared-parent fallback checks. */
 export const makeDeepHierarchy = (
   itemNullableAncestors: readonly DeepNullableAncestor[] = ['project', 'courseSection', 'course'],
   elevated: DeepElevated = {},
@@ -64,15 +57,12 @@ export const deepDraftHierarchy = makeDeepHierarchy(undefined, { organization: [
 /** `deepHierarchy` with every role elevated: each product grant reaches its channel's whole subtree. */
 export const deepSubtreeHierarchy = makeDeepHierarchy(undefined, deepChannelRoles);
 
-/** Passed to the permission engine and the scope compiler. The app's product bindings name the app's types: none applies. */
+/** No product binding applies to the deep hierarchy: the app's bindings name the app's types. */
 export const deepOverrides: PermissionCheckOptions = { hierarchy: deepHierarchy, productBindings: [] };
 
 type DeepCells = Partial<Record<EntityActionType, PolicyCellInput>>;
 
-/**
- * One policy row of `entityType` (`item`, or `user` for whom each role sees) per channel level and role the hierarchy
- * declares; `cellsFor` decides its cells (omitted actions deny).
- */
+/** One policy row of `entityType` per channel level and role; an action `cellsFor` omits denies. */
 export const deepItemPolicies = (
   cellsFor: (channelType: DeepChannelType, role: string) => DeepCells,
   overrides: HierarchyOverrides = deepOverrides,

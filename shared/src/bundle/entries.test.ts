@@ -47,7 +47,7 @@ describe('safePath', () => {
     expect(safePath(path)).toBe(safe);
   });
 
-  // A writer refuses a path `safePath` would change: one it made itself must pass
+  // A writer refuses a path `safePath` would change: a path `safePath` made must pass
   it.each([
     `files/${'é'.repeat(200)} name..pdf`,
     'e\u0000́.md',
@@ -75,7 +75,7 @@ describe('safePath', () => {
     },
   );
 
-  // The packer evaluates template variables in a file's path and the zip's name: one would name another file or the job.
+  // The packer evaluates template variables in a path or the zip's name: a variable could name another file or the job.
   it('leaves no template variable in a path or a name it made', () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: Transloadit variables are the input under test
     expect(safePath('files/${file.url}/$${assembly.id}.pdf')).toBe('files/_{file.url}/$_{assembly.id}.pdf');

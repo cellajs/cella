@@ -37,7 +37,7 @@ it('leaves a request to a traced port without a span, and gives a request to any
     flushOnShutdown: true,
   });
   otel.start();
-  // The instrumentation patches `http` once a module requires it after the SDK is made, as the backend's dependencies do.
+  // The instrumentation patches `http` once a module requires it after the SDK is made, as backend dependencies do.
   createRequire(import.meta.url)('node:http');
 
   try {

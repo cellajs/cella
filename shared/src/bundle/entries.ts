@@ -7,11 +7,11 @@ export type BundleFileEntry = {
   attachmentId: string;
   /** Absent reads the original. */
   variant?: BundleFileVariant;
-  /** The file's size, which volume planning counts; absent counts as 0. */
+  /** Absent counts as 0. */
   bytes?: number;
 };
 
-/** One file of a bundle, at a path inside its zip: text the browser composed, or a stored file the packer fetches by id. */
+/** A file inside a bundle's zip: text the browser composed, or a stored file the packer fetches by id. */
 export type BundleEntry = BundleTextEntry | BundleFileEntry;
 
 export const isFileEntry = (entry: BundleEntry): entry is BundleFileEntry => 'attachmentId' in entry;
@@ -26,7 +26,7 @@ const isControl = (code: number): boolean => code < 0x20 || (code >= 0x7f && cod
 // A right-to-left override shows `gpj.exe` as `exe.jpg`
 const bidiControls = /[‎‏‪-‮⁦-⁩]/g;
 
-// Windows opens a device for these names, whatever their extension
+// Windows opens a device for these names, also with an extension
 const windowsDeviceName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
 /** UTF-8 bytes of `text`, without encoding it; a lone surrogate counts as the 3 bytes of the U+FFFD it encodes as. */
@@ -81,7 +81,7 @@ export const withoutControls = (text: string): string =>
     .filter((char) => !isControl(char.codePointAt(0) ?? 0))
     .join('');
 
-/** One path segment any system unpacks as written, NFC and within the caps, the extension kept; `file` when nothing is left. A name it made comes back unchanged. */
+/** A path segment any system unpacks as written, `file` when nothing is left; a name it made comes back unchanged. */
 export const safeFileName = (name: string): string => {
   // Stripped before NFC: a control removed after it would leave a letter and its accent uncomposed
   const cleaned = withoutControls(name)
@@ -104,7 +104,7 @@ export const safePath = (path: string): string =>
     .map(safeFileName)
     .join('/') || 'file';
 
-/** Whether `path` is one `safePath` made: a writer refuses any other, never rewrites it. */
+/** Whether `safePath` leaves `path` unchanged: a writer refuses any other path and never rewrites it. */
 export const isSafeBundlePath = (path: string): boolean => path.length > 0 && safePath(path) === path;
 
 /** The key two paths collide on when unpacked: NFC and lowercase, as a case-insensitive file system compares them. */
@@ -118,7 +118,7 @@ export interface TakenPaths {
 
 export const takenPaths = (): TakenPaths => ({ keys: new Set(), nextCopy: new Map() });
 
-/** A `safePath` path, or the first free `name (2).ext`, `name (3).ext` when `taken` holds it in any letter case; adds it to `taken`. */
+/** `path` or, when `taken` holds it in any letter case, the first free `name (n).ext`; adds the result to `taken`. */
 export const uniquePath = (path: string, taken: TakenPaths): string => {
   const key = bundlePathKey(path);
   let candidate = path;

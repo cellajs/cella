@@ -16,17 +16,14 @@ export type ChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T e
 
 export type EntityKind = 'user' | 'channel' | 'product';
 
-/** A row's non-null ancestor, as the row-location methods of {@link EntityHierarchy} resolve it. */
+/** A row's non-null ancestor. */
 export interface ResolvedAncestor<C extends string = string> {
-  /** Ancestor channel type (e.g. 'project'). */
+  /** Ancestor channel type. */
   type: C;
-  /** The row's id column for it (e.g. 'projectId'). */
   idColumn: `${C}Id`;
-  /** Non-null ancestor row id. */
   id: string;
 }
 
-// What the builder stores per entity; the builder's options and the hierarchy's getters document each field.
 interface UserEntry {
   kind: 'user';
 }
@@ -83,13 +80,10 @@ class EntityHierarchyBuilder<
     );
   }
 
-  /**
-   * The tenant-bound spine: required exactly once, before any other channel, and the only
-   * parentless entity. Every channel and product below it carries `organizationId`.
-   */
+  /** The tenant spine: required exactly once, before any other channel. */
   organization<const RO extends readonly RoleFromRegistry<TRoles>[]>(options: {
     roles: RO;
-    /** Roles whose product grants cover the whole organization; see {@link channel}. */
+    /** Roles whose product grants cover the whole organization. */
     elevated?: readonly RO[number][];
     /** Lets an organization start as a draft; see {@link channel}. */
     drafts?: ChannelDrafts<RO[number]>;
@@ -128,34 +122,19 @@ class EntityHierarchyBuilder<
     );
   }
 
-  /** A channel below the organization (`parent` is the organization or a channel under it). */
+  /** A channel below the organization. */
   channel<N extends string, P extends TChannels, const RO extends readonly RoleFromRegistry<TRoles>[]>(
     name: N,
     options: {
       parent: P;
       roles: RO;
-      /**
-       * Organization role each of this channel's roles escalates to when a membership here
-       * auto-creates the organization membership row. Complete when declared (every role must be
-       * mapped, no implicit fallback). A channel without the map cannot auto-create organization
-       * memberships (insertMemberships throws).
-       */
+      /** Role of the organization membership a membership here creates; without the map, `insertMemberships` throws. */
       organizationRoles?: Record<RO[number], TRoleMap['organization']>;
-      /**
-       * Roles of this channel whose product grants cover its whole subtree; undeclared roles
-       * grant only rows homed at this level. Compiled into {@link EntityHierarchy.elevatedGrants}.
-       */
+      /** Roles whose product grants cover the channel's subtree; other roles grant only rows homed at this channel. */
       elevated?: readonly RO[number][];
-      /**
-       * Lets the channel start as a draft. Invitations for `prepareRoles` go out at once, so those
-       * people can set it up; the rest wait until it is published.
-       */
+      /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
       drafts?: ChannelDrafts<RO[number]>;
-      /**
-       * The role a form preselects, such as the invite form. Undeclared, it is the least privileged role. The server never
-       * reads it: a membership nobody picks a role for takes the least privileged role, which every inviter may hand out.
-       * Read through {@link EntityHierarchy.getDefaultRole}.
-       */
+      /** The role a form preselects, by default the least privileged one; the server never reads it. */
       defaultRole?: RO[number];
     },
   ): EntityHierarchyBuilder<TRoles, TChannels | N, TProducts, TParentMap & { [K in N]: P }, TNullableMap, TRoleMap & { [K in N]: RO[number] }> {
@@ -190,7 +169,6 @@ class EntityHierarchyBuilder<
     );
   }
 
-  /** The default role must be one of the channel's own roles. */
   private validateDefaultRole(name: string, roles: readonly string[], defaultRole?: string): void {
     if (defaultRole === undefined || roles.includes(defaultRole)) return;
     throw new Error(`EntityHierarchy: channel "${name}" names unknown default role "${defaultRole}". Own roles: ${roles.join(', ')}`);
@@ -207,7 +185,6 @@ class EntityHierarchyBuilder<
     }
   }
 
-  /** Each elevated role must be one of the channel's own roles. */
   private validateElevated(name: string, roles: readonly string[], elevated?: readonly string[]): void {
     if (!elevated) return;
     for (const role of elevated) {
@@ -237,7 +214,6 @@ class EntityHierarchyBuilder<
       }
     }
 
-    // Complete when declared: a partial map is a config error, caught here at build time.
     const unmapped = roles.filter((role) => organizationRoles[role] === undefined);
     if (unmapped.length > 0) {
       throw new Error(
@@ -248,10 +224,9 @@ class EntityHierarchyBuilder<
   }
 
   /**
-   * `parent` is the product's home channel: a non-null `<channel>Id` column and the
-   * most-specific link permissions and public-read inheritance read. `nullableAncestors`
-   * lets a row attach above it. `drafts` says its rows can be drafts, its author's alone until published: its table
-   * then carries `publishedAt`, which the backend checks at load. @see README.md
+   * `parent` is the home channel, with a non-null id column; `nullableAncestors` lets a row attach above `parent`.
+   * With `drafts`, a row is its author's alone until published, and its table must carry `publishedAt`.
+   * @see README.md
    */
   product<N extends string, P extends TChannels, const NA extends readonly TChannels[] = []>(
     name: N,
@@ -321,10 +296,7 @@ class EntityHierarchyBuilder<
     return chain;
   }
 
-  /**
-   * Each must be part of the strict ancestor chain, and the organization must stay non-null:
-   * counters, seq scoping and permissions all need at least the organization id.
-   */
+  /** The organization id stays non-null: counters, seq scoping and permissions need it. */
   private validateNullableAncestors(name: string, parent: string, nullableAncestors?: readonly string[]): void {
     if (!nullableAncestors?.length) return;
 
@@ -348,10 +320,7 @@ class EntityHierarchyBuilder<
   }
 }
 
-/**
- * A built entity hierarchy: each entity's kind, parent and roles, and the row-location rules (home channel, id-path)
- * every service shares. Methods are arrow fields, so a destructured one keeps `this`.
- */
+/** A built entity hierarchy: its methods are arrow fields to keep `this` when destructured. */
 export class EntityHierarchy<
   TRoles extends { all: readonly string[] } = { all: readonly string[] },
   TChannels extends string = string,
@@ -360,8 +329,7 @@ export class EntityHierarchy<
   TNullableMap extends Record<string, string> = Record<string, string>,
   TRoleMap extends Record<string, string> = Record<string, string>,
 > {
-  /** Phantom carriers, type-only with no runtime value: strict parent (null = organization),
-   * per-product nullable-ancestor union, and per-channel role union. */
+  /** Phantom carriers of the generics: type-only, with no runtime value. */
   declare readonly _parentMap: TParentMap;
   declare readonly _nullableMap: TNullableMap;
   declare readonly _roleMap: TRoleMap;
@@ -370,18 +338,12 @@ export class EntityHierarchy<
   private readonly ancestorCache = new Map<string, readonly string[]>();
   private readonly descendantsCache = new Map<string, readonly (TChannels | TProducts)[]>();
 
-  /** The role registry the hierarchy was built over. */
   readonly roles: TRoles;
   readonly channelTypes: readonly TChannels[];
   readonly productTypes: readonly TProducts[];
   readonly allTypes: readonly ('user' | TChannels | TProducts)[];
-  /** Id-column key per entity type; `appConfig.entityIdColumnKeys` is derived from this. */
   readonly idColumnKeys: { readonly [K in 'user' | TChannels | TProducts]: `${K}Id` };
-  /**
-   * Compiled `${channelType}:${role}` keys of every declared elevated role: the value the
-   * permission engine, SQL scope compiler, SSE dispatch and frontend view derivation consume.
-   * Empty when no channel declares elevation: every product grant is then home-scoped.
-   */
+  /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
   readonly elevatedGrants: ReadonlySet<string>;
 
   constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
@@ -433,9 +395,8 @@ export class EntityHierarchy<
   };
 
   /**
-   * The last declared role: roles are declared most to least privileged, and this one opens least. Security rules
-   * read it: the role every inviter may hand out (`mayAssignRole`), a brought-along membership's fallback, an LTI
-   * admission's and an institution sign-in's. What a form preselects is {@link getDefaultRole}. Throws for non-channels.
+   * Roles are declared most to least privileged: the last declared role is the one every inviter may assign.
+   * @throws Error for a type that is not a channel.
    */
   readonly getLeastPrivilegedRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
     const roles = this.getRoles(channelType);
@@ -445,8 +406,8 @@ export class EntityHierarchy<
   };
 
   /**
-   * The role the invite and API key forms preselect: the channel's `defaultRole`, else its least privileged role. Only
-   * forms read it. Throws for non-channels.
+   * The role a form preselects: the channel's `defaultRole`, else its least privileged role; only forms read it.
+   * @throws Error for a type that is not a channel.
    */
   readonly getDefaultRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
     const entry = this.entities.get(channelType);
@@ -461,17 +422,13 @@ export class EntityHierarchy<
     return role;
   };
 
-  /**
-   * Whether `role` ranks above `other` in the channel's declaration order, the order that decides who may grant what
-   * (`mayAssignRole`). A role the channel does not declare, and no role at all, rank below every declared one.
-   */
+  /** Whether `role` ranks above `other` in declaration order; an undeclared role or null ranks last. */
   readonly outranks = (channelType: string, role: string, other: string | null): boolean => {
     const roles: readonly string[] = this.getRoles(channelType);
     const rank = (value: string | null) => (value !== null && roles.includes(value) ? roles.indexOf(value) : roles.length);
     return rank(role) < rank(other);
   };
 
-  /** True when the channel or product declares `drafts`, so its rows can be unpublished. */
   readonly canDraft = (entityType: string): boolean => {
     const entry = this.entities.get(entityType);
     return (entry?.kind === 'channel' || entry?.kind === 'product') && !!entry.drafts;
@@ -483,11 +440,7 @@ export class EntityHierarchy<
     return entry?.kind === 'channel' ? ((entry.drafts?.prepareRoles ?? []) as readonly ChannelRole<TRoleMap, TRoles, T>[]) : [];
   };
 
-  /**
-   * Explicit organization role a membership role escalates to when it auto-creates the
-   * organization membership row; undefined when the channel declares no mapping for it
-   * (insertMemberships treats that as a programming error and throws).
-   */
+  /** The organization role that the channel's `organizationRoles` maps `role` to, or undefined. */
   readonly getOrganizationRole = (channelType: string, role: string): ChannelRole<TRoleMap, TRoles, 'organization'> | undefined => {
     const entry = this.entities.get(channelType);
     if (entry?.kind !== 'channel') return undefined;
@@ -500,7 +453,7 @@ export class EntityHierarchy<
     return entry && entry.kind !== 'user' ? (entry.parent as TChannels | null) : null;
   };
 
-  /** Most-specific to organization: task gives ['project', 'organization']. */
+  /** Most-specific first, the organization last. */
   readonly getOrderedAncestors = (entityType: string): readonly TChannels[] => {
     const cached = this.ancestorCache.get(entityType);
     if (cached) return cached as readonly TChannels[];
@@ -520,12 +473,11 @@ export class EntityHierarchy<
     return (entry.nullableAncestors ?? []) as readonly TChannels[];
   };
 
-  /** Whether `ancestor` is in the strict parent chain of `entityType`. */
   readonly hasAncestor = (entityType: string, ancestor: string): boolean => {
     return this.getOrderedAncestors(entityType).includes(ancestor as TChannels);
   };
 
-  /** The channels and products whose `parent` is `channelType`, in declaration order. */
+  /** Direct children, in declaration order. */
   readonly getChildren = (channelType: string): readonly (TChannels | TProducts)[] => {
     const children: (TChannels | TProducts)[] = [];
     for (const [name, entry] of this.entities) {
@@ -552,8 +504,7 @@ export class EntityHierarchy<
     return frozen;
   };
 
-  // Row location: home attribution and path computation. The home and the path read a row's
-  // ancestor ids through `resolveNonNullAncestors`, so they agree by construction.
+  // The home and the path both read ancestor ids through `resolveNonNullAncestors`, which makes them agree.
 
   /** All non-null ancestors of a row, most-specific → root. */
   readonly resolveNonNullAncestors = (entityType: string, row: Record<string, unknown>): ResolvedAncestor<TChannels>[] => {
@@ -566,18 +517,14 @@ export class EntityHierarchy<
     return ancestors;
   };
 
-  /** Whether a row of `entityType` is the channel `channelId` or, by its ancestor id columns, a row inside it. */
   readonly isAtOrInside = (entityType: string, row: Record<string, unknown>, channelId: string): boolean =>
     row.id === channelId || this.getOrderedAncestors(entityType).some((type) => row[entityIdColumnKey(type)] === channelId);
 
-  /** The row's effective home channel id: deepest non-null ancestor. Null when every ancestor id is null. */
+  /** The row's home channel id: its deepest non-null ancestor id, or null when every ancestor id is null. */
   readonly resolveDeepestAncestorId = (entityType: string, row: Record<string, unknown>): string | null =>
     this.resolveNonNullAncestors(entityType, row)[0]?.id ?? null;
 
-  /**
-   * Homes under the deepest-non-null rule: the declared parent, plus each further ancestor while
-   * everything below it is nullable. A row never attaches above a non-nullable ancestor.
-   */
+  /** Channels a row can be homed at: its ancestors from the parent up to the first non-nullable ancestor, inclusive. */
   readonly possibleHomeChannels = (entityType: string): TChannels[] => {
     const nullable = new Set(this.getNullableAncestors(entityType));
     const homes: TChannels[] = [];
@@ -588,11 +535,7 @@ export class EntityHierarchy<
     return homes;
   };
 
-  /**
-   * The ancestor id columns of a new `entityType` row homed at a channel row: the channel's own id at its level, the
-   * ids above it copied from the channel row (a null one too), null below it. A column the channel row lacks stays
-   * absent. Null when `channelType` is not an ancestor of `entityType`.
-   */
+  /** Ancestor id columns for a new `entityType` row homed at `channel`; null when `channelType` is not its ancestor. */
   readonly ancestorIdsHomedAt = (entityType: string, channelType: string, channel: Record<string, unknown>): Record<string, string | null> | null => {
     const ancestors: readonly string[] = this.getOrderedAncestors(entityType);
     const depth = ancestors.indexOf(channelType);
@@ -608,7 +551,7 @@ export class EntityHierarchy<
     return ids;
   };
 
-  /** A product row's path: its non-null ancestor ids, organization first. Null when the organization id is missing. */
+  /** A product row's path: its non-null ancestor ids, organization first; null without an organization id. */
   readonly computeProductPath = (entityType: string, row: Record<string, unknown>): string | null => {
     const ancestors = this.resolveNonNullAncestors(entityType, row);
     // A row without the organization id has no addressable subtree.
@@ -619,7 +562,7 @@ export class EntityHierarchy<
       .join('/');
   };
 
-  /** A channel row's path: its ancestors' path, as a product's, plus its own id; for the organization, just its own id. */
+  /** A channel row's path: its non-null ancestor ids, organization first, then its own id. */
   readonly computeChannelPath = (entityType: string, row: Record<string, unknown>): string | null => {
     const id = row.id;
     if (typeof id !== 'string' || !id) return null;
@@ -628,12 +571,7 @@ export class EntityHierarchy<
     return ancestors === null ? null : `${ancestors}/${id}`;
   };
 
-  /**
-   * SQL twin of {@link computeChannelPath}, kept adjacent and held identical by the path parity tests. Produces the
-   * generated-column expression `"organization_id"::text || COALESCE('/' || "course_id"::text, '') || ... || '/' || "id"::text`.
-   * It updates atomically on reparenting, skips nullable intermediate ancestors, and requires a non-null organization.
-   * Channel tables store this expression as a generated column.
-   */
+  /** SQL twin of `computeChannelPath` for the generated path column; the path parity tests keep both identical. */
   readonly pathColumnSql = (entityType: string): string => {
     const [root, ...deeper] = [...this.getOrderedAncestors(entityType)].reverse();
     if (root === undefined) return `"id"::text`;
@@ -652,7 +590,7 @@ export class EntityHierarchy<
   };
 }
 
-/** Starts an app's hierarchy declaration over its role registry (`hierarchy-config.ts`). */
+/** Starts an app's hierarchy declaration over its role registry. */
 export function createEntityHierarchy<R extends { all: readonly string[] }>(roles: R): EntityHierarchyBuilder<R, never, never> {
   return new EntityHierarchyBuilder(roles);
 }

@@ -6,8 +6,8 @@ import { buildPolicyIndex } from '../permissions/engine/check.ts';
 import type { EntityActionPermissions } from '../permissions/types.ts';
 
 /**
- * The role a suite's plain member holds in a channel below the organization: the least privileged of its type that reads
- * the channel and, where `entityType` may home, creates it there. Undefined when no role of the type does both.
+ * The least privileged role that reads the channel and, where `entityType` may home, creates it there.
+ * @returns undefined when no role of the channel type does both.
  */
 export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityType = 'attachment') => {
   const isHome = hierarchy.possibleHomeChannels(entityType).includes(channelType);
@@ -18,11 +18,7 @@ export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityT
     .find((role) => grants(channelType, 'read', role) && (!isHome || grants(entityType, 'create', role)));
 };
 
-/**
- * A suite calls this at its top to declare the member's attachment policy its assertions assume: the organization
- * member's, and in each channel below the organization that homes attachments, that of the role `memberRoleIn` names,
- * which `joinAttachmentHome` gives a member when the organization role is not elevated.
- */
+/** Call at a suite's top: each test runs with `permissions` merged into a plain member's attachment policies. */
 export function assumeMemberAttachmentPolicy(permissions: Partial<EntityActionPermissions>) {
   const memberRole = hierarchy.getDefaultRole('organization');
   const policyIndex = buildPolicyIndex(policyMatrix, 'attachment');

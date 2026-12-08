@@ -11,12 +11,11 @@ export interface BundleVolume {
 
 export type VolumeRefusal = 'too_many_volumes' | 'too_many_text_entries' | 'text_too_large' | 'file_too_large' | 'invalid_size' | 'duplicate_path';
 
-/** The volumes, or why the bundle cannot be packed; `path` names the entry a refusal is about, when one is. */
+/** The volumes, or why the bundle cannot be packed; `path` names the entry the refusal is about, if any. */
 export type VolumePlan = { volumes: BundleVolume[] } | { refusal: VolumeRefusal; path?: string };
 
 type Sized = { entry: BundleEntry; bytes: number };
 
-/** What a volume holds, or what entries would add to one, along each cap. */
 type Tally = { files: number; texts: number; textBytes: number; bytes: number };
 
 const byPath = (a: Sized, b: Sized) => (a.entry.path < b.entry.path ? -1 : a.entry.path > b.entry.path ? 1 : 0);
@@ -39,10 +38,7 @@ const tallyOf = (items: readonly Sized[], start: Tally = { files: 0, texts: 0, t
   return tally;
 };
 
-/**
- * Splits entries into volumes within `limits`: root text and `firstVolume` into volume 1, each top-level folder whole
- * where it fits. A volume ends at the first cap a folder would pass: files, text entries, text bytes or bytes.
- */
+/** Splits entries into volumes: root text and `firstVolume` in volume 1, each top-level folder whole where it fits. */
 export function planVolumes(
   entries: readonly BundleEntry[],
   limits: BundleLimits = bundleLimits,

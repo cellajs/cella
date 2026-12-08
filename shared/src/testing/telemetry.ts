@@ -12,7 +12,7 @@ export const collectingExporter = (spans: ReadableSpan[]): SpanExporter => ({
   forceFlush: async () => {},
 });
 
-/** A logger built through `createLogger` as the services build theirs, writing its lines to memory. */
+/** A logger built through `createLogger` like the services' loggers, that writes its lines to memory. */
 export const collectingLogger = (redactPaths: readonly string[]) => {
   const lines: string[] = [];
   const logger = createLogger({
@@ -25,7 +25,7 @@ export const collectingLogger = (redactPaths: readonly string[]) => {
   return { logger, lines, parsed: () => lines.map((line) => JSON.parse(line) as Record<string, unknown>) };
 };
 
-/** The error Drizzle throws for a failed query when the client sets `paramsInErrors`: the SQL and the values in the message. */
+/** The error Drizzle throws for a failed query when the client sets `paramsInErrors`. */
 class DrizzleQueryError extends Error {
   query: string;
   params: unknown[];
@@ -39,9 +39,9 @@ class DrizzleQueryError extends Error {
 }
 
 /**
- * A failed lookup by a secret value, as Drizzle throws it: the SQL and the value (spanning two lines) in its message
- * and so in its stack, the database's error as its cause. `cause` may quote the secret, as a unique violation's
- * `detail` does. The secret is built at run time: a test proves it never reaches its output.
+ * A failed lookup by a secret value in the shape Drizzle throws; the value spans two lines of the message.
+ * The secret is built at run time: a test proves it never reaches the output.
+ * @param cause - The database's error; it may quote the secret, like a unique violation's `detail`.
  */
 export function failedLookup(
   cause: (secret: string) => Error = () => Object.assign(new Error('invalid byte sequence for encoding "UTF8": 0x00'), { code: '22021' }),

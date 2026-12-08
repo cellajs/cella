@@ -50,7 +50,6 @@ describe('getEventLoopLagMs', () => {
     getEventLoopLagMs();
     histogram.mean = ms(520);
 
-    // The window with the burst ends. The loop is idle from here on.
     vi.advanceTimersByTime(windowMs);
     expect(histogram.reset).toHaveBeenCalledTimes(1);
     histogram.mean = idle;

@@ -7,10 +7,8 @@ import { checkMark, crossMark } from '../src/utils/console.ts';
 import { portListeners } from './port-listeners.ts';
 
 /**
- * Ends this checkout's dev stack, found through its dev ports: the services, Vite, Storybook and Drizzle Studio. Each
- * listener ends through the pnpm that started it, which ends every script of its run, the watchers without a port
- * included. Ending the listener alone leaves its `tsx --watch` parent, which starts it again on the next save. The
- * database container stays, and a stack on other ports, another checkout's or the developer's, keeps running.
+ * Ends the pnpm run behind each listener on this checkout's dev ports: `tsx --watch` restarts a listener ended alone.
+ * The database container and a stack on other ports keep running.
  */
 const ports = [
   ...new Set([
@@ -37,13 +35,10 @@ if (os.platform() !== 'win32') {
 }
 const ownGroup = processes.get(process.pid)?.pgid;
 
-/** pnpm itself, as its binary or as the script node or a shell runs; a path into `node_modules/.pnpm` is no match. */
+/** True for pnpm's binary or its script run by node or a shell; a path into `node_modules/.pnpm` is no match. */
 const runsPnpm = (args: string) => /^(\S+\s+)?(\S*\/)?pnpm(\.[cm]?js)?(\s|$)/.test(args);
 
-/**
- * What `process.kill` ends for a listener: the nearest pnpm above it, or, when that pnpm is gone, the listener's
- * process group, where the rest of its run waits. A negative number is a group.
- */
+/** The nearest pnpm above `listener`, else the negative id of its process group, which holds the rest of its run. */
 function stackOf(listener: number): number {
   for (let pid = processes.get(listener)?.ppid; pid && pid > 1; pid = processes.get(pid)?.ppid) {
     if (runsPnpm(processes.get(pid)?.args ?? '')) return pid;
@@ -70,7 +65,7 @@ for (const [target, targetPorts] of targets) {
   try {
     process.kill(target);
   } catch (error) {
-    // It ended since the process table was read: ending one stack can end another's listener.
+    // The target ended after the process table was read: ending one stack can end another's listener.
     if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
   }
   const what =

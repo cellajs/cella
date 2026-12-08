@@ -21,18 +21,10 @@ const yjsTokenPayloadSchema = z.object({
 
 export type YjsTokenPayload = z.infer<typeof yjsTokenPayloadSchema>;
 
-/**
- * The reason lets callers log by severity. `expired` is routine and self-healing: the token lapses
- * on a long-lived editor socket and the client reconnects with a fresh one. `bad_signature` and
- * `malformed` mean a mismatched key pair, truncation or tampering; `malformed` also answers a token
- * naming a product type this app no longer declares.
- */
+/** `expired` is routine; the others mean a key mismatch or tampering, `malformed` also a dropped product type. */
 export type VerifyYjsTokenResult = { ok: true; payload: YjsTokenPayload } | { ok: false; reason: 'malformed' | 'bad_signature' | 'expired' };
 
-/**
- * The Ed25519 signing key for the backend's key material: any string of at least 32 characters, from which the
- * key's seed derives by HKDF-SHA256, so a generated random secret serves as the key.
- */
+/** The Ed25519 signing key derived by HKDF-SHA256 from key material: any string of at least 32 characters. */
 export function yjsTokenSigningKey(material: string): KeyObject {
   const seed = Buffer.from(hkdfSync('sha256', material, '', keyDerivationInfo, 32));
   return createPrivateKey({ key: Buffer.concat([pkcs8Ed25519Prefix, seed]), format: 'der', type: 'pkcs8' });
@@ -50,12 +42,7 @@ export function yjsTokenVerifyKey(publicKey: string): KeyObject {
   return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' });
 }
 
-/**
- * The token names the one entity the user may edit and its tenant scope, so the relay verifies
- * access locally with no call back to the backend. The backend signs with the Ed25519 private key and the relay
- * verifies with the public key alone, so neither the relay nor anything it holds can mint a token. Format:
- * base64url(JSON payload) + '.' + base64url(the Ed25519 signature over the encoded payload).
- */
+/** Signs a token proving one user may edit one entity; the relay holds the public key alone and can never mint one. */
 export function signYjsToken(params: Omit<YjsTokenPayload, 'exp'>, signingKey: KeyObject, ttlMs: number): string {
   const payload: YjsTokenPayload = { ...params, exp: Date.now() + ttlMs };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');

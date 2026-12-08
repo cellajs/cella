@@ -2,45 +2,32 @@ import { appConfig } from '../config-builder/app-config.ts';
 import { isUuid } from '../utils/entity-id.ts';
 import { isOriginIn } from '../utils/url-origin.ts';
 
-/**
- * What a media block's `url` may reference. An upload is named by its attachment id or by a storage key under the
- * document's own organization; re-hosted media by its URL on the asset CDN. Everything else, an external URL included,
- * is `invalid` and renders nothing.
- */
+/** What a media block's `url` may name; any other value, external URLs included, is `invalid` and renders nothing. */
 export type MediaRef = { kind: 'attachment'; id: string } | { kind: 'orgKey'; key: string } | { kind: 'asset'; url: string } | { kind: 'invalid' };
 
 /** The document a reference sits in. */
 export interface MediaRefContext {
-  /**
-   * Organization whose upload prefix an `orgKey` must lie under (a system document, such as a newsletter, passes the
-   * system upload prefix); without one no key is valid.
-   */
+  /** Organization whose upload prefix an `orgKey` must lie under; without one, no key is valid. */
   organizationId?: string | null;
 }
 
 /** `.` and `..` segments, also percent-encoded: a URL resolving the key would climb out of the prefix. */
 const isDotSegment = (segment: string) => ['.', '..'].includes(segment.toLowerCase().replaceAll('%2e', '.'));
 
-/**
- * A backslash or an encoded slash, which a resolver may treat as a path separator, or a control character, which a URL
- * parser drops (so `.\t.` resolves as `..`).
- */
+/** Some resolvers split on a backslash or an encoded slash; a URL parser drops control characters (`.\t.` is `..`). */
 const separatorLikePattern = /[\\\p{Cc}]|%2f|%5c/iu;
 
-/**
- * Whether `key` lies under the organization's upload prefix. The upload token signs `<organizationId>/<userId>` as the
- * storage path, so every object the app stores for an organization starts there; a leading slash is tolerated.
- */
+/** Whether `key` lies under the organization's prefix: the upload token signs the path `<organizationId>/<userId>`. */
 export const isOrganizationKey = (key: string, organizationId: string): boolean => {
   const path = key.startsWith('/') ? key.slice(1) : key;
   if (!organizationId || !path.startsWith(`${organizationId}/`) || separatorLikePattern.test(path)) return false;
   return !path.split('/').some(isDotSegment);
 };
 
-/** An asset is an immutable content-hash object, a SHA-256 hex name with a raster extension, at the CDN root or in an organization's `link-cards` folder. */
+/** An immutable SHA-256-named raster image at the CDN root or in an organization's `link-cards` folder. */
 const assetPathPattern = /^\/(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/link-cards\/)?[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/;
 
-/** An asset URL in canonical form only (origin plus path), so the string checked is the URL a browser requests. */
+/** Canonical form only (origin plus path): the string checked is the URL a browser requests. */
 const isAssetUrl = (ref: string): boolean => {
   const origin = appConfig.mediaAssetOrigin;
   if (!origin || !isOriginIn(ref, [origin])) return false;

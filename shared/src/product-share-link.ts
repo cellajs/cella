@@ -8,8 +8,7 @@ const frontendOrigin = new URL(appConfig.frontendUrl).origin;
 const linkOrigin = redirectedApexOrigin(new URL(frontendOrigin).hostname, appConfig.domain) ?? frontendOrigin;
 
 /**
- * The link a row's share code opens: `/{code}/{letter}{number}` for a numbered type, `/{code}` for another type or a row
- * not numbered yet. The tail names the row for a reader and grants nothing: the code alone opens it.
+ * A row's share link: the code alone opens the row, and the `/{letter}{number}` tail only names it for a reader.
  * @param number - The row's number in its home channel; 0 or absent where it has none.
  */
 export const productShareLink = (code: string, entityType: ProductEntityType, number = 0): string => {
@@ -18,8 +17,8 @@ export const productShareLink = (code: string, entityType: ProductEntityType, nu
 };
 
 /**
- * The app page a share link sends a browser on to: the row's tenant and type in the path, its code in the fragment,
- * which no server receives and no `Referer` carries. `share` is no tenant id, which has six characters.
+ * The app page behind a share link: its code is in the fragment, which no server receives and no `Referer` carries.
+ * `share` cannot be a tenant id: a tenant id has six characters.
  */
 export const sharedRowUrl = (tenantId: string, entityType: ProductEntityType, code: string): string =>
   `${frontendOrigin}/share/${tenantId}/${entityType}#code=${code}`;

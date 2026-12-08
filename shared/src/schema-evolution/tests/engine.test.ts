@@ -4,8 +4,7 @@ import { defineLens } from '../define.ts';
 
 const doc = 'doc' as ProductEntityType;
 
-// Inject synthetic lenses so the engine can be exercised without shipping a real
-// (schema-breaking) lens. Ordinal = index + 1.
+// Synthetic lenses (ordinal = index + 1): shipping a real lens would break the wire schema.
 vi.mock('../lens-list', () => ({
   lenses: [
     defineLens({

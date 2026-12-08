@@ -1,2 +1,2 @@
-/** A literal string as a RegExp source: every pattern character escaped, so the expression matches the text itself. */
+/** Escapes every pattern character: the RegExp source matches `text` literally. */
 export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

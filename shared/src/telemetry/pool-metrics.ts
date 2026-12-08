@@ -1,6 +1,5 @@
 import { type Meter, ValueType } from '@opentelemetry/api';
 
-/** The counts a pg `Pool` keeps of its connections. */
 interface PoolCounts {
   totalCount: number;
   idleCount: number;
@@ -12,16 +11,13 @@ interface PoolCounts {
 export interface ObservedPool {
   /** Reported as `db.client.connection.pool.name`. */
   name: string;
-  /**
-   * Imports the pg pool at each collection: a service's tracing module runs before its database module loads pg.
-   * Anything but a pool, such as the undefined of a process without a database, reports nothing.
-   */
+  /** Loads the pool at each collection, since tracing starts before pg loads; anything but a pool reports nothing. */
   load: () => Promise<unknown>;
 }
 
 const isPool = (value: unknown): value is PoolCounts => typeof value === 'object' && value !== null && 'totalCount' in value && 'options' in value;
 
-/** Reports a pool's connections by the database client conventions: in use and idle, its maximum, and requests waiting for one. */
+/** Reports a pool's connections by the database client conventions. */
 export function registerPoolMetrics(meter: Meter, { name, load }: ObservedPool): void {
   const count = meter.createObservableUpDownCounter('db.client.connection.count', {
     description: 'Connections of the pool in the state the state attribute names.',

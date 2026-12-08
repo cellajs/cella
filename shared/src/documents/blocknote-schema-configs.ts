@@ -22,15 +22,12 @@ export const checklistItemConfig = {
 
 /** What a media block knows about its file, written when the file enters the document. */
 const mediaPropSchema = {
-  /** The attachment entity the file was uploaded as, empty for a file without a row. Derivation and lifecycle code read it and never parse URLs. */
+  /** Attachment id of the file, empty without an attachment row; derivation and lifecycle code never parse URLs. */
   attachmentId: { default: '' as string },
   /** Pixel size of the source image, 0 when unknown: renderers reserve the box before the image loads. */
   width: { default: 0 as number },
   height: { default: 0 as number },
-  /**
-   * MIME type of the file, empty when unknown. Never `contentType`: BlockNote writes each prop as a `data-` attribute
-   * on the block's element, where `data-content-type` holds the block's own type.
-   */
+  /** Empty when unknown; a `contentType` prop would collide with the `data-content-type` attribute BlockNote sets. */
   mimeType: { default: '' as string },
   /** Byte size of the file, 0 when unknown. */
   size: { default: 0 as number },
@@ -43,10 +40,7 @@ const withMediaProps = <C extends { propSchema: Record<string, unknown> }>(confi
   propSchema: { ...config.propSchema, ...mediaPropSchema },
 });
 
-/**
- * The four file-carrying blocks. Every schema that round-trips a shared Y.Doc (the editor and the Yjs relay) builds
- * them from these configs, so their ProseMirror node specs stay identical.
- */
+/** Shared by every schema that round-trips a Y.Doc: their ProseMirror node specs must stay identical. */
 export const mediaBlockConfigs = {
   audio: withMediaProps(createAudioBlockConfig({})),
   file: withMediaProps(createFileBlockConfig()),
@@ -54,7 +48,7 @@ export const mediaBlockConfigs = {
   video: withMediaProps(createVideoBlockConfig({})),
 } satisfies Record<MediaBlockType, unknown>;
 
-/** The block types an app's schemas add to or replace in BlockNote's defaults: a schema that lacks one does not compile. */
+/** Block types the schemas add to or replace in BlockNote's defaults; a schema missing any of them fails to compile. */
 export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard';
 
 /** From the page's `og:type`, as the API answers it. */
@@ -64,9 +58,9 @@ export const linkCardTypeValues = ['link', 'article', 'video'] as const;
 const linkCardFetchStatusValues = ['pending', 'ok', 'failed'] as const;
 
 /**
- * A link shown as a card: what the API read of the page when it was pasted. Every write path checks its props against
- * `safeLinkCardProps` (validate-block-media-urls) and every render reads them through it: an `image` or `icon` only as
- * an asset URL, a link only as http(s).
+ * A link shown as a card, with what the API read of the page when it was pasted.
+ * Every write and render checks its props with `safeLinkCardProps`:
+ * `image` and `icon` only as asset URLs, a link only as http(s).
  */
 export const linkCardConfig = {
   type: 'linkCard' as const,
@@ -112,7 +106,7 @@ export const mentionConfig = {
   content: 'none' as const,
 };
 
-/** Shared so the `language` attribute behaves identically everywhere. Aliases also name VS Code modes and file extensions, which a pasted block stores as their key. */
+/** Aliases also cover VS Code modes and file extensions: a pasted block stores its language as the matching key. */
 export const codeBlockConfig = {
   indentLineWithTab: true,
   defaultLanguage: 'text' as const,

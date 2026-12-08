@@ -1,4 +1,4 @@
-/** The read budget of every GET route without a limiter of its own (`readLimiter`): `points` reads per `duration` seconds. */
+/** The `readLimiter` budget of a GET route without a limiter of its own: `points` reads per `duration` seconds. */
 export const readBudget = { points: 1000, duration: 300 };
 
 /** The share of the read budget the client's warm-up and viewed scopes leave to what the user opens. */
@@ -13,5 +13,5 @@ export const streamPingMs = 30_000;
 /** The largest page a list returns and the size of a range fetch: a larger `maxPageSize` coerces down to it. */
 export const pageSizeCap = 1000;
 
-/** The most updates one batch update carries: the route refuses more, and the client sends a longer run of queued updates in parts. */
+/** The most updates one batch update carries: the route refuses more, and the client splits a longer queue. */
 export const batchUpdateMax = 50;

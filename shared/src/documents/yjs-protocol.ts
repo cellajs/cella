@@ -1,36 +1,29 @@
-/**
- * Message types on the relay socket: y-websocket's sync and awareness, and the relay's own. `Generation` is the
- * document's generation, sent before every handshake answer.
- */
+/** Relay message types: `Sync` and `Awareness` are y-websocket's; `Generation` precedes each handshake answer. */
 export const yjsMessageTypes = {
   Sync: 0,
   Awareness: 1,
   Generation: 4,
   /**
-   * Empty body, to the sender alone, after each of its Step2 or Update frames the relay logged, found empty or dropped
+   * Empty body to the sender alone, after each of its Step2 or Update frames the relay logs, finds empty or drops
    * as covered by a pending reply.
    */
   Saved: 5,
   /**
-   * One varUint of `yjsRefusals`, to every socket of the session when the entity's verdict on the document as it stands
-   * changes, and right after the `Generation` of each handshake answer.
+   * One varUint of `yjsRefusals`, to every socket of the session when the entity's refusal of the document changes.
+   * Also sent right after the `Generation` of each handshake answer.
    */
   Refusal: 6,
   /**
-   * From the client, one varString: a fresh token for the socket's document, fetched from the token route. The relay
-   * moves the socket's deadline to its expiry, and closes the socket with `TokenInvalid` for a token that does not
-   * verify or names another user or document.
+   * From the client, one varString: a fresh token, whose expiry becomes the socket's deadline.
+   * The relay closes the socket with `TokenInvalid` for a token that fails to verify or names another user or document.
    */
   Renewal: 7,
 } as const;
 
-/** How long a token the backend signs lives: the relay closes a socket at its token's expiry unless the client renewed it. */
+/** Lifetime of a Yjs token; the relay closes a socket at its token's expiry unless the client renews the token. */
 export const yjsTokenTtlMs = 90 * 1000;
 
-/**
- * How old a client's token gets before it fetches a fresh one for its socket. A tab hidden for minutes wakes its timers
- * once a minute, which still renews inside the token's life.
- */
+/** Age at which a client renews its token: a hidden tab, whose timers wake once a minute, still renews in time. */
 export const yjsTokenRenewMs = 40 * 1000;
 
 /** Why the entity refuses the document as it stands; `None` once a later window was written. */
@@ -51,16 +44,16 @@ export const yjsCloseCodes = {
   Unavailable: 4503,
 } as const;
 
-/** The fragment a collaborative editor binds in its document, and the one the server converts descriptions through. */
+/** The Yjs fragment name, shared by the collaborative editor and the server's description conversion. */
 export const yjsFragmentName = 'document-store';
 
-/** The presence field naming the blocks a client uploads files into (a `YjsUploadsClaim`): other editors show them as uploading. */
+/** The presence field that holds a client's `YjsUploadsClaim`: other editors show the claimed blocks as uploading. */
 export const yjsUploadsField = 'uploads';
 
-/** The blocks a claim lists at most: the relay drops a presence state past 4 KB whole, its cursor and name with it. */
+/** Most blocks a claim lists: the relay drops a presence state over 4 KB entirely, cursor and name included. */
 export const yjsMaxClaimedBlocks = 40;
 
-/** A client's uploads: its user's id, the first blocks they go into, and `more` when it uploads into blocks past those. */
+/** A client's uploads: its user's id, the first blocks they go into, and `more` when more blocks follow. */
 export interface YjsUploadsClaim {
   by: string | null;
   blocks: string[];

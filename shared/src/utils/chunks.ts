@@ -1,5 +1,5 @@
 /**
- * Splits items into runs of `size` in their order, the last run holding what is left; no run for no items.
+ * Splits items, in order, into runs of `size`, the last run holding the rest; an empty list gives no run.
  * @param size A positive whole number.
  */
 export const chunks = <T>(items: readonly T[], size: number): T[][] =>

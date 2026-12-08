@@ -4,10 +4,9 @@ import type { RetentionConfig } from './config-builder/types.ts';
 export type RetentionKey = keyof RetentionConfig;
 
 /**
- * What a period counts from. `end` is a revocation or else the expiry, `removal` the removal of the row a record
- * belongs to, `cap` a per-user cap beyond which the least recent rows go, `replacement` the moment a newer version or a
- * delete replaces a stored copy, `completion` the moment work the row tracks finished, such as an export ready to
- * download, and `lastChange` its last write or else its creation.
+ * `end` counts from a revocation, else the expiry; `lastChange` from the last write, else the creation.
+ * `removal` is the removal of the row a record belongs to, `cap` a per-user cap past which the least recent rows go,
+ * `replacement` a newer version or a delete replacing a stored copy, `completion` the end of the work the row tracks.
  */
 export type RetentionAnchor =
   | 'creation'
@@ -33,7 +32,7 @@ export interface RetentionPeriod {
   anchor: RetentionAnchor;
 }
 
-/** A period a job applies: it ends at the job's next run. */
+/** A period a job applies, effective at the job's next run after the period ends. */
 export interface RetentionRule extends RetentionPeriod {
   /** A key of `RetentionSchedule.jobs`. */
   job: string;
@@ -50,9 +49,8 @@ export interface RetentionRecord extends RetentionRule {
 }
 
 /**
- * The lifecycle of an entity type of the hierarchy. An `account` and a `channel` go at their delete, a channel with
- * everything in it. A `tenant` is held after its delete, restorable by a system admin. A `product` is held as a hidden
- * tombstone that tells absent clients of the delete, restorable by no one.
+ * The lifecycle of an entity type: an `account` or a `channel` goes at its delete, a channel with all it holds.
+ * A deleted `tenant` is held, restorable by a system admin; a deleted `product` stays a tombstone no one restores.
  */
 export interface RetentionEntity {
   entityType: string;

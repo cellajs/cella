@@ -1,4 +1,4 @@
-/** Up to two initials of a name: the first letter or digit of its first and of its last word. A single word gives one, no name gives none. */
+/** First letter or digit of a name's first and last word; a single word gives one initial, no name gives none. */
 export const getInitials = (name?: string | null) => {
   const letters = (name ?? '')
     .normalize('NFC')

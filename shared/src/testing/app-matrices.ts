@@ -2,8 +2,7 @@ import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
 import { configurePermissions, type PermissionsConfigResult, type PolicyCallback, type PolicyCellInput } from '../permissions/index.ts';
 
-// Two hierarchies and policy matrices copied from apps built on the template. Only such hierarchies produce the
-// in-between, home-only and conditional read grants: the list SQL is proven against them.
+// Hierarchies copied from apps: only such hierarchies produce in-between, home-only and conditional read grants.
 
 type Cells = Partial<Record<EntityActionType, PolicyCellInput>>;
 type Channels<C extends string, R extends string> = Record<C, Record<R, (cells: Cells) => void>>;
@@ -22,7 +21,7 @@ const matrixOf = <C extends string, R extends string>(hierarchy: EntityHierarchy
 
 const projectsRoles = createRoleRegistry(['admin', 'member', 'guest'] as const);
 
-/** Workspaces and projects side by side under the organization; products live in a project; only organization admins are elevated. */
+/** Workspaces and projects side by side under the organization; only organization admins are elevated. */
 export const projectsMatrixFixture: MatrixFixture = (() => {
   const hierarchy = createEntityHierarchy(projectsRoles)
     .user()
