@@ -59,7 +59,7 @@ Four rules keep that safe:
 - **No existence leak.** A refusal tells nobody whether the entity exists.
 - **Scope from the row.** The document's tenant and organization come from the entity row, never from the token.
 
-Your module can close collaborative editing of a row its user may still update, such as a submission past its deadline, with `yjsEditable`. The token, pull and push routes then refuse that row as they refuse a user without edit rights, and the editor opens read-only.
+Your module can close collaborative editing of a row its user may still update, such as a submission past its deadline, with `yjsEditable`. The token, pull and push routes then refuse that row as they refuse a user without edit rights, and the editor opens read-only. A write of its description through the API, by REST or MCP, is refused too. The relay's own save is not: what its editors typed before their sockets closed, within a minute, is stored.
 
 ### Presence
 

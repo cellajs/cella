@@ -185,7 +185,10 @@ export interface BackendModule extends ModuleConfig {
   productEntity?: ProductEntityType;
   /** Yjs collab-session materializer for `productEntity`. */
   yjsMaterializer?: YjsMaterializer;
-  /** Refuses collaborative edits of a `productEntity` row the caller may update: the editor then opens read-only. */
+  /**
+   * Refuses collaborative edits and API writes of the description of a `productEntity` row the caller may update: the
+   * editor then opens read-only.
+   */
   yjsEditable?: YjsEditable;
   /** In-request reactions keyed by `<type>.<verb>`; a module may react to any tracked type, several to one event. */
   onMutation?: { [E in TrackedEventType]?: MutationHandler<E> };

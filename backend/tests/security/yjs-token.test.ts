@@ -1,4 +1,4 @@
-import { getYjsToken } from 'sdk';
+import { getYjsToken, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
 import { defineBackendModule } from '#/lib/module';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
+import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -104,6 +105,26 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     } finally {
       closedId = undefined;
     }
+  });
+
+  it('must not write the description of a row its module closes to collaborative editing through the API either', async () => {
+    const write = (ops: { name?: string; description?: string }) =>
+      call(updateAttachment, {
+        path: { ...ownScope(), attachmentId: ownersAttachment.id },
+        body: { ops, stx: mockStxFor(...Object.keys(ops)) },
+        headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
+      });
+    const stored = (await ownersAttachment.read())?.description;
+    closedId = ownersAttachment.id;
+    try {
+      const { error, response } = await write({ description: paragraph('past the deadline') });
+      await expectRefusal({ response, error }, 403, 'forbidden');
+      // Positive control: a write that leaves the description alone passes.
+      expect((await write({ name: 'renamed' })).response.status).toBe(200);
+    } finally {
+      closedId = undefined;
+    }
+    expect((await ownersAttachment.read())?.description).toBe(stored);
   });
 
   it("must not sign a token for another tenant's entity", async () => {

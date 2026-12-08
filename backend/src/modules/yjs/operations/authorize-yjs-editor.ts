@@ -1,8 +1,9 @@
 import type { ProductEntityType } from 'shared';
 import { buildSubjectFromEntity, checkAccess, type YjsDocScope } from 'shared';
-import type { OrgContext } from '#/core/context';
+import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { onBackendModuleRegister } from '#/lib/module';
+import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import type { EntityModel } from '#/tables';
@@ -15,6 +16,25 @@ const editableChecks = new Map<ProductEntityType, YjsEditable>();
 onBackendModuleRegister((module) => {
   if (module.productEntity && module.yjsEditable) editableChecks.set(module.productEntity, module.yjsEditable);
 });
+
+const inOrganization = (ctx: ActorContext): ctx is OrgContext => !!ctx.var.organization && !!ctx.var.organizationId;
+
+/**
+ * Refuses a write of the description of rows that their module's `yjsEditable` closes to the writer now, as the token
+ * route refuses their documents: a REST, batch or MCP update honours the closure without its operation repeating it.
+ * Each row is read again in the write's transaction, as the token route reads it, only when the module registered a check.
+ * @throws AppError 403 for a closed row, and for a write outside an organization's context, which the check reads.
+ */
+export const assertYjsEditable = async (ctx: ActorContext, entityType: ProductEntityType, ids: string[]): Promise<void> => {
+  const editable = editableChecks.get(entityType);
+  if (!editable || ids.length === 0) return;
+  const refusal = () => new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
+  if (!inOrganization(ctx)) throw refusal();
+  for (const id of ids) {
+    const entity = await resolveEntity(ctx, { entityType, identifier: id, tenantId: ctx.var.tenantId });
+    if (!entity || !(await editable(ctx, entity))) throw refusal();
+  }
+};
 
 interface AuthorizeYjsEditorOpts {
   entityType: ProductEntityType;
