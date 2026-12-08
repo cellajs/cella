@@ -1,10 +1,6 @@
 import { redirect } from '@tanstack/react-router';
 
-/**
- * Replaces id route params with the slugs a `beforeLoad` resolved, through a history-replacing redirect to the route
- * being entered: `'.'` resolves against the pending location, so a layout's rewrite keeps the path below it. The
- * params not overridden, the search and the hash carry over.
- */
+/** `to: '.'` resolves against the pending location: a layout's redirect keeps the path below the layout. */
 export const rewriteUrlToSlug = <T extends Record<string, string>>(params: T, slugOverrides: Partial<Record<keyof T, string>>) => {
   const newParams: Record<string, string> = { ...params };
   let hasChanges = false;

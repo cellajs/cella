@@ -8,7 +8,7 @@ const minute = 60 * 1000;
 
 type LockCallback = (lock: object | null) => unknown;
 
-/** Web Locks as far as the watcher asks: shared holds, and a request for the lock alone that is refused while anything holds it. */
+/** Web Locks as far as the watcher uses them. */
 function fakeLocks() {
   let holders = 0;
   return {

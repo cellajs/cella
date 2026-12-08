@@ -5,9 +5,8 @@ const isTextEditor = (element: Element | null) => {
 };
 
 /**
- * Sets a `text-editing` class on <body> while a touch device has a textarea or contenteditable focused, which unpins sticky
- * and fixed UI: a keyboard only shrinks the visual viewport, so panning brings UI pinned to the layout viewport over the text.
- * It follows focus, not the keyboard: Android's back gesture closes the keyboard while the editor keeps focus.
+ * Unpins sticky and fixed UI: a keyboard shrinks only the visual viewport, and panning brings pinned UI over the text.
+ * Follows focus, not the keyboard: Android's back gesture closes the keyboard while the editor keeps focus.
  */
 export const initTextEditingObserver = () => {
   let rafId = 0;
@@ -19,7 +18,7 @@ export const initTextEditingObserver = () => {
   };
 
   document.addEventListener('focusin', update);
-  // On focusout the next element has no focus yet: measured a frame later, moving between fields never flips the class
+  // The next element gets focus after focusout: a frame later, a move between fields keeps the class.
   document.addEventListener('focusout', () => {
     if (!rafId) rafId = requestAnimationFrame(update);
   });
