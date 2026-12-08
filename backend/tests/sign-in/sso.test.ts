@@ -355,6 +355,14 @@ describe('SSO sign-in through an institution', async () => {
     expect(await invitee(ownInvitation.id)).toBe(student.id);
   });
 
+  it("must not count an address on a subdomain of the connection's domains as proven", async () => {
+    const { connection } = await seedConnection();
+    const nested = 's.devries@med.hu.nl';
+
+    await expectRefusal(await signInThrough(connection.id, claimsOf({ email: nested })), 409, 'sso_email_unproven');
+    expect(await getUserByEmail(nested)).toHaveLength(0);
+  });
+
   it('must not provision a membership through an invitation elsewhere when the connection does not provision just in time', async () => {
     const { connection } = await seedConnection({ jitProvisioning: false });
     const elsewhere = await createTestOrganization();
