@@ -39,7 +39,7 @@ import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheCreate, cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
+import { createProductKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
 import { createCacheFinder, findCachedEntry } from '~/query/basic/find-in-list-cache';
@@ -61,15 +61,8 @@ import { createResourceError } from '~/utils/resource-error';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
 
-const baseKeys = createEntityKeys<AttachmentFilters>('attachment');
-const keys = {
-  ...baseKeys,
-  list: {
-    ...baseKeys.list,
-    filtered: (organizationId: string, filters: AttachmentFilters) => ['attachment', 'list', organizationId, filters] as const,
-  },
-};
-registerEntityQueryKeys('attachment', keys, ({ organizationId, tenantId, channelId, query }) =>
+const keys = createProductKeys<AttachmentFilters>('attachment');
+registerEntityQueryKeys(keys, ({ organizationId, tenantId, channelId, query }) =>
   listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId } }),
 );
 export const attachmentQueryKeys = keys;
@@ -224,7 +217,6 @@ export const attachmentCreateOptions: UseMutationOptions<
 };
 
 const attachmentUpdateOptions = productUpdateOptions({
-  entityType: 'attachment',
   keys,
   single: updateAttachmentMutationFn,
   many: batchUpdateAttachmentsMutationFn,

@@ -4,7 +4,7 @@ import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
 import type { ApiError } from '~/lib/api';
 import { cacheUpdate, cancelKeepingMark, writeKeepingMark } from '~/query/basic/cache-mutations';
-import type { ProductKeys } from '~/query/basic/create-query-keys';
+import type { EntityKeys } from '~/query/basic/create-query-keys';
 import { findInCache } from '~/query/basic/find-in-list-cache';
 import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
 import type { ItemData } from '~/query/basic/types';
@@ -19,8 +19,7 @@ import { createResourceError } from '~/utils/resource-error';
 type ProductRow = ItemData & { entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null };
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
-  entityType: ProductEntityType;
-  keys: ProductKeys;
+  keys: EntityKeys & { all: [ProductEntityType] };
   /** Passed to `mergeServerResponse`: per field, the columns the server stamps when it stores that field. */
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
 }
@@ -48,7 +47,7 @@ export function withQueuedEdits<TRow extends ItemData>(updateKey: readonly unkno
 }
 
 /** Writes an edit into the cached row of the org lists and the detail. */
-const patchCachedRow = (keys: ProductKeys, organizationId: string, row: ItemData, ops: object) => {
+const patchCachedRow = (keys: EntityKeys, organizationId: string, row: ItemData, ops: object) => {
   const patched = { ...withOps(row, ops), updatedAt: new Date().toISOString() };
   cacheUpdate(keys.list.org(organizationId), [patched]);
   writeKeepingMark(keys.detail.byId(row.id), () => patched);
@@ -56,13 +55,13 @@ const patchCachedRow = (keys: ProductKeys, organizationId: string, row: ItemData
 
 /** A product's update mutation, for its live hook and its offline-replay defaults: the edit shows at once, an error rolls it back unless the row was deleted meanwhile, and the stored row comes back through `mergeServerResponse`. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
-  entityType,
   keys,
   derivedKeys,
   single,
   many,
   batchable,
 }: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: TRow | undefined }> {
+  const [entityType] = keys.all;
   const findRow = (id: string) => findInCache<TRow>(entityType, id);
   const handleError = createResourceError(entityType);
 

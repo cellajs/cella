@@ -31,7 +31,7 @@ const touch = (row: Row, deleted = false) => {
 };
 
 // The server's range read as `seqRangeRead` serves it: after (afterSeq, afterId) in (seq, id) order, or after every row at afterSeq without an id
-registerEntityQueryKeys('attachment', createEntityKeys('attachment'), async ({ query: { afterSeq, afterId, untilSeq, maxPageSize } }) => {
+registerEntityQueryKeys(createEntityKeys('attachment'), async ({ query: { afterSeq, afterId, untilSeq, maxPageSize } }) => {
   server.beforeChunk(server.chunksServed++);
   const results = server.rows
     .filter((row) => (row.seq > afterSeq || (row.seq === afterSeq && afterId !== undefined && row.id > afterId)) && row.seq <= untilSeq)

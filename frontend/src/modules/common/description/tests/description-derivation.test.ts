@@ -12,7 +12,7 @@ const { patchCollaborativeDescription } = await import('~/modules/common/descrip
 type Row = { id: string; organizationId: string; description: string | null; summary: string; name: string };
 
 const keys = createEntityKeys('attachment');
-registerEntityQueryKeys('attachment', keys);
+registerEntityQueryKeys(keys);
 
 const row: Row = { id: 'att-1', organizationId: 'org-1', description: 'before', summary: 'before', name: 'Photo' };
 const detailKey = keys.detail.byId(row.id);

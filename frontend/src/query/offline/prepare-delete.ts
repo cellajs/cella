@@ -1,6 +1,6 @@
 import { onlineManager, type QueryKey } from '@tanstack/react-query';
 import { cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
-import type { ProductKeys } from '~/query/basic/create-query-keys';
+import type { EntityKeys } from '~/query/basic/create-query-keys';
 import { removePendingMutations } from '~/query/basic/invalidation-helpers';
 import { isUnsent } from '~/query/offline/mutation-queue';
 import { createRowsOf } from '~/query/offline/mutation-variables';
@@ -34,7 +34,7 @@ function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[
  * @returns Null when no row is left to delete on the server.
  */
 export function prepareProductDelete<TRow extends { id: string }, TVars>(
-  keys: ProductKeys,
+  keys: EntityKeys,
   listKey: QueryKey,
   rows: TRow[],
   toVariables: (rows: TRow[]) => TVars,

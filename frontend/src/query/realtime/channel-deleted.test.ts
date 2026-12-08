@@ -66,11 +66,11 @@ const noteKeys = createEntityKeys<Record<string, never>>(noteType);
 const stepKeys = createEntityKeys<Record<string, never>>(stepType);
 const projectKeys = createEntityKeys<Record<string, never>>(projectType);
 const sectionKeys = createEntityKeys<Record<string, never>>(sectionType);
-registerEntityQueryKeys(taskType, taskKeys);
-registerEntityQueryKeys(noteType, noteKeys);
-registerEntityQueryKeys(stepType, stepKeys);
-registerEntityQueryKeys(projectType, projectKeys);
-registerEntityQueryKeys(sectionType, sectionKeys);
+registerEntityQueryKeys(taskKeys);
+registerEntityQueryKeys(noteKeys);
+registerEntityQueryKeys(stepKeys);
+registerEntityQueryKeys(projectKeys);
+registerEntityQueryKeys(sectionKeys);
 
 const task = (id: string, projectId: string) => ({ id, organizationId: 'org-1', projectId });
 const section = (id: string, projectId: string) => ({ id, organizationId: 'org-1', projectId });

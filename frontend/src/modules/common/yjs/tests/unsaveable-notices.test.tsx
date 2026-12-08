@@ -38,7 +38,7 @@ const { queryClient } = await import('~/query/query-client');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-registerEntityQueryKeys('attachment', createEntityKeys('attachment'));
+registerEntityQueryKeys(createEntityKeys('attachment'));
 const db = bindLocalUserDb('user-notices');
 
 const scope = { entityType: 'attachment', entityId: 'att-1', tenantId: 'tenant-1', organizationId: 'org-1' } as const;

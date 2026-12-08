@@ -126,7 +126,7 @@ describe('catchup processor (view-driven)', () => {
       results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'fresh', seq: 6 }],
       totalSize: 1,
     }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
     const staleList = { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 };
     const answer = okViewResponse(6);
 
@@ -150,7 +150,7 @@ describe('catchup processor (view-driven)', () => {
   it('must not hold the cursor at a frontier no fetch can deliver: the next catchup fetches nothing', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-6', organizationId: 'org-1', seq: 6 }], totalSize: 1 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
     syncStore.getState().setOrgSeq('org-1', 'attachment', 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
@@ -165,7 +165,7 @@ describe('catchup processor (view-driven)', () => {
   it('a first connection refetches a list that was read before its stream was live and stores the frontier, from which the next one reads', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'renamed', seq: 43 }], totalSize: 1 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
     // A fresh profile. The route loader was first: its rows are from before the subscription, so the frontier cannot vouch for them.
     syncStore.getState().reset();
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'loaded' }], totalSize: 1 });
@@ -188,7 +188,7 @@ describe('catchup processor (view-driven)', () => {
   it('an opaque view falls back to invalidation of cached lists, no numbers consumed', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
 
     syncStore.getState().setOrgSeq('org-1', 'attachment', 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
@@ -211,8 +211,8 @@ describe('catchup processor (view-driven)', () => {
     const label = 'label' as ProductEntityType;
     const labelKeys = createEntityKeys<Record<string, never>>(label);
     const attachmentKeys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys(label, labelKeys, vi.fn());
-    registerEntityQueryKeys('attachment', attachmentKeys, vi.fn());
+    registerEntityQueryKeys(labelKeys, vi.fn());
+    registerEntityQueryKeys(attachmentKeys, vi.fn());
     syncStore.getState().setOrgSeq('org-1', label, 4);
     // What the cache held before: the host's copy of the label and the label's detail, both from before the rename.
     queryClient.setQueryData(attachmentKeys.list.org('org-1'), {
@@ -249,7 +249,7 @@ describe('catchup after the server rebuilt its sync books', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
     syncStore.getState().adoptGeneration(1, 0);
     // Sequence values were handed out again after the rebuild: 40 says nothing about the books the frontier 12 belongs to.
     syncStore.getState().setOrgSeq('org-1', 'attachment', 40);
@@ -305,7 +305,7 @@ describe('catchup after the device was away longer than the activity window', ()
     vi.useFakeTimers();
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
     syncStore.getState().adoptGeneration(1, 0);
     syncStore.getState().setOrgSeq('org-1', 'attachment', 40);
     syncStore.getState().markCaughtUp();
@@ -338,7 +338,7 @@ describe('catchup → fetch prioritizer fold', () => {
 
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'att-1', organizationId: 'org-1', seq: 9 }], totalSize: 1 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
 
     syncStore.getState().setOrgSeq('org-1', 'attachment', 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
@@ -364,7 +364,7 @@ describe('catchup → fetch prioritizer fold', () => {
 
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'att-1', organizationId: 'org-1', seq: 9 }], totalSize: 1 }));
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
 
     syncStore.getState().setOrgSeq('org-1', 'attachment', 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
@@ -484,7 +484,6 @@ describe('catchup processor: a new generation', () => {
   it('in a hidden tab marks every synced list and fetches nothing until the tab is shown, and then the viewed organization alone', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     registerEntityQueryKeys(
-      'attachment',
       keys,
       vi.fn(async () => ({ results: [], totalSize: 0 })),
     );
@@ -536,7 +535,7 @@ describe('catchup after a membership was gained while away', () => {
   it('refetches the cached lists of its organization', async () => {
     const { meKeys } = await import('~/modules/me/query');
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys('attachment', keys);
+    registerEntityQueryKeys(keys);
     const memberships = (...channelIds: string[]) => ({
       results: channelIds.map((channelId) => ({ organizationId: 'org-1', channelId })),
       totalSize: channelIds.length,

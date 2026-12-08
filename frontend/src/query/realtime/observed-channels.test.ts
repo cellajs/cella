@@ -42,7 +42,7 @@ const { isViewingPath } = await import('~/query/realtime/sync-priority');
 // The synthetic 'task' type exists only in this file's shared mock, hence the casts.
 const task = 'task' as EntityType;
 const taskKeys = createEntityKeys(task);
-registerEntityQueryKeys(task, taskKeys);
+registerEntityQueryKeys(taskKeys);
 
 /** Mount a headless observer matching the signal produced by a component rendering this query. */
 function observe(queryKey: readonly unknown[]): () => void {

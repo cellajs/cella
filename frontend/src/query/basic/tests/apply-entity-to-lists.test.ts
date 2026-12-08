@@ -1,6 +1,6 @@
 import '~/query/tests/query-client-env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { createProductKeys } from '~/query/basic/create-query-keys';
 import type { ItemData, OrgRoutableItemData } from '~/query/basic/types';
 
 // Base cella has only org-homed attachments; a real builder instance with an org-only hierarchy
@@ -29,22 +29,8 @@ const { spliceEntitiesIntoListCaches } = await import('~/query/basic/apply-entit
 
 const orgId = 'org-1';
 
-const keys = {
-  all: ['attachment'],
-  list: {
-    base: ['attachment', 'list'],
-    org: (o: string) => ['attachment', 'list', o],
-    filtered: (f: unknown) => ['attachment', 'list', f],
-    home: (o: string, h?: string) => ['attachment', 'list', o, h ?? o],
-  },
-  detail: { base: ['attachment', 'detail'], byId: (id: string) => ['attachment', 'detail', id] },
-  create: ['attachment', 'create'],
-  update: ['attachment', 'update'],
-  delete: ['attachment', 'delete'],
-} as unknown as EntityQueryKeys;
-
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
-registerEntityQueryKeys('attachment', keys);
+registerEntityQueryKeys(createProductKeys('attachment'));
 
 const homeKey = ['attachment', 'list', orgId, orgId];
 const filteredKey = ['attachment', 'list', orgId, { q: 'foo' }];

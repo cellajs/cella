@@ -29,7 +29,7 @@ const list = (...results: Row[]): QueryData<Row> => ({ results, totalSize: resul
 const names = (data: unknown) => (data as { results: Row[] } | undefined)?.results.map(({ id, name }) => `${id}:${name}`).sort();
 
 let rangeRows: Row[] = [];
-registerEntityQueryKeys('attachment', keys, async () => list(...rangeRows));
+registerEntityQueryKeys(keys, async () => list(...rangeRows));
 
 /** A read that answers when the test calls `answer`; `started` resolves once the query called it. */
 function heldRead() {

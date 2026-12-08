@@ -38,7 +38,7 @@ const cursor = () => syncStore.getState().getOrgSeq('org-1', 'attachment');
 describe('fetch-prioritizer', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    registerEntityQueryKeys('attachment', createEntityKeys('attachment'));
+    registerEntityQueryKeys(createEntityKeys('attachment'));
     syncStore.getState().reset();
     // reachedSeq Infinity = full delivery (reaches any untilSeq) unless a test overrides it.
     fetchRangeAndPatch.mockResolvedValue({ status: 'ok', items: [], reachedSeq: Number.POSITIVE_INFINITY });

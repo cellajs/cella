@@ -35,7 +35,7 @@ type OrganizationFilters = Omit<ListFilters<NonNullable<ListOrganizationsData['q
 
 const keys = createEntityKeys<OrganizationFilters>('organization');
 
-registerEntityQueryKeys('organization', keys);
+registerEntityQueryKeys(keys);
 
 const findOrganizationInCache = createCacheFinder<Organization>('organization');
 

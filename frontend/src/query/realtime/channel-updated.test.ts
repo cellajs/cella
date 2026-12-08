@@ -47,8 +47,8 @@ await import('~/modules/entities/entities-module');
 // The synthetic type exists only in this file's shared mock, hence the cast.
 const projectKeys = createEntityKeys<Record<string, never>>('project' as ChannelEntityType);
 const organizationKeys = createEntityKeys<Record<string, never>>('organization');
-registerEntityQueryKeys('project' as ChannelEntityType, projectKeys);
-registerEntityQueryKeys('organization', organizationKeys);
+registerEntityQueryKeys(projectKeys);
+registerEntityQueryKeys(organizationKeys);
 
 const projectList = projectKeys.list.org('org-1');
 const organizationList = organizationKeys.list.base;

@@ -72,7 +72,7 @@ const filteredRow = () => queryClient.getQueryData<{ results: TaskRow[] }>(filte
 
 /** The range fetch answers with these rows: the seq path of a stream notification or a catchup gap. */
 function serverReturns(...items: TaskRow[]) {
-  registerEntityQueryKeys(task, keys, async () => ({ results: items, totalSize: items.length }));
+  registerEntityQueryKeys(keys, async () => ({ results: items, totalSize: items.length }));
 }
 
 function seedCaches(item: TaskRow, { withDetail = true } = {}) {
@@ -111,7 +111,7 @@ describe('a remote change of a row with a pending mutation', () => {
     buildPendingUpdate('task-1');
     serverReturns(row('server', { stx: written({ description: 'T2' }) }));
 
-    const { status } = await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
+    const { status } = await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     expect(status).toBe('ok');
     for (const cached of [detail(), homeRow(), filteredRow()]) expect(cached?.description).toBe('optimistic');
@@ -127,7 +127,7 @@ describe('Yjs-owned fields on a server row', () => {
       // The relay has not saved yet: the server row holds the older body under the seeded row's stamp.
       serverReturns(row('older'));
 
-      await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
+      await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
       const copies = [detail(), homeRow(), filteredRow()].filter((copy) => copy !== undefined);
       expect(copies).toHaveLength(withDetail ? 3 : 2);
@@ -140,7 +140,7 @@ describe('Yjs-owned fields on a server row', () => {
     patchCollaborativeDescription(task, row('older'), 'newer');
     serverReturns(row('saved', { stx: written({ description: 'T2' }) }));
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
+    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     for (const cached of [detail(), homeRow(), filteredRow()]) {
       expect(cached).toMatchObject({ description: 'saved', stx: { fieldTimestamps: { description: 'T2' } } });
@@ -153,7 +153,7 @@ describe('Yjs-owned fields on a server row', () => {
     // Another user's write of a different field: the stale row stamps that field alone.
     serverReturns(row('created', { name: 'Reordered', stx: written({ name: 'T5' }) }));
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
+    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     expect(detail()).toMatchObject({ description: 'edited', name: 'Reordered' });
     expect(homeRow()).toMatchObject({ description: 'edited', name: 'Reordered' });
@@ -164,7 +164,7 @@ describe('Yjs-owned fields on a server row', () => {
     const { stx: _stx, ...withoutStx } = row('server');
     serverReturns(withoutStx as TaskRow);
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
+    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     expect(detail()?.description).toBe('server');
     expect(homeRow()?.description).toBe('server');
@@ -175,11 +175,11 @@ describe('Yjs-owned fields on a server row', () => {
     seedCaches(row('patched', { summary: 'patched summary' }));
     serverReturns(row('older', { summary: 'older summary' }));
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 }, keys);
+    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
     expect(homeRow()).toMatchObject({ description: 'patched', summary: 'patched summary' });
 
     serverReturns(row('saved', { summary: 'saved summary', stx: written({ description: 'T2' }) }));
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 5, untilSeq: 6 }, keys);
+    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 5, untilSeq: 6 });
     expect(homeRow()).toMatchObject({ description: 'saved', summary: 'saved summary' });
     expect(detail()).toMatchObject({ description: 'saved', summary: 'saved summary' });
   });

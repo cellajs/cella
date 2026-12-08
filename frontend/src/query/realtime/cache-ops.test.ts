@@ -45,7 +45,7 @@ describe('realtime cache ops', () => {
 
   it('removes tombstone rows returned by seq range fetch', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys('attachment', keys, async () => ({
+    registerEntityQueryKeys(keys, async () => ({
       results: [{ id: 'attachment-1', organizationId: 'org-1', deletedAt: '2026-06-16T20:00:00.000Z' }],
       totalSize: 1,
     }));
@@ -56,7 +56,7 @@ describe('realtime cache ops', () => {
       totalSize: 1,
     });
 
-    const { status } = await fetchRangeAndPatch('attachment', 'org-1', 'tenant-1', { afterSeq: 3, untilSeq: 4 }, keys);
+    const { status } = await fetchRangeAndPatch('attachment', 'org-1', 'tenant-1', { afterSeq: 3, untilSeq: 4 });
 
     expect(status).toBe('ok');
     expect(queryClient.getQueryData(keys.detail.byId('attachment-1'))).toBeUndefined();
@@ -65,7 +65,7 @@ describe('realtime cache ops', () => {
 
   it('a new row lands only in the list of its home channel: its deepest non-null ancestor, else the organization', async () => {
     const keys = createEntityKeys<Record<string, never>>(TASK);
-    registerEntityQueryKeys(TASK, keys, async () => ({
+    registerEntityQueryKeys(keys, async () => ({
       results: [
         { id: 'task-1', organizationId: 'org-1', projectId: 'project-1', name: 'project level' },
         { id: 'task-2', organizationId: 'org-1', projectId: null, name: 'org level' },
@@ -77,7 +77,7 @@ describe('realtime cache ops', () => {
     queryClient.setQueryData(keys.list.home('org-1', 'project-2'), { results: [], totalSize: 0 });
     queryClient.setQueryData(keys.list.home('org-1'), { results: [], totalSize: 0 });
 
-    const { status } = await fetchRangeAndPatch(TASK, 'org-1', 'tenant-1', { afterSeq: 2, untilSeq: 4 }, keys);
+    const { status } = await fetchRangeAndPatch(TASK, 'org-1', 'tenant-1', { afterSeq: 2, untilSeq: 4 });
 
     expect(status).toBe('ok');
     const ids = (key: readonly unknown[]) => queryClient.getQueryData<{ results: { id: string }[] }>(key)?.results.map((item) => item.id);
@@ -96,7 +96,7 @@ describe('realtime cache ops', () => {
       seq,
       ...extra,
     });
-    registerEntityQueryKeys(TASK, keys, async () => ({
+    registerEntityQueryKeys(keys, async () => ({
       results: [
         task('task-1', 5, { name: 'renamed' }),
         task('task-2', 6, { deletedAt: '2026-06-16T20:00:00.000Z' }),
@@ -112,7 +112,7 @@ describe('realtime cache ops', () => {
     });
     queryClient.setQueryData(keys.list.home('org-1', 'project-2'), { results: [], totalSize: 0 });
 
-    await fetchRangeAndPatch(TASK, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 9 }, keys);
+    await fetchRangeAndPatch(TASK, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 9 });
 
     const list = (projectId: string) =>
       queryClient.getQueryData<{ results: { id: string; name?: string }[]; totalSize: number }>(keys.list.home('org-1', projectId));
@@ -124,7 +124,7 @@ describe('realtime cache ops', () => {
 
   it('updates a cached row in place without invalidating filtered lists', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys('attachment', keys, async () => ({
+    registerEntityQueryKeys(keys, async () => ({
       results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'renamed' }],
       totalSize: 1,
     }));
@@ -135,7 +135,7 @@ describe('realtime cache ops', () => {
       totalSize: 1,
     });
 
-    await fetchRangeAndPatch('attachment', 'org-1', 'tenant-1', { afterSeq: 7, untilSeq: 8 }, keys);
+    await fetchRangeAndPatch('attachment', 'org-1', 'tenant-1', { afterSeq: 7, untilSeq: 8 });
 
     const filtered = queryClient.getQueryData<{ results: { id: string; name: string }[]; totalSize: number }>(filteredKey);
     expect(filtered?.results[0]?.name).toBe('renamed');
@@ -169,11 +169,11 @@ describe('realtime cache ops', () => {
   ] as const)('reports %s for %s and leaves the caches as they were', async (status, _case, range, rangeFetch) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys('attachment', keys, rangeFetch);
+    registerEntityQueryKeys(keys, rangeFetch);
     const cached = { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'old' }], totalSize: 1 };
     queryClient.setQueryData(keys.list.home('org-1'), cached);
 
-    const result = await fetchRangeAndPatch('attachment', 'org-1', 'tenant-1', range, keys);
+    const result = await fetchRangeAndPatch('attachment', 'org-1', 'tenant-1', range);
 
     expect(result.status).toBe(status);
     expect(queryClient.getQueryData(keys.list.home('org-1'))).toEqual(cached);
@@ -186,7 +186,7 @@ describe('details of rows a frame removes without naming them', () => {
 
   it('must not keep a cached detail of the type below the channel, and leaves those of another channel', () => {
     const keys = createEntityKeys<Record<string, never>>(TASK);
-    registerEntityQueryKeys(TASK, keys);
+    registerEntityQueryKeys(keys);
     const task = (id: string, projectId: string) => ({ id, organizationId: 'org-1', projectId });
     for (const [id, projectId] of [
       ['t1', 'p1'],
@@ -217,7 +217,7 @@ describe('filtered list refetch for a new row', () => {
 
   // Comment lists are declared to hold only rows whose itemId equals the filter's.
   function registerComments(items: { id: string; organizationId: string; itemId?: string }[]) {
-    registerEntityQueryKeys(comment, commentKeys, async () => ({ results: items, totalSize: items.length }));
+    registerEntityQueryKeys(commentKeys, async () => ({ results: items, totalSize: items.length }));
     registerEqualityFilterKeys(comment, ['itemId']);
   }
 
@@ -244,7 +244,7 @@ describe('filtered list refetch for a new row', () => {
     registerComments([newComment, { id: 'comment-3', organizationId: 'org-1', itemId: 'item-3' }]);
     seedLists({ ...lists, thirdItem: { itemId: 'item-3' } });
 
-    await fetchRangeAndPatch(comment, 'org-1', 'tenant-1', { afterSeq: 8, untilSeq: 10 }, commentKeys);
+    await fetchRangeAndPatch(comment, 'org-1', 'tenant-1', { afterSeq: 8, untilSeq: 10 });
 
     expect(isInvalidated(lists.otherItem)).toBe(false);
     expect(isInvalidated(lists.otherItemSorted)).toBe(false);
@@ -261,17 +261,17 @@ describe('filtered list refetch for a new row', () => {
   it('refetches a filtered list it cannot rule a new row out of: the row lacks the declared field, or the type declares none', async () => {
     registerComments([{ id: 'comment-4', organizationId: 'org-1' }]);
     seedLists({ otherItem: lists.otherItem });
-    await fetchRangeAndPatch(comment, 'org-1', 'tenant-1', { afterSeq: 10, untilSeq: 11 }, commentKeys);
+    await fetchRangeAndPatch(comment, 'org-1', 'tenant-1', { afterSeq: 10, untilSeq: 11 });
     expect(isInvalidated(lists.otherItem)).toBe(true);
 
     const taskKeys = createEntityKeys<Record<string, never>>(TASK);
-    registerEntityQueryKeys(TASK, taskKeys, async () => ({
+    registerEntityQueryKeys(taskKeys, async () => ({
       results: [{ id: 'task-9', organizationId: 'org-1', projectId: 'project-1', itemId: 'item-1' }],
       totalSize: 1,
     }));
     const otherItemTaskKey = [...taskKeys.list.org('org-1'), { itemId: 'item-2' }];
     queryClient.setQueryData(otherItemTaskKey, { results: [], totalSize: 0 });
-    await fetchRangeAndPatch(TASK, 'org-1', 'tenant-1', { afterSeq: 11, untilSeq: 12 }, taskKeys);
+    await fetchRangeAndPatch(TASK, 'org-1', 'tenant-1', { afterSeq: 11, untilSeq: 12 });
     expect(queryClient.getQueryState(otherItemTaskKey)?.isInvalidated).toBe(true);
   });
 });

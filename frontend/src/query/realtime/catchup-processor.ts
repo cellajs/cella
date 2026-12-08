@@ -1,7 +1,8 @@
 import type { CatchUpMyStreamResponse, ListMyMembershipsResponse } from 'sdk';
 import { appConfig, type ProductEntityType, syncAwayMarginDays } from 'shared';
 import { meKeys } from '~/modules/me/query';
-import { type EntityQueryKeys, getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import type { EntityKeys } from '~/query/basic/create-query-keys';
+import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/realtime/cache-ops';
@@ -212,7 +213,7 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
  * the next hint names only newer rows. Nothing fetched the updated rows, so the host lists refetch and the updated
  * rows' own cached details are marked; the hint's removals still propagate.
  */
-function settleOpaqueHint(organizationId: string, { embeddedProductType, update, untilSeq }: PropagationHint, keys: EntityQueryKeys): void {
+function settleOpaqueHint(organizationId: string, { embeddedProductType, update, untilSeq }: PropagationHint, keys: EntityKeys): void {
   const syncState = syncStore.getState();
   syncState.setOrgSeq(organizationId, embeddedProductType, Math.max(syncState.getOrgSeq(organizationId, embeddedProductType), untilSeq));
   if (update.length === 0) return;
@@ -227,5 +228,5 @@ function membershipChannelKeys(): Set<string> {
 }
 
 /** Mirrors the patch target of fetchRangeAndPatch: with nothing cached, a range fetch has nothing to patch. */
-const hasAnyCachedList = (keys: EntityQueryKeys, organizationId: string): boolean =>
+const hasAnyCachedList = (keys: EntityKeys, organizationId: string): boolean =>
   queryClient.getQueriesData({ queryKey: keys.list.org(organizationId) }).some(([, data]) => data !== undefined);

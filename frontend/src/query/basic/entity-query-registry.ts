@@ -1,17 +1,8 @@
 import { type EntityType, isProduct, type ProductEntityType, type SeqRange } from 'shared';
 import { pageSizeCap } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
+import type { EntityKeys } from '~/query/basic/create-query-keys';
 import type { ItemData } from '~/query/basic/types';
-
-/** Minimal query keys interface needed by stream handlers. */
-export interface EntityQueryKeys {
-  list: {
-    base: readonly unknown[];
-    org: (organizationId: string) => readonly unknown[];
-    home: (organizationId: string, homeChannelId?: string) => readonly unknown[];
-  };
-  detail: { base: readonly unknown[]; byId: (id: string) => readonly unknown[] };
-}
 
 /** The rows a range fetch asks for: an answer of exactly this many may truncate the range. */
 export const syncChunkSize = pageSizeCap;
@@ -48,7 +39,7 @@ type RangeFetch = (request: {
 }) => Promise<{ results: ItemData[]; totalSize: number }>;
 
 /** Registry decoupling entity modules from stream handlers: modules register keys at load time, stream/cache code looks them up by entityType. */
-const entityQueryKeysRegistry = new Map<EntityType, EntityQueryKeys>();
+const entityQueryKeysRegistry = new Map<EntityType, EntityKeys>();
 const rangeFetchRegistry = new Map<EntityType, RangeFetch>();
 const equalityFilterKeysRegistry = new Map<EntityType, readonly string[]>();
 
@@ -57,7 +48,8 @@ const sentinelHome = '__home__';
 const sentinelId = '__id__';
 
 /** Validates key builders against the list and detail shapes live routing requires, so a malformed custom key fails at startup and not during sync. */
-function validateKeyContract(entityType: EntityType, keys: EntityQueryKeys): void {
+function validateKeyContract(keys: EntityKeys): void {
+  const [entityType] = keys.all;
   const carries = (key: readonly unknown[], id: string) =>
     key.some((segment) => segment === id || (segment != null && typeof segment === 'object' && Object.values(segment).includes(id)));
   const fail = (builder: string, requirement: string): never => {
@@ -79,15 +71,16 @@ function validateKeyContract(entityType: EntityType, keys: EntityQueryKeys): voi
   if (!carries(detail, sentinelId)) fail('detail.byId(...)', 'carry the entity id');
 }
 
-/** Canonical list data must use home keys, because live sync placement and channel observation derive from that shape; hand-written keys fail validation. */
-export function registerEntityQueryKeys(entityType: EntityType, keys: EntityQueryKeys, rangeFetch?: RangeFetch): void {
-  validateKeyContract(entityType, keys);
+/** Registers keys under the entity type in `keys.all`. Canonical list data must use home keys, because live sync placement and channel observation derive from that shape; hand-written keys fail validation. */
+export function registerEntityQueryKeys(keys: EntityKeys, rangeFetch?: RangeFetch): void {
+  validateKeyContract(keys);
+  const [entityType] = keys.all;
   entityQueryKeysRegistry.set(entityType, keys);
   if (rangeFetch) rangeFetchRegistry.set(entityType, rangeFetch);
 }
 
 /** Throws if the entity type was not registered. All types must register before stream/cache code runs. */
-export function getEntityQueryKeys(entityType: EntityType): EntityQueryKeys {
+export function getEntityQueryKeys(entityType: EntityType): EntityKeys {
   const keys = entityQueryKeysRegistry.get(entityType);
   if (!keys) throw new Error(`No query keys registered for entity type: ${entityType}`);
   return keys;
@@ -95,7 +88,7 @@ export function getEntityQueryKeys(entityType: EntityType): EntityQueryKeys {
 
 /** The one guard for an entity type read back from a cache key or a stored record: true when a module registered its keys. */
 export function hasEntityQueryKeys(entityType: unknown): entityType is EntityType {
-  const registered: ReadonlyMap<unknown, EntityQueryKeys> = entityQueryKeysRegistry;
+  const registered: ReadonlyMap<unknown, EntityKeys> = entityQueryKeysRegistry;
   return registered.has(entityType);
 }
 

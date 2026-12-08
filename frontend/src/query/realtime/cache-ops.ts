@@ -3,9 +3,8 @@ import { asRecord } from 'shared/utils/as-record';
 import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
 import { spliceEntitiesIntoListCaches } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/basic/cache-mutations';
-import { isFilterSegment } from '~/query/basic/create-query-keys';
+import { type EntityKeys, isFilterSegment } from '~/query/basic/create-query-keys';
 import {
-  type EntityQueryKeys,
   getEntityQueryKeys,
   getEntityRangeFetch,
   getEqualityFilterKeys,
@@ -37,7 +36,7 @@ export function removeEntity(entityType: ProductEntityType, entityId: string, or
   cacheRemove(organizationId ? keys.list.org(organizationId) : keys.list.base, [{ id: entityId }]);
 }
 
-export function invalidateEntityDetail(entityId: string, keys: EntityQueryKeys, refetchType: 'active' | 'none' = 'active'): void {
+export function invalidateEntityDetail(entityId: string, keys: EntityKeys, refetchType: 'active' | 'none' = 'active'): void {
   queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId), refetchType });
 }
 
@@ -52,7 +51,7 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
 }
 
 /** Matches on the org tier of the key hierarchy as a direct prefix. */
-export function invalidateEntityListForOrg(keys: EntityQueryKeys, organizationId: string, refetchType: 'active' | 'none' | 'all' = 'active'): void {
+export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: string, refetchType: 'active' | 'none' | 'all' = 'active'): void {
   queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
 }
 
@@ -78,10 +77,10 @@ const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equa
  * Invalidates org-scoped lists whose key tail holds a filter object; canonical home lists have string-only tails and are patched directly.
  * A list whose declared equality filters exclude every new row keeps its data, see `registerEqualityFilterKeys`.
  */
-function invalidateFilteredLists(entityType: ProductEntityType, orgListKey: readonly unknown[], newRows: ItemData[]): void {
+function invalidateFilteredLists(entityType: ProductEntityType, organizationId: string, newRows: ItemData[]): void {
   const equalityKeys = getEqualityFilterKeys(entityType);
   queryClient.invalidateQueries({
-    queryKey: orgListKey,
+    queryKey: getEntityQueryKeys(entityType).list.org(organizationId),
     predicate: (query) => {
       const filters = query.queryKey.slice(2).filter(isFilterSegment);
       if (!filters.length) return false;
@@ -98,7 +97,8 @@ function invalidateFilteredLists(entityType: ProductEntityType, orgListKey: read
  * detail and rows new to a list guard against the cached copy read before any write.
  * @returns The rows every list lacked, so the caller can invalidate opaque filtered lists once.
  */
-function applyServerRows(entityType: ProductEntityType, rows: ItemData[], keys: EntityQueryKeys, organizationId: string): ItemData[] {
+function applyServerRows(entityType: ProductEntityType, rows: ItemData[], organizationId: string): ItemData[] {
+  const keys = getEntityQueryKeys(entityType);
   const tombstones = rows.filter(isSoftDeleted);
   const live = rows.filter((row) => {
     if (isSoftDeleted(row)) return false;
@@ -154,7 +154,6 @@ export async function fetchRangeAndPatch(
   organizationId: string,
   tenantId: string | null,
   range: SeqRange,
-  keys: EntityQueryKeys,
 ): Promise<RangeFetchResult> {
   if (!tenantId) {
     console.debug(`[CacheOps] No tenantId for ${entityType} range fetch, falling back to invalidation`);
@@ -182,10 +181,10 @@ export async function fetchRangeAndPatch(
       return failedRange('unsupported');
     }
 
-    const newRows = applyServerRows(entityType, items, keys, organizationId);
+    const newRows = applyServerRows(entityType, items, organizationId);
 
     // Filtered lists filter on the server, so one invalidation per flush lets the active ones refetch and place new rows.
-    if (newRows.length) invalidateFilteredLists(entityType, keys.list.org(organizationId), newRows);
+    if (newRows.length) invalidateFilteredLists(entityType, organizationId, newRows);
 
     if (items.length > 0) console.debug(`[CacheOps] Range fetch: ${label} patched ${items.length} entities`);
     const reachedSeq = items.reduce((max, item) => Math.max(max, seqOf(item) ?? 0), 0);

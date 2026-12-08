@@ -202,8 +202,7 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
   }
   const entry = { ...pending, afterSeq: cursor > 0 ? cursor : pending.afterSeq };
 
-  const keys = getEntityQueryKeys(productType);
-  const result = await cacheOps.fetchRangeAndPatch(productType, organizationId, tenantId, { afterSeq: entry.afterSeq, untilSeq }, keys);
+  const result = await cacheOps.fetchRangeAndPatch(productType, organizationId, tenantId, { afterSeq: entry.afterSeq, untilSeq });
 
   if (result.status === 'error' && entry.attempts + 1 < maxFlushAttempts) {
     requeue({ ...entry, attempts: entry.attempts + 1 }, retryBaseMs * 2 ** entry.attempts);

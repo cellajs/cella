@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
+import { createEntityKeys, type EntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 
 // The registry only needs an EntityType-shaped string; 'attachment' exists in every config.
@@ -11,17 +11,20 @@ describe('registerEntityQueryKeys key-contract validation', () => {
     const broken = {
       'a home key without the home-channel id': {
         ...keys,
-        list: { ...keys.list, home: (organizationId: string) => [entityType, 'list', organizationId] },
+        list: { ...keys.list, home: (organizationId: string) => [entityType, 'list', organizationId, organizationId] },
       },
       'a list key under another prefix': {
         ...keys,
-        list: { ...keys.list, home: (organizationId: string, homeChannelId?: string) => ['lists', entityType, organizationId, homeChannelId] },
+        list: {
+          ...keys.list,
+          home: (organizationId: string, homeChannelId?: string) => ['organization', 'list', organizationId, homeChannelId ?? organizationId],
+        },
       },
-      'a detail key without the entity id': { ...keys, detail: { ...keys.detail, byId: () => [entityType, 'detail'] } },
-    };
+      'a detail key without the entity id': { ...keys, detail: { ...keys.detail, byId: () => [entityType, 'detail', entityType] } },
+    } satisfies Record<string, EntityKeys>;
 
     for (const [name, brokenKeys] of Object.entries(broken)) {
-      expect(() => registerEntityQueryKeys(entityType, brokenKeys), name).toThrow(/createEntityKeys contract/);
+      expect(() => registerEntityQueryKeys(brokenKeys), name).toThrow(/createEntityKeys contract/);
     }
   });
 });

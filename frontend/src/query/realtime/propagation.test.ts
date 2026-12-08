@@ -50,8 +50,8 @@ describe('propagateEmbeddedProduct', () => {
   const label = (id: string, name: string, updatedAt: string) => ({ id, name, updatedAt });
 
   beforeEach(() => {
-    registerEntityQueryKeys(taskType, taskKeys, async () => ({ results: [], totalSize: 0 }));
-    registerEntityQueryKeys(labelType, labelKeys, async () => ({ results: [], totalSize: 0 }));
+    registerEntityQueryKeys(taskKeys, async () => ({ results: [], totalSize: 0 }));
+    registerEntityQueryKeys(labelKeys, async () => ({ results: [], totalSize: 0 }));
   });
   afterEach(() => queryClient.clear());
 

@@ -21,7 +21,7 @@ import { userStore } from '~/modules/user/user-store';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
-import { createEntityKeys } from '~/query/basic/create-query-keys';
+import { createProductKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
 import { createCacheFinder } from '~/query/basic/find-in-list-cache';
@@ -37,8 +37,8 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
-const keys = createEntityKeys<Record<string, never>>('bundle');
-registerEntityQueryKeys('bundle', keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
+const keys = createProductKeys<Record<string, never>>('bundle');
+registerEntityQueryKeys(keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
 export const bundleQueryKeys = keys;
 
 const handleError = createResourceError('bundle');
