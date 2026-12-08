@@ -39,6 +39,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
+import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
@@ -122,18 +123,6 @@ const setCachedResourceLink = (tenantId: string, channelId: string, linkId: stri
   queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(tenantId) });
 };
 
-/** Replaces one installation in the organization's cached list. */
-const setCachedInstallation = (path: QueryOrgContext, id: string, update: (installation: LtiInstallation) => LtiInstallation | null) =>
-  queryClient.setQueryData(ltiInstallationsQueryOptions(path).queryKey, (oldData) => {
-    if (!oldData) return oldData;
-    const results = oldData.results.flatMap((installation) => {
-      if (installation.id !== id) return [installation];
-      const updated = update(installation);
-      return updated ? [updated] : [];
-    });
-    return { ...oldData, results, totalSize: oldData.totalSize - (oldData.results.length - results.length) };
-  });
-
 /** Starts an LTI tool's registration: the answer is the address the registration frame opens. */
 export const useStartLtiToolRegistrationMutation = () =>
   useMutation<StartLtiToolRegistrationResponse, ApiError, MutationData<StartLtiToolRegistrationData>>({
@@ -146,7 +135,7 @@ export const useApproveLtiInstallationMutation = () =>
     mutationKey: ltiPlatformKeys.approve,
     mutationFn: ({ path }) => withStepUp(() => approveLtiInstallation({ path })),
     onSuccess: (approved, { path }) => {
-      setCachedInstallation(path, approved.id, () => approved);
+      cacheUpdate(ltiPlatformKeys.installations(path), [approved]);
       toaster.success(t('c:success.approve_lti_tool', { name: approved.name }));
     },
   });
@@ -162,7 +151,7 @@ export const useDeleteLtiInstallationMutation = () =>
       await withStepUp(() => deleteLtiInstallation({ path }));
     },
     onSuccess: (_, { path }) => {
-      setCachedInstallation(path, path.ltiInstallationId, () => null);
+      cacheRemove(ltiPlatformKeys.installations(path), [{ id: path.ltiInstallationId }]);
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
       queryClient.removeQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, path.ltiInstallationId) });
@@ -175,7 +164,9 @@ export const useSetLtiInstallationStatusMutation = () =>
     mutationKey: ltiPlatformKeys.setStatus,
     mutationFn: ({ path, body }) => withStepUp(() => updateServiceAccount({ path, body })),
     onSuccess: ({ id, status, updatedAt }, { path }) => {
-      setCachedInstallation(path, id, (installation) => ({ ...installation, status, updatedAt }));
+      const cached = queryClient.getQueryData(ltiInstallationsQueryOptions(path).queryKey)?.results.find((installation) => installation.id === id);
+      const updated: LtiInstallation | undefined = cached && { ...cached, status, updatedAt };
+      if (updated) cacheUpdate(ltiPlatformKeys.installations(path), [updated]);
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, id) });
@@ -192,7 +183,7 @@ export const useUpdateLtiInstallationMutation = () =>
     mutationKey: ltiPlatformKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateLtiInstallation({ path, body })),
     onSuccess: (updated, { path, body }) => {
-      setCachedInstallation(path, updated.id, () => updated);
+      cacheUpdate(ltiPlatformKeys.installations(path), [updated]);
       toaster.success(
         body.channelTypes
           ? t('c:success.update_lti_tab_channel_types', { name: updated.name })

@@ -14,6 +14,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { cacheCreate, cacheUpdate } from '~/query/lists/cache-mutations';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryOrgContext } from '~/query/types';
@@ -43,10 +44,7 @@ export const useCreateServiceAccountMutation = () =>
     mutationKey: serviceAccountKeys.create,
     mutationFn: ({ path, body }) => withStepUp(() => createServiceAccount({ path, body })),
     onSuccess: ({ serviceAccount, apiKey }, { path }) => {
-      queryClient.setQueryData(serviceAccountsQueryOptions(path).queryKey, (oldData) => {
-        if (!oldData) return oldData;
-        return { ...oldData, results: [serviceAccount, ...oldData.results], totalSize: oldData.totalSize + 1 };
-      });
+      cacheCreate(serviceAccountKeys.list(path), [serviceAccount]);
       // The secret never enters the cache; the listed row is the safe shape.
       if (apiKey) {
         const { secret: _secret, ...listed } = apiKey;
@@ -65,10 +63,7 @@ export const useRevokeApiKeyMutation = () =>
     mutationKey: serviceAccountKeys.revoke,
     mutationFn: ({ path }) => revokeApiKey({ path }),
     onSuccess: (revoked, { path }) => {
-      queryClient.setQueryData(apiKeysQueryOptions(path, path.serviceAccountId).queryKey, (oldData) => {
-        if (!oldData) return oldData;
-        return { ...oldData, results: oldData.results.map((item) => (item.id === revoked.id ? revoked : item)) };
-      });
+      cacheUpdate(serviceAccountKeys.apiKeys(path, path.serviceAccountId), [revoked]);
       toaster.success(t('c:success.revoke_resource', { resource: t('c:api_key') }));
     },
     onError(error) {

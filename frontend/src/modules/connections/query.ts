@@ -12,9 +12,9 @@ import {
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { cacheRemove } from '~/query/lists/cache-mutations';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
-import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 
 const ltiConnectionKeys = {
@@ -56,11 +56,7 @@ export const useDeleteLtiConnectionMutation = () =>
       await deleteLtiConnection({ path });
     },
     onSuccess: (_, { path }) => {
-      queryClient.setQueryData(ltiConnectionsQueryOptions(path).queryKey, (oldData) => {
-        if (!oldData) return oldData;
-        const results = oldData.results.filter((connection) => connection.id !== path.connectionId);
-        return { ...oldData, results, totalSize: results.length };
-      });
+      cacheRemove(ltiConnectionKeys.list(path), [{ id: path.connectionId }]);
       toaster.success(t('c:success.delete_resource', { resource: t('c:connection') }));
     },
   });
