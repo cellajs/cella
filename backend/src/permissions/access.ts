@@ -35,3 +35,6 @@ export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
 /** The access without system admin power, for a check that grants none, as the relay authorizes a collaborative edit. */
 export const withoutSystemAdmin = (access: Access<ActorBinding>): Access<ActorBinding> =>
   'visitor' in access ? access : { ...access, isSystemAdmin: false };
+
+/** The access without the scope mask of its API key or access token: the actor's grants alone decide. */
+export const withoutScopes = (access: Access<ActorBinding>): Access<ActorBinding> => ('visitor' in access ? access : { ...access, scopes: null });

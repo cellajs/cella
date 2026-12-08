@@ -33,7 +33,9 @@ vi.mock('shared', async (importOriginal) => {
     subject: import('shared').SubjectForPermission,
   ) => {
     const memberships = 'visitor' in access ? [] : access.memberships;
-    return { allowed: getAllDecisions(policyMatrix, memberships, subject, wideOverrides).can[action], membership: null };
+    const allowed =
+      getAllDecisions(policyMatrix, memberships, subject, wideOverrides).can[action] && shared.scopeAllows(access, subject.entityType, action);
+    return { allowed, membership: null };
   };
   return { ...shared, buildSubjectFromEntity, checkAccess };
 });
@@ -61,6 +63,9 @@ const cleo = {
   },
 } as unknown as OrgContext;
 
+/** Cleo's API key or access token, scoped to `scopes` alone. */
+const cleoKey = (scopes: string[]) => ({ ...cleo, var: { ...cleo.var, actor: { ...cleo.var.actor, scopes } } }) as OrgContext;
+
 /** Her task in P1, which she may update there. */
 const stored = { id: 'task-1', organizationId: org, projectId: p1, createdBy: 'cleo' };
 
@@ -77,5 +82,13 @@ describe('the placement a create and a move take', () => {
   it('places the row in a project the caller may create in', async () => {
     const { columns } = await resolvePlacement(cleo, task, { projectId: p1 }, { ...stored, id: 'task-2' }, { hierarchy });
     expect(columns).toEqual({ projectId: p1 });
+  });
+
+  // The key names the home; the scope mask decides what it may do with the product type.
+  it('places a key scoped to the write of the product alone in a project its actor reads, and nowhere its actor does not', async () => {
+    const { columns } = await resolvePlacement(cleoKey(['task:write']), task, { projectId: p1 }, { ...stored, id: 'task-3' }, { hierarchy });
+    expect(columns).toEqual({ projectId: p1 });
+    await expect(resolvePlacement(cleoKey(['task:write']), task, { projectId: p3 }, stored, { hierarchy })).rejects.toMatchObject({ status: 404 });
+    await expect(resolvePlacement(cleoKey(['project:read']), task, { projectId: p1 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403 });
   });
 });

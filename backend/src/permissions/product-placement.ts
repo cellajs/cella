@@ -4,6 +4,7 @@ import {
   hierarchy as appHierarchy,
   buildSubjectFromEntity,
   type ChannelEntityType,
+  checkAccess,
   type EntityHierarchy,
   type EntityIdColumns,
   type EntityType,
@@ -17,8 +18,9 @@ import {
 } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { accessFrom, withoutScopes } from '#/permissions/access';
 import { canCreateEntity } from '#/permissions/can-create';
-import { getValidChannel } from '#/permissions/get-valid-channel';
+import { resolveChannelInScope } from '#/permissions/get-valid-channel';
 import { validUuidSchema } from '#/schemas';
 import type { EntityModel } from '#/tables';
 
@@ -105,13 +107,22 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
   /** For a bound row, the host row it names as the caller loaded it (`findBoundHosts`): the create check decides through it. */
   host?: SubjectForPermission | null;
   /**
-   * Looks the home channel up, the organization included. The default reads it as the caller (`getValidChannel`): a
-   * home the caller cannot read answers the 404 of one that does not exist.
+   * Looks the home channel up, the organization included. The default reads it as the caller's actor: a home the actor
+   * cannot read answers the 404 of one that does not exist.
    */
   resolveHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
 }
 
-const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => (await getValidChannel(ctx, id, type, 'read')).entity;
+/**
+ * The home as the actor's grants read it, without the scope mask of an API key or access token: the writer names the
+ * home, and the create check that follows holds the mask for the product type.
+ */
+const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => {
+  const entity = await resolveChannelInScope(ctx, id, type);
+  const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', buildSubjectFromEntity(type, entity));
+  if (!allowed) throw new AppError(404, 'not_found', 'warn', { entityType: type });
+  return entity;
+};
 
 /**
  * Places `row`, a product row being created or moved, in the home the id of `input` names, and decides the create of
