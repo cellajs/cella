@@ -25,7 +25,6 @@ function makeOriginal(overrides: Record<string, unknown> = {}) {
   } as unknown as UploadedFile;
 }
 
-/** Build a results object with only the steps a test needs; the rest default to empty. */
 function makeResult(partial: Partial<Record<string, unknown[]>>): AttachmentResult {
   return partial as unknown as AttachmentResult;
 }

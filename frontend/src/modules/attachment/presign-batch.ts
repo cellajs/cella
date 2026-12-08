@@ -5,7 +5,7 @@ import type { CloudFileVariant } from '~/modules/attachment/file-url';
 import { groupBy } from '~/modules/attachment/offline/group-by';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
 
-/** The server rejected this attachment id, denied or nonexistent; permanent for this session, so retrying will not help. */
+/** The id is denied or nonexistent: retrying in this session will not help. */
 export class PresignRejectedError extends Error {
   constructor(attachmentId: string) {
     super(`Presign rejected for attachment ${attachmentId}`);
@@ -22,7 +22,6 @@ interface PendingRequest {
   reject: (error: unknown) => void;
 }
 
-/** Requests arriving within this window coalesce into one batch call. */
 const flushWindowMs = 10;
 /** Well under the server's signed-URL lifetime, so a URL served from memory is still valid. */
 const memoTtlMs = 60 * 60 * 1000;
@@ -44,7 +43,7 @@ function subscribeLocalUserOnce() {
   subscribeLocalUserChange(() => memo.clear());
 }
 
-/** Resolves one chunk (one tenant and organization, at most `maxItemsPerCall` items) and settles its per-pair promises. */
+/** All requests share one tenant and organization: the path comes from the first. */
 async function sendChunk(requests: PendingRequest[]) {
   const { tenantId, organizationId } = requests[0];
   try {
@@ -72,7 +71,6 @@ async function sendChunk(requests: PendingRequest[]) {
   }
 }
 
-/** Drain the pending queue: group by tenant/org scope, chunk to the server cap, send. */
 function flush() {
   flushTimer = null;
   const batch = pending;
@@ -83,11 +81,7 @@ function flush() {
   }
 }
 
-/**
- * Presigned URL for a private attachment, coalesced: requests within `flushWindowMs` share one batch call, identical in-flight
- * pairs one promise, and URLs are memoized for `memoTtlMs`. A rejected id rejects with {@link PresignRejectedError}, a
- * transport failure with its own error; offline it fails at once.
- */
+/** Batches and memoizes requests; a denied or unknown id rejects with `PresignRejectedError`. */
 export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileVariant, tenantId: string, organizationId: string): Promise<string> {
   subscribeLocalUserOnce();
 
@@ -109,7 +103,7 @@ export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileV
   return promise;
 }
 
-/** Reset all coalescer state (memo, in-flight, pending, timer). Test hook. */
+/** For tests only. */
 export function resetPresignBatch() {
   memo.clear();
   inflight.clear();

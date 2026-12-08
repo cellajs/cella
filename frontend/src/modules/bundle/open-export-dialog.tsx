@@ -5,7 +5,6 @@ import { fallbackContentRef } from '~/utils/fallback-content-ref';
 
 export const exportDialogId = 'bundle-export';
 
-/** Opens the export dialog for `definition`, its code loaded on the call: what to include, a name, and the run. */
 export async function openExportDialog(definition: ExportDefinition, triggerRef: TriggerRef = fallbackContentRef) {
   const { ExportDialog } = await import('~/modules/bundle/on-demand/export-dialog');
   dialoger.getState().create(<ExportDialog definition={definition} />, {

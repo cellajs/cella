@@ -14,17 +14,10 @@ import { longWaitMs, shortWaitMs } from '~/utils/wait-for';
 
 const loadUnsavedEdits = () => import('~/modules/auth/unsaved-edits-dialog');
 const UnsavedEditsGate = lazyNamed(loadUnsavedEdits, 'UnsavedEditsGate');
-// The gate's chunk holds the editor's connections. It starts loading with this page, which the account sheet preloads:
-// a slow connection then leaves the list of unsaved edits its time to answer.
+// Loads with this page: a slow connection still leaves the unsaved-edits list time to answer.
 void loadUnsavedEdits().catch(() => {});
 
-/**
- * Signs out, after asking while some edits no server holds would go with the session: the dialog lists them live, and
- * sign-out continues by itself once they all saved. `force` (the account is gone) skips the question: nothing can save.
- * No read on this device keeps the session alive: a list that does not answer in time has nothing to ask. A sign-out
- * the server did not confirm keeps the page and the app as they were, and offers a retry and the way back. A confirmed
- * one loads the about page, or the same-origin page `redirect` names.
- */
+/** An unsaved-edits list that answers too late counts as empty: no read on this device keeps the session alive. */
 export function SignOutPage() {
   const { t } = useTranslation();
   const router = useRouter();

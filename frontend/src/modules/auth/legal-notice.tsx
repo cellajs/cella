@@ -9,7 +9,7 @@ import { LegalDialogNavProvider } from '~/modules/legal/legal-cross-link';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Legal dialog body. Owns the current subject so cross-links can swap terms <-> privacy in place, without navigating to /legal. */
+/** A cross-link swaps terms and privacy in place, without navigating to /legal. */
 function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   const { t } = useTranslation();
   const [subject, setSubject] = useState(initialSubject);
@@ -31,7 +31,7 @@ function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   );
 }
 
-/** Opens one legal text in the legal dialog; `Trans` hands it the link text. */
+/** `Trans` passes the link text as `children`. */
 function LegalNoticeLink({ subject, children }: { subject: LegalSubject; children?: ReactNode }) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);

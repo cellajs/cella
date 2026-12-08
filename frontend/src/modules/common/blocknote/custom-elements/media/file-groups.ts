@@ -6,7 +6,7 @@ export interface GroupedBlock {
   type: string;
   props: Readonly<Record<string, unknown>>;
   hasChildren: boolean;
-  /** Whether its file uploads, in the editor reading it or another (the document's presence); a static render has no uploads. */
+  /** True while its file uploads here or in another editor of the document; a static render has no uploads. */
   uploading?: boolean;
 }
 
@@ -19,16 +19,16 @@ export interface FileGroup {
   /** The id of its first block. */
   id: string;
   blockIds: string[];
-  /** Bytes of all its files; null when one has no size. */
+  /** Bytes of all its files; null when any file has no size. */
   size: number | null;
   /** Each member's span at each column count; null for a lone picture or video, which keeps its own shape. */
   spans: TileSpans | null;
 }
 
-/** How a member takes part in a row: a landscape video spans two columns, a page or a landscape picture may widen to close a gap. */
+/** A landscape video spans two columns; a page or a landscape picture may widen to close a gap. */
 export type TileShape = 'landscapeVideo' | 'widens' | 'fixed';
 
-// Rows a read-only render shows of a group: the last tile of them says how many more the group holds.
+// Rows a read-only render shows of a group; the last shown tile says how many more the group holds.
 const visibleRows = 2;
 
 /** A block's prop as a string, '' for any other value a stored document holds there. */
@@ -39,7 +39,7 @@ const pixelProp = (props: GroupedBlock['props'], name: string) => {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 };
 
-// A text file keeps its row for its preview and "Put in", audio plays in place, an upload lost to a reload or undo stays a row.
+// Left out: text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo.
 const joinsFileGroup = ({ type, props, hasChildren, uploading }: GroupedBlock) => {
   const name = stringProp(props, 'name');
   if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return false;
@@ -57,11 +57,7 @@ export const tileShapeOf = ({ type, props }: Pick<GroupedBlock, 'type' | 'props'
   return 'widens';
 };
 
-/**
- * Each member's span at `columns`, in document order. A landscape video spans two columns from three up. Where it would
- * leave the last column of a row empty, the last page or landscape picture in that row widens, else a landscape video
- * in it stretches to the row's end, else the video takes the one column left.
- */
+/** Fills an overflowing video's gap by widening the row's last `widens` member, else its last landscape video. */
 const tileSpansAt = (shapes: readonly TileShape[], columns: number): number[] => {
   const spans: number[] = [];
   let row: number[] = [];
@@ -109,7 +105,7 @@ const rowsOf = (spans: readonly number[], columns: number) => {
   });
 };
 
-/** A block's file size in bytes; null without a positive whole number, as one absurd size in client input would make a total no number. */
+/** Bytes; null unless a positive safe integer: one absurd client size would make the group total no number. */
 export const sizeOf = (props: GroupedBlock['props']) => (Number.isSafeInteger(props.size) && Number(props.size) > 0 ? Number(props.size) : null);
 
 const spansOf = (members: readonly GroupedBlock[]): TileSpans | null => {
@@ -126,7 +122,7 @@ const groupOf = (members: readonly GroupedBlock[]): FileGroup => {
   return { id: members[0].id, blockIds: members.map(({ id }) => id), size, spans: spansOf(members) };
 };
 
-/** Each group with the index of its first block in `blocks`, for a reader that places its members by position. */
+/** Each group with the index of its first block in `blocks`. */
 export const placedFileGroups = (blocks: readonly GroupedBlock[]): { group: FileGroup; start: number }[] => {
   const placed: { group: FileGroup; start: number }[] = [];
   let start = 0;
@@ -138,13 +134,12 @@ export const placedFileGroups = (blocks: readonly GroupedBlock[]): { group: File
   return placed;
 };
 
-/** The runs of consecutive top-level file blocks, a lone file included, that show as tiles, read from the document: no group is stored. */
+/** Runs of consecutive top-level file blocks shown as tiles, derived from the document: no group is stored. */
 export const fileGroupsOf = (blocks: readonly GroupedBlock[]): FileGroup[] => placedFileGroups(blocks).map(({ group }) => group);
 
 const sameSpans = (a: TileSpans | null, b: TileSpans | null) =>
   a === b || (!!a && !!b && tileColumnCounts.every((columns) => a[columns].join() === b[columns].join()));
 
-/** Whether two readings of a document hold the same groups. */
 export const sameFileGroups = (a: readonly FileGroup[], b: readonly FileGroup[]) =>
   a.length === b.length &&
   a.every(
@@ -155,7 +150,7 @@ export const sameFileGroups = (a: readonly FileGroup[], b: readonly FileGroup[])
       sameSpans(group.spans, b[index].spans),
   );
 
-/** The members a read-only render hides behind its "+N" tile at every column count: nothing is looked up or loaded for them until the viewer opens. */
+/** Members hidden behind the "+N" tile at every column count: none is looked up or loaded until the viewer opens. */
 export const hiddenFileGroupMembers = (groups: readonly FileGroup[]): ReadonlySet<string> =>
   new Set(
     groups.flatMap(({ blockIds, spans }) => {
@@ -186,11 +181,7 @@ const groupAttributes = (group: FileGroup): Record<string, string>[] => {
 // Each reading of a document makes new groups: their members' attributes are laid out once per group
 const attributesByGroup = new WeakMap<FileGroup, Record<string, string>[]>();
 
-/**
- * The attributes the grid's CSS lays out a member's block from, alike in the editor and the static render: per column
- * count its span, whether it ends its row, and where only two rows show (a read-only render), whether it hides or says
- * how many more follow it.
- */
+/** Attributes the grid's CSS lays out a member from, alike in the editor and the static render. */
 export const fileGroupMemberAttributes = (group: FileGroup, index: number): Record<string, string> => {
   const known = attributesByGroup.get(group);
   if (known) return known[index];
@@ -207,7 +198,7 @@ export const createFileGroupFooter = (document: Document, groupId: string) => {
   return footer;
 };
 
-/** Marks the groups in static HTML as the editor's decorations do, with an empty footer after each for the footer UI to render into. */
+/** Marks the groups in static HTML like the editor's decorations, with an empty footer after each group. */
 export const markFileGroups = (html: string, groups: readonly FileGroup[]): string => {
   if (groups.length === 0) return html;
   const template = document.createElement('template');

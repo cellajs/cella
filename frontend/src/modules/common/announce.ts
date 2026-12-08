@@ -14,7 +14,7 @@ function regionFor(element: Element) {
   return region;
 }
 
-/** Creates the live region for `element` ahead of its first message: a screen reader reads changes to a region it already knows. */
+/** Creates the live region early: a screen reader reads only changes to a region it already knows. */
 export function prepareAnnouncement(element: Element) {
   regionFor(element);
 }

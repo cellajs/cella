@@ -43,7 +43,7 @@ export const authHealthQueryOptions = queryOptions({
   meta: { suppressGlobalErrorToast: isNotRateLimit },
 });
 
-/** What a token stands for; disabled without an id. It may name another address than the one signed in here: it stays out of the local database. */
+/** Never persisted: the token may name another address than the one signed in here. */
 export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
   queryOptions({
     queryKey: authKeys.token(kind, tokenId),
@@ -52,14 +52,14 @@ export const tokenDataQueryOptions = (kind: TokenKind, tokenId?: string) =>
     meta: { persist: false },
   });
 
-/** The account the pending link signs in to. It may be another than the one signed in here: its email stays out of the local database. */
+/** Never persisted: the pending link may sign in to another account than the one signed in here. */
 export const pendingMagicLinkQueryOptions = queryOptions({
   queryKey: authKeys.pendingMagicLink,
   queryFn: ({ signal }) => getPendingMagicLink({ signal }),
   meta: { persist: false, suppressGlobalErrorToast: isNotRateLimit },
 });
 
-/** The account this browser's MFA challenge completes. The MFA route refetches it per visit and redirects without one, so no toast. */
+/** The MFA route refetches this per visit and redirects when no challenge is pending, hence no toast. */
 export const pendingMfaQueryOptions = queryOptions({
   queryKey: authKeys.pendingMfa,
   queryFn: ({ signal }) => getPendingMfa({ signal }),
@@ -67,7 +67,7 @@ export const pendingMfaQueryOptions = queryOptions({
   meta: { persist: false, suppressGlobalErrorToast: true },
 });
 
-/** What an institution's entry page shows, public by the connection id; disabled without one. */
+/** What an institution's entry page shows; public by the connection id. */
 export const ssoEntryQueryOptions = (connectionId?: string) =>
   queryOptions({
     queryKey: authKeys.ssoEntry(connectionId),
@@ -83,7 +83,6 @@ export const consentDetailsQueryOptions = (uid: string) =>
     meta: { persist: false, suppressGlobalErrorToast: true },
   });
 
-/** The provider answers with where to send the browser next; a full navigation completes the flow. Accepting needs a step-up. */
 export const useDecideConsentMutation = (uid: string) =>
   useMutation({
     mutationKey: authKeys.consent.decide,
@@ -91,7 +90,7 @@ export const useDecideConsentMutation = (uid: string) =>
     onSuccess: ({ redirectUrl }) => window.location.assign(redirectUrl),
   });
 
-/** Mails the address a link from a step of the authenticate page; the server decides whether it signs in or signs up. */
+/** Mails a magic link; the server decides whether the link signs in or signs up. */
 export const useSendMagicLinkMutation = () => {
   const navigate = useNavigate();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
@@ -111,7 +110,6 @@ export const useSendMagicLinkMutation = () => {
   });
 };
 
-/** Redeems the link this browser holds; the server answers where the browser goes next, which a full navigation follows. */
 export const useRedeemHeldLinkMutation = () =>
   useMutation({
     mutationKey: authKeys.redeemLink,

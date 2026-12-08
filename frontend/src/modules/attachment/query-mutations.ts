@@ -8,7 +8,7 @@ import { createStxForUpdate } from '~/query/offline/stx-utils';
 import type { QueryOrgContext } from '~/query/types';
 
 type CreateAttachmentItem = BatchCreateAttachmentsData['body'][number];
-/** Id keys of the sub-organization ancestors an app homes attachments under (none in cella); null means org-homed. */
+/** Id keys of the ancestors below the organization that can home an attachment; null means org-homed. */
 type PlacementKey = EntityIdColumnKey<HomeChannelType<'attachment'>>;
 const placementKeys: readonly string[] = hierarchy
   .getOrderedAncestors('attachment')
@@ -24,7 +24,7 @@ export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 
-/** The keys a create row takes. An edit of any other field, such as the description, cannot fold into a queued create. */
+/** An edit of any other field cannot fold into a queued create. */
 export const attachmentCreateKeys = Object.keys(zBatchCreateAttachmentsBody.element.shape);
 
 export async function createAttachmentsMutationFn({ tenantId, organizationId, data, stx }: CreateAttachmentVars) {
@@ -46,11 +46,10 @@ export const batchUpdateAttachmentsMutationFn = async ({ tenantId, organizationI
 export const deleteAttachmentsMutationFn = async ({ tenantId, organizationId, rows, stx }: DeleteAttachmentVars) =>
   batchDeleteAttachments({ path: { tenantId, organizationId }, body: { ids: rows.map((row) => row.id), stx } });
 
-/** `shareEndsAt` left out keeps the end of a share that runs. */
+/** Without `shareEndsAt`, a running share keeps its end date. */
 export type ShareAttachmentVars = QueryOrgContext & { id: string; shareEndsAt?: string | null };
 
-// A share never queues: its stx is minted as the request leaves, which is when the edit is made. Its variables carry
-// none, and the persister stores no share to replay.
+// Minting the stx here is minting it at the edit: a share never queues.
 export const shareAttachmentMutationFn = async ({ tenantId, organizationId, id, shareEndsAt }: ShareAttachmentVars) =>
   shareAttachment({ path: { tenantId, organizationId, attachmentId: id }, body: { shareEndsAt, stx: createStxForUpdate() } });
 

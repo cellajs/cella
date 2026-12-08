@@ -11,7 +11,6 @@ import { PreferencesGroup } from '~/modules/navigation/panels/preferences-group'
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** The offline group of the preferences panel: what this device stores with a button that opens the setting, then a meter of how full it is. */
 export function OfflineFilesPreference() {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -69,7 +68,6 @@ export function OfflineFilesPreference() {
   );
 }
 
-/** A red dot after the closed preferences panel's label while this device's offline files are almost full. */
 export function OfflineFilesIndicator() {
   const { t } = useTranslation();
   const tier = useOfflineFilesStore((state) => state.tier) ?? defaultOfflineFilesTier();

@@ -2,16 +2,16 @@ import type { DialogData } from '~/modules/common/dialoger/use-dialoger';
 import { getRouter } from '~/routes/-router-instance';
 import { tw } from '~/utils/tw';
 
-/** Search param holding the open attachment's id. Its presence is the dialog's open state. */
+/** Search param with the open attachment's id; its presence opens the dialog. */
 export const attachmentDialogParam = 'attachmentDialogId';
 
-/** Search param holding the upload group the dialog pages through, cleared with the dialog id. */
+/** Search param with the upload group the dialog pages through. */
 export const attachmentGroupParam = 'groupId';
 
 /** Dialog id of the URL-driven viewer; a stable id keeps carousel navigation from recreating the dialog. */
 export const attachmentUrlDialogId = 'attachment-url-dialog';
 
-/** Dialog id of the viewer `openAttachmentDialog` opens, apart from the URL-driven one. */
+/** Dialog id of the viewer `openAttachmentDialog` opens, distinct from `attachmentUrlDialogId`. */
 export const attachmentDialogId = 'attachment-dialog';
 
 export function openAttachmentDialogSearch(attachmentId: string, groupId?: string | null) {
@@ -22,12 +22,11 @@ export function clearAttachmentDialogSearch(prev: Record<string, unknown>) {
   return { ...prev, [attachmentDialogParam]: undefined, [attachmentGroupParam]: undefined };
 }
 
-/** Clears the dialog search params through the router instance, where `to: '.'` resolves against the current location. */
+/** Goes through the router instance, whose `to: '.'` resolves against the current location. */
 export function clearAttachmentDialogFromUrl() {
   getRouter().navigate({ to: '.', replace: true, resetScroll: false, search: clearAttachmentDialogSearch });
 }
 
-/** Dialoger options shared by both entry points. Below `lg` the viewer fills the screen; from `lg` it is a panel 1.25rem inside the viewport, with the page in view under the scrim. */
 export function attachmentDialogOptions(overrides: DialogData): DialogData {
   return {
     drawerOnMobile: false,

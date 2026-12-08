@@ -28,7 +28,7 @@ const holdsRefusedMedia = (node: Node, ctx: MediaRefContext) => {
   return found;
 };
 
-// How deep a slice can stay open along one side of its content: a block made a line or left out changes it
+// How deep a slice can stay open on one side: converting or dropping a block changes the depth.
 const openable = (content: Fragment, side: 'firstChild' | 'lastChild') => {
   let depth = 0;
   for (let node = content[side]; node && !node.isLeaf; node = node[side]) depth += 1;
@@ -72,9 +72,7 @@ const writtenLine = (block: InsertedBlock): WrittenLine => {
   return { text: texts(parts), href: isRecord(link) && typeof link.href === 'string' ? link.href : undefined };
 };
 
-// The link paste rule links any part of a pasted line that reads as an address ("Image from example.com", `clip.mp4`): each
-// line written here gets back the one link it was written with, or none, after the paste's transactions. Only over its own
-// text: a second paste in the same task may join text to it.
+// The link paste rule links address-like text: each written line gets back its own link, over its own text only.
 const keepWritten = (state: EditorState, written: ReadonlyMap<string, WrittenLine>) => {
   const link = state.schema.marks.link;
   const tr = state.tr;
@@ -89,7 +87,7 @@ const keepWritten = (state: EditorState, written: ReadonlyMap<string, WrittenLin
       if (child.isInline && (line.href ? links.length !== 1 || links[0].attrs.href !== line.href : links.length > 0)) kept = false;
     });
     if (kept) return true;
-    // The block's content starts past its own opening and its content node's
+    // The text starts after the opening tokens of the block and of its content node.
     const [from, to] = [pos + 2, pos + 2 + line.text.length];
     tr.removeMark(from, to, link);
     if (line.href) tr.addMark(from, to, link.create({ href: line.href }));
@@ -99,12 +97,12 @@ const keepWritten = (state: EditorState, written: ReadonlyMap<string, WrittenLin
 };
 
 interface BroughtPicture extends TakenPicture {
-  // The block that holds the picture's place until its upload's own block takes it
+  // The block holding the picture's place until the upload's block takes that place.
   id: string;
   block: InsertedBlock;
 }
 
-// One upload for the pictures of a paste: their blocks go in after the first place, then each moves to its own, which its upload fills in by id
+// One upload for a paste's pictures: their blocks go in after the first place, then each moves to its picture's place.
 const uploadAtPlaces = async (editor: AnyBlockNoteEditor, brought: BroughtPicture[], media: AttachmentMedia) => {
   const read = await Promise.all(brought.map(({ file }) => file));
   flagUploading(
@@ -128,7 +126,7 @@ const uploadAtPlaces = async (editor: AnyBlockNoteEditor, brought: BroughtPictur
     media,
     { at: { blockId: first.id, placement: 'after' }, fallback: (file) => fallbacks.get(file) },
   );
-  // Its blocks, waiting for their files in order, or none where the document refused them (a guard near its limit)
+  // The upload's blocks, in order and waiting for their files; none when the document guard refused them.
   const uploads: string[] = [];
   for (let next = editor.getNextBlock(first.id); next && uploads.length < placed.length; next = editor.getNextBlock(next)) {
     if (!isFlaggedUploading(editor, next.id) || next.props.url || next.props.name !== placed[uploads.length].file.name) break;
@@ -144,11 +142,11 @@ const uploadAtPlaces = async (editor: AnyBlockNoteEditor, brought: BroughtPictur
       }
     }
   });
-  // A place whose line was refused too goes: a deletion always passes
+  // Removes a place whose line the guard also refused: a deletion always passes.
   editor.removeBlocks(placed.map(({ id }) => id).filter((id) => editor.getBlock(id)));
 };
 
-/** Media of another site that comes into a document by a paste or a drop comes in as a line (`mediaAsLines`); a picture the paste holds as an upload at its place. */
+/** Pasted or dropped media of another site becomes a line; a pasted picture becomes an upload in its place. */
 export const pastedMediaExtension = createExtension(({ editor, options }: ExtensionOptions<PastedMediaExtensionOptions>) => {
   const written = new Map<string, WrittenLine>();
   return {
@@ -178,7 +176,7 @@ export const pastedMediaExtension = createExtension(({ editor, options }: Extens
             const converted = convertSlice(slice, ctx, (blocks) =>
               mediaAsLines(blocks, { ...ctx, bringIn: media && placeOf, written: record, attachmentAt }),
             );
-            // After the paste's own transactions, which the record and the places are for
+            // After the paste's transactions: `written` and the places serve only those.
             queueMicrotask(() => {
               written.clear();
               if (media && brought.length > 0) void uploadAtPlaces(editor, brought, media);

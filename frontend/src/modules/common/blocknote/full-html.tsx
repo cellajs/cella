@@ -37,16 +37,13 @@ import { useMatchScope } from '~/modules/common/match-highlight/match-scope';
 import { useMentionLinks } from '~/modules/user/use-mention-links';
 import { cn } from '~/utils/cn';
 
-// DOMPurify's default URI policy strips `blob:`, which this render needs for locally cached images; all other schemes keep the default.
+// DOMPurify's default URI policy strips `blob:`, which locally cached images need; other schemes keep the default.
 const allowedUriRegexp = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|blob):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 
-// DOMPurify also drops `target` by default: links keep the serializer's `_blank` and open in a new tab, as the editor's do.
+// DOMPurify drops `target` by default: links keep the serializer's `_blank` and open in a new tab like the editor's.
 const sanitizeConfig = { ALLOWED_URI_REGEXP: allowedUriRegexp, ADD_ATTR: ['target'] };
 
-/**
- * First-pass HTML (media refs unresolved) per organization and document. It lays out like the resolved pass (aspect-ratio
- * media boxes), so a cache hit paints the document at full height in the first commit, as row-measuring lists need.
- */
+/** First-pass HTML lays out like the resolved pass: a cache hit paints at full height in the first commit. */
 const firstPassHtmlCache = new Map<string, string>();
 const firstPassCacheMax = 300;
 
@@ -61,15 +58,10 @@ const cacheFirstPass = (key: string, html: string) => {
   firstPassHtmlCache.set(key, html);
 };
 
-/** Whether the editor's schema has a block type: blocksToFullHTML throws on any other. Own keys only, never `toString`. */
+/** `blocksToFullHTML` throws on a type outside the schema; own keys only, which keeps out `toString`. */
 const isSchemaBlockType = (type: string) => Object.hasOwn(customSchema.blockSchema, type);
 
-/**
- * The blocks the static render shows, walked as the media validator walks them. A media block the validator
- * refuses renders nothing, in either pass, and neither does a node without a string type or with a type outside
- * the editor's schema: each is dropped and its nested blocks take its place. A list item that is no object is
- * skipped, and a document that is no list shows nothing.
- */
+/** A refused or unknown node renders nothing, in either pass; its nested blocks take its place. */
 const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =>
   Array.isArray(nodes)
     ? nodes.flatMap((node) => {
@@ -84,10 +76,7 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
 const fileGroupsIn = (blocks: CustomBlock[]) =>
   fileGroupsOf(blocks.map((block) => ({ id: block.id, type: block.type, props: block.props, hasChildren: block.children.length > 0 })));
 
-/**
- * A document's HTML, or null when BlockNote still cannot render it (an unknown inline node or style, content of the
- * wrong shape): that document shows nothing, and no other document fails with it.
- */
+/** Null when BlockNote cannot render the blocks: that document shows nothing, and no other document fails with it. */
 const toFullHtml = (blocks: CustomBlock[], groups: FileGroup[], previews: ReadonlyMap<string, string> = new Map()): string | null => {
   try {
     const editor = getHeadlessEditor();
@@ -114,10 +103,7 @@ const resolveTilePreviews = async (blocks: CustomBlock[], groups: FileGroup[], c
   return new Map(previews.filter((entry) => entry !== null));
 };
 
-/**
- * Computes a document's first-pass HTML into the cache ahead of render, so the component's first commit is synchronous; never
- * throws, so one document cannot stop a batch. It calls blocksToFullHTML (flushSync): never during React render or commit.
- */
+/** Caches a document's first-pass HTML ahead of render; never call it in a React render or commit (`flushSync`). */
 export function precomputeDocumentHtml(document: string, organizationId?: string): void {
   const key = firstPassKey(document, organizationId);
   if (firstPassHtmlCache.has(key)) return;
@@ -127,9 +113,7 @@ export function precomputeDocumentHtml(document: string, organizationId?: string
   cacheFirstPass(key, toFullHtml(blocks, fileGroupsIn(blocks)) ?? '');
 }
 
-// A layout effect may not call blocksToFullHTML (flushSync), but its microtask still runs before the browser paints. One
-// microtask computes every first pass a commit queued and applies them in one synchronous render, so the rows of a list
-// paint at full height in the frame they mount.
+// A layout effect may not call `blocksToFullHTML` (flushSync), but a microtask it queues still runs before paint.
 const queuedFirstPasses: (() => (() => void) | undefined)[] = [];
 
 const queueFirstPass = (compute: () => (() => void) | undefined) => {
@@ -176,7 +160,7 @@ async function resolveMediaBlocks(
             props = { ...props, url: resolvedUrl };
             resolvedUrls.set(block.id, resolvedUrl);
           } else if (!getBlockPendingUpload(block.props)) {
-            // A gone or denied file renders nothing, as a refused ref does; a pending one keeps its ref for the placeholder.
+            // A gone or denied file renders nothing; a pending upload keeps its ref for the placeholder.
             dropped.add(block.id);
             return children;
           }
@@ -190,7 +174,7 @@ async function resolveMediaBlocks(
 
   const resolved = await walk(blocks);
   const items: CarouselItemData[] = [];
-  // From the stored blocks, in the order `resolved` keeps: an item's original is the reference, never what it resolved to
+  // From the stored blocks, in the order of `resolved`: an item's `original` is the stored reference
   const collect = (blocks: CustomBlock[]) => {
     for (const block of blocks) {
       if (isMediaBlock(block) && block.props.url && (resolvedUrls.has(block.id) || deferred.has(block.id))) {
@@ -225,7 +209,7 @@ export function BlockNoteFullHtml({
 }: BlockNoteFullHtmlProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // `ready` once a first pass is computed, an empty one included: an empty document has nothing to wait for.
+  // An empty first pass counts as `ready`: an empty document has nothing to wait for.
   const [renderState, setRenderState] = useState<RenderState>(() => {
     const cached = firstPassHtmlCache.get(firstPassKey(defaultValue, organizationId));
     return { html: cached ?? '', items: [], ready: cached !== undefined, groups: [] };
@@ -238,7 +222,7 @@ export function BlockNoteFullHtml({
   const hasToggles = !inline;
   const terms = useMatchScope();
   const termsKey = terms.join(' ');
-  // Toggles the reader closed while the current terms held them open for a match.
+  // Ids of toggles the reader closed while the current terms held them open for a match.
   const dismissedRef = useRef({ termsKey, ids: new Set<string>() });
 
   const applyToggles = useEffectEvent(() => {
@@ -262,7 +246,7 @@ export function BlockNoteFullHtml({
     fireReady();
   }, [renderState.ready]);
 
-  // A re-run for the document already shown (an upload arrived, the tenant changed) keeps its HTML until the resolved pass replaces it
+  // A re-run for the document already shown keeps its HTML until the resolved pass replaces it
   const shownKeyRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
@@ -311,7 +295,7 @@ export function BlockNoteFullHtml({
       });
       const hidden = hiddenFileGroupMembers(groups);
       let pass = await resolveMediaBlocks(blocks, context, hidden);
-      // A gone file among the shown tiles brings a hidden one into view: then every file resolves
+      // A gone file among the shown tiles brings a hidden tile into view: the second pass resolves every file
       if (hidden.size > 0 && groups.some(({ blockIds }) => blockIds.some((blockId) => pass.dropped.has(blockId)))) {
         pass = await resolveMediaBlocks(blocks, context, new Set());
       }
@@ -322,7 +306,7 @@ export function BlockNoteFullHtml({
       const shownPreviews = previews;
       setRenderState({ html: toFullHtml(resolved, resolvedGroups, shownPreviews) ?? '', items, ready: true, groups: resolvedGroups });
 
-      // First pages and posters fill in as they arrive; with none, nothing renders again
+      // First pages and posters render once they arrive; without any, nothing renders again
       const arrived = await resolvingPreviews;
       if (cancelled || shownPreviews || arrived.size === 0) return;
       setRenderState({ html: toFullHtml(resolved, resolvedGroups, arrived) ?? '', items, ready: true, groups: resolvedGroups });
@@ -371,7 +355,7 @@ export function BlockNoteFullHtml({
     // Opened at the click: a host may swap this render for an editor on the same click, or the page may close meanwhile
     const viewer = openMediaCarousel(resolved, blockId, containerRef);
     if (resolved.length === items.length) return;
-    // The files behind a "+N" tile join the viewer once resolved; one that is gone has no slide
+    // The files behind a "+N" tile join the viewer once resolved; a file that is gone has no slide
     const resolveDeferred = async (item: CarouselItemData) =>
       item.url || !item.original ? item : { ...item, url: await resolveBlockNoteFileRef(item.original.url, item.original.context).catch(() => '') };
     void Promise.all(items.map(resolveDeferred)).then((all) =>
@@ -389,7 +373,7 @@ export function BlockNoteFullHtml({
     return downloadGroupFiles(members, { tenantId, organizationId }, { zipName, ...run });
   };
 
-  // Not `.bn-editor`: BlockNote's side-menu plugin scans those nodes and expects editor-only children such as `.bn-block-group`.
+  // Not `.bn-editor`: BlockNote's side-menu plugin scans those nodes and expects editor-only children.
   return (
     <div
       id={id}
@@ -415,14 +399,13 @@ export function BlockNoteFullHtml({
   );
 }
 
-// The tile's view while a video plays over it: the poster and its bar come back with it when the video ends.
 const showPlaying = (tile: Element, video: HTMLVideoElement) => {
   video.dataset.view = tile.getAttribute('data-view') ?? '';
   tile.querySelector('.bn-file-tile-face')?.after(video);
   tile.setAttribute('data-view', 'playing');
 };
 
-/** Plays a lone video in place of its poster, as the editor's tile does. */
+/** Plays a lone video in place of its poster, like the editor's tile. */
 const playInPlace = (button: HTMLElement) => {
   const tile = button.closest('.bn-file-tile');
   const src = button.dataset.playSrc;
@@ -449,14 +432,11 @@ const playInPlace = (button: HTMLElement) => {
 
 interface PlayingVideo {
   video: HTMLVideoElement;
-  /** Whether it held focus when the HTML last rendered: a render takes it out of the page, and focus with it. */
+  /** Whether the video held focus when the HTML last rendered: a render removes it from the page and blurs it. */
   focused: boolean;
 }
 
-/**
- * Starts lone videos in place and keeps them playing when the HTML renders again: each moves into its new tile before the
- * browser pauses a media element taken out of the page. One whose file joined a group, or left the document, stops.
- */
+/** Moves each playing video into its new tile after a render, before the browser pauses it for leaving the page. */
 function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html: string) {
   const playingRef = useRef(new Map<string, PlayingVideo>());
   useLayoutEffect(() => {
@@ -481,7 +461,7 @@ function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html:
     video.addEventListener('focus', () => {
       playing.focused = true;
     });
-    // A render blurs it too, before the effect above puts it back: only a blur that leaves it in the page is the person's
+    // A render blurs the video too: only a blur that leaves it in the page is the person's
     video.addEventListener('blur', () =>
       queueMicrotask(() => {
         if (video.isConnected && document.activeElement !== video) playing.focused = false;

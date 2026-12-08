@@ -10,11 +10,7 @@ import { supportedLanguage } from '~/modules/common/blocknote/helpers/code-langu
 // Drop color inline styles so pasted content cannot carry colors that render invisible against the app theme.
 const { textColor: _textColor, backgroundColor: _backgroundColor, ...safeStyleSpecs } = defaultStyleSpecs;
 
-/**
- * A VS Code paste or a typed fence stores any language id, and a pasted Markdown or HTML fence stores its alias (`ts`). Outside the
- * `supportedLanguages` keys, BlockNote's language select throws and its highlighter logs an error on every update, so that block
- * renders and highlights as the language its alias names, else the default language, and keeps its stored prop.
- */
+/** BlockNote throws on a language outside `supportedLanguages`: this renders a supported one and keeps the prop. */
 const withLanguageFallback = (spec: ReturnType<typeof createCodeBlockSpec>) => {
   type Render = NonNullable<typeof spec.implementation.render>;
   const baseRender = spec.implementation.render as (...args: Parameters<Render>) => ReturnType<Render>;
@@ -32,7 +28,7 @@ const withLanguageFallback = (spec: ReturnType<typeof createCodeBlockSpec>) => {
   };
 };
 
-/** The custom block types are those of the Yjs relay's schema (`CustomBlockType`), built from the same shared configs for Y.Doc round-tripping. */
+/** Built from the shared configs the Yjs relay's schema uses, for Y.Doc round-tripping. */
 export const customSchema = BlockNoteSchema.create({ styleSpecs: safeStyleSpecs }).extend({
   blockSpecs: {
     audio: mediaBlocks.audio(),

@@ -19,7 +19,7 @@ interface LinkCardPasteOptions {
   getScope: () => { tenantId: string; organizationId: string } | undefined;
 }
 
-/** The https link pasted text consists of, the one kind the API reads; undefined for any other text. */
+/** The pasted text when it is a single https link, the only kind the API reads; else undefined. */
 const pastedLink = (data: DataTransfer | null): string | undefined => {
   const text = data?.getData('text/plain').trim();
   if (!text || /\s/.test(text) || !isLinkCardUrl(text) || new URL(text).protocol !== 'https:') return undefined;
@@ -37,7 +37,7 @@ const setResolving = (editor: AnyBlockNoteEditor, blockId: string, on: boolean) 
 
 type LinkCardProps = Props<typeof linkCardConfig.propSchema>;
 
-/** The answer as props; the card keeps the link as pasted, wherever its redirects ended. */
+/** Omits `url`: the card keeps the link as pasted, wherever its redirects end. */
 const cardProps = (card: ResolveLinkCardResponse): Omit<LinkCardProps, 'url'> => ({
   title: card.title,
   description: card.description,
@@ -51,7 +51,7 @@ const cardProps = (card: ResolveLinkCardResponse): Omit<LinkCardProps, 'url'> =>
   fetchedAt: card.fetchedAt,
 });
 
-/** Writes the API's answer into a card still in the document, outside the undo history: an undo still turns the card into its link. */
+/** Writes outside the undo history: one undo still turns the card into its link. */
 const writeCard = (editor: AnyBlockNoteEditor, blockId: string, props: Partial<LinkCardProps>) => {
   if (!editor.getBlock(blockId)) return;
   editor.transact((tr) => {
@@ -72,11 +72,7 @@ const resolveInto = async (editor: AnyBlockNoteEditor, blockId: string, url: str
   }
 };
 
-/**
- * Makes a link pasted on a line of its own a card, in two undo steps: the plain link, then the card in its place, so
- * one undo leaves the link. Text around the cursor, another kind of URL, an offline editor and blocks copied from an
- * editor of the app paste as before.
- */
+/** Turns a link pasted on an empty line into a card, in two undo steps: one undo leaves the plain link. */
 export const linkCardPasteExtension = createExtension(({ editor, options }: ExtensionOptions<LinkCardPasteOptions>) => ({
   key: 'linkCardPaste' as const,
   prosemirrorPlugins: [

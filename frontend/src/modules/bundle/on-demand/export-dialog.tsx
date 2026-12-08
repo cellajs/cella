@@ -30,10 +30,10 @@ import { Progress } from '~/modules/ui/progress';
 import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
 import { cn } from '~/utils/cn';
 
-/** Where the dialog is: the form, a run, or how a run ended; a closed save picker and a run the user cancelled show the form as it was. */
+/** A closed save picker and a run the user cancelled show the form as it was. */
 type RunState = { kind: 'idle' } | { kind: 'running'; progress: ExportProgress | null } | { kind: 'stopped' } | ExportOutcome;
 
-/** The zip's name as typed, without a `.zip` of its own: the zip adds one. */
+/** Strips a typed `.zip`: the zip adds its own. */
 const exportName = (typed: string) =>
   typed
     .trim()
@@ -120,7 +120,6 @@ function useFilesOff(organizationId: string): TKey | null {
   return null;
 }
 
-/** The export dialog: what to include and a name, the run and how it ended; a running export is not dismissed without asking. */
 export function ExportDialog({ definition }: { definition: ExportDefinition }) {
   const isOnline = useOnlineManager();
   const filesOff = useFilesOff(definition.scope.organizationId);
@@ -141,7 +140,7 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
 
   useBeforeUnload(running);
 
-  // A dismissal while it runs asks first: closing stops the export, which deletes a stored one it began
+  // A dismissal during a run asks first: closing stops the export and deletes a stored export it began
   useEffect(() => {
     const keepOpen = running
       ? () => {
@@ -211,7 +210,6 @@ interface ExportFormProps {
   onExport: (name: string) => void;
 }
 
-/** The dialog at rest: what to include, the zip's name and the button that starts it, under the alert of a run that came back. */
 export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange, isOnline, alert, focusRef, onExport }: ExportFormProps) {
   const { t } = useTranslation();
   const fieldId = useId();
@@ -247,7 +245,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
             return (
               <FieldLabel key={option} htmlFor={`${fieldId}-${option}`} className={disabled ? 'cursor-not-allowed' : 'cursor-pointer'}>
                 <FieldLayout orientation="horizontal">
-                  {/* Named by its title alone: the label around it holds the hint too, which is its description */}
+                  {/* Labelled by the title alone: the hint in the wrapping label is the item's description */}
                   <RadioGroupItem
                     id={`${fieldId}-${option}`}
                     value={option}
@@ -334,7 +332,6 @@ export function ExportRunning({ progress, focusRef, onCancel }: FocusProps & { p
   );
 }
 
-/** Asked when the dialog is closed during a run: stopping keeps nothing of it. */
 export function ExportConfirmStop({ focusRef, onStop, onContinue }: FocusProps & { onStop: () => void; onContinue: () => void }) {
   const { t } = useTranslation();
   return (
@@ -394,7 +391,7 @@ function ExportHandedOver({ definition, bundleId, gaps, focusRef }: HandedOverPr
     select: ({ results }) => results.find(({ id }) => id === bundleId),
   });
   useRefreshBuilding(bundle ? [bundle] : []);
-  // Missing from a list read since, or no list at all: deleted elsewhere, or its read failed
+  // Not in the list, or no list: the export was deleted elsewhere, or the list read failed
   const status = bundle?.status ?? (isPending ? undefined : 'unlisted');
   return <ExportPacked status={status} route={bundlesPageRoute({ tenantId, organizationId })} gaps={gaps} focusRef={focusRef} />;
 }
@@ -406,7 +403,6 @@ interface ExportPackedProps extends FocusProps {
   gaps: ExportGaps;
 }
 
-/** A stored export while the server packs it, then ready, failed or no longer listed: the way to the exports list leads once it is ready. */
 export function ExportPacked({ status, route, gaps, focusRef }: ExportPackedProps) {
   const { t } = useTranslation();
   let icon = <LoaderCircleIcon className="text-info size-4 shrink-0 motion-safe:animate-spin" />;

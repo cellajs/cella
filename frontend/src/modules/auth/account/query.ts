@@ -51,12 +51,12 @@ const accountKeys = {
 
 export const meAuthQueryOptions = () => queryOptions({ queryKey: accountKeys.auth, queryFn: ({ signal }) => getMyAuth({ signal }) });
 
-/** A new authenticator key with its QR code. Once confirmed it is the second factor: never persisted, and gone with the setup. */
+/** A new authenticator key and its QR code. Never persisted: once confirmed, the key is the second factor. */
 export const totpKeyQueryOptions = () =>
   queryOptions({
     queryKey: accountKeys.totpKey,
     queryFn: ({ signal }) => withStepUp(() => generateTotpKey({ signal })),
-    // Only the setup's refresh asks again: a key requested after the step-up window opens the re-auth dialog.
+    // Only the setup's refresh button refetches: a key requested after the step-up window opens the re-auth dialog.
     staleTime: 'static',
     gcTime: 0,
     meta: { persist: false },
@@ -93,7 +93,7 @@ export const useCreatePasskeyMutation = () =>
       toaster.success(t('c:success.add_resource', { resource: t('c:passkey') }));
     },
     onError(error) {
-      // The global handler toasts the server's refusals; a failure in the browser, a cancelled prompt included, gets this toast.
+      // The global handler toasts an `ApiError`; a browser failure, a cancelled prompt included, gets a toast here.
       if (error instanceof StepUpDismissedError || error instanceof ApiError) return;
       if (error instanceof WebAuthnError && error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
         return toaster.info(t('error:passkey_already_registered'));
@@ -116,7 +116,7 @@ export const useDeletePasskeyMutation = () =>
     },
   });
 
-/** Confirms the authenticator key with its first code; the key leaves the cache with it. */
+/** Confirms the authenticator key with its first code. */
 export const useCreateTotpMutation = () =>
   useMutation<CreateTotpResponses[201], ApiError, CreateTotpData['body']>({
     mutationKey: accountKeys.register.totp,
@@ -146,7 +146,7 @@ export const useDeleteTotpMutation = () =>
     },
   });
 
-/** Revokes sessions by id, stepping up when another session is among them; each cached session takes its revoked row and moves to history. */
+/** Revokes sessions by id, with a step-up when a session other than the current one is among them. */
 export const useRevokeSessionsMutation = () =>
   useMutation<RevokeMySessionsResponse['results'], ApiError, string[]>({
     mutationKey: accountKeys.delete.sessions,
@@ -175,7 +175,7 @@ export const useRevokeUserSessionsMutation = (userId: string) =>
     onSuccess: ({ revoked }) => toaster.success(t('c:success.sessions_signed_out', { count: revoked })),
   });
 
-/** A system administrator removes a lost factor from another account, with a step-up; MFA turns off when a required method is gone. */
+/** A system administrator removes a lost factor from another account; MFA turns off when a required method is gone. */
 export const useRemoveUserFactorMutation = (userId: string, factor: RecoverableFactor) =>
   useMutation<RemoveUserFactorResponse, ApiError, void>({
     mutationKey: [...accountKeys.recovery, userId, factor],

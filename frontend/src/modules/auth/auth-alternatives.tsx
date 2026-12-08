@@ -10,7 +10,6 @@ export interface AuthAlternative {
   id: string;
   icon: IconComponent;
   label: string;
-  /** A row's label in a group; defaults to `label`. */
   shortLabel?: string;
   meta?: string;
   href?: string;
@@ -20,11 +19,9 @@ export interface AuthAlternative {
 
 interface AuthAlternativesProps {
   items: AuthAlternative[];
-  /** Picks the caption's verb. */
   authStep: AuthStep;
 }
 
-/** One alternative as a glass button, two or more as a glass group of rows. */
 export function AuthAlternatives({ items, authStep }: AuthAlternativesProps) {
   const { t } = useTranslation();
   const captionId = useId();

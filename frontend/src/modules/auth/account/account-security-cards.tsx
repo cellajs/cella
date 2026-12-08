@@ -45,7 +45,7 @@ interface IdentityTileProps {
   via?: string;
 }
 
-/** An OAuth or institution identity the account holds, named by the address its issuer asserted last. */
+/** Names an OAuth or institution identity by the email its issuer asserted last. */
 function IdentityTile({ value, icon, title, identity, via }: IdentityTileProps) {
   const { t } = useTranslation();
 
@@ -71,7 +71,7 @@ export function AccountAuthenticationCard() {
   const user = useCurrentUser();
   const { data: authData } = useSuspenseQuery(meAuthQueryOptions());
 
-  // An SSO recovery link names a connection (`connect`), offered beside the user's own institutions even before they join its organization.
+  // An SSO recovery link names a connection in `connect`, offered even before the user joins its organization.
   const { connect } = useSearch({ from: '/_app/account' });
   const listed = authData.institutions.find((institution) => institution.connectionId === connect);
   const { data: entry } = useQuery({ ...ssoEntryQueryOptions(connect), enabled: !!connect && !listed });
@@ -79,10 +79,10 @@ export function AccountAuthenticationCard() {
   const institutions = offered ? [...authData.institutions, offered] : authData.institutions;
   const toConnect = [listed, offered].find((institution) => institution && !institution.identity);
 
-  // A provider or connection id. State, so the spinner outlasts the mutation until the browser has left.
+  // Provider or connection id; kept in state for the spinner to outlast the mutation until the browser leaves.
   const [connecting, setConnecting] = useState<string | null>(null);
 
-  // The backend pins the next sign-in's callback to this account; the browser then leaves for that sign-in, which links the identity.
+  // The backend pins the next sign-in's callback to this account: that sign-in links the identity.
   const { mutate: startConnect } = useMutation({
     mutationFn: (_target: { id: string; url: string }) => withStepUp(() => startOAuthConnect()),
     onMutate: ({ id }) => setConnecting(id),

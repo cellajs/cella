@@ -30,10 +30,9 @@ const baseBlockNoteTypeToKeys = {
   divider: ['divider'],
 } satisfies Record<CustomBlockTypes, SlashItemKeys[]>;
 
-/** A slash item the editor allows. */
 export type SlashItem = DefaultReactSuggestionItem & { key: SlashItemKeys };
 
-/** The slash menu as an app arranges it: `indexed` first, picked by the digit keys (at most nine), then `rest`. */
+/** The slash menu an app arranges: `indexed` first, picked by the digit keys (at most nine), then `rest`. */
 export interface SlashMenuArrangement {
   indexed: SlashItem[];
   rest: SlashItem[];
@@ -129,7 +128,7 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: Sugg
             role="option"
             type="button"
             aria-selected={selectedIndex === index}
-            // BlockNote's shadcn theme resets icons without a size-* class from an unlayered rule, which only `!` outranks.
+            // BlockNote's shadcn theme resets icons without a size-* class in an unlayered rule: only `!` outranks it.
             className="hover:bg-accent aria-selected:bg-accent flex h-9 min-w-56 items-center justify-between rounded-sm px-2 [&_svg]:size-4!"
             onClick={() => onItemClick?.(item)}
             tabIndex={-1}

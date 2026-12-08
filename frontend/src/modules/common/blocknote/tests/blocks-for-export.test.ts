@@ -78,8 +78,7 @@ describe('blocksForExport', () => {
   });
 });
 
-// A copy, a cut and a drag build each media block's export in the page, as do "Copy" and Start: a picture of another host
-// was fetched there, which told that host who copied it and when
+// A copy, cut or drag builds media exports in the page: fetching an outside picture tells its host who copied it
 describe('media from another site in an export', () => {
   it('must not build it as media in the page: it is a link, named by it or else by its host', () => {
     fetched.length = 0;

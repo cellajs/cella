@@ -5,17 +5,13 @@ import { lazyNamed } from '~/utils/lazy-named';
 const loadRenderer = () =>
   Promise.all([import('~/modules/common/blocknote/full-html'), import('~/modules/common/blocknote/helpers/blocknote-helpers')]);
 
-/** One shared lazy instance so preloading resolves the same wrapper every consumer uses, avoiding a Suspense spinner flash. */
+/** Shared by every importer: preloading resolves this same wrapper, and no Suspense spinner flashes. */
 export const BlockNoteFullHtml = lazyNamed(() => import('~/modules/common/blocknote/full-html'), 'BlockNoteFullHtml');
 
-// Once warm, later mounts skip the gate: a card computes within a frame and a seen document renders from the first-pass cache.
+// Later mounts skip the gate once warm: a card computes within a frame or renders from the first-pass cache
 let rendererWarm = false;
 
-/**
- * Warms the static renderer and precomputes the documents' first-pass HTML; true once they all render at full height in their
- * first commit, so a list's skeleton reveals once. Pass `null` until the documents are known, and the organization the renderer
- * receives. Flips true once per mount; later documents compute on demand.
- */
+/** True once `documents` render at full height in their first commit; pass `null` until they are known. */
 export function useStaticDocumentsReady(documents: string[] | null, organizationId?: string): boolean {
   const [ready, setReady] = useState(rendererWarm);
   const startedRef = useRef(false);
@@ -39,7 +35,7 @@ export function useStaticDocumentsReady(documents: string[] | null, organization
         for (const document of documents) fullHtml.precomputeDocumentHtml(document, organizationId);
         rendererWarm = true;
       } catch (error) {
-        // A failed warm-up still reveals the list: each document then renders on demand
+        // A failed warm-up still reveals the list, and each document renders on demand
         console.info('Static document renderer warm-up failed', error);
       }
       if (mountedRef.current) setReady(true);

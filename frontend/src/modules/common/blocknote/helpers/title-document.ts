@@ -1,40 +1,26 @@
 import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import type { TitleLevel } from '~/modules/common/blocknote/types';
 
-/**
- * Matches backend maxLength.field (backend/src/db/utils/constraints.ts): name column limit.
- * @public
- */
+/** @public Matches `maxLength.field` in backend/src/db/utils/constraints.ts, the name column's limit. */
 export const titleMaxLength = 255;
 
-/** True when a block renders nothing: no text, no children, and not a media/void block. */
+/** Only text blocks have a `content` array: a media block never counts as empty. */
 const isEmptyTextBlock = (block: DescriptionBlock): boolean =>
   Array.isArray(block.content) && !getInlineTextFromBlock(block) && !block.children?.length;
 
-/**
- * Block 0 of a title document, its title. Editors seed it from a template and label it with `titlePlaceholder`; nothing enforces
- * it, and both sides read the title with `titleFromDocument` (shared/documents/text-from-block).
- */
+/** Block 0 holds the title by convention only; frontend and backend read it with `titleFromDocument`. */
 const titleBlock = (name: string, level: TitleLevel) => ({
   type: 'heading',
   props: { level },
   content: name ? [{ type: 'text', text: name, styles: {} }] : [],
 });
 
-/** A stringified single empty title block, the sync seed for create forms. */
 export const emptyTitleDocument = (level: TitleLevel = 1) => JSON.stringify([titleBlock('', level)]);
 
-/**
- * A stringified title document seeded with `name`, for forms that open pre-titled.
- * @public
- */
+/** @public */
 export const seededTitleDocument = (name: string, level: TitleLevel = 1) => JSON.stringify([titleBlock(name, level)]);
 
-/**
- * Pure split of parsed blocks: block 0 text → name, the rest (sans trailing empties) → body. A block 0 without
- * inline content (an image moved to the top) holds no title, so it stays in the body.
- * @public
- */
+/** @public A block 0 without inline content, e.g. an image moved to the top, holds no title and stays in the body. */
 export const splitTitleBlocks = (blocks: DescriptionBlock[]): { name: string; body: DescriptionBlock[] } => {
   const [first, ...rest] = blocks;
   const body = first && !Array.isArray(first.content) ? [first, ...rest] : rest;
@@ -42,11 +28,7 @@ export const splitTitleBlocks = (blocks: DescriptionBlock[]): { name: string; bo
   return { name: getInlineTextFromBlock(first), body };
 };
 
-/**
- * Drops the trailing empty blocks the editor leaves behind before the document is stored. Block 0 is
- * kept whatever its state: an entity without a title yet still needs its title block to edit into.
- * @public
- */
+/** @public Keeps block 0 even when empty: an untitled entity still needs a title block to edit into. */
 export const trimTitleDocument = (strBlocks: string): string => {
   const blocks = JSON.parse(strBlocks) as DescriptionBlock[];
   const [first, ...rest] = blocks;
@@ -54,5 +36,4 @@ export const trimTitleDocument = (strBlocks: string): string => {
   return JSON.stringify([first, ...rest]);
 };
 
-/** True when the document carries more than its title, so a create form can tell an empty body apart. */
 export const titleDocumentHasBody = (strBlocks: string): boolean => splitTitleBlocks(parseBlocks(strBlocks) ?? []).body.length > 0;

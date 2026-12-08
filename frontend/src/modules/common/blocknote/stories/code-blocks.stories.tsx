@@ -39,11 +39,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Token spans BlockNote's highlighter adds inside the code block of `language`. */
 const tokens = (canvasElement: HTMLElement, language: string) =>
   canvasElement.querySelectorAll(`[data-id="code-${language}"] [data-content-type="codeBlock"] code span[style*="color"]`);
 
-/** Waits until every language but plain text is highlighted. */
 const expectHighlighted = async (canvasElement: HTMLElement) => {
   for (const language of Object.keys(samples).filter((language) => language !== 'text')) {
     await waitFor(() => expect(tokens(canvasElement, language).length).toBeGreaterThan(1), { timeout: 10_000 });
@@ -51,7 +49,6 @@ const expectHighlighted = async (canvasElement: HTMLElement) => {
   await expect(tokens(canvasElement, 'text').length).toBe(0);
 };
 
-/** One code block per supported language. */
 export const AllLanguages: Story = {
   play: async ({ canvasElement }) => expectHighlighted(canvasElement),
 };

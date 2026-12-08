@@ -10,7 +10,7 @@ import {
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { fallbackContentRef } from '~/utils/fallback-content-ref';
 
-/** Mounted once in the app layout: opens the viewer while the URL holds an attachment id, and clears the id on close. */
+/** Opens the viewer while the URL holds an attachment id, and clears the id on close. */
 export function AttachmentDialogHandler() {
   const navigate = useNavigate();
   const isOpen = useSearch({ strict: false, select: (s) => !!s[attachmentDialogParam] });
@@ -35,7 +35,7 @@ export function AttachmentDialogHandler() {
           onClose: (isCleanup) => {
             if (!isCleanup) close();
           },
-          // Open state lives in the URL: remove on ESC/outside-press so the search param clears before a re-open can flash.
+          // The URL holds the open state: an instant close clears the param before a re-open can flash.
           instantClose: true,
         }),
       );

@@ -1,4 +1,3 @@
-/** Items grouped by `keyOf`, groups in first-seen order. */
 export function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) {

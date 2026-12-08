@@ -18,12 +18,7 @@ import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 
-/**
- * Landing step for a signed-out visitor holding an invitation: who invited them to what, and the ways in. The emailed
- * link goes to the invited address, where it signs in or creates the account. The institution of the invited
- * organization comes first when it has one. A membership invitation can also be answered with an account on another
- * address: the visitor signs in first and the confirm step follows.
- */
+/** Landing step for a signed-out visitor holding an invitation. */
 export function InvitationStep({ tokenData, federations }: { tokenData: TokenData; federations?: GetAuthHealthResponse['federations'] }) {
   const { t } = useTranslation();
   const setStep = useAuthStore((state) => state.setStep);
@@ -38,7 +33,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: TokenDat
 
   const { mutate: sendLink, isPending } = useMutation({
     mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
-    // An account may hold the invited address by now: the link then signs in.
+    // A `userId` means an account holds the invited address by now: the link signs in.
     onSuccess: () => setMagicLinkSent(email, tokenData.userId ? 'signin' : 'signup'),
     // The global handler toasts an ApiError; a failure without a server answer gets this toast
     onError: (error) => {

@@ -28,10 +28,7 @@ function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: Recov
   );
 }
 
-/**
- * A system administrator's recovery of another account, under the user's edit sheet: sign the person out everywhere,
- * or remove a lost sign-in method. Each action asks for a confirmation and a step-up, and mails the person.
- */
+/** Each action asks for a confirmation and a step-up, and mails the user. */
 export function AccountRecovery({ user }: { user: BaseUser }) {
   const { t } = useTranslation();
   const currentUser = useCurrentUser();
