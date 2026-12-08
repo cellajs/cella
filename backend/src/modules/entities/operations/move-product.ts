@@ -3,7 +3,7 @@ import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertNoWriteBetween, assertPreconditionsChecked, preconditionWhere } from '#/core/preconditions';
+import { preconditionWhere, requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
 import { tenantContext } from '#/db/tenant-context';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
@@ -37,7 +37,7 @@ export async function writeServerUpdate(
 ) {
   const resolved = resolveServerUpdateOps(entityType, entity, ops, stx);
   if (!resolved.changed) {
-    assertPreconditionsChecked(txCtx, entityType);
+    requirePreconditionsChecked(txCtx, entityType);
     return { row: entity, written: false };
   }
 
@@ -49,7 +49,7 @@ export async function writeServerUpdate(
     .where(and(eq(table.id, entity.id), requestOrganizationWhere(txCtx, table), preconditionWhere(txCtx, table)))
     .returning();
   if (!updated) {
-    assertNoWriteBetween(txCtx, entityType, entity.id);
+    requireNoWriteBetween(txCtx, entityType, entity.id);
     throw new AppError(404, 'not_found', 'warn', { entityType });
   }
   // `table` is the table of `entityType`, a link the generic signature cannot state.

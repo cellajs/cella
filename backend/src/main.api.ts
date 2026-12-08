@@ -13,17 +13,17 @@ import { getBackendWorkers, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
-import { assertBroughtAlongRolesOpenNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
+import { validateBroughtAlongRolesOpenNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { closeChangeBundles } from '#/modules/entities/stream/change-bundles';
-import { assertLeastRoleAdministersNothing } from '#/permissions/federation-roles';
+import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { baseApp as app } from '#/routes';
 import { timestamp } from '#/utils/console';
 
 otel.start();
 otel.verifyConnection();
 
-if (isStrategyEnabled('lti')) assertBroughtAlongRolesOpenNothing();
-if (isStrategyEnabled('lti') || isStrategyEnabled('sso')) assertLeastRoleAdministersNothing();
+if (isStrategyEnabled('lti')) validateBroughtAlongRolesOpenNothing();
+if (isStrategyEnabled('lti') || isStrategyEnabled('sso')) validateLeastRoleAdministersNothing();
 
 let server: ReturnType<typeof serveApi> | undefined;
 let internalListener: ReturnType<typeof serveInternal> | undefined;

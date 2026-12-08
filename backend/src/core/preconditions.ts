@@ -93,7 +93,7 @@ const leftUnchecked = ({ evaluated, ifMatch, ifNoneMatch }: WritePreconditions) 
 /**
  * The WHERE condition of a single-entity write to `table`: the row the preconditions were compared with still holds
  * that version, to the millisecond the tag was computed from, and any other row of the table is left to the rest of
- * the condition. Preconditions no read compared match no row, so the write answers 412 (`assertNoWriteBetween`).
+ * the condition. Preconditions no read compared match no row, so the write answers 412 (`requireNoWriteBetween`).
  * Undefined without preconditions or for another entity's table, which `and()` drops.
  */
 export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColumn; updatedAt: PgColumn }): SQL | undefined => {
@@ -112,7 +112,7 @@ export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColum
  * outcome to the caller.
  * @throws AppError 412 `precondition_failed`.
  */
-export const assertNoWriteBetween = (ctx: PreconditionContext, entityType: SingleEntityType, id: string) => {
+export const requireNoWriteBetween = (ctx: PreconditionContext, entityType: SingleEntityType, id: string) => {
   const conditions = ctx.var.preconditions;
   if (!conditions || conditions.entityType !== entityType) return;
   const target = conditions.pinned?.id ?? conditions.id;
@@ -124,7 +124,7 @@ export const assertNoWriteBetween = (ctx: PreconditionContext, entityType: Singl
  * refuses an update that writes.
  * @throws AppError 412 `precondition_failed`.
  */
-export const assertPreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
+export const requirePreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
   const conditions = ctx.var.preconditions;
   if (conditions?.entityType === entityType && leftUnchecked(conditions)) throw preconditionFailed(entityType);
 };

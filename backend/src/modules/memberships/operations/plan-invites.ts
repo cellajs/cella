@@ -7,7 +7,7 @@ import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/m
 import type { UserModel } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/visible-people';
 import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
@@ -91,7 +91,7 @@ export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
  */
 export async function checkInvitesOp(ctx: UserContext, { emails, channelId, channelType }: CheckInvitesInput) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
-  assertReadsPeople(ctx, channelType, entity);
+  requirePeopleRead(ctx, channelType, entity);
 
   const plan = await planInvites(ctx, { emails, entity, channelType, held: true });
   return { outcomes: plan.map((item) => toInviteOutcome(item.outcome === 'add' ? { ...item, outcome: 'invite' } : item)) };

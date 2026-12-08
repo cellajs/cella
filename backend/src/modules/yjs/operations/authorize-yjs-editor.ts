@@ -25,7 +25,7 @@ const inOrganization = (ctx: ActorContext): ctx is OrgContext => !!ctx.var.organ
  * @param stored The row before the write; undefined is refused, as a write the check cannot judge.
  * @throws AppError 403 for a closed or missing row, and for a writer outside an organization's context, which the check reads.
  */
-export const assertDescriptionEditable = async (
+export const requireDescriptionEditable = async (
   ctx: ActorContext,
   entityType: ProductEntityType,
   stored: HandedRow<ProductEntityType> | undefined,

@@ -62,7 +62,7 @@ export const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCo
  * fallbacks read. Elevated roles come first, a later role holds no channel or `user` cell an earlier one lacks, and the
  * last role, which every inviter may hand out and unasked paths give, holds no cell of any type another role lacks.
  */
-const assertRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
+const validateRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
   for (const channelType of channelEntityTypes) {
     const roles = hierarchy.getRoles(channelType);
     const isElevated = (role: string) => hierarchy.elevatedGrants.has(`${channelType}:${role}`);
@@ -104,7 +104,7 @@ const assertRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMat
  * Refuses an `update` or `delete` cell held by a role that is not elevated on a channel type below its own channel:
  * managing a channel from above hands out every role of it, which only an elevated role may.
  */
-const assertParentManagersElevated = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy }: ResolvedHierarchy) => {
+const validateParentManagers = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy }: ResolvedHierarchy) => {
   for (const entityType of entityTypes) {
     if (!hierarchy.isChannel(entityType)) continue;
     const index = buildPolicyIndex(policies, entityType);
@@ -180,8 +180,8 @@ export const configurePermissions = (
 
     if (entries.length > 0) policies[entityType] = entries;
   }
-  assertRoleOrder(entityTypes, policies, resolved);
-  assertParentManagersElevated(entityTypes, policies, resolved);
+  validateRoleOrder(entityTypes, policies, resolved);
+  validateParentManagers(entityTypes, policies, resolved);
 
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };
 };

@@ -106,7 +106,7 @@ export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignore
   };
 }
 
-/** Whether the user may hand out `role` on the channel `row`: the ceiling the backend checks on a grant (`assertRoleGrant`). */
+/** Whether the user may hand out `role` on the channel `row`: the ceiling the backend checks on a grant (`requireRoleAssignment`). */
 export function useCanGrantRole() {
   const access = useUserAccess();
 

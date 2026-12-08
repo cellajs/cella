@@ -17,14 +17,14 @@ import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-querie
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ArchiveContext } from '#/permissions/archive';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertReadsPeople, readsPeople } from '#/permissions/visible-people';
+import { readsPeople, requirePeopleRead } from '#/permissions/visible-people';
 
 /**
  * Refuses handing out a role, or the removal of a member, whose role outranks the actor's own on the channel; the rule and
  * its exemptions are `mayAssignRole`'s.
  * @throws AppError 403 `forbidden` with `meta.reason: 'role_exceeds_actor'` and the role.
  */
-export const assertRoleGrant = (ctx: AccessContext, assignment: RoleAssignment): void => {
+export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssignment): void => {
   if (checkRoleAssignment(accessFrom(ctx), assignment)) return;
   throw new AppError(403, 'forbidden', 'warn', {
     entityType: assignment.subject.entityType,
@@ -41,7 +41,7 @@ export const countedRole = (channelType: ChannelEntityType, storedRole: string):
   return declared.includes(storedRole) ? storedRole : hierarchy.getLeastPrivilegedRole(channelType);
 };
 
-/** What `assertManagesMember` reads: the channel's lookup, the actor and its organization, preconditions and archived channels. */
+/** What `requireMemberManagement` reads: the channel's lookup, the actor and its organization, preconditions and archived channels. */
 export type ManageMembersContext = TenantDbContext &
   AccessContext &
   PreconditionContext &
@@ -51,7 +51,7 @@ export type ManageMembersContext = TenantDbContext &
  * Refuses an actor who may not manage members at `roles` on a channel: hand one out, change or remove a member who
  * holds one, or withdraw or resend an invitation at one. The checks run in this order: the channel and the action on it
  * (`getValidChannel`), a role the channel does not declare, the read of its people, and a role above the actor's own
- * (`assertRoleGrant`). The role a member holds, or an invitation being withdrawn, comes through `countedRole`. A
+ * (`requireRoleAssignment`). The role a member holds, or an invitation being withdrawn, comes through `countedRole`. A
  * removal and a withdrawal pass `ignoreArchive`: each removes a row, in an archived channel and below one alike.
  *
  * It decides from the actor's memberships in the organization as stored: the request's own list comes from a session
@@ -60,9 +60,9 @@ export type ManageMembersContext = TenantDbContext &
  * first is seen, and one in flight is waited for. Read outside a transaction, the lock ends with the read.
  * @returns The channel row, and the context with the stored memberships it decided from.
  * @throws AppError 404 `not_found` and 403 `forbidden` from `getValidChannel`, 400 `invalid_role`, 403 `forbidden` from
- * `assertReadsPeople` and `assertRoleGrant`.
+ * `requirePeopleRead` and `requireRoleAssignment`.
  */
-export const assertManagesMember = async <T extends ChannelEntityType>(
+export const requireMemberManagement = async <T extends ChannelEntityType>(
   ctx: ManageMembersContext,
   { channelId, channelType }: { channelId: string; channelType: T },
   roles: readonly string[],
@@ -77,9 +77,9 @@ export const assertManagesMember = async <T extends ChannelEntityType>(
   const declared: readonly string[] = hierarchy.getRoles(channelType);
   if (roles.some((role) => !declared.includes(role))) throw new AppError(400, 'invalid_role', 'warn', { entityType: channelType });
 
-  assertReadsPeople(stored, channelType, entity);
+  requirePeopleRead(stored, channelType, entity);
   const subject = buildSubjectFromEntity(channelType, entity);
-  for (const role of roles) assertRoleGrant(stored, { subject, role, action });
+  for (const role of roles) requireRoleAssignment(stored, { subject, role, action });
   return { entity, stored };
 };
 

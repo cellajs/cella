@@ -27,7 +27,7 @@ export async function getManagedServiceAccount(ctx: UserContext, serviceAccountI
  * key's issuer by memberships alone at every use, so that key would never authenticate.
  * @throws AppError 403 `forbidden` (`meta.reason: 'issuer_not_a_member'`)
  */
-export function assertKeyIssuer(ctx: UserContext, organization: Parameters<typeof mayManageServiceAccount>[1], role: string): void {
+export function requireKeyIssuer(ctx: UserContext, organization: Parameters<typeof mayManageServiceAccount>[1], role: string): void {
   if (mayManageServiceAccount(withoutSystemAdmin(accessFrom(ctx)), organization, role)) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'issuer_not_a_member', role } });
 }

@@ -3,11 +3,11 @@ import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { organizationRole } from '#/modules/service-accounts/helpers/organization-role';
-import { assertKeyIssuer, getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
+import { getManagedServiceAccount, requireKeyIssuer } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countLiveApiKeys, scheduleApiKeyExpiry } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput, CreateApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
-import { assertTenantQuota } from '#/modules/tenants/tenant-restrictions';
+import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -20,8 +20,8 @@ import { TimeSpan } from '#/utils/time-span';
 export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string, input: CreateApiKeyInput) {
   const { tenantId } = ctx.var;
   const { account, organization } = await getManagedServiceAccount(ctx, serviceAccountId);
-  assertKeyIssuer(ctx, organization, organizationRole(account));
-  assertTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
+  requireKeyIssuer(ctx, organization, organizationRole(account));
+  requireTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
 
   // The predecessor is checked before the new key exists, and both writes commit or neither does: a bad `rollFrom`
   // never leaves an orphan live key whose plaintext nobody received.

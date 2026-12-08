@@ -38,7 +38,7 @@ export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEn
  * membership rows of that channel. The caller reads the channel, so the answer is a 403.
  * @throws AppError 403 `forbidden` with `entityType: 'user'`
  */
-export const assertReadsPeople = (ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) => {
+export const requirePeopleRead = (ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) => {
   if (readsPeople(accessFrom(ctx), channelType, channel)) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
 };

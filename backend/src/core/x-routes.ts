@@ -47,7 +47,7 @@ const operationMiddleware =
   async (ctx, next) => {
     ctx.set('operationId', operationId);
     await next();
-    if (checksAuthoringRules) await assertDeclaredResponse(ctx, operationId);
+    if (checksAuthoringRules) await requireDeclaredResponse(ctx, operationId);
   };
 
 /**
@@ -55,7 +55,7 @@ const operationMiddleware =
  * kept (`X-Range-Answer`) was held to it when its first reader got it.
  * @throws AppError 500 `server_error` naming the members the schema does not declare.
  */
-const assertDeclaredResponse = async (ctx: Context<Env>, operationId: string) => {
+const requireDeclaredResponse = async (ctx: Context<Env>, operationId: string) => {
   const { res } = ctx;
   if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Answer')) return;
   if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
@@ -87,7 +87,7 @@ type XRoute<R extends Draft> = ReturnType<
 >;
 
 /** Refuses a route at load where a guard, a cache or a limiter reads context (`requires`) that no guard before it provides. */
-const assertGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
+const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
   const provided = new Set<GuardContext>();
   for (const mw of chain) {
     const missing = mw.__requires?.filter((key) => !provided.has(key)) ?? [];
@@ -139,7 +139,7 @@ const namesVerb = (operationId: string, verb: string) => {
  * `.well-known` aside); a custom method is the last segment `/~verb`, a kebab-case verb on a `post` or a bodiless `get`,
  * and its operationId leads with the verb.
  */
-const assertRouteShape = (route: string, { method, path, operationId, request }: RouteOptions) => {
+const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOptions) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
   };
@@ -177,7 +177,7 @@ const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
  * it: the mount path must start with a literal segment, and so must each route of an app mounted at `/`.
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
-export const assertMountPath = (path: string, routePaths: string[]) => {
+export const validateMountPath = (path: string, routePaths: string[]) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] The mount path ${path}: ${problem}`);
   };
@@ -246,7 +246,7 @@ const chainErrors = (config: RouteOptions, chain: XMiddlewareHandler[]): Map<Err
  */
 export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'path'> & { path: P }>(config: R): XRoute<R> => {
   const route = `${config.operationId} (${config.method} ${config.path})`;
-  assertRouteShape(route, config);
+  validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
   if (verb) recordCustomVerb(verb);
   const patchMedia = config.method === 'patch' ? config.request?.body?.content['application/json'] : undefined;
@@ -293,7 +293,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const isMarked = (mw: MiddlewareHandler<Env>): mw is XMiddlewareHandler => '__extensionType' in mw;
   // The document lists each marked member with its errors and, after a guard, the limiters it runs itself.
   const xMiddlewares = chain.filter(isMarked).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
-  assertGuardOrder(route, xMiddlewares);
+  validateGuardOrder(route, xMiddlewares);
 
   // Every refusal finds the operation name and the error page, the config switch's included: both run first.
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];

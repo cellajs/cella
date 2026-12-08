@@ -8,7 +8,7 @@ interface YjsMaterializeWindow {
 
 /**
  * Set by materializeDescriptionOp around the entity's materializer: the `<type>.updated` handler takes the write of the
- * window's entity for the relay's and checks it (assertMaterializeWindow), and any other row written inside the window
+ * window's entity for the relay's and checks it (requireMaterializeWindow), and any other row written inside the window
  * for an outside write. App materializers need no change.
  */
 export const yjsMaterializeWindow = new AsyncLocalStorage<YjsMaterializeWindow>();

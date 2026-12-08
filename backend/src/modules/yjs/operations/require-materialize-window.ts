@@ -18,7 +18,7 @@ interface AssertMaterializeWindowOpts {
  * one in flight waits for this transaction and then writes over it. The relay retries a 409, with a window that holds
  * the row. A write outside materializeDescriptionOp runs in no window and is not checked.
  */
-export async function assertMaterializeWindow(ctx: DbContext, { entityType, rows }: AssertMaterializeWindowOpts): Promise<void> {
+export async function requireMaterializeWindow(ctx: DbContext, { entityType, rows }: AssertMaterializeWindowOpts): Promise<void> {
   const window = yjsMaterializeWindow.getStore();
   if (!window) return;
   for (const { id, tenantId } of rows) {

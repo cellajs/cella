@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { assertSwitchOn } from '#/middlewares/config-switch';
+import { requireSwitchOn } from '#/middlewares/config-switch';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { findFollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
 import { registerLinkHandler } from '#/modules/auth/core/tokens/operations/open-link-token';
@@ -14,7 +14,7 @@ import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magi
 // What opening a magic link does. Only a magic link belongs to a sign-in method: the method's switch is checked here,
 // per token kind.
 registerLinkHandler('magic', async (ctx, rawToken) => {
-  assertSwitchOn({ strategy: 'magic' });
+  requireSwitchOn({ strategy: 'magic' });
   const held = await holdMagicLinkOutsideItsBrowser(ctx, rawToken);
   if (held) return held;
 

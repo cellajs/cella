@@ -100,6 +100,8 @@ const GROUPS: Record<string, Group> = {
       assertMaterializeWindow: 'requireMaterializeWindow',
       assertDescriptionEditable: 'requireDescriptionEditable',
       assertBlockMediaUrls: 'requireBlockMediaUrls',
+      assertBlockFields: 'requireBlockFields',
+      assertCanEnable: 'requireCanEnable',
       assertNoShareColumns: 'validateNoShareColumns',
       assertNoAncestorColumns: 'validateNoAncestorColumns',
       assertGuardOrder: 'validateGuardOrder',

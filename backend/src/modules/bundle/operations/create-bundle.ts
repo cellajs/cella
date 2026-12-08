@@ -12,7 +12,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countLiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
 import { bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
-import { assertBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { resolvePlacement } from '#/permissions/product-placement';
@@ -36,7 +36,7 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
   const [replayed] = await checkIdempotency(ctx, bundlesTable, [input.id]);
   if (replayed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, replayed)), created: false };
 
-  assertBundlesAvailable();
+  requireBundlesAvailable();
   const { scope } = input;
   if (scope.entityType === 'organization' && scope.id !== organization.id)
     throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });

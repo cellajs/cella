@@ -4,7 +4,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';
 import { issueHandoffToken, readHandoffToken } from '#/modules/auth/core';
-import { assertLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
+import { requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins, launchTargetLinkUri, loginInitiationUrl } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 import { findLtiLaunchTarget } from '#/modules/lti-platform/lti-platform-queries';
@@ -49,7 +49,7 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
  * the person, the tenant, the resource link and the caller's session, the only one the launch endpoint signs it in.
  * The answer is the login initiation page that hands the record to the LTI tool.
  * @throws AppError 404 `not_found` for no such link or a caller who may not launch it, and the closure of a tab that
- *   does not open (`assertLtiTabOpens`).
+ *   does not open (`requireLtiTabOpens`).
  */
 export async function startLtiLaunchOp(ctx: UserContext, id: string) {
   const { tenantId, organizationId } = ctx.var;
@@ -57,7 +57,7 @@ export async function startLtiLaunchOp(ctx: UserContext, id: string) {
   if (!target) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   const link = target.resourceLink;
   await readAsLauncher(ctx.var.user.id, link);
-  assertLtiTabOpens({ ...target, link, archivedChannelIds: ctx.var.archivedChannelIds ?? new Set<string>() }, { resourceLinkId: link.id });
+  requireLtiTabOpens({ ...target, link, archivedChannelIds: ctx.var.archivedChannelIds ?? new Set<string>() }, { resourceLinkId: link.id });
 
   const { rawToken, expiresAt } = await issueHandoffToken(ctx, {
     kind: 'lti-launch',

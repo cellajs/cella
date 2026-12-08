@@ -5,7 +5,7 @@ import { AppError } from '#/core/error';
 import { checkPreconditions, type PreconditionContext } from '#/core/preconditions';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { type ArchiveContext, assertNotArchived } from '#/permissions/archive';
+import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
 import type { EntityModel } from '#/tables';
 
 /** `membership` is the grant that allowed the action: a membership row for a user, a stored binding for a service. */
@@ -61,7 +61,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   const read = checkAccess(access, 'read', subject);
   // A context without an actor (a public route) is a visitor here, as it is to `accessFrom`: it holds no grant.
   if (!read.allowed) throw new AppError(404, 'not_found', 'warn', { entityType });
-  if (!ignoreArchive) assertNotArchived(ctx, action, subject);
+  if (!ignoreArchive) requireUnarchived(ctx, action, subject);
 
   const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, subject);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });

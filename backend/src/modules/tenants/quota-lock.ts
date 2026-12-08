@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
 import { countTenantEntityRows } from '#/modules/entities/entities-queries';
-import { assertTenantQuota } from '#/modules/tenants/tenant-restrictions';
+import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 
 /**
@@ -28,7 +28,7 @@ export async function insertWithinTenantQuota<T>(txCtx: ActorContext, entityType
   // A row id an earlier attempt inserted adds no row, so a replay at a full quota still answers with it.
   if (rows.length > 0) {
     const held = await countTenantEntityRows(txCtx, { entityType });
-    assertTenantQuota(txCtx, entityType, held - rows.length, rows.length);
+    requireTenantQuota(txCtx, entityType, held - rows.length, rows.length);
   }
   return rows;
 }

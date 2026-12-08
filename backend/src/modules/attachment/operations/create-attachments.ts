@@ -54,7 +54,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
     const placeCtx: OrgContext = { var: { ...ctx.var, db: txCtx.var.db } };
     const attachmentsToInsert: InsertAttachmentModel[] = [];
     for (const [index, { stx, draft, ...att }] of fresh.entries()) {
-      attachmentContract.assertBlockFields(att, organization.id);
+      attachmentContract.requireBlockFields(att, organization.id);
 
       const values = {
         ...att,

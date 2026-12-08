@@ -11,14 +11,14 @@ import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
 import { type membershipUpdateBodySchema, personalViewKeys } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertManagesMember, countedRole } from '#/permissions/role-assignment';
+import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
 
 /**
  * Updates a membership's role, which needs the actor to manage members at both the new and the old role
- * (`assertManagesMember`), or the member's own hide, mute and menu order. Its route admits sessions only, so a service
+ * (`requireMemberManagement`), or the member's own hide, mute and menu order. Its route admits sessions only, so a service
  * account never edits a membership.
  * @throws 400 `invalid_request` when hiding a channel type whose menu section sets `hideable: false`.
  * @throws 409 `write_conflict` when the role changed or the membership went after the checks read it.
@@ -59,7 +59,7 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
     // them. A member's own view needs no more than reading the channel.
     if (role !== undefined) {
       const roles = [role, countedRole(updatedType, membershipToUpdate.role)];
-      await assertManagesMember(txCtx, channel, roles, 'update', { userIds: [membershipToUpdate.userId] });
+      await requireMemberManagement(txCtx, channel, roles, 'update', { userIds: [membershipToUpdate.userId] });
     } else await getValidChannel(txCtx, channel.channelId, updatedType, 'read');
 
     // Hide, mute and order are the member's own view of the channel: nobody sets them for someone else.

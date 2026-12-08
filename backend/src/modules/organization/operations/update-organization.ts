@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertNoWriteBetween, assertPreconditionsChecked } from '#/core/preconditions';
+import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
 import { tenantContext } from '#/db/tenant-context';
 import { updateStamps } from '#/db/utils/stamps';
@@ -16,7 +16,7 @@ import { organizationContract, type organizationUpdateBodySchema } from '#/modul
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 import { applyMergePatch } from '#/utils/merge-patch';
-import { assertBlockMediaUrls } from '#/utils/validate-block-media';
+import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 /**
  * Updates an organization and returns it with its counts and the caller's membership. `organizationFlags`,
@@ -50,7 +50,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
       }
 
       // Media in the welcome text may reference only this organization's uploads.
-      if (input.welcomeText) assertBlockMediaUrls(input.welcomeText, organization.id, 'organization', 'welcomeText');
+      if (input.welcomeText) requireBlockMediaUrls(input.welcomeText, organization.id, 'organization', 'welcomeText');
 
       const values = filterNoOpFields(organization, {
         ...input,
@@ -60,12 +60,12 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
       });
       // A patch that changes no field leaves the row as stored: no stamps, no activity, the same entity tag.
       if (Object.keys(values).length === 0) {
-        assertPreconditionsChecked(txCtx, 'organization');
+        requirePreconditionsChecked(txCtx, 'organization');
         return { organization, membership, updatedRecord: organization, written: false };
       }
 
       const updatedRecord = await updateOrganization(txCtx, { id: organization.id, values: { ...values, ...updateStamps(actorId) } });
-      if (!updatedRecord) assertNoWriteBetween(txCtx, 'organization', organization.id);
+      if (!updatedRecord) requireNoWriteBetween(txCtx, 'organization', organization.id);
       await dispatchMutation(txCtx, 'organization.updated', {
         before: [withOrganizationDefaults(organization)],
         after: [withOrganizationDefaults(updatedRecord)],

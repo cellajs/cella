@@ -14,7 +14,7 @@ vi.mock('shared', async (importOriginal) => {
     checkAccess: checksUnderBindings(productBindings).checkAccess,
   };
 });
-vi.mock('#/permissions/archive', () => ({ assertNotArchived: () => {} }));
+vi.mock('#/permissions/archive', () => ({ requireUnarchived: () => {} }));
 
 const admin = { id: 'mem-1', userId: 'author', channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'admin' };
 const ctx = { var: { actor: { id: 'author', bindings: [admin], scopes: null }, organization: { id: 'org-1' } } } as unknown as ActorContext;

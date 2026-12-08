@@ -21,7 +21,7 @@ export const recordListRead = (entityType: string): void => {
  * escapes it.
  * @throws AppError 500 `server_error` naming the type and its builder.
  */
-export const assertListReadThroughBuilders = (items: unknown[]): void => {
+export const requireReadBuilder = (items: unknown[]): void => {
   const request = ambientRequest();
   if (!request) return;
   const built = builtTypes.get(request);

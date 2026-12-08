@@ -24,7 +24,7 @@ const tenantRowCondition = (t: { tenantId: unknown; deletedAt?: unknown }) => {
   `;
 };
 
-/** The name of the one policy an RLS table carries. The verify migration asserts the catalog against it. */
+/** The name of the one policy an RLS table carries. The verify migration checks the catalog against it. */
 export const tenantPolicyName = (tableName: string) => `${tableName}_tenant_policy`;
 
 /**

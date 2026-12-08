@@ -59,7 +59,7 @@ export const ltiTabClosure = ({ link, account, installation, archivedChannelIds 
  * Refuses a tab that does not open (`ltiTabClosure`), with its channel's type.
  * @throws AppError 403 `lti_tab_channel_archived`, 409 with any other closure.
  */
-export const assertLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {
+export const requireLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {
   const closure = ltiTabClosure(facts);
   if (closure) throw new AppError(closure === 'lti_tab_channel_archived' ? 403 : 409, closure, 'warn', { entityType: facts.link.channelType, meta });
 };

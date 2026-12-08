@@ -2,9 +2,9 @@ import { appConfig, type ProductEntityType } from 'shared';
 import { type BackendModule, defineBackendModule } from '#/lib/module';
 import type { MutationHandler } from '#/lib/mutation-bus';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
-import { assertMaterializeWindow } from '#/modules/yjs/operations/assert-materialize-window';
-import { assertDescriptionEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
+import { requireDescriptionEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { recordYjsOutsideWrite } from '#/modules/yjs/operations/record-outside-write';
+import { requireMaterializeWindow } from '#/modules/yjs/operations/require-materialize-window';
 import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-documents';
 import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
@@ -23,7 +23,7 @@ const recordOnUpdate =
   async (ctx, { before = [], after = [], changedFields = [] }) => {
     if (!getYjsMaterializer(entityType)) return;
     // The bus runs handlers in the write's transaction, after its UPDATE.
-    await assertMaterializeWindow(ctx, { entityType, rows: after });
+    await requireMaterializeWindow(ctx, { entityType, rows: after });
     const relayEntityId = yjsMaterializeWindow.getStore()?.entityId;
     // The write's own field list says whether it wrote the description.
     const written = after.flatMap((row, index) =>
@@ -32,7 +32,7 @@ const recordOnUpdate =
     // A writer whose `before` image does not match the row is refused: the check reads no row again.
     for (const { row, index } of written) {
       const stored = before[index];
-      await assertDescriptionEditable(ctx, entityType, stored?.id === row.id ? stored : undefined);
+      await requireDescriptionEditable(ctx, entityType, stored?.id === row.id ? stored : undefined);
     }
     await recordYjsOutsideWrite(ctx, { entityType, rows: written.map(({ row }) => row) });
   };

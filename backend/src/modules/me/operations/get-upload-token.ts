@@ -45,7 +45,7 @@ const organizationUploadSub = async (ctx: UserContext, organizationId?: string) 
  * create attachments in, there or in a channel of it they belong to: no row could name files stored outside one, and
  * no sweep would remove them.
  */
-const assertMayUploadAttachments = async (ctx: UserContext, organizationId?: string) => {
+const requireUploadAllowed = async (ctx: UserContext, organizationId?: string) => {
   if (!organizationId) {
     throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'organization_required' } });
   }
@@ -105,7 +105,7 @@ export async function getUploadTokenOp(ctx: UserContext, { organizationId, templ
   const sub = isSystemUploadTemplate(templateId) ? await systemUploadSub(ctx) : await organizationUploadSub(ctx, organizationId);
   let maxFiles = maxFilesPerUpload;
   if (!publicBucket) {
-    await assertMayUploadAttachments(ctx, organizationId);
+    await requireUploadAllowed(ctx, organizationId);
     maxFiles = await attachmentsLeft(ctx, organizationId);
   }
 

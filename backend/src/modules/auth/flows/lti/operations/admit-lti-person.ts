@@ -33,7 +33,7 @@ import { log } from '#/utils/logger';
  * `lti` on.
  * @throws Error naming the channel type, its role, the organization role and each cell that grants.
  */
-export const assertBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
+export const validateBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
   const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy({ hierarchy: entityHierarchy });
   const below = channelEntityTypes.filter((type) => type !== 'organization');
   const judged: EntityType[] = ['user', ...below];

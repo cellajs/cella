@@ -4,7 +4,7 @@ import { configModes } from 'shared/config-builder/app-config';
 import type { DeepPartial } from 'shared/config-builder/types';
 import { configurePolicyMatrix } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
-import { assertLeastRoleAdministersNothing } from '#/permissions/federation-roles';
+import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { adminRole, memberRole } from './fixtures';
 
 const roles = createRoleRegistry([adminRole, memberRole] as const);
@@ -41,12 +41,12 @@ describe('the least organization role a federation may give', () => {
     { name: 'deletes the organization', elevated: [], cells: { read: 1, delete: 1 }, refusal: '(organization.delete = 1)' },
   ] satisfies { name: string; elevated: Role[]; cells: Cells; refusal: string | null }[])('$name', ({ elevated, cells, refusal }) => {
     const hierarchy = organizationOf(elevated);
-    const check = () => assertLeastRoleAdministersNothing(hierarchy, withLeastCells(cells, hierarchy));
+    const check = () => validateLeastRoleAdministersNothing(hierarchy, withLeastCells(cells, hierarchy));
     if (refusal === null) expect(check).not.toThrow();
     else expect(check).toThrow(`the least privileged organization role "${memberRole}" administers ${refusal}`);
   });
 
   it.runIf(federationInSomeMode)("passes the app's own config, which a mode boots with lti or sso on", () => {
-    expect(() => assertLeastRoleAdministersNothing()).not.toThrow();
+    expect(() => validateLeastRoleAdministersNothing()).not.toThrow();
   });
 });

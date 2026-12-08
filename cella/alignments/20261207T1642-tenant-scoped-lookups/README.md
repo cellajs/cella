@@ -2,7 +2,7 @@
 breaking: true
 clientCacheBump: false
 caughtBy: compiler
-grep: canCreateEntity, assertNotArchived
+grep: canCreateEntity, requireUnarchived
 ---
 
 # Every entity lookup takes its tenant
@@ -37,7 +37,7 @@ No script: manual.
 3. Change `publicTenantRead(tenantId, (tx) => fn({ var: { db: tx } }))` to `publicTenantRead(tenantId, (readCtx) => fn(readCtx))`, and read a channel on a public route through `getValidChannel` inside it.
 4. Pass `{ var: { db: tx, tenantId } }` to `findBoundHosts` outside a request.
 5. Mount `orgGuard` on every route whose write is homed below the organization.
-6. Give each context built by hand that reaches `assertNotArchived`, `archiveClosesFor` or `canCreateEntity` its `archivedChannelIds`: `loadArchivedChannelIds(ctx, { tenantId, organizationId })` where an archived channel must refuse the write, an empty set where it must not. The typecheck does not catch a missing one: the write answers 500. The template's Yjs materializer context states an empty set, so a description edited before its channel was archived still saves.
+6. Give each context built by hand that reaches `requireUnarchived`, `archiveClosesFor` or `canCreateEntity` its `archivedChannelIds`: `loadArchivedChannelIds(ctx, { tenantId, organizationId })` where an archived channel must refuse the write, an empty set where it must not. The typecheck does not catch a missing one: the write answers 500. The template's Yjs materializer context states an empty set, so a description edited before its channel was archived still saves.
 
 ## Verify
 

@@ -7,7 +7,7 @@ import { tenantRead } from '#/db/tenant-context';
 import { requestOrganization } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
-import { assertNotArchived } from '#/permissions/archive';
+import { requireUnarchived } from '#/permissions/archive';
 import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { EntityModel } from '#/tables';
 
@@ -63,7 +63,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   // A row the caller may not read reads as missing too: a 403 would confirm the id. 403 is for an action denied on a
   // row the caller reads.
   if (!allows('read')) throw notFound();
-  if (!ignoreArchive) assertNotArchived(ctx, action, subject);
+  if (!ignoreArchive) requireUnarchived(ctx, action, subject);
   if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }

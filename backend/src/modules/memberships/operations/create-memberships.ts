@@ -16,9 +16,9 @@ import { hasFreeSeats } from '#/modules/memberships/operations/organization-seat
 import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
 import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
 import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
-import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
+import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
-import { assertManagesMember, type ManageMembersContext, mayInvite } from '#/permissions/role-assignment';
+import { type ManageMembersContext, mayInvite, requireMemberManagement } from '#/permissions/role-assignment';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -27,11 +27,11 @@ type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.inf
 type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
 
 /**
- * Refuses an inviter who may not hand out `role` on the channel (`assertManagesMember`, which locks the members of
+ * Refuses an inviter who may not hand out `role` on the channel (`requireMemberManagement`, which locks the members of
  * `userIds`), or may not invite at it (`mayInvite`), which adds the roles an accept brings along above the channel.
  */
-const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole, userIds?: string[]) => {
-  const managed = await assertManagesMember(ctx, channel, [role], 'update', { userIds });
+const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole, userIds?: string[]) => {
+  const managed = await requireMemberManagement(ctx, channel, [role], 'update', { userIds });
   if (!mayInvite(accessFrom(managed.stored), channel.channelType, managed.entity, role))
     throw new AppError(403, 'forbidden', 'warn', { entityType: channel.channelType, meta: { reason: 'role_exceeds_actor', role } });
   return managed;
@@ -48,8 +48,8 @@ const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof 
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
 
-  const { entity, stored } = await assertInvites(ctx, { channelId, channelType }, role);
-  assertTenantInvites(ctx.var.tenant);
+  const { entity, stored } = await requireInviteAllowed(ctx, { channelId, channelType }, role);
+  requireTenantInvites(ctx.var.tenant);
 
   // Held: invites are recorded but emails are held and existing users are not added, all released at publish.
   const held = isHeldInvitation(channelType, entity, role);
@@ -59,7 +59,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const invites = planned('invite');
   const adds = planned('add');
   // An invitation goes out again only from someone who may hand out the role it holds: a new link retires the old one.
-  // It then takes this invite's role and status, which `assertInvites` checked: the inviter vouches for what they asked.
+  // It then takes this invite's role and status, which `requireInviteAllowed` checked: the inviter vouches for what they asked.
   const subject = buildSubjectFromEntity(channelType, entity);
   const mayResend = ({ invitation }: Planned<'resend'>) =>
     checkRoleAssignment(accessFrom(stored), { subject, role: invitation.role, action: 'update' });
@@ -82,7 +82,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     const txCtx = { var: { db: tx } };
     // Locked with the actor in one statement, in id order: the lock `insertMemberships` takes again then waits for nothing.
     const written = [...adds, ...planned('member')].map(({ userId }) => userId);
-    await assertInvites({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, role, written);
+    await requireInviteAllowed({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, role, written);
     const seats = {
       tenantId,
       organizationId: organization.id,

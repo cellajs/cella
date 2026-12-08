@@ -2,7 +2,7 @@ import { bindingOf, checkAccess, hierarchy, type SubjectForPermission } from 'sh
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { accessFrom } from '#/permissions/access';
-import { assertNotArchived } from '#/permissions/archive';
+import { requireUnarchived } from '#/permissions/archive';
 import { getIsoDate } from '#/utils/iso-date';
 
 /**
@@ -38,7 +38,7 @@ export const canCreateEntity = (ctx: ActorContext, subject: SubjectForPermission
   const { allowed } = checkAccess(access, 'create', inserted, host);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType });
   // After the grant check: a caller that may not create here learns nothing of the channel's state.
-  assertNotArchived(ctx, 'create', subject);
+  requireUnarchived(ctx, 'create', subject);
 
   // Defense in depth: a subject inside an organization must name the organization of the request.
   const { organization } = ctx.var;

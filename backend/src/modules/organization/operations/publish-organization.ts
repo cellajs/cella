@@ -1,5 +1,5 @@
 import type { UserContext } from '#/core/context';
-import { assertNoWriteBetween } from '#/core/preconditions';
+import { requireNoWriteBetween } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -43,7 +43,7 @@ export async function publishOrganizationOp(ctx: UserContext, id: string) {
   }
 
   const raced = wasDraft && !stamped;
-  if (raced) assertNoWriteBetween(ctx, 'organization', organization.id);
+  if (raced) requireNoWriteBetween(ctx, 'organization', organization.id);
   // Of two calls, the one whose release claims the held invitations mails them.
   const mailed = await mailHeldInvitations(ctx, { channelIds: [organization.id], organization });
 

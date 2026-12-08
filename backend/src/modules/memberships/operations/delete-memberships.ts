@@ -4,7 +4,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
-import { assertManagesMember, countedRole } from '#/permissions/role-assignment';
+import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -24,9 +24,9 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
 
 /**
  * Deletes the channel's memberships of these users, which needs the actor to manage members at each of their roles
- * (`assertManagesMember`, `delete`); a user id without one comes back rejected.
+ * (`requireMemberManagement`, `delete`); a user id without one comes back rejected.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
- * @throws AppError 403 `role_exceeds_actor` when one of them outranks the actor (`assertRoleGrant`): nobody is removed.
+ * @throws AppError 403 `role_exceeds_actor` when one of them outranks the actor (`requireRoleAssignment`): nobody is removed.
  * @throws AppError 409 `write_conflict` when one of them changed role or left after the checks read them: nobody is removed.
  */
 export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
@@ -35,7 +35,7 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
   const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 
   const deleted = await writeTransaction(ctx, async (txCtx) => {
-    await assertManagesMember(
+    await requireMemberManagement(
       txCtx,
       { channelId, channelType },
       targets.map((target) => countedRole(channelType, target.role)),

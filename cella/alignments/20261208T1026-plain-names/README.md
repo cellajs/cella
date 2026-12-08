@@ -2,17 +2,19 @@
 breaking: true
 clientCacheBump: false
 caughtBy: compiler
-grep: publishedRowsPredicate, ownDraftsPredicate, requestScope, requestScopeWhere, ScopeContext, checkAccessBatch, checkAccessFanout, archiveVeto, isArchivedFor, isJoinArchived, buildSubtreeCoverWhere, readsWholeSubtree, orgWide, mayGrantRole, checkRoleGrant, RoleGrant
+grep: publishedRowsPredicate, ownDraftsPredicate, requestScope, requestScopeWhere, ScopeContext, checkAccessBatch, checkAccessFanout, archiveVeto, isArchivedFor, isJoinArchived, buildSubtreeCoverWhere, readsWholeSubtree, orgWide, mayGrantRole, checkRoleGrant, RoleGrant, assertNotArchived, assertNoWriteBetween, assertPreconditionsChecked, assertTenantQuota, assertTenantPublicSharing, assertBlockFields, assertRoleGrant, assertManagesMember, assertReadsPeople
 roots: backend, frontend, shared
 ---
 
 # The permission code takes the words of its comments
 
-The permission functions and types an app calls have new names, and the codemod renames every use in app code: a grant is what a role gives, a scope is an access scope alone, and a function that returns an SQL condition ends in `Where`. Run it before the other alignments of the same upgrade, which name the new names. `readsWholeSubtree` is the one name it leaves to a manual step.
+The permission functions and types an app calls have new names, and the codemod renames every use in app code: a grant is what a role gives, a scope is an access scope alone, a function that returns an SQL condition ends in `Where`, and a function that refuses is `require<What>`. Run it before the other alignments of the same upgrade, which name the new names. `readsWholeSubtree` is the one name it leaves to a manual step.
 
 ## What & why
 
 Comments and docs said "refuse", "reach" and "grant" while identifiers said `predicate`, `veto`, `fanout` and three kinds of `scope`. The names now follow the prose: `publishedWhere`, `requestOrganizationWhere`, `archiveCloses`, `checkAccessPerRow`, `checkAccessPerActor`, `mayAssignRole`, and `Grant` for what the engine resolves from a role. Files moved with their names: `draft-rows.ts`, `rows-below.ts`, `request-organization.ts`, `read-grants.ts`, `role-assignment.ts`, `archive-closes.ts`.
+
+No function is named `assert<What>` any more. One that refuses a request is `require<What>`: `requireUnarchived`, `requireNoWriteBetween`, `requireTenantQuota`, `requireBlockFields` of an evolution contract. One that checks a declaration when the code loads is `validate<What>`: `validateGuardOrder`, `validateRoleOrder`.
 
 ## Blast radius
 

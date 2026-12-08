@@ -5,7 +5,7 @@ import { bundleReservedPaths } from 'shared/bundle/manifest';
 import { isSignableFile, variantKeyOf } from 'shared/storage-key';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertNoWriteBetween, preconditionWhere } from '#/core/preconditions';
+import { preconditionWhere, requireNoWriteBetween } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
@@ -18,7 +18,7 @@ import { readableAttachmentIds } from '#/modules/attachment/operations/get-presi
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
 import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleVolumeState, bundleContract, type bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
-import { assertBundlesAvailable, bundleRequestRefused, bundleStateRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { bundleRequestRefused, bundleStateRefused, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 import { accessFrom } from '#/permissions/access';
@@ -32,7 +32,7 @@ type StartVolumeInput = z.infer<typeof bundleStartVolumeBodySchema>;
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 
 /** Refuses an unsafe, reserved or repeated path in any letter case, and a file named twice, which the packer would fetch and zip twice. */
-const assertFiles = (files: StartVolumeInput['files']) => {
+const requireSafeFiles = (files: StartVolumeInput['files']) => {
   const paths = new Set<string>();
   const named = new Set<string>();
   for (const { attachmentId, variant, path } of files) {
@@ -65,7 +65,7 @@ async function writeStart(
   const values = resolved.changed ? { ...resolved.values, stx: resolved.stx } : {};
   const updated = await updateBundle(txCtx, { id: bundle.id, values: { ...values, assemblies, ...updateStamps(txCtx.var.actor.id) }, where });
   if (!updated) {
-    assertNoWriteBetween(txCtx, 'bundle', bundle.id);
+    requireNoWriteBetween(txCtx, 'bundle', bundle.id);
     throw new AppError(404, 'not_found', 'warn', { entityType: 'bundle' });
   }
   await dispatchMutation(txCtx, 'bundle.updated', {
@@ -93,7 +93,7 @@ interface Claim {
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
   return tenantContext(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
     const entity = await getOwnBundle(txCtx, bundleId, { forUpdate: true });
-    assertBundlesAvailable();
+    requireBundlesAvailable();
     // The served row lacks the secret column; the lock above holds the row this read finds
     const bundle = { ...entity, assemblies: (await findBundleStorage(txCtx, entity))?.assemblies ?? {} };
     if (bundle.status !== 'draft' && bundle.status !== 'building') throw bundleStateRefused(bundle.status);
@@ -205,7 +205,7 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
  */
 export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, input: StartVolumeInput) {
   const { volume, files, textCount, textBytes } = input;
-  assertFiles(files);
+  requireSafeFiles(files);
 
   const claim = await claimVolume(ctx, bundleId, input);
   if ('target' in claim) return { ...claim.target, bundle: await withActorRef(ctx, servedRow(bundlesTable, claim.target.bundle)) };

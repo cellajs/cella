@@ -93,7 +93,7 @@ export type Env = {
     /** `orgGuard` merges the config defaults under the row's sparse flags. */
     organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
     organizationId: string;
-    /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`assertNotArchived`). */
+    /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
     archivedChannelIds?: ReadonlySet<string>;
     /**
      * A user's membership rows in the tenants that serve the request now, with the join time and the inviter's id: the

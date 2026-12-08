@@ -101,7 +101,7 @@ type RegisteredTool = PlacementDescriptor & { slot: string; render: (context: ne
 const bySlot = new Map<string, RegisteredTool[]>();
 
 /** Startup contract check: every visibleTo pair must name a real role of a real channel type. */
-function assertContextRoles(tool: Tool): void {
+function validateContextRoles(tool: Tool): void {
   for (const pair of tool.visibleTo ?? []) {
     const dot = pair.indexOf('.');
     const channelType = pair.slice(0, dot);
@@ -125,7 +125,7 @@ export const dataTabOrder = Number.MAX_SAFE_INTEGER;
 
 onFrontendModuleRegister((module) => {
   for (const tool of module.tools ?? []) {
-    assertContextRoles(tool);
+    validateContextRoles(tool);
     const list = bySlot.get(tool.slot) ?? [];
     list.push(tool);
     list.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));

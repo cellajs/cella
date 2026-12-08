@@ -22,7 +22,7 @@ const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
 })();
 
 /**
- * Whether an archived channel `subject` acts in or below refuses `action`: the bulk split's form of {@link assertNotArchived}.
+ * Whether an archived channel `subject` acts in or below refuses `action`: the bulk split's form of {@link requireUnarchived}.
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
 export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): boolean =>
@@ -33,7 +33,7 @@ export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, 
  * @throws AppError 403 `channel_archived` when a channel `subject` acts in or below is archived (`archiveCloses`).
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
-export const assertNotArchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
+export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
   if (archiveClosesFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });
 };
 

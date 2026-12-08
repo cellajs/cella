@@ -1,7 +1,7 @@
 import { appConfig } from 'shared';
 import type { UserContext } from '#/core/context';
 import { issueHandoffToken } from '#/modules/auth/core';
-import { assertLtiConnectionRoom } from '#/modules/connections/operations/assert-lti-connection-room';
+import { requireLtiConnectionRoom } from '#/modules/connections/operations/require-lti-connection-room';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
@@ -13,7 +13,7 @@ import { log } from '#/utils/logger';
 export async function createLtiRegistrationLinkOp(ctx: UserContext) {
   const { tenantId, organizationId } = ctx.var;
   await getValidChannel(ctx, organizationId, 'organization', 'update');
-  await assertLtiConnectionRoom(ctx, ctx.var.tenant);
+  await requireLtiConnectionRoom(ctx, ctx.var.tenant);
 
   const { rawToken, expiresAt } = await issueHandoffToken(ctx, { kind: 'lti-registration', tenantId, createdBy: ctx.var.user.id });
 

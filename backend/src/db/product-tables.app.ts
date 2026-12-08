@@ -27,7 +27,7 @@ export const appRuntimeGrants: Record<string, RuntimePrivilege[]> = {};
 
 /**
  * App tables that are no entity but hold a tenant's rows, put under RLS beside the Yjs tables: each declares the tenant
- * policy in its schema, which the verify block asserts.
+ * policy in its schema, which the verify block checks.
  */
 export const appRlsTables: string[] = [];
 

@@ -8,7 +8,7 @@ import type { memberListQuerySchema } from '#/modules/memberships/memberships-sc
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/visible-people';
 import type { PageWindow } from '#/utils/list-page';
 
 type GetMembersInput = z.infer<typeof memberListQuerySchema>;
@@ -22,7 +22,7 @@ type GetMembersInput = z.infer<typeof memberListQuerySchema>;
 export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { offset, limit }: PageWindow) {
   const { include, orderBy, channelId, channelType, q, role, userIds } = input;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
-  assertReadsPeople(ctx, channelType, entity);
+  requirePeopleRead(ctx, channelType, entity);
 
   const includeCounts = include.includes('counts');
   // The organization's admins alone: to any member, the list would name the accounts without a second factor.

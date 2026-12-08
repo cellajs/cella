@@ -19,7 +19,7 @@ const everyCan = Array.from(
  * when the backend starts, before any launch.
  * @throws Error naming the function and the input it answered wrongly.
  */
-const assertSendsLisRoles = () => {
+const validateLisRoles = () => {
   const check = (roles: string[], answer: string, can: (action: EntityActionType) => boolean) => {
     if (!roles.length || roles.some(isLisRole)) return;
     const allowed = appConfig.entityActions.filter(can).join(', ') || 'nothing';
@@ -33,7 +33,7 @@ const assertSendsLisRoles = () => {
     for (const can of everyCan) check(ltiInstitutionRolesFor(can, role), `ltiInstitutionRolesFor(${role})`, can);
 };
 
-assertSendsLisRoles();
+validateLisRoles();
 
 /** A channel as the permission engine reads it: its id and the id columns above it. */
 type ChannelRow = Parameters<typeof buildSubjectFromEntity>[1];

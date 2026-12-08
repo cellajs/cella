@@ -5,7 +5,7 @@ import { tokenPolicies } from '#/modules/auth/core';
 import { findInvitationsPaginated } from '#/modules/memberships/invitations-queries';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/visible-people';
 import type { PageWindow } from '#/utils/list-page';
 
 type ListInvitationsInput = z.infer<typeof invitationListQuerySchema>;
@@ -21,7 +21,7 @@ type ListInvitationsInput = z.infer<typeof invitationListQuerySchema>;
 export async function listInvitationsOp(ctx: UserContext, input: ListInvitationsInput, { offset, limit }: PageWindow) {
   const { channelId, channelType, orderBy } = input;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update', { ignoreArchive: true });
-  assertReadsPeople(ctx, channelType, entity);
+  requirePeopleRead(ctx, channelType, entity);
 
   const { items: rawItems, total } = await findInvitationsPaginated(ctx, {
     organizationId: ctx.var.organization.id,

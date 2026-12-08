@@ -46,7 +46,7 @@ export const capFederationRole = <T extends string>(channelType: T, role: string
  * either on.
  * @throws Error naming the role and what it administers.
  */
-export const assertLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
+export const validateLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
   const least = resolveHierarchy({ hierarchy: entityHierarchy }).hierarchy.getLeastPrivilegedRole('organization');
   const administered = administeredBy('organization', least, entityHierarchy, policies);
   if (!administered.length) return;

@@ -9,7 +9,7 @@ import { resolveNormalizedUpdateOps, resolveServerUpdateOps } from '#/core/stx/r
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
-import { assertBlockMediaUrls } from '#/utils/validate-block-media';
+import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 type AnyRecord = Record<string, unknown>;
 
@@ -23,7 +23,7 @@ const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: reado
 const shareColumnNames = Object.keys(shareColumns());
 
 /** Refuses at load a body that names a share column: `~share` and `~unshare` alone write them, after their own checks. */
-const assertNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
+const validateNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
     throw new Error(`[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only ~share and ~unshare write. Leave it out.`);
@@ -34,7 +34,7 @@ const assertNoShareColumns = (entityType: ProductEntityType, body: string, field
  * Refuses at load a body that names the id column of a channel above the type, the organization's included: a move
  * changes the row's place, which a `~move` custom method decides as a create there (`resolvePlacement`).
  */
-const assertNoAncestorColumns = (entityType: ChannelEntityType | ProductEntityType, body: string, fields: string[]) => {
+const validateNoAncestorColumns = (entityType: ChannelEntityType | ProductEntityType, body: string, fields: string[]) => {
   const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
   const named = fields.filter((field) => ancestorColumns.includes(field));
   if (named.length) {
@@ -115,9 +115,9 @@ export const evolutionContract = {
       blockFields?: readonly B[];
     },
   ) {
-    assertNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
-    assertNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
-    assertNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
+    validateNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
+    validateNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
+    validateNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
     const blockFields = options.blockFields ?? [];
     const embeddedKeys = embeddedIdKeys(entityType);
     return {
@@ -146,10 +146,10 @@ export const evolutionContract = {
       resolveServerUpdateOps: <T extends AnyRecord>(entity: AnyRecord & { stx: StxBase }, rawOps: T) =>
         resolveServerUpdateOps(entityType, entity, rawOps),
       /** Refuses (400) a create item or update ops whose `blockFields` reference media outside `organizationId`. */
-      assertBlockFields: (input: AnyRecord, organizationId: string): void => {
+      requireBlockFields: (input: AnyRecord, organizationId: string): void => {
         for (const field of blockFields) {
           const value = input[field];
-          if (typeof value === 'string' && value) assertBlockMediaUrls(value, organizationId, entityType, field);
+          if (typeof value === 'string' && value) requireBlockMediaUrls(value, organizationId, entityType, field);
         }
       },
     };
@@ -158,7 +158,7 @@ export const evolutionContract = {
     entityType: ChannelEntityType,
     options: { createItem: z.ZodObject<CS>; updateBody: z.ZodObject<US> },
   ) {
-    assertNoAncestorColumns(entityType, 'update body', Object.keys(options.updateBody.shape));
+    validateNoAncestorColumns(entityType, 'update body', Object.keys(options.updateBody.shape));
     return {
       entityType,
       createItemSchema: widenBodySchema(entityType, options.createItem),

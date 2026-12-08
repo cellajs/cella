@@ -19,7 +19,7 @@ membership it brings along the same way. `mayUpdateOrganization` is gone, and th
 LTI lowered an organization role only below one that may update the organization, so an elevated role that cannot
 update passed, and a section launch carried its staff role to the parent course. An institution sign-in inserted
 whatever `roleFromClaims` answered, typed as any channel's role. `administersNothing` now judges both, and
-`assertLeastRoleAdministersNothing` runs at boot.
+`validateLeastRoleAdministersNothing` runs at boot.
 
 ## Blast radius
 

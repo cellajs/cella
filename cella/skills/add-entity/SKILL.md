@@ -87,17 +87,17 @@ and the renderers.
 - `operations/`, one file per operation:
   - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
     `checkIdempotency(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
-    per item `assertBlockFields` and `resolvePlacement(placeCtx, '<name>', item, values)`, which runs the create
+    per item `requireBlockFields` and `resolvePlacement(placeCtx, '<name>', item, values)`, which runs the create
     check on the row as placed (its `columns` join `values`), all inside the `tenantContext` of
     the insert. The insert runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
     The answer holds the rows and `rejectedIds`, and is 201 only when this request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
-    transaction, so the merge starts from a locked row; `assertBlockFields` on the ops. The `/{<name>Id}` routes
+    transaction, so the merge starts from a locked row; `requireBlockFields` on the ops. The `/{<name>Id}` routes
     take an `ETag` and `If-Match` from `createXRoute` and the read checks it, so the update query adds
     `preconditionWhere(ctx, <name>sTable)` to its WHERE and the operation answers a row it did not write with
-    `assertNoWriteBetween`, as attachment's do. When `resolveUpdateOps` accepts no field, the operation calls
-    `assertPreconditionsChecked` and returns the locked row as it is, with no update, no stamps and no
+    `requireNoWriteBetween`, as attachment's do. When `resolveUpdateOps` accepts no field, the operation calls
+    `requirePreconditionsChecked` and returns the locked row as it is, with no update, no stamps and no
     `dispatchMutation`. Everything after the read is a row writer (`writeAttachmentUpdate`, a `RowWriter`),
     which returns null for that case and refuses a row it may not write with the 403 that `getValidChannel`
     throws. The batch update passes it to `updateProductsOp`, which locks and checks every row first, runs the
@@ -233,8 +233,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `/tenants/:tenantId/organizations/:organizationId/<name>s`; the user's list across organizations at `/`
   with `[userGuard]`, mounted at the wildcard parents `/tenants/-/organizations/-/<name>s`, where another user's list
   (`memberUserId`) keeps to the organizations in which the caller sees them, as `getOrganizationsOp` does.
-  The update query adds `preconditionWhere` and its operation `assertNoWriteBetween`. When no sent value differs
-  from the locked row (`filterNoOpFields`), the operation calls `assertPreconditionsChecked` and returns that row,
+  The update query adds `preconditionWhere` and its operation `requireNoWriteBetween`. When no sent value differs
+  from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
   as `updateOrganization` does.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
   slugs with `checkSlugsAvailable(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
