@@ -5,9 +5,7 @@ import { tenantContext } from '#/db/tenant-context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { ownDraftsPredicate } from '#/db/utils/published-predicate';
 import { findSeenCandidates, insertSeenBy, type OrgScopedEntityTable, seenRecencySql, seenWindowStart } from '#/modules/seen/seen-queries';
-import { accessFrom } from '#/permissions/access';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { readableRowsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
@@ -25,10 +23,7 @@ export async function markSeenOp(ctx: UserContext, entityIds: string[], productT
 
   const orgTable = entityTable as OrgScopedEntityTable;
 
-  const access = accessFrom(ctx);
-  const readFilter = resolveCollectionReadFilter(access, productType, organization.id);
-
-  const readWhere = buildCollectionReadWhere(readFilter, entityTable, access, organization.id);
+  const readWhere = readableRowsWhere(ctx, entityTable).where;
   const ownDrafts = ownDraftsPredicate(entityTable, user.id);
   const filters: SQL[] = [
     inArray(orgTable.id, entityIds),

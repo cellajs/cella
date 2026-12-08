@@ -17,9 +17,9 @@ export const requestScope = (ctx: ScopeContext, entityType?: EntityType): { tena
 };
 
 /**
- * `tenant_id = ? AND organization_id = ?` from guarded context, for every organization-bound
- * product query (lists, counts, updates, soft-deletes, bulk predicates). Redundant with RLS and
- * global UUID identity on purpose: removing RLS must broaden no application query.
+ * `tenant_id = ? AND organization_id = ?` from guarded context, for a write or a lookup of rows already decided by id
+ * (updates, soft-deletes, bulk predicates). It holds no read scope: a list, a count or a search reads through
+ * `readableRowsWhere`. Redundant with RLS and global UUID identity on purpose: removing RLS must broaden no application query.
  */
 export const requestScopeWhere = (ctx: ScopeContext, table: { tenantId: PgColumn; organizationId: PgColumn }, entityType?: EntityType): SQL => {
   const { tenantId, organizationId } = requestScope(ctx, entityType);

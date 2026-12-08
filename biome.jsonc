@@ -290,6 +290,40 @@
                   {
                     "group": ["**/tokens-db"],
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/collection-scope", "**/permissions/row-predicates"],
+                    "importNamePattern": "(resolveCollectionReadFilter|buildCollectionReadWhere)",
+                    "message": "A product read builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the tenant, organization, drafts and bound rows the raw read filter leaves out. Only backend/src/permissions/ composes the raw builders."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The permissions folder composes the raw read filter into the builders every other read calls.
+      "includes": ["backend/src/permissions/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tokens-db"],
+                    "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
                   }
                 ]
               }
@@ -337,6 +371,11 @@
                   {
                     "group": ["**/tokens-db"],
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/collection-scope", "**/permissions/row-predicates"],
+                    "importNamePattern": "(resolveCollectionReadFilter|buildCollectionReadWhere)",
+                    "message": "A product read builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the tenant, organization, drafts and bound rows the raw read filter leaves out. Only backend/src/permissions/ composes the raw builders."
                   }
                 ]
               }
@@ -365,7 +404,14 @@
                     "importNames": ["tenantReadById", "tenantContextById"],
                     "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
                   }
-                }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/permissions/collection-scope", "**/permissions/row-predicates"],
+                    "importNamePattern": "(resolveCollectionReadFilter|buildCollectionReadWhere)",
+                    "message": "A product read builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the tenant, organization, drafts and bound rows the raw read filter leaves out. Only backend/src/permissions/ composes the raw builders."
+                  }
+                ]
               }
             }
           }
@@ -401,6 +447,11 @@
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
                   },
                   {
+                    "group": ["**/permissions/collection-scope", "**/permissions/row-predicates"],
+                    "importNamePattern": "(resolveCollectionReadFilter|buildCollectionReadWhere)",
+                    "message": "A product read builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the tenant, organization, drafts and bound rows the raw read filter leaves out. Only backend/src/permissions/ composes the raw builders."
+                  },
+                  {
                     "group": ["**/*-queries", "**/operations/**"],
                     "message": "A module's helpers/ holds database-free code. A function that calls a query or an operation is an operation: move it to operations/."
                   }
@@ -432,6 +483,11 @@
                   {
                     "group": ["**/tokens-db"],
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/collection-scope", "**/permissions/row-predicates"],
+                    "importNamePattern": "(resolveCollectionReadFilter|buildCollectionReadWhere)",
+                    "message": "A product read builds its where with readableRowsWhere or boundRowsWhere (permissions/readable-rows), which add the tenant, organization, drafts and bound rows the raw read filter leaves out. Only backend/src/permissions/ composes the raw builders."
                   }
                 ]
               }

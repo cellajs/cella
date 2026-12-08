@@ -1,0 +1,35 @@
+import { hierarchy } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
+import { AppError } from '#/core/error';
+import { checksAuthoringRules } from '#/core/openapi-validation';
+import { ambientRequest } from '#/utils/logger';
+
+/** The product and channel types each request read through a read builder, kept where routes are written and tested. */
+const builtTypes = new WeakMap<object, Set<string>>();
+
+/** Notes that this request reads rows of `entityType` through a read builder. */
+export const recordListRead = (entityType: string): void => {
+  const request = checksAuthoringRules ? ambientRequest() : null;
+  if (!request) return;
+  builtTypes.set(request, (builtTypes.get(request) ?? new Set<string>()).add(entityType));
+};
+
+/**
+ * Refuses a list page whose items carry a product or channel `entityType` that its request read through no builder
+ * (`readableRowsWhere`, `boundRowsWhere`, `listReadableChannels`): the authoring check `readListPage` runs in
+ * development and tests. A page of projections without `entityType` escapes it.
+ * @throws AppError 500 `server_error` naming the type and its builder.
+ */
+export const assertListReadThroughBuilders = (items: unknown[]): void => {
+  const request = ambientRequest();
+  if (!request) return;
+  const built = builtTypes.get(request);
+  for (const item of items) {
+    const entityType = isRecord(item) ? item.entityType : undefined;
+    if (typeof entityType !== 'string' || built?.has(entityType)) continue;
+    if (!hierarchy.isProduct(entityType) && !hierarchy.isChannel(entityType)) continue;
+    const builder = hierarchy.isProduct(entityType) ? 'readableRowsWhere or boundRowsWhere' : 'listReadableChannels';
+    const message = `A list answered ${entityType} rows its request read through no read builder: read them through ${builder} (backend/src/permissions).`;
+    throw new AppError(500, 'server_error', 'error', { entityType, message });
+  }
+};

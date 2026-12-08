@@ -108,8 +108,8 @@ and the renderers.
     `readListPage` passes it, which also opens and issues the page tokens.
     `seqRangeOf(input)` tells a range read, which reads through `tenantRead` with `includeDeleted`, AND-s
     the `where` of `seqRangeRead(<name>sTable, range)` and orders by its `orderBy`; a normal read
-    uses `tenantRead` and hides deleted rows. `resolveCollectionReadFilter` and
-    `buildCollectionReadWhere(readFilter, <name>sTable, access, organizationId)` give the read scope, always a predicate to AND in, and a
+    uses `tenantRead` and hides deleted rows. `readableRowsWhere(ctx, <name>sTable)` gives the tenant, organization and
+    read scope, always a predicate to AND in: `readListPage` answers 500 in development and tests without it. A
     `channelId` param narrows it with `buildSubtreeCoverWhere`. The product's own filters stay out of
     a range read: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs`, so a deleted row carries no content, and

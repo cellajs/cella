@@ -2,15 +2,12 @@ import type { z } from '@hono/zod-openapi';
 import { eq, type SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
-import { requestScopeWhere } from '#/db/utils/request-scope';
 import { buildSubtreeCoverWhere } from '#/db/utils/subtree-cover';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { findAttachmentsPaginated } from '#/modules/attachment/attachment-queries';
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
-import { accessFrom } from '#/permissions/access';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { readableRowsWhere } from '#/permissions/readable-rows';
 import type { PageWindow } from '#/utils/list-page';
 import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
@@ -26,13 +23,8 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
   const { q, orderBy, channelId, shared } = input;
   const range = seqRangeOf(input);
 
-  const access = accessFrom(ctx);
-  const readFilter = resolveCollectionReadFilter(access, 'attachment', organizationId);
-  const filters: SQL[] = [
-    // Trusted tenant + organization predicate from guarded context, independent of RLS.
-    requestScopeWhere(ctx, attachmentsTable, 'attachment'),
-    buildCollectionReadWhere(readFilter, attachmentsTable, access, organizationId),
-  ];
+  const readable = readableRowsWhere(ctx, attachmentsTable);
+  const filters: SQL[] = [readable.where];
 
   // A channel narrows the read to the rows homed at or below it, on top of the read scope and never through it;
   // the organization itself covers every row.
@@ -47,7 +39,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInp
       findAttachmentsPaginated(readCtx, {
         organizationId,
         filters,
-        orgWide: readFilter.orgWide && !narrowed && shared === undefined,
+        orgWide: readable.orgWide && !narrowed && shared === undefined,
         q,
         ...orderBy,
         limit,

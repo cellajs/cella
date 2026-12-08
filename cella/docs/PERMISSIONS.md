@@ -250,7 +250,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
 | Create | `canCreateEntity` | No row exists yet. The subject describes the would-be placement | 403 |
 | Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Collection read | `buildCollectionReadWhere` | Compiles readable scope and row conditions into one SQL predicate, which leaves drafts out. Never loads rows to reject them. | An empty list |
+| Collection read | `readableRowsWhere`, `boundRowsWhere` | Compiles the request's tenant and organization, readable scope and row conditions into one SQL predicate, which leaves drafts and bound rows out. Never loads rows to reject them. In development and tests a list page of entity rows its request read through no builder answers 500 | An empty list |
 | Channel list | `listReadableChannels` | Reads the rows of the type at or below a channel the caller holds a membership in, then runs the single-row checks on each. Another user's list narrows these rows to that user's memberships | An empty list |
 | SSE dispatch | `accessDecisions` | One `checkAccessFanout` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
 | Catchup views | `resolveViewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |

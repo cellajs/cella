@@ -2,9 +2,7 @@ import { appConfig } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { findChangedEntityDeltaIds } from '#/modules/entities/entities-queries';
-import { accessFrom } from '#/permissions/access';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { readableRowsWhere } from '#/permissions/readable-rows';
 import type { CatchupOrganizationSummary, CatchupView, StreamCatchupResponse } from '#/schemas';
 import { getEntityTable } from '#/tables';
 
@@ -27,7 +25,6 @@ export async function buildPropagationHints(
   orgCounters: Map<string, { frontiers: Record<string, number> }>,
 ): Promise<void> {
   if (embeddedProductTypes.size === 0 || views.length === 0) return;
-  const access = accessFrom(ctx);
 
   // Org-view cursors per (org, embeddedProductType).
   const cursorFor = new Map<string, number>();
@@ -48,9 +45,6 @@ export async function buildPropagationHints(
       const frontier = frontiers[embeddedProductType] ?? 0;
       if (frontier <= clientCursor) continue;
 
-      const readFilter = resolveCollectionReadFilter(access, embeddedProductType, organizationId);
-      const readWhere = buildCollectionReadWhere(readFilter, getEntityTable(embeddedProductType), access, organizationId);
-
       const { updatedIds, deletedIds, untilSeq } = await tenantRead(
         ctx,
         (readCtx) =>
@@ -58,7 +52,7 @@ export async function buildPropagationHints(
             entityType: embeddedProductType,
             organizationId,
             afterSeq: clientCursor,
-            readWhere,
+            readWhere: readableRowsWhere(readCtx, getEntityTable(embeddedProductType)).where,
             limit: maxHintRows + 1,
           }),
         { organizationId, includeDeleted: true },

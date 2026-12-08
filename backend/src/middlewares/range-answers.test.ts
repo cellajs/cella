@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { createXRoute, json } from '#/core/x-routes';
-import { clearRangeAnswers, readClassOf, sharedRangeAnswers } from './range-answers';
+import { readClassOf } from '#/permissions/read-class';
+import { clearRangeAnswers, sharedRangeAnswers } from './range-answers';
 
 // Each case asks what a request of another reader, or one the guards refuse, can get from an answer kept for a reader.
 const state = vi.hoisted(() => ({ writes: 0 }));

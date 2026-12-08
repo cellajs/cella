@@ -1,11 +1,8 @@
-import type { SQL } from 'drizzle-orm';
-import { appConfig, isSwitchOn, type SeenTrackedProductType, seenGroupingChannelTypes } from 'shared';
+import { appConfig, isSwitchOn, seenGroupingChannelTypes } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { findUnseenCountsByUser, seenWindowStart } from '#/modules/seen/seen-queries';
-import { accessFrom } from '#/permissions/access';
-import { hasNoReadScope, resolveCollectionReadFilter } from '#/permissions/collection-scope';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { readableRowsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';
 
 /**
@@ -16,7 +13,6 @@ import { getEntityTable } from '#/tables';
  */
 export async function getUnseenCountsOp(ctx: UserContext) {
   const { user, memberships } = ctx.var;
-  const access = accessFrom(ctx);
 
   // No memberships means no channels to badge: administrator bypass widens rows inside an organization, not the organization set.
   if (memberships.length === 0) return {};
@@ -35,24 +31,17 @@ export async function getUnseenCountsOp(ctx: UserContext) {
   const results: Record<string, Record<string, number>> = {};
 
   for (const [organizationId, channels] of orgGroups) {
-    const scopeWhereByType: Partial<Record<SeenTrackedProductType, SQL>> = {};
-    const readableTypes: SeenTrackedProductType[] = [];
-
-    for (const productType of appConfig.seenTrackedProductTypes) {
-      // No badge counts the rows of a product that is switched off.
-      if (!isSwitchOn({ product: productType })) continue;
-      const readFilter = resolveCollectionReadFilter(access, productType, organizationId);
-      // A type the user reads no row of runs no count query.
-      if (hasNoReadScope(readFilter)) continue;
-      readableTypes.push(productType);
-      scopeWhereByType[productType] = buildCollectionReadWhere(readFilter, getEntityTable(productType), access, organizationId);
-    }
-    if (readableTypes.length === 0) continue;
+    // No badge counts the rows of a product that is switched off.
+    const productTypes = appConfig.seenTrackedProductTypes.filter((productType) => isSwitchOn({ product: productType }));
+    if (productTypes.length === 0) continue;
 
     // The route has no tenant guard: each organization's rows are read as its own tenant.
     const unseenRows = await tenantRead(
       ctx,
-      (readCtx) => findUnseenCountsByUser(readCtx, { userId: user.id, channels, productTypes: readableTypes, scopeWhereByType }),
+      (readCtx) => {
+        const scopeWhereByType = Object.fromEntries(productTypes.map((type) => [type, readableRowsWhere(readCtx, getEntityTable(type)).where]));
+        return findUnseenCountsByUser(readCtx, { userId: user.id, channels, productTypes, scopeWhereByType });
+      },
       { organizationId },
     );
 

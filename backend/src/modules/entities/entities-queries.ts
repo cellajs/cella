@@ -245,7 +245,7 @@ interface FindChangedEntityDeltaIdsOpts {
   entityType: ProductEntityType;
   organizationId: string;
   afterSeq: number;
-  /** The rows the caller may read (`buildCollectionReadWhere`). */
+  /** The rows the caller may read (`readableRowsWhere`). */
   readWhere: SQL;
   /** The most rows read, in no order. */
   limit: number;

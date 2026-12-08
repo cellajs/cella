@@ -86,9 +86,11 @@ const requestTransaction = async <T>(
   fn: (txCtx: ActorContext) => Promise<T>,
 ): Promise<T> => {
   const tenantId = organizationId ? await admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
+  // An organization a route without the guards selects scopes `fn` as the guards would: its read builders read it.
+  const scope = organizationId ? { tenantId, organizationId } : {};
   const open = openTransactions.get(ctx.var.db);
   if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction refused: the context is in a transaction no tenant helper opened');
-  if (!open) return tenantTransaction({ tenantId, includeDeleted }, readOnly, (tx) => fn({ var: { ...ctx.var, db: tx } }));
+  if (!open) return tenantTransaction({ tenantId, includeDeleted }, readOnly, (tx) => fn({ var: { ...ctx.var, ...scope, db: tx } }));
 
   if (open.tenantId !== tenantId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
   if (open.readOnly && !readOnly) throw new Error('Tenant transaction refused: the open transaction is read only');
@@ -97,7 +99,7 @@ const requestTransaction = async <T>(
     openTransactions.set(tx, { ...open, includeDeleted });
     markContextOpened(tx);
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, includeDeleted);
-    const result = await fn({ var: { ...ctx.var, db: tx } });
+    const result = await fn({ var: { ...ctx.var, ...scope, db: tx } });
     // A rolled-back savepoint reverts the setting itself; a released one keeps it, so the outer value goes back by hand.
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, open.includeDeleted);
     return result;

@@ -13,6 +13,7 @@ import type { DbContext, ScopeContext } from '#/core/context';
 import { servedColumns } from '#/db/utils/served-columns';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ChannelScopeGrant, draftChannelVisibleTo } from '#/permissions/channel-collection-scope';
+import { recordListRead } from '#/permissions/list-read-check';
 import { type EntityModel, getEntityTable } from '#/tables';
 
 /**
@@ -56,6 +57,7 @@ export const listReadableChannels = async <T extends ChannelEntityType>(
   const table: PgTable = getEntityTable(channelType);
   const columns = getColumns(table);
   const { tenantId } = ctx.var;
+  recordListRead(channelType);
 
   const rows = await ctx.var.db
     .select(servedColumns(table))
