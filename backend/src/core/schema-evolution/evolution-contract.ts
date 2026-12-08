@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { normalizeBody, normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/lens-seam';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
@@ -26,6 +26,20 @@ const assertNoShareColumns = (entityType: ProductEntityType, body: string, field
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
     throw new Error(`[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only ~share and ~unshare write. Leave it out.`);
+  }
+};
+
+/**
+ * Refuses at load a body that names the id column of a channel above the type, the organization's included: a move
+ * changes the row's place, which a `~move` custom method decides as a create there (`resolvePlacement`).
+ */
+const assertNoAncestorColumns = (entityType: ChannelEntityType | ProductEntityType, body: string, fields: string[]) => {
+  const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
+  const named = fields.filter((field) => ancestorColumns.includes(field));
+  if (named.length) {
+    throw new Error(
+      `[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`,
+    );
   }
 };
 
@@ -80,6 +94,7 @@ export const evolutionContract = {
   ) {
     assertNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
     assertNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
+    assertNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
     const blockFields = options.blockFields ?? [];
     const embeddedKeys = embeddedIdKeys(entityType);
     return {
@@ -116,6 +131,7 @@ export const evolutionContract = {
     entityType: ChannelEntityType,
     options: { createItem: z.ZodObject<CS>; updateBody: z.ZodObject<US> },
   ) {
+    assertNoAncestorColumns(entityType, 'update body', Object.keys(options.updateBody.shape));
     return {
       entityType,
       createItemSchema: widenBodySchema(entityType, options.createItem),

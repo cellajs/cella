@@ -1,7 +1,7 @@
 import { PgDialect, pgTable, varchar } from 'drizzle-orm/pg-core';
 import { type Access, type ChannelEntityType, type EntityHierarchy, entityIdColumnName, hierarchy, type ProductEntityType } from 'shared';
 import { makeDeepHierarchy } from 'shared/testing/deep-fixture';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding, OrgContext } from '#/core/context';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
@@ -21,6 +21,9 @@ const mixed = deep(['project', 'courseSection']);
 const strict = deep([]);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+// These cases pin the columns; placement-decision.test.ts runs the create check on a fixture's grants.
+vi.mock('#/permissions/can-create', () => ({ canCreateEntity: () => {} }));
 
 describe('placementFieldsSchema', () => {
   it('offers one optional id per channel a row may live in', () => {
@@ -70,6 +73,7 @@ describe('resolvePlacement', () => {
     [uuid(2)]: { id: uuid(2), courseId: uuid(1) },
     [uuid(4)]: { id: uuid(4), courseSectionId: null, courseId: uuid(1) },
   };
+  const row = { id: uuid(8), organizationId: uuid(9) };
   const seen: [string, ChannelEntityType][] = [];
   const resolveHome = async (_ctx: OrgContext, id: string, type: ChannelEntityType) => {
     seen.push([id, type]);
@@ -77,31 +81,36 @@ describe('resolvePlacement', () => {
   };
 
   it('stamps the home and the chain above it from the home row, and nulls the levels below', async () => {
-    const section = await resolvePlacement(ctx, item, { courseSectionId: uuid(2), name: 'ignored' }, { hierarchy: anyDepth, resolveHome });
+    const section = await resolvePlacement(ctx, item, { courseSectionId: uuid(2), name: 'ignored' }, row, { hierarchy: anyDepth, resolveHome });
     expect(section.columns).toEqual({ projectId: null, courseSectionId: uuid(2), courseId: uuid(1) });
     expect(section.home?.type).toBe('courseSection');
 
-    const project = await resolvePlacement(ctx, item, { projectId: uuid(3) }, { hierarchy: anyDepth, resolveHome });
+    const project = await resolvePlacement(ctx, item, { projectId: uuid(3) }, row, { hierarchy: anyDepth, resolveHome });
     expect(project.columns).toEqual({ projectId: uuid(3), courseSectionId: uuid(2), courseId: uuid(1) });
   });
 
   it('keeps a null the home row holds for an ancestor of its own', async () => {
-    const { columns } = await resolvePlacement(ctx, item, { projectId: uuid(4) }, { hierarchy: anyDepth, resolveHome });
+    const { columns } = await resolvePlacement(ctx, item, { projectId: uuid(4) }, row, { hierarchy: anyDepth, resolveHome });
     expect(columns).toEqual({ projectId: uuid(4), courseSectionId: null, courseId: uuid(1) });
   });
 
   it('reads the chain above the home off the home row, one lookup per row', async () => {
     seen.length = 0;
-    const { columns } = await resolvePlacement(ctx, item, { projectId: uuid(3) }, { hierarchy: anyDepth, resolveHome });
+    const { columns } = await resolvePlacement(ctx, item, { projectId: uuid(3) }, row, { hierarchy: anyDepth, resolveHome });
     expect(columns).toEqual({ projectId: uuid(3), courseSectionId: uuid(2), courseId: uuid(1) });
     expect(seen).toEqual([[uuid(3), 'project']]);
   });
 
   it('refuses what the schema check refuses, so a strict column never holds a null', async () => {
-    await expect(resolvePlacement(ctx, item, {}, { hierarchy: strict, resolveHome })).rejects.toMatchObject({ status: 400, type: 'home_required' });
-    await expect(resolvePlacement(ctx, item, {}, { hierarchy: anyDepth, requireChannel: true, resolveHome })).rejects.toMatchObject({ status: 400 });
+    await expect(resolvePlacement(ctx, item, {}, row, { hierarchy: strict, resolveHome })).rejects.toMatchObject({
+      status: 400,
+      type: 'home_required',
+    });
+    await expect(resolvePlacement(ctx, item, {}, row, { hierarchy: anyDepth, requireChannel: true, resolveHome })).rejects.toMatchObject({
+      status: 400,
+    });
     const twoIds = { courseId: uuid(1), courseSectionId: uuid(2) };
-    await expect(resolvePlacement(ctx, item, twoIds, { hierarchy: anyDepth, resolveHome })).rejects.toMatchObject({
+    await expect(resolvePlacement(ctx, item, twoIds, row, { hierarchy: anyDepth, resolveHome })).rejects.toMatchObject({
       status: 400,
       type: 'ambiguous_placement',
     });
@@ -109,7 +118,7 @@ describe('resolvePlacement', () => {
 
   it('homes a row without an id in the organization: every column null, and no lookup', async () => {
     seen.length = 0;
-    const placed = await resolvePlacement(ctx, item, {}, { hierarchy: anyDepth, resolveHome });
+    const placed = await resolvePlacement(ctx, item, {}, row, { hierarchy: anyDepth, resolveHome });
     expect(placed).toEqual({ columns: { projectId: null, courseSectionId: null, courseId: null }, home: null });
     expect(seen).toEqual([]);
   });

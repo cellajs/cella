@@ -12,7 +12,7 @@ export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
 
 /**
  * A product's update of one locked, checked row in the caller's transaction, which its single update calls too. It
- * refuses the row by throwing the 403 `AppError` that `canCreateEntity` and `getValidChannel` throw.
+ * refuses the row by throwing the 403 `AppError` that `getValidChannel` throws.
  */
 export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
 

@@ -85,8 +85,8 @@ and the renderers.
 - `operations/`, one file per operation:
   - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
     `checkIdempotency(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
-    per item `assertBlockFields`, `resolvePlacement` (its `columns` on the row) and
-    `canCreateEntity(ctx, buildSubjectFromEntity('<name>', row))`, all inside the `tenantContext` of
+    per item `assertBlockFields` and `resolvePlacement(placeCtx, '<name>', item, values)`, which runs the create
+    check on the row as placed (its `columns` join `values`), all inside the `tenantContext` of
     the insert. The insert runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
     The answer holds the rows and `rejectedIds`, and is 201 only when this request inserted a row.
@@ -97,11 +97,12 @@ and the renderers.
     `assertNoWriteBetween`, as attachment's do. When `resolveUpdateOps` accepts no field, the operation calls
     `assertPreconditionsChecked` and returns the locked row as it is, with no update, no stamps and no
     `dispatchMutation`. Everything after the read is a row writer (`writeAttachmentUpdate`, a `RowWriter`),
-    which returns null for that case and refuses a row it may not write with the 403 that `canCreateEntity` or
-    `getValidChannel` throws. The batch update passes it to `updateProductsOp`, which locks and checks every row
-    first, runs the writer per row in a savepoint, and answers a refused row in `rejectedIds`. A batch that
-    needs another policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateAnswer` and `dispatchUpdated`
-    in its own operation.
+    which returns null for that case and refuses a row it may not write with the 403 that `getValidChannel`
+    throws. The batch update passes it to `updateProductsOp`, which locks and checks every row first, runs the
+    writer per row in a savepoint, and answers a refused row in `rejectedIds`. A batch that needs another
+    policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateAnswer` and `dispatchUpdated` in its own
+    operation. `updateOps` never names an ancestor id column, which the contract refuses at load: a type whose
+    rows change channel takes a `/{<name>Id}/~move` route whose operation calls `moveProductOp`.
   - **List** (`get-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
     with `orderBy: orderByQuerySchema([...fields], '<field> <direction>')` when the list orders. The
     operation takes the query and the `PageWindow` (`offset`, `limit`) that the handler's

@@ -2,6 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { t } from 'i18next';
 import {
   hierarchy as appHierarchy,
+  buildSubjectFromEntity,
   type ChannelEntityType,
   type EntityHierarchy,
   type EntityIdColumns,
@@ -12,9 +13,11 @@ import {
   type NullableAncestorType,
   type ProductEntityType,
   resolveHierarchy,
+  type SubjectForPermission,
 } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { canCreateEntity } from '#/permissions/can-create';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { validUuidSchema } from '#/schemas';
 import type { EntityModel } from '#/tables';
@@ -93,13 +96,17 @@ export const validatePlacement = (
   return null;
 };
 
+/** A row being placed, as its insert or its move writes it but for the ancestor columns below the organization. */
+export type PlacedRow = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
+
 interface ResolvePlacementOptions extends HierarchyOverrides {
   /** Refuses a row without a home id where the hierarchy would let it live in the organization. */
   requireChannel?: boolean;
+  /** For a bound row, the host row it names as the caller loaded it (`findBoundHosts`): the create check decides through it. */
+  host?: SubjectForPermission | null;
   /**
    * Looks the home channel up, the organization included. The default reads it as the caller (`getValidChannel`): a
-   * home the caller cannot read answers the 404 of one that does not exist. The create check on the placed row then
-   * decides whether the caller may write there.
+   * home the caller cannot read answers the 404 of one that does not exist.
    */
   resolveHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
 }
@@ -107,21 +114,22 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
 const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => (await getValidChannel(ctx, id, type, 'read')).entity;
 
 /**
- * What a row being created or moved takes from its home, and the channel it lives in: the home id of `input`,
- * resolved to a channel row, plus that row's own ancestor ids. Nothing above the home comes from the client. Every
- * other ancestor column below the organization is null, and without an id the row lives in the organization (`home`
- * is null) where the hierarchy allows it.
- *
- * A move resolves the new home the same way; run the create check on the row with the new columns before writing them.
+ * Places `row`, a product row being created or moved, in the home the id of `input` names, and decides the create of
+ * the row there: a create and a move take this one decision. The row takes the home's id and that channel row's own
+ * ancestor ids. Nothing above the home comes from the client. Every other ancestor column below the organization is
+ * null, and without an id the row lives in the organization (`home` is null) where the hierarchy allows it.
+ * @returns The ancestor columns to write on the row, and its home.
  * @throws AppError 400 `ambiguous_placement` or `home_required` for an input {@link validatePlacement} refuses, so the
  * columns hold what their type says without the schema check; 404 `not_found` for a home that does not exist in the request
- * scope or that the caller cannot read, alike.
+ * scope or that the caller cannot read, alike; 403 when the caller reads the home and may not create the row there
+ * ({@link canCreateEntity}).
  */
 export const resolvePlacement = async <T extends ProductEntityType>(
   ctx: OrgContext,
   entityType: T,
   input: Record<string, unknown>,
-  { hierarchy = appHierarchy, requireChannel, resolveHome = resolveReadableHome }: ResolvePlacementOptions = {},
+  row: PlacedRow,
+  { hierarchy = appHierarchy, requireChannel, host, resolveHome = resolveReadableHome }: ResolvePlacementOptions = {},
 ): Promise<{ columns: ResolvedPlacement<T>; home: PlacementHome | null }> => {
   const issue = validatePlacement(entityType, input, { hierarchy, requireChannel });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
@@ -130,17 +138,18 @@ export const resolvePlacement = async <T extends ProductEntityType>(
   const stamped: Record<string, string | null> = Object.fromEntries(ancestors.map((type) => [entityIdColumnKey(type), null]));
 
   const homeType = homeLevels(entityType, hierarchy).levels.find((type) => hasId(input, type));
-  // Cast: the columns are built per hierarchy level at runtime, which the mapped type cannot follow.
-  const columns = stamped as ResolvedPlacement<T>;
-  if (!homeType) return { columns, home: null };
-
-  const entity = await resolveHome(ctx, input[entityIdColumnKey(homeType)] as string, homeType);
-  const row: Record<string, unknown> = entity;
-  stamped[entityIdColumnKey(homeType)] = entity.id;
-  for (const ancestor of hierarchy.getOrderedAncestors(homeType)) {
-    if (ancestor === 'organization') break;
-    const id = row[entityIdColumnKey(ancestor)];
-    stamped[entityIdColumnKey(ancestor)] = typeof id === 'string' ? id : null;
+  const home = homeType ? { type: homeType, entity: await resolveHome(ctx, input[entityIdColumnKey(homeType)] as string, homeType) } : null;
+  if (home) {
+    const homeRow: Record<string, unknown> = home.entity;
+    stamped[entityIdColumnKey(home.type)] = home.entity.id;
+    for (const ancestor of hierarchy.getOrderedAncestors(home.type)) {
+      if (ancestor === 'organization') break;
+      const id = homeRow[entityIdColumnKey(ancestor)];
+      stamped[entityIdColumnKey(ancestor)] = typeof id === 'string' ? id : null;
+    }
   }
-  return { columns, home: { type: homeType, entity } };
+
+  canCreateEntity(ctx, buildSubjectFromEntity(entityType, { ...row, ...stamped }), host);
+  // Cast: the columns are built per hierarchy level at runtime, which the mapped type cannot follow.
+  return { columns: stamped as ResolvedPlacement<T>, home };
 };

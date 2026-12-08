@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { appConfig, buildSubjectFromEntity } from 'shared';
+import { appConfig } from 'shared';
 import { liveBundlesPerCreator } from 'shared/bundle/limits';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -14,7 +14,6 @@ import { countLiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-querie
 import { bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
 import { assertBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
-import { canCreateEntity } from '#/permissions/can-create';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { resolvePlacement } from '#/permissions/product-placement';
 import { checkIdempotency } from '#/utils/idempotency';
@@ -50,19 +49,18 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
       throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: liveBundlesPerCreator } });
     }
     const placeCtx: OrgContext = { var: { ...ctx.var, db: txCtx.var.db } };
-    const { columns: placement } = await resolvePlacement(placeCtx, 'bundle', {});
-    const bundle = {
+    const values = {
       ...input,
       volumes: Array.from({ length: volumeCount }, () => ({ ...pendingVolume })),
       bucketName: appConfig.s3.privateBucketName,
-      ...placement,
       tenantId: organization.tenantId,
       organizationId: organization.id,
       createdAt: getIsoDate(),
       createdBy: ctx.var.actor.id,
       stx: buildStx(stx),
-    } satisfies InsertBundleModel;
-    canCreateEntity(ctx, buildSubjectFromEntity('bundle', bundle));
+    };
+    const { columns: placement } = await resolvePlacement(placeCtx, 'bundle', {}, values);
+    const bundle = { ...values, ...placement } satisfies InsertBundleModel;
 
     const rows = await insertWithinTenantQuota(txCtx, 'bundle', () => insertBundle(txCtx, bundle));
     await dispatchMutation(txCtx, 'bundle.created', { after: rows });

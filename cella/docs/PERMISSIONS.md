@@ -137,7 +137,7 @@ export const { policyMatrix, visitorViews, accessScopes } = configurePermissions
 
 You change the two files together: the matrix names the hierarchy's channels and roles. Each line such as `channels.organization.member(...)` is a row of the matrix: one role on one channel, with a cell per action. Policies only declare grants: omitted actions and missing rows deny.
 
-A product row's **home** is the channel it lives in: the product's declared parent, or a channel above it when you declare the parent's id nullable in `nullableAncestors` and the row leaves it empty. Each membership is homed at its channel.
+A product row's **home** is the channel it lives in: the product's declared parent, or a channel above it when you declare the parent's id nullable in `nullableAncestors` and the row leaves it empty. Each membership is homed at its channel. A row changes home only through a `~move` custom method, decided like a create in the new home; an update never names a channel above the row, and a channel row never changes parent.
 
 - **Self** rows, on the channel itself: what the channel's members may do to it.
 - **Parent** rows, on an ancestor channel: what a parent's member may do to the child. Only they grant `create`, since nobody is a member of a channel that does not exist yet. Only an elevated role may hold `update` or `delete` there: managing a channel hands out every role of it.
@@ -270,7 +270,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | --- | --- | --- | --- |
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create | `resolvePlacement`, `canCreateEntity` | No row exists yet. The home channel is read as the caller, and the subject describes the would-be placement | 404 for a home the caller may not read, 403 for a denied create in one it reads |
+| Create and move | `resolvePlacement` | No row exists in the home yet. The home channel is read as the caller, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
 | Collection read | `readableRowsWhere`, `boundRowsWhere` | Compiles the request's tenant and organization, readable scope and row conditions into one SQL predicate, which leaves drafts and bound rows out. Never loads rows to reject them. In development and tests a list page of entity rows its request read through no builder answers 500 | An empty list |
 | Channel list | `listReadableChannels` | Reads the rows of the type at or below a channel the caller holds a membership in, then runs the single-row checks on each. Another user's list narrows these rows to that user's memberships | An empty list |
