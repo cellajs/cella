@@ -19,7 +19,7 @@ type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Ex
 /** JSON Lines: one JSON value per line, each line ending in a line break. */
 export const jsonLines = (rows: readonly unknown[]): string => rows.map((row) => `${JSON.stringify(row)}\n`).join('');
 
-/** JSON Lines in parts of at most `maxPartBytes` UTF-8 bytes each, a longer line alone in its part; none for no rows. */
+/** JSON Lines in parts of at most `maxPartBytes` UTF-8 bytes, a longer line alone in its part; none for no rows. */
 export const jsonLinesParts = (rows: readonly unknown[], maxPartBytes: number): string[] => {
   const parts: string[] = [];
   let lines: string[] = [];
@@ -52,7 +52,7 @@ export async function collectBundle(
   }
 }
 
-/** Plans a bundle into volumes and adds to volume 1 its manifest, file list and readme, which state the volume count and each file's volume. */
+/** Plans a bundle into volumes and adds its manifest, file list and readme to volume 1. */
 export function finishBundle(entries: readonly BundleEntry[], content: BundleManifestContent, limits: BundleLimits = bundleLimits): FinishedBundle {
   const files = entries.filter(isFileEntry).sort(byPath);
   const write = (volumeCount: number, volumeOf: (file: BundleFileEntry) => number) => {
@@ -76,7 +76,7 @@ export function finishBundle(entries: readonly BundleEntry[], content: BundleMan
     return { manifest, written };
   };
 
-  // Planned with the highest volume number in each place, the readme's count too: the true numbers are as long or shorter, and the plan holds
+  // Planned with the highest volume number in every place: the true numbers are never longer, and the plan holds
   const widest = write(limits.volumesPerBundle, () => limits.volumesPerBundle).written;
   const plan = planVolumes(entries, limits, widest);
   if ('refusal' in plan) return plan;

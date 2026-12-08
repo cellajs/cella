@@ -8,10 +8,7 @@ import { type BatchUnifiedDeltaPlan, mergeDelta } from './compute-unified-deltas
 /** Rows per stamp statement: two bind parameters each, far below the protocol's 65,535. */
 const stampChunkSize = 5000;
 
-/**
- * UPSERTs one channel_counters row through apply_count_deltas, which adds JSONB deltas per key and max-merges the keys
- * `isMaxMergeKey` names. The SQL shape is fixed so PostgreSQL can cache the plan.
- */
+/** Upserts a counter row; `apply_count_deltas` max-merges the keys `isMaxMergeKey` names and adds the rest. */
 async function applyCounterDeltas(db: Executor, channelKey: string, deltas: Record<string, number>): Promise<Record<string, number>> {
   if (Object.keys(deltas).length === 0) return {};
 
@@ -28,10 +25,8 @@ async function applyCounterDeltas(db: Executor, channelKey: string, deltas: Reco
 }
 
 /**
- * Applies a batch delta plan on the flush's transaction and stamps eligible events with an organization sequence.
- * Phase 1 reserves WAL-ordered sequence ranges; phase 2 writes the organization frontiers, remaining counts, and the row
- * seq values. Every statement runs in a fixed order (organizations and counter rows by key, product rows by id), so two
- * transactions that touch the same rows take their locks the same way round.
+ * Applies a delta plan in the flush's transaction and stamps eligible events with their organization's sequence.
+ * Each phase writes counter rows in key order and each table's product rows in id order, to keep lock order fixed.
  * @returns The counter row of each channel the plan wrote, as the flush left it.
  */
 export async function applyBatchUnifiedDeltas(plan: BatchUnifiedDeltaPlan, db: Executor): Promise<CounterDeltas> {
@@ -41,13 +36,13 @@ export async function applyBatchUnifiedDeltas(plan: BatchUnifiedDeltaPlan, db: E
   const handledChannelKeys = new Set<string>();
   /** The last seq of each row by table: a row changed twice in one flush is stamped once, with its newest position. */
   const lastSeqByTable = new Map<string, Map<string, number>>();
-  /** `e:f:` deltas of the organizations and the count deltas of the other channels for phase 2, keyed by channel. */
+  /** Organizations' `e:f:` deltas and the other channels' count deltas, keyed by channel. */
   const phase2Deltas: CounterDeltas = new Map();
 
   // Phase 1: one RETURNING UPSERT per organization sequence.
   for (const group of [...orgSequenceGroups].sort((a, b) => (a.orgKey < b.orgKey ? -1 : 1))) {
     const count = group.events.length;
-    // The sequence reservation goes with the count deltas of the organization's own row, which never hold a sequence.
+    // The reservation carries the organization's own count deltas, which never hold a `sequence` key.
     const mergedDeltas = { ...countDeltasByChannelKey.get(group.orgKey), sequence: count };
     handledChannelKeys.add(group.orgKey);
 
@@ -85,7 +80,7 @@ export async function applyBatchUnifiedDeltas(plan: BatchUnifiedDeltaPlan, db: E
     const ids = [...rows.keys()].sort();
     for (let offset = 0; offset < ids.length; offset += stampChunkSize) {
       const chunk = ids.slice(offset, offset + stampChunkSize);
-      // The rows are locked in id order first: the UPDATE below joins a VALUES list and takes its locks in no fixed order.
+      // The rows are locked in id order first: an UPDATE joined to a VALUES list locks in no fixed order.
       const idList = sql.join(
         chunk.map((id) => sql`${id}::uuid`),
         sql`, `,

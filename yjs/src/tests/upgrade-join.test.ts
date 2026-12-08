@@ -22,8 +22,7 @@ import {
   until,
 } from './helpers';
 
-// The real upgrade handler, relay and session manager over in-memory storage. Entity access is decided per user;
-// every entity row sits in tenant-1 / org-1, and authorization returns the row's scope, never the token's.
+// Every row sits in tenant-1 / org-1; authorization is per user and returns the row's scope, never the token's.
 const gates = new Map<string, { delayMs: number; allowed: boolean }>();
 vi.mock('../data/permissions', () => ({
   authorizeDocument: vi.fn(async (userId: string, requested: YjsDocScope) => {
@@ -43,7 +42,7 @@ vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () =
 const { getCollab } = await import('../sync/session-manager');
 
 const entityType = 'attachment';
-/** A document of tenant-1, as the relay keys its session and rows. */
+/** A document of tenant-1, keyed like the relay keys its session and rows. */
 const docOf = (entityId: string): YjsDocKey => ({ entityType, entityId, tenantId: 'tenant-1' });
 const relay = await startRelayServer();
 const usedDocs = new Set<string>();
@@ -57,7 +56,6 @@ afterAll(() => relay.close([...usedDocs].map(docOf)));
 
 const clientCount = (entityId: string) => getCollab(docOf(entityId))?.clients.size ?? 0;
 
-/** An open client socket of `userId` on the document, with a token naming `tenantId`. */
 function open(userId: string, entityId: string, tenantId = 'tenant-1') {
   usedDocs.add(entityId);
   const token = createSignedToken({ userId, entityType, entityId, tenantId });
@@ -95,7 +93,7 @@ describe('upgrade: Saved', () => {
     const saved = () => editor.received.filter((frame) => frame[0] === savedFrame[0]).length;
     const logged = () => storage.logs.get(storageKey(docOf(doc))) ?? [];
 
-    // The first append is held: the empty Step2 behind it waits in the queue, though it logs nothing.
+    // The first append is held: the empty Step2 behind it waits in the queue, though the Step2 logs nothing.
     const first = deferred();
     appendHold = first;
     const appends = storage.appendUpdate.mock.calls.length;
@@ -106,7 +104,6 @@ describe('upgrade: Saved', () => {
     await sleep(30);
     expect(saved()).toBe(0);
 
-    // Released, the first update is answered, then the Step2; the last update's append is held in turn.
     const last = deferred();
     appendHold = last;
     first.release();
@@ -160,7 +157,7 @@ describe('upgrade: presence leave', () => {
   it("must not leave a closed socket's cursor at its peers until y-protocols times it out after 30 s", async () => {
     const doc = 'doc-presence-leave';
     usedDocs.add(doc);
-    // A y-websocket client, whose awareness applies what the relay sends as the app's does.
+    // A real y-websocket client: its awareness applies the relay's frames like the app's client does.
     const token = createSignedToken({ userId: 'user-p', entityType, entityId: doc, tenantId: 'tenant-1' });
     const peer = new WebsocketProvider(relay.baseUrl, doc, new Y.Doc(), {
       params: { token },
@@ -286,7 +283,7 @@ describe('upgrade: a socket joins its document only once verified', () => {
 
   it("must not open a session in another tenant's scope via a token naming that tenant", async () => {
     const doc = 'doc-forged-tenant';
-    // The token names tenant-x, but the entity row is in tenant-1: authorization reads no such row there.
+    // The token names tenant-x, but the entity row is in tenant-1: authorization finds no such row in tenant-x.
     const forged = await open('user-g', doc, 'tenant-x');
     forged.ws.send(buildSyncUpdate(mapUpdate('k', 1)));
 
@@ -295,7 +292,7 @@ describe('upgrade: a socket joins its document only once verified', () => {
     expect(getCollab({ entityType, entityId: doc, tenantId: 'tenant-x' })).toBeUndefined();
     expect(storage.logs.get(storageKey({ entityType, entityId: doc, tenantId: 'tenant-x' }))).toBeUndefined();
 
-    // Positive control: the row's own tenant opens it, with a session keyed by that tenant.
+    // Positive control: the row's own tenant opens the document, with a session keyed by that tenant.
     await open('user-h', doc);
     await until(() => clientCount(doc) === 1);
     expect(getCollab(docOf(doc))?.scope.tenantId).toBe('tenant-1');

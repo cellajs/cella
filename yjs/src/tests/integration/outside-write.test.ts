@@ -27,9 +27,7 @@ import {
   seedUser,
 } from './seed';
 
-// The relay end to end over the real database (yjs_role) as the backend writes to it: real authorization of entity
-// rows, the seed transaction and the log listener, with outside writes and deletions made as the backend makes them.
-// Only the materialize POST and the connection limiter are stubbed.
+// Real database, authorization and log listener: only the materialize POST and the connection limiter are stubbed.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 vi.mock('../../sync/materialize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../sync/materialize')>()),
@@ -69,7 +67,7 @@ const entityIds: string[] = [];
 
 let admin: pg.Client;
 const relay = await startRelayServer();
-/** LISTENs so far. The live stamp runs at its real minute: what reaches a client within a test came through the channel. */
+/** LISTENs so far. The live stamp keeps its real minute: in a test, writes reach a client through the channel alone. */
 let listens = 0;
 
 beforeAll(async () => {
@@ -95,7 +93,6 @@ afterAll(async () => {
 
 const scopeOf = (entityId: string): YjsDocScope => ({ entityType: 'attachment', entityId, tenantId, organizationId });
 
-/** An attachment of the user's, with `description` stored. */
 async function attachment(description: string | null): Promise<YjsDocScope> {
   const entityId = randomUUID();
   entityIds.push(entityId);
@@ -104,7 +101,6 @@ async function attachment(description: string | null): Promise<YjsDocScope> {
   return scopeOf(entityId);
 }
 
-/** A y-websocket client of the user on the document, recording every generation it is told and every close code. */
 function openClient(baseUrl: string, scope: YjsDocScope, doc = new Y.Doc()) {
   const token = createSignedToken({ userId, entityType: scope.entityType, entityId: scope.entityId, tenantId, organizationId });
   const provider = new WebsocketProvider(baseUrl, scope.entityId, doc, {
@@ -128,16 +124,14 @@ async function connectClient(baseUrl: string, scope: YjsDocScope) {
   return client;
 }
 
-/** The text of each block the client's editor would show. */
 const textsOf = (doc: Y.Doc) =>
   (JSON.parse(stateToBlocksJson(Y.encodeStateAsUpdate(doc))) as { content: { text?: string }[] }[]).map((block) =>
     block.content.map((part) => part.text ?? '').join(''),
   );
 
-/** The top-level children of the editor's fragment: one block group for one document. */
+/** Top-level block groups in the editor's fragment: one for one document. */
 const blockGroups = (doc: Y.Doc) => doc.getXmlFragment('document-store').length;
 
-/** The XML element of the document's first paragraph. */
 function firstParagraph(doc: Y.Doc): Y.XmlElement {
   const find = (node: Y.XmlFragment | Y.XmlElement): Y.XmlElement | null => {
     for (const child of node.toArray()) {
@@ -200,18 +194,16 @@ describe('a push over HTTP', () => {
     const scope = await attachment(paragraphs('typed in the editor'));
     const client = await connectClient(relay.baseUrl, scope);
     const read = (await findDocument(scope))!;
-    // A client that cannot reach the relay, another user's.
+    // Another user's client, which cannot reach the relay.
     const pusher = randomUUID();
 
     const pushed = await pushOverHttp(scope, outsideUpdate(read, paragraphs('pushed over HTTP')), read.generation, pusher);
     expect(pushed.status).toBe('appended');
-    // The live stamp runs at its real minute: the notice brought it.
     await until(() => textsOf(client.doc)[0] === 'pushed over HTTP', 2000);
     expect(client.closes).toEqual([]);
     expect(client.generations).toHaveLength(1);
     expect(blockGroups(client.doc)).toBe(1);
 
-    // Its compaction credits the pushing user, the window's only editor.
     expect(await runCompaction(getCollab(scope)!)).toBe('ok');
     const [materialized, editors, description] = vi.mocked(postMaterialize).mock.calls.at(-1)!;
     expect(materialized).toEqual(scope);
@@ -270,7 +262,6 @@ describe('the seed transaction', () => {
     expect(blockGroups(one.doc)).toBe(1);
     expect(textsOf(one.doc)).toEqual(['']);
 
-    // Both type into the paragraph at once, as two first writers would.
     firstParagraph(one.doc).insert(0, [new Y.XmlText('one ')]);
     firstParagraph(two.doc).insert(0, [new Y.XmlText('two ')]);
     await until(async () => (await findDocument(scope))!.rows.length >= 2, 2000);
@@ -289,8 +280,7 @@ describe('a deleted entity', () => {
     const scope = await attachment(paragraphs('doomed'));
     const client = await connectClient(relay.baseUrl, scope);
 
-    // The delete op: a soft delete, in a transaction that may see deleted rows, and the `.deleted` handler's
-    // retirement, which notifies `retired`.
+    // The backend's delete: a soft delete and the `.deleted` handler's retirement, which notifies `retired`.
     await asBackend(
       tenantId,
       async (tx) => {
@@ -304,7 +294,6 @@ describe('a deleted entity', () => {
     client.provider.destroy();
     expect(client.closes[0]).toBe(1013);
     expect(getCollab(scope)).toBeUndefined();
-    // Nothing seeds a document for it again.
     expect(await findDocument(scope)).toBeNull();
   });
 });
@@ -316,7 +305,7 @@ describe('two relays on one database', () => {
     child?.kill();
   });
 
-  /** A second relay in its own process, as a start-first rollout runs one: its own sessions, pool and listener. */
+  /** A second relay in a process of its own, like in a start-first rollout: its own sessions, pool and listener. */
   async function startSecondRelay(): Promise<string> {
     const code = `
       import { createServer } from 'node:http';
@@ -344,7 +333,7 @@ describe('two relays on one database', () => {
         DATABASE_URL: testRuntimeDatabaseUrl,
         YJS_TOKEN_PUBLIC_KEY: testYjsTokenPublicKey,
         YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
-        // Its compactions find no backend and keep the log: a retry.
+        // Port 9 answers nothing: the second relay's compactions keep the log and retry.
         BACKEND_INTERNAL_URL: 'http://127.0.0.1:9',
         // An in-memory connection limiter.
         NODB: 'true',
@@ -367,14 +356,12 @@ describe('two relays on one database', () => {
     const scope = await attachment(paragraphs('shared'));
     const here = await connectClient(relay.baseUrl, scope);
     const there = await connectClient(secondUrl, scope);
-    // One seed, converged on by both relays.
     expect(there.generations).toEqual(here.generations);
 
     await recordOutsideWrite(scope, paragraphs('written once'), { updateEntity: true });
     for (const client of [here, there]) await until(() => textsOf(client.doc)[0] === 'written once', 3000);
 
-    // A client's update, logged by its relay and announced once it committed, in a batch, reaches the other relay's
-    // client through the same channel, both ways: each relay process announces its own appends.
+    // Each relay process announces its own appends after commit: an edit reaches the other relay's client both ways.
     firstParagraph(here.doc).insert(0, [new Y.XmlText('typed ')]);
     await until(() => textsOf(there.doc)[0] === 'typed written once', 3000);
     firstParagraph(there.doc).insert(0, [new Y.XmlText('back ')]);

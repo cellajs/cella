@@ -12,7 +12,7 @@ const hash = 'a'.repeat(64);
 
 const kindOf = (ref: string, context: MediaRefContext = ctx) => parseMediaRef(ref, context).kind;
 
-/** Runs `fn` with the asset origin configured, as it is once an asset service exists. */
+/** Runs `fn` with an asset origin configured, which an app has once an asset service exists. */
 const withAssetOrigin = (origin: string, fn: () => void) => {
   const configured = appConfig.mediaAssetOrigin;
   appConfig.mediaAssetOrigin = origin;

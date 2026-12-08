@@ -105,7 +105,6 @@ describe('rebaseSeedEdits', () => {
   const textsOf = (doc: Y.Doc) =>
     (JSON.parse(descriptionOf(doc)) as { content: { text: string }[] }[]).map((block) => block.content.map(({ text }) => text).join(''));
 
-  /** A device seeds offline from the text it cached, edits a block, and the server document is another generation. */
   const offlineEdit = (cached: string, edit: (doc: Y.Doc) => void) => {
     const local = docOf(buildYjsSeed(task, cached).state);
     edit(local);
@@ -119,7 +118,6 @@ describe('rebaseSeedEdits', () => {
   };
 
   it('saves an offline edit when the server document was seeded from an older text, as every edited task is', () => {
-    // The server seeded 'Original' and was edited to 'Edited' since; the device cached 'Edited' and seeded that.
     const server = docOf(buildYjsSeed(task, description('Original', 'Second')).state);
     server.transact(() => {
       const group = server.getXmlFragment(yjsFragmentName).get(0) as Y.XmlElement;

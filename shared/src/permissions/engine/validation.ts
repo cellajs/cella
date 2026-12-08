@@ -2,8 +2,7 @@ import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import type { Binding, RowToCheck } from './types.ts';
 
 /**
- * Refuses a row to check whose entity type `entityGuards` does not know, or whose id is blank. The engine passes its
- * own hierarchy, possibly synthetic: a row whose entity type exists only in a fixture still validates.
+ * Refuses a blank id or an entity type unknown to `entityGuards`, the engine's own hierarchy, which may be a fixture's.
  * @throws Error naming `Row[index]`
  */
 export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityGuards: Pick<EntityHierarchy, 'getKind'>): void => {
@@ -23,7 +22,7 @@ export const validateRowToCheck = (row: RowToCheck, index: number | undefined, e
 };
 
 /**
- * Refuses a binding the engine cannot index: one without a `channelType`, a string `role` or a `channelId`.
+ * Refuses a binding the engine cannot index.
  * @throws Error naming `Binding[index]`
  */
 export const validateBinding = <T extends Binding>(binding: T, index: number): void => {

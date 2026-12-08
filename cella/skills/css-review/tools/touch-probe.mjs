@@ -2,8 +2,8 @@ import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
 import { printHeader } from './lib.mjs';
 
-// Finds controls a touch user cannot see and can still tap: `hover:` never fires on touch and `opacity-0` does not stop a tap.
-// Emulated touch in Chromium, so a hit still gets a look on a real phone.
+// Finds controls a touch user cannot see but can tap: `hover:` never fires on touch, and `opacity-0` blocks no tap.
+// Touch is emulated in Chromium: check a hit on a real phone.
 // Run from the repo root: node touch-probe.mjs <origin> [--session <email>] <path> [<path> ...]
 const args = process.argv.slice(2);
 const sessionAt = args.indexOf('--session');

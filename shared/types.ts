@@ -21,19 +21,17 @@ export interface YjsDocKey {
   tenantId: string;
 }
 
-/** A document key plus its organization: the one its rows carry, and its token and HTTP routes check. */
+/** A document key plus its organization, which its rows carry and its token and HTTP routes check. */
 export interface YjsDocScope extends YjsDocKey {
   organizationId: string;
 }
-
-// App configuration types
 
 type MenuStructureEntry = (typeof appConfig.menuStructure)[number];
 
 /** A section of the app's menu structure, typed by the channel types its config names at each level. */
 export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], NonNullable<MenuStructureEntry['subentityType']>>;
 
-/** `appConfig.menuStructure` read as {@link MenuSection}s, whose optional fields a config literal may leave out. */
+/** `appConfig.menuStructure` typed as `MenuSection`s, whose optional fields a config literal may leave out. */
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
 export type EnabledOAuthProvider = (typeof appConfig.enabledOAuthProviders)[number];
@@ -46,7 +44,7 @@ export type Language = (typeof appConfig.languageCodes)[number];
 
 export type UserFlags = typeof appConfig.defaultUserFlags;
 
-/** Per-organization feature toggles; keys are declared in the app config. */
+/** Per-organization feature toggles. */
 export type OrganizationFlags = typeof appConfig.defaultOrganizationFlags;
 
 export type OrganizationSetupConfig = typeof appConfig.defaultSetupConfig;
@@ -57,7 +55,7 @@ export type Theme = keyof typeof appConfig.theme.colors | 'none';
 export const severityLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;
 export type Severity = (typeof severityLevels)[number];
 
-/** Aligned with HTTP methods, minus 'read'. Shared between backend and CDC. */
+/** Aligned with HTTP methods, minus 'read'. */
 export const activityActions = ['create', 'update', 'delete'] as const;
 export type ActivityAction = (typeof activityActions)[number];
 
@@ -70,10 +68,7 @@ export const actionToVerb = (action: ActivityAction): ActivityVerb => actionVerb
 
 type TrackedType = EntityType | ResourceType;
 
-/**
- * Event name for any tracked-type change ('user.created', 'membership.updated'). One namespace
- * shared by the activity/CDC stream and the synchronous mutation bus.
- */
+/** A tracked change's event type, one namespace for the activity/CDC stream and the synchronous mutation bus. */
 export type TrackedEventType = `${TrackedType}.${ActivityVerb}`;
 
 /** Zod enums need a non-empty tuple, so a config declaring no entity or resource type throws here. */
@@ -90,8 +85,6 @@ export const trackedEventTypes = ((): readonly [TrackedEventType, ...TrackedEven
 
 export type TokenKind = (typeof appConfig.tokenKinds)[number];
 
-// Entity hierarchy helpers
-
 export type EntityRole = (typeof roles.all)[number];
 
 /** The roles the hierarchy declares for one channel, a subset of `EntityRole`. */
@@ -105,15 +98,9 @@ export type EntityIdColumnKeys = typeof appConfig.entityIdColumnKeys;
 
 export type EntityIdColumnKey<T extends EntityType> = EntityIdColumnKeys[T];
 
-/**
- * Entity types `TS` mapped to their id-column keys, each carrying value type `V`. The one generic
- * behind every "channel id columns" shape: `V` may be a drizzle uuid builder, `string`,
- * `string | null`, a zod field.
- */
+/** Id-column keys of entity types `TS`, each of type `V`: the generic behind every channel id columns shape. */
 export type EntityIdColumns<TS extends EntityType, V> = { [T in TS as EntityIdColumnKey<T>]: V };
 
-// Channel relation types read from the hierarchy's phantom parent map. They generate
-// channel-entity id columns on product and channel tables without naming any specific config.
 type HierarchyParentMap = typeof hierarchy._parentMap;
 
 /** Strict ancestor chain: `AncestorChannelType<'task'>` gives `'project' | 'organization'`. */
@@ -140,8 +127,8 @@ export interface SeqRange {
   afterSeq: number;
   untilSeq: number;
   /**
-   * Starts the read after this row in (seq, id) order, among the rows at `afterSeq` too. A row the change stream has
-   * not stamped holds seq 0: from `afterSeq` 0 and the nil uuid, a read answers those first.
+   * Resumes after this row in (seq, id) order: rows at `afterSeq` with a greater id are read too.
+   * A row CDC has not stamped holds seq 0: from `afterSeq` 0 and the nil uuid, a read answers those first.
    */
   afterId?: string;
 }

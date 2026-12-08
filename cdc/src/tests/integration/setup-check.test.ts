@@ -8,7 +8,7 @@ import { env } from '../../env';
 import { cdcDb } from '../../lib/db';
 import { checkReplicationSetup } from '../../services/setup-check';
 
-/** Puts a table back in the publication as the migration left it, behind `rowFilter` or none. */
+/** Restores how the migration published `table`: behind `rowFilter`, or unfiltered for null. */
 async function republish(table: string, rowFilter: string | null): Promise<void> {
   const [published] = (
     await cdcDb.execute<{ rowfilter: string | null }>(
@@ -20,7 +20,6 @@ async function republish(table: string, rowFilter: string | null): Promise<void>
   await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} ADD TABLE ${table}${rowFilter ? ` WHERE (${rowFilter})` : ''}`));
 }
 
-/** Whether the configured database is set up for the worker at all. */
 async function probeReady(): Promise<boolean> {
   try {
     const pub = await cdcDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_publication WHERE pubname = ${cdcPublicationName}`);
@@ -32,7 +31,7 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/** The check runs against the real catalog: a migrated database passes, and each thing it guards is broken once. */
+/** The check reads the real catalog: each thing it guards is broken once. */
 describe.skipIf(!ready)('Replication setup check (integration)', () => {
   afterEach(async () => {
     await cdcDb.execute(sql`ALTER TABLE attachments REPLICA IDENTITY FULL`);
@@ -81,9 +80,8 @@ describe.skipIf(!ready)('Replication setup check (integration)', () => {
   });
 });
 
-/** The role the worker connects as, read from the real catalog under each role the dev database has. */
 describe.skipIf(!ready)('Replication setup check: the role of the worker (integration)', () => {
-  /** Whether `admin_role` holds BYPASSRLS on this database: no migration asks for it, and an older setup may have it. */
+  /** Whether `admin_role` holds BYPASSRLS here: no migration asks for it, and an older setup may have it. */
   let adminBypass = false;
   let adminReplication = false;
   const setAdminBypass = (bypass: boolean) => cdcDb.execute(sql.raw(`ALTER ROLE admin_role ${bypass ? 'BYPASSRLS' : 'NOBYPASSRLS'}`));
@@ -100,18 +98,18 @@ describe.skipIf(!ready)('Replication setup check: the role of the worker (integr
 
   beforeEach(async () => {
     await setAdminBypass(false);
-    // The test setup makes the role without it; a deployment grants it, and these cases are about the bypass.
+    // The test setup leaves out REPLICATION, which a deployment has; these cases are about the bypass.
     await cdcDb.execute(sql`ALTER ROLE admin_role REPLICATION`);
   });
 
   afterEach(async () => {
-    // As the RLS migration leaves it: enabled, never forced.
+    // The RLS migration leaves row-level security enabled, never forced.
     await cdcDb.execute(sql`ALTER TABLE attachments NO FORCE ROW LEVEL SECURITY`);
     await setAdminBypass(adminBypass);
     await cdcDb.execute(sql.raw(`ALTER ROLE admin_role ${adminReplication ? 'REPLICATION' : 'NOREPLICATION'}`));
   });
 
-  /** The check as a session of `role` sees the catalog. The superuser of the test database may become any role. */
+  /** Runs the check as `role`; the test database's superuser may become any role. */
   const checkAs = (role: string) =>
     cdcDb.transaction(async (tx) => {
       await tx.execute(sql.raw(`SET LOCAL ROLE ${role}`));
@@ -126,7 +124,7 @@ describe.skipIf(!ready)('Replication setup check: the role of the worker (integr
     const problems = await checkAs('runtime_role');
 
     expect(problems).toContain('role runtime_role lacks REPLICATION');
-    // The tables are named, so the log says where the stamps would go missing.
+    // The problem names the tables: the log says where the stamps would go missing.
     expect(problems).toContainEqual(expect.stringMatching(/^role runtime_role does not bypass row-level security on: .*\battachments\b/));
     expect(problems).toHaveLength(2);
   });
@@ -168,7 +166,7 @@ describe.skipIf(!ready)("The worker's database sessions (integration)", () => {
       max: 1,
       sessionTimeouts: { lockMs: 10_000, statementMs: 60_000, idleInTransactionMs: 300 },
     });
-    // Postgres ends this session on purpose, which the checked-out client reports as an error event: the expected outcome here.
+    // The client emits an error event when Postgres ends this session, which this test expects.
     if ('idleCount' in hanging.$client) hanging.$client.on('connect', (client) => client.on('error', () => {}));
     const tenantId = nanoidTenant();
     await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenantId}, 'lock-probe')`);

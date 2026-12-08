@@ -1,6 +1,6 @@
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses
 const controlCharacters = /[\u0000-\u001f\u007f]/;
-/** Backslashes (raw or encoded) and encoded slashes: browsers and servers disagree on whether they separate segments. */
+/** Raw or encoded backslashes and encoded slashes: browsers and servers disagree on whether they separate segments. */
 const ambiguousSeparators = /\\|%5c|%2f/i;
 const malformedPercent = /%(?![0-9a-f]{2})/i;
 /** Any base works: only the path is returned, and an input that resolves off this base names a host of its own. */
@@ -34,12 +34,10 @@ const normalizeRedirectPath = (input: unknown, maxLength: number): string | unde
 };
 
 /**
- * The same-origin path a redirect may go to, or undefined. Rejects anything that could leave the origin or be read
- * differently further on: absolute and scheme-relative URLs, control characters, backslashes and encoded slashes,
- * malformed percent-encoding, and backend routes (`/api`). Dot segments are resolved before the checks. The result
- * validates to itself: a stored value means the same wherever it is checked again.
- * @param maxLength - Longest accepted input and result, in characters: the backend passes the length of the column that
- *   stores the path.
+ * The same-origin path a redirect may go to; a returned path validates to itself when checked again.
+ * @param maxLength - Longest accepted input and result, in characters: the backend passes the path column's length.
+ * @returns Undefined for any absolute or scheme-relative URL (the same origin's too), `/api`, control characters,
+ *   `ambiguousSeparators` and bad percent-encoding.
  */
 export const safeRedirectPath = (input: unknown, maxLength = 2048): string | undefined => {
   const path = normalizeRedirectPath(input, maxLength);

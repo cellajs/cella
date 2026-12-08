@@ -1,7 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** The socket as the client uses it, with what a test does to it from the API's side. */
 interface FakeSocket extends EventEmitter {
   sent: string[];
   ping: () => void;
@@ -58,7 +57,7 @@ vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
 
 const latest = () => sockets.at(-1) as FakeSocket;
 
-/** A client of its own for every test: the module keeps one for the life of the worker. */
+/** A client of its own for every test: the module holds one client for the life of the process. */
 const freshClient = async () => (await import('../network/websocket-client')).wsClient;
 
 beforeEach(() => {
@@ -87,7 +86,6 @@ describe('wsClient: since when the API is away', () => {
     const since = wsClient.apiAwaySince;
     expect(since).toEqual(new Date());
 
-    // Every later attempt fails too: the outage started at the first one.
     for (let attempt = 0; attempt < 3; attempt++) {
       await vi.advanceTimersByTimeAsync(6000);
       latest().refuse();
@@ -174,7 +172,7 @@ describe('wsClient.send', () => {
     wsClient.connect();
     latest().open();
 
-    // The flush hands its one row to the API. A BigInt has no JSON form, so the row itself is the cause.
+    // A BigInt has no JSON form: the row itself fails the flush.
     const acknowledge = vi.fn(async () => {});
     const buffer = new FlushBuffer(
       async () => sendMessageToApi({ ...mockCdcActivity(), id: 'act-1' }, { id: 'row-1', size: 10n }, {} as never),

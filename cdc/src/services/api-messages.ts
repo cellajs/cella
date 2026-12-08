@@ -15,7 +15,6 @@ type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
 /** An activity with the id its flush gave it. */
 type RecordedActivity = CdcActivity & { id: string };
 
-/** An activity as the API receives it: without the columns of its write's context. */
 type SentActivity = Omit<RecordedActivity, keyof typeof auditOnlyColumns>;
 
 function toSentActivity(activity: RecordedActivity): SentActivity {
@@ -23,27 +22,16 @@ function toSentActivity(activity: RecordedActivity): SentActivity {
   return wire;
 }
 
-/** The columns a product row carries of its own activity, typed as the worker records them for the wire check. */
+/** Activity columns each product row carries, typed as CDC records them. */
 type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
 
-/**
- * One product row of a message: the activity it was recorded as (its id, writer, changed fields and stx), the fields
- * that decide who may read it (see `pickPermissionRowData`), the sequence value the row holds, and for a row whose path
- * changed the same fields of the row before the move, so that dispatch can tell those who lost access.
- */
+/** A product row of a message; `movedFrom` lets dispatch tell who lost access after a move. */
 type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
 
-/**
- * The message of one row that is no product (a membership, a tenant, a channel): its listeners act on the whole row.
- * `signalVersions` holds per signal type the version this change moved it to, empty when it moved none (a channel
- * delete its root's covers); a change delivered again carries none.
- */
+/** The message of a non-product row, sent whole; a change delivered again carries no `signalVersions`. */
 type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: SentActivity };
 
-/**
- * The message of the product rows of one audience, one or more: what they share (type, action, table and place) as
- * `activity`, and each row with its own activity. The API derives the change frames from the rows.
- */
+/** The message of one audience's product rows; the API derives the change frames from the rows. */
 type CdcProductMessage = Omit<ProductMessageInput, 'activity' | 'rows'> & {
   activity: Omit<SentActivity, OwnActivityColumns | 'organizationId' | 'tenantId'> & {
     entityType: ProductEntityType;
@@ -53,42 +41,28 @@ type CdcProductMessage = Omit<ProductMessageInput, 'activity' | 'rows'> & {
   rows: CdcMessageRow[];
 };
 
-/**
- * What the worker sends the API for a change: the envelope as `cdcMessageSchema` takes it, the activity as the worker
- * records it.
- * @see backend/src/lib/cdc-websocket.ts
- */
+/** What CDC sends the API for a change: the envelope `cdcMessageSchema` takes, the activity as CDC records it. */
 export type CdcOutboundMessage = CdcRowMessage | CdcProductMessage;
 
-/** Both halves of an LSN zero-padded to eight digits and dash-joined. */
 function padLsn(lsn: string): string {
   const [hi, lo] = lsn.split('/');
   return `${hi.padStart(8, '0')}-${lo.padStart(8, '0')}`;
 }
 
 /**
- * Activity id of a change: the commit position of its transaction and its index in that transaction. Both are the
- * same on every delivery, which makes replay idempotent, no two changes share them, and padding keeps ids in commit
- * order under lexical comparison.
- * @returns Zero-padded, dash-joined commit LSN and index.
+ * Activity id of a change, equal on every delivery: a replay is idempotent.
+ * @returns Zero-padded commit LSN and index: unique, and in commit order under string comparison.
  */
 export function generateActivityId({ commitLsn, index }: Pick<PendingEvent, 'commitLsn' | 'index'>): string {
   return `${padLsn(commitLsn)}-${String(index).padStart(8, '0')}`;
 }
 
-/**
- * Activity id of a security event: the end of its message record, with a letter where a change has its index. A commit
- * record can start exactly where a message ends, and the letter keeps the two ids apart; two messages never end at
- * the same position.
- */
+/** Activity id of a security event; `-m` tells it apart from a change whose commit starts where the message ends. */
 export function securityEventId(messageLsn: string): string {
   return `${padLsn(messageLsn)}-m`;
 }
 
-/**
- * Sends the message of one row that is no product, with the whole row. A send that fails throws: the caller's flush
- * fails with it, and the change is delivered again.
- */
+/** Sends a non-product row whole; a failed send throws to fail the flush, and the change is delivered again. */
 export function sendMessageToApi(
   activity: RecordedActivity,
   rowData: CdcRowData,
@@ -101,7 +75,7 @@ export function sendMessageToApi(
   wsClient.send(message);
 }
 
-/** One product row of a flush as its message is built from it: its activity, its row and the sequence value the row holds. */
+/** One product row of a flush; `seq` is the sequence value the row holds. */
 export interface ProductRow {
   activity: RecordedActivity;
   rowData: CdcRowData;
@@ -109,7 +83,6 @@ export interface ProductRow {
   movedFrom?: PermissionRowData | null;
 }
 
-/** The message of one audience: what its rows share, and each row with its own activity and permission fields. */
 function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcProductMessage {
   const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, tenantId, ...shared } = toSentActivity(rows[0].activity);
   // Product tables hold both NOT NULL, and a row without its organization already failed the flush's count deltas.
@@ -130,9 +103,8 @@ function buildProductMessage(productType: ProductEntityType, rows: ProductRow[],
 }
 
 /**
- * Sends the product rows of one type, one message per audience: the rows under one path, which the same clients may
- * read. Sequence values come from one order per organization, so those of one audience need not be contiguous: each
- * row carries its own. A send that fails throws, like `sendMessageToApi`.
+ * Sends the product rows of one type in one message per audience, the rows under one path; a failed send throws.
+ * Each row carries its sequence value: one order per organization leaves gaps within one audience.
  */
 export function sendProductMessagesToApi(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): void {
   const audiences = Map.groupBy(

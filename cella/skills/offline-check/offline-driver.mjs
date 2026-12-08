@@ -14,8 +14,7 @@ const ORG_PATH = process.env.ORG_PATH;
 if (!ORG_PATH) throw new Error('ORG_PATH=<tenantId>/<orgSlug>: an organization the user administers, with attachments');
 const [TENANT] = ORG_PATH.split('/');
 const ATTACHMENTS = `/${ORG_PATH}/organization/attachments`;
-// Pages a reload checks, each opened online first; an app adds its own (a board) after the template's.
-// The cold and nouser checks reopen the last: never /account, whose security data a cold boot never holds.
+// The cold and nouser checks reopen the last page: never /account, whose security data a cold boot never holds.
 const PAGES = (process.env.PAGES ?? `/home,/account,${ATTACHMENTS}`).split(',');
 const ALL = ['reload', 'detect', 'cold', 'nouser', 'auth', 'description'];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : ALL;
@@ -23,7 +22,7 @@ const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : ALL;
 const common = JSON.parse(readFileSync('shared/locales/en/common.json', 'utf8'));
 const errors = JSON.parse(readFileSync('shared/locales/en/error.json', 'utf8'));
 const noConnection = errors.network_error;
-/** The parked-edits notice, up to its entity name. */
+/** The first words of the parked-edits notice that follow its entity name. */
 const parkedNotice = common['unsaveable_replaced.text'].split('{{name}}')[1].trim().slice(0, 30);
 
 const { chromium } = await loadPlaywright();
@@ -54,8 +53,7 @@ async function device({ warm = PAGES } = {}) {
   for (const path of warm) {
     await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
     await settledPage(page, 20_000);
-    // The reads a page starts once it rendered, then the persister's next write (at most one a second): a full page load
-    // cuts a write in flight, which drops what the page read last.
+    // Waits for the page's reads and the next persister write: a page load would cut the write and lose those reads.
     await page.waitForTimeout(2500);
   }
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30_000 });
@@ -64,7 +62,6 @@ async function device({ warm = PAGES } = {}) {
   return { context, page };
 }
 
-/** The page's last console lines and errors, which a failed check prints. */
 const recent = new WeakMap();
 function watch(page) {
   const lines = [];
@@ -78,7 +75,7 @@ function watch(page) {
   page.on('requestfailed', (request) => keep(`failed ${request.url().replace(BASE, '')} ${request.failure()?.errorText}`));
 }
 
-/** No connection at all, as in flight mode; or a network that never answers the API or the relay, as a captive or lossy one. */
+/** `offline` is flight mode; any other mode leaves the network up with the API and the relay never answering. */
 async function cut(context, mode) {
   if (mode === 'offline') return context.setOffline(true);
   await context.route('**/api/**', () => {});
@@ -89,10 +86,7 @@ async function restore(context, mode) {
   await context.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
-/**
- * What the page shows: the no-connection notice, a spinner alone, or content. Content counts once the router is idle:
- * before its pending spinner shows, a loading page holds the layout's text and an empty main.
- */
+/** Content counts only once the router is idle: before its spinner shows, a loading page holds the layout's text. */
 const view = (page) =>
   page
     .evaluate((noConnection) => {
@@ -105,7 +99,6 @@ const view = (page) =>
     }, noConnection)
     .catch(() => ({ path: '?', error: false, spinnerOnly: true, content: false }));
 
-/** Waits for content or the error notice; resolves what showed and when. */
 async function settledPage(page, budgetMs) {
   const started = Date.now();
   let seen = await view(page);
@@ -128,8 +121,7 @@ async function experiment(name, run) {
 
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`) }).catch(() => {});
 
-// A reload of every page opened before renders it from the device, with no notice: in a few seconds offline, and once the
-// probe gave up on an API that never answers.
+// Pages opened before reload from the device with no notice; an unreachable API takes until the probe gives up.
 await experiment('reload', async () => {
   for (const mode of ['offline', 'unreachable']) {
     const { context, page } = await device();
@@ -161,7 +153,7 @@ await experiment('detect', async () => {
 /** Empties the stored query cache, as the first boot of a release with another cache version does. */
 const dropStoredQueries = (page) =>
   page.evaluate(async () => {
-    // The per-user database is `<slug>:<user id>`, the user being the one the user store names.
+    // The per-user database is named `<slug>:<user id>`, for the user the user store holds.
     const userKey = Object.keys(localStorage).find((key) => key.endsWith('-user'));
     const userId = JSON.parse(localStorage.getItem(userKey) ?? '{}').state?.user?.id;
     const name = (await indexedDB.databases()).map((db) => db.name).find((n) => userId && n?.endsWith(`:${userId}`));
@@ -181,7 +173,7 @@ const dropStoredQueries = (page) =>
     db.close();
   });
 
-/** Clears the stored user and keeps the last one, as a lost session leaves the browser. */
+/** Clears the stored user and keeps the last one: the state a lost session leaves the browser in. */
 const dropStoredUser = (page) =>
   page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.endsWith('-user'));
@@ -190,7 +182,7 @@ const dropStoredUser = (page) =>
     localStorage.setItem(key, JSON.stringify(stored));
   });
 
-/** A fresh tab on the same device: a reload would write the memory of the old page back over the change. */
+/** A fresh tab on the same device: a reload would write the old page's memory back over the edited storage. */
 async function reopen(context, page, path) {
   const next = await context.newPage();
   watch(next);
@@ -199,7 +191,7 @@ async function reopen(context, page, path) {
   return next;
 }
 
-// Nothing cached, offline: the app shell renders with what the device holds, never the no-connection notice for a menu read.
+// Nothing cached, offline: the app shell renders from the device, never the no-connection notice for a menu read.
 await experiment('cold', async () => {
   for (const mode of ['offline', 'unreachable']) {
     const { context, page } = await device();
@@ -232,7 +224,6 @@ await experiment('nouser', async () => {
   await context.close();
 });
 
-/** Waits for the path to start with `prefix`; resolves the path it ended on. */
 async function landsOn(page, prefix, budgetMs = 10_000) {
   const started = Date.now();
   let path = new URL(page.url()).pathname;
@@ -243,8 +234,7 @@ async function landsOn(page, prefix, budgetMs = 10_000) {
   return path;
 }
 
-// The sign-in page while a session holds: it leaves for where sign-in would lead, online and offline, and once the
-// connection is back when the browser kept no user.
+// With a session, the sign-in page goes where sign-in leads, offline too, or once back online with no stored user.
 await experiment('auth', async () => {
   const { context, page } = await device({ warm: [PAGES[0]] });
   await page.goto(`${BASE}/auth/authenticate`, { waitUntil: 'commit' });
@@ -263,7 +253,7 @@ await experiment('auth', async () => {
   await context.close();
 });
 
-/** Opens a row's description sheet in edit mode through its table cell (see two-tab-sync-test). */
+/** Opens a row's description sheet in edit mode through its table cell. */
 async function openDescription(page, name) {
   await rowByName(page, name).first().waitFor({ timeout: 30_000 });
   const headers = await page.locator('[role="columnheader"]').allTextContents();
@@ -281,8 +271,7 @@ async function openDescription(page, name) {
   return editor;
 }
 
-// A row another device edited online since its document was made: this device never opened it, edits it offline after a
-// reload, and reconnects. The edit reaches the server with no parked-edits notice.
+// An offline edit of a document edited elsewhere and never opened here reaches the server with no parked-edits notice.
 await experiment('description', async () => {
   const other = await device({ warm: [ATTACHMENTS] });
   const ids = { organization: null, entity: null };

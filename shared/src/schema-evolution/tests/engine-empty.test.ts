@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defineLens, lensFormatVersion } from '../define.ts';
 import { currentSchemaVersion, migrateCachedEntity, normalizeOps } from '../engine.ts';
 
-// No mock here: exercises the real (empty) lens list shipped in lens-list.ts.
-// Every runtime touch point must be a safe passthrough until a lens is appended.
+// No mock: this runs the real lens list, which stays empty until a lens is appended.
 describe('empty lens list: passthrough', () => {
   it('currentSchemaVersion is 0', () => {
     expect(currentSchemaVersion).toBe(0);

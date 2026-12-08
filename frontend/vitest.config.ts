@@ -3,9 +3,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
 import path from 'node:path'
 
-// The Storybook browser project needs Playwright browsers plus a Storybook server, so it only
-// joins runs started from this directory (`pnpm test:storybook`, the storybook suite of the CI test job).
-// The root config loads this file as a nested project and runs the node and unit projects.
+// The storybook project needs Playwright and a Storybook server: it joins only runs started from this directory.
 const standaloneRun = path.resolve(process.cwd()) === import.meta.dirname
 
 export default defineConfig({
@@ -13,8 +11,7 @@ export default defineConfig({
   define: {
     __DEV_TOOLS__: 'true',
   },
-  // Top-level alias so this config also works when invoked as a single project
-  // from the root vitest config.
+  // Top-level alias: this config also works when the root vitest config loads it as a single project.
   resolve: {
     alias: {
       '~': path.resolve(import.meta.dirname, './src'),
@@ -23,12 +20,9 @@ export default defineConfig({
   },
   test: {
     passWithNoTests: true,
-    // Keeps console noise silenced in both the root and standalone test runs. Env
-    // stays node (most src tests stub their own window); DOM tests opt in per-file
-    // with `// @vitest-environment jsdom`.
+    // Silences console noise in both the root and the standalone runs.
     setupFiles: ['./vitest.setup.ts'],
     projects: [
-      // Node-side tests (vite plugins, helpers, etc.)
       {
         test: {
           name: 'node',
@@ -37,14 +31,11 @@ export default defineConfig({
           setupFiles: ['./vitest.setup.ts'],
         },
       },
-      // Unit tests for frontend src (query, modules, etc.)
       {
         extends: true,
         test: {
           name: 'unit',
-          // `.tsx` included so component/registry tests are collected in the
-          // standalone run too. Env stays node; DOM tests opt in per-file with
-          // `// @vitest-environment jsdom`.
+          // Env stays node (most tests stub their own window); DOM tests opt in with `// @vitest-environment jsdom`.
           include: ['src/**/*.test.{ts,tsx}'],
           environment: 'node',
           setupFiles: ['./vitest.setup.ts'],
@@ -56,7 +47,6 @@ export default defineConfig({
           },
         },
       },
-      // Storybook browser tests
       ...(standaloneRun
         ? ([
           {

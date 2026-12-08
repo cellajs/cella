@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ParseMessageResult } from '../pipeline/parse-message';
 import type { PendingEvent, TableMeta } from '../types';
 
-/** Strips the mocked database was asked to run: the table, which hosts were looked up, the set() values and which rows it wrote. */
+/** Strip statements the mocked database was asked to run. */
 const statements: Array<{ table: AnyPgTable; lookup: SQL; values: Record<string, SQL>; written: SQL }> = [];
 
 /** The hosts the lookup of a strip finds. */
@@ -33,7 +33,7 @@ vi.mock('#/tables', async () => {
   return { entityTables: { task: tasks, item: items }, resourceTables: {}, getEntityTable: (type: string) => (type === 'task' ? tasks : items) };
 });
 
-// The deep fixture has both products, so the embedding below is one any app's test run can resolve.
+// The deep fixture holds both products: any app's test run can resolve the embeddings below.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const { deepHierarchy } = await import('shared/testing/deep-fixture');
@@ -57,7 +57,6 @@ vi.mock('shared', async (importOriginal) => {
 });
 
 vi.mock('../lib/db', () => {
-  /** One transaction of the strip: the lookup that locks the hosts, and the write. */
   const transaction = async (run: (tx: unknown) => Promise<void>) => {
     let lookup: SQL | undefined;
     const tx = {
@@ -95,14 +94,14 @@ const { TransactionBuffer } = await import('../services/transaction-buffer');
 const { computeBatchUnifiedDeltas } = await import('../utils/compute-unified-deltas');
 
 type SyntheticProduct = 'task' | 'item';
-/** A channel of the deep fixture: its rows are in no synthetic table, and no path here reads one. */
+/** A channel of the deep fixture: no synthetic table holds its rows, and no path here reads them. */
 type SyntheticChannel = 'course' | 'courseSection' | 'project';
 type Row = Record<string, unknown> & { id: string };
 
-/** The synthetic products are no product of the app, so their names are widened where the worker asks for one. */
+/** The synthetic products are no product of the app: the cast widens their names where CDC asks for a product type. */
 const productOf = (type: SyntheticProduct) => type as ProductEntityType;
 
-/** A registry entry of a synthetic table: its kind, type and drizzle table. The cast covers the column map, which these paths read as absent. */
+/** A synthetic table's registry entry; the cast covers the column map, which these paths read as absent. */
 const metaOf = (type: SyntheticProduct | SyntheticChannel) =>
   ({
     kind: 'entity',
@@ -117,12 +116,10 @@ const ancestors = { organizationId: 'o1', courseId: 'c1', courseSectionId: 's1',
 const taskRow = (id: string, values: Record<string, unknown> = {}): Row => ({ id, ...ancestors, name: 'Task', items: [], ...values });
 const itemRow = (id: string, values: Record<string, unknown> = {}): Row => ({ id, ...ancestors, deletedAt: null, ...values });
 
-/** A parsed change of a synthetic row, with the activity the worker builds for it. */
 function change(type: SyntheticProduct | SyntheticChannel, action: ActivityAction, rowData: Row, oldRowData: Row | null = null): ParseMessageResult {
   return { activity: createActivity(metaOf(type), rowData, action), rowData, oldRowData, tableMeta: metaOf(type) };
 }
 
-/** Sends changes through the buffer as one source transaction. @returns The changes its commit lets through. */
 async function commitEvents(changes: ParseMessageResult[]): Promise<PendingEvent[]> {
   const surviving: PendingEvent[] = [];
   const buffer = new TransactionBuffer(async (events) => {
@@ -138,7 +135,6 @@ async function commitEvents(changes: ParseMessageResult[]): Promise<PendingEvent
 
 const dialect = new PgDialect();
 
-/** A captured strip as the driver would send it, with the bound values of each part flattened. */
 function rendered({ table, lookup, values, written }: (typeof statements)[number]) {
   const items = dialect.sqlToQuery(values.items);
   const where = dialect.sqlToQuery(lookup);
@@ -166,7 +162,7 @@ describe('isReferenceStripWrite: in the update handler', () => {
     stx: { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: {} },
   };
 
-  /** An update of the stored row. The cast covers the relation of a pgoutput message: the handler reads the two row images only. */
+  /** The cast covers the relation of a pgoutput message: the handler reads only the two row images. */
   const update = (row: Row) => ({ tag: 'update', old: stored, new: row }) as unknown as Pgoutput.MessageUpdate;
 
   it('must not turn the cleanup write of a host array into an activity', () => {
@@ -191,7 +187,6 @@ describe('isReferenceStripWrite: in the update handler', () => {
   });
 
   it('must not take a column of the same name on another table for an embedding column', () => {
-    // An item row has no embedding: a write to a column it happens to call `items` is a change like any other.
     const before = { ...itemRow('i1'), items: ['x'], stx: { mutationId: 'm1', sourceId: 'tab-1' } };
     const after = { ...before, items: [] };
     const message = { tag: 'update', old: before, new: after } as unknown as Pgoutput.MessageUpdate;
@@ -207,7 +202,6 @@ describe('stripEmbeddingReferences', () => {
     expect(statements).toHaveLength(1);
     const statement = rendered(statements[0]);
     expect(statement.table).toBe('tasks');
-    // The array is rebuilt from its own elements, without the deleted id.
     expect(statement.items).toContain('unnest("tasks"."items")');
     expect(statement.strippedIds).toEqual(['i1']);
     // A bound id list is a list, not an array: Postgres takes it after IN and refuses it after ANY or ALL.
@@ -318,8 +312,7 @@ describe('a channel delete that takes rows with it', () => {
 
     const { countDeltasByChannelKey } = computeBatchUnifiedDeltas(survivors);
 
-    // The project itself, the item that went with it, and the version of the signal that tells readers the item went.
-    // The section was the project's home.
+    // The project, its item and the signal version that tells readers the item went; `s1` was the project's home.
     expect(countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:project': -1, 'e:c:item': -1, 's:channel.deleted': 1 });
     expect(countDeltasByChannelKey.get('s1')).toEqual({ 'e:c:project': -1, 'e:c:h:project': -1, 'e:c:item': -1 });
   });

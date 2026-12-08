@@ -92,7 +92,7 @@ const toSegments = (items: DescriptionInline[]): Segment[] => {
   return segments;
 };
 
-/** Inline markup with raw `\n` where the text broke a line; callers turn those into hard breaks or spaces. */
+/** Inline markup with a raw `\n` where the text broke a line. */
 const renderInline = (items: DescriptionInline[], depth = 0): string =>
   depth > maxWalkedBlockLevels
     ? ''
@@ -160,8 +160,7 @@ const tableCells = (row: unknown): DescriptionInline[][] => {
   return cells.map((cell) => (Array.isArray(cell) ? asInlines(cell) : isRecord(cell) ? asInlines(cell.content) : []));
 };
 
-// remark-gfm ends a cell at a pipe after an even run of backslashes, and code text and link targets keep their runs as written.
-// The rest of such a cell would read as Markdown outside its code span.
+// remark-gfm ends a cell at a pipe after an even run of backslashes, also in code text and link targets.
 const escapeCellPipes = (text: string): string => text.replace(/(\\*)\|/g, (_, run: string) => `${run}${run.length % 2 ? '\\' : ''}\\|`);
 
 const renderTable = (rows: unknown[]): string => {
@@ -192,7 +191,6 @@ const renderMedia = (block: DescriptionBlock, options: BlocksToMarkdownOptions):
   return captionFollows ? `${text}\n\n${flatInline([{ type: 'text', text: caption }])}` : text;
 };
 
-/** A card as its link, titled, or by its URL without a title; its title alone where it holds no http(s) link. */
 const renderLinkCard = (block: DescriptionBlock): string => {
   const props = block.props ?? {};
   const url = typeof props.url === 'string' && /^https?:\/\//i.test(props.url) ? props.url : null;
@@ -205,7 +203,6 @@ const renderLinkCard = (block: DescriptionBlock): string => {
 /** The largest number a list marker holds: CommonMark reads no more than nine digits as one. */
 const maxListNumber = 999_999_999;
 
-/** The numbered items of the run that starts at `from`; an entry that is no block neither counts nor ends it. */
 const runLength = (blocks: DescriptionBlock[], from: number): number => {
   let items = 0;
   for (const block of blocks.slice(from)) {
@@ -311,6 +308,6 @@ const renderBlocks = (blocks: DescriptionBlock[], options: BlocksToMarkdownOptio
   return chunks;
 };
 
-/** Markdown (GitHub flavored) of a stored block document, without a trailing newline; links only to http, https, mailto or a relative href. */
+/** GitHub flavored Markdown of a stored block document; it links only to http, https, mailto or a relative href. */
 export const blocksToMarkdown = (blocks: DescriptionBlock[], options: BlocksToMarkdownOptions = {}): string =>
   join(renderBlocks(blocks, options)).replace(/^\n+/, '').replace(/\s+$/, '');

@@ -30,10 +30,7 @@ const { stripEmbeddingReferences } = await import('../embeddings/embedding-strip
 
 const productType: ProductEntityType = appConfig.productEntityTypes[0];
 
-/**
- * A hard delete and a soft delete of one product type: what the cleanup acts on when an embedding is declared. The cast
- * covers the rest of a change, which nothing reads without one.
- */
+/** A hard and a soft delete; the cast covers the rest of a change, which nothing reads without an embedding. */
 const events = [
   { lsn: '0/1', result: { activity: { action: 'delete', entityType: productType, subjectId: 'r1' }, rowData: { id: 'r1' }, oldRowData: null } },
   {

@@ -1,4 +1,4 @@
-// The `shared/schema-evolution` entry (the `./*` -> `./src/*.ts` export map): what the backend and frontend read.
+// The `shared/schema-evolution` entry, through the `./*` -> `./src/*.ts` export map.
 export type { LensEntityType } from './schema-evolution/define.ts';
 export type { RegistryHooks } from './schema-evolution/engine.ts';
 export {

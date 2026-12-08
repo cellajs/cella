@@ -30,7 +30,7 @@ describe('materializeOrphanedLogs', () => {
     await materializeOrphanedLogs();
 
     expect(compactDocument).toHaveBeenCalledTimes(2);
-    // As the system, in the scope the row stored: no user context.
+    // Compacted by the system in the scope the row stored: no user context.
     expect(compactDocument).toHaveBeenCalledWith(staleRow(), null, expect.anything());
     expect(compactDocument).toHaveBeenCalledWith(staleRow({ entityId: 'entity-2', organizationId: 'org-2' }), null, expect.anything());
     expect(retireDocument).not.toHaveBeenCalled();
@@ -84,7 +84,6 @@ describe('materializeOrphanedLogs', () => {
     await sweep;
     await handshakeDone;
 
-    // The handshake reads the document once the compaction folded it, and the joiner's session stays.
     expect(handshake).toHaveBeenCalledTimes(1);
     expect(getCollab(doc)).toBe(session);
     expect(session.clients.has(joiner as never)).toBe(true);
@@ -141,7 +140,7 @@ describe('the periodic sweep', () => {
     expect(findStaleDocuments).toHaveBeenCalledTimes(1);
     expect(compactDocument).toHaveBeenCalledTimes(1);
 
-    // Positive control: once it ended, the next run lists again.
+    // Positive control: once the first run ended, the next run lists again.
     await materializeOrphanedLogs();
     expect(findStaleDocuments).toHaveBeenCalledTimes(2);
   });

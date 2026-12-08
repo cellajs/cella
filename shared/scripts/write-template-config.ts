@@ -1,12 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/**
- * One leaf of `config.default.ts` the scaffolder's template sets differently: `value` is the TypeScript source of the
- * template's value, `replace` an edit of the line's own text, `remove` drops an optional leaf with its doc comment, and
- * `comment` the doc comment the template carries above the leaf in place of the default's. A `path` names the leaf by
- * its keys, so the entry survives a move within the file.
- */
+/** A leaf of `config.default.ts` the template sets differently; `value` holds TypeScript source text. */
 interface TemplateLeaf {
   path: string;
   value?: string;
@@ -15,12 +10,12 @@ interface TemplateLeaf {
   comment?: string;
 }
 
-/** The scaffolder's two tokens: the app's display name and its slug. */
+/** Tokens the scaffolder replaces with the app's display name and slug. */
 const name = '__project_name__';
 const slug = '__project_slug__';
 const domain = `${slug}.example.com`;
 
-/** What a new app's config has and the template's does not: identity, fresh-app starting values, and an empty worked example. */
+/** How a new app's config differs from the template repo's own `config.default.ts`. */
 const templateLeaves: readonly TemplateLeaf[] = [
   { path: 'name', value: `'${name}'` },
   { path: 'slug', value: `'${slug}'` },
@@ -63,7 +58,7 @@ const templateLeaves: readonly TemplateLeaf[] = [
 const indentOf = (line: string) => line.length - line.trimStart().length;
 const isCommentLine = (line: string) => /^\s*(\/\/|\/\*\*|\*)/.test(line);
 
-/** The index of the line that declares `path` under the config literal, and of the last line of its value. */
+/** Line indexes of the leaf at `path`: its declaration and the last line of its value. */
 function locate(lines: string[], path: string, file: string): { start: number; end: number } {
   let from = lines.findIndex((line) => line.startsWith('export const config = {'));
   if (from < 0) throw new Error(`${file}: no \`export const config = {\` literal.`);
@@ -75,7 +70,7 @@ function locate(lines: string[], path: string, file: string): { start: number; e
     const start = lines.findIndex((line, index) => index > from && index < to && line.startsWith(`${indent}${key}:`));
     if (start < 0) throw new Error(`${file}: no leaf \`${path}\` (at \`${key}\`).`);
     const opensBlock = /[{[]$/.test(lines[start]);
-    // A block ends at the first line back on its own indent; a one-line value ends on its line.
+    // A block ends at the first closing line back on its own indent.
     const end = opensBlock
       ? lines.findIndex((line, index) => index > start && indentOf(line) === indent.length && !isCommentLine(line) && /^\s*[}\]]/.test(line))
       : start;
@@ -88,7 +83,6 @@ function locate(lines: string[], path: string, file: string): { start: number; e
   return found;
 }
 
-/** The first line of the doc comment directly above `index`, or `index` when the leaf has none. */
 function commentAbove(lines: string[], index: number): number {
   let start = index;
   while (start > 0 && isCommentLine(lines[start - 1])) start -= 1;
@@ -98,7 +92,6 @@ function commentAbove(lines: string[], index: number): number {
 /** The column the default config wraps its doc comments at. */
 const commentWidth = 120;
 
-/** A doc comment at `indent`, on one line when it fits, else wrapped word by word. */
 function renderComment(text: string, indent: string): string[] {
   const oneLine = `${indent}/** ${text} */`;
   if (oneLine.length <= commentWidth) return [oneLine];
@@ -115,7 +108,7 @@ function renderComment(text: string, indent: string): string[] {
   return [`${indent}/**`, ...rows.map((line) => `${indent} * ${line}`), `${indent} */`];
 }
 
-/** `source` with every leaf applied; `file` names the source in errors. Throws when a leaf or its anchor is gone. */
+/** `source` with every leaf applied; throws when a leaf or its anchor is gone. */
 export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], file: string): string {
   const lines = source.split('\n');
   for (const leaf of leaves) {
@@ -141,7 +134,7 @@ export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], fil
   return lines.join('\n');
 }
 
-/** What the app-shape suite run (check-config-shape.ts) edits in `config.default.ts`: arranged surfaces, another feature flag, no `sso`. */
+/** Edits that give `config.default.ts` an app's shape for `check-config-shape.ts`. */
 export const appShapeLeaves: readonly TemplateLeaf[] = [
   {
     path: 'surfaces',
@@ -165,7 +158,7 @@ if (import.meta.main) {
   const repoRoot = join(import.meta.dirname, '..', '..');
   const configDir = join(repoRoot, 'shared/config');
   const templatePath = join(configDir, 'config.template.ts');
-  // An app has consumed its template; only the template repo keeps one current.
+  // Only the template repo keeps a `config.template.ts`: an app has consumed it.
   if (existsSync(templatePath)) {
     const source = readFileSync(join(configDir, 'config.default.ts'), 'utf8');
     const rendered = applyLeaves(source, templateLeaves, 'config.default.ts');
@@ -173,13 +166,13 @@ if (import.meta.main) {
       writeFileSync(templatePath, rendered);
       console.info('Wrote shared/config/config.template.ts from config.default.ts.');
     }
-    // Render the app shape in memory too, so a moved leaf or anchor fails the PR that moves it, not the release PR.
+    // The app shape renders in memory too: a moved leaf or anchor fails the PR that moves it, not the release PR.
     applyLeaves(source, appShapeLeaves, 'config.default.ts');
     const permissions = readFileSync(join(configDir, appShapePermissionsEdit.file), 'utf8');
     if (!permissions.includes(appShapePermissionsEdit.from)) {
       throw new Error(`${appShapePermissionsEdit.file} no longer holds \`${appShapePermissionsEdit.from}\`: adjust write-template-config.ts.`);
     }
-    // create-cella edits these paths in a new app: a rename that leaves one behind breaks the scaffolder.
+    // create-cella edits these paths in a new app: a rename the manifest misses breaks the scaffolder.
     const { remove, empty, copy, link, edit } = JSON.parse(readFileSync(join(repoRoot, 'cella/create-cella.json'), 'utf8'));
     const manifestPaths: string[] = [...remove, ...empty, ...Object.keys(copy), ...Object.keys(link), ...Object.values<string>(edit)];
     const missing = manifestPaths.filter((path) => !existsSync(join(repoRoot, path)));

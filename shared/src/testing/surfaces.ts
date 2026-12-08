@@ -4,7 +4,7 @@ import type { SurfaceArrangement } from '../config-builder/types.ts';
 
 type Surfaces = Record<string, SurfaceArrangement | undefined>;
 
-/** A test file calls this at its top: every test starts with no arranged surface, whatever the app arranges, and the app's arrangements return afterwards. */
+/** Call at a test file's top: each test runs without the app's arranged surfaces, which return after the test. */
 export function assumeNoSurfaces() {
   const surfaces = appConfig.surfaces as Surfaces;
   let configured: Surfaces = {};

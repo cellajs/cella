@@ -6,8 +6,8 @@ export { appWorkerPaths, authPath, servicePaths } from './src/config-builder/ser
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
 export { type ConfigSwitch, isStrategyEnabled, isSwitchOn } from './src/config-switch.ts';
 
-// The app singleton's own arrow fields, so binding survives destructuring. Test mocks replacing
-// `hierarchy` must override these from the same synthetic instance.
+// `isChannel` and `isProduct` are arrow fields of the app singleton: they keep their binding when destructured.
+// A mock that replaces `hierarchy` must also override `isChannel` and `isProduct` from the same instance.
 export const { isChannel, isProduct } = hierarchy;
 
 export { isChannelHideable } from './src/channel-hideable.ts';
@@ -16,8 +16,7 @@ export {
   createEntityHierarchy,
   createRoleRegistry,
 } from './src/config-builder/entity-hierarchy.ts';
-// Home attribution and paths are instance methods on EntityHierarchy; only the naming rule and
-// the pure path-string helpers are free exports.
+// Home attribution and paths are `EntityHierarchy` methods: only naming and path-string helpers are free exports.
 export { entityIdColumnKey, entityIdColumnName } from './src/config-builder/entity-id-column.ts';
 export { pathHomeId, pathSegments, pathStartsWith } from './src/config-builder/row-path.ts';
 export type {
@@ -119,5 +118,5 @@ export type {
 } from './types.ts';
 export { actionToVerb, activityActions, menuSections, severityLevels, trackedEventTypes } from './types.ts';
 
-// Side-effect import: the config checks that need the policy matrix run in every program that imports `shared`.
+// Runs the config checks that need the policy matrix in every program that imports `shared`.
 import './src/config-builder/config-validation.ts';

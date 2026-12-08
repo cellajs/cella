@@ -1,10 +1,7 @@
 import { parseOpenApiSpec } from './parse-spec.ts';
 import type { OpenApiSpec } from './types.ts';
 
-/**
- * The docs JSON the frontend serves under `/static/docs.gen/`, derived from the spec: each file's path in that folder,
- * mapped to its compact JSON. Operation details come per tag, so the docs page loads only the tags it opens.
- */
+/** Maps each docs file's path under `/static/docs.gen/` to its compact JSON, derived from the spec. */
 export const buildDocsFiles = (spec: OpenApiSpec): Map<string, string> => {
   const parsed = parseOpenApiSpec(spec);
   const files = new Map<string, string>();

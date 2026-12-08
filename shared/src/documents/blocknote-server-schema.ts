@@ -18,35 +18,28 @@ import {
 } from './blocknote-schema-configs.ts';
 
 type MentionImplementation = CustomInlineContentImplementation<typeof mentionConfig, StyleSchema>;
-/** BlockNote's `HTMLElement` plus the two members used here, spelled out because workers compile without the DOM lib. */
+/** BlockNote's `HTMLElement` plus the two members used here, spelled out for packages compiled without the DOM lib. */
 type RenderedDom = ReturnType<MentionImplementation['render']>['dom'] & {
   setAttribute(name: string, value: string): void;
   textContent: string | null;
 };
 
-/** The DOM document a render creates its elements in, which a server process has only where a caller installs one. */
 type ServerDocument = { createElement(tag: string): RenderedDom };
 
-/**
- * Renders exist because `createBlockSpec` requires one. They run only when a caller converts blocks to HTML; converting
- * between blocks and a Y.Doc never renders.
- */
+/** `createBlockSpec` requires a render; renders run only on a conversion to HTML, never between blocks and a Y.Doc. */
 const serverDocument = (): ServerDocument => {
   const { document } = globalThis as { document?: ServerDocument };
   if (!document) throw new Error('BlockNote server render needs a DOM document on globalThis');
   return document;
 };
 
-/** Inline-content blocks render as a plain container, so their text survives server HTML conversion. */
+/** `contentDOM` keeps an inline-content block's text in server HTML. */
 const renderInlineBlock = () => {
   const dom = serverDocument().createElement('div');
   return { dom, contentDOM: dom };
 };
 
-/**
- * Mention as the `data-mention-id` span the frontend renders, so server-side HTML keeps the id
- * mention derivation reads.
- */
+/** Matches the frontend's `data-mention-id` span, which mention derivation reads from HTML. */
 const renderMention: MentionImplementation['render'] = (inlineContent) => {
   const dom = serverDocument().createElement('span');
   dom.setAttribute('data-mention-id', inlineContent.props.id);
@@ -54,11 +47,7 @@ const renderMention: MentionImplementation['render'] = (inlineContent) => {
   return { dom };
 };
 
-/**
- * The backend's schema for converting between blocks and a Y.Doc, mirroring the frontend editor's (`blocknote-schema.ts`)
- * from the same shared configs: the ProseMirror node specs must stay identical for Y.Doc round-tripping, and a body
- * containing a mention converts (the default schema throws "node type mention not found").
- */
+/** Mirrors the editor's schema (`blocknote-schema.ts`): Y.Doc round-trips need identical ProseMirror node specs. */
 export const serverBlockNoteSchema = BlockNoteSchema.create().extend({
   blockSpecs: {
     audio: { ...defaultBlockSpecs.audio, config: mediaBlockConfigs.audio },

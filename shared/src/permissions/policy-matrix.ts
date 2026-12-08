@@ -27,18 +27,16 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
           `[Permission] "${channelType}.${role}" is set twice on '${entityType}'. Set each channel role once, with all its actions in one call.`,
         );
       }
-      // Expand to a full record so the engine always reads an explicit value; an omitted action
-      // defaults to 0 (denied).
+      // The engine reads an explicit value for every action: an omitted action becomes 0 (denied).
       const fullPermissions = recordFromKeys(appConfig.entityActions, (action) => {
         const value = permissions[action] ?? 0;
-        // A row-conditioned create is invalid because its absent row cannot satisfy the condition.
         if (action === 'create' && isRowCondition(value)) {
           throw new Error(
             `[Permission] "${channelType}.${role}" uses a row condition ('${value}') on 'create', ` +
               'which can never match: the row does not exist yet. Use 1 or 0 for create.',
           );
         }
-        // People are only seen or not: what a role may change about a person is decided elsewhere.
+        // People are only seen or not: the channel's cells and `mayAssignRole` decide who changes a person's role.
         if (entityType === 'user' && value !== 0 && (action !== 'read' || value !== 1)) {
           throw new Error(
             `[Permission] "${channelType}.${role}" sets ${action}: ${JSON.stringify(value)} on 'user', which takes only read: 1. ` +
@@ -58,9 +56,9 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
 export const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
 
 /**
- * Refuses, per channel, a role order the matrix contradicts: the order is the rank that grants and the least-role
- * fallbacks read. Elevated roles come first, a later role holds no channel or `user` cell an earlier one lacks, and the
- * last role, which every inviter may hand out and unasked paths give, holds no cell of any type another role lacks.
+ * Refuses a role order the cells contradict: grants and least-role fallbacks read the order as rank.
+ * Elevated roles come first, and no role holds a channel or `user` cell an earlier one lacks.
+ * The last role, which every inviter may hand out, holds no cell of any type another role lacks.
  */
 const validateRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
   for (const channelType of channelEntityTypes) {
@@ -100,10 +98,7 @@ const validateRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyM
   }
 };
 
-/**
- * Refuses an `update` or `delete` cell held by a role that is not elevated on a channel type below its own channel:
- * managing a channel from above hands out every role of it, which only an elevated role may.
- */
+/** Only elevated roles hold `update` or `delete` on a channel below their own: managing a channel assigns its roles. */
 const validateParentManagers = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy }: ResolvedHierarchy) => {
   for (const entityType of entityTypes) {
     if (!hierarchy.isChannel(entityType)) continue;
@@ -126,16 +121,18 @@ const validateParentManagers = (entityTypes: readonly EntityType[], policies: Po
 export interface PermissionsConfigResult {
   policyMatrix: PolicyMatrix;
   visitorViews: VisitorViews;
-  /** Derived from the matrix: the access scope vocabulary for API keys and access tokens. @see access-scopes.ts */
+  /** Access scopes for API keys and access tokens, derived from the matrix. */
   accessScopes: AccessScopes;
 }
 
 /**
- * Builds the policy matrix, the visitor views and the access scopes from the app's callback, which runs once per
- * channel and product type and once for `user`; an omitted action denies. @see visitor-views.ts
- * @throws Error for a channel role set twice on one type, a `user` cell other than `read: 1`, a visitor view on anything
- * but a product type, a role order the cells contradict, an `update` or `delete` cell a role that is not elevated holds on
- * a channel below its own, and when the callback throws for `user`.
+ * Builds the permissions config from the app's callback, which runs once per channel type, product type and `user`.
+ * @throws Error for a channel role set twice on one type, or a `user` cell other than `read: 1`.
+ * @throws Error for a row condition on `create`.
+ * @throws Error for a visitor view on a channel type or `user`, and when the callback throws for `user`.
+ * @throws Error for `visitorView()` called twice on one type.
+ * @throws Error for a role order the cells contradict, or an elevated role declared after one that is not.
+ * @throws Error for an `update` or `delete` cell a role that is not elevated holds on a channel below its own.
  */
 export const configurePermissions = (
   entityTypes: readonly EntityType[],
@@ -150,7 +147,7 @@ export const configurePermissions = (
 
   for (const entityType of entityTypes) {
     const entries: PolicyEntry[] = [];
-    // Cast: each channel's builder holds the roles the hierarchy declares for it, a pairing `recordFromKeys` cannot follow.
+    // Cast: `recordFromKeys` cannot pair each channel with the roles the hierarchy declares for it.
     const channels = recordFromKeys(channelEntityTypes, (channelType) =>
       createChannelPolicyBuilder(entityType, channelType, getRoles(channelType), entries),
     ) as ChannelPolicyBuilder;
@@ -186,9 +183,9 @@ export const configurePermissions = (
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };
 };
 
-/** The policy matrix alone, without visitor views: for tests and callers driving the engine with synthetic policies. */
+/** The policy matrix alone, for tests that drive the engine with synthetic policies. */
 export const configurePolicyMatrix = (entityTypes: readonly EntityType[], callback: PolicyCallback, overrides?: HierarchyOverrides): PolicyMatrix =>
   configurePermissions(entityTypes, callback, overrides).policyMatrix;
 
-/** Total lookup: an entity type the matrix does not cover yields no entries, which the engine reads as denied. */
+/** An entity type the matrix does not cover yields no entries, which the engine reads as denied. */
 export const getEntityPolicies = (policies: PolicyMatrix, entityType: EntityType): EntityPolicies => policies[entityType] ?? [];

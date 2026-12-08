@@ -9,9 +9,8 @@ import { checkoutRelease } from './checkout-release.ts';
 export const nodeEnvs = ['development', 'production', 'test'] as const;
 
 /**
- * Loads the monorepo's one env file for a module two folders below the root: `<package>/src` or the bundle in
- * `<package>/dist`, which is why the caller passes its own `import.meta.url`. Variables already in the environment win.
- * A test process loads nothing, so a developer's keys never reach a test.
+ * Loads the root `.env` for a module two folders below the root; variables already in the environment win.
+ * A test process loads nothing: a developer's keys never reach a test.
  */
 export function loadRootEnv(moduleUrl: string): void {
   // biome-ignore lint/style/noProcessEnv: runs before any env module exists.
@@ -20,17 +19,14 @@ export function loadRootEnv(moduleUrl: string): void {
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 }
 
-/** Shared by cdc and yjs. Extend with service-specific fields. */
+/** Base env of CDC and the Yjs relay; each extends it with fields of its own. */
 export const workerEnvBase = z.object({
-  // PEM CA cert for the Scaleway RDB instance, verifying the PostgreSQL TLS connection.
-  // Provisioned by `pulumi up` and required in production.
+  // PEM CA cert that verifies the Postgres TLS connection; required in production, provisioned by `pulumi up`.
   DATABASE_SSL_CA: z.string().optional(),
-  // The telemetry destination and its exports' headers: the OTel exporters read both, and the per-signal variables,
-  // from the environment themselves.
+  // The OTel exporters read these and their per-signal variants from the environment themselves.
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
-  // Build-time git SHA baked into the image, reported by `/health` and as `service.version` in telemetry.
-  // Unset in a checkout, it is the HEAD commit, the release the browser bundle reports too.
+  // Git SHA baked into the image at build time, else the checkout's HEAD, which the browser bundle reports too.
   RELEASE_SHA: z.string().default(checkoutRelease),
 
   NODE_ENV: z.enum(nodeEnvs).default('development'),

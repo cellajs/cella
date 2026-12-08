@@ -7,18 +7,14 @@ function isStringArray(value: AnyValue): value is (string | null | undefined)[] 
   return Array.isArray(value) && value.some((item: unknown) => typeof item === 'string');
 }
 
-/**
- * Where the HTTP instrumentation puts the caller's IP address and port, under both semantic conventions. No trace needs
- * them: the request id ties a span to the request log, and the session behind it holds the IP as a hash.
- */
+/** The caller's IP address and port under both semantic conventions, removed from every span: no trace needs them. */
 const ipAttributes = ['client.address', 'network.peer.address', 'network.peer.port', 'http.client_ip', 'net.peer.ip', 'net.sock.peer.addr'];
 
-/** An error message: a failed query's whole message goes, since its values may span any number of lines. */
+/** A failed query's whole message is replaced: its values may span any number of lines. */
 function scrubMessage(message: string): string {
   return isFailedQueryMessage(message) ? redactedFailedQuery : scrubText(message);
 }
 
-/** Scrubs every string and string-array value in place. */
 function scrubAttributes(attributes: Attributes): void {
   for (const [key, value] of Object.entries(attributes)) {
     if (typeof value === 'string') attributes[key] = scrubText(value);
@@ -28,7 +24,6 @@ function scrubAttributes(attributes: Attributes): void {
   }
 }
 
-/** An exception event (`recordException`): its message, and that exact message where the stack repeats it. */
 function scrubException(attributes: Attributes): void {
   const message = attributes['exception.message'];
   if (typeof message !== 'string') return;
@@ -39,12 +34,8 @@ function scrubException(attributes: Attributes): void {
 }
 
 /**
- * Removes IP addresses and secrets from a span as it ends, with the same `scrubUrl` the loggers use: the name, every string attribute
- * (`url.full`, `url.query`, `url.path` and the rest), event attributes such as an exception's message and stack, and
- * the status message. A failed query quoted anywhere loses its SQL and values (`redactFailedQuery`). `createOtelSDK`
- * registers it before every other processor, so the exporter and any debug processor only ever read the scrubbed span.
- * It mutates the ended span in place: `onEnd` is the one hook every processor runs in order, and by then the span's API
- * takes no writes.
+ * Removes IP addresses, secrets and failed-query values from an ended span in place: its API takes no writes.
+ * `createOtelSDK` registers it first: the exporter and any debug processor read only the scrubbed span.
  */
 export function createRedactingSpanProcessor(): SpanProcessor {
   return {

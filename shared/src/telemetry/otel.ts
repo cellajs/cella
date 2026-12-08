@@ -42,22 +42,9 @@ import { registerProcessMetrics } from './process-metrics.ts';
 import { createRedactingSpanProcessor } from './tracing/redacting-span-processor.ts';
 
 /**
- * The instrumentations this stack has something to instrument: node:http, fetch through undici, and
- * postgres queries. `getNodeAutoInstrumentations()` adds dozens that target databases and frameworks
- * nothing here runs, each patching module loading at boot and producing no spans. Adding one means
- * a line here plus a dependency in each workspace whose bundle keeps @opentelemetry external.
- *
- * A query traces only inside a span, such as a request's: the job store's polling and every other query outside one
- * starts no trace of its own.
- *
- * The HTTP instrumentation opens an incoming request's server span, except on a port of `tracedPorts`, whose app opens
- * its own with the route and who the request acts as. There it runs the request with tracing suppressed, which the
- * app's tracing middleware lifts: a request the middleware never reaches, such as an untraced one, makes no span at all.
- * A listener on the request's or the response's own events, such as a stream's abort, runs suppressed too: bind it to
- * the handler's context.
- *
- * Pino is deliberately absent: `createLogger` in ./pino.ts already stamps trace_id and span_id onto
- * every line through its `mixin`, which is what instrumentation-pino would add.
+ * Adding an instrumentation also needs its package in each workspace whose bundle keeps @opentelemetry external.
+ * A listener on request or response events of a `tracedPorts` port runs untraced: bind it to the handler's context.
+ * instrumentation-pino is left out on purpose: the `mixin` of `createLogger` already stamps the trace ids on each line.
  */
 const instrumentations = (tracedPorts: readonly number[]) => [
   new HttpInstrumentation({
@@ -67,14 +54,12 @@ const instrumentations = (tracedPorts: readonly number[]) => [
   new PgInstrumentation({ requireParentSpan: true }),
 ];
 
-// The standard OTLP variables are the one destination.
 const exportOffMsg = '[otel] no OTEL_EXPORTER_OTLP_ENDPOINT set: telemetry export is off';
 
 // One id per process, shared by every SDK it makes: a monitor tells two machines of one service apart by it.
 const serviceInstanceId = randomUUID();
 
-// An observable gauge exports what its last callback observed. Cumulative, the SDK exports a value at every
-// collection after its last observation, such as a dropped replication slot's, or one from before a failed read.
+// Under cumulative temporality a gauge keeps exporting a value its callback stopped observing, e.g. a dropped slot's.
 class LatestGaugeExporter extends OTLPMetricExporter {
   override selectAggregationTemporality(instrumentType: InstrumentType): AggregationTemporality {
     if (instrumentType === InstrumentType.OBSERVABLE_GAUGE) return AggregationTemporality.DELTA;
@@ -82,8 +67,7 @@ class LatestGaugeExporter extends OTLPMetricExporter {
   }
 }
 
-// A caller's baggage reaches this service's spans and no outgoing request. A browser's entries never travel on to
-// a third party.
+// A caller's baggage reaches this service's spans and never an outgoing request.
 const baggagePropagator = new W3CBaggagePropagator();
 const inboundBaggagePropagator: TextMapPropagator = {
   inject: () => {},
@@ -91,9 +75,7 @@ const inboundBaggagePropagator: TextMapPropagator = {
   fields: () => [],
 };
 
-// A caller outside cannot switch a request's records off. A browser SDK that records no traces of its own flags its
-// `traceparent` not sampled, and the request's span is still the record of who made it.
-/** Records a request this service serves whatever its caller's flag; any other span keeps its remote sender's choice. */
+/** Records every request this service serves, even one its caller flags not sampled: the span records who made it. */
 const requestsRecorded: Sampler = {
   shouldSample: (_context, _traceId, _name, kind) => ({
     decision: kind === SpanKind.SERVER ? SamplingDecision.RECORD_AND_SAMPLED : SamplingDecision.NOT_RECORD,
@@ -101,10 +83,6 @@ const requestsRecorded: Sampler = {
   toString: () => 'RequestsRecorded',
 };
 
-/**
- * The sampler `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` name. Unset, every trace this service starts is
- * recorded, a parent's choice is kept, and an incoming request whose caller flags its trace not sampled is recorded.
- */
 const samplerFromEnv = (): Sampler => {
   const ratio = () => {
     const value = getNumberFromEnv('OTEL_TRACES_SAMPLER_ARG');
@@ -136,49 +114,37 @@ export interface OtelSDKOptions {
   sink?: OtlpSink;
   /** Metric export interval in ms (default: 60000, 5000 in development); `OTEL_METRIC_EXPORT_INTERVAL` wins. */
   metricIntervalMs?: number;
-  /** Flush exporters on shutdown. Defaults false in development for fast hot restarts. */
+  /** Defaults to false in development, for fast hot restarts. */
   flushOnShutdown?: boolean;
-  /** Enable the instrumentations `instrumentations()` lists (default: true). Set false for workers without HTTP. */
+  /** Enable the instrumentations `instrumentations()` lists (default: true). */
   autoInstrumentations?: boolean;
-  /**
-   * The ports whose incoming requests the HTTP instrumentation opens no span for (default: none). The app on each lifts
-   * the suppression of tracing and opens the request's span, as the backend's `instrumentRequest` does, or its requests make none.
-   */
+  /** Ports whose app lifts the tracing suppression and opens each request's span itself (default: none). */
   tracedPorts?: readonly number[];
   /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */
   spanProcessors?: SpanProcessor[];
-  // The pool's connections, which instrumentation-pg miscounts once a process holds two pools.
+  // instrumentation-pg miscounts connections once a process holds two pools.
   /** The service's main database pool, whose connections `start()` reports. */
   pool?: ObservedPool;
-  /** Receives finished spans. Defaults to an OTLP exporter for the sink; tests pass an in-memory one. */
+  /** Receives finished spans; defaults to an OTLP exporter for the sink. */
   traceExporter?: SpanExporter;
 }
 
 export interface OtelSDK {
-  /** The trace pipeline; absent when nothing is exported and no local span processor is set. */
+  /** Absent when nothing is exported and no local span processor is set. */
   tracerProvider: TracerProvider | undefined;
   meterProvider: MeterProvider;
-  // A callback that reads elsewhere fits its read in this.
   /** Milliseconds a metric callback may run before its collection goes on without it. */
   callbackTimeoutMs: number;
   start: () => void;
   shutdown: () => Promise<void>;
-  /** Exports the spans and log records still batched, whatever `flushOnShutdown` says: what a crash calls before its exit. */
+  /** Exports the spans and log records still batched, also when `flushOnShutdown` is false. */
   forceFlush: () => Promise<void>;
   verifyConnection: () => Promise<void>;
 }
 
 /**
- * Tracer provider plus MeterProvider for one service. Backend, CDC and YJS share this exporter configuration.
- * `start()` registers what the OpenTelemetry Node SDK registers for this setup: the instrumentations, an
- * AsyncLocalStorage context, W3C trace-context propagation, incoming baggage, and the tracer and logger providers.
- * Traces, metrics and the Logs API's records, such as a crash's, carry `serviceResource`. Log lines reach the sink
- * through the pino transport (`otel-log-transport.ts`), which builds the same.
- *
- * @example
- * const otel = createOtelSDK({ serviceName: `${appConfig.slug}-api`, sink: resolveOtlpSink(env) });
- * otel.start();
- * // on shutdown: await otel.shutdown();
+ * Tracer, meter and logger providers for one service, registered globally with the instrumentations by `start()`.
+ * Log lines reach the sink through the pino transport (`otel-log-transport.ts`), which builds the same resource.
  */
 export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   const {
@@ -195,26 +161,23 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   } = options;
 
   const exportTimeoutMs = appConfig.mode === 'development' ? 1000 : 10000;
-  // Every export gzipped: a full batch of 512 spans with stack traces then stays far under a
-  // receiver's 1 MiB body limit. Set before the exporters are made; an explicit environment value wins.
+  // Gzip keeps a full batch of 512 spans under a receiver's 1 MiB body limit; set before the exporters are made.
   // biome-ignore lint/style/noProcessEnv: the OTel exporters read this env var themselves; writing it is the only way to pass the setting through
   process.env.OTEL_EXPORTER_OTLP_COMPRESSION ??= 'gzip';
-  // The standard variable, which the reader leaves to the Node SDK, is read here. An export never outlasts the interval.
+  // `PeriodicExportingMetricReader` leaves `OTEL_METRIC_EXPORT_INTERVAL` to the Node SDK: read it here.
   const intervalFromEnv = getNumberFromEnv('OTEL_METRIC_EXPORT_INTERVAL');
   const metricExportIntervalMs = intervalFromEnv !== undefined && intervalFromEnv > 0 ? intervalFromEnv : metricIntervalMs;
 
   const resource = serviceResource({
     [ATTR_SERVICE_NAME]: serviceName,
-    [ATTR_SERVICE_INSTANCE_ID]: serviceInstanceId, // The process's id on its traces and metrics.
+    [ATTR_SERVICE_INSTANCE_ID]: serviceInstanceId,
     ...(serviceVersion && { [ATTR_SERVICE_VERSION]: serviceVersion }),
-    // OTel semantic convention: reports the deploy environment.
     'deployment.environment.name': appConfig.mode,
   });
 
-  // Defined only with a sink, so an undefined `exporterOptions` is this function's single signal that export is off.
   const exporterOptions = sink ? (signal: OtlpSignal) => ({ ...sink(signal), timeoutMillis: exportTimeoutMs }) : undefined;
 
-  // The reader hands each metric callback this much of the export timeout.
+  // The reader's export timeout also bounds each metric callback.
   const callbackTimeoutMs = Math.min(exportTimeoutMs, metricExportIntervalMs);
   const metricReader = exporterOptions
     ? new PeriodicExportingMetricReader({
@@ -224,21 +187,18 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
       })
     : undefined;
 
-  // Always present, with no readers when export is off, so callers register gauges
-  // unconditionally and reader-less observations go nowhere.
+  // Present even with export off: callers register gauges unconditionally and the observations go nowhere.
   const meterProvider = new SdkMeterProvider({ readers: metricReader ? [metricReader] : [], resource });
 
   const traceExporter = options.traceExporter ?? (exporterOptions ? new OTLPTraceExporter(exporterOptions('traces')) : undefined);
 
   // Probes the log path in `verifyConnection`, and exports the Logs API's records.
   const logExporter = exporterOptions ? new OTLPLogExporter(exporterOptions('logs')) : undefined;
-  // Without an exporter it has no processor, and a record goes nowhere. Its batch leaves every 5 seconds, or sooner when full.
   const loggerProvider = new LoggerProvider({
     resource,
     processors: logExporter ? [new BatchLogRecordProcessor({ exporter: logExporter, scheduledDelayMillis: 5000 })] : [],
   });
 
-  // No trace pipeline when there is nothing to export and no local span processor.
   if (!traceExporter && spanProcessors.length === 0) {
     return {
       tracerProvider: undefined,
@@ -253,8 +213,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     };
   }
 
-  // Stable HTTP semantic attributes, chosen before instrumentation is constructed and never
-  // overriding an explicit environment value.
+  // Stable HTTP semantic conventions, set before the instrumentations are constructed.
   if (autoInstrumentations) {
     // biome-ignore lint/style/noProcessEnv: the OTel SDK reads this env var itself; writing it is the only way to pass the setting through
     process.env.OTEL_SEMCONV_STABILITY_OPT_IN ??= 'http';
@@ -279,8 +238,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   function start(): void {
     registerInstrumentations({ instrumentations: instrumentationList });
-    // A process reports its runtime, itself and its pool once, under one service name. Only the SDK a process
-    // starts measures them, while metrics are exported: an API that folds workers in starts its own alone.
+    // Only a started SDK registers these meters: a process reports its runtime and pool once, under one service name.
     if (metricReader) {
       new RuntimeNodeInstrumentation().setMeterProvider(meterProvider);
       registerProcessMetrics(meterProvider.getMeter('process'));
@@ -331,8 +289,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
       return;
     }
     try {
-      // The processor does not await its export and hands a failure to OTel's global error handler, which logs
-      // nothing by default, so the probe taps the exporter callback to read the real result.
+      // The processor hands a failed export to OTel's error handler, which logs nothing by default.
       const result = await new Promise<{ code: number; error?: Error }>((resolve) => {
         const probeExporter: LogRecordExporter = {
           export: (records, done) =>
@@ -348,15 +305,13 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
           processors: [new SimpleLogRecordProcessor({ exporter: probeExporter })],
         });
         verifyLogProvider.getLogger(serviceName).emit({
-          // Matches the pino transport (lowercase label plus numeric severity), so the sink
-          // groups these probes with application logs. 9 is OTel SeverityNumber.INFO, inlined to
-          // avoid a runtime dependency on @opentelemetry/api-logs.
+          // Matches the pino transport's level fields; 9 is SeverityNumber.INFO, inlined to avoid importing api-logs.
           severityNumber: 9,
           severityText: 'info',
           body: `[otel] ${serviceName} initialized`,
         });
       });
-      // Logs nothing on success; 0 is ExportResultCode.SUCCESS, inlined like the severity above.
+      // 0 is ExportResultCode.SUCCESS, inlined like the severity.
       if (result.code !== 0) throw result.error ?? new Error('export rejected');
     } catch (err) {
       console.error(`[otel] ${serviceName}: Failed to export to ingest:`, err instanceof Error ? err.message : err);

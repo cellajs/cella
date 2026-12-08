@@ -35,12 +35,10 @@ const config: StorybookConfig = {
       __DEV_TOOLS__: 'true',
       __APP_VERSION__: JSON.stringify('storybook'),
     };
-    // storybook dev and build merge frontend/vite.config.ts, which registers Tailwind already. The vitest storybook
-    // project applies only this viteFinal, so it gets Tailwind here.
+    // The vitest storybook project applies only this viteFinal and misses Tailwind from frontend/vite.config.ts.
     const hasTailwind = (config.plugins ?? []).flat(2).some((plugin) => plugin && 'name' in plugin && plugin.name.startsWith('@tailwindcss/vite'));
     const hasPlugin = (name: string) => (config.plugins ?? []).flat(2).some((plugin) => plugin && 'name' in plugin && plugin.name === name);
-    // Every virtual module the app imports must resolve: an unresolved import fails Vite's dependency scan, so
-    // dependencies are found mid-run and each discovery reloads the tests.
+    // Every virtual module the app imports must resolve: an unresolved import makes Vite reload the tests mid-run.
     config.plugins = [
       ...(config.plugins ?? []),
       ...(hasTailwind ? [] : [tailwindcss()]),

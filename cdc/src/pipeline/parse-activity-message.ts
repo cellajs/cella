@@ -9,16 +9,12 @@ import { metrics } from '../services/cdc-metrics';
 import { nullChannelIds } from '../services/create-activity';
 import type { SecurityActivity } from '../types';
 
-/**
- * Drops a logical message the worker cannot record, with a count and a warning. Anyone who runs SQL as the API's role
- * can emit one, and a message that threw would end the subscription, which reads the same message again.
- */
+/** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and replay the message. */
 export function refuseMessage(prefix: string, reason: string): void {
   metrics.refusedMessages += 1;
   log.warn('A logical message was refused', { prefix, reason });
 }
 
-/** The body of a message as its schema reads it; null, once refused, for text that is no JSON or does not parse. */
 function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>): T | null {
   let body: unknown;
   try {
@@ -36,7 +32,7 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
 /** The context of a write from its `activityContextPrefix` message; null for a body that does not parse. */
 export const parseWriteContext = (content: Uint8Array): WriteContext | null => parseBody(activityContextPrefix, content, writeContextSchema);
 
-/** Whether the organization lies in the tenant: one tenant's history never holds another's organization. */
+/** One tenant's history never holds another tenant's organization. */
 async function isOrganizationOfTenant(organizationId: string, tenantId: string): Promise<boolean> {
   const { organization } = entityTables;
   const [row] = await cdcDb
@@ -48,8 +44,7 @@ async function isOrganizationOfTenant(organizationId: string, tenantId: string):
 }
 
 /**
- * The activity of a security event from its `securityEventPrefix` message, which names no row. Its `createdAt` is the
- * moment in the body: a second delivery has the same key and inserts nothing.
+ * A security event's activity with `createdAt` from the body: a redelivery has the same key and inserts nothing.
  * @returns null for a body that does not parse, or one that names an organization outside its tenant or a removed one.
  * @throws When the organization cannot be read: the subscription reads the message again.
  */

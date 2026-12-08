@@ -52,7 +52,7 @@ describe('isOriginIn', () => {
   });
 });
 
-// A copy builds a media block's export in the page: a picture whose address a browser loads from another host tells it who copied
+// A copy builds a media block's export in the page: a picture from another host tells that host who copied.
 describe('otherHost', () => {
   // biome-ignore format: one case a line reads as a table
   it.each([

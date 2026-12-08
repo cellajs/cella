@@ -6,10 +6,9 @@ import { discardLogRows, findDocument, foldLog } from '../data/storage';
 import { log } from '../lib/pino';
 import { type MaterializeResult, postMaterialize, stateToBlocksJsonOrNull } from './materialize';
 
-/** Editors a materialize request names at most, so its size stays bounded however many sockets wrote. */
+/** Most editors one materialize request names, which bounds its size. */
 const maxEditors = 20;
 
-/** The distinct senders of a window's rows, the most recent first; server-origin rows have none. */
 function editorsNewestFirst(rows: readonly LogRow[]): string[] {
   const editors: string[] = [];
   for (let i = rows.length - 1; i >= 0 && editors.length < maxEditors; i--) {
@@ -19,43 +18,23 @@ function editorsNewestFirst(rows: readonly LogRow[]): string[] {
   return editors;
 }
 
-/**
- * `empty`: nothing was logged since the last compaction, so nothing was written. `retired`: the document row is gone.
- * `reseeded`: the row is of another generation than the session's. The other values are the materialize outcome.
- */
+/** `retired`: the document row is gone; `reseeded`: the row is of a generation other than the session's. */
 export type CompactionResult = 'empty' | 'retired' | 'reseeded' | MaterializeResult;
 
-/** What a live session learns from its compaction: the window read, before any of it folds, and the rows that left the log. */
+/** Callbacks through which a live session follows its compaction. */
 export interface CompactionObserver {
-  /** The rows the merge holds, oldest first: the session relays the ones its sockets lack before they fold into the base. */
+  /** Called with the rows the merge holds, oldest first, before any of them folds. */
   read?(rows: readonly LogRow[]): void;
   /** Rows deleted from the log: folded into the base, or discarded because no merge accepts them. */
   removed?(ids: number[]): void;
-  /** The backend took the window: the entity holds the document, also when the fold then overlaps another relay's and is a retry. */
+  /** Called once the entity holds the window, even when the fold that follows overlaps and the result is `retry`. */
   written?(): void;
 }
 
 /**
- * Writes the merged document to the entity through the backend, then folds the update log into the base state. Runs
- * as the system in the document's own scope, whoever joined the session; the caller holds the document lock. Base and
- * log are one read (`findDocument`), so a fold by another relay never splits them.
- *
- * - A window holding a client's row is posted, credited to its senders, newest first, and names the server-origin
- *   rows (outside writes, no sender) its merge holds as `serverRowIds`, none usually and at most yjsMaxServerRowIds.
- *   The backend refuses it with 409 when the log holds a server row the window lacks, an outside write committed
- *   during the POST: the stale merge would overwrite it. That is a retry, and the next window holds the row.
- * - A window of server rows alone is not posted: its merge is the last outside write, which the entity row already
- *   holds. It folds unsaved.
- *
- * Only a written window, or one with nothing to write, folds: the base is replaced and exactly the rows read are
- * deleted, so an update appended during the POST survives for the next round. Every other outcome leaves base and log
- * untouched: the base only ever holds written state and the log every edit the entity has not received. A finish and
- * the sweep rely on this to forget a document only after `ok`, `empty` or `gone` (the entity no longer exists). A fold
- * another compaction overlapped (a second relay during a rollout) is rolled back as a retry. Unparseable state is
- * never posted and counts as a retry. A row no merge accepts (logged before the relay refused undecodable updates,
- * or one that decodes but will not merge) is discarded first, with its sender logged: it carries no edit anyone can
- * apply, and kept it would fail every window. A document gone, or of another `generation` than the session's, was
- * retired or reseeded: nothing is touched.
+ * Posts the merged document to the entity, then folds the log into the base; the caller holds the document lock.
+ * Runs as the system in the document's own scope, whoever joined the session.
+ * A window folds only once the entity holds it, and only its rows: the log keeps every mergeable edit the entity lacks.
  */
 export async function compactDocument(scope: YjsDocScope, generation: string | null, observer?: CompactionObserver): Promise<CompactionResult> {
   const document = await findDocument(scope);
@@ -82,8 +61,7 @@ export async function compactDocument(scope: YjsDocScope, generation: string | n
   const serverRows = rows.filter((row) => row.userId === null);
   if (serverRows.length < rows.length) {
     if (serverRows.length > yjsMaxServerRowIds) {
-      // More outside writes than one request may name. Merges commute, so the oldest of them fold alone, unsaved,
-      // and the window is compacted again: the rows it posts then name what the log still holds.
+      // Merges commute: the oldest outside writes may fold unsaved before the rest of the window is posted.
       log.error(`Compaction: ${serverRows.length} outside writes in one window of ${docKey(scope)}, folding them first`);
       const batch = serverRows.slice(0, yjsMaxServerRowIds);
       const merged = mergeState(

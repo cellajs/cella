@@ -19,7 +19,6 @@ describe('shiftLocalPort', () => {
 
 describe('claimSlot', () => {
   let dir: string;
-  /** A worktree that exists on disk, as its git directory path. */
   const worktree = (name: string) => {
     const gitDir = path.join(dir, 'worktrees', name);
     fs.mkdirSync(gitDir, { recursive: true });

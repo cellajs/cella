@@ -29,7 +29,7 @@ import type { PendingEvent } from '../../types';
 import { dmlMessage, pendingEvent } from '../factories';
 import { type AttachmentHome, seedAttachmentHome } from './pipeline-harness';
 
-/** Whether the configured database holds the migrated schema these tests write to. */
+/** Whether the database holds the migrated schema these tests write to. */
 async function probeReady(): Promise<boolean> {
   try {
     await cdcDb.execute(sql`SELECT apply_count_deltas('{}'::jsonb, '{}'::jsonb)`);
@@ -41,11 +41,7 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/**
- * A flush records its events in one transaction: activity rows, sequence positions, counters and row stamps. Events
- * are built from real rows through the real parser and handed to `processFlush`: a second delivery is a second call
- * with the same LSNs. The cases of the API's messages read a slot of their own.
- */
+/** A flush records activity rows, sequence positions, counters and row stamps in one transaction. */
 describe.skipIf(!ready)('Recording a flush (integration)', () => {
   const tenantId = nanoidTenant();
   const organizationId = generateId();
@@ -53,7 +49,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   let home: AttachmentHome;
   let lsnCounter = 0x1000;
   const committedAt = new Map<string, string>();
-  /** What the worker sent to the API: per product message, the subject, activity and sequence value of each of its rows. */
+  /** Product messages CDC sent to the API. */
   let dispatched: { subjectIds: unknown[]; activityIds: string[]; seqs: (number | undefined)[] }[] = [];
 
   beforeAll(async () => {
@@ -92,10 +88,9 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${tenantId}`);
   });
 
-  /** A next LSN: activity ids derive from it, so one LSN is one event. */
+  /** Activity ids derive from the LSN: one LSN is one event. */
   const nextLsn = () => `0/${(lsnCounter++).toString(16).toUpperCase()}`;
 
-  /** A new attachment row of the organization, kept for the cleanup. */
   const attachmentValues = () => {
     const id = generateId();
     attachmentIds.push(id);
@@ -118,10 +113,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     return values.id;
   };
 
-  /**
-   * What the worker's slot would deliver of the WAL that `write` adds, as a slot of its own made before it reads it: the
-   * messages of the API too. Slot names are one namespace per server.
-   */
+  /** What CDC's slot would deliver of the WAL that `write` adds; slot names are one namespace per server. */
   const captureStream = async (write: () => Promise<void>): Promise<{ lsn: string; message: Pgoutput.Message }[]> => {
     const slot = `cdc_stream_${Date.now()}`;
     await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${slot}, 'pgoutput')`);
@@ -137,7 +129,6 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     }
   };
 
-  /** Hands a stream to the worker's message handler, as its subscription does, and records what it buffered. */
   const deliver = async (stream: { lsn: string; message: Pgoutput.Message }[]) => {
     for (const { lsn, message } of stream) await handleDataMessage(lsn, message);
     await drainBuffers();
@@ -195,14 +186,14 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     expect(await activitiesOf([first, second])).toBe(2);
     expect(await counts()).toEqual(recorded);
     expect(await seqOf(second)).toBe(recorded.sequence);
-    // The API is told again, with the positions the rows already hold: a notification is safe to repeat.
+    // The API gets the rows again, with the positions they already hold: a repeated message is safe.
     expect(dispatched.flatMap((message) => message.seqs)).toEqual([recorded.sequence - 1, recorded.sequence]);
   });
 
   it('records every row of one WAL record, which share an LSN', async () => {
     const [first, second, third] = [await insertAttachment(), await insertAttachment(), await insertAttachment()];
     const lsn = nextLsn();
-    // A COPY writes a page of rows in one record: their index in the transaction is what tells their events apart.
+    // A COPY writes a page of rows in one record: their index in the transaction tells their events apart.
     const commitLsn = nextLsn();
     const delivery = async () => [
       await Promise.all([first, second, third].map(async (id, index) => ({ ...(await eventFor('insert', id, lsn)), commitLsn, index }))),
@@ -232,7 +223,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const edited = await eventFor('update', id, nextLsn(), oldRow);
     const before = await counts();
 
-    // Two source transactions, flushed together: the create comes first in the log.
+    // Two source transactions, flushed together: the create comes first in the WAL.
     await processFlush([[created], [edited]]);
 
     const recorded = await counts();
@@ -262,8 +253,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
         return message.tag === 'update' && message.new.id === id ? [{ message, size: data.length }] : [];
       });
 
-      // Postgres sends the value once, in the old row, and an unchanged-TOAST marker in the new one, which the
-      // replication client fills from the old row.
+      // Postgres sends the value only in the old row; the replication client copies it into the new row.
       expect(update.size).toBeLessThan(description.length * 1.5);
       expect(update.message.new.description).toBe(description);
       expect(parseMessage(update.message)?.activity.changedFields?.toSorted()).toEqual(['name', 'updatedAt']);
@@ -307,8 +297,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const body = JSON.stringify({ ...event, type: 'auth.sign_in', category: 'auth', outcome: 'failed', at, tenantId });
     let stream: { lsn: string; message: Pgoutput.Message }[] = [];
     let position: string | null = null;
-    // Transaction A commits right after the event, which a second connection emits while A is open. Any other WAL
-    // between the two moves the commit: the write is tried again until they meet.
+    // Any other WAL between the event and the commit moves the commit: the write is tried again until the two meet.
     for (let attempt = 0; attempt < 5 && position === null; attempt++) {
       const values = attachmentValues();
       stream = await captureStream(() =>
@@ -327,7 +316,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       (await cdcDb.select({ id: activitiesTable.id }).from(activitiesTable).where(inArray(activitiesTable.id, ids))).map((row) => row.id).toSorted();
 
     try {
-      // Recorded, then the API refuses the attachment: nothing is acknowledged, and the subscription reads it all again.
+      // The API refuses the attachment once recorded: nothing is acknowledged, and the subscription reads it all again.
       vi.mocked(wsClient.send).mockImplementationOnce(() => {
         throw new Error('The API is not reachable');
       });
@@ -383,7 +372,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
           await tx.execute(sql`SELECT pg_logical_emit_message(true, ${activityContextPrefix}, ${JSON.stringify(context)})`);
           await tx.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
         });
-        // A grant by SQL, as from a console: no context, and the row names no writer.
+        // A system role assigned by SQL, like from a console: no context, and the row names no writer.
         await cdcDb.insert(systemRolesTable).values({ id: systemRoleId, userId, role: appConfig.systemRoles[0] });
       });
       await deliver(stream);
@@ -444,8 +433,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     };
 
     try {
-      // One flush: the first tenant is updated, then the second is created and updated. Sent per type and action,
-      // the second tenant's update would reach the API before its create.
+      // Sent per type and action, the second tenant's update would reach the API before its create.
       const events = [await tenantEvent('update', firstTenant), await tenantEvent('insert', secondTenant), await tenantEvent('update', secondTenant)];
       const sent: { type: string; subjectId: string | null; rowId: unknown }[] = [];
       vi.mocked(wsClient.send).mockImplementation((payload: unknown) => {
@@ -486,7 +474,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       // The version moves on the organization's own row, and no count does: the recount counts no organization.
       const recorded = await counts();
       expect(recorded).toEqual({ ...before, 's:channel.updated': (before['s:channel.updated'] ?? 0) + 1 });
-      // The API's listener sends the live signal with this version, the one catchup returns to a client that missed it.
+      // The API sends the live signal with this version: catchup returns it to a client that missed the signal.
       expect(sent).toMatchObject([
         { activity: { type: 'organization.updated', organizationId }, signalVersions: { 'channel.updated': recorded['s:channel.updated'] } },
       ]);

@@ -1,11 +1,7 @@
 import type { ChannelEntityType, ChannelRoleOf, EntityActionType, EntityRole, EntityType } from '../../types.ts';
 import type { RowConditionName } from './row-conditions.ts';
 
-/**
- * A cell is the config literal verbatim: the `'own'` name is the value, with nothing to
- * normalize. Typed as the full {@link RowConditionName} union because the name-keyed switches
- * close over that vocabulary, though `'shared'` never appears as a cell.
- */
+/** Typed as the full `RowConditionName` union the name-keyed switches cover, though `'shared'` is never a cell. */
 export type PolicyCell = 0 | 1 | RowConditionName;
 
 /** `'shared'` is excluded: a visitor view is declared per entity type, never as a cell. */
@@ -24,7 +20,7 @@ export type EntityPolicies = PolicyEntry[];
 /** Channel and product entities have policies, and `user`, whose `read` decides whom a role sees. */
 export type PolicyMatrix = Partial<Record<EntityType, EntityPolicies>>;
 
-/** Permissions are partial: an omitted action denies, so a policy lists only what it grants. */
+/** An omitted action denies: a policy lists only what it grants. */
 export type PolicySetter = (permissions: Partial<Record<EntityActionType, PolicyCellInput>>) => void;
 
 /** Each channel keyed by the roles the hierarchy declares for it, so a role the channel lacks fails to compile. */
@@ -35,8 +31,8 @@ export interface PolicyConfiguration {
   entityType: EntityType;
   channels: ChannelPolicyBuilder;
   /**
-   * Call at most once per product type: a visitor who presents a row's share code reads that row (`shared`). The type's
-   * table spreads `shareColumns`, and its rows take `~share`. @see visitor-views.ts
+   * Call at most once, on a product type: a visitor who presents a row's share code reads that row.
+   * The type's table spreads `shareColumns`, and its rows take `~share`.
    */
   visitorView: () => void;
 }

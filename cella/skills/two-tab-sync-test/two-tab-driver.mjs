@@ -1,5 +1,4 @@
-// Two-tab realtime sync diagnosis for attachments and their descriptions. See SKILL.md for the experiment matrix.
-// Drives two signed-in tabs (shared session, real tab-coordinator semantics); captures per-tab console, range fetch network bodies, SSE and relay connections, screenshots.
+// Two-tab sync diagnosis for attachments and descriptions: two tabs of one session, with a real tab coordinator.
 // Usage, from the repo root: [EMAIL=<user email>] [ORG_PATH=<tenantId>/<orgSlug>] [OUT_DIR=...] node cella/skills/two-tab-sync-test/two-tab-driver.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -147,7 +146,6 @@ const tabB = await context.newPage();
 instrument(tabB, 'tabB');
 
 try {
-  // ── Setup: load both tabs ──────────────────────────────────────────────────
   log('harness', 'target', { url: URL_ATTACHMENTS, email: EMAIL, cookie: COOKIE.name });
   await tabA.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   await tabA.locator('.rdg-row').first().waitFor({ timeout: 60_000 });
@@ -167,7 +165,6 @@ try {
   await shot(tabA, '00-initial-tabA');
   await shot(tabB, '00-initial-tabB');
 
-  // ── Experiment 1: RENAME control ──────────────────────────────────────────
   const newName = `renamed-probe-${Date.now().toString(36)}`;
   {
     const row = rowByName(tabA, renameTarget).first();
@@ -188,7 +185,6 @@ try {
     await shot(tabB, `01-rename-tabB-${r.ok ? 'PASS' : 'FAIL'}`);
   }
 
-  // ── Experiment 2: CREATE (upload) ─────────────────────────────────────────
   // Tiny pdf (avoids Uppy image-editor plugins); unique filename => unique attachment name
   const probeName = `sync-probe-${Date.now().toString(36)}`;
   const pdfPath = join(OUT, `${probeName}.pdf`);
@@ -227,7 +223,6 @@ try {
     await shot(tabA, '02-create-tabA-ERROR');
   }
 
-  // ── Experiment 3: DELETE the fresh row (never rendered in tab B) ──────────
   if (createOk) {
     try {
       await deleteRowInTab(tabA, 'tabA', probeName);
@@ -243,7 +238,6 @@ try {
     log('harness', 'exp3-skipped', { reason: 'create did not complete' });
   }
 
-  // ── Experiment 4: DELETE a pre-seeded row (present in both tabs) ──────────
   try {
     await deleteRowInTab(tabA, 'tabA', preseededDeleteTarget);
     await pollFor(tabA, 'tabA', 'preseeded row gone in acting tab', async () => (await rowByName(tabA, preseededDeleteTarget).count()) === 0, 5000);
@@ -259,7 +253,6 @@ try {
     log('tabA', 'exp4-error', { message: String(err).slice(0, 300) });
   }
 
-  // ── Experiment 5: DESCRIPTION (typing over the relay, then the saved row) ──
   const marker = `desc-probe-${Date.now().toString(36)}`;
   watchedText = marker;
   try {
@@ -278,8 +271,7 @@ try {
     await shot(tabB, `05-description-live-tabB-${live.ok ? 'PASS' : 'FAIL'}`);
     await tabA.keyboard.press('Escape');
     await tabB.keyboard.press('Escape');
-    // The relay saves the row after a quiet window (3s, at most 10s); the saved row then travels the entity path like a rename.
-    // The table cell is no proof: the tab's own editor already patched it.
+    // The relay saves 3s to 10s after typing. The table cell is no proof: the tab's own editor already patched it.
     const savedRowFetched = () => evidence.some((e) => e.tab === 'tabB' && e.kind === 'range-fetch' && e.detail.items?.some((i) => i.hasWatchedText));
     const saved = await pollFor(
       tabB,
@@ -294,7 +286,6 @@ try {
     await shot(tabA, '05-description-tabA-ERROR');
   }
 
-  // ── Experiment 6: reload observer tab, server-state truth ─────────────────
   {
     await tabB.reload({ waitUntil: 'domcontentloaded' });
     await tabB.locator('.rdg-row').first().waitFor({ timeout: 30_000 });

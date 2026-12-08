@@ -19,18 +19,16 @@ const { Client } = createRequire(join(repoRoot, 'backend/package.json'))('pg') a
   Client: new (config: { connectionString: string }) => PgClient;
 };
 
-/** The values every service starts with: the example env, so a developer's own keys and endpoints stay out. */
+/** Every service starts from the example env: a developer's own keys and endpoints stay out. */
 const exampleEnv = parseEnv(readFileSync(join(repoRoot, '.env.example'), 'utf8'));
 
-/** The services boot on the test database server, on a scratch database of their own. */
 const dbPort = localDatabasePort('test');
 const database = 'service_boot_check';
 
-// The ports `pnpm dev` would use in this checkout. A bundle cannot tell a worktree apart, so it gets the offset passed.
+// The ports `pnpm dev` would use in this checkout. A bundle cannot tell a worktree apart: it gets `DEV_PORT_OFFSET`.
 process.env.NODE_ENV = 'development';
 process.env.APP_MODE = 'development';
 const { appConfig } = await import('../src/config-builder/app-config.ts');
-/** The workers of the backend's bundle: each `SERVICE` but the API and its release companion. */
 const workers = processServices.filter((name): name is Exclude<ProcessService, 'api' | 'migrate'> => name !== 'api' && name !== 'migrate');
 const ports = {
   api: appConfig.services.backend.port,
@@ -53,10 +51,7 @@ const serviceEnv: NodeJS.ProcessEnv = {
   BACKEND_INTERNAL_URL: `http://localhost:${ports.internal}`,
 };
 
-/**
- * What each production image holds (the Dockerfile's `backend`, `cdc` and `yjs` stages): `copy` is copied, `link`
- * linked, and the workspace's `dependencies` are linked into its node_modules, as `pnpm install --prod` installs them.
- */
+/** What each production image holds: the Dockerfile's `backend`, `cdc` and `yjs` stages. */
 const images = {
   backend: { copy: ['backend/dist', 'backend/package.json'], link: ['backend/drizzle'] },
   cdc: { copy: ['cdc/dist', 'cdc/package.json'], link: [] },
@@ -64,7 +59,7 @@ const images = {
 };
 const stagingRoots: string[] = [];
 
-/** Lays out the image's files in a folder of their own, outside the repo and its node_modules; returns the workspace folder. */
+/** Lays out the image's files outside the repo and its node_modules; returns the workspace folder. */
 const stage = (workspace: keyof typeof images) => {
   const root = mkdtempSync(join(tmpdir(), `boot-check-${workspace}-`));
   stagingRoots.push(root);
@@ -94,7 +89,7 @@ const running = new Set<ChildProcess>();
 const start = (service: Service) => {
   const lines: string[] = [];
   output.set(service.name, lines);
-  // process.execPath: the node binary itself, so a version manager's shim never stands between a signal and the service.
+  // Spawns the node binary itself: no version manager's shim stands between a signal and the service.
   const child = spawn(process.execPath, service.args, {
     cwd: service.cwd,
     env: { ...serviceEnv, ...service.env },
@@ -108,7 +103,6 @@ const start = (service: Service) => {
   return child;
 };
 
-/** Resolves with the exit code, or rejects after `timeoutMs`. */
 const exited = (child: ChildProcess, name: string, timeoutMs: number) =>
   new Promise<number | null>((resolve, reject) => {
     if (child.exitCode !== null || child.signalCode !== null) return resolve(child.exitCode);
@@ -161,7 +155,7 @@ const portTaken = (port: number) =>
     socket.once('error', () => resolve(false));
   });
 
-/** Drops the scratch database and the CDC worker's replication slot in it, and creates it again when `fresh`. */
+/** Drops the scratch database and its CDC replication slot; recreates the database when `fresh`. */
 const resetDatabase = async (fresh: boolean) => {
   const client = new Client({ connectionString: localDatabaseUrl('test', 'postgres') });
   await client.connect().catch((error) => {
@@ -224,7 +218,7 @@ try {
     workerProcesses.push([child, name]);
   }
 
-  // A service that answers once and then crashes, as one reading a missing module late would, is still caught.
+  // Catches a service that answers /health and then crashes, e.g. on a missing module it loads late.
   await new Promise((resolve) => setTimeout(resolve, 3000));
   for (const [child, name] of [[apiProcess, 'api'], [cdcProcess, 'cdc'], [yjsProcess, 'yjs'], ...workerProcesses] as const)
     if (child && (child.exitCode !== null || child.signalCode !== null))

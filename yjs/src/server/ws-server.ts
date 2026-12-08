@@ -18,10 +18,7 @@ import { setupConnectionHandler, setupUpgradeHandler } from './upgrade';
 let httpServer: ServerType | null = null;
 let wss: WebSocketServer | null = null;
 
-/**
- * The shared health app, on the bare path and under `/yjs`: the two paths `stripYjsPrefix` accepts. Its answer is
- * public and carries statuses alone. The counts of sockets, documents and clients go to OTEL (`lib/tracing`).
- */
+/** The shared health app, on the bare path and under `/yjs`; its public answer holds no socket or session counts. */
 export function buildHttpApp(): Hono {
   const version = env.RELEASE_SHA;
   const healthApp = createHealthApp({
@@ -45,7 +42,7 @@ export function buildHttpApp(): Hono {
   return app;
 }
 
-/** Listens on the relay's configured port: the health app over HTTP, and editor sockets through the upgrade and connection handlers. */
+/** Listens on the relay's port for the health app over HTTP and for editor sockets. */
 export function startWsServer(): void {
   const { port } = appConfig.services.yjs;
   const server = serve({ fetch: buildHttpApp().fetch, hostname: listenHost(), port }, () => {
@@ -61,10 +58,7 @@ export function startWsServer(): void {
   setupConnectionHandler(wsServer);
 }
 
-/**
- * Closes every socket with 1001 and stops listening, then ends the log listener, flushes the notifier and ends the
- * pool, in that order.
- */
+/** Closes every socket with 1001, then ends the log listener, flushes the notifier and ends the pool, in that order. */
 export async function closeWsServer(): Promise<void> {
   log.info('Yjs worker stopping...');
 
@@ -89,7 +83,7 @@ export async function closeWsServer(): Promise<void> {
   log.info('Yjs worker stopped');
 }
 
-/** Open editor sockets on this relay, for metrics. */
+/** Open editor sockets on this relay. */
 export function getConnectionCount(): number {
   return wss?.clients.size ?? 0;
 }

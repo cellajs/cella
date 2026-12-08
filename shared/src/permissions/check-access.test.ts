@@ -5,14 +5,11 @@ import type { AccessScope } from './access-scopes.ts';
 import { type Access, checkAccess, checkAccessPerActor, checkAccessPerRow } from './check-access.ts';
 import type { Binding, RowToCheck } from './engine/types.ts';
 
-// The attachment's ancestor chain from the app's hierarchy, so the fixture holds for any topology.
+// Read from the app's hierarchy: the fixture holds for any topology.
 const channelIds = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [type, `${type}1`]));
 const homeType = hierarchy.getOrderedAncestors('attachment')[0];
 
-/**
- * The key or token mask over the app's own policy: the most privileged role of the attachment's home channel may do
- * everything with attachments, so every denial below comes from `scopes` alone.
- */
+/** The home channel's most privileged role may do anything with attachments: every denial below comes from `scopes`. */
 const binding: Binding = {
   channelType: homeType,
   channelId: channelIds[homeType],
@@ -53,7 +50,6 @@ describe('checkAccess with a scoped key or token', () => {
     expect(checkAccess(systemAdmin(['attachment:read']), 'read', row()).allowed).toBe(true);
     expect(checkAccess(systemAdmin(['attachment:read']), 'delete', row()).allowed).toBe(false);
     expect(checkAccess(systemAdmin(['organization:write']), 'read', row()).allowed).toBe(false);
-    // The batch and fan-out entry points mask the bypass alike.
     expect(checkAccessPerRow(systemAdmin(['attachment:read']), 'update', [row()]).get('a1')?.allowed).toBe(false);
     expect(checkAccessPerActor([systemAdmin(['attachment:read'])], 'update', row())[0]).toBe(false);
   });

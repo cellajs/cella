@@ -5,8 +5,8 @@ import process from 'node:process';
 import { repoFiles, splitToken } from '@cellajs/cli/style';
 import { classSources, classStrings, declaredNames, fileScope, freshDesignSystem, printHeader, repoRoot } from './lib.mjs';
 
-// Lists state variants that compile and that nothing can satisfy, as leads for the state pass in passes.md: `pnpm cella style` passes
-// them all. Emitters come from the whole frontend without stories, consumers from the files in scope. Usage: node state-check.mjs
+// Lists state variants that compile and that nothing can satisfy; `pnpm cella style` passes them all.
+// Usage: node state-check.mjs
 
 const read = (file) => readFileSync(join(repoRoot, file), 'utf8');
 const emitterFiles = [...classSources(), ...repoFiles(repoRoot).filter((file) => file === 'frontend/index.html')];
@@ -16,7 +16,7 @@ const cssText = repoFiles(repoRoot)
   .map(read)
   .join('\n');
 
-/** Attributes a runtime dependency's code names, each with the packages naming it; a named attribute may sit on another element. */
+/** `data-*` attributes named in runtime dependencies' code, each with the packages that name it. */
 function libraryAttributes() {
   const { dependencies } = JSON.parse(read('frontend/package.json'));
   const found = new Map();
@@ -61,7 +61,6 @@ const isUtility = (name) => {
   return compiles.get(name);
 };
 
-/** The rules, each returning `{ rule, at, token, note }` leads for the given class strings. */
 function findLeads(rows) {
   const leads = [];
   const add = (rule, row, token, note = '') => leads.push({ rule, at: `${row.file}:${row.line}`, token, note });

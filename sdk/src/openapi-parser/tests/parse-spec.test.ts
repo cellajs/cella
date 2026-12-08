@@ -4,8 +4,8 @@ import { parseOpenApiSpec } from '../parse-spec';
 import type { OpenApiSpec, OpenApiTag } from '../types';
 
 // Derive config-dependent expectations so the fixture survives config renames.
-const entityType = config.entityTypes[0]; // e.g. 'user'
-const moduleTag = `${entityType}s`; // e.g. 'users'
+const entityType = config.entityTypes[0];
+const moduleTag = `${entityType}s`;
 
 // Hand-owned fixtures isolate parser transformations from ordinary API contract churn.
 describe('parseOpenApiSpec', () => {
@@ -180,7 +180,6 @@ describe('parseOpenApiSpec', () => {
 
     const result = parseOpenApiSpec(spec);
 
-    // Hidden operation is absent from the docs data and the sidebar count.
     expect(result.operations.map((o) => o.id)).toEqual(['getUsers']);
     expect(result.tags).toEqual([{ name: 'users', description: 'User operations', count: 1, kind: 'module' }]);
     expect(result.info.documentedOperationCount).toBe(1);
@@ -213,7 +212,6 @@ describe('parseOpenApiSpec', () => {
   });
 });
 
-/** One hand-owned fixture covering excluded tags, schema-kind buckets with an `x-default` fallback, dynamic `x-extensions`, `$ref` response resolution, description stripping, and sort order. */
 const goldenSpec = {
   openapi: '3.1.0',
   info: {
@@ -224,7 +222,7 @@ const goldenSpec = {
   },
   tags: [
     { name: moduleTag, description: 'User operations', 'x-kind': 'module' },
-    { name: 'admin', 'x-kind': 'owner' }, // excluded from operations + sidebar
+    { name: 'admin', 'x-kind': 'owner' },
     { name: 'data', 'x-kind': 'schema', description: 'Default schemas', 'x-default': true },
     { name: 'system', 'x-kind': 'schema', description: 'System schemas' },
   ] as OpenApiTag[],
@@ -247,7 +245,6 @@ const goldenSpec = {
   },
   components: {
     schemas: {
-      // No x-tags: default ('data') bucket, description lifted to the card and stripped from the nested schema.
       Zebra: {
         type: 'object',
         description: 'A zebra',
@@ -255,9 +252,7 @@ const goldenSpec = {
         required: ['id'],
         example: { id: 'z1' },
       },
-      // Explicit x-tags matching a schema-kind tag: 'system' bucket.
       Alpha: { type: 'object', 'x-tags': ['system'], properties: { name: { type: 'string' } } },
-      // Referenced by getUsers' 200 response; carries an example the parser lifts.
       User: {
         type: 'object',
         properties: { id: { type: 'string' }, email: { type: 'string', format: 'email' } },
@@ -274,7 +269,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
 
   it('strips excluded (non-module) tags from operations but keeps them grouped by kind', () => {
     expect(getUsers).toBeDefined();
-    expect(getUsers?.tags).toEqual([moduleTag]); // 'admin' (owner kind) removed
+    expect(getUsers?.tags).toEqual([moduleTag]);
     expect(getUsers?.tagsByKind).toEqual({ module: [moduleTag], owner: ['admin'] });
   });
 
@@ -293,15 +288,14 @@ describe('parseOpenApiSpec, golden fixture', () => {
   });
 
   it('lists only module-kind tags in the sidebar with per-tag counts', () => {
-    // 'admin' (owner) and 'data'/'system' (schema) must not appear in the tag sidebar.
     expect(result.tags).toEqual([{ name: moduleTag, description: 'User operations', count: 1, kind: 'module' }]);
   });
 
   it('buckets component schemas by x-tags with an x-default fallback', () => {
     const byName = Object.fromEntries(result.schemas.map((s) => [s.name, s]));
-    expect(byName.Alpha.schemaTag).toBe('system'); // explicit x-tags
+    expect(byName.Alpha.schemaTag).toBe('system');
     expect(byName.Alpha.tagsByKind).toEqual({ schema: ['system'] });
-    expect(byName.User.schemaTag).toBe('data'); // no x-tags → x-default bucket
+    expect(byName.User.schemaTag).toBe('data');
     expect(byName.Zebra.schemaTag).toBe('data');
   });
 

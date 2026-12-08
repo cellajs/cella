@@ -6,13 +6,12 @@ import { buildDocsFiles } from '../../sdk/src/openapi-parser/docs-files.ts';
 const sdkGenDir = resolve(import.meta.dirname, '../../sdk/gen');
 const specPath = join(sdkGenDir, 'openapi.json');
 
-/** The generated SDK files the docs pages fetch, as paths under sdk/gen. */
+/** The generated SDK files the docs pages fetch. */
 const sdkFiles = ['openapi.json', 'zod.gen.ts', 'types.gen.ts'];
 
 const retentionId = 'virtual:retention-schedule';
 const resolvedRetentionId = `\0${retentionId}`;
 
-/** Every docs.gen file, derived from the spec and derived again only when the spec file changes. */
 let docsCache: { mtimeMs: number; files: Map<string, string> } | undefined;
 const docsFiles = (): Map<string, string> => {
   if (!existsSync(specPath)) return new Map();
@@ -22,10 +21,8 @@ const docsFiles = (): Map<string, string> => {
 };
 
 /**
- * Vite plugin: serves the API docs files at /static/... and emits them there in a build, so they are fetched, not
- * bundled. `openapi.json` and the type and zod indexes come from sdk/gen; `docs.gen/` is derived from that spec here.
- * `virtual:retention-schedule` bundles the spec's `x-retention`, which the privacy and docs pages render.
- * A deploy writes its environment's spec over `sdk/gen/openapi.json` first: all of them carry that environment's values.
+ * Serves the API docs files at `/static/` and emits them there in a build: they are fetched, not bundled.
+ * A deploy first writes its environment's spec to `sdk/gen/openapi.json`: every file carries that spec's values.
  */
 export const sdkStatic = (): Plugin => ({
   name: 'sdk-static',

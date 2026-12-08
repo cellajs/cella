@@ -1,8 +1,7 @@
 name: PR title
 
-# The squash title becomes the commit on main that release-please reads, so it must be a Conventional Commit.
-# A workflow of its own so `edited` re-lints a retitled PR without rerunning CI. The `main` ruleset requires
-# this job by name, next to `ci-passed`.
+# The squash title is the commit release-please reads; the `main` ruleset requires this job by name.
+# A workflow of its own: `edited` re-lints a retitled PR without rerunning CI.
 
 permissions: {}
 

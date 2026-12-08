@@ -1,4 +1,4 @@
-/** The kinds a file's content type sorts it into: each has its icon and word in the app and its link preview image. */
+/** Kinds a content type sorts a file into; each kind has an icon, a word in the app and a link preview image. */
 export const fileKindNames = [
   'spreadsheet',
   'presentation',
@@ -15,7 +15,7 @@ export const fileKindNames = [
 
 export type FileKindName = (typeof fileKindNames)[number];
 
-/** The first match wins, so every family comes before the document catch-all (`vnd`, `text`). */
+/** The first match wins: every family comes before the catch-alls `vnd` and `text`. */
 const kindMatches: [FileKindName, string[]][] = [
   ['spreadsheet', ['spreadsheet', 'excel', 'csv']],
   ['presentation', ['presentation', 'powerpoint']],
@@ -29,10 +29,7 @@ const kindMatches: [FileKindName, string[]][] = [
   ['text', ['text']],
 ];
 
-/**
- * Code languages by VS Code language id: the name a file of one shows, its extensions, of which a new file takes the
- * first, and the content type its name gives it, `text/plain` where none is set.
- */
+/** Code languages by VS Code language id; a new file of a language takes its first extension. */
 export const codeLanguages: Record<string, { name: string; extensions: [string, ...string[]]; contentType?: string }> = {
   bat: { name: 'Batch', extensions: ['bat'] },
   c: { name: 'C', extensions: ['c'] },
@@ -77,13 +74,13 @@ export const codeLanguages: Record<string, { name: string; extensions: [string, 
   yaml: { name: 'YAML', extensions: ['yaml', 'yml'] },
 };
 
-/** A file name's base and its extension, lowercased and without its dot; a name whose only dot leads it has none (`.env`). */
+/** A file name's base and lowercased extension, split at the last dot; `.env` has no extension. */
 export const splitFileName = (name: string) => {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? { base: name.slice(0, dot), extension: name.slice(dot + 1).toLowerCase() } : { base: name, extension: '' };
 };
 
-// A browser types some text formats by guess or not at all (`.ts` as an MPEG video, `.md` as nothing): their name decides first.
+// A browser types some text formats wrong or not at all (`.ts` as MPEG video): the file name decides first.
 const textFileTypes: Record<string, string> = {
   ...Object.fromEntries(
     Object.values(codeLanguages).flatMap(({ extensions, contentType = 'text/plain' }) => extensions.map((extension) => [extension, contentType])),
@@ -98,7 +95,7 @@ export const textFileTypeOf = (name?: string | null): string | undefined => {
   return Object.hasOwn(textFileTypes, extension) ? textFileTypes[extension] : undefined;
 };
 
-/** The kind of a file by its content type, or by its name for a text format; `file` for an unknown or absent one. */
+/** A file's kind by its name for a text format, else by its content type; `file` when neither matches. */
 export const fileKindOf = (contentType?: string | null, name?: string | null): FileKindName => {
   const type = textFileTypeOf(name) ?? contentType;
   return (type && kindMatches.find(([, match]) => match.some((part) => type.includes(part)))?.[0]) || 'file';

@@ -22,12 +22,11 @@ import type {
 import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
 import { appWorkers } from './workers.app.ts';
 
-/** The default config as readers see it: a literal `true` or `1` of the file is its base type here. */
 type BaseConfig = WidenScalars<typeof defaultConfig>;
-/** Services whose public URL the builder derives from the origin: the frontend and each service with a path. */
+/** Services whose public URL the builder derives from the origin. */
 type UrlBearingService = 'frontend' | keyof typeof servicePaths;
 type BuiltServices = BaseConfig['services'] & Record<UrlBearingService, { publicUrl: string }>;
-// The optional keys come from the interface: a key the app's literal leaves out would be missing from `BaseConfig`.
+// Optional keys come from `RequiredConfig`: a key the app's literal leaves out would be missing from `BaseConfig`.
 type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' | 'ltiAsksEmail' | 'theme'> & {
   s3: S3Config;
   services: BuiltServices;
@@ -38,7 +37,7 @@ type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' |
   theme: Omit<BaseConfig['theme'], 'pageHeader'> & Pick<ThemeConfig, 'pageHeader'> & { colors: typeof brand.themes; email: ThemeEmailConfig };
   asciiArt: BrandOutput['asciiArt'];
   mode: ConfigMode;
-  /** Development, tunnel and test: a stack on this machine, whose ports `devAppIndex` and the dev port offset move. */
+  /** Development, tunnel and test: a stack on this machine, whose ports `devAppIndex` moves. */
   isLocal: boolean;
   /** Production and staging: a stack behind the load balancer, listening on every interface. */
   isDeployed: boolean;
@@ -52,30 +51,24 @@ type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' |
   mcpUrl: string;
   oauthUrl: string;
 };
-/** Each mode's overrides of the default config, before the builder merges the one `APP_MODE` names. */
+/** Each mode's overrides of the default config. */
 export const configModes = { development, tunnel, staging, production, test } satisfies Record<ConfigMode, DeepPartial<typeof defaultConfig>>;
 
-/**
- * The env variable that overrides the origin, for a build or a container whose public address the config does not name.
- * `frontend/vite.config.ts` hands it to the browser bundle, which evaluates this file again.
- */
+/** Overrides the origin for a build or a container whose public address the config does not name. */
 export const originEnvName = 'APP_ORIGIN';
 
 /** `'production'` in a service bundle (each service's `rolldown.config.ts` defines it); unset in a source run. */
 declare const __BUNDLE_MODE__: ConfigMode | undefined;
 
-// APP_MODE names the config; NODE_ENV stands in where it is unset, so a test run or a production container needs no second variable.
-// Without either, a built service runs as production and refuses to start without its production env.
+// With neither APP_MODE nor NODE_ENV, a built service runs as production and needs its production env to start.
 const rawMode = process.env.APP_MODE || process.env.NODE_ENV || (typeof __BUNDLE_MODE__ === 'string' ? __BUNDLE_MODE__ : 'development');
-// Fail loud: an undefined `configModes` entry would otherwise boot the default configuration
-// for the wrong environment with no error.
+// An unknown mode would boot the default config for the wrong environment without an error.
 if (!Object.hasOwn(configModes, rawMode)) {
   throw new Error(`Invalid config mode "${rawMode}": must be one of ${Object.keys(configModes).join(', ')} (set APP_MODE or NODE_ENV).`);
 }
 const mode = rawMode as ConfigMode;
 
-// MCP takes access tokens only, and the app's authorization server (`services.oauth`) issues them. Checked for every
-// mode, so a combination only production has fails in development and in CI too.
+// Checked for every mode: a combination only production has fails in development and in CI too.
 for (const [name, overrides] of typedEntries(configModes)) {
   const { services, has } = mergeDeep(structuredClone(defaultConfig), overrides);
   const { mcp, oauth } = services;
@@ -85,7 +78,6 @@ for (const [name, overrides] of typedEntries(configModes)) {
         'that only the authorization server issues: enable services.oauth in that mode, or turn services.mcp off.',
     );
   }
-  // As an LTI platform the app is an issuer: its configuration, registration and launch are the authorization server's.
   if (has.ltiPlatform && !oauth.enabled) {
     throw new Error(
       `Invalid config: has.ltiPlatform is on in ${name} mode while services.oauth is off. The LTI platform's issuer is the ` +
@@ -94,7 +86,6 @@ for (const [name, overrides] of typedEntries(configModes)) {
   }
 }
 
-// An app's worker runs on the `services` entry of its name: its flag, its ports and, with a path, its public URL.
 for (const name of Object.keys(appWorkers)) {
   if (!Object.hasOwn(defaultConfig.services, name)) {
     throw new Error(`Invalid config: appWorkers names "${name}", which has no services.${name} entry: give it its enabled flag and port there.`);
@@ -117,10 +108,8 @@ if (mode !== 'production') {
   }
 }
 
-/** The services by slug, as the builder moves their ports. */
 const serviceEntries = (): [string, AppServiceConfig][] => Object.entries(merged.services);
 
-/** Moves every service port, the frontend's by `frontendBy` and the others by `othersBy`. */
 const shiftServicePorts = (frontendBy: number, othersBy: number) => {
   for (const [slug, service] of serviceEntries()) {
     const by = slug === 'frontend' ? frontendBy : othersBy;
@@ -129,14 +118,13 @@ const shiftServicePorts = (frontendBy: number, othersBy: number) => {
   }
 };
 
-/** Moves the localhost origin by `by`, and with it a frame ancestor that names it: the app launching itself in development. */
+/** Moves the localhost origin and a frame ancestor that names it, for the app launching itself in development. */
 const shiftLocalOrigins = (by: number) => {
   merged.origin = shiftLocalPort(merged.origin, by);
   merged.ltiFrameAncestors = merged.ltiFrameAncestors.map((ancestor) => shiftLocalPort(ancestor, by));
 };
 
-// A second app runs its stack beside the first. A person switches apps by the frontend port's last digit. Each app's
-// services keep a block of ten ports and never reach the next app's.
+// Each app's services keep a block of ten ports, and a person switches apps by the frontend port's last digit.
 if (isLocal) {
   const index = merged.devAppIndex;
   if (!Number.isInteger(index) || index < 0 || index > 9)
@@ -145,8 +133,7 @@ if (isLocal) {
   shiftLocalOrigins(index);
 }
 
-// A second checkout of the app runs its stack beside the first: the service ports and the localhost origin move
-// together by one offset. The env origin override below is taken as given.
+// A second checkout shifts ports and localhost origin by one offset; the env origin override below stays as given.
 const devPortOffset = mode === 'development' || mode === 'tunnel' ? resolveDevPortOffset(Object.values(merged.services)) : 0;
 const configuredHost = new URL(merged.origin).host;
 if (devPortOffset) {
@@ -155,7 +142,7 @@ if (devPortOffset) {
 }
 const shiftedHost = new URL(merged.origin).host;
 
-// The Fetch standard's bad ports in reach of these blocks: browsers and Node's fetch refuse them, and the Yjs relay dials `internal` with fetch.
+// Fetch-standard bad ports these blocks can reach: fetch refuses them, and the Yjs relay dials `internal` with fetch.
 const refusedPorts: number[] = [4045, 4190];
 if (isLocal) {
   for (const [slug, service] of serviceEntries()) {
@@ -166,29 +153,25 @@ if (isLocal) {
   }
 }
 
-/** `text` with this checkout's shifted localhost origin back on the configured port, so a generated file reads the same in every checkout. */
+/** Restores the configured port in `text`'s localhost origin: a generated file reads the same in every checkout. */
 export const withConfiguredDevPorts = (text: string): string =>
   shiftedHost === configuredHost ? text : text.replaceAll(shiftedHost, configuredHost);
 
-// A deploy or a preview that serves the app elsewhere than the config names hands the origin in.
 if (process.env[originEnvName]) merged.origin = process.env[originEnvName];
 
-// Every service URL is a path under the origin (`servicePaths`); the Yjs relay's over the matching WebSocket scheme.
 const { origin } = merged;
 const publicUrl = (slug: UrlBearingService) =>
   slug === 'frontend' ? origin : `${slug === 'yjs' ? origin.replace(/^http/, 'ws') : origin}${servicePaths[slug]}`;
 const backendAuthUrl = `${origin}${authPath}`;
 
-// `services.<slug>.publicUrl` is derived, never authored, so infra consumers read one map of flags, ports and URLs.
+// `services.<slug>.publicUrl` is derived, never authored: infra reads one map of flags, ports and URLs.
 const urlBearingServices: UrlBearingService[] = ['frontend', ...typedEntries(servicePaths).map(([slug]) => slug)];
 const services: BuiltServices = Object.assign(
   { ...merged.services },
   recordFromKeys(urlBearingServices, (slug) => ({ ...merged.services[slug], publicUrl: publicUrl(slug) })),
 );
 
-// Scaleway needs a URL-safe slug of at least four non-hyphen characters, and the slug namespaces every resource
-// name, the VM's config dir and shell markers, so it starts with a letter. Apps must supply a valid value; this check
-// never rewrites it.
+// The slug namespaces resource names, the VM's config dir and shell markers: a bad slug is refused, never rewritten.
 const slugPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 for (const slug of [merged.slug, defaultConfig.slug]) {
   if (!slugPattern.test(slug)) {
@@ -199,10 +182,10 @@ for (const slug of [merged.slug, defaultConfig.slug]) {
   }
 }
 
-/** Days of a tombstone's life a returning device leaves unused: they absorb clock differences and the CDC worker's lag before a tombstone it has not read goes. */
+/** Days of a tombstone's life a returning device leaves unused, for clock differences and CDC lag. */
 export const syncAwayMarginDays = 30;
 
-// A device away longer than a tombstone lives, less the margin, starts its sync over. At or under the margin every catchup would.
+// With `deletedItemsDays` at or under the margin, every catchup would start its sync over.
 if (merged.retention.deletedItemsDays <= syncAwayMarginDays) {
   throw new Error(`[Config] retention.deletedItemsDays must be more than ${syncAwayMarginDays}.`);
 }
@@ -212,7 +195,7 @@ if (merged.retention.unreferencedItemsDays < 1) {
   throw new Error('[Config] retention.unreferencedItemsDays must be at least 1.');
 }
 
-// The nightly run deletes a row of an owned embedding that no live host names: every row no row of its own type names.
+// The nightly run would delete every row of a self-embedded owned type that no row of that type names.
 if (merged.productEmbeddings.some((embedding) => embedding.lifecycle === 'owned' && embedding.hostProductType === embedding.embeddedProductType)) {
   throw new Error('[Config] productEmbeddings: an owned embedding cannot embed a product type in itself.');
 }
@@ -234,8 +217,7 @@ if (linkLetters.some((letter) => !/^[a-z]$/.test(letter)) || new Set(linkLetters
   throw new Error('[Config] numberedProducts: each letter must be one distinct lowercase letter.');
 }
 
-// Bucket names and CDN URLs derive from the slug. Explicit bucket config shares storage
-// across applications.
+// An explicit bucket config shares storage across applications.
 const s3 = merged.s3 as S3Config;
 s3.publicBucketName ??= `${merged.slug}-public`;
 s3.privateBucketName ??= `${merged.slug}-private`;
@@ -243,14 +225,10 @@ s3.publicCDNUrl ??= `https://${s3.publicBucketName}.${s3.host}`;
 s3.privateCDNUrl ??= `https://${s3.privateBucketName}.${s3.host}`;
 merged.mediaAssetOrigin ||= s3.publicCDNUrl;
 
-// The brand is the same in every mode: no mode file can set these keys. An output of another shape fails here.
+// The brand is the same in every mode: no mode file can set these keys.
 const { themes, mail, asciiArt } = brand satisfies BrandOutput;
 
-/**
- * The runtime config: the default config, then the mode config `APP_MODE` (or `NODE_ENV`) names, the app's number and
- * the dev port offset on the ports and the origin, the env origin override, with every service URL, the S3 bucket names
- * and the CDN URLs derived, and the brand's keys from `brand.gen.ts`.
- */
+/** The runtime config: the default config, then the overrides of the mode `APP_MODE` (or `NODE_ENV`) names. */
 export const appConfig = {
   ...merged,
   theme: { ...merged.theme, colors: themes, email: mail },

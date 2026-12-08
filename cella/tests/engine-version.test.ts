@@ -12,7 +12,7 @@ const cliRange = (manifest: string): string | undefined => {
 };
 
 describe('the engine version', () => {
-  // The menu and CI run the root's copy; the engine image, the build machine and the Pulumi program run the cella package's.
+  // The menu and CI run the root's copy; the engine image and the Pulumi program run the cella package's.
   it('is one range in the root and in the cella package', () => {
     expect(cliRange('package.json')).toBeTypeOf('string');
     expect(cliRange('cella/package.json')).toBe(cliRange('package.json'));

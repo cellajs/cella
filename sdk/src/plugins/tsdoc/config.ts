@@ -3,7 +3,6 @@ import { handler } from './plugin';
 import type { TsdocPlugin } from './types';
 
 const defaultConfig: TsdocPlugin['Config'] = {
-  /** Plugins that must run before this one. */
   dependencies: ['@hey-api/typescript'],
 
   handler,

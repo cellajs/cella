@@ -7,7 +7,6 @@ vi.mock('../server/upgrade', () => ({ setupConnectionHandler: vi.fn(), setupUpgr
 
 const { buildHttpApp } = await import('../server/ws-server');
 
-/** The full health body, on both the bare path and the `/yjs` prefix. */
 async function fullHealth() {
   const app = buildHttpApp();
   const [bare, prefixed] = await Promise.all(['/health?depth=full', '/yjs/health?depth=full'].map((path) => app.request(path)));

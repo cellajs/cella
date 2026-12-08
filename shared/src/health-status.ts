@@ -1,6 +1,6 @@
 export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
 
-/** One service or dependency in the health envelope: `status` grades it, the open `details` bag diagnoses it. */
+/** One service or dependency in the health envelope; `details` holds free-form diagnostics. */
 export interface HealthComponent {
   status: HealthStatus;
   /** How the status was obtained: `local` self-check, worker `push`, or active `probe`. */
@@ -23,5 +23,5 @@ export interface HealthResponse {
 /** Severity order of the statuses: a higher rank is worse. */
 export const statusRank: Record<HealthStatus, number> = { healthy: 0, degraded: 1, unhealthy: 2 };
 
-/** Return the worse (higher-severity) of two statuses. */
+/** The worse of two statuses. */
 export const worstStatus = (a: HealthStatus, b: HealthStatus): HealthStatus => (statusRank[a] >= statusRank[b] ? a : b);

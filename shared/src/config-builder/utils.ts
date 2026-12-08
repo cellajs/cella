@@ -3,10 +3,7 @@ import type { DeepPartial } from './types.ts';
 
 const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
 
-/**
- * Merges `sources` into `target`, left to right, and returns `target`, which it mutates. A record merges key by key; any
- * other value, an array included, replaces the target's. `__proto__`, `constructor` and `prototype` keys are skipped.
- */
+/** Deep-merges `sources` into `target` and returns the mutated `target`; an array replaces the target's. */
 export function mergeDeep<T extends {}, U extends DeepPartial<T>>(target: T, ...sources: U[]) {
   if (!sources.length) return target;
   const source = sources.shift();

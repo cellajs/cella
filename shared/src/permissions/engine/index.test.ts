@@ -113,9 +113,7 @@ describe('engine decisions (getAllDecisions)', () => {
   });
 });
 
-// A product grant reaches rows homed below the granting channel only through a role the hierarchy elevates; any other
-// role's grant stops at the rows homed at that channel. The other describes elevate no role and decide on rows homed
-// at the granting channel.
+// A product grant reaches rows homed below the granting channel only through a role the hierarchy elevates.
 describe('home scoping under elevated roles', () => {
   const { policyMatrix: policies } = configureWidePermissions(({ entityType, channels }) => {
     switch (entityType) {
@@ -145,8 +143,7 @@ describe('home scoping under elevated roles', () => {
   });
 });
 
-// The same rule on four levels, where a course or section role sits between the organization and the item's project.
-// The deep vocabulary is typed independently of the app config: rows, bindings and builders are cast to it.
+// Rows, bindings and builders are cast: the deep vocabulary is typed independently of the app config.
 describe('home scoping on a deep chain', () => {
   const hierarchy = deepElevatedHierarchy;
   const actor = 'actor';
@@ -161,8 +158,7 @@ describe('home scoping on a deep chain', () => {
     follower: { read: 1, update: 'own' },
   };
 
-  // Every entity type gets the role's cells on each channel of its chain; on a channel below its own, a role that is not
-  // elevated keeps only create and read.
+  // On a channel row below the role's channel, a role that is not elevated keeps only create and read.
   const policies = configurePolicyMatrix(
     deepEntityTypes as unknown as readonly EntityType[],
     ({ entityType, channels }) => {
@@ -261,8 +257,6 @@ describe('roles held together', () => {
   });
 });
 
-// ── 'own' permission value tests ─────────────────────────────────────────────
-
 describe('own permission policy, ownership-scoped access', () => {
   const { policyMatrix: ownPolicies } = configureWidePermissions(({ entityType, channels }) => {
     switch (entityType) {
@@ -321,7 +315,6 @@ describe('own permission policy, ownership-scoped access', () => {
   it('denies update/delete when actorId is not provided in options', () => {
     const bindings = [wideBinding('organization', 'org1', 'member')];
     const row = attachmentRow('att1', 'org1', { createdBy: actorId });
-    // No actorId in options: own check cannot succeed
     const { can } = getAllDecisions(ownPolicies, bindings, row, { ...wideOverrides });
 
     expect(can.update).toBe(false);
@@ -400,13 +393,11 @@ describe('own permission, many rows', () => {
   });
 });
 
-// ── Deep-hierarchy coverage the template's org-only config cannot express ─────
-
 describe('wide hierarchy, guest role, multi-level ancestors', () => {
   const { policyMatrix: policies } = configureWidePermissions(({ entityType, channels }) => {
     switch (entityType) {
       case 'attachment':
-        // Guests can create at project level. Omitted actions and policy rows deny by default.
+        // Omitted actions and policy rows deny by default.
         channels.project.admin({ create: 1, update: 1 });
         channels.project.member({ create: 1, update: 1 });
         channels.project.guest({ create: 1 });
@@ -436,8 +427,7 @@ describe('wide hierarchy, guest role, multi-level ancestors', () => {
   });
 });
 
-// A grant holds in the channel it was given and nowhere else: not in another channel type sharing the id, not in a
-// sibling project, and not upward, on the organization or on a row homed above the membership's channel.
+// A grant holds only in its channel: not in another channel type with the same id, a sibling project or above it.
 describe('grants stay in their channel', () => {
   const { policyMatrix: policies } = configureWidePermissions(({ entityType, channels }) => {
     switch (entityType) {

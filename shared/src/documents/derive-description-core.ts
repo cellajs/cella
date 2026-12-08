@@ -21,11 +21,7 @@ const emptyDescriptionCounts = (): DescriptionCounts => ({
   attachments: [],
 });
 
-/**
- * One depth-first walk gathering every count-based derived property, shared by backend and
- * frontend derivation so the two cannot drift. `attachmentCount` counts media blocks with any
- * reference, a stored key included; `attachments` collects attachment entity ids only (`attachmentIdOf`).
- */
+/** `attachmentCount` counts every media block with a reference; `attachments` collects only attachment ids. */
 export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionCounts => {
   const counts = emptyDescriptionCounts();
   counts.expandable = blocks.length > 1;
@@ -55,7 +51,7 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
   return counts;
 };
 
-/** The first non-checklist block with text, else the first block, with its plain-text length; the block keeps its caller's type. */
+/** The first non-checklist block with text, else the first block, with its plain-text length. */
 export const findSummarySource = <B extends DescriptionBlock>(blocks: B[]): { source: B | undefined; summaryLength: number } => {
   const source =
     blocks.find(
@@ -71,15 +67,11 @@ export const findSummarySource = <B extends DescriptionBlock>(blocks: B[]): { so
 
 /** Everything the app derives from one stored description. */
 export type DerivedDocument = {
-  /** Block 0's inline text (`titleFromDocument`): the title of a title document, empty when block 0 has none (an image). */
+  /** The title: block 0's inline text (`titleFromDocument`), empty when block 0 has none. */
   name: string;
-  /**
-   * Search text of every block, link and media URL terms included, whitespace-collapsed, at most 900 characters: enough for a list
-   * filter. An app whose search needs every word derives its own column in its update operation and leaves this one out of its
-   * client derivation.
-   */
+  /** Search text of every block, URL terms included, at most 900 characters: enough for a list filter. */
   keywords: string;
-  /** The `findSummarySource` block as a one-block document (`JSON.stringify([block])`), rendered at view time; empty without one. */
+  /** The `findSummarySource` block as a one-block document, rendered at view time; empty without a source block. */
   summary: string;
   /** Plain-text length of the summary block, 0 without one. */
   summaryLength: number;
@@ -92,17 +84,16 @@ export type DerivedDocument = {
   blocks: DescriptionBlock[];
 };
 
-/** The span the editor renders around a mention: how an HTML body carries one. */
+/** The span the editor renders around a mention in an HTML body. */
 const htmlMentionPattern = /data-mention-id=["']([0-9a-f-]{36})["']/gi;
 
 const keywordsBudget = 900;
 
 const emptySummary = () => ({ summary: '', summaryLength: 0 });
 
-/** Postgres takes a NUL character in no text value. The stored body escapes one; a column derived from it leaves it out. */
+/** Postgres text cannot hold a NUL character: the stored body escapes it, a derived column drops it. */
 const withoutNul = (text: string) => text.replaceAll('\u0000', '');
 
-/** Walks any parsed JSON, collecting `{ type: 'mention', props: { id } }` nodes at any depth. */
 const collectMentionNodes = (node: unknown, into: Set<string>): void => {
   if (Array.isArray(node)) {
     for (const child of node) collectMentionNodes(child, into);
@@ -112,7 +103,7 @@ const collectMentionNodes = (node: unknown, into: Set<string>): void => {
 
   if (node.type === 'mention' && isRecord(node.props)) {
     const id = node.props.id;
-    // Ids are UUIDs, kept in the case the database stores; anything else is a malformed or hand-written payload and is dropped.
+    // Lowercased to match the database; a non-UUID id is a malformed or hand-written payload and is dropped.
     if (typeof id === 'string' && isUuid(id)) into.add(id.toLowerCase());
   }
 
@@ -129,7 +120,6 @@ const parseJson = (body: string): unknown => {
   }
 };
 
-/** A derivation that trips over a malformed block yields its empty value. */
 const attempt = <T>(derive: () => T, empty: () => T): T => {
   try {
     return derive();
@@ -139,16 +129,13 @@ const attempt = <T>(derive: () => T, empty: () => T): T => {
 };
 
 /**
- * One parse of a stored description (BlockNote JSON, or HTML in older bodies), deriving what the
- * write paths store, the client's collaborative patches carry, and the notification fan-out
- * reads. Mention ids come from the body itself, so a caller decides who may be told about them.
- * Never throws: a malformed body must not fail the write it is derived from.
+ * Never throws: a malformed description must not fail the write that stores it.
+ * Mention ids come from the body itself: the caller decides who may be told about them.
  */
 export const deriveDocument = (description: string | null | undefined): DerivedDocument => {
   const parsed = description ? parseJson(description) : undefined;
   const blocks = Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : [];
 
-  // The title rule of `titleFromDocument`: block 0's inline text, empty for a block without any (an image).
   const name = attempt(
     () => withoutNul(getInlineTextFromBlock(blocks[0])),
     () => '',

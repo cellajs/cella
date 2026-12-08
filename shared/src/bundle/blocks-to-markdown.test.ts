@@ -155,7 +155,7 @@ describe('blocksToMarkdown', () => {
   });
 });
 
-// A stored description is anyone's text: an export opened in a Markdown viewer must not run it, and must not fail on it.
+// A stored description is anyone's text: its export must not run code in a Markdown viewer, and must not throw.
 describe('blocksToMarkdown of a hostile document', () => {
   const link = (href: string) => [block('paragraph', [{ type: 'link', href, content: [t('click')] }])];
 

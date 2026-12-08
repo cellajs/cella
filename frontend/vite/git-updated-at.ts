@@ -3,7 +3,6 @@ import { statSync } from 'node:fs';
 
 const toIso = (ms: number) => new Date(ms).toISOString();
 
-/** The later of two ISO 8601 dates (either may be undefined). */
 function laterIso(a: string | undefined, b: string | undefined): string | undefined {
   if (!a) return b;
   if (!b) return a;
@@ -11,22 +10,13 @@ function laterIso(a: string | undefined, b: string | undefined): string | undefi
 }
 
 export type UpdatedAtResolver = {
-  /**
-   * Newest "updated" ISO date across `files` (a page plus its imported docs) and
-   * the frontmatter `stamped` date, if any. A stamp is what the dev editor writes on
-   * an edit; a later commit touching the page or an imported doc overtakes it.
-   * `undefined` only when nothing resolves (no stamp, no existing files).
-   */
+  /** Newest of `stamped` and the files' commit dates (else mtimes); undefined with no stamp and no existing file. */
   resolve(files: string[], stamped?: string): string | undefined;
   /** Absolute git work-tree root, or null when not inside a repo (probed once). */
   readonly repoRoot: string | null;
 };
 
-/**
- * Build a resolver rooted at the git work tree containing `fromDir`. Git lookups
- * are memoized per file and invalidated on mtime change, so repeated index builds
- * (and the dev-server rebuilds) don't re-shell `git log` for unchanged files.
- */
+/** Builds a resolver for the work tree holding `fromDir`; a file's `git log` reruns only after its mtime changes. */
 export function createUpdatedAtResolver(fromDir: string): UpdatedAtResolver {
   const repoRoot = detectRepoRoot(fromDir);
   const cache = new Map<string, { mtimeMs: number; iso: string | undefined }>();

@@ -20,7 +20,8 @@ export { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts'
 export type { AncestorChannelIds, Binding, ChannelIdColumns, RowToCheck } from './engine/types.ts';
 export { MissingAncestorError } from './missing-ancestor-error.ts';
 export type { PermissionsConfigResult } from './policy-matrix.ts';
-// `configurePolicyMatrix`, `getAllDecisions`, `readGrantsOf`, `channelReadGrantsOf` and `checksUnderBindings` are test-only; they live at `shared/testing/policies`, not on this barrel.
+// Test-only, off this barrel and exported by `shared/testing/policies`: `configurePolicyMatrix`, `getAllDecisions`,
+// `readGrantsOf`, `channelReadGrantsOf` and `checksUnderBindings`.
 export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
 export { isRowCondition } from './row-conditions.ts';

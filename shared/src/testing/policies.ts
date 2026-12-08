@@ -1,15 +1,14 @@
 import { cellReach } from '../permissions/policy-matrix.ts';
 import type { PolicyCellInput } from '../permissions/types.ts';
 
-/** Test-only policy configuration without completeness validation, and the raw engine. Not part of the public barrel. */
+/** Kept out of the public barrel: policy configuration without completeness validation, and the raw engine. */
 export { checksUnderBindings } from '../permissions/check-access.ts';
 export { channelReadGrantsOf, getAllDecisions, readGrantsOf } from '../permissions/engine/check.ts';
 export { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
 
 /**
- * One action's cells for a channel's roles, in declared order, moved into the order `configurePermissions` loads: on a
- * channel or `user` type each role reaches at least as far as every role after it, on a product the last role no
- * further than any other.
+ * Brings one action's cells, in the channel's declared role order, into the order `configurePermissions` loads.
+ * @param ordered - True on a channel or `user` type: each role then reaches at least as far as every role after it.
  */
 export const inRoleOrder = (cells: readonly PolicyCellInput[], ordered: boolean): PolicyCellInput[] => {
   const widest = (high: PolicyCellInput, next: PolicyCellInput) => (cellReach(next) > cellReach(high) ? next : high);

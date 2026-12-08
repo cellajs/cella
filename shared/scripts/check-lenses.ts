@@ -10,9 +10,8 @@ const lensDir = join(repoRoot, 'shared/src/schema-evolution');
 
 const datedLensFile = /^\d{4}-\d{2}-\d{2}-.+\.ts$/;
 
-/** Fields no lens delta may touch: the frozen envelope, the fields the CDC counters read and the embedding host columns. */
+/** Fields no lens delta may touch: the frozen envelope, what the CDC counters read and embedding host columns. */
 const reservedFields = new Set<string>([
-  // The frozen envelope
   'id',
   'stx',
   'seq',
@@ -23,17 +22,15 @@ const reservedFields = new Set<string>([
   'createdBy',
   'updatedAt',
   'updatedBy',
-  // What the CDC counters read on an entity row (cdc/src/utils/count-deltas.ts): liveness, the stamp and the home channel
+  // Read by the CDC counters in `cdc/src/utils/count-deltas.ts`
   'deletedAt',
   'publishedAt',
   ...appConfig.channelEntityTypes.map((type) => appConfig.entityIdColumnKeys[type]),
-  // Declared entity-embedding host columns
   ...appConfig.productEmbeddings.map((embedding) => embedding.hostColumn),
 ]);
 
 const failures: string[] = [];
 
-/** Whether the repo is a git work tree, whose history the append-only check reads. */
 function gitAvailable(): boolean {
   try {
     execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: repoRoot, stdio: 'ignore' });
@@ -43,7 +40,6 @@ function gitAvailable(): boolean {
   }
 }
 
-/** The dated lens modules (`YYYY-MM-DD-<name>.ts`) in the lens folder. */
 function datedLensFiles(): string[] {
   return readdirSync(lensDir).filter((file) => datedLensFile.test(file));
 }
@@ -76,7 +72,6 @@ function checkAppendOnly(files: string[]) {
   }
 }
 
-/** Every field a lens delta names: both sides of a rename, and the field it adds, drops or retypes. */
 function fieldsOf(delta: (typeof lenses)[number]['delta']): string[] {
   const fields: string[] = [];
   const rename = deltaRenameMap(delta);
@@ -87,7 +82,6 @@ function fieldsOf(delta: (typeof lenses)[number]['delta']): string[] {
   return fields;
 }
 
-/** No lens touches a reserved field. */
 function checkCollisions() {
   for (const lens of lenses) {
     for (const field of new Set(fieldsOf(lens.delta))) {
@@ -118,7 +112,6 @@ function checkExpandBeforeContract() {
   }
 }
 
-/** A dated lens module neither awaits nor imports dynamically. */
 function checkPurity(files: string[]) {
   for (const file of files) {
     const source = readFileSync(join(lensDir, file), 'utf8');

@@ -4,11 +4,7 @@ import { appConfig } from './config-builder/app-config.ts';
 /** Frontend route that resolves a notification link to its subject's channel route. */
 const notificationLinkPath = '/n';
 
-/**
- * Search params of the notification link: the subject's location as the backend snapshots it on
- * the notification row (emails and push carry it), plus the inbox row to mark read on open. With
- * `subjectId`, the product's `deepLinkParam` opens the subject itself (a sheet, a scroll target).
- */
+/** A notification link's search: the subject's location from the notification row, and `nid` to mark read on open. */
 export const notificationLinkSearchSchema = z.object({
   tenantId: z.string(),
   organizationId: z.string(),
@@ -16,7 +12,7 @@ export const notificationLinkSearchSchema = z.object({
   channelType: z.enum(appConfig.channelEntityTypes),
   productType: z.enum(appConfig.productEntityTypes).optional(),
   subjectId: z.string().optional(),
-  /** Grouping context of the subject (a comment's host item), so the link can open the item that hosts it. */
+  /** The subject's grouping context (a comment's host item), which the link opens. */
   contextId: z.string().optional(),
   nid: z.string().optional(),
 });

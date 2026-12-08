@@ -25,19 +25,15 @@ const readLanguage = async (srcDir: string, language: string): Promise<Record<st
   return Object.fromEntries(files);
 };
 
-/** Rewrites a generated file only when its content changes, so watchers and incremental typechecks stay idle. */
+/** Keeps watchers and incremental typechecks idle when the content is unchanged. */
 const writeIfChanged = async (file: string, content: string) => {
   if ((await fsp.readFile(file, 'utf8').catch(() => undefined)) === content) return;
   await fsp.writeFile(file, content, 'utf8');
 };
 
-/**
- * Writes `resources.gen.d.ts`: each runtime namespace typed as its English texts, so `t('c:accept')` types as
- * `"Accept"`. The JSON imports keep a key added since the last generation typed as `string`.
- */
+/** Writes `resources.gen.d.ts`, which types each runtime namespace as its English texts. */
 export const writeLocaleTypes = async (srcDir: string) => {
   const files = await readLanguage(srcDir, typesLanguage);
-  // `common.app` imports as `enCommonApp`
   const identifier = (file: string) =>
     typesLanguage +
     file
@@ -70,11 +66,7 @@ export const writeLocaleTypes = async (srcDir: string) => {
   await writeIfChanged(path.join(srcDir, typesFile), content);
 };
 
-/**
- * Writes the literal-typed resources on every start and build, and in dev the i18n Ally cache: each language's
- * runtime namespaces, since no raw file maps to a merged one. The app itself bundles and lazy-loads locales as
- * modules (lib/i18n-locales.ts).
- */
+/** Writes the locale types on each start and build, and in dev the i18n Ally cache of merged runtime namespaces. */
 export function localesPlugin({ srcDir, cacheDir }: LocalesPluginOptions): Plugin {
   const syncLanguage = async (language: string) => {
     const namespaces = toRuntimeNamespaces(await readLanguage(srcDir, language));

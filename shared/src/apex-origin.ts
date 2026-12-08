@@ -1,6 +1,5 @@
-/** The origin of the zone apex the load balancer redirects to the app host, when that host is `www.<zone>`; undefined for any other host. */
-// A copy of the deploy engine's `redirectedApexOrigin` (cella-cli:src/infra/lib/naming.ts), which shared cannot import:
-// the engine reads shared only through the app's engine config. cella/tests/apex-origin.test.ts holds the two to the same answers.
+/** The apex origin the load balancer redirects to `www.<zone>`; undefined when the app host is not `www.<zone>`. */
+// A copy of the function in cella-cli `src/infra/lib/naming.ts`; `cella/tests/apex-origin.test.ts` keeps both equal.
 export function redirectedApexOrigin(appHost: string, zone: string): string | undefined {
   return appHost === `www.${zone}` ? `https://${zone}` : undefined;
 }

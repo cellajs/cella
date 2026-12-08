@@ -9,11 +9,7 @@ const compress = promisify(brotliCompress);
 /** The hashed scripts and stylesheets, the bulk of what a page downloads. */
 const precompressed = /^assets\/.+\.(js|mjs|css)$/;
 
-/**
- * Vite plugin: writes a brotli copy beside each hashed script and stylesheet (`<file>.br`), which the deploy uploads and
- * Caddy serves to a browser that accepts br. Compressed once per build, it affords quality 11: about a fifth smaller than
- * the zstd Caddy applies to each response.
- */
+/** Writes brotli copies for Caddy; quality 11 runs once per build and is about a fifth smaller than Caddy's zstd. */
 export const precompress = (): Plugin => ({
   name: 'precompress',
   apply: 'build',

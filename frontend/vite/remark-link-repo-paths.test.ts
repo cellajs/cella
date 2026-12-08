@@ -17,12 +17,10 @@ const docsTransform = remarkLinkRepoPaths({
 
 type Node = { type: string; value?: string; url?: string; children?: Node[] };
 
-/** Minimal mdast: a paragraph wrapping the given inline children. */
 const para = (...children: Node[]): Node => ({ type: 'root', children: [{ type: 'paragraph', children }] });
 const code = (value: string): Node => ({ type: 'inlineCode', value });
 const firstInline = (tree: Node): Node => tree.children?.[0].children?.[0] as Node;
 
-/** The (possibly rewritten) first inline node after running the plugin. */
 function runOn(value: string): Node {
   const tree = para(code(value));
   transform(tree as never);
@@ -84,7 +82,6 @@ describe('relative markdown links in repo docs', () => {
   const contentFile = { path: path.join(repoRoot, 'frontend', 'src', 'content', 'docs', 'quickstart.md') };
   const link = (url: string): Node => ({ type: 'link', url, children: [{ type: 'text', value: 'x' }] });
 
-  /** The first inline link node after running the plugin with the given source file. */
   function runLink(url: string, file: { path?: string }, activeTransform = transform): Node {
     const tree = para(link(url));
     activeTransform(tree as never, file);

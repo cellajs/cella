@@ -9,7 +9,7 @@ import { serviceSecrets } from '../../backend/src/env-service-secrets';
 const readSource = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf-8');
 const workerEnvBaseSource = readSource('shared/src/service/worker-env.ts');
 
-// Keyed by the service that builds the image. Shared declarations such as DATABASE_SSL_CA count as declared for cdc and yjs: their env schemas extend workerEnvBase. The backend's spreads the app's variables from env.app.ts.
+// Keyed by the service that builds the image, with every file its env schema extends or spreads.
 const envSources: Readonly<Record<string, string>> = {
   backend: `${readSource('backend/src/env.ts')}\n${readSource('backend/src/env.app.ts')}`,
   cdc: `${workerEnvBaseSource}\n${readSource('cdc/src/env.ts')}`,
@@ -26,7 +26,8 @@ describe('runtime secret registry', () => {
     expect(runtimeSecretsForConsumer('frontend')).toEqual([]);
   });
 
-  // A new DATA_ENCRYPTION_KEY loses every stored TOTP secret, OAuth key and LTI key; a new DATA_HASH_SECRET, every stored token, IP, device and subnet hash.
+  // A new `DATA_ENCRYPTION_KEY` loses every stored TOTP secret, OAuth key and LTI key.
+  // A new `DATA_HASH_SECRET` loses every stored token, IP, device and subnet hash.
   it('generates the keys that protect stored data and never rotates them', () => {
     for (const envVar of ['DATA_ENCRYPTION_KEY', 'DATA_HASH_SECRET']) {
       const secret = runtimeSecrets.find((candidate) => candidate.envVar === envVar);
@@ -55,7 +56,7 @@ describe('runtime secret schema alignment', () => {
     `SSO_${key.toUpperCase()}_CLIENT_ID`,
     `SSO_${key.toUpperCase()}_CLIENT_SECRET`,
   ]);
-  // backend/src/env.ts derives these from the federation keys, and a new app declares none while the registry keeps the template's pair.
+  // The backend derives these per federation; a new app may declare none while the registry keeps the template's pair.
   const isFederationEnvVar = (envVar: string) => /^SSO_[A-Z0-9_]+_CLIENT_(ID|SECRET)$/.test(envVar);
 
   it('delivers the client id and secret of every federation the app config declares', () => {
@@ -74,8 +75,7 @@ describe('runtime secret schema alignment', () => {
     }
   });
 
-  // The backend image serves each of these on a machine of its own in split mode; the SERVICE its env names picks the process, and
-  // a release companion runs one more process (its own SERVICE) on the same machine with the same secrets.
+  // A backend-image machine runs the process its SERVICE names, plus a release companion that gets the same secrets.
   const backendImageModes = runtimeSecretConsumers.flatMap((slug) => {
     const service = appServices[slug];
     if (!service || (slug !== 'backend' && service.reusesImageOf !== 'backend')) return [];

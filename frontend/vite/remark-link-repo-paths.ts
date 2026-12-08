@@ -2,19 +2,19 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 export interface RepoLinkOptions {
-  /** Absolute path to the repo root; candidate paths are resolved against it. */
+  /** Absolute path of the repo root. */
   repoRoot: string;
-  /** Repo URL without trailing slash, e.g. https://github.com/cellajs/cella. Empty renders repo paths without a link. */
+  /** Repo URL; empty renders repo paths without a link. */
   repoUrl: string;
   /** Branch the blob URLs point at. */
   branch?: string;
-  /** Repo-relative source documents that have a first-class route in the docs site. */
+  /** Docs site route per repo-relative document path. */
   docRoutes?: Readonly<Record<string, string>>;
 }
 
 /**
- * A repo doc's relative link: a target with a docs route maps to `routeUrl(route)`, any other repo file to its GitHub
- * blob URL. Returns null for a target outside the repo or missing, or with no repo URL, so no dead link is introduced.
+ * Maps a repo doc's relative link to the target's docs route, else to its GitHub blob URL.
+ * @returns null when the target is outside the repo or missing, or has no docs route and no repo URL.
  */
 export function relativeRepoLink(
   { repoRoot, repoUrl, branch = 'main', docRoutes = {} }: RepoLinkOptions,
@@ -40,7 +40,7 @@ const PATH_RE = /^([\w.][\w./-]*\.(?:tsx?|jsx?|mjs|cjs|json|ya?ml|css|md|sh|toml
 // The trailing slash in `dir/` marks an explicit directory reference.
 const DIR_RE = /^([\w.][\w./-]*)\/$/;
 
-/** Links verified repository paths in inline code and imported repository-document links. */
+/** Links existing repo paths in inline code and rewrites relative links in imported repo docs. */
 export function remarkLinkRepoPaths(options: RepoLinkOptions) {
   const { repoRoot, repoUrl, branch = 'main' } = options;
   const root = repoUrl.replace(/\/+$/, '');
@@ -66,9 +66,7 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
   };
 
   return (tree: MdNode, file?: { path?: string }) => {
-    // Repo docs (imported from outside the content root) carry repo-relative markdown links that
-    // would render as broken SPA routes, so point them at GitHub. Content-root pages keep their links
-    // (authors there use absolute /docs/... or external URLs).
+    // A repo doc's relative links would render as broken SPA routes; a page under the content root keeps its links.
     const docDir = file?.path && !file.path.includes('/src/content/docs/') ? path.dirname(file.path) : null;
 
     const walk = (node: MdNode, insideLink: boolean) => {
@@ -81,13 +79,12 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
           if (url) {
             child.url = url;
           } else if (!root) {
-            // No repo to point at, and a relative link would render as a broken SPA route: only its text stays.
+            // No repo to point at: only the link's text stays.
             children.splice(i, 1, ...(child.children ?? []));
             i--;
             continue;
           }
         }
-        // Don't re-link code that already sits inside a link.
         if (!insideLink && child.type === 'inlineCode' && typeof child.value === 'string') {
           const url = linkFor(child.value);
           if (url) {
@@ -102,10 +99,7 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
   };
 }
 
-/**
- * Repo docs (cella/*.md) start with an h1 for GitHub readers, but the docs page view already renders the frontmatter
- * title as h1: drop the leading h1 when such a file is compiled as page content. Content-root files have no h1.
- */
+/** Drops a repo doc's leading h1: the docs page already renders the frontmatter title as h1. */
 export function remarkStripRepoDocH1() {
   return (tree: { children: { type: string; depth?: number }[] }, file: { path?: string }) => {
     if (!file.path || file.path.includes('/src/content/docs/')) return;
