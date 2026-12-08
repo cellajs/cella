@@ -69,7 +69,7 @@ const envSchema = z
     NODB: envFlag('false'),
     DEBUG: envFlag('false'),
     DATABASE_URL: localDatabase('runtime_role'),
-    // Admin credential (table owner, BYPASSRLS): only the migrate, seed and maintenance paths need it; the request-serving API boots without it.
+    // Admin credential (owner of the RLS tables, which skips their policies as owner; no BYPASSRLS): only the migrate, seed and maintenance paths need it; the request-serving API boots without it.
     DATABASE_ADMIN_URL: appConfig.isLocal ? localDatabase('postgres') : z.url().optional(),
     // admin_role's password when the roles are created; unset, it takes the runtime role's from DATABASE_URL.
     DATABASE_ADMIN_ROLE_PASSWORD: z.string().optional(),
