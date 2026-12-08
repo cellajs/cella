@@ -13,16 +13,12 @@ export const insertEntityLock = xMiddleware(
     functionName: 'insertEntityLock',
     type: 'x-rate-limiter',
     errors: [409],
+    requires: ['tenant'],
     name: 'Create lock',
     description: 'One create at a time for each tenant. A second one during that time gets a 409.',
   },
   async (ctx, next) => {
     const tenantId = ctx.var.tenantId;
-
-    if (!tenantId) {
-      await next();
-      return;
-    }
 
     if (inflightInserts.has(tenantId)) throw new AppError(409, 'insert_in_progress', 'info');
 

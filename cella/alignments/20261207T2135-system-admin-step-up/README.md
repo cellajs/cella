@@ -9,10 +9,11 @@ grep: sysAdminGuard, isSystemAdmin, withheldSystemRole, systemUserUpdateBodySche
 
 The system role counts only for an account with a passkey or authenticator app, and on a request that is not a `GET`
 only after a factor step-up: `userGuard` sets `ctx.var.isSystemAdmin` false and `ctx.var.withheldSystemRole`, and
-`sysAdminGuard` and `tenantGuard` answer `step_up_required`. `~batch-delete` of users keeps every system admin's
-account, and the system user update takes no `languageCode` or `newsletter`. A system-role account steps up only with
-its own passkey or TOTP: an SSO sign-in never counts, setting up, deleting a factor and the MFA switch ask for a factor
-it holds, and its first factor is set up with an emailed code alone.
+`sysAdminGuard` and `tenantGuard` answer `step_up_required`. A write behind `sysAdminGuard` lists no step-up guard of
+its own. `~batch-delete` of users keeps every system admin's account, and the system user update takes no
+`languageCode` or `newsletter`. A system-role account steps up only with its own passkey or
+TOTP: an SSO sign-in never counts, setting up, deleting a factor and the MFA switch ask for a factor it holds, and its
+first factor is set up with an emailed code alone.
 
 ## What & why
 
@@ -24,7 +25,7 @@ set up a factor of its own and held system power. `readStepUp` reads `hasSystemR
 
 ## Blast radius
 
-Breaking for an app with its own check of `isSystemAdmin` that answers a plain 403. An app's own write behind
+Breaking for an app with its own check of `isSystemAdmin` that answers a plain 403. Its own write behind
 `sysAdminGuard` asks for the step-up with no change. A system admin without a factor acts as a plain user until they set one up
 with an emailed code. A system admin who signs in through SSO proves their own factor on every write. A system admin
 who loses every factor has no way back through the app: recovery refuses another system admin as its target. An app

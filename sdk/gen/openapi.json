@@ -18244,7 +18244,8 @@
                                       "attachment": {
                                         "type": "number"
                                       }
-                                    }
+                                    },
+                                    "required": ["attachment"]
                                   },
                                   "activity": {
                                     "type": "object",
@@ -18252,7 +18253,8 @@
                                       "attachment": {
                                         "type": ["number", "null"]
                                       }
-                                    }
+                                    },
+                                    "required": ["attachment"]
                                   }
                                 },
                                 "required": ["memberships", "products", "activity"]

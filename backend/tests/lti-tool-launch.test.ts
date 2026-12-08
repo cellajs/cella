@@ -439,7 +439,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(laterUser.id).not.toBe(embeddedUser.id);
     expect((await userOf(embeddedHeaders(embedded))).id).toBe(embeddedUser.id);
 
-    // An account a launch made has no proven address: the gate refuses it what it refuses a guest, such as a tenant of its own.
+    // An account a launch made has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as a tenant of its own.
     const tenant = await fetchApp('/tenants', {
       method: 'POST',
       headers: { ...embeddedHeaders(embedded), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },

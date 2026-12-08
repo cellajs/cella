@@ -6,7 +6,9 @@ import type { MiddlewareHandler } from 'hono';
 import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
+import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { checksAuthoringRules } from '#/core/openapi-validation';
+import { xMiddleware } from '#/core/x-middleware';
 import { maxLength } from '#/db/utils/constraints';
 import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
@@ -225,10 +227,11 @@ const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
  * A 200 that is the entity carries its `ETag`, and `no-store`: its body holds counts and membership the tag does not
  * version, so a browser cache revalidating it would serve them stale, across sign-ins too. `no-transform` keeps the
  * compression middleware off it, which would weaken the tag to `W/` and so fail every `If-Match` it is sent back in.
+ * It declares the statuses the contract answers with: the 400 of a header it refuses and the 412 of a precondition
+ * that fails, here or in `checkPreconditions`.
  */
-export const preconditionsMiddleware =
-  ({ entityType, param, write, representation }: PreconditionTarget): MiddlewareHandler<Env> =>
-  async (ctx, next) => {
+export const preconditionsMiddleware = ({ entityType, param, write, representation }: PreconditionTarget): XMiddlewareHandler =>
+  xMiddleware({ functionName: 'preconditionsMiddleware', errors: [400, 412] }, async (ctx, next) => {
     for (const name of unsupportedHeaders) {
       if (ctx.req.header(name) !== undefined) throw invalidHeader(name, `${name} is not supported: send If-Match or If-None-Match.`);
     }
@@ -264,4 +267,4 @@ export const preconditionsMiddleware =
     const headers = { ETag: tag, 'Cache-Control': 'no-store, no-transform' };
     if (!write && ifNoneMatch && weakMatch(ifNoneMatch, tag)) ctx.res = new Response(null, { status: 304, headers });
     else for (const [name, value] of Object.entries(headers)) ctx.header(name, value);
-  };
+  });

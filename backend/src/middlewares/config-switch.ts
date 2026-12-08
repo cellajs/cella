@@ -14,9 +14,9 @@ export const assertSwitchOn = (on: ConfigSwitch): void => {
   throw new AppError(400, 'forbidden_strategy', 'warn', { meta: { strategy: on.strategy } });
 };
 
-/** The gate `createXRoute` runs for a route's `xEnabledBy`, before its guards; it declares the status `assertSwitchOn` answers. */
-export const configSwitchGate = (on: ConfigSwitch): XMiddlewareHandler =>
-  xMiddleware({ functionName: 'xEnabledBy', type: 'x-enabled-by', errors: ['strategy' in on ? 400 : 404] }, async (_ctx, next) => {
+/** What `createXRoute` runs for a route's `xEnabledBy`, before its guards; it declares the status `assertSwitchOn` answers. */
+export const configSwitchMiddleware = (on: ConfigSwitch): XMiddlewareHandler =>
+  xMiddleware({ functionName: 'xEnabledBy', errors: ['strategy' in on ? 400 : 404] }, async (_ctx, next) => {
     assertSwitchOn(on);
     await next();
   });

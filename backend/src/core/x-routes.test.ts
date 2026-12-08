@@ -197,22 +197,27 @@ describe('route helpers', () => {
     expect((await app.request('/rows/declared')).status).toBe(200);
   });
 
-  it('refuses a route at load whose guard reads what no guard before it sets, and names the route', () => {
-    const guarded = (xGuard: XMiddlewareHandler[]) => () =>
-      createXRoute({
-        operationId: 'getOrg',
-        method: 'get',
-        path: '/{tenantId}/{organizationId}',
-        xGuard,
-        xScope: 'organization:read',
-        tags: ['things'],
-        summary: 'Get org',
-        responses: { 204: { description: 'Done' } },
-      });
+  it('refuses a route at load whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
+    const guarded =
+      (xGuard: XMiddlewareHandler[], path = '/{tenantId}/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
+      () =>
+        createXRoute({
+          operationId: 'getOrg',
+          method: 'get',
+          path,
+          xGuard,
+          xCache,
+          xScope: 'organization:read',
+          tags: ['things'],
+          summary: 'Get org',
+          responses: { 204: { description: 'Done' } },
+        });
+    const tenantCache = xMiddleware({ functionName: 'tenantCache', type: 'x-cache', requires: ['tenant'] }, async (_ctx, next) => next());
 
     expect(guarded([userGuard, orgGuard, tenantGuard])).toThrow(/getOrg \(get \/\{tenantId\}\/\{organizationId\}\): orgGuard reads the tenant/);
-    expect(guarded([tenantGuard, orgGuard])).toThrow(/tenantGuard reads the actor/);
+    expect(guarded([publicGuard, tenantGuard])).toThrow(/tenantGuard reads the actor/);
     expect(guarded([actorGuard, stepUpGuard])).toThrow(/stepUpGuard reads the session/);
+    expect(guarded([userGuard], '/{tenantId}/orgs', [tenantCache])).toThrow(/tenantCache reads the tenant/);
 
     // Positive controls: the chains routes use.
     for (const chain of [
@@ -222,9 +227,10 @@ describe('route helpers', () => {
     ]) {
       expect(guarded(chain)).not.toThrow();
     }
+    expect(guarded([userGuard, tenantGuard], '/{tenantId}/orgs', [tenantCache])).not.toThrow();
   });
 
-  it('refuses at load a chain that proves nobody, even on a route whose switch is off', () => {
+  it('refuses at load a chain whose first guard proves nobody, even on a route whose switch is off', () => {
     const provesNobody = xMiddleware({ functionName: 'signatureGuard', type: 'x-guard', security: [] }, async (_ctx, next) => next());
     const guarded = (xGuard: XMiddlewareHandler[]) => () =>
       createXRoute({
@@ -238,8 +244,9 @@ describe('route helpers', () => {
         responses: { 204: { description: 'Done' } },
       });
 
-    expect(guarded([])).toThrow(/listTasks \(get \/tasks\): no guard in xGuard proves who acts/);
-    expect(guarded([provesNobody])).toThrow(/no guard in xGuard proves who acts/);
+    expect(guarded([])).toThrow(/listTasks \(get \/tasks\): xGuard does not start with a guard that proves who acts/);
+    expect(guarded([provesNobody])).toThrow(/xGuard does not start with a guard that proves who acts/);
+    expect(guarded([provesNobody, userGuard])).toThrow(/xGuard does not start with a guard that proves who acts/);
 
     // Positive controls: a public route and a signed-in one.
     expect(guarded([publicGuard])).not.toThrow();

@@ -145,6 +145,17 @@ describe('Route guards', async () => {
     }
   });
 
+  it('must not take a system admin write via a session without a recent second factor', async () => {
+    // A lifted cookie of a system admin who holds a passkey, signed in past the step-up window.
+    const admin = await createSystemAdminUser('route-guards-stale-sysadmin@security-test.com');
+    const stale = await createTestSession(admin, { ageMs: 11 * 60 * 1000 });
+    const writes = sysAdminOnly.filter(({ method }) => method !== 'GET');
+    expect(writes.length).toBeGreaterThanOrEqual(9);
+    for (const operation of writes) {
+      await expectRefusal(await request(operation, stale), 403, 'step_up_required', nameOf(operation));
+    }
+  });
+
   it('must not take an API key on any route its scopes leave out', async () => {
     const admin = await createFactorOrgUser(call, tenant.id, tenant.organizationId, 'route-guards-key-admin', adminRole);
     const keys = await Promise.all(

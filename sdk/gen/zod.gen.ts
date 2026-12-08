@@ -3192,10 +3192,10 @@ export const zListMembersResponse = z.object({
           .object({
             memberships: z.record(z.string(), z.unknown()),
             products: z.object({
-              attachment: z.number().optional(),
+              attachment: z.number(),
             }),
             activity: z.object({
-              attachment: z.number().nullish(),
+              attachment: z.number().nullable(),
             }),
           })
           .optional(),

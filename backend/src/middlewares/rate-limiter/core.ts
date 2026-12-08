@@ -81,7 +81,16 @@ export const rateLimiter = <M extends RateLimitMode>(
   if (isFailMode) tiers.push(slowTier(keyPrefix));
 
   const handler = xMiddleware(
-    { functionName: functionName ?? `${key}Limiter`, type: 'x-rate-limiter', errors: [400, 429], name: name ?? key, description, policy },
+    {
+      functionName: functionName ?? `${key}Limiter`,
+      type: 'x-rate-limiter',
+      errors: [400, 429],
+      // A key part that is the actor alone, with no IP to fall back on, needs a guard that sets one.
+      requires: identifiers.includes('actorId') ? ['actor'] : undefined,
+      name: name ?? key,
+      description,
+      policy,
+    },
     async (ctx, next) => {
       const extractedIdentifiers = await extractIdentifiers(ctx, identifiers.flat());
 
