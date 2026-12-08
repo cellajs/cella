@@ -25,10 +25,10 @@ import { getDraggableItemData } from '~/utils/get-draggable-item-data';
 interface MenuSheetDraggableItemProps {
   item: UserMenuItem;
   siblings: UserMenuItem[];
-  /** Every row of its list, active, hidden and archived: a row can drop on any but an archived one. */
+  /** All rows of the list, hidden and archived included; archived rows take no drop. */
   listItems: UserMenuItem[];
   isSubitem: boolean;
-  /** Its list is already on screen; read at mount, when it tells a shown row from one the list opened with. */
+  /** True when the list is on screen already; read at mount to tell a newly shown row from the list's opening rows. */
   isArriving: boolean;
   prepareHide?: () => boolean;
 }
@@ -38,7 +38,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
   const [closestEdge, setClosestEdge] = useState<Edge | null>(null);
   const [previewContainer, setPreviewContainer] = useState<HTMLElement | null>(null);
 
-  // Mounted into a list already on screen: it arrived by a show, so it travels in and unfolds its submenu as it lands
+  // A row mounted into a list already on screen arrived by a show: it travels in before its submenu unfolds
   const [hasArrived] = useState(isArriving);
   const [isSubmenuHiddenVisible, setSubmenuHiddenVisible] = useSubmenuGroupOpen(item.id, 'hidden');
   const [isSubmenuArchivedVisible, setSubmenuArchivedVisible] = useSubmenuGroupOpen(item.id, 'archived');
@@ -52,7 +52,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
     item,
     siblings,
     listItems,
-    // The submenu folds away before the row moves to the hidden rows, as a closed Hidden list opens first
+    // The submenu folds away before the row moves to the hidden rows; a closed Hidden list opens first the same way
     prepareHide: () => {
       const opensHidden = prepareHide?.() ?? false;
       if (!hasSubmenu) return opensHidden;
@@ -67,8 +67,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
     return !!hiddenSubitemCount;
   };
 
-  // The dragged row runs the drop, since its submenu folds and its list opens the Hidden list. An effect event, as whether
-  // that list is open changes without the drag registering again.
+  // The dragged row runs the drop: its own submenu folds and its own list opens the Hidden list.
   const handleDrop = useEffectEvent((target: Record<string | symbol, unknown> | undefined) => {
     followReorderFocus(item.id);
     if (target) moves.dropOn(target);
@@ -85,7 +84,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
         canDrag: () => canMove(item, siblings),
         getInitialData: () => data,
         onDrop: ({ location }) => handleDrop(location.current.dropTargets[0]?.data),
-        // A chip, as a board panel drags: the native preview would snapshot the whole row with its submenu
+        // The native preview would snapshot the whole row with its submenu
         onGenerateDragPreview: ({ nativeSetDragImage }) => {
           setCustomNativeDragPreview({
             nativeSetDragImage,
@@ -123,8 +122,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
               key="submenu"
               {...menuListMotion}
               animate={{ ...menuListMotion.animate, transition: { ...menuListMotion.transition, delay: hasArrived ? menuRowLandSeconds : 0 } }}
-              // The fold is a CSS grid row: a motion height exit measures by collapsing the block for a frame, which makes a
-              // sheet scrolled to its end jump up
+              // A motion height exit collapses the block for a frame, which jumps a sheet scrolled to its end
               className={cn(
                 'grid transition-[grid-template-rows] duration-200 ease-in-out',
                 isFolding ? 'grid-rows-[0fr] *:overflow-hidden *:opacity-0' : 'grid-rows-[1fr]',

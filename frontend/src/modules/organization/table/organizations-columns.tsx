@@ -26,7 +26,7 @@ import { findMembership } from '~/query/enrichment/helpers';
 
 const descendants = hierarchy.getOrderedDescendants('organization');
 const organizationRoles = hierarchy.getRoles('organization');
-// A membership types its role as any channel's; matched against this list, it types as an organization role.
+// Narrows a membership role, typed as any channel's role, to an organization role.
 const asOrganizationRole = (role: string | undefined) => organizationRoles.find((organizationRole) => organizationRole === role);
 const lastChannel = descendants.filter(isChannel).at(-1);
 const firstProduct = descendants.find(isProduct);
@@ -42,7 +42,7 @@ export const openUpdateOrganizationSheet = (organization: Organization, triggerR
 export const useColumns = () => {
   const { t } = useTranslation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
-  // A role picked in the table shows until the save settles, then the caller's membership.
+  // A role picked in the table shows until its save settles; the caller's membership role shows otherwise.
   const roleOf = (row: OrganizationRow) => row.role ?? asOrganizationRole(findMembership(myMemberships?.results ?? [], row.id)?.role);
 
   const columns: ColumnOrColumnGroup<OrganizationRow>[] = [

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '~/modules/ui/button';
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from '~/modules/ui/input-otp';
 
-/** One-time password (OTP) input components for secure authentication flows. */
+/** One-time password (OTP) input for authentication flows. */
 const meta: Meta = { title: 'ui/TOTP', component: InputOTP, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta;
 
 export default meta;
@@ -29,7 +29,6 @@ export const Default: Story = {
   },
 };
 
-/** OTP input with 4 digits for shorter codes. */
 export const FourDigits: Story = {
   render: function Render() {
     const [value, setValue] = useState('');
@@ -46,7 +45,7 @@ export const FourDigits: Story = {
   },
 };
 
-/** OTP input with separators for better readability. */
+/** Separators make the code easier to read. */
 export const WithSeparators: Story = {
   render: function Render() {
     const [value, setValue] = useState('');
@@ -66,7 +65,6 @@ export const WithSeparators: Story = {
   },
 };
 
-/** OTP input with multiple groups for complex codes. */
 export const MultipleGroups: Story = {
   render: function Render() {
     const [value, setValue] = useState('');
@@ -90,7 +88,6 @@ export const MultipleGroups: Story = {
   },
 };
 
-/** Pre-filled OTP input for demonstration. */
 export const Prefilled: Story = {
   render: function Render() {
     const [value, setValue] = useState('123456');
@@ -109,7 +106,6 @@ export const Prefilled: Story = {
   },
 };
 
-/** Disabled OTP input. */
 export const Disabled: Story = {
   render: function Render() {
     const [value, setValue] = useState('123456');
@@ -128,7 +124,6 @@ export const Disabled: Story = {
   },
 };
 
-/** OTP input with custom styling. */
 export const CustomStyling: Story = {
   render: function Render() {
     const [value, setValue] = useState('');
@@ -149,7 +144,6 @@ export const CustomStyling: Story = {
   },
 };
 
-/** Complete authentication form with OTP input. */
 export const AuthForm: Story = {
   render: function Render() {
     const [value, setValue] = useState('');
@@ -197,7 +191,6 @@ export const AuthForm: Story = {
   },
 };
 
-/** Recovery code input example. */
 export const RecoveryCodes: Story = {
   render: function Render() {
     const [codes, setCodes] = useState(['', '', '']);

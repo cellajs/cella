@@ -7,7 +7,6 @@ import * as Y from 'yjs';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 const server = vi.hoisted(() => ({ signOut: vi.fn(async () => {}) }));
-/** The layout of the page on screen, as the router's matches name it. */
 const page = vi.hoisted(() => ({ boundary: 'app' }));
 
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<object>()), signOut: server.signOut }));
@@ -30,7 +29,7 @@ const person = { id: 'user-a', email: 'a@example.test', isAnonymous: false };
 const anonymous = { id: 'user-a', email: null, isAnonymous: true };
 const other = { id: 'user-b', email: 'b@example.test', isAnonymous: false };
 
-/** An edit of the account that failed offline and waits, paused, for the connection: the state the persisted queue restores. */
+/** Pauses an edit that failed offline: the state the persisted queue restores. */
 async function pauseMutation(): Promise<void> {
   onlineManager.setOnline(false);
   const observer = new MutationObserver(queryClient, {
@@ -40,7 +39,7 @@ async function pauseMutation(): Promise<void> {
       if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
     },
   });
-  // Stays pending while paused; guarded, since the end drops the mutation without settling it.
+  // Stays pending while paused; the catch guards it, since `endSession` drops the mutation without settling it.
   observer.mutate().catch(() => {});
   await vi.waitFor(() => expect(queryClient.getMutationCache().getAll()[0]?.state.isPaused).toBe(true));
 }
@@ -54,7 +53,7 @@ afterEach(async () => {
   for (const owner of [person.id, other.id]) await Dexie.delete(dbName(owner));
 });
 
-// The table in cella/docs/CLIENT.md, "Ending a session": one row per reason, and per page or account where the row differs.
+// The "Ending a session" table in cella/docs/CLIENT.md.
 const signedOut = { userId: null, lastUserId: null };
 const lapsed = { userId: null, lastUserId: person.id };
 const table = [

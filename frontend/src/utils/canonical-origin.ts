@@ -5,11 +5,11 @@ type PageLocation = Pick<Location, 'origin' | 'hostname' | 'pathname' | 'search'
 
 const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
 
-/** The same page on `frontendUrl` when a deployed build runs on another host, whose origin the CSP and the API refuse; otherwise null. */
+/** The page's URL on `frontendUrl` when a deployed build runs elsewhere: the CSP and the API refuse other origins. */
 export const canonicalOriginUrl = (location: PageLocation, frontendUrl: string, mode: ConfigMode): string | null => {
-  // Development, tunnel and test serve one build under several hosts on purpose: localhost, a LAN address, the tunnel.
+  // Development, tunnel and test modes serve one build under several hosts on purpose.
   if (mode !== 'production' && mode !== 'staging') return null;
-  // A loopback host is a local preview of the build (`pnpm offline`, vite preview), never a public alias.
+  // A loopback host is a local preview of the build, never a public alias.
   if (loopbackHosts.includes(location.hostname)) return null;
 
   const { origin } = new URL(frontendUrl);
@@ -18,9 +18,9 @@ export const canonicalOriginUrl = (location: PageLocation, frontendUrl: string, 
   return `${origin}${location.pathname}${location.search}${location.hash}`;
 };
 
-/** Unregisters this host's service workers and deletes its caches, then replaces the location with `url`, after `timeoutMs` at the latest. */
+/** Replaces the location with `url` once `cleanup` settles, or after `timeoutMs` at the latest. */
 export const leaveForCanonicalOrigin = async (url: string, timeoutMs = 2000): Promise<void> => {
-  // A worker left here answers later visits from its precache, and its updates fail once the server redirects this host.
+  // A worker left on this host answers later visits from its precache; the server's redirect fails its updates.
   const cleanup = async () => {
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();

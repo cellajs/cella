@@ -4,7 +4,7 @@ import { defineFrontendModule } from '~/lib/module';
 import { attachmentBundleSection } from '~/modules/attachment/bundle-section';
 import { attachmentDialogParam } from '~/modules/attachment/dialog/params';
 import { lazyNamed } from '~/utils/lazy-named';
-// Registers the mutation defaults before the cache restore, so a queued attachment mutation replays after a reload
+// Registers the mutation defaults before the cache restore: a queued attachment mutation replays after a reload
 import '~/modules/attachment/query';
 
 const OfflineFilesPreference = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesPreference');
@@ -16,8 +16,8 @@ defineFrontendModule({
   owner: 'cella',
   scope: ['frontend', 'backend'],
   description: 'UI for managing file attachments, images, PDFs, and documents linked to entities.',
-  // Which products get a per-member stat column comes from `appConfig.memberStatProductTypes`; the icon is this module's.
-  // `deepLinkParam` is the one this module's `attachmentsRouteSearchParamsSchema` declares, so a notification opens the dialog.
+  // `appConfig.memberStatProductTypes` decides which products get a per-member stat column; this sets its icon.
+  // A notification opens the dialog through `deepLinkParam`, the param `attachmentsRouteSearchParamsSchema` declares.
   product: {
     entityType: 'attachment',
     memberStatIcon: PaperclipIcon,

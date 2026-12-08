@@ -6,7 +6,7 @@ import { cn } from '~/utils/cn';
 
 interface TableCountProps {
   label: TKey;
-  /** Null while it loads */
+  /** Null while loading */
   count: number | null;
   /** The count is what a search found: "3 members found". */
   found?: boolean;
@@ -18,8 +18,7 @@ export function TableCount({ count, found, label, className, children }: TableCo
   const { t } = useTranslation();
 
   return (
-    // Out of the row while empty so a flex gap skips it, and for a search that found nothing, which the list's own empty
-    // state tells; display none would drop the status region from the accessibility tree
+    // `sr-only` keeps the hidden count's status region in the accessibility tree.
     <div className={cn('flex min-w-0 items-center gap-1.5 text-sm', (typeof count !== 'number' || (found && count === 0)) && 'sr-only', className)}>
       <div role="status" className="text-muted-foreground truncate">
         {typeof count === 'number' && countText(t, { count, resource: label }, { found })}

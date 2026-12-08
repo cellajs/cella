@@ -14,7 +14,6 @@ import { Skeleton } from '~/modules/ui/skeleton';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { dateShort } from '~/utils/date-short';
 
-/** TOTP as a tile once it is set up, else the button that sets it up. */
 export function Totp() {
   const { t } = useTranslation();
 
@@ -25,7 +24,7 @@ export function Totp() {
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const openTotpSetup = async () => {
-    // The key request and the code check need a stepped-up session: the user proves it before the setup opens.
+    // The key request and the code check need a stepped-up session: the user steps up before the setup opens.
     const steppedUp = await ensureStepUp('enroll').then(
       () => true,
       () => false,

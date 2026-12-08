@@ -11,7 +11,7 @@ import type { ItemData } from '~/query/basic/types';
 const rows: Record<string, Record<string, unknown>[]> = {};
 const declared: Record<string, BundleSection> = {};
 const declaredChannels: Record<string, BundleSection> = {};
-/** The row a read of the organization answers, a 404 without one, after the failures it answers first, by status. */
+/** The organization read throws each status in `failures` in turn, then answers `row`, or a 404 when `row` is null. */
 const organizationRead: { row: Record<string, unknown> | null; failures: (403 | 500)[] } = { row: null, failures: [] };
 
 vi.mock('~/utils/wait-for', async (importOriginal) => {
@@ -53,7 +53,7 @@ const scope = { tenantId: 't', organizationId: 'o', entityType: 'organization' a
 const paragraph = (text: string, children: unknown[] = []) => ({ type: 'paragraph', content: [{ type: 'text', text, styles: {} }], children });
 const row = (id: string, name: string, description: string) => ({ id, name, description, organizationId: 'o' });
 
-// An app's other product types export beside the attachments, without rows here
+// An app's other product types export beside the attachments, with no rows in these tests
 const sectionOf = (content: BundleManifestContent, entityType: string) => content.sections.find((section) => section.entityType === entityType);
 const pathsIn = (entries: { path: string }[], folder: string) => entries.map(({ path }) => path).filter((path) => path.startsWith(folder));
 
@@ -81,7 +81,7 @@ describe('channelBundleEntries of hostile rows', () => {
     ];
 
     const { entries, content } = await collectBundle(channelBundleEntries(scope));
-    // A section that declares no folder writes its documents in one named after its type
+    // A section that declares no folder writes its documents in a folder named after its type
     expect(pathsIn(entries, 'attachment/')).toEqual([
       'attachment/Null block.md',
       'attachment/Odd children.md',
@@ -145,14 +145,13 @@ describe('channelBundleEntries reserved paths', () => {
     rows.attachment = [];
     const empty = await collectBundle(channelBundleEntries(scope));
     expect(empty.entries.some(({ path }) => path.endsWith('.csv'))).toBe(false);
-    // A type without rows writes no empty part
     expect(sectionOf(empty.content, 'attachment')).toEqual({ entityType: 'attachment', version: 1, count: 0, data: [] });
   });
 });
 
 describe('channelBundleEntries files', () => {
   it('counts the files it cannot pack, which the server would not sign', async () => {
-    // An attachment's section links its own file, as the attachment module's does
+    // An attachment's section links its own file, like the attachment module's section does
     declared.attachment = {
       version: 1,
       record: (attachment) => ({ id: attachment.id }),
@@ -223,7 +222,7 @@ describe('channelBundleEntries without documents', () => {
   });
 });
 
-// A folder is a name the section declares: documents never land among the data, the files or another section's documents.
+// A declared folder never mixes documents with the data, the files or another section's documents.
 describe('channelBundleEntries document folders', () => {
   it("numbers a declared folder that meets data/, files/ or an earlier section's folder, in any letter case", async () => {
     const { defaultBundleSection } = await import('~/modules/bundle/sections');
@@ -244,7 +243,7 @@ describe('channelBundleEntries document folders', () => {
   });
 });
 
-// A section declares its table as values, written as a CSV each; the manifest and the readme name each file.
+// Each section's table of values becomes a CSV file, named in the manifest and the readme.
 describe('rowsBundleEntries tables', () => {
   const bom = String.fromCharCode(0xfeff);
   const created = new Date('2026-11-01T09:00:00Z');
@@ -267,7 +266,6 @@ describe('rowsBundleEntries tables', () => {
     return { entries, sections: finished.manifest.sections, readme };
   };
 
-  // Two tables: the organization's own row, which its read answers, and its attachments
   beforeEach(() => {
     organizationRead.row = { id: 'o', name: 'Acme' };
     declaredChannels.organization = tableSection('organizations');

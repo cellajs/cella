@@ -8,18 +8,16 @@ interface DraftStoreState {
   forms: Record<string, Record<string, unknown>>;
 
   setForm(key: string, values: Record<string, unknown>): void;
-  /** Stores values written back from outside the form, such as a refused create's, unless a draft was written since. */
+  /** Stores values from outside the form, e.g. a refused create's, only when the form has no draft. */
   restoreForm(key: string, values: Record<string, unknown>): void;
-  /** Removes the form's draft. */
   resetForm(key: string): void;
   getForm(key: string): Record<string, unknown> | undefined;
-  /** Clears the drafts in memory, on sign-out. */
+  /** Clears the drafts in memory. */
   reset(): void;
 }
 
 const initStore: Pick<DraftStoreState, 'forms'> = { forms: {} };
 
-/** Backs the auto-draft behavior of useFormWithDraft. */
 export const useDraftStore = create<DraftStoreState>()(
   immer(
     persist(

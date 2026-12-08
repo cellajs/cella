@@ -30,8 +30,7 @@ const toggleHtml = `<details><summary>more</summary><p>inside <img src="${image}
 const listItemMarkdown = `- item ![x](${image})\n- next`;
 const toggleMarkdown = `# Notes\n\n<details><summary>more</summary><img src="${image}" alt="x"></details>\n\nafter`;
 
-// BlockNote's parse copied a list item's or a toggle's content into an element of the page, where an image was fetched at
-// once: the host of pasted content learned of every paste, every "Put in" and every failed upload's fallback of it
+// BlockNote's parse put list item and toggle content in the page: its images loaded, telling their host of each paste
 // biome-ignore format: one case a line reads as a table
 describe('BlockNote parsing pasted content', () => {
   it.each([

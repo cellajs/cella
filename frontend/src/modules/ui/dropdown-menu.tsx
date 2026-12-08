@@ -152,7 +152,7 @@ export function DropdownMenuSubTrigger({ className, inset, children, ...props }:
   );
 }
 
-/** Submenu popup: the same content surface as the root menu, so long submenus scroll within the viewport. */
+/** Built on the root menu's content, which scrolls a long submenu within the viewport. */
 export function DropdownMenuSubContent({
   align = 'start',
   alignOffset = -3,

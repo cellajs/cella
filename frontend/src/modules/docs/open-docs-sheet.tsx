@@ -9,7 +9,6 @@ interface DocsSheetOptions {
   content: ReactNode;
 }
 
-/** Opens API reference content, such as an operation or a schema, in a right-hand sheet, with a spinner while it suspends. */
 export const openDocsSheet = ({ id, title, trigger, content }: DocsSheetOptions) =>
   sheeter.getState().create(
     <Suspense fallback={<Spinner size="lg" className="mt-[40vh]" />}>

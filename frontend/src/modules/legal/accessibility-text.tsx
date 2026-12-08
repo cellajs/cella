@@ -14,7 +14,6 @@ const listed = (items: string[], conjunction: 'and' | 'or') =>
 /** `listed` for elements: each language name carries its own `lang`, so a screen reader pronounces it right. */
 const orNodes = (items: ReactNode[]) => items.flatMap((item, index) => (index === 0 ? [item] : [index === items.length - 1 ? ' or ' : ', ', item]));
 
-/** The outcome counts as one clause, "43 are met, 3 partly and 6 do not apply", out of all criteria of the standard. */
 const outcomes = ({ supports, partiallySupports, doesNotSupport, notApplicable, notEvaluated }: AccessibilityResults) => {
   const total = supports + partiallySupports + doesNotSupport + notApplicable + notEvaluated.length;
   const parts = [

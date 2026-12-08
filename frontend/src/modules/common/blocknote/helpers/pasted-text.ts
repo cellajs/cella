@@ -5,10 +5,10 @@ import { isLayoutTable } from '~/modules/common/blocknote/helpers/table-repair';
 /** The most lines pasted text may add to a document before it becomes a file, for an editor that names no limit. */
 export const pastedTextMaxLines = 40;
 
-/** The most characters of a text file its block keeps, to show its first lines without a fetch; the description and its Y.Doc store them for every file block. */
+/** Most characters of a text file its block keeps; the description and its Y.Doc store them for every file block. */
 export const excerptLength = 400;
 
-/** What a paste holds, by the kind of its content: each goes in as blocks of its own, or past the limit as a file of its own type. */
+/** A paste's content: each type goes in as blocks, or past the limit as a file of its own type. */
 export type PastedContent =
   /** Blocks copied in an editor of the app. */
   | { type: 'internal' }
@@ -17,20 +17,19 @@ export type PastedContent =
   /** `language` is what the code block stores: a supported key, else the id as given (`python`). */
   | { type: 'code'; text: string; language: string }
   | { type: 'markdown'; text: string }
-  /** A table and nothing else around it; `rows` are its cells' texts as the browser lays them out, `listedRows` the rows its HTML lists. */
+  /** A table alone: `rows` holds its cell texts by browser layout, `listedRows` counts the rows its HTML lists. */
   | { type: 'table'; html: string; rows: string[][]; listedRows: number }
   /** Formatted text; `text` is the clipboard's plain-text form of it. */
   | { type: 'html'; html: string; text: string }
   | { type: 'text'; text: string };
 
-/** Pasted content that goes into a document: what the editor makes blocks or a file of. */
 export type InsertedContent = Exclude<PastedContent, { type: 'internal' | 'none' }>;
 
 type ClipboardData = Pick<DataTransfer, 'types' | 'getData'>;
 
 const maxNameLength = 60;
 
-/** A name pasted content brings, made a file's base name: no reserved characters, bidi controls or leading dots, cut at a word. */
+/** Makes a pasted name a file's base name: no reserved characters or bidi controls, cut at a word. */
 export const fileBaseName = (name: string | undefined) => {
   const clean = (name ?? '')
     .slice(0, 300)
@@ -53,7 +52,7 @@ const parseJson = (text: string): unknown => {
   }
 };
 
-// Takes comments and trailing commas out of JSON, outside strings; undefined when it holds neither or leaves a string open.
+// Strips comments and trailing commas outside strings; undefined when there are none or a string stays open.
 const withoutComments = (text: string) => {
   const out: string[] = [];
   let changed = false;
@@ -73,7 +72,7 @@ const withoutComments = (text: string) => {
       index = close === -1 ? text.length : text[index + 1] === '/' ? close : close + 2;
       changed = true;
     } else {
-      // A comma waits for the next character that is not white space: before a closing bracket it was a trailing one
+      // A comma is trailing when the next character that is not white space closes a bracket
       if ((char === ']' || char === '}') && comma >= 0) {
         out[comma] = '';
         changed = true;
@@ -105,7 +104,7 @@ const jsonLanguage = (text: string): 'json' | 'jsonc' | undefined => {
 // How much of a long paste the line rules read: its first lines decide for all of it.
 const sampleLimits = { lines: 200, chars: 64 * 1024, lineChars: 300 };
 
-// Cut to `lineChars`: the line rules below stay linear on them.
+// Lines are cut to `lineChars`: the line rules below stay linear.
 const sampleLines = (text: string) => {
   const lines: string[] = [];
   let start = 0;
@@ -119,7 +118,6 @@ const sampleLines = (text: string) => {
   return lines;
 };
 
-// A line that reads as code: a block's start or end, a statement, a comment, an operator, a declaration, an assignment, a call, a tag or a key.
 const codeLinePatterns = [
   /[{[]$/,
   /^\s*[}\])]/,
@@ -195,7 +193,7 @@ const guessLanguage = (lines: string[]) => {
   return 'text';
 };
 
-/** Plain text by what its first lines read as; one line stays text (in a sentence it is a word, a link or a command), as does text it is unsure of. */
+/** Plain text by what its first lines read as; a single line, or text that fits no rule, stays text. */
 export const classifyText = (text: string): Extract<PastedContent, { type: 'code' | 'markdown' | 'text' }> => {
   const unix = unixLines(text);
   const json = jsonLanguage(unix);
@@ -239,7 +237,7 @@ const soleElement = (html: string): Extract<PastedContent, { type: 'table' | 'co
   const table = sole('table');
   // A layout table goes in as its cells' content, which is formatted text
   if (table instanceof HTMLTableElement && !isLayoutTable(table)) {
-    // A merged cell's other slots stay empty: "Put in" builds a table without merges, where its text then shows once, in the row and column it starts in
+    // A merged cell's other slots stay empty: its text shows once, in the row and column it starts in
     const rows =
       tableLayout(table)?.map((row) => row.map((cell) => (cell ? cellText(cell) : ''))) ?? [...table.rows].map((row) => [...row.cells].map(cellText));
     return rows.length > 0 ? { type: 'table', html, rows, listedRows: table.rows.length } : undefined;
@@ -251,7 +249,6 @@ const soleElement = (html: string): Extract<PastedContent, { type: 'table' | 'co
   return { type: 'code', text, language: named ? codeBlockLanguage(named) : guessLanguage(sampleLines(text).filter((line) => line.trim())) };
 };
 
-/** What a clipboard holds, read in order: blocks of the app, a VS Code copy, JSON, formatted text, Markdown, then plain text by what it reads as. */
 export const classifyPaste = (data: ClipboardData): PastedContent => {
   if (data.types.includes('blocknote/html')) return { type: 'internal' };
 
@@ -277,10 +274,7 @@ export const classifyPaste = (data: ClipboardData): PastedContent => {
   return text.trim() ? classifyText(text) : { type: 'none' };
 };
 
-/**
- * The lines `text` takes in `blockElement` at its current width, each line of the text wrapping into as many rows as
- * its measured width needs. Counting stops once past `stopAfter`. Without a canvas (a test) every line counts once.
- */
+/** Rows `text` wraps into at `blockElement`'s width, counted until past `stopAfter`; one per line without a canvas. */
 export const countRenderedLines = (text: string, blockElement: HTMLElement | null | undefined, stopAfter: number): number => {
   const context = blockElement?.ownerDocument.createElement('canvas').getContext('2d');
   const width = blockElement?.clientWidth ?? 0;

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '~/modules/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea } from '~/modules/ui/input-group';
 
-/** Flexible input group components that combine inputs with addons, buttons, and text for enhanced form interactions. */
+/** Input groups that combine an input with addons, buttons and text. */
 const meta: Meta = { title: 'ui/InputGroup', component: InputGroup, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta;
 
 export default meta;
@@ -25,7 +25,6 @@ export const Default: Story = {
   ),
 };
 
-/** Input group with trailing text. */
 export const TrailingText: Story = {
   render: () => (
     <InputGroup>
@@ -37,7 +36,6 @@ export const TrailingText: Story = {
   ),
 };
 
-/** Input group with both leading and trailing addons. */
 export const BothSides: Story = {
   render: () => (
     <InputGroup>
@@ -52,7 +50,6 @@ export const BothSides: Story = {
   ),
 };
 
-/** Input group with button addon. */
 export const WithButton: Story = {
   render: () => (
     <InputGroup>
@@ -66,7 +63,6 @@ export const WithButton: Story = {
   ),
 };
 
-/** Input group with multiple buttons. */
 export const MultipleButtons: Story = {
   render: () => (
     <InputGroup>
@@ -112,7 +108,6 @@ export const BlockEnd: Story = {
   ),
 };
 
-/** Textarea input group. */
 export const TextareaGroup: Story = {
   render: () => (
     <InputGroup>
@@ -127,7 +122,6 @@ export const TextareaGroup: Story = {
   ),
 };
 
-/** Password input with toggle visibility. */
 export const PasswordToggle: Story = {
   render: function Render() {
     const [showPassword, setShowPassword] = useState(false);
@@ -145,7 +139,6 @@ export const PasswordToggle: Story = {
   },
 };
 
-/** Input group with error state. */
 export const WithError: Story = {
   render: () => (
     <div className="flex flex-col gap-2">
@@ -162,7 +155,6 @@ export const WithError: Story = {
   ),
 };
 
-/** Input group with different button sizes. */
 export const ButtonSizes: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
@@ -196,7 +188,6 @@ export const ButtonSizes: Story = {
   ),
 };
 
-/** Search input with filters. */
 export const SearchWithFilters: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
@@ -227,7 +218,6 @@ export const SearchWithFilters: Story = {
   ),
 };
 
-/** URL input group. */
 export const UrlInput: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
@@ -276,7 +266,6 @@ export const NumberInput: Story = {
   },
 };
 
-/** Date input group. */
 export const DateInput: Story = {
   render: () => (
     <InputGroup>
@@ -290,7 +279,6 @@ export const DateInput: Story = {
   ),
 };
 
-/** Complex form with multiple input groups. */
 export const ComplexForm: Story = {
   render: () => (
     <div className="flex w-full max-w-md flex-col gap-4">

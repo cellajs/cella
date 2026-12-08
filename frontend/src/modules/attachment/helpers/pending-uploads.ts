@@ -5,7 +5,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import { userStore } from '~/modules/user/user-store';
 import { getFirstName } from '~/utils/get-first-name';
 
-/** An attachment whose file has not reached storage yet, seen from a device that does not hold it. */
+/** A file not in storage yet, seen from a device that does not hold it. */
 export interface PendingUpload {
   uploader: Attachment['createdBy'];
 }
@@ -29,13 +29,11 @@ export const markPendingUpload = (attachmentId: string, uploader: Attachment['cr
 
 export const getPendingUpload = (attachmentId: string) => pendingUploads.get(attachmentId);
 
-/** The pending upload of the attachment a media block names (`attachmentIdOf`). */
 export const getBlockPendingUpload = (props: { attachmentId?: unknown; url?: unknown }) => {
   const attachmentId = attachmentIdOf(props);
   return attachmentId ? pendingUploads.get(attachmentId) : undefined;
 };
 
-/** Drops the attachments whose file `isStored` now finds in storage and tells subscribers, so placeholders turn into files. */
 export const clearStoredUploads = (isStored: (attachmentId: string) => boolean): void => {
   let cleared = false;
   for (const id of pendingUploads.keys()) {
@@ -54,7 +52,6 @@ export const subscribePendingUploads = (listener: () => void): (() => void) => {
   return () => listeners.delete(listener);
 };
 
-/** What a placeholder says: whose device holds the file. */
 export const pendingUploadMessage = ({ uploader }: PendingUpload): { key: TKey; params?: { name: string } } => {
   if (uploader && uploader.id === userStore.getState().user?.id) return { key: 'c:only_on_your_other_device' };
   const name = getFirstName(uploader?.name);

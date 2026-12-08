@@ -16,43 +16,25 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the button, used for primary actions and commands. */
+/** Use the default button for primary actions and commands. */
 export const Default: Story = {};
 
-/**
- * Use the `outline` button to reduce emphasis on secondary actions, such as
- * canceling or dismissing a dialog.
- */
+/** Use the `outline` button to reduce emphasis on secondary actions. */
 export const Outline: Story = { args: { variant: 'outline' } };
 
-/**
- * Use the `ghost` button is minimalistic and subtle, for less intrusive
- * actions.
- */
+/** Use the `ghost` button for subtle, less intrusive actions. */
 export const Ghost: Story = { args: { variant: 'ghost' } };
 
-/**
- * Use the `secondary` button to call for less emphasized actions, styled to
- * complement the primary button while being less conspicuous.
- */
+/** Use the `secondary` button for less emphasized actions that complement the primary button. */
 export const Secondary: Story = { args: { variant: 'secondary' } };
 
-/**
- * Use the `destructive` button to indicate errors, alerts, or the need for
- * immediate attention.
- */
+/** Use the `destructive` button for errors, alerts or anything that needs immediate attention. */
 export const Destructive: Story = { args: { variant: 'destructive' } };
 
-/**
- * Use the `link` button to reduce emphasis on tertiary actions, such as
- * hyperlink or navigation, providing a text-only interactive element.
- */
+/** Use the `link` button for text-only tertiary actions, such as navigation. */
 export const Link: Story = { args: { variant: 'link' } };
 
-/**
- * Add the `disabled` prop to a button to prevent interactions and add a
- * loading indicator, such as a spinner, to signify an in-progress action.
- */
+/** A disabled button with a spinner marks an action in progress. */
 export const Loading: Story = {
   render: (args) => (
     <Button {...args}>
@@ -63,10 +45,6 @@ export const Loading: Story = {
   args: { ...Outline.args, disabled: true },
 };
 
-/**
- * Add an icon element to a button to enhance visual communication and
- * providing additional context for the action.
- */
 export const WithIcon: Story = {
   render: (args) => (
     <Button {...args}>
@@ -76,19 +54,13 @@ export const WithIcon: Story = {
   args: { ...Secondary.args },
 };
 
-/**
- * Use the `sm` size for a smaller button, suitable for interfaces needing
- * compact elements without sacrificing usability.
- */
+/** Use the `sm` size for compact interfaces. */
 export const Small: Story = { args: { size: 'sm' } };
 
-/**
- * Use the `lg` size for a larger button, offering better visibility and
- * easier interaction for users.
- */
+/** Use the `lg` size for better visibility and easier interaction. */
 export const Large: Story = { args: { size: 'lg' } };
 
-/** Use the "icon" size for a button with only an icon. */
+/** Use the `icon` size for a button with only an icon. */
 export const Icon: Story = {
   args: {
     ...Secondary.args,
@@ -98,7 +70,6 @@ export const Icon: Story = {
   },
 };
 
-/** Add the `disabled` prop to prevent interactions with the button. */
 export const Disabled: Story = { args: { disabled: true } };
 
 const buttonVariantNames = ['default', 'brand', 'destructive', 'success', 'info', 'warning', 'secondary'] as const;

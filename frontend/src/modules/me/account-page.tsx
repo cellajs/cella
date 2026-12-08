@@ -9,7 +9,6 @@ import { useCurrentUser } from '~/modules/user/user-store';
 
 const slot = 'account.settings';
 
-/** The account settings page: the `account.settings` slot's tools as sections, with an aside that jumps between them. */
 export function AccountPage() {
   const user = useCurrentUser();
 

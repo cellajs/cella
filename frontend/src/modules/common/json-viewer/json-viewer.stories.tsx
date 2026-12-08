@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { expect, spyOn, userEvent, waitFor } from 'storybook/test';
 import { JsonViewer } from '~/modules/common/json-viewer/json-viewer';
 
-// Sample data for stories
 const simpleObject = { name: 'John Doe', age: 30, email: 'john@example.com', active: true, role: null };
 
 const nestedObject = {
@@ -51,10 +50,7 @@ const openApiSchemaData = {
   },
 };
 
-/**
- * A flexible JSON viewer component with collapsible nodes, search highlighting,
- * clipboard support, and special OpenAPI schema mode.
- */
+/** A JSON viewer with collapsible nodes, search highlighting, copy to clipboard and an OpenAPI schema mode. */
 const meta = {
   title: 'common/JsonViewer',
   component: JsonViewer,
@@ -94,7 +90,6 @@ export const Default: Story = { args: { value: simpleObject } };
 /** Nested object with multiple levels of depth. */
 export const NestedObject: Story = { args: { value: nestedObject, defaultInspectDepth: 2 } };
 
-/** Arrays and collections display. */
 export const WithArrays: Story = { args: { value: arrayData, defaultInspectDepth: 3 } };
 
 /** Single-line primitive arrays in schema mode. */
@@ -106,22 +101,17 @@ export const WithClipboard: Story = { args: { value: nestedObject, enableClipboa
 /** Long strings are truncated with click to expand. */
 export const LongStrings: Story = { args: { value: longStringData, collapseStringsAfterLength: 50 } };
 
-/** Keys displayed without quotes for cleaner look. */
 export const WithoutKeyQuotes: Story = { args: { value: simpleObject, showKeyQuotes: false } };
 
-/** Hidden root name for embedding in other contexts. */
 export const HiddenRootName: Story = { args: { value: simpleObject, rootName: false } };
 
-/** Custom root name. */
 export const CustomRootName: Story = { args: { value: simpleObject, rootName: 'userData' } };
 
 /** All nodes expanded regardless of depth. */
 export const ExpandAll: Story = { args: { value: nestedObject, expandAll: true } };
 
-/** Shallow default expansion (depth 1). */
 export const ShallowExpansion: Story = { args: { value: nestedObject, defaultInspectDepth: 1 } };
 
-/** Wider indentation for better readability. */
 export const WideIndent: Story = { args: { value: nestedObject, indentWidth: 4, defaultInspectDepth: 4 } };
 
 /** Interactive search with highlighting. */
@@ -149,7 +139,6 @@ export const WithSearch: Story = {
 /** OpenAPI schema mode with type labels and required indicators. */
 export const OpenApiSchemaMode: Story = { args: { value: openApiSchemaData, openapiMode: 'schema', showKeyQuotes: false, defaultInspectDepth: 4 } };
 
-/** Complex real-world API response structure. */
 export const ComplexApiResponse: Story = {
   args: {
     value: {
@@ -199,7 +188,6 @@ export const EdgeCases: Story = {
   },
 };
 
-/** All features combined for comprehensive testing. */
 export const AllFeatures: Story = {
   render: function Render(args) {
     const [searchText, setSearchText] = useState('');
@@ -221,9 +209,6 @@ export const AllFeatures: Story = {
   args: { value: { ...nestedObject, ...arrayData, config: longStringData }, defaultInspectDepth: 2, showKeyQuotes: false },
 };
 
-// Interaction tests
-
-/** Tests that clicking a collapsed node expands it to show children. */
 export const ShouldExpandOnClick: Story = {
   name: 'when collapsed node is clicked, should expand to show children',
   tags: ['!dev', '!autodocs'],
@@ -238,13 +223,11 @@ export const ShouldExpandOnClick: Story = {
   },
 };
 
-/** Tests that clicking an expanded node collapses it. */
 export const ShouldCollapseOnClick: Story = {
   name: 'when expanded node is clicked, should collapse',
   tags: ['!dev', '!autodocs'],
   args: { value: nestedObject, defaultInspectDepth: 2, rootName: false },
   play: async ({ canvas, step }) => {
-    // First verify it's expanded
     await waitFor(() => expect(canvas.queryByText('"id"')).toBeVisible());
 
     await step('Click to collapse user node', async () => {
@@ -255,7 +238,7 @@ export const ShouldCollapseOnClick: Story = {
   },
 };
 
-/** Tests that the copy button stays faded until its node is hovered and copies content. */
+/** The copy button stays faded until its node is hovered, and a click copies the node. */
 export const ShouldShowCopyOnHover: Story = {
   name: 'when node is hovered, should show copy button',
   tags: ['!dev', '!autodocs'],
@@ -264,9 +247,9 @@ export const ShouldShowCopyOnHover: Story = {
     const copyButton = await canvas.findByRole('button', { name: /copy/i });
 
     await step('Copy button is faded out inside the hover group of its node', async () => {
-      // The reveal is a CSS group-hover; synthetic pointer events do not set :hover, so the resting state is checked.
+      // Checks the resting state: synthetic pointer events do not set the :hover that reveals the button.
       await expect(copyButton).not.toBeVisible();
-      // Storybook tests run without translations, so the item count renders as its key.
+      // Storybook tests run without translations: the item count renders as its key.
       await expect(copyButton.closest('.group\\/node')).toHaveTextContent(/item/);
     });
 
@@ -280,30 +263,25 @@ export const ShouldShowCopyOnHover: Story = {
   },
 };
 
-/** Tests that long strings can be expanded by clicking. */
 export const ShouldExpandLongString: Story = {
   name: 'when truncated string is clicked, should expand full text',
   tags: ['!dev', '!autodocs'],
   args: { value: longStringData, collapseStringsAfterLength: 30, defaultInspectDepth: 2, rootName: false },
   play: async ({ canvas, step }) => {
     await step('Verify string is truncated', async () => {
-      // Should show truncated text with ellipsis (multiple strings are truncated)
       const ellipses = canvas.queryAllByText('…');
       expect(ellipses.length).toBeGreaterThan(0);
     });
 
     await step('Click to expand string', async () => {
-      // Click the first truncated string
       const ellipses = canvas.getAllByText('…');
       const parentSpan = ellipses[0].closest('span[title]');
       if (parentSpan) await userEvent.click(parentSpan, { delay: 100 });
-      // After clicking, there should be one less ellipsis
       await waitFor(() => expect(canvas.queryAllByText('…').length).toBe(ellipses.length - 1));
     });
   },
 };
 
-/** Tests search highlighting functionality. */
 export const ShouldHighlightSearchMatches: Story = {
   name: 'when search text matches, should highlight matches',
   tags: ['!dev', '!autodocs'],
@@ -317,7 +295,6 @@ export const ShouldHighlightSearchMatches: Story = {
   },
 };
 
-/** Tests that the row at searchMatchPath expands into view and carries the current-match marker. */
 export const ShouldMarkCurrentMatch: Story = {
   name: 'when searchMatchPath points into a collapsed node, should expand it and mark the row current',
   tags: ['!dev', '!autodocs'],
@@ -330,7 +307,6 @@ export const ShouldMarkCurrentMatch: Story = {
   },
 };
 
-/** Tests that primitive arrays render on single line in schema mode. */
 export const ShouldRenderSingleLineArrays: Story = {
   name: 'when openapiMode is schema, primitive arrays render inline',
   tags: ['!dev', '!autodocs'],
@@ -342,29 +318,25 @@ export const ShouldRenderSingleLineArrays: Story = {
   },
   play: async ({ canvas, step }) => {
     await step('Verify array is on single line', async () => {
-      // All numbers should be visible without expand/collapse
       expect(canvas.queryByText('1')).toBeVisible();
       expect(canvas.queryByText('5')).toBeVisible();
-      // Should not show "items" collapse indicator
       expect(canvas.queryByText(/items/)).toBeNull();
     });
   },
 };
 
-/** Tests schema mode displays type labels. */
 export const ShouldShowTypeLabelsInSchemaMode: Story = {
   name: 'when openapiMode is schema, should show type labels',
   tags: ['!dev', '!autodocs'],
   args: { value: openApiSchemaData, openapiMode: 'schema', defaultInspectDepth: 2, rootName: false, showKeyQuotes: false },
   play: async ({ canvas, step }) => {
     await step('Verify type label is displayed', async () => {
-      // Should show "object" type label (from nested profile property)
       const objectLabels = await canvas.findAllByText('object');
       expect(objectLabels.length).toBeGreaterThan(0);
     });
 
     await step('Verify ref label is displayed', async () => {
-      // Should show "Profile" ref label (extracted from #/components/schemas/Profile on nested profile property)
+      // The label comes from the nested `ref` `#/components/schemas/Profile`.
       expect(canvas.queryByText('Profile')).toBeVisible();
     });
   },

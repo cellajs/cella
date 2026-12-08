@@ -36,8 +36,7 @@ type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumn
 /**
  * The message of one row that is no product (a membership, a tenant, a channel): its listeners act on the whole row.
  * `signalVersions` holds per signal type the version this change moved it to, empty when it moved none (a channel
- * delete its root's covers); a change delivered again carries none. `formerMemberIds` names, on the delete of a channel
- * below the organization, the users whose memberships went with it.
+ * delete its root's covers); a change delivered again carries none.
  */
 type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: SentActivity };
 
@@ -94,16 +93,11 @@ export function sendMessageToApi(
   activity: RecordedActivity,
   rowData: CdcRowData,
   traceContext: TraceContext,
-  {
-    movedFrom,
-    signalVersions,
-    formerMemberIds,
-  }: { movedFrom?: PermissionRowData | null; signalVersions?: Record<string, number>; formerMemberIds?: string[] } = {},
+  { movedFrom, signalVersions }: { movedFrom?: PermissionRowData | null; signalVersions?: Record<string, number> } = {},
 ): void {
   const message: CdcRowMessage = { activity: toSentActivity(activity), rowData, _trace: traceContext };
   if (movedFrom) message.movedFrom = movedFrom;
   if (signalVersions) message.signalVersions = signalVersions;
-  if (formerMemberIds) message.formerMemberIds = formerMemberIds;
   wsClient.send(message);
 }
 

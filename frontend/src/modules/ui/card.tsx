@@ -11,7 +11,6 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-/** `divided` draws an edge under the header. */
 export function CardHeader({ className, divided, ...props }: React.ComponentProps<'div'> & { divided?: boolean }) {
   return (
     <div
@@ -26,7 +25,7 @@ export function CardHeader({ className, divided, ...props }: React.ComponentProp
   );
 }
 
-/** `level` makes the title a heading (h1 to h4) where it heads a section of the page, so assistive technology can jump to it. */
+/** Pass `level` when the title heads a page section: a heading lets assistive technology jump to it. */
 export function CardTitle({ className, level, ...props }: React.ComponentProps<'div'> & { level?: 1 | 2 | 3 | 4 }) {
   const Tag = (level ? `h${level}` : 'div') as 'div';
   return <Tag data-slot="card-title" className={cn('flex min-h-3 items-center leading-none font-semibold sm:min-h-6', className)} {...props} />;
@@ -40,7 +39,6 @@ export function CardContent({ className, ...props }: React.ComponentProps<'div'>
   return <div data-slot="card-content" className={cn('px-3 sm:px-6', className)} {...props} />;
 }
 
-/** `divided` draws an edge over the footer. */
 export function CardFooter({ className, divided, ...props }: React.ComponentProps<'div'> & { divided?: boolean }) {
   return (
     <div

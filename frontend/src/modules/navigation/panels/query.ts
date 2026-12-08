@@ -7,10 +7,7 @@ const healthUrl = `${appConfig.backendUrl}/health?depth=full`;
 const healthPollMs = 30_000;
 const healthTimeoutMs = 8000;
 
-/**
- * Null without a usable answer within the timeout, which the info panel reads as unavailable. It takes no query signal:
- * query-core aborts a fetch that read its signal once the last observer unmounts, as the indicator does when the panel opens.
- */
+/** Reads no query signal: opening the panel unmounts the indicator, and query-core would then abort the fetch. */
 async function fetchHealth(): Promise<HealthResponse | null> {
   try {
     const response = await fetch(healthUrl, { cache: 'no-store', signal: AbortSignal.timeout(healthTimeoutMs) });
@@ -24,7 +21,6 @@ async function fetchHealth(): Promise<HealthResponse | null> {
   }
 }
 
-/** Backend health status for the info panel; polls while that panel is open. */
 export const healthQueryOptions = () =>
   queryOptions({
     queryKey: ['health'],

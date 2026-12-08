@@ -3,12 +3,12 @@ import { cn } from '~/utils/cn';
 
 interface FoldingChevronProps {
   icon: IconComponent;
-  /** Set while the row's unseen badge holds its place: it then widens in, moving the badge aside, while its host marked `group/chevron-host` has the pointer or keyboard focus. */
+  /** Set while the unseen badge holds its place; hover or focus on a `group/chevron-host` widens it back in. */
   folded: boolean;
   className?: string;
 }
 
-/** The chevron at the end of a menu row, which gives its place to the row's unseen badge so every badge ends on one line. */
+/** Folds away for the row's unseen badge to keep every badge's end on one vertical line. */
 export function FoldingChevron({ icon: Icon, folded, className }: FoldingChevronProps) {
   return (
     <span

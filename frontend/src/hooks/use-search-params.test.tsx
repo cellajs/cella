@@ -8,7 +8,7 @@ import { defineFrontendModule } from '~/lib/module';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// The overlay keys come from the products' registered deep-link params, as the attachment module declares its own.
+// Overlay keys come from the registered deep-link params: this registers `attachmentDialogId`
 defineFrontendModule({
   name: 'attachments',
   owner: 'cella',

@@ -25,10 +25,7 @@ interface PickedOption {
   released?: string;
 }
 
-/**
- * Whether a filter still offers a value that adds to the search once `picked` applies: one that holds several values
- * (`onReplace`) with a value left, or a one-value filter with none chosen. While one does, a pick leaves the options open.
- */
+/** Whether, once `picked` applies, a many-value filter has an unchosen value or a one-value filter has none chosen. */
 const canAddFilter = (groups: SearchOptionGroup[], picked?: PickedOption) =>
   groups.some((group) => {
     if (!group.options.length) return false;
@@ -42,11 +39,7 @@ const connectedClass = tw(
   'ring-ring focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-offset-0 dark:bg-card border-transparent shadow-[0_8px_24px_-4px_rgb(0_0_0/0.16),0_24px_48px_-12px_rgb(0_0_0/0.2)] ring-2 dark:shadow-[0_12px_32px_rgb(0_0_0/0.6),0_32px_64px_rgb(0_0_0/0.55)]',
 );
 
-/**
- * The field from `sm` up: chips and input, with the options inside the field's own box below them, open for more picks
- * while a filter can take one. At rest it keeps one line, with "+N" for the chips that do not fit; in use it shows them
- * all, wrapping over the page below, so the bar around it never changes height.
- */
+/** Keeps one line with "+N" at rest; in use it wraps every chip over the page, keeping the bar's height. */
 export function InlineSearchChips({
   value,
   onSearch,
@@ -84,7 +77,7 @@ export function InlineSearchChips({
   const [isOpen, setIsOpen] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
 
-  // A chip can go from under its edit, such as by a reset, a recent search or the back button
+  // A reset, a recent search or the back button can remove the edited word from `words`
   if (wordEdit && !words.includes(wordEdit.word)) setWordEdit(null);
 
   const hasOptions = groups.some((group) => group.options.length > 0) || recents.length > 0;
@@ -92,7 +85,7 @@ export function InlineSearchChips({
   const hasChips = chips.length > 0 || words.length > 0;
   const hasSearch = hasChips || !!typingWord;
 
-  // On touch a chip press opens the options with no focus in the field: a tapped button takes none there
+  // On touch a chip press opens the options without focusing the field: a tapped button takes no focus
   const isInUse = hasFocus || isOpen;
   const { moreCount, hiddenClass } = useFittingChips(rowRef, [...chips.map(({ key }) => key), ...words], !isInUse);
 
@@ -104,7 +97,7 @@ export function InlineSearchChips({
     onSearchEnd?.(query);
   };
 
-  // With no focus in the field no blur reports a press outside it, as after a chip press on touch
+  // Without focus in the field, no blur reports a press outside it, e.g. after a chip press on touch
   useEventListener(
     'pointerdown',
     ({ target }) => {
@@ -113,7 +106,7 @@ export function InlineSearchChips({
     { enabled: isOpen && !hasFocus, capture: true },
   );
 
-  // Touch ends the search on a pick. Flushed so the blur below sees the options closed
+  // Flushed so the blur below sees the options closed
   const endOnTouch = () => {
     if (!isTouchInteraction()) return;
     flushSync(() => setIsOpen(false));
@@ -140,7 +133,7 @@ export function InlineSearchChips({
 
   const clearOrClose = () => {
     if (!hasSearch) {
-      // The input or this X, whichever a pointer or a key left focus on: its blur ends the field's use
+      // Blurring the focused input or X ends the field's use
       const focused = document.activeElement;
       if (focused instanceof HTMLElement && fieldRef.current?.contains(focused)) focused.blur();
       else close();
@@ -151,7 +144,7 @@ export function InlineSearchChips({
     endWordEdit(false);
     search.clearWords();
     onReset();
-    // The edit's input goes with its chip; otherwise focus stays where it is, the X now closing
+    // The edit's input goes with its chip; otherwise focus stays where it is, and the X now closes the field
     if (wasEditing) inputRef.current?.focus();
   };
 
@@ -167,7 +160,7 @@ export function InlineSearchChips({
     endWordEdit(true);
     setPickingKey(null);
     setIsOpen(false);
-    // Rendered within the tap, so the input takes focus inside the gesture: iOS opens its keyboard for no later focus
+    // Rendered within the tap: iOS opens its keyboard only for a focus inside the gesture
     flushSync(() => setWordEdit({ word: text, text }));
     wordInputRef.current?.focus();
     wordInputRef.current?.select();
@@ -191,7 +184,7 @@ export function InlineSearchChips({
       selection.recent.onPick();
       return setIsOpen(false);
     }
-    // Enter on the typed word ends the search, as in most search fields; touch drops its keyboard too, and that blur closes
+    // Enter on the typed word ends the search; on touch a blur of the input ends it and drops the keyboard
     if (selection.kind === 'text') {
       if (!isTouchInteraction()) return close();
       search.commitDraft();
@@ -201,7 +194,7 @@ export function InlineSearchChips({
     setPickingKey(null);
     // A suggestion replaces the word that found it
     search.abandonDraft();
-    // The options stay for a next pick while a filter can take one; touch ends the search on any pick
+    // The options stay open while a filter can take another value; touch ends the search on any pick
     if (canAddFilter(groups, { ...selection, released: pickingChip?.value })) endOnTouch();
     else setIsOpen(false);
   };
@@ -251,8 +244,7 @@ export function InlineSearchChips({
     >
       <Combobox<SearchSelection>
         {...searchComboboxProps}
-        // The options render inside the field's own box, so field and options move, resize and hide as one. `open` still
-        // tells Base UI they are there: Enter picks a highlighted option only while open
+        // The options render in the field's box; Base UI's Enter picks a highlighted option only while `open`
         inline
         open={isConnected}
         disabled={disabled}
@@ -273,8 +265,6 @@ export function InlineSearchChips({
               className={cn('absolute inset-x-0 top-0 h-auto min-h-10 flex-col items-stretch', isConnected ? connectedClass : edgeless && 'edgeless')}
             />
           }
-          // A press on the field's line ends a chip's picking and opens closed options again, as a fresh focus does; chips
-          // and the options below handle their own presses
           onClick={({ target }) => {
             if (!(target instanceof Element) || target.closest('button, [data-slot=chip], [data-slot=combobox-list]')) return;
             setPickingKey(null);
@@ -307,7 +297,7 @@ export function InlineSearchChips({
                     onRemove={() => removeWord(text)}
                     removeLabel={t('c:remove_resource', { resource: text })}
                     className="border-foreground-soft bg-background max-w-48 pr-0.5 pl-2.5"
-                    // A press on its X leaves focus in the edit: losing it would save the edit, and its chip would go before the click lands
+                    // Keeps focus in the edit: a blur saves it and unmounts this chip before the X's click arrives
                     onMouseDown={(event) => {
                       if (event.target !== wordInputRef.current) event.preventDefault();
                     }}

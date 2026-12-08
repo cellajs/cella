@@ -12,7 +12,6 @@ interface FilterChipProps {
   className?: string;
 }
 
-/** A filter's value as a chip; pressing it, when given `onPress`, offers the filter's other values. */
 export function FilterChip({ chip, isPicking = false, onPress, size, className }: FilterChipProps) {
   const { t } = useTranslation();
 
@@ -42,7 +41,7 @@ export function FilterChip({ chip, isPicking = false, onPress, size, className }
 
 interface WordChipProps {
   text: string;
-  /** The word as the list's syntax reads it; without one, the word as typed. */
+  /** The word as the list's syntax reads it; without `look`, the chip shows `text`. */
   look?: WordLook;
   onPress: () => void;
   onRemove: () => void;
@@ -50,7 +49,6 @@ interface WordChipProps {
   className?: string;
 }
 
-/** A finished search word as a chip; pressing it edits the word. */
 export function WordChip({ text, look, onPress, onRemove, size, className }: WordChipProps) {
   const { t } = useTranslation();
   const word = look?.label ?? text;
@@ -75,7 +73,6 @@ interface MoreChipsButtonProps {
   className?: string;
 }
 
-/** The "+N" of a one-line chips row, for the chips it hides. */
 export function MoreChipsButton({ count, size, onPress, className }: MoreChipsButtonProps) {
   const { t } = useTranslation();
 
@@ -84,7 +81,7 @@ export function MoreChipsButton({ count, size, onPress, className }: MoreChipsBu
       variant="secondary"
       size="xs"
       aria-label={t('c:counted_more', { count })}
-      // Focus comes with the click: a press that shows the hidden chips would land the click on the one in its place
+      // Focus waits for the click: a focus on press would show the hidden chips and move another chip under the pointer
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPress}
       className={cn('w-9 shrink-0 rounded-full px-0 tabular-nums', size === 'lg' ? 'h-7' : 'h-6', className)}

@@ -3,10 +3,7 @@ import { type KeyboardEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InputGroupButton } from '~/modules/ui/input-group';
 
-/**
- * Next/previous over a view's matching ids in view order, for a find that keeps the content around its matches; the ids
- * come from data, so unrendered virtualized items count. An id that leaves the list resets the position.
- */
+/** Steps through a view's matching ids in view order, unrendered virtualized items included. */
 export function useMatchSteps<Id>(ids: readonly Id[], onStep: (id: Id) => void) {
   const { t } = useTranslation();
   const [steppedId, setSteppedId] = useState<Id | null>(null);
@@ -37,7 +34,6 @@ export function useMatchSteps<Id>(ids: readonly Id[], onStep: (id: Id) => void) 
 
 type MatchSteps = Pick<ReturnType<typeof useMatchSteps<unknown>>, 'index' | 'total' | 'announcement' | 'next' | 'previous'>;
 
-/** Enter and Shift+Enter in the find field step through the matches. */
 export const stepOnEnter = (steps: MatchSteps) => (event: KeyboardEvent<HTMLInputElement>) => {
   if (event.key !== 'Enter' || !steps.total) return;
   event.preventDefault();
@@ -45,7 +41,7 @@ export const stepOnEnter = (steps: MatchSteps) => (event: KeyboardEvent<HTMLInpu
   else steps.next();
 };
 
-/** Where the current match is, with buttons to the next and previous; goes inside the find field. */
+/** Goes inside the find field. */
 export function FindSteps({ steps }: { steps: MatchSteps }) {
   const { t } = useTranslation();
 
@@ -55,7 +51,7 @@ export function FindSteps({ steps }: { steps: MatchSteps }) {
         {steps.total === 0 && t('c:no_results')}
         {steps.total > 0 && (steps.index >= 0 ? t('c:match_position', { current: steps.index + 1, total: steps.total }) : steps.total)}
       </span>
-      {/* Mouse down keeps focus in the field, so typing goes on after a step */}
+      {/* Mouse down keeps focus in the field: typing goes on after a step */}
       <InputGroupButton
         size="icon-sm"
         aria-label={t('c:previous')}

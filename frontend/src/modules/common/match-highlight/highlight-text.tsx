@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useMatchRanges } from '~/modules/common/match-highlight/match-scope';
 import { cn } from '~/utils/cn';
 
-/** `text` with the scope's terms wrapped in `<mark>`; an ancestor with `data-match-current` turns them into the current match. */
+/** Under an ancestor with `data-match-current`, the marks take the current-match style. */
 export function HighlightText({ text }: { text: string }): ReactNode {
   const ranges = useMatchRanges(text);
   if (!ranges.length) return text;
@@ -24,14 +24,14 @@ export function HighlightText({ text }: { text: string }): ReactNode {
 }
 
 interface MatchReasonProps {
-  /** Searched text whose column starts at `md`, such as the email beside a name. */
+  /** Searched text whose column is hidden below `md`. */
   text: string | null | undefined;
-  /** While it holds a match itself, the reason stays hidden. */
+  /** Text the row shows; a match in it hides the reason. */
   shownText: string;
   className?: string;
 }
 
-/** Below `md`, a muted line with a match the screen leaves out of view, so a row found by its hidden column shows why. */
+/** Below `md`, shows why a row matched when the match is in a hidden column. */
 export function MatchReason({ text, shownText, className }: MatchReasonProps) {
   const hasMatch = useMatchRanges(text ?? '').length > 0;
   const isShownMatch = useMatchRanges(shownText).length > 0;

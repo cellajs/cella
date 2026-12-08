@@ -19,7 +19,7 @@ vi.mock('~/modules/attachment/helpers/resolve-url', () => ({
 
 const { downloadGroupFiles } = await import('~/modules/common/blocknote/custom-elements/media/file-group-download');
 
-// Each url the fetch serves, by what it answers
+// The text the stubbed fetch answers, by URL
 const served = new Map<string, string>();
 const fetchFile = async (url: string) => {
   events.push(`fetch ${url}`);

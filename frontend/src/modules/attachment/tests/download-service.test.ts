@@ -8,7 +8,7 @@ const { batchDeleteAttachments } = vi.hoisted(() => ({
 
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), batchDeleteAttachments }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), error: vi.fn() } }));
-// The content-type filters the tier cases assert, whatever an app configures.
+// Fixes the content-type filters the tier cases assert, independent of the app's config.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const localBlobStorage = { ...actual.appConfig.localBlobStorage, allowedContentTypes: [], excludedContentTypes: ['video/*'] };
@@ -33,7 +33,7 @@ const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 const storedKeys = (id: string) => ({ original: `org-1/u/${id}.png`, preview: `org-1/u/${id}-preview.png`, thumbnail: `org-1/u/${id}-thumb.png` });
 const cachedRow = (id: string, overrides: Record<string, unknown> = {}) =>
   makeAttachment({ id, ...ctx, createdAt: '2026-11-01T00:00:00.000Z', keys: storedKeys(id), ...overrides });
-/** Writes the organization's list, as sync or a key link does. */
+/** Writes the organization's list the way sync or a key link does. */
 const cacheRows = (...rows: ReturnType<typeof cachedRow>[]) =>
   queryClient.setQueryData(attachmentQueryKeys.list.home(ctx.organizationId), { results: rows, totalSize: rows.length });
 const storedVariants = async (id: string) =>
@@ -95,7 +95,7 @@ describe('download service', () => {
     await vi.waitFor(async () => expect(await attachmentsDb.downloadQueue.get('att-2')).toBeUndefined());
   });
 
-  // A row queued with its local key finishes on the previews tier with nothing stored, and a finished row never revives once linked.
+  // A row queued with its local key finishes with nothing stored, and a finished row never revives once linked.
   it("queues an offline upload once its keys link, and caches that file's previews", async () => {
     offlineFilesStore.setState({ tier: 'previews' });
     const upload = cachedRow('att-upload', { keys: { original: 'blob:http://localhost:3000/0f8c1a52-7e3b-4c9d-9a1e-2b6f4d8c0e17' } });
@@ -118,7 +118,7 @@ describe('download service', () => {
     expect(await storedVariants('att-video')).toEqual(['preview', 'thumbnail']);
   });
 
-  // The user's tabs share one queue, each with its own cache, and the service starts before that cache is restored.
+  // Tabs share one queue but each has its own cache, and the service starts before the tab's cache is restored.
   it("leaves rows this tab's cache lacks for a tab that has them, and downloads the older rows behind them", async () => {
     offlineFilesStore.setState({ tier: 'previews' });
     await attachmentsDb.downloadQueue.bulkAdd([
@@ -136,8 +136,7 @@ describe('download service', () => {
     ]);
   });
 
-  // The service stores a file as the viewer shows it (converted) and evicts the uploader's raw copy: "Put in" and a
-  // download of a pasted .ts then read a PDF, of a .png WebP bytes.
+  // A converted file served for the original makes a pasted .ts download as a PDF and a .png as WebP bytes.
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['original', ['converted'], null],

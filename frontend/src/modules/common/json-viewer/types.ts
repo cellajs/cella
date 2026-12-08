@@ -32,18 +32,17 @@ export interface JsonViewerProps {
   collapseStringsAfterLength?: number | false;
   /** OpenAPI mode: 'spec' enables $ref navigation, 'schema' hides required arrays and shows labels */
   openapiMode?: 'spec' | 'schema';
-  /** Search text to highlight in keys and values */
   searchText?: string;
-  /** When true, expand all nodes regardless of defaultInspectDepth */
+  /** Overrides `defaultInspectDepth`. */
   expandAll?: boolean;
   /** The current search match (one of `matchRowPaths`); nodes along it expand and its row scrolls into view */
   searchMatchPath?: JsonPath | null;
-  /** Whether to show quotes around keys (default: true) */
+  /** Default: true */
   showKeyQuotes?: boolean;
   /** Schema mode: leaves out `description` and `refDescription` keywords (default: false) */
   hideDescriptions?: boolean;
-  /** Schema mode: renders a `ref` label and an `extendsRef` value from the full `$ref`, such as a link (default: the schema name) */
+  /** Schema mode: renders a `ref` label and an `extendsRef` value from the full `$ref` (default: the schema name) */
   renderRef?: (ref: string) => ReactNode;
-  /** Schema mode: renders the text of a description, which reads as a prose line under its field (default: the text) */
+  /** Schema mode: renders a description's text under its field (default: the text) */
   renderDescription?: (text: string) => ReactNode;
 }

@@ -8,7 +8,7 @@ export type ShareMarkFields = { shared: boolean; shareEndsAt: string | null };
 /** The fields `~share` and `~unshare` write, which their answer brings into a cached row. */
 export const shareMarkKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareMarkFields)[];
 
-/** `~share` refusing an end that has passed: the share with that end is over. */
+/** True when `~share` refuses an end that has passed: the share with that end is over. */
 export const isPassedEndRefusal = (error: unknown) => error instanceof ApiError && error.status === 400 && error.field === 'shareEndsAt';
 
 /** `ended` once the end has passed: the row keeps its code, and its link opens nothing. */
@@ -20,7 +20,7 @@ export const shareStatus = ({ shared, shareEndsAt }: ShareMarkFields): 'none' | 
 /** `setTimeout` runs a longer delay at once. */
 const maxTimerDelay = 2 ** 31 - 1;
 
-/** `shareStatus` of a shown row, which turns to ended as its end passes. */
+/** `shareStatus` that re-renders to `ended` when the end passes. */
 export const useShareStatus = (row: ShareMarkFields) => {
   const status = shareStatus(row);
   const [, setChecks] = useState(0);
@@ -34,7 +34,7 @@ export const useShareStatus = (row: ShareMarkFields) => {
 };
 
 /**
- * Whether a tenant kind of the app shares with the public. No response tells a member the kind of the tenant at hand:
- * the control shows while any kind shares, and the server refuses a share in a kind that does not.
+ * True while any tenant kind shares publicly: no response tells a member the kind of the tenant at hand.
+ * The server refuses a share in a kind that does not.
  */
 export const publicSharingOn = tenantKindValues.some((kind) => appConfig.tenantKinds[kind].publicSharing);

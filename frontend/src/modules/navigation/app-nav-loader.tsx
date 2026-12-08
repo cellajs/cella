@@ -11,12 +11,12 @@ import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { Spinner } from '~/modules/ui/spinner';
 import { cn } from '~/utils/cn';
 
-// Requests have no client timeout, so one that never settles (often after a phone wakes) would keep the spinner going.
+// Requests have no client timeout: a hung request, often after a phone wakes, would keep the spinner going.
 const loadingBreakerMs = 15_000;
 
 const popTransition = { opacity: { duration: 0.15 }, scale: { type: 'spring', stiffness: 300, damping: 17 } } as const;
 
-/** Whether a mouse is over, or keyboard focus is on, the link or button around `ref`. */
+/** Whether the link or button around `ref` has a mouse over it or keyboard focus. */
 function useControlHint(ref: RefObject<HTMLElement | null>) {
   const [isHinted, setIsHinted] = useState(false);
 
@@ -27,7 +27,7 @@ function useControlHint(ref: RefObject<HTMLElement | null>) {
     let isHovered = false;
     let isFocused = false;
     const update = () => setIsHinted(isHovered || isFocused);
-    // A tap also fires pointerenter, and nothing fires the leave until the next tap elsewhere
+    // A tap also fires `pointerenter`, and `pointerleave` waits for the next tap elsewhere
     const onPointerEnter = (event: PointerEvent) => {
       isHovered = event.pointerType === 'mouse';
       update();
@@ -60,7 +60,7 @@ function useControlHint(ref: RefObject<HTMLElement | null>) {
   return isHinted;
 }
 
-/** The app's logo mark as a nav icon, a size up from the line icons so the mark reads at nav bar size. Hover or keyboard focus pops in a home icon: the button only goes home. */
+/** Hover or keyboard focus swaps the logo mark for a home icon: the button only goes home. */
 export function AppIcon({ className }: { className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const showHome = useControlHint(ref);
@@ -83,7 +83,7 @@ export function AppIcon({ className }: { className?: string }) {
   );
 }
 
-/** Brand intro on first load, then the item's icon, swapped for a spinner while queries or navigation are in flight. */
+/** Brand intro on first load, then the item's icon, or a spinner while queries or navigation are in flight. */
 export function AppNavLoader({ className, icon: Icon }: { className?: string; icon: IconComponent }) {
   const queryClient = useQueryClient();
   const hasLoaded = useDelayedFlag(true, 3000);
@@ -91,11 +91,11 @@ export function AppNavLoader({ className, icon: Icon }: { className?: string; ic
 
   const isFetching = useIsFetching();
 
-  // The router owns this flag and resets it on every load outcome, including aborted and superseded ones.
+  // The router resets this flag on every load outcome, aborted and superseded loads included.
   const navLoading = useRouterState({ select: (state) => state.status === 'pending' });
   const isLoadingRaw = isFetching > 0 || navLoading;
 
-  // Back to the icon after loadingBreakerMs of unbroken loading; the spinner returns once everything has settled.
+  // Back to the icon after `loadingBreakerMs` of unbroken loading; the breaker resets once all loading has settled.
   const breakerOpen = useDelayedFlag(isLoadingRaw, loadingBreakerMs);
   const warnStuck = useEffectEvent(() => {
     const stuckQueries = queryClient

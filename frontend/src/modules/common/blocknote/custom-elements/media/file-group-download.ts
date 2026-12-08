@@ -14,7 +14,7 @@ import { formatList } from '~/utils/format-list';
 import { abortable } from '~/utils/wait-for';
 
 export interface GroupDownloadOptions {
-  /** The zip's name without `.zip`; without one it is named by the date. */
+  /** The zip's name without `.zip`; a missing name falls back to the date. */
   zipName?: string;
   signal: AbortSignal;
   /** Called with the bytes fetched so far. */
@@ -26,7 +26,6 @@ type FetchedFile = ZipFile & { bytes: Uint8Array<ArrayBuffer>; type: string };
 // Of what a group holds, only SVG shrinks under deflate: pictures, video, PDF and Office files are compressed already
 const deflates = (name: string, mimeType: string) => mimeType === 'image/svg+xml' || (!mimeType && /\.svg$/i.test(name));
 
-/** A body's bytes in one buffer, each chunk's length reported as it arrives. */
 async function readBody(body: ReadableStream<Uint8Array<ArrayBuffer>>, onChunk: (length: number) => void) {
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let length = 0;
@@ -45,7 +44,7 @@ async function readBody(body: ReadableStream<Uint8Array<ArrayBuffer>>, onChunk: 
   return bytes;
 }
 
-/** A file's bytes and the content type it was served with; null when it cannot be fetched. An abort throws. */
+/** Null when the file cannot be fetched; an abort throws. */
 async function fetchFile(url: string, signal: AbortSignal, onChunk: (length: number) => void) {
   try {
     const response = await fetch(url, { signal });
@@ -104,7 +103,7 @@ export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: 
     target = largeGroup ? await openZipTarget(fileName) : undefined;
     if (target === null) return;
 
-    // All at once: the presigned URLs then come in one request
+    // All at once: the presigned URLs come in one request
     const urls = await abortable(Promise.all(files.map(({ props }) => resolveOriginalFileUrl(props, media))), signal);
     const missing: string[] = [];
     const taken = takenPaths();

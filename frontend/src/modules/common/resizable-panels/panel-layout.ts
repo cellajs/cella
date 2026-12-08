@@ -1,4 +1,4 @@
-// Pure width logic: no DOM, so every rule here runs in a plain unit test. Rules & examples → resizable-panels.md
+// No DOM: every rule here runs in a plain unit test. Rules and examples: resizable-panels.md
 
 export interface PanelConfig {
   id: string;
@@ -37,7 +37,7 @@ export interface DragState {
 
 interface FitInput {
   panels: PanelConfig[];
-  /** The user's widths: at or below `collapsedWidth` is a panel they closed, and anything unusable counts as `minWidth` */
+  /** The user's widths: at or below `collapsedWidth` marks a closed panel; an unusable value counts as `minWidth` */
   chosen: Record<string, number>;
   /** Panels an earlier fit closed, oldest first */
   autoCollapsed: string[];
@@ -49,10 +49,10 @@ interface FitInput {
   keep?: string[];
 }
 
-// F4: without this margin a classic scrollbar appearing could close a panel, shorten the page, remove the scrollbar and reopen it
+// F4: without this margin, a classic scrollbar could close a panel and, once the scrollbar goes, reopen it
 const restoreMargin = 24;
 
-// G2: past this width a shrinking victim collapses; before it, it holds minWidth
+// G2: a shrinking victim holds `minWidth` until its width drops below this point, then collapses
 const collapseSnapPoint = (panel: PanelConfig) => (panel.collapsedWidth + panel.minWidth) / 2.2;
 
 function collapseProgress(panel: PanelConfig, rawWidth: number): number {
@@ -61,7 +61,7 @@ function collapseProgress(panel: PanelConfig, rawWidth: number): number {
   return (panel.minWidth - rawWidth) / (panel.minWidth - snapPoint);
 }
 
-/** Shares `available` by `weights`: whoever a share would take below `minWidth` holds it, and the others share the rest exactly. */
+/** Shares `available` by `weights`; a panel whose share falls below `minWidth` gets `minWidth`. */
 export function distributeWidths(panels: PanelConfig[], weights: Record<string, number>, available: number): Record<string, number> {
   const widths: Record<string, number> = {};
   const totalWeight = (group: PanelConfig[]) => group.reduce((sum, panel) => sum + weights[panel.id], 0);
@@ -83,14 +83,14 @@ export function distributeWidths(panels: PanelConfig[], weights: Record<string, 
   const total = totalWeight(rest);
   let given = 0;
   rest.forEach((panel, index) => {
-    // Unrounded: a row refits on every pixel of a resize, and rounding down each time would hand the last panel a pixel per refit
+    // Unrounded: rounding down on every refit during a resize would hand the last panel a pixel each time
     widths[panel.id] = index === rest.length - 1 ? free - given : (free * weights[panel.id]) / total;
     given += widths[panel.id];
   });
   return widths;
 }
 
-/** Idempotent and DOM-free: dragging backward re-evaluates from initialWidths and reverses. */
+/** Idempotent: dragging backward re-evaluates from `initialWidths` and reverses. */
 export function resolveLayout(panels: PanelConfig[], drag: DragState, dx: number): LayoutResult {
   const { separatorIndex, initialWidths, collapsedAtStart, autoFill, mustFit } = drag;
   const widths = { ...initialWidths };
@@ -153,7 +153,7 @@ export function resolveLayout(panels: PanelConfig[], drag: DragState, dx: number
 
   // G9 phase 2: collapse victims nearest first, only once all are at min
   if (remaining > 0) {
-    // G10: overflow gets a free expand from trailing gap, so the block is autoFill only
+    // G10: only autoFill blocks the direct victim, because overflow gets a free expand from the trailing gap
     const directVictimBlocked = autoFill && !mustFit && isExpandingFromCollapsed && totalFreed < expandCost;
     for (const victimIndex of victimIndices) {
       const victim = panels[victimIndex];
@@ -176,7 +176,6 @@ export function resolveLayout(panels: PanelConfig[], drag: DragState, dx: number
       }
 
       if (rawWidth >= collapseSnapPoint(victim)) {
-        // Layout freezes at minWidth inside the collapse zone
         widths[victim.id] = victim.minWidth;
         break;
       }
@@ -201,7 +200,7 @@ export function resolveLayout(panels: PanelConfig[], drag: DragState, dx: number
       widths[grower.id] = growerInitialWidth + growDelta;
     }
 
-    // F7: not funded yet, so the gate holds
+    // F7: the gate holds until the freed width funds the expand
     if (mustFit && isExpandingFromCollapsed && totalFreed + collapseFreed < expandCost) {
       hints.push({ panelId: grower.id, side: draggingLeft ? 'left' : 'right', mode: 'expand', progress: 1, reach: 0 });
       const neighbour = panels[draggingLeft ? separatorIndex : separatorIndex + 1];
@@ -218,7 +217,6 @@ export function resolveLayout(panels: PanelConfig[], drag: DragState, dx: number
 /** The ideal width of an expanded panel, as a factor of its `minWidth` (G6). */
 export const idealWidthFactor = 1.25;
 
-/** Whether the panels fit `room` with every open one at `minWidth`; a closed panel counts its strip (G6). */
 export function fitsAtMinWidth(panels: PanelConfig[], widths: Record<string, number>, room: number) {
   const need = panels.reduce((sum, panel) => {
     const closed = panel.collapsible && (widths[panel.id] ?? panel.minWidth) <= panel.collapsedWidth;
@@ -227,7 +225,7 @@ export function fitsAtMinWidth(panels: PanelConfig[], widths: Record<string, num
   return need <= room;
 }
 
-/** Must-fit layout from what the user chose: closes panels until the row fits, reopens them when room returns, and shares the rest exactly. Valid for any stored value. */
+/** Closes panels until the row fits and reopens them when room returns; accepts any stored value. */
 export function fitPanels({ panels, chosen, autoCollapsed, available, recency = [], keep = [] }: FitInput) {
   const chosenWidth = (panel: PanelConfig) => {
     const width = chosen[panel.id];

@@ -5,18 +5,17 @@ import type { SearchChip, SearchOption, SearchOptionGroup } from '~/modules/comm
 /** One value a filter offers; the chosen values mark it selected. */
 type FilterOption<V extends string> = Omit<SearchOption, 'value' | 'isSelected'> & {
   value: V;
-  /** The chip's icon while the value is chosen; none leaves the chip without one. */
+  /** The chip's icon while the value is chosen; when absent, the chip has no icon. */
   chipIcon?: ReactNode;
 };
 
 interface FilterSource<V extends string> {
-  /** The group's key, and the `group` of each chip. */
   key: string;
   label: string;
   options: FilterOption<V>[];
 }
 
-/** A filter's group and the chips of its chosen values, for the caller to extend with the group's extras and the chips' looks. */
+/** The caller extends the group with its extras and the chips with their looks. */
 interface BuiltFilter {
   group: SearchOptionGroup;
   chips: SearchChip[];
@@ -25,7 +24,7 @@ interface BuiltFilter {
 const selectable = <V extends string>(options: FilterOption<V>[], isChosen: (value: V) => boolean): SearchOption[] =>
   options.map(({ chipIcon: _, ...option }) => ({ ...option, isSelected: isChosen(option.value) }));
 
-/** A chosen value's chip, labelled by its option, or by the value itself while no option names it, such as before the options are read. */
+/** The chip shows the value itself while no option names it, e.g. before the options are read. */
 const chipOf = <V extends string>(key: string, options: FilterOption<V>[], value: V, onRemove: () => void): SearchChip => {
   const option = options.find((entry) => entry.value === value);
   return { key: `${key}:${value}`, group: key, value, label: option?.label ?? value, icon: option?.chipIcon, onRemove };
@@ -50,7 +49,7 @@ export function oneValueFilter<V extends string>({
   };
 }
 
-/** A filter of several values, which widen each other; a swap to a value already chosen only drops the first. */
+/** A filter of several values, which widen each other. */
 export function manyValuesFilter<V extends string>({
   key,
   label,
@@ -58,7 +57,7 @@ export function manyValuesFilter<V extends string>({
   values,
   onChange,
 }: FilterSource<V> & { values: V[]; onChange: (values: V[]) => void }): BuiltFilter {
-  // The options' order, then the chosen values no option names as they were given: equal filters make equal URLs
+  // Sorts by the options' order, unnamed values last in their given order: equal filters make equal URLs
   const ordered = (next: V[]) => [
     ...options.flatMap((option) => (next.includes(option.value) ? [option.value] : [])),
     ...next.filter((value) => !options.some((option) => option.value === value)),

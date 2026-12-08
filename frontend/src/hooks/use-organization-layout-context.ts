@@ -1,16 +1,13 @@
 import { type RegisteredRouter, type RouterState, useRouterState } from '@tanstack/react-router';
 
-// Finds the match by its context shape: importing the layout route would make a route file and a component import each other (breaks Vite HMR).
+// Matched by context shape: importing the layout route would create an import cycle that breaks Vite HMR
 const findOrganizationContext = (matches: RouterState<RegisteredRouter['routeTree']>['matches']) => {
   for (const { context } of matches) {
     if (context && 'organizationId' in context) return context;
   }
 };
 
-/**
- * Organization and tenant ids from the nearest route that provides them; throws when no match carries them.
- * Selects primitives because match context is rebuilt on every navigation, search-only ones included.
- */
+/** Selects primitives: match context is rebuilt on every navigation, also on a search-only one. */
 export const useOrganizationLayoutContext = (): { organizationId: string; tenantId: string } => {
   const organizationId = useRouterState({ select: (state) => findOrganizationContext(state.matches)?.organizationId });
   const tenantId = useRouterState({ select: (state) => findOrganizationContext(state.matches)?.tenantId });

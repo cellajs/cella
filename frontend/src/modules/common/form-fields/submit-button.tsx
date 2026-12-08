@@ -11,7 +11,7 @@ interface SubmitButtonProps extends Omit<ButtonProps, 'type'> {
   icon?: ReactNode;
 }
 
-/** Form submit button that warns when offline; `icon` swaps to a spinner on loading, otherwise the spinner overlays the button. */
+/** With `icon`, loading swaps the icon for a spinner; without, the spinner overlays the button. */
 export function SubmitButton({ onClick, children, allowOffline, loading, disabled, icon, ...props }: SubmitButtonProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
@@ -19,7 +19,7 @@ export function SubmitButton({ onClick, children, allowOffline, loading, disable
   const showOfflineWarning = !allowOffline && !isOnline;
 
   const handleClick: MouseEventHandler<HTMLButtonElement> = (event) => {
-    // `Button` is not `loading` when the spinner replaces an icon: the busy click is refused here.
+    // With `icon`, `Button` is not `loading`: this handler refuses the busy click.
     if (loading) return event.preventDefault();
     if (showOfflineWarning) {
       event.preventDefault();

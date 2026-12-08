@@ -26,7 +26,7 @@ export const offlineFilesTierText = {
 const lastIndex = offlineFilesTiers.length - 1;
 const budgets = offlineFilesTiers.map((tier) => offlineFilesRules(tier).budget);
 
-/** A slight overshoot, so the thumb and the caret settle on a stop. */
+/** A slight overshoot: the thumb and the caret settle on a stop. */
 const snapEase = 'ease-overshoot';
 
 const stopPercent = (index: number) => (index / lastIndex) * 100;
@@ -41,11 +41,7 @@ function trackPercent(bytes: number) {
   return 100;
 }
 
-/**
- * The offline files tier of this device. The track draws what is stored against each tier's budget. At rest the balloon
- * below says how full the tier is; while the slider is hovered, dragged or focused, it explains the stop it points at. A
- * tier that removes stored files waits for a confirmation, any other applies at once.
- */
+/** A tier that removes stored files waits for a confirmation; any other applies at once. */
 export function OfflineFilesSetting() {
   const { t } = useTranslation();
   const descriptionId = useId();
@@ -112,7 +108,7 @@ export function OfflineFilesSetting() {
     return `${label}. ${t('c:offline_files.usage', { used: formatBytes(stored), budget: formatBytes(budgets[index]) })}`;
   };
 
-  // Every state stays mounted in one cell; the leaving one fades out fast and the next fades in just after, so two texts never cross
+  // The leaving state fades out fast and the next fades in just after: two texts never cross.
   const fadeClass = (active: boolean) =>
     cn(
       'col-start-1 row-start-1 transition-opacity',

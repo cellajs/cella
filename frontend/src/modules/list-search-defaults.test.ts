@@ -19,8 +19,7 @@ const cases: Array<{ name: string; parse: Parse; defaults: Record<string, unknow
 ];
 
 describe('list search defaults', () => {
-  // An old bookmark can name a sort column or filter value that no longer exists: the list opens on its defaults.
-  // A stripped URL restores the view's own default, which can differ from the API's.
+  // A stripped URL or a stale bookmark opens the list on the view's defaults, which can differ from the API's.
   it.each(cases)('$name reads an absent orderBy as its default', ({ parse, defaults }) => {
     expect(parse({})).toMatchObject({ orderBy: defaults.orderBy });
   });

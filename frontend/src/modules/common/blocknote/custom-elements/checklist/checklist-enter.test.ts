@@ -7,7 +7,7 @@ import { handleChecklistItemEnter } from '~/modules/common/blocknote/custom-elem
 const makeEditor = () => BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checkedExtension()] });
 
 describe('handleChecklistItemEnter', () => {
-  // The handler defers caret placement with setTimeout; fake timers keep that DOM-only work off a torn-down headless editor.
+  // The handler places the caret in a setTimeout; fake timers keep that DOM work off a torn-down headless editor.
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -25,7 +25,6 @@ describe('handleChecklistItemEnter', () => {
     expect(blocks[1].type).toBe('checklistItem');
     expect(JSON.stringify(blocks[0].content)).toContain('hello');
     expect(JSON.stringify(blocks[1].content)).toBe('[]');
-    // The new item must not reuse the original checkboxId.
     const ids = blocks.map((b) => (b.props as { checkboxId?: string }).checkboxId);
     expect(ids[1]).toBeTruthy();
     expect(ids[1]).not.toBe(ids[0]);

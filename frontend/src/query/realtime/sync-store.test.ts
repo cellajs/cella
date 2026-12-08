@@ -31,7 +31,7 @@ describe('sync-store adoptGeneration', () => {
     expect(syncStore.getState().getOrgSeq('org-1', 'attachment')).toBe(40);
     expect(syncStore.getState().refetchDueAt).toBeNull();
 
-    // Another generation: the books were rebuilt, and no cursor of before says anything about them.
+    // Another generation: the books were rebuilt, and no earlier cursor holds for them.
     syncStore.getState().adoptGeneration(4, 10_000);
 
     const store = syncStore.getState();
@@ -39,7 +39,7 @@ describe('sync-store adoptGeneration', () => {
     expect(store.getOrgSeq('org-1', 'attachment')).toBe(0);
     expect(store.getChannelSeq('org-1', 'c1', 'attachment')).toBe(0);
     expect(store.refetchDueAt).not.toBeNull();
-    // Signal versions go too: rebuilt books may count them again from 0, so the catchup after the reset runs each once.
+    // Signal versions reset too: rebuilt books may count them again from 0, and the next catchup runs each once.
     expect(store.getSignalVersion('org-1', 'channel.deleted')).toBe(0);
   });
 });

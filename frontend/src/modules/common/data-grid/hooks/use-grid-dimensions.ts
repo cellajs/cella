@@ -3,9 +3,9 @@ import { getScrollParent, viewportTopOf } from '~/utils/scroll-parent';
 
 interface GridDimensions {
   viewportHeight: number;
-  /** Scroll offset into the grid, clamped to its height and rounded to scrollStep. */
+  /** Scroll offset into the grid, clamped to its height and rounded to `scrollStep`. */
   scrollTop: number;
-  /** False until the first layout measurement commits; the placeholder numbers below are not viewport geometry. */
+  /** False until the first measurement commits: before it, `viewportHeight` and `scrollTop` are placeholders. */
   measured: boolean;
 }
 
@@ -16,17 +16,14 @@ interface GridDimensionsResult extends GridDimensions {
 const initialDimensions: GridDimensions = { viewportHeight: 1, scrollTop: 0, measured: false };
 const getServerSnapshot = () => initialDimensions;
 
-/**
- * scrollTop is rounded to this step, so scrolling commits a snapshot at most once per step. The row window shifts by at
- * most half a step (16px), well inside the four-row overscan of useViewportRows (140px at the 35px default row height).
- */
+/** Scrolling commits at most once per step; the 16px rounding error stays inside the overscan of `useViewportRows`. */
 const scrollStep = 32;
 
-/** Row-virtualization dimensions from an explicit or nearest scroll container; CSS owns column sizing. */
+/** Measures the scroll container for row virtualization only: CSS sizes the columns. */
 export function useGridDimensions(scrollContainerRef?: RefObject<HTMLElement | null>, enableRowVirtualization = true): GridDimensionsResult {
   const gridRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<GridDimensions>(initialDimensions);
-  // The notifier from useSyncExternalStore's subscribe lives in a ref, so the layout effect does not re-run when subscribe is re-invoked.
+  // The layout effect reads the notifier from this ref and does not re-run when `subscribe` runs again.
   const notifyRef = useRef<() => void>(() => {});
 
   const subscribe = (onStoreChange: () => void) => {
@@ -44,7 +41,7 @@ export function useGridDimensions(scrollContainerRef?: RefObject<HTMLElement | n
     const { ResizeObserver } = window;
     const grid = gridRef.current;
 
-    // Don't break in Node.js (SSR), jsdom, and browsers that don't support ResizeObserver
+    // SSR, jsdom and some browsers have no `ResizeObserver`.
     if (ResizeObserver == null || grid == null) return;
 
     const scrollContainer = scrollContainerRef?.current ?? getScrollParent(grid);
@@ -57,24 +54,22 @@ export function useGridDimensions(scrollContainerRef?: RefObject<HTMLElement | n
       notifyRef.current();
     };
 
-    // rAF throttle batches rapid scroll / resize calls into one frame.
     let rafId = 0;
     const scheduleUpdate = (fn: () => void) => {
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(fn);
     };
 
-    /** Read scroll measurements; returns `prev` while the inputs of the row window are unchanged. */
     const measureScroll = (prev: GridDimensions): GridDimensions => {
       const rect = grid.getBoundingClientRect();
       const viewportHeight = isWindowScroll ? window.innerHeight : scrollContainer.clientHeight;
       const viewportTop = viewportTopOf(scrollContainer);
 
-      // Clamped to the grid's own range, so scrolling while the grid is out of view leaves the snapshot unchanged.
+      // Clamped: scrolling while the grid is out of view leaves the snapshot unchanged.
       const offset = Math.min(Math.max(0, viewportTop - rect.top), rect.height);
       const scrollTop = Math.round(offset / scrollStep) * scrollStep;
 
-      // Skip rerenders when nothing changed, but never while unmeasured: the first measurement must commit even if it matches the placeholders.
+      // The first measurement commits even when it matches the placeholders.
       if (prev.measured && prev.viewportHeight === viewportHeight && prev.scrollTop === scrollTop) return prev;
 
       return { viewportHeight, scrollTop, measured: true };

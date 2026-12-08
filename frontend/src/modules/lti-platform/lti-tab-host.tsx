@@ -9,10 +9,7 @@ import { LtiLaunchFrame } from '~/modules/lti-platform/launch-frame';
 import { useLtiTabs } from '~/modules/lti-platform/lti-tabs';
 import { Button } from '~/modules/ui/button';
 
-/**
- * The LTI tool's tab `tabId` names in a channel, in a launch frame; else why the channel's tabs could not be read. A tab
- * the list read on mount does not hold, gone or switched off, sends the person to the channel's layout and its landing tab.
- */
+/** A tab gone or switched off sends the person to the channel's landing tab. */
 export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -20,7 +17,7 @@ export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId
   const layoutPath = useRouterState({ select: (state) => state.matches.at(-2)?.fullPath });
   const { tabs, query } = useLtiTabs(channel, { fresh: true });
   const tab = tabs.find(({ id }) => id === tabId);
-  // Judged on a list read since the host mounted: a cached one may predate a tab someone just shared a link to
+  // Judged on a list read since mount: a cached list may predate a tab someone just shared a link to
   const gone = query.isFetchedAfterMount && !query.isFetching && !tab;
 
   useEffect(() => {
@@ -28,7 +25,7 @@ export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId
     if (gone && layoutPath) navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
   }, [gone, layoutPath]);
 
-  // A click on this tab while it is open loads the same address again, and launches again: Canvas reloads its page then
+  // A click on the open tab launches again: Canvas reloads its page on such a click
   const [visit, setVisit] = useState(0);
   useEffect(
     () =>

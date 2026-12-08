@@ -12,13 +12,13 @@ import { classifyText, excerptLength, fileBaseName, type InsertedContent, unixLi
 import { repairTables } from '~/modules/common/blocknote/helpers/table-repair';
 import type { AnyBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
-/** How a text file goes back into a document: a table, Markdown, formatted text a paste kept as BlockNote's HTML, code kept verbatim in a language, or plain text read for what it is. */
+/** How a text file goes back into a document; `formatted` is the BlockNote HTML a paste was saved as. */
 export type TextFormat = { type: 'table' } | { type: 'markdown' } | { type: 'formatted' } | { type: 'code'; language: string } | { type: 'text' };
 
-/** The first line of a file of formatted text a paste makes, which stored files carry: it tells the file from HTML code, and a browser reads it as UTF-8. */
+/** Tells a formatted-text file from HTML code and makes a browser read it as UTF-8. Stored files start with it. */
 export const formattedTextHeader = '<!doctype html><meta charset="utf-8"><meta name="generator" content="BlockNote">';
 
-/** A text file's format, by its name's extension before its content type: any extension but a table's, Markdown's or plain text's names code; HTML that starts with `formattedTextHeader` is formatted text. */
+/** Decides by extension before content type; an extension that names no table, Markdown or plain text means code. */
 export const textFormatOf = (name: string, mimeType?: string, excerpt?: string): TextFormat | undefined => {
   if (!isTextFile(mimeType, name)) return undefined;
   const type = textFileTypeOf(name) ?? mimeType ?? '';
@@ -30,7 +30,7 @@ export const textFormatOf = (name: string, mimeType?: string, excerpt?: string):
   return { type: 'code', language: extensionLanguage(extension) };
 };
 
-/** The name of a text file's format, for its size line: Markdown, CSV, a language's; undefined for plain text, a language without a name and any other file. */
+/** Format name for a text file's size line; undefined for plain text, an unnamed language and any other file. */
 export const textFormatName = (name: string, mimeType?: string, excerpt?: string): string | undefined => {
   const format = textFormatOf(name, mimeType, excerpt);
   switch (format?.type) {
@@ -47,16 +47,16 @@ export const textFormatName = (name: string, mimeType?: string, excerpt?: string
   }
 };
 
-// By what its preview shows: a table's header and five rows, the first lines of code.
+// Sized to what a preview shows, e.g. a table's header and five rows
 const excerptLines: Record<TextFormat['type'], number> = { table: 6, markdown: 10, formatted: 8, code: 8, text: 4 };
 
 // A byte order mark before a Markdown heading makes it a paragraph
 const withoutBom = (text: string) => text.replace(/^\uFEFF/, '');
 
-// A cut between the two halves of a character would leave half of it, which no text holds
+// A cut inside a surrogate pair would leave half a character, which is no valid text
 const sliceWhole = (text: string, length: number) => text.slice(0, /[\uD800-\uDBFF]/.test(text[length - 1] ?? '') ? length - 1 : length);
 
-// A cut inside an element's tag closes it again with nothing in it; a line break, a rule or a picture shows without text
+// Drops the empty elements a cut leaves at the end; a line break, a rule or a picture shows without text and stays
 const dropEmptyEnd = (parent: Node) => {
   const last = parent.lastChild;
   if (!(last instanceof Element) || /^(BR|HR|IMG)$/.test(last.tagName)) return;
@@ -75,7 +75,7 @@ const closedCut = (html: string, body: HTMLElement) => {
   return '';
 };
 
-// As a preview draws it: BlockNote's wrappers and attributes dropped, a top-level element a line, a first one past `excerptLength` cut and closed again
+// One top-level element per line, as a preview draws it, without BlockNote's wrappers and attributes
 const formattedExcerpt = (html: string) => {
   const { body } = document.implementation.createHTMLDocument('');
   body.innerHTML = html;
@@ -94,10 +94,10 @@ const formattedExcerpt = (html: string) => {
   return excerpt;
 };
 
-/** The start of a text file its block keeps: whole lines up to its format's count and `excerptLength` characters; only a longer first line is cut. */
+/** Whole lines up to the format's count and `excerptLength` characters; only a longer first line is cut. */
 export const excerptOf = (content: string, format: TextFormat) => {
   const text = withoutBom(content);
-  // Its header does not count: it tells the format
+  // `formattedTextHeader` tells the format and does not count toward the excerpt's length
   if (text.startsWith(formattedTextHeader)) return `${formattedTextHeader}\n${formattedExcerpt(text.slice(formattedTextHeader.length))}`;
   let end = 0;
   for (let line = 0; line < excerptLines[format.type] && end < text.length; line++) {
@@ -109,7 +109,7 @@ export const excerptOf = (content: string, format: TextFormat) => {
   return text.slice(0, end);
 };
 
-/** An excerpt as its preview shows it, with `\n` line ends. Where the file goes on, a last line without its end is left out: an excerpt stored as a set number of characters ends inside a line. */
+/** Drops an unended last line while the file goes on: a stored excerpt can end inside a line. */
 export const excerptPreview = (excerpt: string, size: number) => {
   const truncated = !size || new TextEncoder().encode(excerpt).length < size;
   const unix = unixLines(withoutBom(excerpt));
@@ -158,7 +158,7 @@ const firstDeclaredName = (text: string) =>
     text.slice(0, nameScanChars),
   )?.[1];
 
-/** The name content gives its file, before the extension: the first declared name of code, the first heading of Markdown. */
+/** File name without extension, from code's first declared name or Markdown's first heading. */
 export const nameFromContent = (content: { type: InsertedContent['type']; text: string; language?: string }): string | undefined => {
   if (content.type === 'markdown') return fileBaseName(firstMarkdownHeading(content.text));
   if (content.type !== 'code' || content.language === 'json' || content.language === 'jsonc') return undefined;
@@ -179,7 +179,7 @@ const readsBack = (blocks: InsertedBlocks, read: () => InsertedBlocks) => {
   }
 };
 
-// A top-level element a line, parsed in a document of its own: a person reading the file finds the blocks
+// One top-level element per line: a person reading the file finds the blocks
 const htmlLines = (html: string) => {
   const { body } = document.implementation.createHTMLDocument('');
   body.innerHTML = html;
@@ -189,13 +189,13 @@ const htmlLines = (html: string) => {
 // BlockNote throws on some tables as their HTML writes them, and lays others out unlike a browser
 const htmlBlocks = (editor: AnyBlockNoteEditor, html: string): InsertedBlocks => editor.tryParseHTMLToBlocks(repairTables(html));
 
-// BlockNote's lossy HTML writes a block nested under a list item after the list, marked with its depth: it goes back into that item
+// Moves a block back into its list item: BlockNote's lossy HTML writes it after the list, marked with its depth
 const nestedLossyHtml = (html: string) => {
   if (!html.includes('data-nesting-level')) return html;
   const { body } = document.implementation.createHTMLDocument('');
   body.innerHTML = html;
   const levelOf = (element: Element | null, fallback = 0) => Number(element?.getAttribute('data-nesting-level') ?? fallback);
-  // The last list item at each depth, as the document reads so far
+  // The last list item seen at each depth
   const items: Element[] = [];
   for (const element of [...body.children]) {
     const list = element.matches('ul, ol');
@@ -217,7 +217,7 @@ const nestedLossyHtml = (html: string) => {
 
 const mediaContentTypes = [...mediaBlockTypes].map((type) => `[data-content-type="${type}"]`).join(', ');
 
-// BlockNote's full HTML keeps a paragraph's nested blocks, which no plain HTML holds; it also draws the editor: its controls, ids and classes stay out
+// Strips the editor's controls, ids and classes from BlockNote's full HTML, which keeps a paragraph's nested blocks
 const plainFullHtml = (html: string) => {
   const { body } = document.implementation.createHTMLDocument('');
   body.innerHTML = html;
@@ -234,9 +234,9 @@ const plainFullHtml = (html: string) => {
   return body.innerHTML;
 };
 
-/** Formatted text as the file a long paste of it becomes: Markdown where it reads back as the same blocks, else BlockNote's HTML of them. */
+/** The file a long formatted paste becomes: Markdown when it reads back as the same blocks, else BlockNote's HTML. */
 export const formattedTextFile = (editor: AnyBlockNoteEditor, html: string, media: PastedMediaOptions) => {
-  // Read as BlockNote's own paste reads it, Word's and Google Docs' cleaned up; its media as lines, which BlockNote's exports never build in the page
+  // Media as lines keep BlockNote's exports from building them in the page
   const blocks = mediaAsLines(htmlBlocks(editor, normalizeOfficeHTML(html)), media);
   const markdown = editor.blocksToMarkdownLossy(blocks);
   const name = nameFromContent({ type: 'markdown', text: markdown }) ?? i18n.t('c:pasted_text');
@@ -272,7 +272,6 @@ export const pastedFile = (content: Exclude<InsertedContent, { type: 'html' }>):
 
 const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-/** Code as the HTML of a code block in its language, for the editor's own paste. */
 export const codeBlockHtml = (text: string, language: string) =>
   `<pre><code data-language="${escapeHtml(codeBlockLanguage(language))}">${escapeHtml(codeText(text))}</code></pre>`;
 
@@ -290,10 +289,9 @@ const withLanguageKeys = (blocks: InsertedBlocks): InsertedBlocks =>
     children: withLanguageKeys(block.children ?? []),
   }));
 
-/** Markdown as the blocks BlockNote parses it into, their code blocks storing language keys. */
 export const markdownBlocks = (editor: AnyBlockNoteEditor, markdown: string) => withLanguageKeys(htmlBlocks(editor, markdownToHTML(markdown)));
 
-// As ProseMirror makes them of plain text: one per line that holds text, its leading white space kept.
+// Like ProseMirror's plain-text paste: a paragraph per line that holds text, leading white space kept
 const paragraphs = (text: string): InsertedBlocks =>
   text
     .split('\n')
@@ -338,7 +336,7 @@ const tableBlock = (rows: string[][], headerRows = 0): InsertedBlock => {
   };
 };
 
-/** Content without what the editor may fail to build: a table its captions' lines and its cells' texts as the browser lays them out, without merges; anything else its plain text, a paragraph a line. */
+/** Blocks the editor can always build: a table without merges, other content as a paragraph per line. */
 export const plainBlocks = (content: InsertedContent): InsertedBlocks => {
   if (content.type !== 'table') return paragraphs(content.text);
   const { body } = new DOMParser().parseFromString(content.html, 'text/html');
@@ -346,7 +344,7 @@ export const plainBlocks = (content: InsertedContent): InsertedBlocks => {
   return [...paragraphs(captions.join('\n')), tableBlock(content.rows)];
 };
 
-/** The blocks a paste of this content makes without the editor's paste, its media of other sites as lines, `plainBlocks` where the editor cannot build them: parsed per call, as parsed blocks carry fresh ids. */
+/** Blocks a paste of `content` makes, outside the editor's paste; parsed per call because they carry fresh ids. */
 export const blocksForPaste = (editor: AnyBlockNoteEditor, content: InsertedContent, media: MediaRefContext = {}): InsertedBlocks => {
   let blocks: InsertedBlocks | undefined;
   try {
@@ -357,15 +355,15 @@ export const blocksForPaste = (editor: AnyBlockNoteEditor, content: InsertedCont
   return mediaAsLines(blocks && buildable(editor, blocks) ? blocks : plainBlocks(content), media);
 };
 
-/** The most a file's content puts into a document: `bytes` of the parsed string, `blocks` and `cells` converted. A Yjs update holds at most 2 MiB (`yjsMaxUpdateBytes`). */
+/** Caps per file put into a document, `bytes` of the source; a Yjs update holds at most 2 MiB (`yjsMaxUpdateBytes`). */
 export const putInLimits = { bytes: 200 * 1024, cells: 1000, blocks: 1000 };
 
 const countBlocks = (blocks: InsertedBlocks): number => blocks.reduce((count, block) => count + 1 + countBlocks(block.children ?? []), 0);
 
-// A span the table's map cannot count by (`0`, `-1`, `2.5`, `"x"`) makes it place cells over each other
+// The table's map places cells over each other on a span that is not a positive integer
 const countable = (span: number) => Number.isInteger(span) && span >= 1;
 
-// The cells prosemirror-tables' `fixTables` fills a table to: its rows times its widest row, row spans from above included.
+// Cells `fixTables` fills a table to: rows times the widest row, row spans from above included
 const tableGrid = (rows: { cells: Parameters<typeof getColspan>[0][] }[]) => {
   // Per row, the change in columns taken by row spans from above
   const carriedFrom = new Array<number>(rows.length + 1).fill(0);
@@ -395,26 +393,26 @@ const countCells = (blocks: InsertedBlocks): number =>
     return count + tableGrid(rows) + countCells(block.children ?? []);
   }, 0);
 
-// Fresh ids, given once: the measured and the made insertion match, and HTML copied from another document brings its block ids.
+// Ids given once make the measured and the made insertion match; copied HTML brings its document's block ids
 const withIds = (blocks: InsertedBlocks): InsertedBlocks =>
   blocks.map((block) => ({ ...block, id: crypto.randomUUID(), children: withIds(block.children ?? []) }));
 
-/** The blocks `parse` makes of `source`, or undefined past `putInLimits` or where it throws; past the byte limit nothing is parsed. */
+/** Undefined past `putInLimits` or when `parse` throws; past the byte limit, `parse` never runs. */
 export const withinPutInLimits = (source: string, parse: () => InsertedBlocks | undefined): InsertedBlocks | undefined => {
-  // UTF-8 takes a byte at least per UTF-16 unit
+  // UTF-8 takes at least one byte per UTF-16 unit
   if (source.length > putInLimits.bytes || new TextEncoder().encode(source).length > putInLimits.bytes) return undefined;
   let parsed: InsertedBlocks | undefined;
   try {
     parsed = parse();
   } catch {
-    // BlockNote's parse throws on some tables (a first row spanning -1 columns): their content has no blocks
+    // BlockNote's parse throws on some tables, e.g. a first row spanning -1 columns
     return undefined;
   }
   if (!parsed || countBlocks(parsed) > putInLimits.blocks || countCells(parsed) > putInLimits.cells) return undefined;
   return withIds(parsed);
 };
 
-/** Puts a file's blocks in place of its block (`replaceBlock`) within `withinDocumentLimit`; else why not: a table the editor cannot build, or too large. */
+/** Replaces a file's block with its blocks within `withinDocumentLimit`; else returns why not. */
 export const putInBlocks = (editor: AnyBlockNoteEditor, id: string, blocks: InsertedBlocks | undefined): 'unbuildable' | 'too_large' | undefined => {
   if (blocks && !buildable(editor, blocks)) return 'unbuildable';
   return blocks && changeWithinLimit(editor, [replaceBlock(id, blocks)]) ? undefined : 'too_large';
@@ -444,7 +442,7 @@ const fallbackLanguages: Record<Exclude<TextFormat['type'], 'code'>, string> = {
   text: 'text',
 };
 
-/** A text file's content as the blocks a short paste of it would make, its media of other sites as lines, verbatim as code where the editor cannot parse it; undefined past `withinPutInLimits`. */
+/** Blocks a short paste of the text makes, or one code block where the parse throws; undefined past `putInLimits`. */
 export const blocksForText = (
   editor: AnyBlockNoteEditor,
   format: TextFormat,

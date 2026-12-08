@@ -40,7 +40,7 @@ const bundle = (id: string, name: string, fields: Partial<Bundle>): Bundle => ({
   ...fields,
 });
 
-// A building export refreshes 15 seconds after it shows, and the story's missing API only fails that refresh quietly
+// A building export refreshes 15 seconds after it shows; with no API in the story, the refresh fails quietly
 const bundles = [
   bundle('b1', 'Acme 2026-12-01', {
     status: 'building',
@@ -93,7 +93,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Packing in parts, ready in three parts (opened), ready in one, and failed: each row reads its status and one fact. */
+/** Packing in parts, ready in three parts (opened), ready in one, and failed: each row shows its status and a fact. */
 export const EveryState: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);

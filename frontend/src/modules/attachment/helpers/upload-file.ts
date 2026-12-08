@@ -4,13 +4,10 @@ import { maxFilesPerUpload } from 'shared/upload-visibility';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
 
-/** Upload and encoding together; past it the upload counts as failed. */
+/** Covers upload and encoding together; a longer run counts as failed. */
 const uploadTimeoutMs = 5 * 60 * 1000;
 
-/**
- * Uploads files through the attachment template in one go, without a dialog, and resolves with their rows unpersisted,
- * in the order of `files`. More than one share a `groupId`. Offline it resolves at once, the files stored on this device.
- */
+/** Resolves with the rows unpersisted; offline it resolves at once, with the files stored on this device. */
 export const uploadAttachmentFiles = async (files: File[], organizationId: string): Promise<Attachment[]> => {
   // Uppy and its plugins load with the first upload: the attachment module that imports this file runs at boot
   const { createUppy } = await import('~/modules/common/uploader/helpers/uppy-helpers');
@@ -31,7 +28,6 @@ export const uploadAttachmentFiles = async (files: File[], organizationId: strin
   try {
     return await new Promise<Attachment[]>((resolve, reject) => {
       timer = setTimeout(() => reject(new Error('Upload timed out')), uploadTimeoutMs);
-      // The id each file's row gets, in the order the files were given.
       const rowIds: (string | undefined)[] = [];
 
       uppy

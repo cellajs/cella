@@ -19,7 +19,6 @@ interface TagSectionCardProps {
   details: ReactNode;
 }
 
-/** One tag of an API reference page: a card with its table, and its details list that opens below it. */
 export function TagSectionCard({ scope, name, sectionId, description, isOpen, children, details }: TagSectionCardProps) {
   const { shouldMount, style } = usePrerenderSection(scope, name, isOpen);
 

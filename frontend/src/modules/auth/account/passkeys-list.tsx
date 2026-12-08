@@ -15,7 +15,6 @@ import { dateShort } from '~/utils/date-short';
 interface PasskeyTileProps {
   passkey: Passkey;
   onDelete: (id: string) => void;
-  /** This passkey's delete is running. */
   loading: boolean;
   onlyPasskeyLeft: boolean;
 }
@@ -46,7 +45,6 @@ function PasskeyTile({ passkey, onDelete, loading, onlyPasskeyLeft }: PasskeyTil
   );
 }
 
-/** The passkeys section: a create button while there are none, else the list with an add button in its heading. */
 export function PasskeysList() {
   const { t } = useTranslation();
 

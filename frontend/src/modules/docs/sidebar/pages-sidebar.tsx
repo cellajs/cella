@@ -5,7 +5,7 @@ import { PageBranch, type PageNode } from '~/modules/docs/sidebar/page-branch';
 import { type DocPage, useVisibleDocPages } from '~/modules/page/content';
 import { SidebarMenu, SidebarMenuItem } from '~/modules/ui/sidebar';
 
-/** Build a hierarchical tree of pages; every level keeps the order of `pages`, which `docPages` sorts by display order. */
+/** Every level keeps the order of `pages`, which `docPages` sorts by display order. */
 function buildPageNodeTree(pages: DocPage[]): PageNode[] {
   const parentById = effectiveParents(pages);
   const byParent = new Map<string | null, DocPage[]>();
@@ -21,7 +21,6 @@ function buildPageNodeTree(pages: DocPage[]): PageNode[] {
   return build(null);
 }
 
-/** Compute the set of ancestor ids of the given page (excluding the page itself). */
 function computeAncestorIds(pages: DocPage[], pageId: string | undefined): Set<string> {
   const ancestors = new Set<string>();
   if (!pageId) return ancestors;
@@ -36,20 +35,20 @@ function computeAncestorIds(pages: DocPage[], pageId: string | undefined): Set<s
 
 type ParentById = Map<string, string | null>;
 
-/** Effective parent per page id, for the tree and for sibling lookup: an orphan (parent outside the visible set) counts as a root. */
+/** An orphan, whose parent is outside the visible set, counts as a root. */
 function effectiveParents(pages: DocPage[]): ParentById {
   const pageIds = new Set(pages.map((page) => page.id));
   return new Map(pages.map((page) => [page.id, page.parentId && pageIds.has(page.parentId) ? page.parentId : null]));
 }
 
-/** Accordion: expanding an id collapses its siblings (same effective parent, removed from the set). */
+/** Accordion: expanding an id collapses its siblings, the ids with the same effective parent. */
 function expandExclusive(next: Set<string>, id: string, parentById: ParentById) {
   const parent = parentById.get(id) ?? null;
   for (const other of [...next]) if (parentById.get(other) === parent) next.delete(other);
   next.add(id);
 }
 
-/** The set with the page's ancestors opened, each collapsing its siblings; the same set when nothing changes. */
+/** Opens the page's ancestors; returns the same set when nothing changes. */
 function expandAncestors(expandedIds: Set<string>, pageId: string | undefined, pages: DocPage[]) {
   const parentById = effectiveParents(pages);
   const next = new Set(expandedIds);
@@ -58,18 +57,17 @@ function expandAncestors(expandedIds: Set<string>, pageId: string | undefined, p
   return changed ? next : expandedIds;
 }
 
-/** Sidebar listing docs pages as a hierarchical tree, sorted by display order. */
 export function PagesSidebar() {
   const { t } = useTranslation();
   const pages = useVisibleDocPages();
   const pageTree = buildPageNodeTree(pages);
-  // The docs page's slug, which may contain slashes (sync-engine/cdc); undefined off a docs page
+  // A slug, which may contain slashes; undefined off a docs page
   const activePageId = useMatch({ from: '/_public/docs/page/$', shouldThrow: false, select: (match) => match.params._splat }) || undefined;
 
-  // The active page's ancestors are open from the first render, so the sheet opens expanded and Base UI skips the mount keyframe
+  // Ancestors open from the first render: the sheet opens expanded and Base UI skips the mount keyframe
   const [expandedIds, setExpandedIds] = useState(() => expandAncestors(new Set(), activePageId, pages));
   const [prevPageId, setPrevPageId] = useState(activePageId);
-  // A route change opens the new page's ancestors in the same render; a collapse sticks until the next one
+  // A route change opens the new page's ancestors in the same render; a collapse sticks until the next route change
   if (prevPageId !== activePageId) {
     setPrevPageId(activePageId);
     setExpandedIds(expandAncestors(expandedIds, activePageId, pages));

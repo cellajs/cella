@@ -16,7 +16,7 @@ import { openApiSpecQueryOptions, openApiUrl } from '~/modules/docs/query';
 import { Button } from '~/modules/ui/button';
 import { ButtonGroup } from '~/modules/ui/button-group';
 
-/** The full OpenAPI spec as JSON, in the viewer's `spec` mode, where a `$ref` scrolls to its target on click. */
+/** In the viewer's `spec` mode, a click on a `$ref` scrolls to its target. */
 export function OpenApiSpecViewer() {
   const { t } = useTranslation();
 

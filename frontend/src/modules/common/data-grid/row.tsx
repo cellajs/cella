@@ -4,7 +4,7 @@ import { RowSelectionContext, type RowSelectionContextValue } from './hooks';
 import type { RenderRowProps } from './types';
 import { cn } from './utils/grid-utils';
 
-// Rows are real subgrid boxes: column tracks still resolve at the root grid, and the row has a hit-test box for drag and drop and row-wide indicators.
+// A subgrid row keeps the root grid's column tracks and gives drag and drop a hit-test box.
 const rowClassname = 'rdg-row group/row col-span-full grid grid-cols-subgrid aria-selected:bg-accent aria-selected:hover:bg-accent';
 
 function Row<R, SR>({
@@ -63,11 +63,11 @@ function Row<R, SR>({
       <RowSelectionContext value={selectionValue}>
         <motion.div
           role="row"
-          // Position-only layout animation: rows keep their size on reorder, and scaling would distort cell borders.
+          // Position only: rows keep their size on reorder, and scaling would distort cell borders.
           layout={reducedMotion ? false : 'position'}
           className={className}
           style={rowStyle}
-          // React's DOM drag and animation handler types collide with motion's same-named props; the runtime props are compatible.
+          // React's drag and animation handler types collide with motion's; the runtime props are compatible.
           {...(props as unknown as HTMLMotionProps<'div'>)}
         >
           {cells}

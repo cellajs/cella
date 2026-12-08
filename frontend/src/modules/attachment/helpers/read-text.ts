@@ -1,4 +1,4 @@
-/** A response's text, read no further than `maxBytes`; undefined for a body past it, which is then cancelled. */
+/** Reads a response's text up to `maxBytes`; a longer body is cancelled and gives undefined. */
 export const readTextUpTo = async (response: Response, maxBytes: number): Promise<string | undefined> => {
   if (Number(response.headers.get('content-length')) > maxBytes) {
     void response.body?.cancel();

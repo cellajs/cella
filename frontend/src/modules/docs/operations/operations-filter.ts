@@ -4,16 +4,14 @@ import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
 import { upperFirst } from '~/modules/docs/helpers/upper-first';
 import type { OperationSearch } from '~/modules/docs/types';
 
-/** The filter value for operations exposed as MCP tools; tag filters always hold a colon, so it never collides. */
+/** The MCP tools filter cannot collide with a tag filter: every tag filter holds a colon. */
 const mcpToolFilter = 'mcp';
 
-/** Display order for tag-kind groups in the filter dropdown. */
 const kindOrder = ['owner', 'entity'];
 
 /** Tag kinds without a filter option: the sidebar picks the module, and schema tags do not apply to operations. */
 const unfilteredKinds = ['module', 'schema'];
 
-/** An operation's text fields, folded for `matchesTerms`. */
 const searchFields = (op: GenOperationSummary) =>
   [
     op.summary,
@@ -27,7 +25,7 @@ const searchFields = (op: GenOperationSummary) =>
     ...op.extensionNames,
   ].map(foldText);
 
-/** The operations a search keeps. `filter` is `${kind}:${value}` (`owner:cella`) or the MCP tools filter. */
+/** `filter` is `${kind}:${value}` or the MCP tools filter. */
 export function filterOperations(operations: GenOperationSummary[], { q, filter }: OperationSearch) {
   let matches = operations;
   if (filter === mcpToolFilter) {
@@ -47,7 +45,7 @@ export function filterOperations(operations: GenOperationSummary[], { q, filter 
   return matches.filter((op) => matchesTerms(searchFields(op), terms));
 }
 
-/** The options of the filter, by what they narrow. Counted over every operation, so the numbers hold still while a search narrows the rows. */
+/** Counts run over every operation: the numbers hold still while a search narrows the rows. */
 export function useOperationFilterOptions(operations: GenOperationSummary[]) {
   const { t } = useTranslation();
 
@@ -72,9 +70,9 @@ export function useOperationFilterOptions(operations: GenOperationSummary[]) {
   const toolCount = operations.filter((op) => op.tool).length;
   const toolOptions = toolCount ? [{ value: mcpToolFilter, label: t('c:docs.mcp_tools'), count: toolCount }] : [];
 
-  // An option every operation matches filters nothing, as owner "cella" in the template
+  // An option that every operation matches filters nothing, e.g. owner "cella" in the template
   return [...tagOptions, ...toolOptions].filter((option) => option.count < operations.length);
 }
 
-/** Clears the search on a link to a section the search hides: the section renders, and a queued scroll then finds it. */
+/** Clears the search on a link to a section the search hides: the section renders, and a queued scroll finds it. */
 export const clearedOperationSearch = { q: undefined, filter: undefined };

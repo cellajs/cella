@@ -8,13 +8,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
-/**
- * Connections with the real store: Yjs documents, the per-user database (fake-indexeddb) and the tab channel. The
- * provider is a stand-in that records what y-websocket would do; yjs-connections.test.ts covers the socket ledger.
- */
+/** Connections with the real store and per-user database; yjs-connections.test.ts covers the socket ledger. */
 
-// jsdom brings typed arrays of its own realm, while Yjs and fake-indexeddb make Node's. Dexie tells a binary value by
-// the global constructor and would copy a Node one as a plain object, so the test runs on one realm, as a browser does.
+// Dexie under jsdom copies the Node-realm `Uint8Array` of Yjs and fake-indexeddb as a plain object.
 vi.hoisted(() => {
   globalThis.Uint8Array = Object.getPrototypeOf(Buffer.prototype).constructor;
 });
@@ -29,7 +25,7 @@ class FakeSocket {
 }
 vi.stubGlobal('WebSocket', FakeSocket);
 
-// A connection types its awareness as y-protocols' class, which this mock replaces: a test reads it back with `as unknown as MockAwareness`.
+// Connections type awareness as y-protocols' class: tests cast this mock back with `as unknown as`.
 class MockAwareness {
   setLocalStateField = vi.fn();
   destroy = vi.fn();
@@ -45,7 +41,7 @@ class MockProvider {
   synced = false;
   wsconnected = false;
   ws: FakeSocket | null = null;
-  /** The document's text as each connect found it: what the handshake's Step1 would carry. */
+  /** The document's text at each `connect` call: what the handshake's Step1 would carry. */
   textAtConnect: string[] = [];
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [vi.fn()];
   private socketClass: new (
@@ -93,17 +89,15 @@ const providers: MockProvider[] = [];
 let online = true;
 let onlineListener: ((online: boolean) => void) | undefined;
 const tokenQuery = vi.fn();
-/** Each entity's token as its query holds it, by entity id. */
+/** The token each entity's query holds, by entity id. */
 const tokens = new Map<string, string>();
-/** Held open, a load waits for it: a slow disk. */
+/** While pending, `loadYDoc` waits for it: a slow disk. */
 let loadGate: Promise<void> | null = null;
-/** The token watches the connections hold on the query cache. */
 const cacheWatches = new Set<(event: { type: string; query: { queryHash: string; state: unknown } }) => void>();
-/** A token query's new state, as the query cache reports it to each connection's watch. */
 const settleTokenQuery = (entityId: string, state: { data?: string; error: unknown }) => {
   for (const watch of cacheWatches) watch({ type: 'updated', query: { queryHash: JSON.stringify(['attachment', entityId]), state } });
 };
-/** The mutation queue as the connection layer reads it: a create still waiting holds its rows. */
+/** The mutation queue the connection layer reads: a pending create's variables hold its rows. */
 let queuedMutations: { state: { status: string; variables: unknown } }[] = [];
 
 vi.mock('y-websocket', () => ({ WebsocketProvider: MockProvider }));
@@ -228,7 +222,7 @@ async function seedStored(entityId: string, text: string, opts: { generation?: s
   doc.getText('t').insert(0, text);
   writer?.append(update, opts.unsynced ?? false);
   await flushYjsStore();
-  // Unsynced, its row stays local, as a page since closed left it: no writer of this page proves it.
+  // An unsynced row keeps `local` like a closed page's row: no writer of this page will prove it.
   if (!opts.unsynced) await db.yDocUpdates.where('[entityType+entityId]').equals(keyPath(entityId)).modify({ local: 0 });
   doc.destroy();
   await flushYjsStore();
@@ -254,7 +248,6 @@ const announce = (provider: MockProvider, generation: string) =>
     const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, generation)));
     provider.messageHandlers[4]?.(undefined, decoder, provider, true, 4);
   });
-/** The handshake: a socket opens, Step1 goes out, the relay's Step2 arrives (synced), and this client's Step2 goes out. */
 const handshake = (provider: MockProvider, generation = 'gen-1') =>
   act(async () => {
     provider.openSocket();
@@ -324,7 +317,7 @@ describe('yjs connection with the store: loading before connect', () => {
 
 describe('yjs connection with the store: opened for editing', () => {
   it('stores a document once opened for editing, by a focus or a local edit after its first sync, and never a warm editor', async () => {
-    // A focus before the first sync waits for it: storing then would keep an empty document.
+    // A focus before the first sync defers storing until the sync: storing earlier keeps an empty document.
     const focused = await mountConnection();
     await act(async () => focused.state()?.markStored());
     await settled();
@@ -334,7 +327,7 @@ describe('yjs connection with the store: opened for editing', () => {
     expect(await db.yDocs.get(keyPath(focused.entityId))).toMatchObject({ generation: 'gen-1', unsynced: 0 });
     await act(async () => root?.unmount());
 
-    // A warm editor, synced but never focused or edited, stores nothing; its first local edit stores it, as a local row.
+    // A warm editor, synced but never focused or edited, stores nothing; its first local edit stores a local row.
     const warm = await mountConnection();
     await handshake(warm.provider);
     await settled();
@@ -370,7 +363,7 @@ describe('yjs connection with the store: the unload guard', () => {
     await act(async () => onlineListener?.(false));
     provider.wsconnected = false;
 
-    // Stored edits survive the tab: it asks only until the edit is committed.
+    // Stored edits survive the tab: the page asks only until the edit is committed.
     await editLocally(provider, 'offline');
     expect(unloadAsks()).toBe(true);
     await settled();
@@ -386,7 +379,7 @@ describe('yjs connection with the store: the unload guard', () => {
     expect(state()?.storageFailed).toBe(true);
     expect(unloadAsks()).toBe(true);
 
-    // Once the relay saved the edits it stops asking.
+    // Once the relay saved the edits, the page stops asking.
     await handshake(provider);
     await relaySaved(provider);
     expect(unloadAsks()).toBe(false);
@@ -435,7 +428,7 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
     ]);
   });
 
-  // The relay passes presence on at once and a write only once stored: a claim cleared as the file is written arrives first
+  // The relay forwards presence at once and a write only once stored: a claim cleared on write reaches peers first.
   it("must not clear an upload's claim before the relay saved its write; presence counts only while the relay's socket is synced", async () => {
     const { provider, state, conn } = await mountConnection();
     expect(state()?.presence).toBe(false);
@@ -523,14 +516,12 @@ describe('yjs connection with the store: sign-out', () => {
 });
 
 describe('yjs connection with the store: other tabs', () => {
-  /** Another tab of this user, on the app's channel. */
   function otherTab() {
     const received: { kind: string; key: string; generation: string; update?: Uint8Array; vector?: Uint8Array; rowId?: number | null }[] = [];
     const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:1`);
     channel.onmessage = (event) => received.push(event.data);
     return { channel, received };
   }
-  /** An edit made in another tab's copy of the document. */
   const peerEdit = (base: Y.Doc, text: string) => {
     const peer = new Y.Doc();
     Y.applyUpdate(peer, Y.encodeStateAsUpdate(base));
@@ -572,7 +563,7 @@ describe('yjs connection with the store: other tabs', () => {
     await settled();
     expect((await rows('tabs-2')).slice(before).map((row) => row.local)).toEqual([0]);
 
-    // Applied with the provider as origin: y-websocket does not send it, and it is no edit of this tab.
+    // The provider as origin keeps y-websocket from sending the update and marks it as no edit of this tab.
     expect(origins).toEqual([provider, provider]);
     expect(state()?.unsynced).toBe(false);
     tab.channel.close();
@@ -599,13 +590,13 @@ describe('yjs connection with the store: boot resume', () => {
     await settled();
     expect(await db.yDocs.get(keyPath('resume-1'))).toMatchObject({ unsynced: 0 });
 
-    // No editor holds it: it goes after the grace period.
+    // No editor holds the connection: it goes after the grace period.
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
     expect(provider.destroy).toHaveBeenCalledOnce();
   });
 
   it('parks the stored edits only when the token route refuses, the entity gone or edit rights lost, never on a network failure', async () => {
-    // A network failure: the next reconnect resumes them.
+    // A network failure: the next reconnect resumes the stored edits.
     await seedStored('resume-offline', 'waiting', { unsynced: true });
     tokenQuery.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await resumeConnection((await db.yDocs.get(keyPath('resume-offline')))!);
@@ -613,7 +604,7 @@ describe('yjs connection with the store: boot resume', () => {
     expect(await db.yDocs.get(keyPath('resume-offline'))).toMatchObject({ unsynced: 1 });
     expect(await db.unsaveableYDocs.count()).toBe(0);
 
-    // A refusal: they can never be saved, so they are parked with a notice to copy them.
+    // A refusal: the edits can never be saved and park with a notice to copy them.
     await seedStored('resume-refused', 'never to be saved', { unsynced: true });
     const opened = providers.length;
     tokenQuery.mockRejectedValueOnce({ status: 403 });
@@ -697,7 +688,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect(state()?.ready).toBe(false);
     expect(conn().generation).toBeNull();
 
-    // A create already sent does not hold it back.
+    // A create already sent does not hold the seed back.
     queuedMutations = [{ state: { status: 'success', variables: { data: [{ id: 'seed-4' }] } } }];
     const sent = await mountOffline('seed-4', paragraph('created online'));
     await vi.waitFor(() => expect(sent.state()?.ready).toBe(true));
@@ -789,7 +780,7 @@ describe('yjs connection with the store: offline seed', () => {
     const textsOf = (doc: Y.Doc) =>
       (JSON.parse(descriptionOf(doc)) as { content: { text: string }[] }[]).map((b) => b.content.map(({ text }) => text).join(''));
 
-    /** An attachment edited online since the server seeded it: its document's generation is the original text's, its row holds the edit. */
+    /** Edited since the server seeded it: the generation stays the original text's, and `cached` holds the edit. */
     const editedOnServer = (entityId: string, change?: (doc: Y.Doc) => void) => {
       const server = new Y.Doc();
       Y.applyUpdate(server, seedOf(entityId, twoBlocks('Original', 'Second')).state);
@@ -801,7 +792,6 @@ describe('yjs connection with the store: offline seed', () => {
       return { server, cached };
     };
 
-    /** Offline: seed from the cached row and edit the second block; online: the relay announces its generation, then syncs the fresh document. */
     async function editOfflineThenSync(entityId: string, cached: string, server: Y.Doc) {
       online = false;
       const { provider, state, conn } = await mountOffline(entityId, cached);

@@ -13,7 +13,7 @@ const uploadIdOf = (originalId: UploadedFile['original_id']) => (Array.isArray(o
 
 const variantSteps = uploadTemplates.attachment.use.filter((step) => step !== ':original');
 
-/** The stored keys of one uploaded original: its own, plus the converted, preview and thumbnail variants made from it. */
+/** Keys of one uploaded original and of the converted, preview and thumbnail variants made from it. */
 export const uploadedFileKeys = (
   result: Partial<UploadResults<'attachment'>>,
   original: UploadedFile,
@@ -21,7 +21,7 @@ export const uploadedFileKeys = (
   const keys: Attachment['keys'] = { original: original.url ?? '' };
   let convertedContentType: string | null = null;
 
-  // Upload IDs only correlate converted and thumbnail variants with the original.
+  // Only the upload id links a variant to its original.
   const uploadId = uploadIdOf(original.original_id);
   if (!uploadId) return { keys, convertedContentType };
 
@@ -34,7 +34,7 @@ export const uploadedFileKeys = (
         convertedContentType = mime ?? null;
       }
 
-      // thumb_image_tiny writes the `thumbnail` variant and must be checked before the generic thumb_ prefix, which writes `preview`.
+      // `thumb_image_tiny` writes `thumbnail`: check it before the generic `thumb_` prefix, which writes `preview`.
       if (step === 'thumb_image_tiny') {
         if (url) keys.thumbnail = url;
       } else if (step.startsWith('thumb_')) {
@@ -49,12 +49,12 @@ export const uploadedFileKeys = (
 export const parseUploadedAttachments = (
   result: UploadResults<'attachment'>,
   organizationId: string,
-  /** The deepest home channel id column (`{ projectId }`); omitted = org-homed. */
+  /** The deepest home channel's id column; absent when the organization is home. */
   placement?: Record<string, string | null>,
 ): Attachment[] => {
   const originalFiles = result[':original'] ?? [];
   const groupId = originalFiles.length > 1 ? generateId() : null;
-  // The row's storage follows the template, as the server stamps it; the upload's metadata has no say.
+  // Storage comes from the template, matching the server's stamp; the upload's metadata has no say.
   const storage = uploadStorage('attachment');
 
   return originalFiles.map((file) => {
@@ -63,9 +63,8 @@ export const parseUploadedAttachments = (
     const filename = original_name || user_meta?.name || 'file';
     const { base: name } = splitFileName(filename);
 
-    // Schema defaults, including the placeholder tx.
     const attachment = createOptimisticEntity(zAttachment, {
-      // Reuse the id minted before upload (round-tripped as user_meta) so the row matches the local blob stored under it.
+      // Reuse the id minted before upload: the local blob is stored under it.
       id: user_meta?.attachmentId,
       size: size ?? 0,
       contentType: mime ?? 'application/octet-stream',

@@ -25,7 +25,6 @@ function Cell<R, SR>({
   const { cellClass } = column;
 
   const isEditable = isCellEditableUtil(column, row);
-  // Explicit cursor so the hover affordance matches the editor: I-beam for free text, pointer for pickers.
   const editorCursor = isEditable ? (column.editorOptions?.editorType === 'select' ? 'cursor-pointer' : 'cursor-text') : undefined;
 
   className = getCellClassname(column, bodyCellFocusRing, editorCursor, typeof cellClass === 'function' ? cellClass(row) : cellClass, className);
@@ -37,7 +36,7 @@ function Cell<R, SR>({
   }
 
   function handleMouseDown(event: MouseEvent<HTMLDivElement>) {
-    // Focus without scrolling so the cell's scroll margin cannot jump the page; the mousedown default must stay for row drag.
+    // Focuses without scrolling: the cell's scroll margin would jump the page. Row drag needs the mousedown default.
     event.currentTarget.focus({ preventScroll: true });
     onMouseDown?.(event);
     selectCell({ rowIdx, idx: column.idx });
@@ -106,7 +105,7 @@ interface MergedCellContentProps<R, SR> {
   onRowChange: (column: CalculatedColumn<R, SR>, rowIdx: number, newRow: R) => void;
 }
 
-/** Empty slots collapse and render no placeholder. */
+/** Slots render no placeholder; an empty slot collapses unless it has a fixed width. */
 function MergedCellContent<R, SR>({ column, slots, row, rowIdx, isCellEditable, tabIndex, onRowChange }: MergedCellContentProps<R, SR>) {
   function renderSide(side: TileSide, sideClassName: string) {
     const sideSlots = slots[side];
@@ -164,7 +163,6 @@ function MergedCellContent<R, SR>({ column, slots, row, rowIdx, isCellEditable, 
   );
 }
 
-/** Renders cell content, falling back to placeholderValue when renderCell returns nullish */
 function renderCellContent<R, SR>(column: CellRendererProps<R, SR>['column'], props: Parameters<typeof column.renderCell>[0]) {
   const content = column.renderCell(props);
   if (content == null && column.placeholderValue != null) {

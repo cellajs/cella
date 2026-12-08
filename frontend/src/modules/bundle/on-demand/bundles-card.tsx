@@ -32,7 +32,6 @@ const statusTones = { draft: 'muted', building: 'info', ready: 'success', failed
 
 const newestFirst = (a: Bundle, b: Bundle) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
-/** The viewer's stored exports of the organization, and the button that exports it. */
 export function BundlesCard({ organization }: { organization: Pick<EnrichedOrganization, 'id' | 'tenantId' | 'name' | 'entityType'> }) {
   const { t } = useTranslation();
   const userId = useUserStore((state) => state.user?.id);
@@ -81,10 +80,7 @@ const packingVolume = (bundle: Bundle) => {
 // Long enough for the download to begin; the frame holds an error page, if any, out of view
 const downloadFrameMs = 60_000;
 
-/**
- * Loads a signed link to a volume's zip in a hidden frame: its disposition saves it, and the app stays in the tab
- * whatever the bucket answers. Never by fetch: the bucket lets only the deployed app's origin read it that way.
- */
+/** Saves in a hidden frame: a bucket error never replaces the app, and fetch works only from the deployed origin. */
 const saveFromLink = (url: string) => {
   const frame = document.createElement('iframe');
   frame.hidden = true;
@@ -179,7 +175,6 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
                         onClick={() => download(index + 1)}
                       >
                         <DownloadIcon />
-                        {/* A phone's row needs the width for the size and file count */}
                         <span className="max-sm:sr-only">{t('c:download')}</span>
                       </Button>
                     </li>

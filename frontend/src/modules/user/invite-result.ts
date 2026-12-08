@@ -3,10 +3,9 @@ import type { InviteOutcome } from 'sdk';
 import { outcomeView } from '~/modules/user/use-invite-check';
 import { formatList } from '~/utils/format-list';
 
-/** What a send answered: the outcomes of what went out, and what did not. */
 export interface InviteResultData {
   outcomes: InviteOutcome[];
-  /** Refused: by a system invite, an address an account or an unexpired invitation holds; by a channel's, one invited at a role above the inviter's. */
+  /** System invite: an account or unexpired invitation holds it; channel invite: invited above the inviter's role. */
   rejected: string[];
   /** Left over when a later batch failed. */
   unsent: string[];
@@ -17,7 +16,7 @@ export interface InviteResultData {
 // Up to this many left-out addresses are named; more are counted
 const namedLeftOut = 3;
 
-/** What a send did, as a title and the sentences under it. An address the list showed as left out at the send (`shownOut`) is not named again. */
+/** A send's result as a title and notes; an address the list showed as left out (`shownOut`) is not named again. */
 export const describeInviteResult = ({ outcomes, rejected, held }: InviteResultData, shownOut: string[], t: TFunction, channelName?: string) => {
   let invited = 0;
   let resent = 0;

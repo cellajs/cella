@@ -216,6 +216,57 @@ export interface MenuParentTypes {
   childTypes: ChannelEntityType[];
 }
 
+const kept = alias(membershipsTable, 'kept');
+/** Joins `kept` to the holder of a `membershipsTable` row, in its organization. */
+const ofSameHolder = and(eq(kept.userId, membershipsTable.userId), eq(kept.organizationId, membershipsTable.organizationId));
+
+/**
+ * A filter on `membershipsTable`: a menu parent's row whose holder has no membership of a menu child under it.
+ * @returns Undefined when the menu nests nothing below the organization.
+ */
+const unheldMenuParentWhere = (ctx: DbContext, menuParents: MenuParentTypes[]): SQL | undefined =>
+  or(
+    ...menuParents.map(({ channelType, childTypes }) => {
+      // Named by its database name: the column exists only where the hierarchy declares the parent's type.
+      const parentIdOfChild = sql`${sql.identifier('kept')}.${sql.identifier(entityIdColumnName(channelType))}`;
+      const child = ctx.var.db
+        .select({ id: kept.id })
+        .from(kept)
+        .where(and(ofSameHolder, inArray(kept.channelType, childTypes), sql`${parentIdOfChild} = ${membershipsTable.channelId}`));
+      return and(eq(membershipsTable.channelType, channelType), notExists(child));
+    }),
+  );
+
+/** A filter on `membershipsTable`: the organization's row of a holder with no other membership in it. */
+const unheldSeatWhere = (ctx: DbContext): SQL | undefined => {
+  const other = ctx.var.db
+    .select({ id: kept.id })
+    .from(kept)
+    .where(and(ofSameHolder, ne(kept.id, membershipsTable.id)));
+  return and(eq(membershipsTable.channelType, 'organization'), notExists(other));
+};
+
+/**
+ * The users who hold a brought-along membership in the organization that nothing brings along any more, each once:
+ * those `deleteUnheldBroughtAlongMemberships` has a row to end for. It takes no lock: the delete checks again.
+ */
+export const findHoldersOfUnheldBroughtAlongMemberships = async (
+  ctx: DbContext,
+  { organizationId, menuParents }: { organizationId: string; menuParents: MenuParentTypes[] },
+): Promise<UserId[]> => {
+  const rows = await ctx.var.db
+    .selectDistinct({ userId: membershipsTable.userId })
+    .from(membershipsTable)
+    .where(
+      and(
+        eq(membershipsTable.organizationId, organizationId),
+        eq(membershipsTable.broughtAlong, true),
+        or(unheldMenuParentWhere(ctx, menuParents), unheldSeatWhere(ctx)),
+      ),
+    );
+  return rows.map(({ userId }) => userId);
+};
+
 /**
  * Deletes the user's brought-along memberships nothing brings along any more; a last admin's only loses its mark.
  * Locks the user's memberships first, like `insertMemberships`: an insert or a mark cleared since keeps the row.
@@ -225,8 +276,6 @@ export const deleteUnheldBroughtAlongMemberships = async (
   ctx: DbContext,
   { organizationId, userId, menuParents }: { organizationId: string; userId: UserId; menuParents: MenuParentTypes[] },
 ) => {
-  const kept = alias(membershipsTable, 'kept');
-  const ofSameHolder = and(eq(kept.userId, membershipsTable.userId), eq(kept.organizationId, membershipsTable.organizationId));
   const marked = and(
     eq(membershipsTable.organizationId, organizationId),
     eq(membershipsTable.userId, userId),
@@ -236,27 +285,10 @@ export const deleteUnheldBroughtAlongMemberships = async (
 
   return writeTransaction(ctx, async ({ var: { db } }) => {
     await lockMembershipsOfUsers({ var: { db } }, { userIds: [userId], organizationId });
-    const unheldParents = menuParents.map(({ channelType, childTypes }) => {
-      // Named by its database name: the column exists only where the hierarchy declares the parent's type.
-      const parentIdOfChild = sql`${sql.identifier('kept')}.${sql.identifier(entityIdColumnName(channelType))}`;
-      const child = db
-        .select({ id: kept.id })
-        .from(kept)
-        .where(and(ofSameHolder, inArray(kept.channelType, childTypes), sql`${parentIdOfChild} = ${membershipsTable.channelId}`));
-      return and(eq(membershipsTable.channelType, channelType), notExists(child));
-    });
-    const parents = unheldParents.length
-      ? await db
-          .delete(membershipsTable)
-          .where(and(marked, or(...unheldParents)))
-          .returning(ended)
-      : [];
+    const unheldParent = unheldMenuParentWhere({ var: { db } }, menuParents);
+    const parents = unheldParent ? await db.delete(membershipsTable).where(and(marked, unheldParent)).returning(ended) : [];
 
-    const other = db
-      .select({ id: kept.id })
-      .from(kept)
-      .where(and(ofSameHolder, ne(kept.id, membershipsTable.id)));
-    const unheldSeat = and(marked, eq(membershipsTable.channelType, 'organization'), notExists(other));
+    const unheldSeat = and(marked, unheldSeatWhere({ var: { db } }));
     try {
       // The admin rule checks at the delete, in a savepoint: its refusal rolls back the delete alone.
       const organizations = await db.transaction(async (savepoint) => {

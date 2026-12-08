@@ -3,7 +3,7 @@ import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel } from '~/modules/
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** A sticky tier-1 row's wrapper, opaque so rows scrolling under its translucent hover stay hidden. */
+/** Opaque: rows scrolling under the sticky row's translucent hover fill stay hidden. */
 export const sidebarStickyRowClass = tw('bg-card sticky top-2 z-10');
 
 interface SidebarRailProps {
@@ -14,10 +14,7 @@ interface SidebarRailProps {
   lineClassName: string;
 }
 
-/**
- * A collapsible row's rail: a bullet beside the row and, while it is expanded, a line down its children. Render it after
- * the row: inside it, the row's press transform would shift the rail, and before it, a hover or active fill would cover it.
- */
+/** Render after the row: inside the row the rail moves on press, and before the row a hover fill covers the rail. */
 export function SidebarRail({ expanded, line = true, lineClassName }: SidebarRailProps) {
   return (
     <>
@@ -40,7 +37,7 @@ interface DocsSidebarSectionProps {
   children: ReactNode;
 }
 
-/** A labeled section of the docs sidebar; every section insets its rows alike, so bullets and guidelines align. */
+/** Every section insets its rows alike: bullets and guidelines align across sections. */
 export function DocsSidebarSection({ label, action, children }: DocsSidebarSectionProps) {
   return (
     <SidebarGroup>

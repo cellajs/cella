@@ -69,7 +69,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the toaster. */
 export const Default: Story = {};
 
 /** On small screens the app stacks toasts from the top edge. */

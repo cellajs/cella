@@ -4,7 +4,7 @@ import { ssoEntryRouteSearchParamsSchema } from '~/modules/auth/search-params-sc
 import { SsoEntryPage } from '~/modules/auth/sso-entry-page';
 import { pageHead } from '~/utils/app-title';
 
-/** An institution's sign-in entry, by its connection id: the link an institution shares; lives under the sign-in framing. */
+/** The sign-in link an institution shares. */
 export const Route = createFileRoute('/_public/auth/sso/$connectionId')({
   validateSearch: ssoEntryRouteSearchParamsSchema,
   head: () => pageHead(i18n.t('c:sign_in')),

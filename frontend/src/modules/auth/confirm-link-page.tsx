@@ -5,7 +5,7 @@ import { AuthHeader } from '~/modules/auth/auth-header';
 import { useRedeemHeldLinkMutation } from '~/modules/auth/query';
 import { Button } from '~/modules/ui/button';
 
-/** Where an invitation or verification link leads: only a click here redeems it, so a mail scanner that fetched it used up nothing. */
+/** Redeems an invitation or verification link only on a click: a mail scanner's fetch leaves the link unspent. */
 export function ConfirmLinkPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();

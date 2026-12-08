@@ -38,7 +38,7 @@ import { tw } from '~/utils/tw';
 type InviteMode = 'email' | 'search' | 'bulk';
 
 interface OpenInviteDialogOptions {
-  /** Without one, a system invite. */
+  /** Absent for a system invite. */
   channel?: EnrichedChannel;
   description: ReactNode;
   triggerRef: TriggerRef;
@@ -46,7 +46,6 @@ interface OpenInviteDialogOptions {
   containerRef: RefObject<HTMLDivElement | null>;
 }
 
-/** Opens the invite form in a dialog under a table bar, from the bar's invite button. */
 export function openInviteDialog({ channel, description, triggerRef, containerRef }: OpenInviteDialogOptions) {
   dialoger.getState().create(<InviteUsers channel={channel} dialog />, {
     id: inviteDialogId,
@@ -60,7 +59,7 @@ export function openInviteDialog({ channel, description, triggerRef, containerRe
   });
 }
 
-/** Per mode: its name on the chooser, its crumb in the dialog title, its icon and its field. */
+/** Per mode: `label` names it on the chooser, `crumb` in the dialog title. */
 const inviteModes: Record<InviteMode, { label: TKey; crumb: TKey; icon: IconComponent; Field: ComponentType<InviteFieldProps> }> = {
   email: { label: 'c:invite_mode_email', crumb: 'c:email', icon: MailIcon, Field: InviteEmailField },
   search: { label: 'c:invite_mode_search', crumb: 'c:people', icon: UsersRoundIcon, Field: InviteSearchField },
@@ -72,7 +71,6 @@ interface InviteTitleProps {
   onBack: () => void;
 }
 
-/** The dialog title. In a mode, its first crumb goes back to the chooser and the mode's crumb fades in beside it. */
 function InviteTitle({ mode, onBack }: InviteTitleProps) {
   const { t } = useTranslation();
 
@@ -111,7 +109,6 @@ const submitLabel = ({ invite, resend, isEmpty, held }: SubmitLabelOptions): TKe
   return resend ? 'c:resend' : 'c:invite';
 };
 
-/** What every role of the channel may do, as the role field's help. */
 function RoleHelp({ entityType }: { entityType: ChannelEntityType }) {
   const { t } = useTranslation();
 
@@ -134,7 +131,6 @@ interface InviteRoleFieldProps {
   held: boolean;
 }
 
-/** Role choice for a channel invite, with when its email goes out in a draft channel. */
 function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
   const { t } = useTranslation();
 
@@ -174,7 +170,7 @@ interface InviteUsersProps {
   mode?: InviteMode;
 }
 
-/** The invite form. The mode only swaps its field, so the form, its draft and a running send outlive a switch. */
+/** A mode switch swaps only the field: the form, its draft and a running send survive the switch. */
 export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersProps) {
   const { t } = useTranslation();
   const formRef = useRef<HTMLFormElement>(null);
@@ -233,7 +229,7 @@ export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersP
   const invite = check.groups.new.length + check.groups.unchecked.length + (list.typedAddress ? 1 : 0);
   const resend = check.groups.again.length;
   const isEmpty = !list.hasList && !list.typed.trim();
-  // A report holds while the list is what its send left there
+  // The report shows only while the list equals the report's `unsent`.
   const shownReport = report && report.unsent.join() === list.emails.join() ? report : null;
 
   return (
@@ -255,7 +251,7 @@ export function InviteUsers({ channel, dialog, mode: initialMode }: InviteUsersP
                     </>
                   )}
                 </p>
-                {/* The chooser stands alone: a list kept from a draft or an earlier mode shows once a mode is picked */}
+                {/* The chooser stands alone: a list kept from a draft or an earlier mode shows after the pick */}
                 {list.hasList && <InviteGroups check={check} list={list} held={held} role={channel ? role : undefined} />}
                 <FormActions>
                   <SubmitButton disabled={!invite && !resend} loading={isPending}>

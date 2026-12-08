@@ -15,7 +15,7 @@ export type RecentSelection = { entityType: ChannelEntityType | 'user'; id: stri
 
 export type TriggerNavItemFn = (id: NavItemId, ref?: RefObject<HTMLButtonElement | null>) => void | Promise<void>;
 
-/** What a nav item's `badge` receives: `isActive` while the item's sheet is open, and position classes per bar. */
+/** `isActive` while the item's sheet is open; `className` positions the badge per bar. */
 export interface NavBadgeProps {
   isActive: boolean;
   className?: string;
@@ -28,15 +28,15 @@ export type NavItem = {
   sheet?: () => ReactNode;
   action?: (ref: RefObject<HTMLButtonElement | null>) => void;
   href?: string;
-  /** Replaces the default `icon` rendering (e.g. avatar, loader); receives the base icon classes and the item's `icon`. */
+  /** Replaces the default `icon` rendering; `className` holds the base icon classes. */
   iconOverride?: ComponentType<{ className?: string; icon: IconComponent }>;
-  /** Renders over the button (e.g. an unseen counter). */
+  /** Renders over the button. */
   badge?: ComponentType<NavBadgeProps>;
-  /** Renders at the button's bottom right (e.g. the offline mark); receives position classes per bar. */
+  /** Renders at the button's bottom right; `className` positions it per bar. */
   mark?: ComponentType<{ className?: string }>;
 };
 
 export type EntityRoute = { to: LinkComponentProps['to']; params: LinkComponentProps['params']; search: LinkComponentProps['search'] };
 
-/** Opens the menu sheet with one organization alone, the way a rail button per organization does. */
+/** Opens the menu sheet with one organization alone. */
 export type TriggerOrganizationFn = (organization: UserMenuItem, triggerRef: RefObject<HTMLButtonElement | null>) => void;

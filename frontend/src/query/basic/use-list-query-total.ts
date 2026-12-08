@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { queryClient } from '~/query/query-client';
 import type { BaseQueryItem } from '~/query/types';
 
-/** Live total from an infinite or flat list query. Returns null while fetching when only initialData is present, so no stale count is shown. */
+/** Null while the query fetches over initial data alone (`dataUpdatedAt` 0): no stale count shows. */
 export function useListQueryTotal(queryKey: QueryKey) {
   const keyHash = hashKey(queryKey);
 

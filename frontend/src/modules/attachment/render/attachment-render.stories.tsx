@@ -13,8 +13,7 @@ const meta = {
   title: 'attachment/ImageViewer',
   component: AttachmentRender,
   parameters: { layout: 'centered' },
-  // The viewer is a lazy chunk that a busy dev server can take seconds to transform; loading it before render keeps
-  // each first find inside its timeout.
+  // A busy dev server can take seconds on the lazy viewer chunk; preloading it keeps each first find in its timeout.
   loaders: [() => import('~/modules/attachment/render/image')],
   args: {
     type: 'image/svg+xml',
@@ -48,13 +47,12 @@ const fromCentre = (img: HTMLElement, dx = 0, dy = 0) => {
   return { clientX: rect.left + rect.width / 2 + dx, clientY: rect.top + rect.height / 2 + dy };
 };
 
-/** A wheel tick over the viewport centre unless `init` places it elsewhere. */
 const wheel = async (img: HTMLElement, deltaY: number, init: WheelEventInit = {}) => {
   img.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, ...fromCentre(img), ...init }));
   await frame();
 };
 
-/** The mouse's pointer event at `at`: Chrome's mouse is the active pointer 1, so a drag can capture it. */
+/** `pointerId: 1` is Chrome's mouse, the active pointer a drag can capture. */
 const mousePointer = (type: string, at: { clientX: number; clientY: number }) =>
   new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...at });
 
@@ -70,7 +68,6 @@ const drag = async (img: HTMLElement, dx: number, dy: number) => {
   await frame();
 };
 
-/** A mouse click in place, `dx`/`dy` from the viewport centre. */
 const press = async (img: HTMLElement, dx: number, dy: number) => {
   const at = fromCentre(img, dx, dy);
   img.dispatchEvent(mousePointer('pointerdown', at));
@@ -79,7 +76,6 @@ const press = async (img: HTMLElement, dx: number, dy: number) => {
   await frame();
 };
 
-/** Zoom in, zoom out, rotate, reset: the control bar's buttons in order. */
 const controlsOf = (canvasElement: HTMLElement) => {
   const [zoomIn, zoomOut, rotate, reset] = canvasElement.querySelectorAll<HTMLButtonElement>('.bottom-3 button');
   return { zoomIn, zoomOut, rotate, reset };
@@ -93,8 +89,7 @@ export const Viewer: Story = {
 
     await expect(panLayerOf(img)).toEqual({ scale: 1, x: 0, y: 0 });
 
-    // Wheel and mouse moves are continuous events: React commits them in a scheduler task that can land after the
-    // next frame, so every changed value is awaited.
+    // React commits wheel and mouse moves in a scheduler task that may run after the next frame: await each change.
     await step('wheel and trackpad pinch zoom exponentially', async () => {
       await wheel(img, -100);
       await waitFor(() => expect(panLayerOf(img).scale).toBeCloseTo(Math.exp(0.2), 3));
@@ -183,7 +178,6 @@ export const Viewer: Story = {
       img.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerId: 1, pointerType: 'mouse', relatedTarget: document.body }));
       await frame();
 
-      // Back over the image with no button held, the pointer moves without dragging the image along
       const back = { clientX: start.clientX + 40, clientY: start.clientY + 25 };
       img.dispatchEvent(mousePointer('pointermove', back));
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -223,7 +217,7 @@ export const BackdropDismiss: Story = {
     await userEvent.click(img);
     await expect(onBackdropClick).not.toHaveBeenCalled();
 
-    // The letterbox beside the image belongs to the pan layer, whose click off the image dismisses
+    // The letterbox belongs to the pan layer: a click on it, off the image, dismisses
     const rect = stage.getBoundingClientRect();
     const letterbox = document.elementFromPoint(rect.left + 5, rect.top + 5) as HTMLElement;
     await expect(img.contains(letterbox)).toBe(false);

@@ -17,7 +17,6 @@ import { isModifiedClick } from '~/utils/is-modified-click';
 const openSchemaSheet = (schema: GenComponentSchema, trigger: HTMLAnchorElement) =>
   openDocsSheet({ id: `schema-${schema.name}`, title: i18n.t('c:schema'), trigger, content: <SchemaDetail schema={schema} /> });
 
-/** A schema's name, linking to it on the schemas page. A plain click opens it in a sheet over the current page. */
 export function SchemaLink({ schema, className }: { schema: GenComponentSchema; className?: string }) {
   return (
     <Link
@@ -36,7 +35,6 @@ export function SchemaLink({ schema, className }: { schema: GenComponentSchema; 
   );
 }
 
-/** A viewer's `renderRef`: a `$ref` as a link to its schema, or its name when no schema has that ref. */
 export function useSchemaRefLink() {
   const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
   return (ref: string) => {
@@ -47,7 +45,7 @@ export function useSchemaRefLink() {
 
 interface SchemaDetailProps {
   schema: GenComponentSchema;
-  /** Scroll-spy section id, set on the schemas page only. */
+  /** Scroll-spy section id. */
   id?: string;
   className?: string;
 }
@@ -86,7 +84,6 @@ function SchemaDetail({ schema, id, className }: SchemaDetailProps) {
   );
 }
 
-/** Registers all schema refs with the shared scroll spy in one hook call. */
 export function TagSchemasList({ schemas }: { schemas: GenComponentSchema[] }) {
   const sectionIds = schemas.map(schemaAnchor);
   useScrollSpy(sectionIds);

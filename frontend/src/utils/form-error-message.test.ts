@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { locales } from '~/lib/i18n-locales';
 import { formErrorMessage } from '~/utils/form-error-message';
 
-/** The message zod gives for `value`, through the app's error map. */
 const messageOf = (schema: z.ZodType, value: unknown) => schema.safeParse(value).error?.issues[0]?.message;
 
 const name = z

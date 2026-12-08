@@ -4,10 +4,9 @@ import { hierarchy } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '~/modules/memberships/types';
 
-// A plain member's organization role, the default one, whatever the app calls it.
 const memberRole = hierarchy.getDefaultRole('organization');
 
-// The hooks return their options, so each lifecycle callback runs without rendering.
+// The hooks return their options: each lifecycle callback runs without rendering.
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useMutation: (options: unknown) => options,
@@ -44,7 +43,7 @@ afterEach(() => {
 });
 
 const scope = { channelId: 'org-1', channelType: 'organization', tenantId: 'tenant-1', organizationId: 'org-1' } as const;
-// Members lists are paged in the app; the untagged copies also seed flat lists, which the writes handle too.
+// The app pages members lists; these untagged key copies also seed flat lists, which the writes handle too.
 const pagedKey = [...membersListQueryOptions(scope).queryKey];
 const searchKey = [...membersListQueryOptions({ ...scope, q: 'ada' }).queryKey];
 const roleKey = [...membersListQueryOptions({ ...scope, role: memberRole }).queryKey];
@@ -59,7 +58,6 @@ const listItems = (data?: MemberList) => (data && 'pages' in data ? data.pages.f
 const pageTotals = (data?: MemberList) => (data && 'pages' in data ? data.pages.map((page) => page.totalSize) : []);
 const firstPageParam = (data?: MemberList) => (data && 'pages' in data ? data.pageParams[0] : undefined);
 
-/** A paged list over two pages, a flat search list, a role-filtered list and another channel's list. */
 function seedMemberLists() {
   queryClient.setQueryData(pagedKey, {
     pages: [
@@ -121,7 +119,7 @@ describe('useMemberUpdateMutation', () => {
 
   it('onSuccess: a memberships read that started before a hide and lands after it keeps the hide, also for a caller awaiting it', async () => {
     queryClient.setQueryData(meKeys.memberships, memberships(false));
-    // The first read answers with what the server held before the write, and lands only after the write's answer.
+    // The first read answers with the pre-write state and resolves only after the write's answer.
     let landStaleRead: (data: Memberships) => void = () => {};
     let reads = 0;
     const queryFn = () => (++reads === 1 ? new Promise<Memberships>((resolve) => (landStaleRead = resolve)) : Promise.resolve(memberships(true)));

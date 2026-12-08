@@ -15,7 +15,7 @@ interface OrganizationCardProps {
   organization: EnrichedOrganization;
 }
 
-/** After a save, a new slug moves the URL; otherwise the routes reload in place so their `head` reads the saved name. */
+/** An unchanged slug reloads the routes in place: their `head` reads the saved name. */
 function useSlugChangeCallback(organization: EnrichedOrganization) {
   const navigate = useNavigate();
   const router = useRouter();

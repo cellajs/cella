@@ -1,9 +1,6 @@
 import { type RefObject, useEffect } from 'react';
 
-/**
- * Sets `data-stuck` on a sticky element while scrolling has pinned it away from its place in the flow. Read from
- * `offsetTop`, which takes in the sticky offset but no transform, so an overlay's entrance zoom leaves it alone.
- */
+/** `offsetTop` follows the sticky offset but no transform: an overlay's entrance zoom never sets `data-stuck`. */
 export function useStuck(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
     const element = ref.current;
@@ -34,7 +31,7 @@ export function useStuck(ref: RefObject<HTMLElement | null>, enabled: boolean) {
       update();
     };
 
-    // Scroll events do not bubble; a capture listener on the window hears the overlay's own scroller and the page alike
+    // Scroll events do not bubble; a capture listener on the window hears the overlay's scroller and the page alike
     window.addEventListener('scroll', update, { capture: true, passive: true });
     window.addEventListener('resize', onResize);
     return () => {

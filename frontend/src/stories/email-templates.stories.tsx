@@ -4,13 +4,13 @@ import { appConfig } from 'shared';
 
 interface EmailPreviewArgs {
   name: string;
-  /** One of the template's preview variants; its default preview when absent. */
+  /** One of the template's preview variants; absent means the template's default preview. */
   variant?: string;
   lng: string;
   placeholders: boolean;
 }
 
-/** Renders backend-generated email HTML through Storybook's same-origin `/api/dev/emails` proxy (`.storybook/main.ts`). */
+/** Renders backend email HTML through the same-origin `/api/dev/emails` proxy in `.storybook/main.ts`. */
 const EmailPreview = ({ name, variant, lng, placeholders }: EmailPreviewArgs) => {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +66,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** One story per backend email template and per preview variant. The `name` and `variant` are fixed; lng/placeholders stay as controls. */
 const makeEmailStory = (name: string, variant?: string): Story => ({ args: { name, variant } });
 
 export const Welcome = makeEmailStory('welcome');

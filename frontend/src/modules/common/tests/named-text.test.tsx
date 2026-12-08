@@ -8,7 +8,6 @@ beforeAll(async () => {
   if (!i18n.isInitialized) await new Promise((resolve) => i18n.on('initialized', resolve));
 });
 
-/** The markup of the delete confirmation for an attachment of this name. */
 const confirmation = (name: string) =>
   renderToStaticMarkup(<NamedText i18nKey="c:confirm.delete_resource" name={name} values={{ resource: 'Attachment' }} />);
 

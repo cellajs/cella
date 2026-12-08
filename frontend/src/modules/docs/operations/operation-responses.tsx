@@ -17,7 +17,6 @@ const triggerClass = tw(
   'focus-inset text-foreground-soft hover:text-foreground group-data-open/accordion-header:text-foreground py-2 font-normal hover:no-underline [&>svg]:size-4 [&>svg]:translate-y-1',
 );
 
-/** Status badge colors by status class, one step stronger while its accordion row is hovered. */
 const getStatusColor = (status: number): string => {
   if (status >= 200 && status < 300) {
     return 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-950/50 group-hover/accordion-header:text-emerald-800 group-hover/accordion-header:bg-emerald-100 dark:group-hover/accordion-header:text-emerald-200 dark:group-hover/accordion-header:bg-emerald-900/60';
@@ -34,12 +33,11 @@ const getStatusColor = (status: number): string => {
   return 'text-gray-700 bg-gray-50 dark:text-gray-300 dark:bg-gray-950/50 group-hover/accordion-header:text-gray-800 group-hover/accordion-header:bg-gray-100 dark:group-hover/accordion-header:text-gray-200 dark:group-hover/accordion-header:bg-gray-900/60';
 };
 
-/** A response that refers to a shared error component, which the backend documents once for every route answering that status. */
+/** True for a reference to a shared error component, which the backend documents once per status. */
 const isSharedError = (response: GenResponseSummary) => response.ref?.startsWith('#/components/responses/') ?? false;
 
 const isError = (response: GenResponseSummary) => response.status >= 400;
 
-/** Chip of a name under a response: a body schema or a header. */
 const chipClass = tw('bg-muted text-foreground rounded px-1.5 py-0.5 font-mono text-xs');
 
 interface ResponseLineProps {
@@ -49,7 +47,6 @@ interface ResponseLineProps {
   className?: string;
 }
 
-/** A line under a response, such as "Body Me" or "Header Retry-After" and its text, one shape for both. */
 function ResponseLine({ label, chip, text, className }: ResponseLineProps) {
   return (
     <p className={cn('text-muted-foreground', className)}>
@@ -64,7 +61,6 @@ function ResponseLine({ label, chip, text, className }: ResponseLineProps) {
   );
 }
 
-/** The documented headers of a response, a line each. */
 function ResponseHeaders({ headers, className }: { headers: NonNullable<GenResponseSummary['headers']>; className?: string }) {
   const { t } = useTranslation();
 
@@ -87,7 +83,6 @@ interface ErrorsItemProps {
   typesIndex: DefinitionIndex;
 }
 
-/** One row for every error response: each status with its label, text and headers, and its body at the end of its label line. */
 function ErrorsItem({ responses, schemas, operationId, zodIndex, typesIndex }: ErrorsItemProps) {
   const { t } = useTranslation();
   const renderRef = useSchemaRefLink();
@@ -114,7 +109,7 @@ function ErrorsItem({ responses, schemas, operationId, zodIndex, typesIndex }: E
           {responses.map((response) => {
             const named = response.name ? schemas.find((schema) => schema.name === response.name) : undefined;
             const shared = isSharedError(response);
-            // A shared error's text is the description of its body schema, which extends the body all of them share
+            // A shared error's text is the description of `named`, and its body is the base schema `named` extends
             const text = shared ? named?.description : response.detail;
             const body = shared && named?.extendsRef ? (schemas.find((schema) => schema.ref === named.extendsRef) ?? named) : named;
             const inlineSchema = named ? undefined : response.schema;
@@ -182,7 +177,7 @@ export function ResponsesAccordion({ responses: allResponses, schemas, operation
     <Accordion defaultValue={examplesOnly && rows.length ? [String(rows[0].status)] : undefined}>
       {rows.map((response) => {
         const namedBody = response.name ? schemas.find((entry) => entry.name === response.name) : undefined;
-        // For error responses (no embedded schema), look up by name in schemas.gen.json
+        // A response without an embedded schema takes its named body's schema from schemas.gen.json
         const schema = response.schema ?? namedBody?.schema;
         return (
           <AccordionItem key={response.status} value={String(response.status)}>
@@ -209,7 +204,7 @@ export function ResponsesAccordion({ responses: allResponses, schemas, operation
               )}
               {(namedBody || response.headers) && (
                 <div className="max-w-measure flex flex-col gap-1.5 px-3 pt-1 pb-3">
-                  {/* A link cannot sit in the trigger button, so the body's schema link follows the detail in the panel */}
+                  {/* A link cannot sit inside the trigger button: the body's schema link goes in the panel */}
                   {namedBody && <ResponseLine label={t('c:docs.body')} chip={<SchemaLink schema={namedBody} className={chipClass} />} />}
                   {response.headers && <ResponseHeaders headers={response.headers} />}
                 </div>

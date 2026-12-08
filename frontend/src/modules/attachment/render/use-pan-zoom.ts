@@ -1,12 +1,12 @@
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState, type WheelEvent } from 'react';
 
-/** Zoom 1 is the CSS fit inside the dialog stage; the floor keeps a zoomed-out image visible, the ceiling keeps it navigable. */
+/** Zoom 1 fits the image to the dialog stage; the limits keep it visible zoomed out and navigable zoomed in. */
 export const minZoom = 0.25;
 export const maxZoom = 8;
 const zoomStep = 0.2;
 /** A double tap or double click toggles between fit and this zoom. */
 const doubleTapZoom = 2.5;
-/** Most milliseconds and pixels between the two taps of a double tap. */
+/** Maximum milliseconds and pixels between the two taps of a double tap. */
 const doubleTapMs = 300;
 const doubleTapSlop = 24;
 /** Per wheel pixel: a 100px mouse notch is roughly 20%, a pinch delta of a few pixels stays smooth. */
@@ -26,10 +26,7 @@ const fit: View = { zoom: 1, offset: centred };
 /** The viewport carries the view as custom properties, so a gesture moves the layer without a render. */
 const layerStyle = { transform: 'matrix(var(--zoom),0,0,var(--zoom),var(--pan-x),var(--pan-y))' };
 
-/**
- * The view at a new zoom, holding the point `anchor` (pixels from the viewport centre) in place on screen.
- * At fit or below there is nothing to pan to, so the image returns to the centre.
- */
+/** The view at a new zoom that holds `anchor` (pixels from the viewport centre) in place on screen. */
 function zoomAt({ zoom, offset }: View, nextZoom: number, anchor: Offset = centred): View {
   const next = Math.min(maxZoom, Math.max(minZoom, nextZoom));
   if (next <= 1) return { zoom: next, offset: centred };
@@ -37,13 +34,12 @@ function zoomAt({ zoom, offset }: View, nextZoom: number, anchor: Offset = centr
   return { zoom: next, offset: { x: anchor.x + (offset.x - anchor.x) * scale, y: anchor.y + (offset.y - anchor.y) * scale } };
 }
 
-/** A client point in pixels from the viewport's centre, the frame `zoomAt` anchors in. */
 function fromCentre(viewport: Element, { x, y }: Offset): Offset {
   const rect = viewport.getBoundingClientRect();
   return { x: x - (rect.left + rect.width / 2), y: y - (rect.top + rect.height / 2) };
 }
 
-/** Midpoint and spread of the pressed pointers: one pointer is its own midpoint, with no spread. */
+/** Midpoint and spread of the pressed pointers: a single pointer is its own midpoint, with no spread. */
 function measure(pointers: Map<number, Offset>) {
   const [a = centred, b = a] = pointers.values();
   return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, spread: Math.hypot(b.x - a.x, b.y - a.y) };
@@ -57,25 +53,19 @@ function writeView(viewport: HTMLElement, { zoom, offset }: View) {
 
 const blockPageWheel = (event: Event) => event.preventDefault();
 
-/**
- * Zoom, pan and rotation of the dialog image viewer. Spread `panProps` on the viewport and put `layerStyle` on
- * the layer inside it that holds the image. The buttons zoom around the centre; the wheel, a pinch and a double
- * tap around the pointer. Zoomed in, a drag pans and a mouse click brings the clicked point to the centre; back
- * at fit or below, the image returns to the centre. A tap beside the image calls `onBackdropClick`.
- */
+/** Spread `panProps` on the viewport and put `layerStyle` on the layer inside it that holds the image. */
 export function usePanZoom(onBackdropClick?: () => void) {
   const [view, setView] = useState<View>(fit);
   const { zoom, offset } = view;
   const zoomed = zoom > 1;
   const [rotation, setRotation] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  // Client positions of up to two pressed pointers, and the gesture they make
   const pointersRef = useRef(new Map<number, Offset>());
   const gestureRef = useRef<Gesture | null>(null);
-  // Whether the current press moved or pinched, so its click is no tap, and whether a mouse made it
+  // A press that moved or pinched sets `moved`: its click is no tap
   const pressRef = useRef({ moved: false, mouse: false });
   const lastTapRef = useRef<{ time: number; point: Offset } | null>(null);
-  // Pending frames: moves and wheel deltas between frames collapse into one write each, the wheel's at its last pointer position
+  // Moves and wheel deltas within one animation frame collapse into one write each
   const gestureFrameRef = useRef(0);
   const wheelFrameRef = useRef(0);
   const wheelFactorRef = useRef(1);
@@ -89,7 +79,7 @@ export function usePanZoom(onBackdropClick?: () => void) {
     [],
   );
 
-  // A pointer going down or up restarts the gesture from the latest view, so a pinch hands over to a drag and back
+  // Restarting from the latest view on each pointer down or up lets a pinch hand over to a drag and back
   const restartGesture = (viewport: HTMLElement) => {
     const { mid, spread } = measure(pointersRef.current);
     const latest = gestureRef.current?.view ?? view;
@@ -120,7 +110,7 @@ export function usePanZoom(onBackdropClick?: () => void) {
 
     const { startView } = gesture;
     if (gesture.spread) {
-      // A pinch stops at fit, or where it started below it: zooming further out is for the buttons and the wheel
+      // A pinch zooms out only to fit, or to its start zoom if lower: the buttons and the wheel zoom out further
       const pinched = Math.max(Math.min(1, startView.zoom), startView.zoom * (spread / gesture.spread));
       const scaled = zoomAt(startView, pinched, fromCentre(gesture.viewport, gesture.start));
       gesture.view = scaled.zoom > 1 ? { ...scaled, offset: { x: scaled.offset.x + shift.x, y: scaled.offset.y + shift.y } } : scaled;
@@ -130,7 +120,7 @@ export function usePanZoom(onBackdropClick?: () => void) {
       return; // at fit one pointer swipes the carousel
     }
 
-    // Captured, a mouse drag keeps its moves and its release outside the viewport
+    // Pointer capture keeps the moves and the release of a mouse drag that leaves the viewport
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
     if (gestureFrameRef.current) return;
     gestureFrameRef.current = requestAnimationFrame(() => {
@@ -172,8 +162,7 @@ export function usePanZoom(onBackdropClick?: () => void) {
     onPointerCancel: pointerUp,
     // An uncaptured mouse released outside sends no pointerup here
     onPointerLeave: pointerUp,
-    // A second tap on the image soon after the first toggles the zoom; a lone mouse click while zoomed brings its
-    // point to the centre, which on touch would jump ahead of a double tap.
+    // Only a mouse click recentres a zoomed view: on touch, the jump would come ahead of a double tap.
     onClick: (event: MouseEvent<HTMLElement>) => {
       if (pressRef.current.moved) return;
       if (!(event.target instanceof HTMLImageElement)) {
@@ -189,7 +178,7 @@ export function usePanZoom(onBackdropClick?: () => void) {
       if (isDouble) setView((prev) => (prev.zoom > 1 ? fit : zoomAt(prev, doubleTapZoom, point)));
       else if (zoomed && pressRef.current.mouse) setView((prev) => ({ ...prev, offset: { x: prev.offset.x - point.x, y: prev.offset.y - point.y } }));
     },
-    // A trackpad pinch is a ctrlKey wheel with small deltas; one exponential scale serves it and the mouse wheel, multiplied per frame.
+    // One exponential scale serves the mouse wheel and a trackpad pinch, which is a ctrlKey wheel with small deltas.
     onWheel: (event: WheelEvent<HTMLElement>) => {
       wheelAnchorRef.current = fromCentre(event.currentTarget, { x: event.clientX, y: event.clientY });
       const deltaY = event.deltaMode === event.nativeEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY;
@@ -212,9 +201,7 @@ export function usePanZoom(onBackdropClick?: () => void) {
 
   return {
     rotation,
-    /** Zoomed in, so there is something to pan to. */
     zoomed,
-    // The drag one step at a time, for the arrow keys
     panBy: (x: number, y: number) => setView((prev) => ({ ...prev, offset: { x: prev.offset.x + x, y: prev.offset.y + y } })),
     panProps,
     layerStyle,

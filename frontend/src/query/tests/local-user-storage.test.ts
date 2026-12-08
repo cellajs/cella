@@ -108,14 +108,14 @@ describe('the per-user database follows who is signed in', () => {
     await queryClient.resumePausedMutations();
     expect(sent).toEqual([]);
 
-    // The database closes, kept on disk for its user's next session, and the tab boots again as whoever is signed in.
+    // The database closes, kept on disk for its user's next session, and the tab reloads for the user now signed in.
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(getLocalUserDb()).toBeNull();
     expect(await Dexie.exists(dbName(target.id))).toBe(true);
   });
 
   it('forgets an expired user with their database, which the bind under way must not create anew', async () => {
-    // The bind starts as the page's first module reads the store, and is still opening the database when the user is forgotten
+    // The bind is still opening the database when the user is forgotten.
     userStore.setState({ user: target as never });
     const opening = getLocalUserDb()?.kv.put({ key: 'board', value: '{}' });
     void endSession('expired');
@@ -149,7 +149,7 @@ describe('the per-user database follows who is signed in', () => {
     expect(pausedInMemory()).toEqual([{ name: 'offline edit' }]);
   });
 
-  // Only paused mutations were stored, so the write after the replay's resume deleted it, and the 401 then cleared memory: it was nowhere.
+  // Only paused mutations were stored: the write after the replay deleted the edit, and the 401 cleared memory.
   it('must not lose an edit whose replay meets the lost session: it stays stored while its request runs and returns at the next sign-in', async () => {
     vi.stubGlobal('location', new URL('https://app.example/organization/attachments'));
     userStore.setState({ user: target as never });
@@ -158,14 +158,14 @@ describe('the per-user database follows who is signed in', () => {
     await vi.waitFor(() => expect(pausedInMemory()).toHaveLength(1));
     await persistCache();
 
-    // Back online, the replay's request is out: the store keeps it as the paused mutation it was, attempted.
+    // Back online, the replay's request is out: the store keeps the edit paused, with its attempt counted.
     onlineManager.setOnline(true);
     void queryClient.resumePausedMutations();
     await vi.waitFor(() => expect(pausedInMemory()).toHaveLength(0));
     await persistCache();
     expect(await storedQueue()).toMatchObject([{ isPaused: true, failureCount: 1, variables: { name: 'offline edit' } }]);
 
-    // The session ended meanwhile: the global handler ends it on its 401, as on any lost session's.
+    // The session ended meanwhile: the replay's 401 makes the global handler end the session.
     vi.mocked(onError).mockImplementationOnce(() => void endSession('lost'));
     request.answer(Object.assign(new Error('Unauthorized'), { status: 401, type: 'session_expired' }));
     await vi.waitFor(() => expect(getLocalUserDb()).toBeNull());
@@ -186,7 +186,7 @@ describe('the per-user database follows who is signed in', () => {
     onlineManager.setOnline(false);
     new MutationObserver<unknown, Error, { name: string; stx: { mutationId: string } }>(queryClient, {
       mutationKey: ['thing', 'queued'],
-      // A gateway's answer waits out the probe's attempts, as the default backoff does.
+      // A gateway's answer waits out the probe's attempts, like the default backoff.
       retryDelay: (_failureCount, error) => (error instanceof TypeError ? 0 : 800),
       mutationFn: async () => {
         if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
@@ -207,7 +207,7 @@ describe('the per-user database follows who is signed in', () => {
     expect(await storedQueue()).toMatchObject([{ isPaused: true, variables: { name: 'offline edit' } }]);
   });
 
-  // Behind a healthy edge the probe found the API reachable, so the replay settled as an error after three sends and was dropped.
+  // Behind a healthy edge the probe found the API reachable: the replay failed after three sends and was dropped.
   it('must not lose an edit whose replay meets a deploy behind a healthy edge: it retries past any count, stored, until the API answers', async () => {
     const probe = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
     onTestFinished(() => probe.mockRestore());

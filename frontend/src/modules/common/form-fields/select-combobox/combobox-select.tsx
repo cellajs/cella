@@ -26,9 +26,9 @@ export interface ComboboxOption {
   value: string;
   label: string;
   icon?: ReactNode;
-  /** Muted text closing the row, such as an offset */
+  /** Muted text at the end of the row. */
   detail?: string;
-  /** Text the search matches besides the label, such as a timezone's id and name. */
+  /** Text the search matches besides the label. */
   keywords?: string;
 }
 
@@ -38,9 +38,9 @@ export interface ComboboxSelectProps<TOption extends ComboboxOption = ComboboxOp
   options: readonly TOption[];
   value: string;
   onChange: (value: string) => void;
-  /** Listed first under its label, in the order given; these options leave the rest of the list. */
+  /** Listed first under `label`, in the given order, and left out of the rest of the list. */
   suggested?: { label: string; values: readonly string[] };
-  /** Row content between icon and detail; the label by default. */
+  /** Row content between icon and detail. */
   renderOption?: (option: TOption) => ReactNode;
   clearable?: boolean;
   disabled?: boolean;
@@ -57,7 +57,6 @@ const defaultPlaceholders = {
 
 const searchText = (option: ComboboxOption) => (option.keywords ? `${option.label} ${option.keywords}` : option.label);
 
-/** Single-value combobox form control: a button (or searchable input) trigger over a filterable option list. */
 export function ComboboxSelect<TOption extends ComboboxOption>({
   options,
   value,
@@ -170,14 +169,13 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
 interface ComboboxFormFieldProps<TFieldValues extends FieldValues, TOption extends ComboboxOption>
   extends Pick<BaseFormFieldProps<TFieldValues>, 'control' | 'name' | 'disabled'>,
     Omit<ComboboxSelectProps<TOption>, 'value' | 'onChange' | 'disabled' | 'searchableTrigger'> {
-  /** Without one the field renders an empty label. */
+  /** Without a label, the field renders an empty `FormLabel`. */
   label?: string;
   required?: boolean;
   /** Runs after the field takes the picked value, an empty string once cleared. */
   onSelect?: (value: string) => void;
 }
 
-/** `ComboboxSelect` with a searchable trigger, as a labelled form field. */
 export function ComboboxFormField<TFieldValues extends FieldValues, TOption extends ComboboxOption = ComboboxOption>({
   control,
   name,

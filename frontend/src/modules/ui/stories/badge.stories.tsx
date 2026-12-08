@@ -15,31 +15,18 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the badge. */
 export const Default: Story = {};
 
-/**
- * Use the `secondary` badge to call for less urgent information, blending
- * into the interface while still signaling minor updates or statuses.
- */
+/** Use the `secondary` badge for less urgent information that blends into the interface. */
 export const Secondary: Story = { args: { variant: 'secondary' } };
 
-/**
- * Use the `success` badge to indicate positive statuses, confirmations,
- * or successful actions.
- */
+/** Use the `success` badge for positive statuses, confirmations or successful actions. */
 export const Success: Story = { args: { variant: 'success' } };
 
-/**
- * Use the `destructive` badge to  indicate errors, alerts, or the need for
- * immediate attention.
- */
+/** Use the `destructive` badge for errors, alerts or anything that needs immediate attention. */
 export const Destructive: Story = { args: { variant: 'destructive' } };
 
-/**
- * Use the `outline` badge for overlaying without obscuring interface details,
- * emphasizing clarity and subtlety..
- */
+/** Use the `outline` badge to overlay content without obscuring interface details. */
 export const Outline: Story = { args: { variant: 'outline' } };
 
 const badgeVariantNames = ['default', 'brand', 'destructive', 'success', 'warning', 'secondary', 'outline'] as const;

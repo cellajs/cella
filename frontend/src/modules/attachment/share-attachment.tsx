@@ -5,7 +5,6 @@ import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoge
 import { NamedText } from '~/modules/common/named-text';
 import { ShareLinkForm } from '~/modules/share/share-link-form';
 
-/** The share control of one attachment, current with its cached row. */
 function ShareAttachment({ attachment }: { attachment: Attachment }) {
   const row = useCachedAttachment(attachment.id) ?? attachment;
   const { tenantId, organizationId, id } = row;

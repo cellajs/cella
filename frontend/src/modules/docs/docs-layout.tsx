@@ -18,7 +18,7 @@ import { tw } from '~/utils/tw';
 const minSidebarWidth = 220;
 const maxSidebarWidth = 400;
 
-/** The width of `--docs-sidebar-width`'s CSS default, clamp(220px, 24vw, 288px), for the resize handle's value. */
+/** Computes the CSS default of `--docs-sidebar-width`, clamp(220px, 24vw, 288px), in px. */
 const getDefaultSidebarWidth = () => Math.round(Math.min(288, Math.max(minSidebarWidth, window.innerWidth * 0.24)));
 
 export function DocsLayout() {
@@ -29,14 +29,14 @@ export function DocsLayout() {
   const sidebarRef = useRef<HTMLElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // The handle's width in px, `null` for the CSS default; `main` is offset by the same variable, and the window scrolls
+  // Width in px set by the resize handle; `null` keeps the CSS default
   const [resizedSidebarWidth, setResizedSidebarWidth] = useState<number | null>(null);
 
   const startSidebarResize = (event: ReactPointerEvent) => {
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = sidebarRef.current?.getBoundingClientRect().width ?? minSidebarWidth;
-    // The drag writes the variable to the DOM once per frame and commits state on release, so it doesn't re-render the layout and sidebar
+    // Sets state only on release, which keeps the drag from re-rendering the layout and sidebar
     let width: number | null = null;
     let frame = 0;
     const writeWidth = () => {
@@ -84,7 +84,7 @@ export function DocsLayout() {
     keepMounted: true,
   };
 
-  // Below `md` the sheet mounts closed at idle, so a menu tap only slides it in. Leaving the docs or reaching `md` unmounts it.
+  // Below `md` the sheet mounts closed at idle: a menu tap only has to slide it in
   useEffect(() => {
     if (isDesktop) return;
     const handle = scheduleIdle(() => sheeter.getState().mount(sidebarContent, sidebarSheet), 1000);
@@ -94,7 +94,6 @@ export function DocsLayout() {
     };
   }, [isDesktop]);
 
-  // Search on ⌘K/Ctrl-K, collapse on ESC
   useHotkeys([
     ['Mod + K', toggleDocsSearch],
     [
@@ -120,7 +119,7 @@ export function DocsLayout() {
 
   const sidebarWidthStyle = resizedSidebarWidth === null ? undefined : { '--docs-sidebar-width': `${resizedSidebarWidth}px` };
 
-  // One root at every width, so `main` and the page in it stay mounted when the window crosses `md`
+  // One root at every width: `main` and its page stay mounted when the window crosses `md`
   return (
     <div ref={wrapperRef} className="contents [--docs-sidebar-width:clamp(220px,24vw,288px)]" style={sidebarWidthStyle}>
       {isDesktop && <SkipLink />}

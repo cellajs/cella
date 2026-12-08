@@ -28,7 +28,7 @@ const row = (id: string, displayOrder: number, hidden: boolean, archived: boolea
   } as UserMenuItem['membership'],
 });
 
-// Every combination of the member's hide and the channel's archive, in an order apart from the display order.
+// Every combination of the member's hide and the channel's archive, out of display order.
 const rows = [
   row('active-second', 2, false, false),
   row('hidden-second', 4, true, false),

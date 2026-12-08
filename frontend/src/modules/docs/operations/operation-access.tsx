@@ -19,7 +19,6 @@ const proofs: Record<string, { label: TKey; text: TKey }> = {
 
 const codeChip = (text: string) => <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs break-all">{text}</code>;
 
-/** Writes the explanations out, for the bar that opens them all at once. */
 function WrittenOut({ open, values }: { open: boolean; values: AccessValue[] }) {
   return (
     <HelpCollapse open={open}>
@@ -35,7 +34,6 @@ function WrittenOut({ open, values }: { open: boolean; values: AccessValue[] }) 
   );
 }
 
-/** How an operation is called: the proofs it accepts, its middleware and its MCP tool. The bar opens every explanation at once. */
 export function OperationAccess({ operation }: { operation: GenOperationSummary }) {
   const { t, i18n } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
@@ -63,7 +61,7 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
 
   return (
     <div className="mt-4">
-      {/* Styled as the request and responses toggles, but its click opens the explanations: the rows stay in view */}
+      {/* Styled like the request and responses toggles, but a click opens the explanations: the rows stay in view */}
       <Button
         variant="ghost"
         size="sm"
@@ -128,7 +126,6 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
   );
 }
 
-/** Comma-separated values, each opening its explanation. */
 function ValueList({ values, enabled }: { values: AccessValue[]; enabled: boolean }) {
   return (
     <span>

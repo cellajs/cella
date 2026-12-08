@@ -9,7 +9,6 @@ interface MediaThumbnailProps {
   className?: string;
 }
 
-/** The image when `url` is an image type; a file icon from the content type when the url is missing, non-image or fails to load. */
 export function MediaThumbnail({ url, contentType, name, className }: MediaThumbnailProps) {
   const isImage = !!url && contentType.startsWith('image/');
   const fallback = <FilePlaceholder contentType={contentType} />;

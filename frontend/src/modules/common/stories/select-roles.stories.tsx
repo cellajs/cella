@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type EntityRole, hierarchy } from 'shared';
 import { SelectRoles } from '~/modules/common/form-fields/select-roles';
 
-/** A plain member's organization role, the default one: `member` in cella; apps with other vocabularies run this file unchanged. */
+/** The organization's default role, `member` in the template: an app that renames it runs this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');
 
 const meta = { title: 'common/SelectRoles', component: SelectRoles, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<

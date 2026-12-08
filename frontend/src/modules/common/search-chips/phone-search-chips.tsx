@@ -19,7 +19,7 @@ import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 
-/** The field on a phone: its chips show while closed, and it opens as a dialog over the list, which a pick or the search key closes to show the results. */
+/** Shows its chips while closed and opens as a dialog, which a pick or the search key closes. */
 export function PhoneSearchChips({
   value,
   onSearch,
@@ -55,7 +55,7 @@ export function PhoneSearchChips({
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const [fieldRise, setFieldRise] = useState<string>();
 
-  // The dialog's bar (h-12, under the safe area) starts and ends centered on the field or the icon button, so the field lifts to the top
+  // The dialog's bar (h-12, under the safe area) opens and closes centered on the field or the icon button
   const riseFromField = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     return rect && `max(0px, calc(${rect.top + rect.height / 2}px - env(safe-area-inset-top) - 1.5rem))`;
@@ -63,11 +63,10 @@ export function PhoneSearchChips({
 
   const hasChips = chips.length > 0 || words.length > 0;
   const hasSearch = hasChips || !!typingWord;
-  // The closed field shows as many chips as fit on its line and a count of the others
   const { moreCount, hiddenClass } = useFittingChips(rowRef, [...chips.map(({ key }) => key), ...words]);
 
   const open = (pickedChipKey: string | null = null) => {
-    // Rendered within the tap, so the input takes focus inside the gesture: iOS opens its keyboard for no later focus
+    // Rendered within the tap: iOS opens its keyboard only for a focus inside the gesture
     flushSync(() => {
       setFieldRise(riseFromField());
       setPickingKey(pickedChipKey);
@@ -82,7 +81,7 @@ export function PhoneSearchChips({
     setPhase('closing');
   };
 
-  // Back changes the page behind the dialog, which then searches a state no longer shown
+  // Back changes the page behind the dialog, leaving the dialog to search a state no longer shown
   useEventListener(
     'popstate',
     () => {
@@ -92,7 +91,7 @@ export function PhoneSearchChips({
     { enabled: phase === 'open' },
   );
 
-  // A render after the close, so the search it remembers holds what the pick or commit just changed
+  // Waits a render after the close for `query` to hold what the pick or commit just changed
   useEffect(() => {
     if (phase !== 'closing') return;
     setPhase('closed');
@@ -222,7 +221,7 @@ export function PhoneSearchChips({
           <div className="flex min-h-0 flex-1 flex-col [--search-icon-size:1.25rem] [--search-icon-start:calc(0.875rem+1px)]">
             <Combobox<SearchSelection>
               {...searchComboboxProps}
-              // The list is in the dialog while it shows; `open` tells Base UI so, for Enter to pick a highlighted row
+              // Tells Base UI the inline list shows, for Enter to pick a highlighted row
               inline
               open={phase === 'open'}
               openOnInputClick={false}

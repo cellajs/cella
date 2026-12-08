@@ -5,7 +5,7 @@ import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 /** `gone`: the reference resolves to no file (deleted, denied, refused by the media grammar). */
 type MediaFile = { status: 'loading' } | { status: 'ready'; src: string } | { status: 'pending'; pending: PendingUpload } | { status: 'gone' };
 
-/** The file a media block shows in the editor. A file still only on its uploader's device resolves again once it arrives. */
+/** Resolves again when a file still on its uploader's device arrives. */
 export function useMediaFile(editor: AnyBlockNoteEditor, url: string, attachmentId: string): MediaFile {
   const [file, setFile] = useState<MediaFile>({ status: 'loading' });
 

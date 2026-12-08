@@ -1,6 +1,10 @@
 import { type MenuSection, menuSections } from 'shared';
 import { baseDb } from '#/db/db';
-import { deleteUnheldBroughtAlongMemberships, type MenuParentTypes } from '#/modules/memberships/memberships-queries';
+import {
+  deleteUnheldBroughtAlongMemberships,
+  findHoldersOfUnheldBroughtAlongMemberships,
+  type MenuParentTypes,
+} from '#/modules/memberships/memberships-queries';
 import { afterMembershipsRemoved } from '#/modules/memberships/operations/delete-memberships';
 import { log } from '#/utils/logger';
 
@@ -19,17 +23,23 @@ const menuParentTypes = (sections: readonly MenuSection[]): MenuParentTypes[] =>
 };
 
 /**
- * Ends the users' `broughtAlong` memberships nothing they hold brings along; the organization's last admin stays.
- * Run after the commit that ended a membership below; safe to repeat.
+ * Ends each membership in the organization that another brought along (`broughtAlong`) once its holder has none left
+ * that brings it: a membership of a menu child under it, for a menu parent's; any other in the organization,
+ * for the organization's. A row given directly, or one whose mark a role change cleared, stays, and so does the
+ * organization's last admin, unmarked. Each person ends in a transaction of their own: a failure leaves the others'
+ * ends standing and is logged. Run after the commit that ended a membership below: safe to repeat.
+ * @param userIds - Whose rows to check. Left out after a channel's delete, whose cascade names nobody: the
+ *   organization's rows then tell who holds one to end.
  * @returns The ids of the memberships that ended.
  */
 export const endBroughtAlongMemberships = async (
-  { organizationId, userIds }: { organizationId: string; userIds: string[] },
+  { organizationId, userIds }: { organizationId: string; userIds?: string[] },
   sections: readonly MenuSection[] = menuSections,
 ) => {
   const menuParents = menuParentTypes(sections);
+  const holders = userIds ?? (await findHoldersOfUnheldBroughtAlongMemberships(dbCtx, { organizationId, menuParents }));
   const ended: { id: string; userId: string }[] = [];
-  for (const userId of new Set(userIds)) {
+  for (const userId of new Set(holders)) {
     try {
       ended.push(...(await deleteUnheldBroughtAlongMemberships(dbCtx, { organizationId, userId, menuParents })));
     } catch (error) {

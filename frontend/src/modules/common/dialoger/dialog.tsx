@@ -14,8 +14,7 @@ import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
   const { id, open, description, title, titleContent = title, outsideScroll = false, className, searchLayout, dock, layer } = dialog;
 
-  // A container renders the dialog inline: the page keeps scrolling, and takes pointer input unless `overlay` dims it; focus stays in the dialog.
-  // A phone has no room beside the form, so it fills the screen there.
+  // A phone has no room beside the form: below `sm` the dialog ignores its container and fills the screen.
   const isMobile = useBreakpointBelow('sm');
   const container = isMobile ? undefined : dialog.container;
   const containerElement = isMobile ? undefined : dialog.containerElement;

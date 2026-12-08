@@ -19,12 +19,11 @@ interface ProductRefProps {
   /** Read at the click: the row's address in the app, or null while it has none to copy. */
   link: () => string | null;
   tabIndex?: number;
-  /** Where the tooltip opens: below at a sheet's top edge. */
   side?: 'top' | 'bottom';
   className?: string;
 }
 
-/** @public `A7` in code type, a step under the text around it: copies the product's link and draws a check over its letter once it has (product-ref.css); nothing for a row not yet numbered. */
+/** @public An `A7` button that copies the product's link; nothing for a row not yet numbered. */
 export function ProductRef({ type, number, link, tabIndex, side = 'top', className }: ProductRefProps) {
   const { t } = useTranslation();
   // A search finds a product by its number, not by the text `A7`

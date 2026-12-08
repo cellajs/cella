@@ -13,7 +13,7 @@ export const openExamplesSheet = (operation: GenOperationSummary, trigger: HTMLB
     content: <OperationExamples operationId={operation.id} tagName={operation.tags[0]} />,
   });
 
-/** Suspends until its four queries resolve; `openExamplesSheet` gives it the boundary. */
+/** Suspends; `openExamplesSheet` gives it the Suspense boundary. */
 export function OperationExamples({ operationId, tagName }: { operationId: string; tagName: string }) {
   const { data: tagDetails } = useSuspenseQuery(tagDetailsQueryOptions(tagName));
   const { data: schemas } = useSuspenseQuery(schemasQueryOptions);

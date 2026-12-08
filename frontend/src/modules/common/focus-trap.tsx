@@ -16,7 +16,7 @@ const guardStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-/** Focusable elements in a container, using the DOM tabIndex property as ground truth. */
+/** The DOM `tabIndex` property decides what is focusable. */
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   const candidates = container.querySelectorAll<HTMLElement>(candidateSelector);
   return Array.from(candidates).filter(
@@ -28,7 +28,6 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   );
 }
 
-/** Visually-hidden sentinel that redirects focus back into the trap */
 function FocusGuard({ onFocus }: { onFocus: FocusEventHandler }) {
   // biome-ignore lint/a11y/noNoninteractiveTabindex: sentinel guard must be tabbable so a Tab/Shift+Tab off the trap edge moves focus here and can be redirected back inside
   return <span tabIndex={0} onFocus={onFocus} aria-hidden data-focus-guard="" style={guardStyle} />;
@@ -88,12 +87,11 @@ export function FocusTrap({ children, active = true, initialFocus, returnFocus, 
     { enabled: active && !!containFocus },
   );
 
-  // Prevent Tab from escaping a trap with no focusable elements
   const preventEmptyTab = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Tab' && getFocusableElements(event.currentTarget).length === 0) event.preventDefault();
   };
 
-  // `relatedTarget` tells a Tab off one edge (wrap to the other edge) from focus entering the trap (go to the guard's own edge)
+  // Focus from inside the trap wraps to the opposite edge; focus from outside goes to the guard's own edge
   const focusFromGuard = (relatedTarget: EventTarget | null, guard: 'before' | 'after') => {
     const trap = trapRef.current;
     if (!trap) return;

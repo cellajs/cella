@@ -29,10 +29,9 @@ export type PageTab = TabLabel & {
   activeOptions?: LinkComponentProps['activeOptions'];
 };
 
-/** What a surface's tabs resolve with: the placement inputs, and the tabs data adds, arranged with the declared ones. */
 export interface NavTabOptions extends ResolvePlacementOptions {
   dataTabs?: readonly DataTab[];
-  /** Ends the page bar: a control that adds a data tab, on a layout that can open one ({@link hostsDataTabs}). */
+  /** Shown at the end of the bar, and only on a layout where `hostsDataTabs` is true. */
   addTabControl?: ReactNode;
 }
 
@@ -41,21 +40,18 @@ const getRoutesById = () => getRouter().routesById as unknown as Record<string, 
 
 const getChildRoutes = (route: AnyRoute): AnyRoute[] => (Array.isArray(route.children) ? route.children : []);
 
-/** The tabs slot a parent route binds its bar to; every tabbed surface declares one. */
 const getTabsSlot = (parentRouteId: string): Slot | undefined => getRoutesById()[parentRouteId]?.options?.staticData?.tabsSlot;
 
-/** The layout route whose bar shows `slot`'s tabs. */
 export function getTabsRouteId(slot: Slot): string | undefined {
   const routesById = getRoutesById();
   return Object.keys(routesById).find((routeId) => routesById[routeId].options?.staticData?.tabsSlot === slot);
 }
 
-/** Whether a channel type's page tabs show in the menu, in place of its page header's tab bar (`appConfig.navigation.pageTabs`). */
+/** Whether a channel type's page tabs show in the menu in place of the page header's tab bar. */
 export function channelTabsInMenu(entityType: ChannelEntityType): boolean {
   return appConfig.navigation.pageTabs[entityType] === 'menu';
 }
 
-/** Whether `slot` is a channel's tabs slot that shows in the menu. */
 function showsTabsInMenu(slot: Slot): boolean {
   const [entityType, surface] = slot.split('.');
   return surface === 'tabs' && isChannel(entityType) && channelTabsInMenu(entityType);
@@ -63,26 +59,20 @@ function showsTabsInMenu(slot: Slot): boolean {
 
 type NavCandidate = PlacementDescriptor & { order: number; path: PageTab['path']; params: PageTab['params'] };
 
-/** The `$tool` param of a match, naming a registry tab. */
 const toolParam = (params: unknown) => (params as { tool?: string } | undefined)?.tool;
 
-/** The candidate a location shows: registry tabs match on the `$tool` param, route tabs on the route path. */
 const findActiveTab = (candidates: NavCandidate[], toolId: string | undefined, fullPath: string | undefined) =>
   toolId ? candidates.find((tab) => tab.id === toolId) : candidates.find((tab) => tab.path === fullPath);
 
-/** The `$tool` child of a layout route, which opens its registry tabs and the tabs data adds; undefined for a layout without one. */
+/** The layout's `$tool` child route, which opens its registry tabs and data tabs. */
 const getToolHost = (parentRouteId: string): AnyRoute | undefined => {
   const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
   return parentRoute && getChildRoutes(parentRoute).find((route) => route.path === '$tool');
 };
 
-/** Whether a layout route can open the tabs data adds, such as an LTI tool's: it has a `$tool` child. */
 export const hostsDataTabs = (parentRouteId: string): boolean => !!getToolHost(parentRouteId);
 
-/**
- * Every tab a surface declares, ungated and unordered: child routes with `staticData.navTab`, plus the tools of the parent's
- * `staticData.tabsSlot` through its `$tool` child. {@link resolveNavTabs} gates and orders them.
- */
+/** Every tab a surface declares, ungated and unordered; `resolveNavTabs` gates and orders them. */
 export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
   const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
   if (!parentRoute) return [];
@@ -90,7 +80,6 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
   const children = getChildRoutes(parentRoute);
   const slot = parentRoute.options?.staticData?.tabsSlot;
 
-  // Route-file tabs: each child declaring staticData.navTab, linked to its own path
   const routeCandidates = children
     .map((route): NavCandidate | null => {
       const navTab = route.options?.staticData?.navTab;
@@ -100,7 +89,6 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
     })
     .filter((tab): tab is NavCandidate => tab !== null);
 
-  // Registry tabs: the surface's slot tools, linked through its `$tool` host child.
   const hostChild = getToolHost(parentRouteId);
   const registryCandidates: NavCandidate[] =
     slot && hostChild
@@ -116,7 +104,6 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
   return [...routeCandidates, ...registryCandidates];
 }
 
-/** The data tabs of a surface as candidates, through its `$tool` host child; none without one. `locked`: no stored id hides one. */
 function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[]) {
   const hostChild = getToolHost(parentRouteId);
   if (!hostChild) return [];
@@ -131,10 +118,7 @@ function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[
   }));
 }
 
-/**
- * {@link getNavTabCandidates} and the data tabs, gated (`requires` on `grants`, `visibleTo` on `pairs`) and stably sorted
- * on `order` (default 0, lower first; a data tab after the declared ones), the channel's stored order first.
- */
+/** Gates the tabs on `grants` and `pairs` and sorts them on `order`, the channel's stored order first. */
 function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: NavTabOptions = {}): PageTab[] {
   const slot = getTabsSlot(parentRouteId);
   if (!slot) return [];
@@ -145,17 +129,11 @@ function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: Na
   );
 }
 
-/**
- * The tab a redirect lands on: the first one the surface resolves, data tabs left out. An LTI tool's tab launches on
- * mount and sends the person's identity to the LTI tool, which takes their click.
- */
+/** Skips data tabs: an LTI tool's tab sends the person's identity on mount and must open only on their click. */
 const resolveLandingTab = (parentRouteId: string, options: NavTabOptions = {}): PageTab | undefined =>
   resolveNavTabs(parentRouteId, { ...options, dataTabs: [] })[0];
 
-/**
- * A channel's page tabs, gated and ordered as its page bar shows them, linked with `channelParams` so they work from any
- * page: route tabs take the channel's params as they are, registry tabs add their `$tool`.
- */
+/** A channel's page tabs as its page bar shows them, linked with `channelParams` to work from any page. */
 export function resolveChannelTabs(entityType: ChannelEntityType, channelParams: Record<string, string>, options: NavTabOptions = {}): PageTab[] {
   const routeId = getTabsRouteId(`${entityType}.tabs`);
   if (!routeId) return [];
@@ -166,20 +144,13 @@ export function resolveChannelTabs(entityType: ChannelEntityType, channelParams:
   }));
 }
 
-/**
- * First visible tab path under a parent route: the default-tab redirect target for layout routes.
- * @public
- */
+/** @public */
 export const defaultNavTabPath = (parentRouteId: string, options?: NavTabOptions): string | undefined =>
   resolveLandingTab(parentRouteId, options)?.path;
 
 /**
- * `beforeLoad` guard of a tabbed surface: before the route mounts and fetches, it redirects the bare parent, a tab that
- * `surfaces` or the channel arrangement hides ({@link isPlacementHidden}), and a tab whose `requires` the caller's `grants`
- * lack, to the landing tab, or to the layout's own path when no tab is left. Without `grants` (the memberships could not
- * be read) it leaves `requires` to the server, and it never reads `visibleTo`; {@link useNavTabRedirect} covers changes
- * while on a tab. It waits on no data: a data tab passes to the `$tool` route, and the landing tab is a declared one.
- * @throws A replacing redirect that keeps params and hash. It keeps a bare parent's search and drops a hidden tab's own sort and filters.
+ * `beforeLoad` guard: redirects the bare parent and a hidden or ungranted tab to the landing tab.
+ * @throws A replacing redirect.
  */
 export function guardNavTabs(
   matches: readonly { routeId: string; fullPath: string; params: unknown }[],
@@ -201,17 +172,15 @@ export function guardNavTabs(
   }
   if (!needsLanding) return;
 
-  // The landing tab is the first one this surface resolves: the app's `surfaces` order sets it.
   const landing = resolveLandingTab(parentRouteId, options);
   if (landing) throw redirect({ to: landing.path, params: landing.params, search: fromBareParent ? true : {}, replace: true, hash: true });
 
-  // No tab is left: a refused tab goes to the layout itself, which this guard then lets through, never in a loop.
+  // No tab left: a refused tab goes to the layout, and the guard lets the bare layout through to avoid a loop.
   // Cast: a route's fullPath is a plain string; link paths are the loose LinkComponentProps, as for the tabs above.
   const layoutPath = getRoutesById()[parentRouteId]?.fullPath as PageTab['path'] | undefined;
   if (!fromBareParent && layoutPath) throw redirect({ to: layoutPath, params: true, search: {}, replace: true, hash: true });
 }
 
-/** Where {@link useNavTabRedirect} sends a location on a tab the arrangement hides: the landing tab, never a data tab. */
 export function navTabRedirectTarget(
   parentRouteId: string,
   location: { toolId: string | undefined; leafPath: string | undefined },
@@ -223,11 +192,7 @@ export function navTabRedirectTarget(
   return hidden ? resolveLandingTab(parentRouteId, options) : undefined;
 }
 
-/**
- * Replace-navigates to the landing tab while the location sits on a tab that `surfaces` or the channel arrangement
- * hides, judged on the arrangement layers as in {@link guardNavTabs}. {@link PageTabNav} runs it for route-derived bars.
- * @public
- */
+/** @public Replace-navigates to the landing tab while `surfaces` or the channel arrangement hides the current tab. */
 export function useNavTabRedirect(parentRouteId: string, options: NavTabOptions = {}): void {
   const navigate = useNavigate();
   // Primitives only: the leaf match object is new on every navigation
@@ -242,7 +207,7 @@ export function useNavTabRedirect(parentRouteId: string, options: NavTabOptions 
 }
 
 interface PageTabNavProps extends NavTabOptions {
-  /** Takes precedence over parentRouteId. */
+  /** Takes precedence over `parentRouteId`. */
   tabs?: PageTab[];
   /** Derives the tabs from this route's children (`staticData.navTab`) and its tabs slot. */
   parentRouteId?: string;
@@ -250,9 +215,9 @@ interface PageTabNavProps extends NavTabOptions {
   avatar?: AvatarEntity;
   /** Marks the first tab active as well, for a location that matches none of the tabs. */
   fallbackToFirst?: boolean;
-  /** The active tab, in place of the links' own match. A link never matches a search holding a list: the URL reads it back as text. */
+  /** Overrides the links' own match, which fails on a search holding a list: the URL reads the list back as text. */
   activeId?: string;
-  /** While set, each change puts the active tab in the middle of the row, such as a search that narrows the page to it. */
+  /** While set, each change of its value centers the active tab in the row. */
   centerKey?: string;
   className?: string;
 }
@@ -274,7 +239,7 @@ export function PageTabNav({
 
   const tabs = explicitTabs ?? resolveNavTabs(parentRouteId ?? '', placementOptions);
 
-  // Forward off a tab this surface has disabled (explicit tab lists opt out of route derivation)
+  // Explicit tab lists opt out of route derivation
   useNavTabRedirect(explicitTabs ? '' : (parentRouteId ?? ''), placementOptions);
 
   const indicator = useTabIndicator();
@@ -284,7 +249,7 @@ export function PageTabNav({
     if (!isMobile && hasStarted && getHasNavigated()) firstTabRef.current?.focus();
   }, [hasStarted]);
 
-  // The active tab has revealed itself by now, as child effects run first. On mount the row jumps, as a reveal does.
+  // Child effects run first: the active tab has revealed itself. On mount the row jumps, like a reveal.
   const hasCenteredRef = useRef(false);
   useEffect(() => {
     if (centerKey === undefined) return;

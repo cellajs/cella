@@ -15,7 +15,6 @@ import type { IconComponent } from '~/modules/common/icons/types';
 
 interface FileKind {
   icon: IconComponent;
-  /** The word for this kind of file, such as "Spreadsheet". */
   label: TKey;
 }
 
@@ -33,15 +32,14 @@ const fileKinds: Record<FileKindName, FileKind> = {
   file: { icon: FileIcon, label: 'c:file' },
 };
 
-/** The icon and word of a file's kind, from its content type or a text format's name; a plain file for an unknown or absent one. */
+/** Uses `name` for a text format; an unknown or absent content type gives a plain file. */
 export const getFileKind = (contentType?: string, name?: string): FileKind => fileKinds[fileKindOf(contentType, name)];
 
-/** The icon and word of a kind of file. */
 export const fileKindView = (kind: FileKindName): FileKind => fileKinds[kind];
 
 export const getFileIcon = (contentType?: string) => getFileKind(contentType).icon;
 
-/** Whether a file's content reads as text: plain text, Markdown, CSV, JSON, code. A text format's name decides before the content type. */
+/** Whether a file's content reads as text: plain text, Markdown, CSV, JSON or code. */
 export const isTextFile = (contentType?: string, name?: string) => {
   const type = textFileTypeOf(name) ?? contentType;
   return !!type && (type.startsWith('text/') || type.includes('json'));

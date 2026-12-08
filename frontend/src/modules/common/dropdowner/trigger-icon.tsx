@@ -1,7 +1,7 @@
 import type { IconComponent } from '~/modules/common/icons/types';
 import { cn } from '~/utils/cn';
 
-/** A dropdown trigger's icon, drawn over by a check while the dropdowner marks the trigger done (`complete`). */
+/** Swaps the icon for a check while the dropdowner's `complete` marks the trigger done. */
 export function DropdownerTriggerIcon({ icon: Icon, className }: { icon: IconComponent; className?: string }) {
   return (
     <span className="inline-grid place-items-center">

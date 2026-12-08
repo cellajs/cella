@@ -23,7 +23,7 @@ export function CustomSideMenu({ editor, allowedTypes, headingLevels }: CustomBl
   return <SideMenuController sideMenu={() => <BlockSideMenu {...{ editor, allowedTypes, headingLevels }} />} />;
 }
 
-// Tiles wrap by the editor's width, which the container query reads: only the laid-out blocks know where one is from another.
+// Tiles wrap by a container query on the editor's width: only the laid-out blocks give their relative position.
 const offsetBetween = (editor: CustomBlockNoteEditor, fromId: string, toId: string) => {
   const rectOf = (id: string) => editor.domElement?.querySelector(`.bn-block-outer[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
   const [from, to] = [rectOf(fromId), rectOf(toId)];
@@ -49,7 +49,7 @@ function BlockSideMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteM
 interface HandleProps extends Pick<ComponentProps<'button'>, 'style'> {
   label: string;
   onDragStart: (event: DragEvent<HTMLButtonElement>) => void;
-  /** The items a click opens; `close` ends the menu after one that changes the document. */
+  /** The menu's items; call `close` after an item that changes the document. */
   menu: (close: () => void) => ReactNode;
 }
 
@@ -122,7 +122,7 @@ function Handle({ label, onDragStart, menu, ...buttonProps }: HandleProps) {
 
 interface DragHandleProps extends CustomBlockNoteMenuProps {
   block: CustomBlock;
-  /** A tile of a group holds its handle in its own corner: beside the tile, the group's handle or the tile left of it is. */
+  /** The handle sits in the tile's corner: beside a grouped tile is the group's handle or the tile to its left. */
   insideTile: boolean;
 }
 
@@ -147,11 +147,11 @@ function DragHandle({ block, editor, allowedTypes, headingLevels, insideTile }: 
 interface GroupHandleProps {
   editor: CustomBlockNoteEditor;
   group: FileGroup;
-  /** Where the group's first tile is from the hovered one, which the side menu stands beside. */
+  /** The first tile's position relative to the hovered tile, which the side menu stands beside. */
   offset: { x: number; y: number };
 }
 
-/** Beside a group's first tile, whichever tile is hovered: it drags, moves or removes the group's files together. */
+/** Sits beside the group's first tile for any hovered tile; drags, moves or removes the group's files together. */
 function GroupHandle({ editor, group, offset }: GroupHandleProps) {
   const { t } = useTranslation();
   const sideMenu = useExtension(SideMenuExtension);
@@ -177,7 +177,6 @@ function GroupHandle({ editor, group, offset }: GroupHandleProps) {
   );
 }
 
-/** Moves the blocks one place past the block before or after them, as one. */
 const moveBlocks = (editor: CustomBlockNoteEditor, blockIds: readonly string[], direction: 'up' | 'down') => {
   const edge = editor.getBlock(direction === 'up' ? blockIds[0] : blockIds[blockIds.length - 1]);
   const neighbour = edge && (direction === 'up' ? editor.getPrevBlock(edge) : editor.getNextBlock(edge));
@@ -260,7 +259,6 @@ function MoveBlockItems({ editor, block, onMoved }: MoveBlockItemsProps) {
 
 const blockTypeSwitchTypes: CustomBlockTypes[] = ['heading', 'paragraph', 'bulletListItem', 'numberedListItem', 'checklistItem'];
 
-/** The block types a block can switch to: the allowed switch types, with plain headings at `headingLevels` only. */
 const getBlockTypeItems = (
   editor: CustomBlockNoteEditor,
   allowedTypes: CustomBlockTypes[],
@@ -274,7 +272,6 @@ const getBlockTypeItems = (
   );
 };
 
-/** Whether an item names the block's current type: its type, and each prop the item sets. */
 const isCurrentBlockType = (item: BlockTypeSelectItem, block: CustomBlock) => {
   const blockProps: Record<string, unknown> = block.props;
   return item.type === block.type && Object.entries(item.props ?? {}).every(([name, value]) => blockProps[name] === value);

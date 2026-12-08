@@ -11,11 +11,7 @@ import { NamedText } from '~/modules/common/named-text';
 import { Spinner } from '~/modules/common/spinner';
 import { Button } from '~/modules/ui/button';
 
-/**
- * The page a magic link opens in a browser that did not ask for it. It names the account the link signs in to and
- * signs in only on a click, a form post from this page, so a link planted in someone's browser or fetched by an email
- * scanner signs nobody in. The browser that asked for the link never sees this page.
- */
+/** A magic link opened in another browser signs in only on a click: a planted or scanned link signs nobody in. */
 export function ConfirmSignInPage() {
   const { t } = useTranslation();
 
@@ -23,7 +19,7 @@ export function ConfirmSignInPage() {
 
   if (isLoading) return <Spinner size="lg" />;
 
-  // The route refuses a link that is gone with a 401: any other failure says nothing about the link.
+  // The route answers a 401 for a link that is gone: any other failure says nothing about the link.
   if (error?.status === 401) {
     return (
       <>

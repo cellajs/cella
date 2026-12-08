@@ -25,7 +25,7 @@ vi.mock('~/modules/attachment/query', async (importOriginal) => ({
     cachedAttachments.find((attachment) => (typeof matcher === 'string' ? attachment.id === matcher : matcher(attachment))),
 }));
 
-// The host of a pasted picture learns of every paste that builds it in the page
+// A pasted picture's host learns of every paste that puts the picture in the page
 const fetched = watchPageMedia(/outside\.test/);
 
 const { appConfig } = await import('shared');
@@ -69,7 +69,6 @@ afterEach(async () => {
   container.remove();
 });
 
-/** The app's editor with attachment rows, pasted content past `maxLines` lines becoming a file. */
 const contentApiRef = createRef<BlockNoteContentApi>();
 const renderEditor = async (maxLines = 2, collaboration?: Parameters<typeof BlockNote>[0]['collaboration']) => {
   await act(async () =>
@@ -85,7 +84,7 @@ const paste = (editor: Editor, data: Record<string, string>, files: File[] = [])
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 type Part = { type: string; text?: string; href?: string; content?: Part[] };
-/** Each block as its type, its text and the address of a link in it, nested blocks after it a `>` deeper. */
+/** One line per block: its type, its text and its link's address; nested blocks follow, one `>` deeper. */
 const lines = (blocks: { type?: string; content?: unknown; children?: unknown[] }[], depth = ''): string[] =>
   blocks.flatMap((block) => {
     const parts = Array.isArray(block.content) ? (block.content as Part[]) : [];
@@ -94,7 +93,7 @@ const lines = (blocks: { type?: string; content?: unknown; children?: unknown[] 
     return [`${depth}${[block.type, text, href].filter(Boolean).join(' ')}`, ...lines((block.children ?? []) as never, `${depth}>`)];
   });
 
-/** A block's text with each link written as Markdown writes it: where a link starts and ends shows. */
+/** A block's text with each link in Markdown form, which shows where the link starts and ends. */
 const inline = (block: { content?: unknown }) =>
   (Array.isArray(block.content) ? (block.content as Part[]) : [])
     .map((part) => (part.type === 'link' ? `[${(part.content ?? []).map((inner) => inner.text).join('')}](${part.href})` : part.text))
@@ -144,8 +143,7 @@ const listHtml = [
 const listText = 'Release\nRead this first.\nShip the build\nRun it\nend';
 
 describe('long formatted text with pictures', () => {
-  // Formatted text holding a picture, and all of Word's and Google Docs', went in as hundreds of blocks however long it was,
-  // each picture a row that showed nothing: a long Docs paste passed what the server takes
+  // Formatted text with a picture skipped the line limit: a long Google Docs paste outgrew what the server takes
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['a web page, whose Markdown reads back', webHtml, webText, 'Freeze plan.md', /\n\[Release chart\]\(https:\/\/outside\.test\/web\/chart\.png\)\n/],
@@ -166,7 +164,7 @@ describe('long formatted text with pictures', () => {
     ]);
   });
 
-  // BlockNote's lossy HTML writes a list item's nested blocks as blocks after it: "Put in" and a failed upload's fallback un-nested them
+  // BlockNote's lossy HTML puts a list item's nested blocks after it: "Put in" and an upload's fallback un-nested them
   it.each([
     ['Google Docs, its pictures as links', docsHtml, docsText],
     ["a list item's nested blocks, kept nested", listHtml, listText],
@@ -185,7 +183,7 @@ describe('long formatted text with pictures', () => {
     expect([format, lines(putIn ?? []), fetched]).toEqual([{ type: 'formatted' }, documentLines(inlineEditor), []]);
   });
 
-  // The excerpt kept whole lines after an 81-character header: a first element longer than about 320 characters left only the header
+  // The excerpt kept whole lines after a header: a first element over about 320 characters left only the header
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['a long first paragraph', `<p>${'The freeze starts on Monday and lasts until the release is tagged. '.repeat(8)}</p><p>Every <u>change</u> needs a review.</p><p>end</p>`, 'The freeze starts on Monday'],
@@ -207,8 +205,7 @@ describe('long formatted text with pictures', () => {
       block(`<div class="bn-block-content" data-content-type="image" data-url="${ownAttachmentId}" data-name="own"></div>`),
   )}</div>`;
 
-  // The full HTML a list item's nested blocks were written in carried the editor's controls and ids, about five times the
-  // size. The class a block's text is read from stays
+  // Nested blocks were written as full HTML with the editor's controls and ids. The class holding the text stays.
   // biome-ignore format: one case a line reads as a table
   it.each([
     ["a list item's nested blocks, read back from its lossy HTML", '<h2>Release</h2><p>Read <u>this</u> first.</p><ul><li><p>Ship the build</p><p>a second paragraph</p></li><li>Run it<pre><code>npm run build</code></pre></li></ul><p>end</p>', listText, /data-node-type|data-id=|<button|<svg/, ['heading Release', 'paragraph Read this first.', 'bulletListItem Ship the build', '>paragraph a second paragraph', 'bulletListItem Run it', '>codeBlock npm run build', 'paragraph end']],
@@ -235,7 +232,7 @@ describe('long formatted text with pictures', () => {
     expect((await uploadedFile(/\.md$/))?.text.includes('Image not copied: lost.png')).toBe(true);
   });
 
-  // Its fallback was measured on the pasted HTML, eight times its Markdown for Google Docs: past 200 KB a failed upload left nothing
+  // The fallback size was measured on the pasted HTML, not its Markdown: past 200 KB a failed upload left nothing
   it("must not drop a long paste whose upload fails by its pasted HTML's size: its file's content is what goes in", async () => {
     uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
     const editor = await renderEditor();
@@ -252,8 +249,7 @@ describe('long formatted text with pictures', () => {
 });
 
 describe('a picture from another site in a short paste', () => {
-  // It went in as an image block that showed a grey row to editors and nothing to readers, kept its address in the
-  // collaborative document for every later copy to fetch, and warned at every opening of the document
+  // The picture went in as an image block that showed nothing and warned at every opening of the document
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['named by its alternative text', { 'text/html': '<p>Read this.</p><img src="https://outside.test/a.png" alt="Release chart"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Release chart https://outside.test/a.png', 'paragraph Source']],
@@ -274,9 +270,7 @@ describe('a picture from another site in a short paste', () => {
   });
 });
 
-// Every line the paste writes for media of another site, and every caption, kept its text out of Tiptap's link paste rule only
-// where no part of it read as an address: the host in "Image from lh7-rt.googleusercontent.com", a name such as `clip.mp4` or
-// "Screenshot of example.com" became a link of its own to that host
+// Tiptap's link paste rule turned a host or name inside a line written for media into a link of its own
 describe('the lines written for media from other sites', () => {
   const pictures = [
     ['image', 'https://lh7-rt.googleusercontent.com/docsz/a.png', ''],
@@ -317,7 +311,7 @@ describe('the lines written for media from other sites', () => {
   });
 });
 
-// The written lines were given back their link over their whole block: text a second paste joined to one in the same task got it too
+// A written line's link was set over its whole block: text the next paste joined to that block got the link too
 describe('a line written for media and joined by the next paste', () => {
   it('must not link the text a paste joins to a written line', async () => {
     const editor = await renderEditor(40);
@@ -331,8 +325,7 @@ describe('a line written for media and joined by the next paste', () => {
 });
 
 describe('pictures whose bytes the clipboard holds', () => {
-  // A notebook's plot went in as a `data:` address: the collaborative document carried it whole in every update, and the
-  // stored description dropped it
+  // A notebook's plot went in as a `data:` address: every update held it whole, and the stored description dropped it
   it('must not keep a pasted picture inside the document: a data: picture is uploaded at its place', async () => {
     const editor = await renderEditor(40);
     const bytes = Buffer.from(png(300), 'base64');
@@ -431,7 +424,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     }
   });
 
-  // A picture of the app's own storage became a link that kept its signature, readable by everyone who reads the document
+  // A picture from the app's own storage became a link with its signature, readable by anyone who reads the document
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['a private file of this organization the page knows', `https://cella-shared-private.s3.nl-ams.scw.cloud/${organizationId}/user/shot.png?X-Amz-Expires=7200&X-Amz-Signature=abc123`, true, 'image'],
@@ -464,8 +457,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     expect([uploadAttachmentFiles.mock.calls.length, editor.document.find(isMediaBlock)?.props.url]).toEqual([0, attachment.id]);
   });
 
-  // The upload's blocks were taken to be the next blocks after the first place: where a guard refused them, the person's blocks
-  // moved, one was lost, and the pictures went without a line
+  // Where a guard refused the upload's blocks, the person's blocks were taken for them: they moved and one was lost
   it("must not move the person's blocks where the upload's blocks were refused: each picture's place says it was not copied", async () => {
     const { Plugin } = await import('prosemirror-state');
     let release: () => void = () => {};
@@ -477,7 +469,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     let refuse = false;
     await act(async () => {
       const view = editor.prosemirrorView;
-      // As a document guard near its limit does: a change that makes the document larger is refused
+      // Mimics a document guard near its limit: a change that makes the document larger is refused
       const guard = new Plugin({ filterTransaction: (tr) => !refuse || !tr.docChanged || tr.doc.content.size <= tr.before.content.size });
       view?.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, guard] }));
     });
@@ -495,8 +487,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     ]);
   });
 
-  // "Copy image" puts the picture beside its tag: the file was passed over as a picture of formatted content, and the tag
-  // went in as a block that showed nothing
+  // "Copy image" puts the file beside its tag: the file was taken for a picture of formatted content and ignored
   it('must not drop the picture "Copy image" hands over: the image file goes in, not its tag', async () => {
     const editor = await renderEditor(40);
     const picture = new File([Buffer.from(png(300), 'base64')], 'image.png', { type: 'image/png' });
@@ -515,7 +506,7 @@ describe('pictures whose bytes the clipboard holds', () => {
 });
 
 describe('the warning for media from other sites', () => {
-  // A document saves with the address left out, yet the warning said the save would be refused, to every editor at every opening
+  // A document saves with the address left out, yet the warning told every editor the save would be refused
   it("must not say a document's save will be refused: it says the address is left out", async () => {
     const fragment = new Y.Doc().getXmlFragment('document-store');
     const editor = await renderEditor(40, { provider: {} as never, fragment, user: { name: 'a', color: '#000000' } });

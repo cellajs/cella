@@ -4,7 +4,7 @@ import { expect } from 'storybook/test';
 import { type PanelGroupApi, ResizablePanel, ResizablePanelGroup, ResizableSeparator } from '~/modules/common/resizable-panels/resizable-panels';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 
-// Rule ids are those of resizable-panels.md. Real layout: jsdom measures nothing, so these cannot be unit tests.
+// Rule ids are those of resizable-panels.md. These are stories, not unit tests, because jsdom measures no layout.
 
 type Layout = Record<string, number>;
 type PanelSpec = string | { id: string; minWidth?: number; collapsedWidth?: number; collapsible?: boolean };
@@ -21,7 +21,7 @@ interface BoardState {
 
 const specId = (spec: PanelSpec) => (typeof spec === 'string' ? spec : spec.id);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-// A toggle glides (T6): its widths and its collapse report land once the group drops `data-gliding`
+// A toggle glides (T6): widths and the collapse report are final once the group drops `data-gliding`
 const settle = async () => {
   await wait(100);
   while (document.querySelector('[data-gliding]')) await wait(50);

@@ -1,4 +1,4 @@
-import '~/lib/zod-config'; // Must run before shared and sdk build their schemas: zod reads jitless as a schema is built
+import '~/lib/zod-config'; // Must run before shared and sdk build schemas: zod reads jitless when a schema is built
 import '~/lib/history-bind'; // Must run before monitoring and the router: they all patch history
 import '~/lib/monitoring'; // Next, so an error while the app boots is reported
 import '~/lib/embedded-context'; // Must run before the router: it takes a launch's handoff code out of the address
@@ -39,12 +39,10 @@ client.interceptors.request.use((request) => {
   if (organizationId) request.headers.set(pageOrganizationHeader, organizationId);
   return request;
 });
-// An error after an ok response is the SDK's response check refusing the body: report it, then rethrow it unchanged.
-// A TypeError is the body's read failing, as when a navigation cuts it off.
+// An error after an ok response is the SDK's response check refusing the body; a TypeError is a failed body read.
 client.interceptors.error.use((error, response, request) => {
   if (response?.ok && !(error instanceof TypeError)) reportRejectedResponse(error, request ? new URL(request.url).pathname : '', response.status);
-  // A refused body or a server error can mean a newer release is out: look for it now, not at the next periodic check.
-  // A failed status reaches here as the ApiError the client's fetch threw, with no response.
+  // A refused body or a 5xx can mean a newer release is out; a 5xx is an `ApiError` here, without a response.
   if (response?.ok || (error instanceof ApiError && error.status >= 500)) void checkForUpdate();
   return error;
 });
@@ -63,7 +61,7 @@ initTextEditingObserver();
 
 initInputModality();
 
-// In dev server mode, unregister any lingering service workers left by `pnpm offline`.
+// Removes the service workers a `pnpm offline` run left behind.
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
     for (const registration of registrations) {
@@ -86,12 +84,12 @@ if (canonicalUrl) {
     <StrictMode>
       <Themer />
       <MotionConfig reducedMotion="user">
-        {/* size="1rem" mirrors the :where(svg.lucide) default in the width/height attributes; LucideConfig types size as a number. */}
+        {/* The attributes repeat the :where(svg.lucide) default of 1rem; LucideConfig types `size` as a number. */}
         <LucideProvider size={'1rem' as unknown as number} strokeWidth={appConfig.theme.strokeWidth}>
           <QueryProvider>
             <AppRouter />
-            {/* Outside the router: the root error page replaces the root route's component, and both outlive it. After a
-             reload an embedded page holds no token and asks to be opened again: an update applies at its next open. */}
+            {/* Outside the router: both outlive the root route's component when the root error page replaces it.
+             An embedded page loses its token on a reload: an update applies at its next open. */}
             {!memoryBoot && !isEmbedded && <ReloadPrompt />}
             <ToasterProvider />
           </QueryProvider>

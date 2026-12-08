@@ -9,10 +9,7 @@ import { cn } from '~/utils/cn';
 
 const route = getRouteApi('/_public/auth/unsubscribe');
 
-/**
- * The page an unsubscribe link opens. Nothing changes until the reader confirms: a mail scanner opening the link turns
- * nothing off. It names the category, never an address, and the same link turns the category back on.
- */
+/** Changes nothing until the reader confirms: mail scanners open links. Names the category, never an address. */
 export function UnsubscribePage() {
   const { t } = useTranslation();
   const query = route.useSearch();
@@ -23,7 +20,7 @@ export function UnsubscribePage() {
   const resubscribed = isSuccess && variables?.enabled === true;
 
   const settingsLink = (
-    // Merged: the glass variant's edge color replaces the base's transparent border
+    // `cn` lets the glass variant's edge color replace the base's transparent border
     <Link to="/account" hash="notifications" className={cn(buttonVariants({ variant: 'glass', size: 'block' }))}>
       {t('c:notification_settings')}
     </Link>

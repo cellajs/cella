@@ -33,7 +33,7 @@ type SearchSelection = DocsSearchResult | HistoryEntry;
 
 export const docsSearchDialogId = 'docs-search';
 
-/** Docs search dialog: client-side search over docs pages and the API reference, works offline. */
+/** Searches docs pages and the API reference on the client: works offline. */
 export function DocsSearch() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -47,7 +47,7 @@ export function DocsSearch() {
   const saveRecentSearch = useDocsSearchStore((state) => state.saveRecentSearch);
   const removeRecentSearch = useDocsSearchStore((state) => state.removeRecentSearch);
 
-  // null = blank query (default links); previous results stay visible while a new search runs
+  // null for a blank query; previous results stay visible while a new search runs
   const [results, setResults] = useState<DocsSearchResult[] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -83,7 +83,7 @@ export function DocsSearch() {
 
   const close = () => {
     dialoger.getState().remove(docsSearchDialogId);
-    // On mobile, search opens from the sidebar sheet; close that too.
+    // On mobile, search opens from the sidebar sheet: close the sheet too.
     sheeter.getState().remove(docsSidebarSheetId);
   };
 
@@ -104,7 +104,6 @@ export function DocsSearch() {
     { value: 'pages', label: docsConfig.sections.find((section) => section.id === 'pages')?.label ?? t('c:documentation') },
     { value: 'api', label: docsConfig.sections.find((section) => section.id === 'apiReference')?.label ?? t('c:docs.api_reference') },
   ];
-  // Scoped placeholder mirrors the active chip ("Search API reference...").
   const activeChipLabel = scopeChips.find((chip) => chip.value === scope)?.label;
   const placeholder = activeChipLabel ? t('c:placeholder.search_resource', { resource: activeChipLabel }) : t('c:placeholder.search_docs');
 
@@ -131,7 +130,7 @@ export function DocsSearch() {
             isSearching={isSearching}
             spinnerDelay={0}
             enterKeyHint="search"
-            // The field's size-5 icon takes the center of the rows' size-4 icons, and its text the text after them
+            // The field's size-5 icon centers on the rows' size-4 icons, and its text lines up with the rows' text
             className="-ml-0.5 h-12 text-lg"
             size="lg"
             wrapClassName="h-12 flex-1 border-b-0 pl-3.5"
@@ -210,7 +209,7 @@ function DocsSearchRow({ item }: { item: DocsSearchResult }) {
   const LeadingIcon = item.method ? ArrowLeftRightIcon : item.type === 'schema' ? BracesIcon : FileTextIcon;
   return (
     <div className="flex w-full min-w-0 items-end gap-2">
-      {/* h-5 is the title's line: the icon and method stay on it under a breadcrumb */}
+      {/* h-5 is the title's line height: the icon and method stay level with the title under a breadcrumb */}
       <SearchRowIcon className="h-5">
         <LeadingIcon className="text-muted-foreground" />
       </SearchRowIcon>
@@ -231,7 +230,7 @@ function DocsSearchRow({ item }: { item: DocsSearchResult }) {
           </StruckText>
         </span>
       </div>
-      {/* After the title: its width differs per method, and text keeps one column */}
+      {/* After the title: the method label's width varies, and the titles stay in one column */}
       {item.method && (
         <span className="flex h-5 items-center">
           <MethodLabel method={item.method} off={item.switchedOff} />

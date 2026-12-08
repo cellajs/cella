@@ -5,7 +5,7 @@ import { useDropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import { useOverlayLock } from '~/modules/common/overlay-store-helpers';
 import { Tooltip, TooltipContent } from '~/modules/ui/tooltip';
 
-/** The tip over a dropdown's trigger saying the action picked from it worked, e.g. "Copied", also announced. A phone gets no tip, as with any tooltip: Android reports a copy itself, and the trigger's check stays. */
+/** A phone shows no tooltip: Android reports a copy itself, and the trigger's check stays. */
 function DropdownerDoneTip() {
   const done = useDropdowner((state) => state.done);
 
@@ -25,7 +25,6 @@ function DropdownerDoneTip() {
   );
 }
 
-/** Renders the open dropdown: a drawer on mobile, a menu or panel popup on desktop. */
 export function Dropdowner() {
   const dropdown = useDropdowner((state) => state.dropdown);
   const isMobile = useBreakpointBelow('sm');

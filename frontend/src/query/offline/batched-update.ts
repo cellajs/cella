@@ -8,13 +8,12 @@ import type { QueryOrgContext } from '~/query/types';
 
 type Row = Record<string, unknown>;
 
-/** One update of a batch as its request carries it, read from the queued variables. */
 export type QueuedUpdateItem = { id: string; ops: Row; stx: Row };
 
 /** The answer a batch gave for an update that has not run yet, keyed on that update's variables. */
 const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
 
-/** Updates of a batch that failed for a reason no row names: each is sent on its own. */
+/** Updates from a batch that failed without naming a row: each is sent on its own. */
 const sendAlone = new WeakSet<object>();
 
 export interface UpdateSenders<TOps, TRow> {
@@ -24,11 +23,7 @@ export interface UpdateSenders<TOps, TRow> {
   batchable: (ops: Row) => boolean;
 }
 
-/**
- * The updates of one key queued in the scope of `variables`, from `variables` on: of one organization, each of
- * another row, with batchable ops. The first pending mutation of the scope that does not fit ends the run: a run never
- * passes a queued create or delete.
- */
+/** The first pending mutation in the scope that does not fit ends the run: no run passes a queued create or delete. */
 function collectRun<TOps>(variables: UpdateVariables<TOps>, { client, mutationKey }: MutationFunctionContext, batchable: (ops: Row) => boolean) {
   const run: { variables: object; item: QueuedUpdateItem }[] = [];
   const mutations = client.getMutationCache().getAll();
@@ -53,11 +48,7 @@ function collectRun<TOps>(variables: UpdateVariables<TOps>, { client, mutationKe
 
 const refusal = () => new ApiError({ status: 403, type: 'forbidden' });
 
-/**
- * A product update's `mutationFn` body: sends the update with those queued behind it in its scope as one batch, and
- * answers each of those from that batch when its turn comes. Each update settles through its own callbacks with its
- * own row; one the server refused gets a 403.
- */
+/** Batches this update with those queued behind it; each settles in its own turn, a refused one with a 403. */
 export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   variables: UpdateVariables<TOps>,
   context: MutationFunctionContext,

@@ -4,10 +4,7 @@ import type { ItemData } from '~/query/basic/types';
 import { queryClient } from '~/query/query-client';
 import type { BaseQueryItem, BaseQueryResponse, InfiniteQueryData, PageParam, QueryData } from '~/query/types';
 
-/**
- * The rows of a list. A row a later page repeats shows once, where the earlier page has it: a row that entered the list
- * before a page's position moves the next page back by one.
- */
+/** Dedupes rows across pages, keeping the first: a row added ahead of a page shifts the next page back by one. */
 export function getQueryItems<TItem>(data: QueryData<TItem> | { pages: QueryData<TItem>[] }): TItem[] {
   if ('results' in data) return data.results;
   const seen = new Set<unknown>();
@@ -28,14 +25,13 @@ export const isQueryData = <TItem>(data: unknown): data is QueryData<TItem> =>
 export const isInfiniteQueryData = <TItem>(data: unknown): data is InfiniteQueryData<TItem> =>
   typeof data === 'object' && data !== null && 'pages' in data && 'pageParams' in data;
 
-/** Visits every flat or paged list cached under `prefix`. */
 export function forEachListQuery<TItem = ItemData>(prefix: QueryKey, visit: (queryKey: QueryKey, data: BaseQueryItem<TItem>) => void): void {
   for (const [queryKey, data] of queryClient.getQueriesData({ queryKey: prefix })) {
     if (isQueryData<TItem>(data) || isInfiniteQueryData<TItem>(data)) visit(queryKey, data);
   }
 }
 
-/** Maps items page by page and adds `totalDelta` to every total; a page whose items come back as the same array keeps its object, and so does unchanged data. */
+/** Keeps the page object when `mapItems` returns the same array, and the data object when no page changed. */
 export function mapListItems<TItem>(
   data: BaseQueryItem<TItem>,
   mapItems: (items: TItem[], pageIndex: number) => TItem[],

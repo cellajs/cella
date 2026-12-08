@@ -7,6 +7,6 @@ const subscribeToScroll = (onChange: () => void) => {
 
 const subscribeToNothing = () => () => {};
 
-/** True while the window is scrolled past `offset` px. Re-renders only when the threshold is crossed, not per scroll frame. */
+/** True while the window is scrolled past `offset` px. */
 export const useScrolledPast = (offset: number, enabled = true) =>
   useSyncExternalStore(enabled ? subscribeToScroll : subscribeToNothing, () => enabled && window.scrollY > offset);

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
-/** Re-subscribes the UndoManager to Y.Doc transactions after each collaborative mount, since a TipTap remount reuses a destroyed manager. */
+/** Re-subscribes the UndoManager after each collaborative mount: a TipTap remount reuses a destroyed manager. */
 export function useYjsUndoManagerFix(editor: CustomBlockNoteEditor, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;

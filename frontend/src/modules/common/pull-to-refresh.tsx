@@ -11,7 +11,7 @@ const exitHold = 100;
 const exitDuration = 450;
 // Minimum swipe distance before the pull-to-refresh UI appears and starts counting (px).
 const activationThreshold = 30;
-// First 30px of pull just shows the empty circle, progress starts after that (px).
+// Pull distance that shows only the empty circle before progress starts (px).
 const emptyPhase = 30;
 // The full ring is cut into this many rounded pieces, this thick (viewBox units), filling this share of the ring.
 const pieceCount = 8;
@@ -21,7 +21,6 @@ const spinDuration = 3000;
 
 type Phase = 'idle' | 'refreshing' | 'exiting';
 
-/** Nearest ancestor that scrolls and has content to scroll; null when only the page does. */
 function getScrollingAncestor(element: Element | null): Element | null {
   let current = element;
   while (current && current !== document.documentElement) {
@@ -47,22 +46,20 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
 
   const pullStartRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
-  // Mirrors pullPosition for the touch handlers, so they are not re-bound on every move
+  // Mirrors `pullPosition` for the touch handlers, which would otherwise re-bind on every move
   const pullPositionRef = useRef(0);
-  // Whether any query actually fetched during the current refresh cycle.
   const sawFetchRef = useRef(false);
   const refresh = useEffectEvent(onRefresh);
 
   const isRefreshing = phase === 'refreshing';
-  // Indicator stays styled as a spinner through both refreshing and exiting.
   const isActive = phase !== 'idle';
   const isPulling = pullPosition > 0;
 
-  // Disabled while an overlay is open (dialog, dropdown, sheet)
+  // Disabled while an overlay is open
   const isUILocked = useUIStore((state) => state.uiLocks.length > 0);
   const disabled = isDisabled || isUILocked;
 
-  // Watches the query cache only while refreshing, so fetches at other times never re-render this
+  // Watches the query cache only while refreshing: fetches at other times never re-render this component
   useEffect(() => {
     if (!isRefreshing) return;
     const check = () => {
@@ -90,7 +87,7 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
       const touch = event.targetTouches[0];
       if (!touch || touch.clientY > window.innerHeight * 0.4 || window.scrollY > 0) return;
 
-      // Only start at the top of the touch target's scroll parent; the walk reads styles, so it runs last
+      // Start only at the top of the target's scroll parent; this check runs last because its walk reads styles
       const scrollParent = getScrollingAncestor(event.target instanceof Element ? event.target : null);
       if (scrollParent && scrollParent.scrollTop > 0) return;
 
@@ -114,27 +111,25 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
     const endPull = () => {
       if (!isDraggingRef.current) return;
 
-      // Discount the empty-circle phase before comparing against the threshold
       const pulledEnough = pullPositionRef.current - emptyPhase >= refreshThreshold;
       cancelPull();
       if (!pulledEnough) return;
 
-      // Enter the refreshing state immediately, even on routes without active query observers.
       setPhase('refreshing');
       sawFetchRef.current = false;
 
       Promise.resolve(refresh()).finally(() => {
-        // Static routes have nothing to refetch, so skip the animation and hard-reload.
+        // A static route has nothing to refetch: skip the animation and hard-reload.
         if (!sawFetchRef.current) void reloadApp();
         else setPhase('exiting');
       });
     };
 
-    // Native pull-to-refresh is off through overscroll-none on html and body, so the listeners stay passive
+    // Passive listeners: `overscroll-none` on html and body already turns off the native pull-to-refresh
     window.addEventListener('touchstart', startPull, { passive: true });
     window.addEventListener('touchmove', movePull, { passive: true });
     window.addEventListener('touchend', endPull);
-    // A touch the browser takes over (scroll, system gesture) must not leave the pull half-drawn
+    // A touch the browser takes over must not leave the pull half-drawn
     window.addEventListener('touchcancel', cancelPull);
 
     return () => {
@@ -142,7 +137,7 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
       window.removeEventListener('touchmove', movePull);
       window.removeEventListener('touchend', endPull);
       window.removeEventListener('touchcancel', cancelPull);
-      // An overlay opening mid-pull disables this: drop the pull so it never freezes on screen
+      // An overlay opening mid-pull disables the effect: drop the pull to keep it from freezing on screen
       cancelPull();
     };
   }, [disabled, maximumPullLength, refreshThreshold]);
@@ -153,14 +148,13 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
   const clamped = Math.min(progressPull, refreshThreshold);
   const progress = clamped / refreshThreshold;
 
-  // Rings thicken inward from a fixed outer edge at radius 20 as the pull grows, up to the thickness of the pieces
+  // Rings thicken inward from a fixed outer edge at radius 20 while the pull grows, up to `pieceStroke`
   const stroke = isActive ? pieceStroke : 3 + progress * (pieceStroke - 3);
-  // Background extends 3px beyond the foreground on each side for padding.
   const backgroundStroke = stroke + 6;
   const radius = 20 - backgroundStroke / 2;
   const circumference = 2 * Math.PI * radius;
 
-  // While refreshing, gaps open in the full ring. A round cap adds half the stroke at each end of a dash.
+  // A round cap adds half the stroke to each end of a dash.
   const segment = circumference / pieceCount;
   const pieceDash = segment * pieceFill - pieceStroke;
   const piecesDashArray = `${pieceDash} ${segment - pieceDash}`;
@@ -170,7 +164,7 @@ export function PullToRefresh({ onRefresh, refreshThreshold = 90, maximumPullLen
   if (!isPulling && phase === 'idle') return null;
 
   const isExiting = phase === 'exiting';
-  // Moved by transform, so the release and exit glides run on the compositor while the refresh re-renders the page
+  // Moved by transform: the release and exit glides run on the compositor while the refresh re-renders the page
   const offset = isExiting ? -20 : isRefreshing ? 48 : Math.min(pullPosition / 1.5, 120);
   const opacity = isExiting ? 0 : isActive || isPulling ? 1 : 0;
   const transition = isPulling

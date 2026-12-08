@@ -6,7 +6,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input
 import { cn } from '~/utils/cn';
 
 interface SearchFieldProps {
-  /** The applied query; the field takes it over while nobody types in it. */
+  /** The applied query; the field adopts it while the input has no focus. */
   value: string;
   /** Receives the typed query once typing pauses. */
   onSearch: (value: string) => void;
@@ -16,7 +16,7 @@ interface SearchFieldProps {
   id?: string;
   disabled?: boolean;
   isSearching?: boolean;
-  /** What the query finds, as "4 tasks". */
+  /** Formatted match count, e.g. "4 tasks". */
   count?: string;
   children?: ReactNode;
   /** Runs first; `preventDefault` skips the field's own keys. */
@@ -29,10 +29,7 @@ interface SearchFieldProps {
 /** How long a search waits after a keystroke before it applies. */
 export const typingPause = 250;
 
-/**
- * The input of an in-page search with words only: a list without filters, or a find in content. It applies the query once
- * typing pauses, follows the applied query from outside, and clears with its X or Escape (a second Escape leaves the field).
- */
+/** In-page search with words only; Escape clears the text, and a second Escape leaves the field. */
 export function SearchField({ value, label, isSearching = false, count, ...props }: SearchFieldProps) {
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = props.ref ?? ownRef;
@@ -50,7 +47,7 @@ export function SearchField({ value, label, isSearching = false, count, ...props
     if (typedValue !== value) send(typedValue);
   }, [typedValue]);
 
-  // A field in use keeps its text against a query still on its way; only a clear it did not send itself reaches it
+  // A focused input keeps its text against a stale `value`; only a clear from outside replaces it
   useEffect(() => {
     const isClearedOutside = !value && !!sentRef.current;
     if (isClearedOutside) sentRef.current = '';

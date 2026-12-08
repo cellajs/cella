@@ -7,9 +7,7 @@ import { TagBadges, TagHashLink, TagTable } from '~/modules/docs/tag-table';
 
 interface TagSchemasTableProps {
   schemas: GenComponentSchema[];
-  /** Set as the `schemaTag` search param on row click. */
   tagName: string;
-  /** A column each, e.g. 'module', 'owner'. */
   tagKinds: string[];
   onPrerender?: () => void;
 }

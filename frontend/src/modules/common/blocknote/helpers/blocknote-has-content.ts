@@ -1,6 +1,5 @@
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 
-/** Whether the stored blocks hold any content: text, a filled table cell, a media block with a file, a link card, or a child block's text. */
 export const blocknoteHasContent = (strBlocks: string): boolean => {
   try {
     const blocks = JSON.parse(strBlocks) as CustomBlock[];

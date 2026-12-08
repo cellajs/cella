@@ -13,7 +13,7 @@ interface HashUrlButtonProps {
   className?: string;
 }
 
-/** Copies the link to a section of the current page. Shows while the parent carrying `group/hash-url` is hovered, and always on touch. */
+/** Shows while a parent with the `group/hash-url` class is hovered, and always on touch. */
 export function HashUrlButton({ hash, href, className }: HashUrlButtonProps) {
   const { t } = useTranslation();
   const { copyToClipboard, copied } = useCopyToClipboard();

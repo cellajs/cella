@@ -9,9 +9,8 @@ import { ShareOpensNothing } from '~/modules/share/share-opens-nothing';
 const route = getRouteApi('/share/$tenantId/$entityType');
 
 /**
- * A share link's page, signed out and signed in alike: the visitor view the row's type registers, given the code from
- * the fragment, which stays in the address for a reload. A type without a view and a missing or malformed code open
- * nothing, without a request.
+ * The share code stays in the URL fragment, where a reload finds it.
+ * A missing or malformed code, or a type without a visitor view, opens nothing and sends no request.
  */
 export function SharePage() {
   const { tenantId, entityType } = route.useParams();

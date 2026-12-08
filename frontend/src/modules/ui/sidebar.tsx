@@ -9,7 +9,7 @@ export function SidebarWrapper({ className, ...props }: React.ComponentProps<'di
   return <div data-slot="sidebar-wrapper" className={cn('group/sidebar-wrapper flex min-h-svh w-full', className)} {...props} />;
 }
 
-/** Mounts no `TooltipProvider`, so the nav tooltips share the app-wide delay group of `root.tsx`: the first waits, its neighbors open at once. */
+/** Mounts no `TooltipProvider`: the nav tooltips share the app-wide delay group in `root.tsx`. */
 export function Sidebar({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div data-slot="sidebar" className={cn('bg-sidebar text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col', className)} {...props} />

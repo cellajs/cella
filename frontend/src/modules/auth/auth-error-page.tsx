@@ -22,7 +22,7 @@ export function AuthErrorPage() {
   // Any other refusal of an invitation round trip (a provider account on another address) resumes the invitation.
   const resumeTokenId = resendTokenId ? undefined : tokenId;
 
-  // The address has an account or the institution does not prove it: this browser may ask once for a sign-in link, which opens the account page to connect the institution.
+  // This browser may ask once for a sign-in link, which opens the account page to connect the institution.
   const offersRecoveryLink = (errorType === 'sso_email_exists' || errorType === 'sso_email_unproven') && isStrategyEnabled('magic');
   const { mutate: sendRecoveryLink, isPending: isSendingRecoveryLink } = useMutation({
     mutationFn: () => sendSsoRecoveryLink(),

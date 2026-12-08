@@ -19,14 +19,13 @@ const hasTabsInMenu = channelTabsInMenu('organization');
 interface MenuSheetOrganizationProps {
   organization: UserMenuItem;
   menu: UserMenu;
-  /** The organization switcher above already names it. */
+  /** True when the organization switcher above already names the organization. */
   hasSwitcher: boolean;
 }
 
-/** One organization's menu sheet: its name, a link to its page unless its pages show below, then its channel sections. */
 export function MenuSheetOrganization({ organization, menu, hasSwitcher }: MenuSheetOrganizationProps) {
   const { t } = useTranslation();
-  // Unseen content homed in the organization itself, which no section row below shows
+  // Only the organization's own count: the section rows below show the rest
   const unseenCount = useMenuItemUnseenCount(organization, true);
   const can = useCan();
   // Nothing to list and nothing the person may create: the section would hold its empty placeholder only

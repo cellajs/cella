@@ -4,17 +4,17 @@ import { createContext, useContext, useState } from 'react';
 import { type PositionedContentProps, popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
-// Hands the value to SelectItem for its check: Base UI's ItemIndicator can show a stale selection.
+// Hands the value to SelectItem for its check mark: Base UI's ItemIndicator can show a stale selection.
 const SelectValueContext = createContext<string | null | undefined>(undefined);
 
 interface SelectProps extends Omit<SelectPrimitive.Root.Props<string>, 'onValueChange'> {
-  /** Skips Base UI's `null` value, so a consumer always gets a string. */
+  /** Not called when Base UI sets the value to `null`. */
   onValueChange?: (value: string) => void;
 }
 
 /** Pass `items` when labels differ from values: SelectValue reads them before the popup has ever mounted. */
 export function Select({ onValueChange, value, defaultValue, ...props }: SelectProps) {
-  // Mirrors an uncontrolled value, so its item shows the check too
+  // Mirrors an uncontrolled value for the check mark in SelectItem
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
 
   return (

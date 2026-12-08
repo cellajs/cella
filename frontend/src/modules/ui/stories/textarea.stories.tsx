@@ -16,16 +16,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the textarea. */
 export const Default: Story = {};
 
-/** Use the `disabled` prop to disable the textarea. */
 export const Disabled: Story = { args: { disabled: true } };
 
-/**
- * Use the `Label` component to includes a clear, descriptive label above or
- * alongside the text area to guide users.
- */
+/** Use `Label` for a descriptive label above or beside the textarea. */
 export const WithLabel: Story = {
   render: (args) => (
     <div className="grid w-full gap-1.5">
@@ -35,10 +30,7 @@ export const WithLabel: Story = {
   ),
 };
 
-/**
- * Use a text element below the text area to provide additional instructions
- * or information to users.
- */
+/** A text element below the textarea gives users extra instructions. */
 export const WithText: Story = {
   render: (args) => (
     <div className="grid w-full gap-1.5">
@@ -49,10 +41,7 @@ export const WithText: Story = {
   ),
 };
 
-/**
- * Use the `Button` component to indicate that the text area can be submitted
- * or can trigger an action.
- */
+/** A `Button` shows that the textarea can be submitted. */
 export const WithButton: Story = {
   render: (args) => (
     <div className="grid w-full gap-2">
