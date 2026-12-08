@@ -73,7 +73,7 @@ describe('endBroughtAlongMemberships', () => {
     return { userId, email, seatId };
   };
 
-  const end = (userIds: string[], organization = org) => endBroughtAlongMemberships({ organizationId: organization.id, userIds }, sections);
+  const end = (userIds?: string[], organization = org) => endBroughtAlongMemberships({ organizationId: organization.id, userIds }, sections);
 
   const remove = (ids: string[]) => db.delete(membershipsTable).where(inArray(membershipsTable.id, ids));
 
@@ -206,6 +206,22 @@ describe('endBroughtAlongMemberships', () => {
 
     expect(await end([userId])).toEqual([]);
     expect(await heldIds(userId)).toEqual([seatId, course].sort());
+  });
+
+  it("ends every brought-along row nothing holds any more when no user is named, as after a channel's delete, in that organization alone", async () => {
+    const organization = await createTestOrganization();
+    const elsewhere = await person(true);
+    const alone = await person(true, { organization });
+    const nested = await person(true, { organization });
+    const carried = await insertRow(nested.userId, { organization, channelType: 'course', channelId: generateId(), broughtAlong: true });
+    const held = await person(true, { organization });
+    await insertRow(held.userId, { organization, channelType: 'project', channelId: generateId() });
+    const direct = await person(false, { organization });
+
+    expect((await end(undefined, organization)).sort()).toEqual([alone.seatId, nested.seatId, carried].sort());
+    expect(await isMarked(elsewhere.seatId)).toBe(true);
+    expect(await isMarked(held.seatId)).toBe(true);
+    expect(await isMarked(direct.seatId)).toBe(false);
   });
 
   it('ends the row once both of two removals that commit together are in, whichever check runs last', async () => {

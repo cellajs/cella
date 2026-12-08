@@ -50,11 +50,6 @@ export interface PendingEvent {
    */
   cascadeCounts?: CounterDeltas;
   /**
-   * On the delete of a channel below the organization: the users whose memberships of it went with it. Those deletes
-   * are no change the worker keeps either, and the API checks the organization membership each one brought along.
-   */
-  formerMemberIds?: string[];
-  /**
    * The sequence value the change's product row holds once its flush is recorded: the stamp, or the value read back for
    * a change delivered again. A delete gets neither, and neither does a row that left its table since.
    */
