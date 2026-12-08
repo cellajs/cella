@@ -53,6 +53,7 @@ export const ownDraftsWhere = (ctx: ScopeContext & AccessContext, table: Product
   const scopeWhere = requestScopeWhere(ctx, table, entityType);
   const access = accessFrom(ctx);
   const filter = resolveCollectionReadFilter(access, entityType, organizationId);
+  recordListRead(entityType);
   return and(scopeWhere, buildOwnDraftsWhere(filter, table, access, organizationId)) ?? scopeWhere;
 };
 

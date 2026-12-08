@@ -28,7 +28,8 @@ No script: manual.
 3. A lookup or subquery that reads rows by a value a caller sends (a name, a search term) ANDs `readableRowsWhere(ctx, table).where`, never `requestScopeWhere`, which stays for writes and rows already decided by id.
 4. raak: `findLabelColorsByName` in `label-queries.ts` reads `readableRowsWhere(ctx, labelsTable).where` in place of `requestScopeWhere(ctx, labelsTable, 'label')`, so a same-named label in a project the caller cannot read leaves their color alone. Add the attack test: such a label never sets the caller's color.
 5. projectcampus: the comment subquery of the item search in `item-queries.ts` reads `readableRowsWhere(ctx, commentsTable).where` in place of `requestScopeWhere(ctx, commentsTable)`.
-6. A test that imports `readClassOf` from `range-answers` imports it from `#/permissions/read-class`.
+6. `readableRowsWhere` holds no bound row. A read of one host's bound rows goes through `boundRowsWhere(ctx, boundType, hostId)`; a read of bound rows across hosts keeps the rows whose host id is among the hosts `readableRowsWhere(ctx, hostTable).where` admits.
+7. A test that imports `readClassOf` from `range-answers` imports it from `#/permissions/read-class`.
 
 ## Verify
 
