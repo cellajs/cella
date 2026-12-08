@@ -8,7 +8,6 @@ const searchButtonClass = tw(
   'focus-effect hover:bg-hover hover:text-foreground flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors',
 );
 
-/** Plain X that clears a search field, round hover target as in Material search bars. */
 export function SearchClearButton({ className, ...props }: ComponentProps<'button'>) {
   const { t } = useTranslation();
 
@@ -16,7 +15,7 @@ export function SearchClearButton({ className, ...props }: ComponentProps<'butto
     <button
       type="button"
       aria-label={t('c:clear_search')}
-      // A 44px tap target on touch, the X itself unchanged
+      // Widens the tap target to 44px on touch without growing the X
       className={cn(
         searchButtonClass,
         'text-muted-foreground relative size-7 pointer-coarse:after:absolute pointer-coarse:after:-inset-2',
@@ -31,7 +30,7 @@ export function SearchClearButton({ className, ...props }: ComponentProps<'butto
   );
 }
 
-/** The X of a recent search, inside a `group/recent` row: it shows with the row's hover, and always where there is no hover. */
+/** Needs a `group/recent` row: it shows on the row's hover, and always on devices without hover. */
 export function SearchRecentRemoveButton({ onRemove, className }: { onRemove: () => void; className?: string }) {
   const { t } = useTranslation();
 
@@ -50,7 +49,6 @@ export function SearchRecentRemoveButton({ onRemove, className }: { onRemove: ()
   );
 }
 
-/** Plain X beside a search field that ends the search; in full text color, where the clear X inside the field is muted. */
 export function SearchCloseButton({ className, ...props }: ComponentProps<'button'>) {
   const { t } = useTranslation();
 

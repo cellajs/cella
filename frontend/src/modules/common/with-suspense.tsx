@@ -1,7 +1,7 @@
 import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { PageSpinner } from '~/modules/common/spinner';
 
-/** Gives a page its own Suspense boundary, so a query it suspends on falls back inside the layout and not above it. */
+/** A query the page suspends on shows its fallback inside the layout, not above it. */
 export const withSuspense = (Component: ComponentType, fallback?: ReactNode) => {
   const Wrapped = () => (
     <Suspense fallback={fallback}>

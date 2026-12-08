@@ -1,19 +1,15 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import type { RenderEditCellProps } from '../types';
 
-/** External-editor defaults: cell content stays visible during the single frame edit mode lasts. */
+/** Keeps the cell content visible while edit mode lasts, which is a single frame. */
 export const externalEditorOptions = { editorType: 'text', displayCellContent: true, commitOnOutsideClick: false } as const;
 
 type Props<TRow> = Pick<RenderEditCellProps<TRow>, 'onClose'> & {
-  /** Opens the editor; receives the grid cell so the sheet or dialog can return focus to it. */
+  /** Receives the grid cell, to which the sheet or dialog returns focus. */
   open: (cell: HTMLElement | null) => void;
 };
 
-/**
- * For editors that live outside the grid (a sheet, a dialog). Entering edit mode opens the editor
- * and leaves edit mode at once without committing: the external editor persists on its own, and
- * the column keeps the editable affordances (pencil, text cursor, double click, Enter).
- */
+/** Opens a sheet or dialog editor and leaves edit mode at once: the editor persists its own changes. */
 export function RenderExternalEditor<TRow>({ open, onClose }: Props<TRow>) {
   const probeRef = useRef<HTMLSpanElement>(null);
 
@@ -26,10 +22,7 @@ export function RenderExternalEditor<TRow>({ open, onClose }: Props<TRow>) {
   return <span ref={probeRef} aria-hidden className="hidden" />;
 }
 
-/**
- * A ref that re-resolves the cell by grid position on every read: the node handed to `open`
- * is unmounted the moment edit mode ends, so focus restoration needs its successor.
- */
+/** Re-resolves the cell by grid position on each read: the cell passed to `open` unmounts when edit mode ends. */
 export function liveCellRef(cell: HTMLElement | null): RefObject<HTMLElement | null> {
   const grid = cell?.closest<HTMLElement>('[role="grid"], [role="treegrid"]') ?? null;
   const rowIndex = cell?.closest('[role="row"]')?.getAttribute('aria-rowindex');

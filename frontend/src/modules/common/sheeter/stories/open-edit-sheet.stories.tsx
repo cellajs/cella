@@ -67,7 +67,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Opens the sheet, checks its id, title and content wrapper, then closes it and expects focus back on the trigger. */
 async function openAndClose(canvasElement: HTMLElement, { id, title, container }: Record<string, string>) {
   const trigger = within(canvasElement).getByRole('button', { name: 'Edit' });
   await userEvent.click(trigger);
@@ -141,7 +140,6 @@ export const TenantSheet: Story = {
   },
   play: async ({ canvasElement }) => {
     const sheet = await openAndClose(canvasElement, { id: 'update-tenant', title: 'Edit tenant', container: 'container w-full' });
-    // The General section with the form, then the connections section; each carries its own unsaved badge.
     const cards = [...sheet.querySelectorAll('[data-slot="card"]')];
     await expect(cards).toHaveLength(2);
     await expect(cards[0]).toHaveClass('mb-4');
@@ -149,7 +147,6 @@ export const TenantSheet: Story = {
     await expect(cards[0]).toHaveTextContent('General');
     await expect(cards[0].querySelector('form')).not.toBeNull();
     await expect(cards[1].id).toBe('tenant-connections');
-    // The badge moves from the title into each section.
     await expect(cards[0]).toHaveTextContent('Unsaved changes');
     await expect(sheet.querySelector('[data-slot="sheet-title"]')).not.toHaveTextContent('Unsaved changes');
     await expect(cards[1]).toHaveClass('mb-20');

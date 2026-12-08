@@ -183,20 +183,20 @@ describe('the excerpt of a file of formatted text', () => {
     ]).toEqual([true, 0]);
   });
 
-  // The cut's clean-up of empty elements took every line break of the cut element, which holds no text: Slack's lines ran together
+  // The cut's clean-up of empty elements took every line break, which holds no text: Slack's lines ran together
   it('must not run the lines of a cut first element together: its line breaks stay', () => {
     const lines = Array.from({ length: 30 }, (_, line) => `Line ${line} of the chat`).join('<br>');
     const excerpt = excerptOf(`${formattedTextHeader}\n<p>${lines}</p>\n`, { type: 'code', language: 'html' });
     expect([(excerpt.match(/<br>/g)?.length ?? 0) > 5, excerpt.includes('Line 0 of the chat<br>Line 1')]).toEqual([true, true]);
   });
 
-  // A cut between the two halves of a character left half of it, which no text holds, in the stored excerpt
+  // A cut between the two halves of a character left half of it in the stored excerpt
   it('must not cut a character in two in the excerpt of a long first element', () => {
     const excerpt = excerptOf(`${formattedTextHeader}\n<p>${'🎉'.repeat(300)}</p>\n`, { type: 'code', language: 'html' });
     expect([excerpt.includes('🎉'), /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(excerpt)]).toEqual([true, false]);
   });
 
-  // An `.html` anyone may upload kept script and style text in the excerpt the description stores, and bare text kept none
+  // An `.html` anyone may upload kept script and style text in the stored excerpt, and bare text kept none
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['script, style and a template', '<script>steal()</script><style>p{color:red}</style><template><p>t</p></template><title>title</title><p>Real text</p>', 'Real text', /steal|color:red|<template|title/],

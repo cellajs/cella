@@ -3,7 +3,7 @@ import { type RefObject, useLayoutEffect } from 'react';
 import { findMatchRanges, type TextFold } from 'shared/utils/text-match';
 import { useMatchFold, useMatchScope } from '~/modules/common/match-highlight/match-scope';
 
-/** Name of the one `CSS.highlights` entry, styled by `::highlight(match)` in match-highlight.css. */
+/** Styled by `::highlight(match)` in match-highlight.css. */
 const highlightName = 'match';
 
 const isHighlightApiSupported = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
@@ -43,10 +43,7 @@ const rangesIn = (container: HTMLElement, terms: string[], fold: TextFold): Stat
   return ranges;
 };
 
-/**
- * Paints the scope's terms over HTML the app sets itself (sanitized documents, code) with the CSS Custom Highlight API,
- * which adds no DOM nodes. Text React renders takes `HighlightText`.
- */
+/** For HTML the app sets itself; the CSS Custom Highlight API paints the terms without adding DOM nodes. */
 export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): void {
   const terms = useMatchScope();
   const fold = useMatchFold();
@@ -64,7 +61,7 @@ export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): vo
     };
 
     let frame = 0;
-    // A replaced text node drops its static ranges, so content changes repaint, once per frame
+    // A replaced text node drops its static ranges: a content mutation repaints, once per frame
     const observer = new MutationObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(paint);

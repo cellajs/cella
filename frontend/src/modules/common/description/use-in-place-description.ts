@@ -22,7 +22,6 @@ type Handoff = { content: string; base: string | null };
 /** Descriptions warm outside editing in this tab, least recently warmed first; each value cools its description. */
 const warmDescriptions = new Map<object, () => void>();
 
-/** Registers a description as the most recently warmed and cools the least recent ones beyond the cap. */
 function registerWarm(key: object, cool: () => void) {
   warmDescriptions.delete(key);
   warmDescriptions.set(key, cool);
@@ -36,7 +35,6 @@ function registerWarm(key: object, cool: () => void) {
   };
 }
 
-/** Moves a registered description to the most recently warmed end. */
 function touchWarm(key: object) {
   const cool = warmDescriptions.get(key);
   if (!cool) return;
@@ -45,17 +43,16 @@ function touchWarm(key: object) {
 }
 
 interface UseInPlaceDescriptionOptions {
-  /** Whether the editor is live; the app owns when editing starts and ends. */
   editing: boolean;
   /** Edit rights: without them nothing warms and the static takes no toggles. */
   canEdit: boolean;
   /** The cached description, which decides when the hand-off override drops. */
   description: string | null;
-  /** Whether leaving editing holds the editor until the static is ready, read on that transition. Defaults to true. */
+  /** Whether leaving editing holds the editor until the static is ready; read only on that transition. */
   holdOnExit?: boolean;
   /** Whether a text click places the cursor at its point: only where the static's layout matches the editor's. */
   cursorAtPoint?: boolean;
-  /** Whether mounting while editing places the cursor, which focuses the editor. Defaults to true. */
+  /** Whether mounting while editing places the cursor, which focuses the editor. */
   cursorOnMount?: boolean;
 }
 
@@ -66,13 +63,13 @@ export interface InPlaceDescription {
   onEditorReady: () => void;
   /** The static's `onReady`: releases the held editor. Stable. */
   onStaticReady: () => void;
-  /** What the static shows over `description` after a hand-off or toggle, until the cache has it; the app picks the view. */
+  /** Shown on the static in place of `description` after a hand-off or toggle, until the cache has this content. */
   staticOverride: string | undefined;
   /** Warms the editor behind the static for a reason; a reason not renewed within 30 s cools. Stable. */
   warm: (reason: string) => void;
   /** Releases a reason; the editor cools once none is left. Stable. */
   cool: (reason: string) => void;
-  /** The layers' click capture: a checklist checkbox on the static toggles through the editor, a text click marks the cursor. Stable. */
+  /** The layers' click capture: a static checkbox toggles through the editor, a text click marks the cursor. Stable. */
   onClickCapture: (event: MouseEvent<HTMLElement>) => void;
   /** Whether the editor renders: warm, editing or held. */
   editorMounted: boolean;
@@ -84,14 +81,7 @@ export interface InPlaceDescription {
   holding: boolean;
 }
 
-/**
- * The lifecycle of a description shown in place, with one editor instance: the static, the editor warmed invisibly
- * behind it, the live editor, and the hand-off back without a blink. The app owns `editing`, its warm triggers, how
- * editing ends and both views; `<DescriptionLayers>` stacks them. The hook cools idle editors itself: never without
- * edit rights, none in a hidden tab, a reason after 30 s idle, and at most two per tab outside editing. The hook places
- * and focuses the cursor itself, so its editor takes no `autoFocus`: that focuses the start after the hook's cursor.
- * An editor left while a file uploads stays until the upload settles.
- */
+/** Places the cursor itself: an editor `autoFocus` would run later and move the cursor to the start. */
 export function useInPlaceDescription({
   editing,
   canEdit,
@@ -114,7 +104,7 @@ export function useInPlaceDescription({
   const clickPointRef = useRef<Point | null>(null);
   const pendingTogglesRef = useRef<string[]>([]);
   const idleTimersRef = useRef(new Map<string, number>());
-  // A ref, set in the render that leaves editing: a state update there can be lost to another pending update of that state.
+  // Not state: in the render that leaves editing, a state update can be lost to another pending update.
   const uploadsSettlingRef = useRef<Promise<void> | null>(null);
   const [, uploadsSettled] = useReducer((count: number) => count + 1, 0);
   const optionsRef = useLatestRef({ editing, canEdit, description, cursorAtPoint });
@@ -184,7 +174,7 @@ export function useInPlaceDescription({
     else api.placeCursorAtPoint(cursor.x, cursor.y);
   }, []);
 
-  // A toggle is an edit: it commits as blur does, and the static shows it until the cache has it.
+  // A toggle is an edit: it commits like a blur, and the static shows it until the cache has it.
   const flushToggles = useCallback(() => {
     const api = apiRef.current;
     if (!api || pendingTogglesRef.current.length === 0) return;
@@ -210,8 +200,7 @@ export function useInPlaceDescription({
     return () => cancelAnimationFrame(frame);
   }, [editing, flushCursor]);
 
-  // A frame after ready, once the editor's first effect pass is over: a remount of its view in dev StrictMode would drop
-  // the focus and selection the cursor flush places.
+  // A frame after ready: a dev StrictMode remount of the editor's view would drop a cursor placed before it.
   const readyFrameRef = useRef(0);
   const onEditorReady = useCallback(() => {
     cancelAnimationFrame(readyFrameRef.current);
@@ -242,7 +231,7 @@ export function useInPlaceDescription({
       }
 
       if (!cursorAtPoint) return;
-      // The app's own click handler may start editing; a point no editing took within this task expires.
+      // The app's own click handler may start editing; the point expires unless editing starts in this task.
       const point: Point = { x: event.clientX, y: event.clientY };
       clickPointRef.current = point;
       window.setTimeout(() => {
@@ -284,7 +273,7 @@ export function useInPlaceDescription({
     };
   }, [uploadsSettling]);
 
-  // The cap counts warm editors only: never one editing, held, waiting to apply a queued toggle or for its uploads.
+  // The cap skips an editor that is editing, held, or waiting on a queued toggle or its uploads.
   const capped = isWarm && !editing && !holding && !reasons.has(toggleReason) && !uploadsSettling;
   useEffect(() => {
     if (!capped) return;

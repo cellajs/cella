@@ -3,10 +3,7 @@ import type { FileKindName } from 'shared/file-kind';
 import { fileKindView } from '~/modules/attachment/file-placeholder';
 import { useUIStore } from '~/modules/ui/ui-store';
 
-/**
- * The link preview image `index.html` names, at its 1200x630 size: the tagline over the app's `readme` screenshot, which
- * bleeds off the bottom edge. `pnpm cella shoot thumbnail` writes it to `thumbnail.jpg`.
- */
+/** The link preview image `index.html` names; `pnpm cella shoot thumbnail` writes it to `thumbnail.jpg`. */
 export function ThumbnailPage() {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);
@@ -24,7 +21,7 @@ export function ThumbnailPage() {
   );
 }
 
-/** A file share link's preview: its kind, never the file; `pnpm cella shoot` writes one per kind to `static/link-previews`. */
+/** A file share link's preview shows its kind, never the file; `pnpm cella shoot` writes one per kind. */
 export function FileKindThumbnail({ kind }: { kind: FileKindName }) {
   const { t } = useTranslation();
   const { icon: Icon, label } = fileKindView(kind);

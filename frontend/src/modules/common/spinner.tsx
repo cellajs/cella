@@ -8,7 +8,6 @@ const sizes = { sm: 'size-4', md: 'size-8', lg: 'size-12' };
 export const spinnerDelayMs = 300;
 
 interface SpinnerProps {
-  /** `sm` in a button or input, `lg` alone on a screen, sheet or dialog. */
   size?: keyof typeof sizes;
   className?: string;
   noDelay?: boolean;
@@ -24,7 +23,6 @@ export function Spinner({ size = 'md', className, noDelay = false }: SpinnerProp
   );
 }
 
-/** The spinner of a page or pane still loading, where its content will be. */
 export function PageSpinner() {
   return <Spinner size="lg" className="mt-[45vh]" />;
 }

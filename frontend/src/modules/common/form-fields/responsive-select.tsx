@@ -9,9 +9,9 @@ interface ResponsiveSelectOption {
   value: string;
   label: string;
   icon?: ReactNode;
-  /** Language of the label when it differs from the page's, such as a language's own name. */
+  /** The label's language, when it differs from the page's. */
   lang?: string;
-  /** What choosing the option would show, such as the rows a filter keeps */
+  /** The number of items choosing the option would show. */
   count?: number;
   group?: string;
 }
@@ -26,7 +26,7 @@ const optionRow = (option: ResponsiveSelectOption) => (
   </span>
 );
 
-// The label keys typeahead, so a count never takes part
+// `label` keys typeahead: the count in the row never matches.
 const selectItem = (option: ResponsiveSelectOption) => (
   <SelectItem key={option.value} value={option.value} label={option.label}>
     {optionRow(option)}
@@ -43,7 +43,6 @@ interface ResponsiveSelectProps {
   disabled?: boolean;
 }
 
-/** A select that opens a popup list from `sm` up and a drawer of options below it. */
 export function ResponsiveSelect({ options, value, onChange, placeholder, className, disabled = false }: ResponsiveSelectProps) {
   const isMobile = useBreakpointBelow('sm');
   const [drawerOpen, setDrawerOpen] = useState(false);

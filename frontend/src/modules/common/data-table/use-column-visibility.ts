@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 
-/** Columns rebuilt every render; only the visibility toggles live in state, so headers follow a language switch. */
+/** Only the visibility toggles live in state: columns rebuilt every render follow a language switch. */
 export function useColumnVisibility<TRow>(
   columns: ColumnOrColumnGroup<TRow>[],
 ): [ColumnOrColumnGroup<TRow>[], Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>] {

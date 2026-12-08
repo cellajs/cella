@@ -8,7 +8,7 @@ interface NoRowsProps {
   isFiltered?: boolean;
   onResetFilters?: () => void;
   isFetching?: boolean;
-  /** Pads itself, as a ContentPlaceholder does */
+  /** Needs its own padding, like a `ContentPlaceholder`. */
   emptyContent?: ReactNode;
 }
 

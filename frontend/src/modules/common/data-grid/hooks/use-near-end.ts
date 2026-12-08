@@ -3,13 +3,12 @@ import type { Maybe } from '../types';
 
 interface UseNearEndOptions {
   totalRows: number;
-  /** Index of the last row being rendered (with overscan) */
   rowOverscanEndIdx: number;
-  /** False until the scroll container has been measured; near-end is not evaluated before then. */
+  /** False until the scroll container is measured. */
   measured: boolean;
   /** Level-triggered: receives the current near-end state whenever it changes, and false on unmount. */
   onNearEndChange: Maybe<(nearEnd: boolean) => void>;
-  /** Rows from the end at which near-end reports true. Defaults to 25% of rows, clamped between 10 and 50. */
+  /** Rows from the end at which near-end reports true. */
   threshold: Maybe<number>;
 }
 
@@ -17,7 +16,7 @@ interface UseNearEndOptions {
 export function useNearEnd({ totalRows, rowOverscanEndIdx, measured, onNearEndChange, threshold }: UseNearEndOptions): void {
   const effectiveThreshold = threshold ?? Math.min(50, Math.max(10, Math.floor(totalRows * 0.25)));
 
-  // Before measurement the overscan range is a placeholder, not a viewport position, so near-end reports false.
+  // Before measurement the overscan range is a placeholder, not a viewport position.
   const nearEnd = measured && totalRows > 0 && rowOverscanEndIdx >= totalRows - effectiveThreshold;
 
   useEffect(() => {

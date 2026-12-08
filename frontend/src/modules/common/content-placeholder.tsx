@@ -8,7 +8,6 @@ import { cn } from '~/utils/cn';
 interface ContentPlaceholderProps {
   title: TKey;
   icon?: IconComponent;
-  /** `sm` for a section in a card or popup. */
   size?: 'default' | 'sm';
   className?: string;
   children?: ReactNode;

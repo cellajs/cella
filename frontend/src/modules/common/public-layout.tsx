@@ -10,11 +10,10 @@ import { errorNoticeFallback } from '~/modules/common/error-notice';
 import { Sheeter } from '~/modules/common/sheeter/provider';
 import { lazyNamed } from '~/utils/lazy-named';
 
-// Development only: staging and tunnel keep the devtools but don't show public visitors a 🐞
+// Staging and tunnel keep the devtools but don't show public visitors a 🐞
 const DebugDropdown =
   __DEV_TOOLS__ && appConfig.mode === 'development' ? lazyNamed(() => import('~/modules/common/debug-dropdown'), 'DebugDropdown') : () => null;
 
-/** Layout of the public routes, which need no sign-in: their own overlay hosts, alerts and error boundary. */
 export function PublicLayout() {
   return (
     <div>

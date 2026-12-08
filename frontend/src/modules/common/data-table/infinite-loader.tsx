@@ -7,7 +7,7 @@ interface InfiniteLoaderProps {
   hasNextPage: boolean;
   isFetching?: boolean;
   isFetchMoreError?: boolean;
-  /** Called as the loader enters the viewport; omit with DataGrid, which uses onNearEndChange */
+  /** Called as the loader enters the viewport; omit for a virtualized DataGrid, which uses `onNearEndChange`. */
   fetchMore?: () => Promise<unknown>;
 }
 

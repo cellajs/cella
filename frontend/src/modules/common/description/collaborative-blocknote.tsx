@@ -20,20 +20,23 @@ type PassthroughProps = Omit<ComponentProps<typeof BlockNote>, 'collaboration' |
 
 type CollaborativeBlockNoteProps = PassthroughProps &
   YjsDocScope & {
-    /** Unconditional update permission. Without it the static shows, and no token is fetched or connection opened; the relay re-verifies. */
+    /**
+     * Unconditional update permission, which the relay checks again.
+     * Without it no token is fetched and no connection opens.
+     */
     canEdit: boolean;
-    /** Stored description blocks, which the static renders: the entity row's source of truth outside a session. */
+    /** Stored description blocks: the source of truth outside a collaborative session. */
     description: string | null;
     /** Commits the editor's document: a cache patch while collaborative, a REST write for a type with Yjs off. */
     updateData: (description: string, collaborative: boolean) => Promise<void> | void;
-    /** The static, shown whenever no live editor is; `null` renders none. Defaults to `description` rendered as HTML. */
+    /** Shown while there is no live editor; `null` renders nothing. */
     waitingFallback?: ReactNode;
   };
 
 type CollaborativeHostProps = PassthroughProps &
   Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & { scope: YjsDocScope; staticView: ReactNode };
 
-/** How long a connection may take before the static says it is connecting: a quick one shows no notice, so its swap to the editor does not reflow. */
+/** Delay before "connecting" shows: a connection quicker than this swaps to the editor without a reflow. */
 const connectingNoticeMs = 1_000;
 
 const refusalTexts: Record<YjsRefusal | 'other', TKey> = {
@@ -42,11 +45,7 @@ const refusalTexts: Record<YjsRefusal | 'other', TKey> = {
   other: 'c:description_refused.text',
 };
 
-/**
- * BlockNote host for an entity description, with one save mode fixed by config: with Yjs on, a collaborative editor that
- * saves through the relay (or the API's HTTP routes); with Yjs off, a standalone one writing through `updateData`.
- * Without edit rights, the static alone.
- */
+/** With Yjs on, saves through the relay or the API's HTTP routes; with Yjs off, through `updateData`. */
 export function CollaborativeBlockNote({
   entityType,
   entityId,
@@ -81,8 +80,7 @@ export function CollaborativeBlockNote({
       staticView={staticView}
     />
   ) : (
-    // Built from `description` and writing through `updateData`. Unmount and navigation commit only after a user change;
-    // navigation compares with the description current then.
+    // Unmount and navigation commit only after a user change; navigation compares with the latest `description`.
     <BlockNote
       id={`blocknote-${entityId}`}
       defaultValue={description ?? undefined}
@@ -95,28 +93,26 @@ export function CollaborativeBlockNote({
     />
   );
 
-  // The upload dialog renders above the editor so it survives an editor remount.
+  // The provider wraps the editor: its upload dialog survives an editor remount.
   return media?.upload ? <UploadHostProvider media={{ ...media, upload: media.upload }}>{host}</UploadHostProvider> : host;
 }
 
-/** The live editor once the connection is ready, the static with a status until then and once the document cannot be edited. */
 function CollaborativeHost({ scope, description, updateData, staticView, ...blockNoteProps }: CollaborativeHostProps) {
   const { entityId } = scope;
   const { t } = useTranslation();
   const user = useCurrentUser();
   const isOnline = useOnlineManager();
-  // Stable random color for cursor labels
   const [userColor] = useState(getRandomColor);
 
-  // A token asked for before the entity's create landed would answer 404, read as a deletion.
+  // A token asked for while the entity's create is pending would answer 404, which reads as a deletion.
   const createWaiting = useCreatePending(entityId);
   const { token, denied: tokenDenied, deleted: tokenDeleted } = useYjsToken({ ...scope, enabled: isOnline && !createWaiting });
 
   // A stored document opens without a token, offline too: its editor mounts from storage.
   const stored = useStoredYDoc(scope)?.stored ?? false;
-  // Once ready, the connection stays for the mount, also when its token is refused: a stopped editor shows what was typed.
+  // Once ready, the connection stays for the mount even after a token refusal: a stopped editor shows what was typed.
   const [joinedId, setJoinedId] = useState<string | null>(null);
-  // Offline, a document never stored here opens from the description, which the server seeds alike.
+  // Offline, a document never stored here opens from `description`, the same seed the server uses.
   const connection = useYjsConnection({
     ...scope,
     enabled: !!token || stored || joinedId === entityId || !isOnline,
@@ -144,7 +140,7 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
   };
   const status = statusText();
 
-  // Not ready (nothing typed into it yet), or nothing left to edit: unsaved edits are offered as a copy, outside the editor.
+  // Not ready means nothing typed yet; with nothing left to edit, unsaved edits are offered as a copy.
   if (!connection?.ready || deleted || denied || stopReason === 'refused') {
     return (
       <>
@@ -172,13 +168,13 @@ function CollaborativeHost({ scope, description, updateData, staticView, ...bloc
           presenceLive: connection.presence,
         }}
         {...blockNoteProps}
-        // The refusal's line shows alone: both ask to shorten the same description
+        // The refusal's line shows alone: it and the fill status both ask to shorten the description
         fillStatus={!connection.refusal}
         onFocus={() => {
           connection.markStored();
           blockNoteProps.onFocus?.();
         }}
-        // Nothing typed after the session ended could reach a server; offline, edits are kept until a server saved them.
+        // Nothing typed after the session ended can reach a server; offline edits are kept until a server saves them.
         editable={blockNoteProps.editable !== false && !stopped}
       />
     </>

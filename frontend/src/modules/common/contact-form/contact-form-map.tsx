@@ -16,10 +16,9 @@ import { useUIStore } from '~/modules/ui/ui-store';
 import { regionName } from '~/utils/region-name';
 import logoUrl from '/static/common/logo/logo-icon-only.svg';
 
-// MapLibre looks for its worker next to its own module, a path bundling does not keep, so Vite builds the worker.
+// Bundling breaks MapLibre's lookup of its worker next to its module: Vite builds the worker and passes its URL.
 setWorkerUrl(mapWorkerUrl);
 
-/** Company logo on the map with the address card above it, open on load. */
 function CompanyMarker({ address }: { address: CompanyAddress }) {
   const { t, i18n } = useTranslation();
   const [cardOpen, setCardOpen] = useState(true);
@@ -59,7 +58,6 @@ function CompanyMarker({ address }: { address: CompanyAddress }) {
   );
 }
 
-/** Interactive map centred on the company, drawn with the style for the current color mode. */
 function CompanyMap({ styleUrl, address, center }: { styleUrl: string; address: CompanyAddress; center: { lat: number; lng: number } }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);

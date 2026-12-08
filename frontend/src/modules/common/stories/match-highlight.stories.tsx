@@ -12,7 +12,7 @@ import { Input } from '~/modules/ui/input';
 const people = ['Renée Bakker', 'Joost Kramer', 'Sanne de Vries', 'Mila Janssen'];
 const documentHtml = '<p>Realtime <strong>sync</strong> drops updates after the laptop wakes. <em>Renée</em> and Sanne can reproduce it.</p>';
 
-/** HTML the app does not render itself: painted by the Highlight API, no marks in the DOM. */
+/** For HTML the app does not render itself, the Highlight API paints matches without marks in the DOM. */
 function StaticDocument() {
   const ref = useRef<HTMLDivElement>(null);
   useMatchHighlight(ref);

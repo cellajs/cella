@@ -8,14 +8,10 @@ import { queryClient } from '~/query/query-client';
 
 type DescribedEntity = { id: string; organizationId: string; description: string | null };
 
-/** The prepared update mutation, called with the new description. Its `mutate`: the editor awaits no save, and a failed one reports itself. */
+/** The update mutation's `mutate`: the editor awaits no save, and a failed save reports itself. */
 type DescriptionMutation = (ops: { description: string }) => unknown;
 
-/**
- * Collaborative half of description persistence: the relay writes the row through the same update operation, and card
- * and list views render from the query cache, not the Y.Doc, so the detail and the list row are patched until the
- * relay's row arrives over SSE. The patch carries the type's registered derivation; `extra` fields override it.
- */
+/** Views render the query cache, not the Y.Doc: this patch shows the edit until the relay's row arrives over SSE. */
 export function patchCollaborativeDescription(
   entityType: ProductEntityType,
   entity: DescribedEntity,
@@ -30,9 +26,8 @@ export function patchCollaborativeDescription(
 }
 
 /**
- * Standalone half, for an app with Yjs off: the prepared update mutation, skipped for an unchanged body and for a row
- * deleted meanwhile, because an unmount flush would resurrect it. With Yjs on, an editor never writes one through REST.
- * @public
+ * @public Skips a row deleted meanwhile: an unmount flush would resurrect it.
+ * With Yjs on, an editor never writes a description through REST.
  */
 export async function persistStandaloneDescription(
   entityType: ProductEntityType,
@@ -45,7 +40,7 @@ export async function persistStandaloneDescription(
   await update({ description });
 }
 
-/** `updateData` for `CollaborativeBlockNote` composed from the two halves; editors with derived fields or debounce compose them directly. */
+/** `updateData` for `CollaborativeBlockNote`; an editor with derived fields or debounce composes the halves itself. */
 export function createDescriptionUpdater(entityType: ProductEntityType, entity: DescribedEntity, update: DescriptionMutation) {
   return (description: string, collaborative: boolean) =>
     collaborative

@@ -1,15 +1,14 @@
 import { createContext, useContext } from 'react';
 
 interface OverlayClose {
-  /** Closes the dropdown or dialog the content renders in. */
   close: () => void;
-  /** Returns to what the overlay showed before this content (a menu before its confirmation), or closes when nothing came before. */
+  /** Returns to the overlay's previous content, or closes when there is none. */
   back: () => void;
-  /** The overlay is a phone's bottom drawer, where a confirmation's choices are action-sheet rows. */
+  /** True when the overlay is a phone's bottom drawer. */
   drawer?: boolean;
 }
 
 export const OverlayCloseContext = createContext<OverlayClose | null>(null);
 
-/** How content closes the dropdown or dialog it renders in; null outside one. */
+/** Null outside a dropdown or dialog. */
 export const useOverlayClose = () => useContext(OverlayCloseContext);

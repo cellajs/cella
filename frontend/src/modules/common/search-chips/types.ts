@@ -3,12 +3,12 @@ import type { TKey } from '~/lib/i18n-locales';
 
 export interface SearchChip {
   key: string;
-  /** The filter this chip is a value of, and that value: pressing the chip offers the filter's other values. Without them a press does nothing. */
+  /** With `value`, the filter this chip belongs to: a press offers the filter's other values, if any. */
   group?: string;
   value?: string;
   label: string;
   icon?: ReactNode;
-  /** Media on the chip's start edge, such as a person's avatar, in place of an icon; the chip sizes it to its height. */
+  /** Media at the chip's start in place of `icon`, sized to the chip's height. */
   start?: ReactNode;
   onRemove: () => void;
   /** Classes for the chip, merged after its own. */
@@ -19,43 +19,38 @@ export interface SearchOption {
   value: string;
   label: string;
   icon?: ReactNode;
-  /** The items choosing this option would show. */
+  /** How many items choosing this option would show. */
   count?: number;
   isSelected: boolean;
-  /** Classes for the label, in the filter's row and among the typed suggestions. */
   labelClassName?: string;
 }
 
 /** One filter of a list. Its values widen each other; different filters and the search words narrow. */
 export interface SearchOptionGroup {
   key: string;
-  /** The heading over the filter's values, or only their accessible name when unlabeled. */
+  /** Heading over the filter's values; with `isUnlabeled`, only their accessible name. */
   label: string;
-  /** None leaves the filter out of the options, heading and all. */
+  /** An empty list leaves the filter out, heading and all. */
   options: SearchOption[];
   onToggle: (value: string) => void;
-  /**
-   * Swaps a selected value for another, for a filter that holds several. A filter of one value leaves this out: its toggle
-   * already swaps. It also marks how many values the filter takes, which decides whether the options stay open after a pick.
-   */
+  /** Swaps a selected value. Only a multi-value filter sets it: a one-value filter's toggle already swaps. */
   onReplace?: (from: string, to: string) => void;
-  /** Smaller chips, for a row of many values such as labels. */
+  /** Smaller chips, for a row of many values. */
   isCompact?: boolean;
-  /** Its row shows each value by its icon alone, raised to avatar size, such as people; the label still names it to typing, a hover and assistive technology. */
+  /** The row shows each value as an avatar-sized icon; the label stays for typing, hover and assistive technology. */
   isIconOnly?: boolean;
-  /** Its row cuts long names short, such as channel names; a hover shows the whole name. */
+  /** The row truncates long names; a hover shows the whole name. */
   isTruncated?: boolean;
-  /** Marks this filter's values among the typed suggestions in place of the filter's name; its row of chips goes without. */
+  /** Marks the filter's values among the typed suggestions in place of the filter's name, never in its row. */
   matchIcon?: ReactNode;
-  /** How many options the row shows; a selected one always shows, and typing finds the rest. */
+  /** How many options the row shows; selected options always show, and typing finds the rest. */
   rowLimit?: number;
-  /** Its row goes without a heading, split from an unlabeled row above by a dashed line. A pressed chip's alternatives keep theirs. */
+  /** The filter's row has no heading; the alternatives of a pressed chip still show one. */
   isUnlabeled?: boolean;
-  /** Classes for each value in its row, merged after the row's own and its states'. A chosen value carries `aria-selected="true"`. */
+  /** Classes for each value in the row, merged last; a chosen value carries `aria-selected="true"`. */
   optionClassName?: string;
 }
 
-/** A search made before, with its filters. */
 export interface SearchRecent {
   key: string;
   text: string;
@@ -64,32 +59,31 @@ export interface SearchRecent {
   onRemove: () => void;
 }
 
-/** A finished word's chip as a list's syntax reads the word. */
+/** How a finished word's chip looks, per the list's syntax. */
 export interface WordLook {
   label: string;
-  /** The word leaves items out: struck through, and named so to assistive technology. */
+  /** The word excludes items; its chip is struck through and labeled excluded for assistive technology. */
   isExcluded?: boolean;
-  /** After the label, such as how the word matches. One that takes a press sets `pointer-events-auto`: the closed phone field passes presses through its chips. */
+  /** After the label. A pressable end sets `pointer-events-auto`: the closed phone field passes presses through. */
   end?: ReactNode;
 }
 
-/** How a list whose search reads words its own way splits them and shows each. */
+/** A list's own word syntax: how it splits the search text and shows each word. */
 export interface SearchSyntax {
-  /** A text's words as typed, which the field joins with spaces. The last is the word still being typed: `''` once the text ends between words, as `String.split` gives. */
+  /** The text's words, joined by the field with spaces; the last is the word being typed, or `''` after a separator. */
   split: (text: string) => string[];
   describe: (word: string) => WordLook;
 }
 
-/** What a list offers beside its search words: the filters and their chips, and optionally its recent searches. */
 export interface SearchFilters {
   groups: SearchOptionGroup[];
   chips: SearchChip[];
   recents?: SearchRecent[];
-  /** The field closed on this search, to remember it. */
+  /** Called with the search when the field closes, to remember it. */
   onSearchEnd?: (q: string) => void;
   /** Without it, words split on spaces and commas and show as typed. */
   syntax?: SearchSyntax;
-  /** How typed words meet the options and recent searches, for a search that folds more than `foldText` (task search leaves out hyphens and apostrophes). */
+  /** Folds typed words to match options and recent searches, for a search that folds more than `foldText`. */
   fold?: (text: string) => string;
 }
 
@@ -100,35 +94,34 @@ export interface ResultCount {
 }
 
 export interface SearchChipsFieldProps extends SearchFilters {
-  /** The applied search words, such as the URL's `q`. */
+  /** The applied search words. */
   value: string;
-  /** Receives the words once typing pauses, and at once when a chip goes. `typingWord` is the last of them while it is still being typed. */
+  /** Called after a typing pause, and at once when a chip goes; `typingWord` is the word still being typed. */
   onSearch: (value: string, typingWord: string) => void;
   /** Clears the words and every filter. */
   onReset: () => void;
   /** Accessible name, and the placeholder. */
   label: string;
-  /** The phone dialog's name and placeholder, for one that can say more than the closed field, such as what it searches; else the label. */
+  /** The phone dialog's name and placeholder; defaults to `label`. */
   dialogLabel?: string;
   name?: string;
   id?: string;
-  /** What the search finds, or the whole list while nothing narrows it, for the typed word's row; left out where the bar shows it. */
+  /** For the typed word's row: the match count, or the list's total when nothing narrows it. */
   resultCount?: ResultCount;
-  /** Also shows the count at the field's end, for a search that fills its bar. */
+  /** Also shows the count at the field's end. */
   isCountInField?: boolean;
-  /** A search on its way: the spinner takes the search icon's place. */
+  /** The spinner replaces the search icon. */
   isSearching?: boolean;
-  /** Locks the field, such as offline for a list the server searches. */
   disabled?: boolean;
-  /** Leaves out the X at rest, for a field whose bar clears the search; in use it shows, since the options cover that bar. */
+  /** Hides the X at rest. In use the X shows: the options cover the bar that clears the search. */
   hideClear?: boolean;
   /** On a phone, a search button while no chip is active: the row has other content to keep. */
   compactOnPhone?: boolean;
-  /** Draws no edge at rest, for a field its bar frames; its options keep their own edges. */
+  /** No edge at rest; the options keep their edges. */
   edgeless?: boolean;
-  /** From `sm` up, a labeled filter's heading stands beside its values: for a wide field. */
+  /** From `sm` up, a labeled filter's heading stands beside its values. */
   headingsBeside?: boolean;
-  /** For the field's root: its width in the bar. */
+  /** Classes for the field's root. */
   className?: string;
 }
 

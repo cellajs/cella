@@ -6,17 +6,15 @@ import { CellComponent } from './cell';
 import type { CellRendererProps, RenderRowProps } from './types';
 import { cn } from './utils/grid-utils';
 
-/** Internal drag type for data-grid row drag-and-drop. */
 const rowDragType = 'rdg-row';
 type RowDragData = { type: typeof rowDragType; rowIdx: number };
 type DropZone = 'top' | 'bottom' | 'center';
 
 const isRowDragData = (data: Record<string, unknown>): data is RowDragData => data.type === rowDragType;
 
-/** Resolve the cursor's nearest allowed drop zone, or null when the row blocks all zones. */
 function resolveDropZone(rectTop: number, rectHeight: number, clientY: number, isZoneAllowed: (zone: DropZone) => boolean): DropZone | null {
   const ratio = (clientY - rectTop) / rectHeight;
-  // Preference order = natural zone first, then the closer of the two others.
+  // The zone under the cursor first, then the closer of the other two.
   let preference: DropZone[];
   if (ratio < 0.25) preference = ['top', 'center', 'bottom'];
   else if (ratio > 0.75) preference = ['bottom', 'center', 'top'];
@@ -26,13 +24,13 @@ function resolveDropZone(rectTop: number, rectHeight: number, clientY: number, i
   return null;
 }
 
-/** Mutates drop-edge attributes without rerendering; a bottom edge may paint on the next row while the drop keeps the original zone. */
+/** A bottom edge may paint on the next row's top; the drop keeps the original zone. */
 function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef: { current: HTMLElement | null }, allowRedirect = true) {
   let targetEl: HTMLElement | null = null;
   let attrValue: DropZone | null = null;
   if (zone !== null) {
     const next = zone === 'bottom' ? rowEl.nextElementSibling : null;
-    // Redirect a bottom edge only to an accepting next grid row, skipping measurement nodes, so the indicator sits on a droppable area.
+    // Redirect only to a next grid row that accepts the drop, never to a measurement node.
     if (allowRedirect && next instanceof HTMLElement && next.classList.contains('rdg-row')) {
       targetEl = next;
       attrValue = 'top';
@@ -55,7 +53,7 @@ function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef:
 export interface RowDragConfig<R> {
   onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
   onRowReparent?: (fromIdx: number, toIdx: number) => void;
-  /** Per-zone drop validation. It runs on every drag move, so keep it O(1) or O(depth). */
+  /** Runs per zone on every drag move: keep it O(1) or O(depth). */
   canDropRow?: (args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean;
   renderRowDragPreview?: (row: R) => ReactNode;
 }
@@ -66,7 +64,7 @@ interface RowDropTargetProps<R, SR> extends RenderRowProps<R, SR> {
   renderRow: (key: Key, props: RenderRowProps<R, SR>) => ReactNode;
 }
 
-/** One drop target per row box; indicators update a data attribute on the row, not React state. */
+/** Drop indicators update a data attribute on the row, not React state. */
 export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<R, SR>) {
   // Callback ref: the React Compiler skips a component that passes a ref object to a function during render
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -79,7 +77,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
   useEffect(() => {
     if (!el) return;
 
-    // Geometry is cached per drag to skip layout reads on pointer move, and refreshed on scroll because auto-scroll moves the row.
+    // Cached to skip layout reads on pointer move; refreshed on scroll because auto-scroll moves the row.
     let cached: { top: number; height: number } | null = null;
     const refreshRect = () => {
       const r = el.getBoundingClientRect();
@@ -89,7 +87,6 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
       if (cached) refreshRect();
     };
 
-    // Per-zone allowance for the current source; center is disabled without `onRowReparent`.
     const buildIsZoneAllowed = (fromIdx: number) => (zone: DropZone) => {
       if (zone === 'center' && !allowCenter) return false;
       if (canDropRow && !canDropRow({ fromIdx, toIdx: rowIdx, zone })) return false;
@@ -149,13 +146,12 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
   return renderRow(rowKey, { ...props, ref: setEl });
 }
 
-/** Lets a control inside a handle cell register as the row's drag source, so the drag starts from that control alone. */
+/** A control inside a handle cell registers here to become the row's only drag source. */
 export const RowDragHandleContext = createContext<((handle: HTMLElement | null) => void) | null>(null);
 
-/** Handle cells are the drag sources, or the control registered inside one; the native drag preview is portaled into the browser's drag image. */
 export function RowDragCell<R, SR>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<R, SR> & { config: RowDragConfig<R> }) {
   const ref = useRef<HTMLDivElement>(null);
-  // `isDragging` flips twice per drag, so React state stays off the per-mousemove path.
+  // `isDragging` flips twice per drag: this state never updates per mousemove.
   const [isDragging, setIsDragging] = useState(false);
   const [preview, setPreview] = useState<{ container: HTMLElement } | null>(null);
   const [handle, setHandle] = useState<HTMLElement | null>(null);

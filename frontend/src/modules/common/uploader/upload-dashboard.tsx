@@ -7,7 +7,6 @@ import { formatList } from '~/utils/format-list';
 
 import '~/modules/common/uploader/uppy-styles';
 
-/** File kinds by the types that name them; any other type is a file. */
 const kindTypes: [TKey, string[]][] = [
   ['c:image_other', ['image/*', '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']],
   ['c:video_other', ['video/*', '.mp4', '.mov', '.avi', '.mkv', '.webm']],
@@ -17,12 +16,11 @@ const everyKind: TKey[] = [...kindTypes.map(([kind]) => kind), 'c:file_other'];
 
 const kindOf = (type: string) => kindTypes.find(([, types]) => types.includes(type))?.[0] ?? 'c:file_other';
 
-/** The Dashboard note: one label per restriction (file kinds, number of files, size each), apart by a dot. */
 const generateRestrictionNote = ({ allowedFileTypes, maxNumberOfFiles, maxFileSize }: Partial<CustomUppyOptions['restrictions']>) => {
   const kinds = allowedFileTypes?.includes('*/*') ? everyKind : [...new Set((allowedFileTypes ?? []).map(kindOf))];
 
   const labels: string[] = [];
-  // Every kind restricts nothing
+  // Allowing every kind is no restriction
   if (kinds.length && kinds.length < everyKind.length) {
     const names = kinds.map((kind) => t('c:upload_note.kind', { kind: t(kind) }));
     labels.push(t('c:upload_note.only', { kinds: formatList(names, 'conjunction') }));
@@ -36,7 +34,6 @@ const generateRestrictionNote = ({ allowedFileTypes, maxNumberOfFiles, maxFileSi
   return labels.join(' · ');
 };
 
-/** The Uppy Dashboard in the app's color mode, with a note on the restrictions its Uppy instance enforces. */
 export function UploadDashboard({ uppy, autoOpen }: { uppy: CustomUppy; autoOpen?: 'imageEditor' | null }) {
   const mode = useUIStore((state) => state.mode);
 

@@ -10,7 +10,6 @@ type EditorProps = {
   fillStatus?: boolean;
 };
 
-// The editor records the props it was rendered with, and its mounts; everything around the host is inert.
 const editors: EditorProps[] = [];
 let editorMounts = 0;
 vi.mock('~/modules/common/blocknote/blocknote-editor', () => ({
@@ -124,7 +123,6 @@ describe('CollaborativeBlockNote after the session ends', () => {
     await render();
 
     const last = editors.at(-1);
-    // The same collaborative editor, showing what it holds, turned read-only with a notice.
     expect(last?.collaboration).toBeDefined();
     expect(last?.editable).toBe(false);
     expect(editorMounts).toBe(1);
@@ -140,7 +138,7 @@ describe('CollaborativeBlockNote while the entity refuses the document', () => {
     connection.refusal = 'too-large';
     await render();
     expect(status()).not.toBeNull();
-    // Alone: the editor's own line that the description is full would ask the same
+    // Alone: the editor's own line that the description is full would ask for the same shortening
     expect(editors.at(-1)?.fillStatus).toBe(false);
 
     connection.refusal = null;

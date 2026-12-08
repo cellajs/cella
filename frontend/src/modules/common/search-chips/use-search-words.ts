@@ -22,12 +22,12 @@ interface SearchWordsOptions {
   split?: (text: string) => string[];
 }
 
-/** The words of a chips field: finished ones are chips, and the one being typed filters until a space, a comma or a commit finishes it. */
+/** Finished words become chips; the word being typed filters until a separator or a commit finishes it. */
 export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSeparators }: SearchWordsOptions) {
   const splitWords = (text: string) => split(text).filter(Boolean);
   const [words, setWords] = useState(() => splitWords(value));
   const [draft, setDraft] = useState('');
-  // What the draft started as when it was a chip: abandoning the draft makes it one again
+  // The chip word taken back into the draft; abandoning the draft restores its chip
   const [takenBack, setTakenBack] = useState<string | null>(null);
 
   const editedWords = wordEdit ? [...new Set(words.flatMap((other) => (other === wordEdit.word ? splitWords(wordEdit.text) : [other])))] : words;
@@ -45,7 +45,7 @@ export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSepar
     if (typedQuery !== sentRef.current) send(typedQuery, typingWord);
   }, [typedQuery]);
 
-  // A change from outside, such as a reset, a recent search or the back button
+  // A `value` this hook did not send: a reset, a recent search or the back button
   useEffect(() => {
     if (value === sentRef.current) return;
     sentRef.current = value;
@@ -67,7 +67,7 @@ export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSepar
     return next;
   };
 
-  /** Leaves the input without using it: a word taken back into it returns to its chip. */
+  /** Drops the draft; a word taken back into the input becomes a chip again. */
   const abandonDraft = () => {
     if (!draft) return;
     const nextWords = withWord(words, takenBack);
@@ -92,7 +92,7 @@ export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSepar
     send(joinQuery(next, draft));
   };
 
-  /** Brings a finished word back into the input to retype it; a word being typed there becomes a chip. */
+  /** Moves a chip's word into the input for retyping; the draft it replaces becomes a chip. */
   const takeBackWord = (word: string) => {
     setWords(
       withWord(
@@ -111,7 +111,6 @@ export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSepar
     return !!lastWord;
   };
 
-  /** Keeps the edit in place as finished words. */
   const saveWordEdit = () => setWords(editedWords);
 
   /** Forgets every word; the caller's reset writes the empty search. */
@@ -127,7 +126,7 @@ export function useSearchWords({ value, onSearch, wordEdit, split = splitOnSepar
     draft,
     typingWord,
     query,
-    /** The typed words still wait to apply: a count of the applied search belongs to an earlier one. */
+    /** The typed words are not applied yet: a count shown now belongs to an earlier search. */
     isPending: query !== value,
     commitDraft,
     abandonDraft,

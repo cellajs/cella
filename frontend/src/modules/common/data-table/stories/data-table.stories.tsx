@@ -25,7 +25,7 @@ function Table({ rows, error, isLoading, currentRowKey }: { rows?: Row[]; error?
   );
 }
 
-/** What a table shows for each query state: a skeleton while loading, the error of a failed first load, and rows. */
+/** A table in each query state: loading, failed first load, and with rows. */
 const meta = { title: 'common/data-table/DataTable', component: Table } satisfies Meta<typeof Table>;
 
 export default meta;
@@ -106,14 +106,14 @@ function ReorderableTable() {
   );
 }
 
-// The test setup loads no translations, so a grip is found through its row, not by its translated name
+// The story setup has no translations: a grip is found through its row.
 const gripOf = (canvasElement: HTMLElement, rowName: string) => {
   const row = within(canvasElement).getByText(rowName).closest<HTMLElement>('[role="row"]');
   if (!row) throw new Error(`No row holds ${rowName}`);
   return within(row).getByRole('button');
 };
 
-/** The reorder column in a grid that navigates cells: a grip a pointer drags, and arrow keys that move its row while it has focus. */
+/** The grip drags its row, and its arrow keys move the row while the grip has focus. */
 export const Reorderable: Story = {
   render: () => <ReorderableTable />,
   play: async ({ canvasElement, step }) => {

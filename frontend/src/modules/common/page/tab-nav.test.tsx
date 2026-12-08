@@ -2,7 +2,7 @@
 // tab-nav.tsx transitively imports use-breakpoints.ts, which reads `window` at module load.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// A minimal fake router: only the fields resolveNavTabs reads (routesById, children, options, path).
+// A fake route holds only the fields `resolveNavTabs` reads.
 const fakeRoute = (over: Record<string, unknown>) => ({ children: [], options: { staticData: {} }, ...over });
 
 const routesById: Record<string, unknown> = {};
@@ -28,7 +28,6 @@ defineFrontendModule({
   tools: [{ slot: 'organization.tabs', id: 'reports', label: key('c:reports'), order: 15, render: () => null }],
 });
 
-/** Builds a parent layout route with two route-file tab children plus a `$tool` host child. */
 function seedRoutes(id: string, tabsSlot: string) {
   const members = fakeRoute({
     path: 'members',
@@ -52,7 +51,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
 
   type Match = { routeId: string; fullPath: string; params: unknown };
 
-  /** Runs the guard, returning the thrown redirect's navigation options (undefined = passed). */
+  /** The thrown redirect's options; undefined when the guard passes. */
   function runGuard(matches: Match[], options?: Pick<ResolvePlacementOptions, 'slotConfig' | 'grants'>) {
     try {
       guardNavTabs(matches, '/org', options);
@@ -93,7 +92,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   });
 });
 
-// Attack: a tab that data adds, such as an LTI tool's, launches on mount and sends the person's identity to the LTI tool.
+// Attack: a tab that data adds launches on mount and sends the person's identity to the LTI tool.
 describe("the tabs data adds, an LTI tool's", () => {
   beforeEach(() => {
     for (const key of Object.keys(routesById)) delete routesById[key];

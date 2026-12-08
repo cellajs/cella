@@ -10,7 +10,7 @@ export type SheetData = {
   side: 'bottom' | 'top' | 'right' | 'left';
   title?: ReactNode;
   titleContent?: ReactNode;
-  /** In the title bar after the title and outside the sheet's accessible name, such as an id chip or an options menu. */
+  /** After the title, outside the sheet's accessible name. */
   titleAside?: ReactNode;
   description?: ReactNode;
   className?: string;
@@ -19,10 +19,10 @@ export type SheetData = {
   modal?: boolean | 'trap-focus';
   disablePointerDismissal?: boolean;
   closeSheetOnRouteChange?: boolean;
-  /** Key to identify content for animated transitions (used with AnimatePresence). */
+  /** A new key fades the old content out and the new content in. */
   contentKey?: string;
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
-  /** Closing hides the sheet without unmounting it until `unmount`, so a later `create` with its id reopens it without a mount. */
+  /** Closing hides the sheet until `unmount`: a later `create` with its id reopens it without a mount. */
   keepMounted?: boolean;
   onClose?: (isCleanup?: boolean) => void;
 };
@@ -31,7 +31,7 @@ export type InternalSheet = SheetData & { content: ReactNode; open?: boolean };
 
 type CloseOptions = { isCleanup?: boolean };
 
-/** Closes sheets: a keepMounted sheet stays in the list with `open: false`, the others leave it. */
+/** A closed `keepMounted` sheet stays in the list with `open: false`; other sheets leave the list. */
 function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheets: InternalSheet[], toClose: InternalSheet[], opts?: CloseOptions) {
   // A closed keepMounted sheet has nothing left to close
   const closing = toClose.filter((sheet) => !sheet.keepMounted || sheet.open !== false);
@@ -42,14 +42,14 @@ function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheet
   removeAndNotify(() => set({ sheets: remaining }), sheets, closing, opts);
 }
 
-/** The sheet the nav bars open; the sheeter keeps it open through outside presses and route changes while the nav is pinned. */
+/** The nav bars' sheet; while the nav is pinned, it stays open through outside presses and route changes. */
 export const navSheetId = 'nav-sheet';
 
 interface SheetStoreState {
   sheets: InternalSheet[];
 
   create(content: ReactNode, data: SheetData): string;
-  /** Renders a keepMounted sheet closed, so its first `create` opens it without mounting. Does nothing when the id exists. */
+  /** Renders a closed `keepMounted` sheet for a later `create` to open; skips an existing id. */
   mount(content: ReactNode, data: SheetData): void;
   replace(content: ReactNode, data: SheetData): string;
   update(id: string, updates: Partial<InternalSheet>): void;
@@ -61,7 +61,6 @@ interface SheetStoreState {
   get(id: string): InternalSheet | undefined;
 }
 
-/** Store of the open sheets, which `Sheeter` renders. */
 export const useSheeter = create<SheetStoreState>()((set, get) => ({
   sheets: [],
 

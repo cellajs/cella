@@ -8,7 +8,7 @@ interface DropdownSegmentedProps<Value extends string> {
   options: readonly { value: Value; label: string }[];
 }
 
-/** One choice among a few short options on one line that keeps its menu open: menu rows in the popup, a radio group in the drawer. */
+/** Picks one of a few short options on one line, and keeps the menu open. */
 export function DropdownSegmented<Value extends string>({ label, value, onChange, options }: DropdownSegmentedProps<Value>) {
   const inDrawer = useInDropdownerDrawer();
 

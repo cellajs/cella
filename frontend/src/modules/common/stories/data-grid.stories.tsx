@@ -5,7 +5,6 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { type Column, type ColumnWidths, DataGrid, type DataGridProps, type SortColumn } from '../data-grid';
 
-// Sample data types
 interface Person {
   id: number;
   firstName: string;
@@ -19,7 +18,6 @@ interface Person {
   startDate: string;
 }
 
-// Sample data
 const sampleData: Person[] = [
   {
     id: 1,
@@ -188,10 +186,7 @@ const responsiveColumns: Column<Person>[] = [
   { key: 'role', name: 'Role', width: 150, minBreakpoint: 'xl' },
 ];
 
-/**
- * A high-performance data grid component with keyboard cell navigation, column resize,
- * sorting, responsive columns, and copy/paste support.
- */
+/** Data grid with keyboard cell navigation, column resize, sorting, responsive columns and copy/paste. */
 const meta: Meta<DataGridProps<Person>> = {
   title: 'common/DataGrid',
   component: DataGrid<Person>,
@@ -216,15 +211,12 @@ export default meta;
 
 type Story = StoryObj<DataGridProps<Person>>;
 
-// Core stories
-
-/** Default data grid with basic columns. */
 export const Default: Story = {};
 
 /** All columns, with custom renderers. */
 export const FullColumns: Story = { args: { columns: fullColumns } };
 
-/** Drag column borders to resize. Widths are persisted in state. */
+/** Drag column borders to resize; the widths are kept in React state. */
 export const ColumnResize: Story = {
   render: function Render(args) {
     const [columnWidths, setColumnWidths] = useState<ColumnWidths>(new Map());
@@ -241,7 +233,7 @@ export const ColumnResize: Story = {
   args: { columns: resizableColumns },
 };
 
-/** Click column headers to sort. Supports multi-column sort with Shift+Click. */
+/** Click column headers to sort, Shift+Click for a multi-column sort. */
 export const Sorting: Story = {
   render: function Render(args) {
     const [sortColumns, setSortColumns] = useState<SortColumn[]>([]);
@@ -269,7 +261,7 @@ export const Sorting: Story = {
   args: { columns: sortableColumns },
 };
 
-/** Columns show/hide based on viewport breakpoints. Resize the browser to test. */
+/** Columns show or hide at viewport breakpoints: resize the browser to test. */
 export const ResponsiveColumns: Story = { args: { columns: responsiveColumns } };
 
 const largeData = Array.from({ length: 1000 }, (_, i) => ({
@@ -285,7 +277,7 @@ const largeData = Array.from({ length: 1000 }, (_, i) => ({
   startDate: `202${i % 5}-0${(i % 12) + 1}-${String((i % 28) + 1).padStart(2, '0')}`,
 }));
 
-/** 1000 rows with virtualization for smooth scrolling. */
+/** 1000 rows with virtualization. */
 export const LargeDataset: Story = { args: { columns: fullColumns, rows: largeData } };
 
 /** Click a cell and press Cmd+C to copy its value. */
@@ -309,8 +301,6 @@ export const CopyCell: Story = {
     });
   },
 };
-
-// Interaction tests (hidden from sidebar)
 
 export const ShouldSelectCellOnClick: Story = {
   name: 'when cell is clicked, should select it',
@@ -361,7 +351,6 @@ export const ShouldVirtualizeRows: Story = {
       const grid = canvas.getByRole('grid');
       await waitFor(() => {
         const renderedRows = grid.querySelectorAll('[role="row"]:not(:first-child)');
-        // 1000 rows in data, but only a fraction should be rendered
         expect(renderedRows.length).toBeLessThan(100);
         expect(renderedRows.length).toBeGreaterThan(0);
       });
@@ -379,7 +368,7 @@ export const ShouldVirtualizeRows: Story = {
   },
 };
 
-// The wrapping column turns row heights into estimates; the stacked cell grows rows past them, as a list of labels does.
+// `wrapText` makes row heights estimates; the stacked cell grows rows past them, like a list of labels.
 const growingRowColumns: Column<Person>[] = [
   { key: 'firstName', name: 'First Name', width: 120, wrapText: 2 },
   {
@@ -405,7 +394,7 @@ export const ShouldKeepGrownRowHeights: Story = {
   tags: ['!dev', '!autodocs'],
   render: function Render(args) {
     return (
-      // h-auto: the grid grows and the container scrolls, as in DataTable; no scroll anchoring, which hides a jump in some layouts
+      // h-auto: the grid grows and the container scrolls, like DataTable. Scroll anchoring can hide a jump.
       <div style={{ height: 300, overflow: 'auto', overflowAnchor: 'none' }} data-testid="scroll-container">
         <DataGrid {...args} rows={largeData} enableVirtualization className="h-auto" />
       </div>
@@ -455,7 +444,7 @@ export const ShouldResizeColumn: Story = {
       await waitFor(() => {
         const headers = grid.querySelectorAll('[role="columnheader"]');
         expect(headers.length).toBeGreaterThan(0);
-        // Each resizable header should contain a resize handle div
+        // Checks only that a first header exists, not its resize handle
         const firstHeader = headers[0];
         expect(firstHeader).toBeTruthy();
       });
@@ -464,13 +453,10 @@ export const ShouldResizeColumn: Story = {
     await step('Ctrl+Arrow on a resizable header should widen the column', async () => {
       const grid = canvas.getByRole('grid');
       const firstHeader = grid.querySelector<HTMLElement>('[role="columnheader"]')!;
-      // The headless runner doesn't apply full grid layout (getBoundingClientRect unreliable), so we assert the
-      // grid's inline grid-template-columns, deterministic React output recomputed from width state.
+      // Headless layout is unreliable: assert the inline grid-template-columns, which React derives from the widths
       const initialTemplate = grid.style.gridTemplateColumns;
 
-      // A real pointer-drag on the resize handle can't run headless: react-data-grid uses pointer capture, which
-      // ignores untrusted synthetic PointerEvents. Use Cella's accessible, deterministic keyboard resize
-      // affordance (Ctrl+ArrowRight, see header-cell.tsx onKeyDown).
+      // Ctrl+ArrowRight: pointer capture on the resize handle ignores the synthetic PointerEvents of a headless drag
       firstHeader.focus();
       firstHeader.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true }));
 
@@ -523,7 +509,7 @@ export const ShouldKeepHeaderInPlaceInScrollContainer: Story = {
   render: function Render(args) {
     return (
       <div style={{ height: 300, overflow: 'auto' }} data-testid="scroll-container">
-        {/* The grid fills a parent of fixed height and scrolls itself; this one lets it grow, so the container scrolls. */}
+        {/* This wrapper lets the grid grow: in a parent of fixed height the grid scrolls itself. */}
         <div>
           <DataGrid {...args} rows={largeData} />
         </div>
@@ -542,8 +528,6 @@ export const ShouldKeepHeaderInPlaceInScrollContainer: Story = {
   },
 };
 
-// Row drag-and-drop stories
-
 interface DraggablePerson extends Person {
   displayOrder: number;
 }
@@ -558,7 +542,6 @@ const personColumns: Column<DraggablePerson>[] = [
   { key: 'department', name: 'Department', width: 120 },
 ];
 
-/** Shared reorder reducer used by the row-DnD stories. */
 function reorderRows<R extends DraggablePerson>(prev: R[], fromIndex: number, toIndex: number, edge: Edge) {
   const next = [...prev];
   const [moved] = next.splice(fromIndex, 1);
@@ -567,7 +550,6 @@ function reorderRows<R extends DraggablePerson>(prev: R[], fromIndex: number, to
   return next.map((r, i) => ({ ...r, displayOrder: (i + 1) * 10 }));
 }
 
-/** The row-DnD stories' columns: the reorder grip, which drags, moves with the arrow keys, and opens a move menu with increased contrast. */
 function draggableColumns(rows: DraggablePerson[], setRows: Dispatch<SetStateAction<DraggablePerson[]>>) {
   const grip = reorderColumn<DraggablePerson>({
     getId: (row) => String(row.id),
@@ -578,7 +560,7 @@ function draggableColumns(rows: DraggablePerson[], setRows: Dispatch<SetStateAct
   return [grip, ...personColumns];
 }
 
-/** Drag rows to reorder them. Uses @atlaskit/pragmatic-drag-and-drop with closest-edge drop indicators. */
+/** Drag rows to reorder them, with closest-edge drop indicators from pragmatic-drag-and-drop. */
 export const RowDragDrop: Story = {
   render: function Render() {
     const [rows, setRows] = useState<DraggablePerson[]>(draggableData);
@@ -658,10 +640,7 @@ export const ShouldReorderRowOnDragDrop: Story = {
   },
 };
 
-/**
- * With `enableDragAutoScroll`, dragging near the top/bottom edge auto-scrolls so off-screen rows become valid
- * drop targets. Visual demo only; auto-scroll needs a real pointer drag and cannot use `userEvent`.
- */
+/** With `enableDragAutoScroll`, a drag near the top or bottom edge scrolls to rows that start off screen. */
 export const RowDragDropAutoScroll: Story = {
   render: function Render() {
     // 100 rows so the list is much taller than the 300px viewport

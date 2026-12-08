@@ -60,10 +60,9 @@ import {
   sign,
 } from './utils/grid-utils';
 
-/** A header over taller rows keeps this height, the default row height of `DataTable`. */
+/** Matches the default row height of `DataTable`; a header over taller rows stays this tall. */
 const maxHeaderRowHeight = 52;
 
-/** The header row's height in px: as given, else the row height up to `maxHeaderRowHeight`. */
 const getHeaderRowHeight = (rowHeight: number | ((row: never) => number), headerRowHeight?: Maybe<number>) =>
   headerRowHeight ?? Math.min(typeof rowHeight === 'number' ? rowHeight : 35, maxHeaderRowHeight);
 
@@ -83,23 +82,20 @@ type SharedDivProps = Pick<
 >;
 
 export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends SharedDivProps {
-  // Grid and data
   columns: readonly ColumnOrColumnGroup<NoInfer<R>, NoInfer<SR>>[];
   rows: readonly R[];
-  /** Rows of bars to draw under the header while `rows` is empty: the rows are on their way. */
+  /** Number of loading rows to draw while `rows` is empty. */
   pendingRows?: Maybe<number>;
   rowKeyGetter: (row: NoInfer<R>) => K;
   onRowsChange?: Maybe<(rows: NoInfer<R>[], data: RowsChangeData<NoInfer<R>, NoInfer<SR>>) => void>;
 
-  // Dimensions
   /** In px */
   rowHeight?: Maybe<number | ((row: NoInfer<R>) => number)>;
-  /** In px; defaults to the row height, at most `maxHeaderRowHeight` */
+  /** In px */
   headerRowHeight?: Maybe<number>;
   columnWidths?: Maybe<ColumnWidths>;
   onColumnWidthsChange?: Maybe<(columnWidths: ColumnWidths) => void>;
 
-  // Features
   selectedRows?: Maybe<ReadonlySet<K>>;
   isRowSelectionDisabled?: Maybe<(row: NoInfer<R>) => boolean>;
   onSelectedRowsChange?: Maybe<(selectedRows: Set<NoInfer<K>>) => void>;
@@ -107,37 +103,32 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
   defaultColumnOptions?: Maybe<DefaultColumnOptions<NoInfer<R>, NoInfer<SR>>>;
 
-  // Event props
   onCellClick?: CellMouseEventHandler<R, SR>;
   onScroll?: Maybe<(event: React.UIEvent<HTMLDivElement>) => void>;
-  /** Enable handle-column row reordering with per-row drop targets and indicators. */
+  /** Turns on row drag by the `rowDragHandle` column. */
   onRowReorder?: Maybe<(fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void>;
-  /** When provided, the middle 50% of each row becomes a "reparent" drop zone for tree-structured data. */
+  /** Makes the middle half of each row a drop zone that reparents, for tree data. */
   onRowReparent?: Maybe<(fromIdx: number, toIdx: number) => void>;
-  /** Checked on every drag move, falling back to the nearest allowed zone; no allowed zone suppresses the indicator and drop callback. */
+  /** Checked on every drag move; a refused zone falls back to the nearest allowed zone, else nothing drops. */
   canDropRow?: Maybe<(args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean>;
-  /** Content rendered inside the native drag preview. Defaults to a generic preview. */
+  /** Fills the native drag preview; defaults to a generic preview. */
   renderRowDragPreview?: Maybe<(row: NoInfer<R>) => React.ReactNode>;
 
-  // Toggles and modes
   enableVirtualization?: Maybe<boolean>;
   /** Pins header rows below the sticky stack while a window-scrolled grid passes the viewport top; never below `sm` */
   enableStickyHeader?: Maybe<boolean>;
   /** Vertical auto-scroll of the viewport during a row drag */
   enableDragAutoScroll?: Maybe<boolean>;
 
-  // Infinite scroll
   /** Level-triggered near-end state, reported as false on exit and on unmount. */
   onNearEndChange?: Maybe<(nearEnd: boolean) => void>;
   /** Rows from the end at which onNearEndChange reports true; defaults to 25% of rows, between 10 and 50 */
   nearEndThreshold?: Maybe<number>;
 
-  // Miscellaneous
   renderers?: Maybe<Renderers<NoInfer<R>, NoInfer<SR>>>;
   rowClass?: Maybe<(row: NoInfer<R>, rowIdx: number) => Maybe<string>>;
-  /** Rows that form a tree: the grid is a treegrid, and each row takes the attributes this returns for its index. */
+  /** Makes the grid a treegrid; each row takes the attributes returned for its index. */
   treeRow?: Maybe<(rowIdx: number) => TreeRowAttributes>;
-  /** Enable compact column overrides and the root data-is-compact attribute. */
   isCompact?: Maybe<boolean>;
   hideHeader?: Maybe<boolean>;
   'data-testid'?: Maybe<string>;
@@ -146,12 +137,12 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
 
 const emptyColumnWidths: ReadonlyMap<string, number> = new Map();
 
-/** The header row's index in a selected position; rows count from 0. */
+/** The header row's `rowIdx`; body rows count from 0. */
 const headerRowIdx = -1;
 
 const navigationKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
-/** Compare rendered-width maps, ignoring sub-pixel jitter, to skip redundant state updates. */
+/** Ignores sub-pixel jitter to skip redundant state updates. */
 function sameColumnWidths(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
   if (a.size !== b.size) return false;
   for (const [key, width] of a) {
@@ -161,7 +152,6 @@ function sameColumnWidths(a: ReadonlyMap<string, number>, b: ReadonlyMap<string,
   return true;
 }
 
-/** Virtualized grid primitive; query-backed tables use the `DataTable` wrapper for loading, error, empty and infinite-scroll states. */
 export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridProps<R, SR, K>) {
   const {
     columns: rawColumns,
@@ -227,7 +217,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
         renderRowDragPreview: dragPreviewEnabled ? renderRowDragPreviewLatest : undefined,
       }
     : null;
-  // Row DnD: handle cells become drag sources and each row box becomes one drop target.
   const renderCell = rowDragConfig
     ? (key: Key, props: CellRendererProps<R, SR>) =>
         props.column.rowDragHandle === true ? <RowDragCell<R, SR> key={key} {...props} config={rowDragConfig} /> : userRenderCell(key, props)
@@ -243,7 +232,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
 
   const currentBreakpoint = useCurrentBreakpoint();
 
-  // 'compact' is the density toggle, 'mobile' is the xs breakpoint; columns key `modes` overrides off both.
+  // `compact` is the density toggle, `mobile` the xs breakpoint; each keys a column's `modes` overrides.
   const isMobileBreakpoint = currentBreakpoint === 'xs';
   const activeModes: ActiveModes = { compact: isCompact ?? false, mobile: isMobileBreakpoint };
 
@@ -251,12 +240,12 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const effectiveSelectedRows = isMobileBreakpoint ? undefined : selectedRows;
   const effectiveOnSelectedRowsChange = isMobileBreakpoint ? undefined : onSelectedRowsChange;
 
-  // On the smallest breakpoint (xs) the header is not pinned by default: it takes a row of a short screen. An explicit value wins.
+  // Never pinned on xs, where the header would take a row of a short screen.
   const enableStickyHeader = (rawEnableStickyHeader ?? true) && !isMobileBreakpoint && !hideHeader;
 
   const [columnWidthsInternal, setColumnWidthsInternal] = useState((): ColumnWidths => columnWidthsRaw ?? new Map());
   const shouldFocusCellRef = useRef(false);
-  // Skip scrolling when an editor closes onto the same cell: its sticky-header margin jumps the page near viewport edges.
+  // Skips the scroll when an editor closes onto the same cell: its sticky-header margin would jump the page.
   const skipScrollOnFocusRef = useRef(false);
   // The row a Shift-click extends from, by key: its index changes when the rows sort or filter.
   const [selectionAnchorKey, setSelectionAnchorKey] = useState<K | null>(null);
@@ -278,7 +267,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
 
   useDragAutoScroll(gridRef, enableDragAutoScroll);
 
-  // Measuring cells expose flex-resolved widths so wrapped-row estimates follow resizing; only wrap-text tables observe.
+  // Measuring cells give flex-resolved widths, which keep wrapped-row estimates in step with resizing.
   const [renderedColumnWidths, setRenderedColumnWidths] = useState<ReadonlyMap<string, number>>(emptyColumnWidths);
   const wrapTextEnabled = hasWrapTextColumns(columns);
   useLayoutEffect(() => {
@@ -298,7 +287,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     return () => observer.disconnect();
   }, [wrapTextEnabled, columns, gridRef]);
 
-  // Row heights resolve before virtualization for wrapped and merged content; mobile scales for touch targets.
+  // Mobile rows scale up for touch targets.
   const rowHeight = useMemo(() => {
     const slotExtra = computeMergedSlotExtraHeight(columns);
     const mobileScale = isMobileBreakpoint ? 1.2 : 1;
@@ -318,14 +307,13 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     gridRef,
     rows,
     rowHeight,
-    // Only estimated heights can be wrong; a fixed height is exact, and without virtualization every row is rendered
+    // Only an estimated height can be wrong, and without virtualization every row is rendered
     enabled: enableVirtualization && typeof rowHeight === 'function',
     getRowKey: rowKeyGetter,
     // Not rowHeight or columns themselves: a consumer passing them inline would reset the cache on every render
     resetKeys: [renderedColumnWidths, isMobileBreakpoint, typeof baseRowHeight === 'number' ? baseRowHeight : null],
   });
 
-  // Without a header row there is no header to navigate to.
   const minRowIdx = hideHeader ? 0 : headerRowIdx;
   const maxRowIdx = rows.length - 1;
 
@@ -335,7 +323,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     mode: 'SELECT',
   }));
 
-  // A selected row that moves, as a reorder grip steps it, takes the selection along, so Tab and the arrows continue from it
+  // The selection follows its row to a new index: Tab and the arrows continue from the moved row.
   const selectedRowRef = useRef<{ key: K; rows: readonly R[]; position: typeof selectedPosition } | null>(null);
   useLayoutEffect(() => {
     const row = rows[selectedPosition.rowIdx];
@@ -351,7 +339,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     selectedRowRef.current = row !== undefined ? { key: rowKeyGetter(row), rows, position: selectedPosition } : null;
   }, [rows, selectedPosition, rowKeyGetter]);
 
-  // Blocks a double commit when both commitEditorChanges and the EditCell outside-click handler fire for one edit session.
+  // Blocks a second commit when both `commitEditorChanges` and `EditCell`'s outside-click handler fire.
   const editCommittedRef = useRef(false);
 
   const clientHeight = viewportHeight - headerRowHeight;
@@ -565,7 +553,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       case 'End':
         return { idx: maxColIdx, rowIdx: ctrlKey ? maxRowIdx : rowIdx };
       case 'PageUp': {
-        // Header rows sit above the rows, so there is nothing to page up to.
         if (rowIdx < 0) return selectedPosition;
         const nextRowY = getRowTop(rowIdx) + getRowHeight(rowIdx) - clientHeight;
         return { idx, rowIdx: nextRowY > 0 ? findRowIdx(nextRowY) : 0 };
@@ -582,11 +569,10 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const { key, shiftKey } = event;
     let cellNavigationMode: CellNavigationMode = 'NONE';
-    // Tab arrives only from an open editor, to commit and move on; a selected cell lets it leave the grid.
+    // Only an open editor sends Tab here, to commit and move on; a selected cell lets Tab leave the grid.
     if (key === 'Tab') {
       if (canExitGrid({ shiftKey, maxColIdx, minRowIdx, maxRowIdx, selectedPosition })) {
         commitEditorChanges();
-        // Allow focus to leave the grid so the next control in the tab order can be focused
         return;
       }
 
@@ -630,14 +616,12 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
 
     const closeEditor = (shouldFocusCell: boolean) => {
       shouldFocusCellRef.current = shouldFocusCell;
-      // The edited cell did not move, so refocus without applying its sticky-header scroll margin.
       skipScrollOnFocusRef.current = true;
       setSelectedPosition(({ idx, rowIdx }) => ({ idx, rowIdx, mode: 'SELECT' }));
     };
 
     const onRowChange = (row: R, commitChanges: boolean, shouldFocusCell: boolean) => {
       if (commitChanges) {
-        // commitEditorChanges may have committed this edit already on click; a second pass would fire onRowsChange twice.
         if (editCommittedRef.current) return;
         editCommittedRef.current = true;
         // Flushing the update and the close together keeps re-entrant commits from firing `onRowChange` twice.
@@ -690,7 +674,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
           rowClass,
           animateReorder,
           gridRowStart,
-          // The estimate, not the measured height: a cell sized from --rdg-row-height would otherwise hold the row at its tallest
+          // Not the measured height: a cell sized from `--rdg-row-height` would hold the row at its tallest
           height: getRowEstimate(rowIdx),
           selectedCellIdx: selectedRowIdx === rowIdx ? selectedIdx : undefined,
           onRowChange: handleFormatterRowChangeLatest,
@@ -705,13 +689,12 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   }
 
   if (selectedPosition.mode === 'EDIT' && rows[selectedPosition.rowIdx] !== selectedPosition.originalRow) {
-    // The editor follows its row's key when rows arrive or leave above it; any other outside change to the row discards the edit.
+    // The editor follows its row to a new index; any other outside change to the row discards the edit.
     const originalKey = rowKeyGetter(selectedPosition.originalRow);
     const movedTo = rows.findIndex((candidate) => rowKeyGetter(candidate) === originalKey);
     if (movedTo !== -1 && movedTo !== selectedPosition.rowIdx) setSelectedPosition({ ...selectedPosition, rowIdx: movedTo });
     else setSelectedPosition(({ idx, rowIdx }) => ({ idx, rowIdx, mode: 'SELECT' }));
   } else if (selectedPosition.idx > maxColIdx || selectedPosition.rowIdx > maxRowIdx) {
-    // Reset the positions if the current values are invalid after a column or row is removed.
     setSelectedPosition({ idx: -1, rowIdx: minRowIdx - 1, mode: 'SELECT' });
   }
 
@@ -720,11 +703,11 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   if (firstFocusableIdx !== -1) setSelectedPosition({ idx: firstFocusableIdx, rowIdx: 0, mode: 'SELECT' });
 
   const pendingRows = rows.length === 0 ? (rawPendingRows ?? 0) : 0;
-  // A pending row has no content to size it: the given height, a phone's scale and the room of merged slots
+  // A pending row has no content to size it
   const pendingRowHeight =
     (typeof baseRowHeight === 'number' ? baseRowHeight : 35) * (isMobileBreakpoint ? 1.2 : 1) + computeMergedSlotExtraHeight(columns);
 
-  // Without the space `35pxrepeat(...)` is invalid CSS: the browser drops the declaration, and with it every row track.
+  // Without the space, `35pxrepeat(...)` is invalid CSS and the browser drops every row track.
   const templateRows =
     rows.length > 0
       ? `${headerRowHeight}px ${gridTemplateRows}`
@@ -743,7 +726,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       aria-colcount={columns.length}
       aria-rowcount={ariaRowCount}
       aria-busy={pendingRows > 0 || undefined}
-      // Explicit tabIndex makes the scrollable container keyboard focusable the same way in Chrome and Firefox.
+      // -1 takes the scrollable container out of the tab order the same way in Chrome and Firefox.
       tabIndex={-1}
       className={cn('rdg text-foreground accent-primary grid h-full overflow-x-auto text-sm tabular-nums [contain:style]', className)}
       style={{
@@ -786,7 +769,6 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
         <RowSelectionChangeContext value={selectRowLatest}>{getViewportRows()}</RowSelectionChangeContext>
       )}
 
-      {/* One empty cell per column track, measured by resizing and wrapped-row estimates */}
       {renderMeasuringCells(columns)}
     </div>
   );

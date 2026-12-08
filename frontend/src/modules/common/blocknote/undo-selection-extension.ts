@@ -6,10 +6,7 @@ const pluginKey = new PluginKey('undo-selection');
 const isHistoryKey = (event: KeyboardEvent) =>
   (event.metaKey || event.ctrlKey) && !event.altKey && (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y');
 
-/**
- * Before an undo or redo by key, a caret beside a selected block and a change that resets the selection the Yjs undo
- * restores: one on a block the step removes throws in y-prosemirror, which changes the stored document but not the screen.
- */
+/** Before a keyboard undo or redo, resets the selection Yjs undo restores: on a removed block, y-prosemirror throws. */
 export const undoSelectionExtension = createExtension(() => ({
   key: 'undoSelection' as const,
   prosemirrorPlugins: [

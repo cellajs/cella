@@ -1,7 +1,6 @@
 import { Skeleton } from '~/modules/ui/skeleton';
 import { cn } from '~/utils/cn';
 
-/** Stacked card placeholders for card lists while their query is pending, so an empty state never flashes first. */
 export function ListSkeleton({ className }: { className?: string }) {
   return (
     <div className={cn('flex flex-col gap-4', className)}>

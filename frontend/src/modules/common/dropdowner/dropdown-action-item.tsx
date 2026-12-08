@@ -15,19 +15,16 @@ interface DropdownActionItemProps {
   children: ReactNode;
   variant?: 'default' | 'destructive';
   className?: string;
-  /** An item that swaps the dropdown for another, such as `openPopConfirm`, stays either way. */
+  /** Has no effect when selecting swaps in another dropdown, e.g. through `openPopConfirm`. */
   closeOnSelect?: boolean;
-  /** The current choice of a single-select list. */
   selected?: boolean;
   /** Selecting turns the menu into this confirmation, whose Cancel steps back. */
   confirm?: { title: ReactNode; content: ReactNode };
   loading?: boolean;
-  /** In view and not selectable, such as an action that needs a connection while offline. */
   disabled?: boolean;
   initialFocus?: boolean;
 }
 
-/** A dropdowner action: a menu item in the desktop popup, a row in the mobile drawer. */
 export function DropdownActionItem({
   onSelect,
   icon: Icon,
@@ -86,7 +83,6 @@ export function DropdownActionItem({
   );
 }
 
-/** Names a group of dropdowner rows, in the desktop popup and the mobile drawer alike. */
 export function DropdownActionGroup({ label, children }: { label: string; children: ReactNode }) {
   const inDrawer = useInDropdownerDrawer();
 
@@ -108,7 +104,6 @@ export function DropdownActionGroup({ label, children }: { label: string; childr
   );
 }
 
-/** Parts groups of dropdowner actions that do different kinds of things, in the desktop popup and the mobile drawer alike. */
 export function DropdownActionSeparator() {
   const inDrawer = useInDropdownerDrawer();
   return inDrawer ? <DrawerRowSeparator /> : <DropdownMenuSeparator />;

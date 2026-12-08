@@ -22,7 +22,6 @@ import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-as
 import type { CustomUppy, CustomUppyFile, CustomUppyOptions, Plugins } from '~/modules/common/uploader/types';
 import type { UploadTokenQuery } from '~/modules/me/types';
 
-/** Slugifies the base name and keeps the extension; empty input becomes "na". */
 const cleanFileName = (name: string): string => {
   const originalName = name || 'na';
   const lastDotIndex = originalName.lastIndexOf('.');
@@ -32,15 +31,11 @@ const cleanFileName = (name: string): string => {
   return `${slugify(baseName, { lower: true, strict: true, replacement: '-' })}${extension}`;
 };
 
-/**
- * Local-first Uppy instance: the blob is stored in IndexedDB first, then uploaded when Transloadit
- * is configured and the app is online. Offline uploads queue as pending; a public template refuses
- * files while it cannot upload.
- */
+/** Stores each blob in IndexedDB before it uploads; a public template refuses files while it cannot upload. */
 export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> => {
   let cloudToken: UploadToken | null = null;
   let hasCloudUpload = false;
-  // Only a server without cloud storage files the upload as local-only; offline or after a failed token request it waits as pending.
+  // `local-only` means the server has no cloud storage; offline or a failed token request leaves `pending`.
   let localStatus: UploadStatus = appConfig.has.uploads ? 'pending' : 'local-only';
 
   try {
@@ -88,14 +83,13 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
       return;
     }
 
-    // Stored before uploading, for the upload service to retry should this upload fail. It waits as uploading until then: the
-    // service would upload a pending blob a second time, under keys the row made from this upload refuses.
+    // Stored as `uploading` for a retry on failure: the upload service would upload a `pending` blob a second time
     const { organizationId, templateId } = tokenQuery;
     if (organizationId) await storeUploadBlobs(uploadFiles, organizationId, templateId, 'uploading');
   });
 
   if (hasCloudUpload) {
-    // The token above only tells whether cloud upload is on: the dialog may stay open past its expiry.
+    // The token above only tells whether cloud upload is on: the dialog may stay open past the token's expiry.
     uppy.use(Transloadit, { waitForEncoding: true, alwaysRunAssembly: true, assemblyOptions: () => freshAssemblyOptions(tokenQuery) });
 
     uppy.on('transloadit:complete', async (assembly) => {
@@ -121,24 +115,20 @@ export const createUppy = async (uppyOptions: CustomUppyOptions, tokenQuery: Upl
   return uppy;
 };
 
-/**
- * The attachment id an assembly upload carries. Minted in `onBeforeFileAdded` and round-tripped
- * through Transloadit as `user_meta`, so it is the same id the blob was stored under.
- */
+/** Transloadit returns in `user_meta` the id that `onBeforeFileAdded` minted and the blob is stored under. */
 const attachmentIdOf = (upload: { user_meta?: Record<string, unknown> }): string | undefined => {
   const id = upload.user_meta?.attachmentId;
   return typeof id === 'string' && id.length > 0 ? id : undefined;
 };
 
 const onBeforeFileAdded = (file: CustomUppyFile) => {
-  // Simplify Uppy's own file ID (it only has to be unique within this Uppy instance).
+  // Uppy's own file id only has to be unique within this Uppy instance
   file.id = nanoid();
   // Mint the attachment id up front so the local blob is stored under the id its row will get
   file.meta.attachmentId = generateId();
   return file;
 };
 
-/** Stores each file's blob locally, under the id its attachment row will be created with. */
 const storeUploadBlobs = async (files: CustomUppyFile[], organizationId: string, templateId: UploadTemplateId, status: UploadStatus) => {
   for (const file of files) {
     // `onBeforeFileAdded` mints the id; Uppy's own file id names no attachment.
@@ -147,7 +137,7 @@ const storeUploadBlobs = async (files: CustomUppyFile[], organizationId: string,
   }
 };
 
-/** Stores the files on this device, for the upload service to send once cloud storage is reachable, and answers with a completed assembly. */
+/** Stores the files on this device for the upload service to send later, and returns a completed assembly. */
 const prepareFilesForOffline = async (
   files: CustomUppyFile[],
   { organizationId, templateId }: UploadTokenQuery,
@@ -253,7 +243,6 @@ const getImageEditorOptions = (templateId: UploadTemplateId): ImageEditorOptions
 
 const webmVideo = 'video/webm;codecs=vp9';
 
-/** Adds the named source plugins. An image template takes webcam pictures only, and its editor crops to the template's aspect ratio. */
 export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins, templateId: UploadTemplateId) => {
   if (plugins.includes('webcam')) {
     const webcamOptions: WebcamOptions<Meta, Body> = { videoConstraints: { width: 1280, height: 720 }, preferredVideoMimeType: webmVideo };

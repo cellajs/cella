@@ -19,7 +19,7 @@ const positionTooltip = (reference: HTMLElement, tooltip: HTMLElement, gap = 4) 
     return;
   }
 
-  // A header's tooltip reads as its label above it; useStickyHeader pins a header fixed to the top, where only below has room.
+  // Above the header, or below it when `useStickyHeader` has fixed the header to the top, which leaves no room above.
   const top = reference.style.position === 'fixed' ? rect.bottom + gap : rect.top - tooltipRect.height - gap;
   const centered = rect.left + (rect.width - tooltipRect.width) / 2;
   const left = Math.min(Math.max(gap, centered), window.innerWidth - tooltipRect.width - gap);
@@ -31,7 +31,7 @@ export function useTableTooltip(gridElement: HTMLDivElement | null) {
   useEffect(() => {
     if (!gridElement) return;
     const tooltip = document.createElement('div');
-    // A tap fires compatibility mousemoves, so hover only counts for a pointer that can hover (jsdom has no matchMedia).
+    // A tap fires compatibility mousemoves: hover counts only for a pointer that can hover (jsdom has no matchMedia).
     const hoverQuery = window.matchMedia?.('(hover: hover)');
     let showTimeout: number | undefined;
     let shownCell: HTMLElement | null = null;
@@ -43,7 +43,6 @@ export function useTableTooltip(gridElement: HTMLDivElement | null) {
 
     const clearTooltip = () => {
       clearTimeout(showTimeout);
-      // Stamp the hide time so a quick move to the next trigger skips the delay.
       if (shownCell) lastHiddenAt = Date.now();
       tooltip.style.display = 'none';
       shownCell = null;
@@ -59,7 +58,7 @@ export function useTableTooltip(gridElement: HTMLDivElement | null) {
       shownCell = cell;
       positionTooltip(cell, tooltip);
 
-      // Grid renders can recycle the cell (new content) or remove it (virtualization, row updates): follow it or clear.
+      // A grid render can recycle the cell with new content or remove it: follow the cell or clear the tooltip.
       observer?.disconnect();
       observer = new MutationObserver(() => {
         if (!cell.isConnected) return clearTooltip();
@@ -70,8 +69,7 @@ export function useTableTooltip(gridElement: HTMLDivElement | null) {
       observer.observe(gridElement, { childList: true, subtree: true });
     };
 
-    // `data-tooltip="true"` always qualifies; `data-tooltip="compact"` only inside a compacted grid; `data-tooltip="slim"`
-    // only while a header shows its icon in place of its name.
+    // `data-tooltip="slim"` qualifies only while a header shows its icon in place of its name.
     const resolveTooltipCell = (target: EventTarget | null): HTMLElement | null => {
       const cell = target instanceof Element ? target.closest<HTMLElement>('[data-tooltip]') : null;
       if (!cell) return null;
@@ -89,7 +87,6 @@ export function useTableTooltip(gridElement: HTMLDivElement | null) {
 
       clearTimeout(showTimeout);
 
-      // Show instantly while one is already up, or shortly after one hid (pass-over across gaps).
       const skipDelay = shownCell !== null || Date.now() - lastHiddenAt < skipDelayWindow;
       if (skipDelay) showTooltip(cell);
       else showTimeout = window.setTimeout(() => showTooltip(cell), showDelay);
@@ -100,7 +97,7 @@ export function useTableTooltip(gridElement: HTMLDivElement | null) {
       if (cell) showTooltip(cell);
     };
 
-    // Window capture sees every scroll: the grid's own (or a nested one) clears, an ancestor's moves the tooltip with its cell.
+    // Captured to see every scroll: a scroll inside the grid clears the tooltip, an ancestor's moves it with the cell.
     const handleScroll = (event: Event) => {
       if (event.target instanceof Node && gridElement.contains(event.target)) return clearTooltip();
       if (shownCell) positionTooltip(shownCell, tooltip);
