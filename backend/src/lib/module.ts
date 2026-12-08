@@ -8,7 +8,6 @@ import type { AppWorkerService } from '#/env-service-secrets';
 import type { MutationHandler } from '#/lib/mutation-bus';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
-import type { VisitorView } from '#/modules/entities/visitor-view';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -208,8 +207,6 @@ export interface BackendModule extends ModuleConfig {
   signals?: StreamSignalDeclaration[];
   /** Security events this module records as activities (see {@link SecurityEventDeclaration}). */
   securityEvents?: SecurityEventDeclaration[];
-  /** What a share link of `productEntity` shows a visitor (see {@link VisitorView}): a type with `visitorView()` declares one. */
-  visitorView?: VisitorView;
   /** Handler apps the API entrypoint mounts (see {@link BackendRoute}); the composition root is the mount list. */
   routes?: BackendRoute[];
   /** The app's worker this module runs (see {@link BackendWorker}). */
@@ -243,7 +240,6 @@ export function defineBackendModule(module: BackendModule): void {
     notifications: _notifications,
     signals: _signals,
     securityEvents: _securityEvents,
-    visitorView: _visitorView,
     worker,
     ...metadata
   } = module;

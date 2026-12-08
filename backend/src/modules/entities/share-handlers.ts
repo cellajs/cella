@@ -6,8 +6,7 @@ import { presignSharedFilesOp } from '#/modules/attachment/operations/get-presig
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { shareProductOp, shareTableOf, unshareProductOp } from '#/modules/entities/operations/share-product';
 import { shareRoutes, visitorRoutes } from '#/modules/entities/share-routes';
-import { setShareAnswerHeaders, shareNotFound, type VisitorView } from '#/modules/entities/visitor-view';
-import { accessFrom } from '#/permissions/access';
+import { mountedVisitorViews, presentShareCode, shareNotFound, type VisitorView } from '#/modules/entities/visitor-view';
 
 /**
  * The handler app of `~share` and `~unshare` for a product type with a visitor view, which its module mounts at the
@@ -33,8 +32,8 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
 
 /**
  * The handler app of `~open-share` and `~presign-share-urls` for a product type with a visitor view, which its module
- * mounts at `/public/tenants/:tenantId/<plural>` with the `view` it declares. Each reads under `publicTenantRead` of the
- * path's tenant, as a visitor who presents the body's code, and answers `shareNotFound` for every refusal.
+ * mounts at `/public/tenants/:tenantId/<plural>` with the `view` its share links show. Each reads under `publicTenantRead`
+ * of the path's tenant, as a visitor who presents the body's code, and answers `shareNotFound` for every refusal.
  * @throws At load when the type declares no visitor view or its table lacks the share columns.
  */
 export const visitorHandlers = <S extends z.ZodType>(
@@ -43,26 +42,23 @@ export const visitorHandlers = <S extends z.ZodType>(
   tags: string[],
 ) => {
   shareTableOf(entityType);
+  mountedVisitorViews.set(entityType, view);
   const { open, presign } = visitorRoutes(entityType, tags, view.schema);
   const app = new OpenAPIHono<Env>();
 
   app.openapi(open, async (ctx) => {
-    setShareAnswerHeaders(ctx);
-    ctx.set('shareCode', ctx.req.valid('json').shareCode);
+    const access = presentShareCode(ctx, ctx.req.valid('json').shareCode);
     const answer = await publicTenantRead(ctx.req.valid('param').tenantId, async (readCtx) => {
-      const row = await readSharedRow(readCtx, entityType, accessFrom(ctx));
+      const row = await readSharedRow(readCtx, entityType, access);
       return row && view.schema.parse(await view.view(readCtx, row));
     });
     return answer ? ctx.json(answer, 200) : shareNotFound(ctx);
   });
 
   app.openapi(presign, async (ctx) => {
-    setShareAnswerHeaders(ctx);
     const { shareCode, items } = ctx.req.valid('json');
-    ctx.set('shareCode', shareCode);
-    const signed = await publicTenantRead(ctx.req.valid('param').tenantId, (readCtx) =>
-      presignSharedFilesOp(readCtx, entityType, accessFrom(ctx), { items }),
-    );
+    const access = presentShareCode(ctx, shareCode);
+    const signed = await publicTenantRead(ctx.req.valid('param').tenantId, (readCtx) => presignSharedFilesOp(readCtx, entityType, access, { items }));
     return signed ? ctx.json(signed, 200) : shareNotFound(ctx);
   });
 

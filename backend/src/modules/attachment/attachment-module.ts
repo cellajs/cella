@@ -16,7 +16,6 @@ defineBackendModule({
     notification source for mentions.`,
   productEntity: 'attachment',
   yjsMaterializer: updateAttachmentOp,
-  visitorView: attachmentVisitorView,
   notifications: true,
   routes: [
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },

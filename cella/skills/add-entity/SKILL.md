@@ -302,14 +302,14 @@ exist need a data migration that gives them the new id column.
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
   Keep the four share columns out of the create and update bodies: the contract refuses them at load.
-  Declare `visitorView: <name>VisitorView` in the backend module, a `VisitorView` whose schema holds what a
-  visitor reads and no id but the row's own and its files', copied from `attachment-visitor-view.ts`, and mount
+  Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
+  and its files', copied from `attachment-visitor-view.ts`, and mount
   `{ path: '/public/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
-  which adds the visitor's `~open-share` and `~presign-share-urls`. On the frontend, copy the attachment's
-  `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its `attachment-visitor-view.tsx` as
-  the type's view, which the module's `product` declares lazily as `visitorView`. Offer the share in the row menu
-  with `ShareLinkForm` over the type's `~share` and `~unshare` mutations (`share-attachment.tsx`), and show
-  `ShareMark` in a column.
+  which adds the visitor's `~open-share` and `~presign-share-urls` and unfurls the type's share links. On the
+  frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its
+  `attachment-visitor-view.tsx` as the type's view, which the module's `product` declares lazily as `visitorView`.
+  Offer the share in the row menu with `ShareLinkForm` over the type's `~share` and `~unshare` mutations
+  (`share-attachment.tsx`), and show `ShareMark` in a column.
 - **Notifications**: `notifications: true` in the backend module (or the readers of
   `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

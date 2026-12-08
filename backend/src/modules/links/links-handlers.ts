@@ -1,25 +1,15 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { type ProductEntityType, visitorViews } from 'shared';
+import type { ProductEntityType } from 'shared';
 import { productLinkLetter } from 'shared/numbered-products';
 import { productShareLink, sharedRowUrl } from 'shared/product-share-link';
 import type { Env } from '#/core/context';
 import { publicTenantRead } from '#/db/tenant-context';
-import { onBackendModuleRegister } from '#/lib/module';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
-import { setShareAnswerHeaders, type VisitorView } from '#/modules/entities/visitor-view';
+import { mountedVisitorViews, presentShareCode } from '#/modules/entities/visitor-view';
 import { sharedRowPage, shareNotFoundPage } from '#/modules/links/link-preview-page';
 import { findSharedRow } from '#/modules/links/links-queries';
 import { linkRoutes } from '#/modules/links/links-routes';
-import { accessFrom } from '#/permissions/access';
-
-const sharedViews = new Map<ProductEntityType, VisitorView>();
-
-onBackendModuleRegister(({ name, productEntity, visitorView }) => {
-  if (!visitorView) return;
-  if (!productEntity || !visitorViews[productEntity]) throw new Error(`Module '${name}' declares a visitor view of a product without visitorView()`);
-  sharedViews.set(productEntity, visitorView);
-});
 
 /** Whether a share link's label names the row: absent, or its type's letter and its number. It grants nothing. */
 const labelNames = (entityType: ProductEntityType, row: Record<string, unknown>, key: string | undefined) =>
@@ -31,15 +21,14 @@ const labelNames = (entityType: ProductEntityType, row: Record<string, unknown>,
  * public read, which skip the row's read. A code of another length is one no row holds.
  */
 const sharePage = async (ctx: Context<Env>, code: string, key?: string) => {
-  setShareAnswerHeaders(ctx);
-  ctx.set('shareCode', code);
+  const access = presentShareCode(ctx, code);
   const shared = await findSharedRow(ctx, code);
-  const view = shared && sharedViews.get(shared.entityType);
+  const view = shared && mountedVisitorViews.get(shared.entityType);
   const page =
     shared &&
     view &&
     (await publicTenantRead(shared.tenantId, async (readCtx) => {
-      const row = await readSharedRow(readCtx, shared.entityType, accessFrom(ctx), shared.id);
+      const row = await readSharedRow(readCtx, shared.entityType, access);
       if (!row || !labelNames(shared.entityType, row, key)) return undefined;
       const unfurl = view.unfurl(view.schema.parse(await view.view(readCtx, row)));
       const link = productShareLink(code, shared.entityType, typeof row.number === 'number' ? row.number : 0);

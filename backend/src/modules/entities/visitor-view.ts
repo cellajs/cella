@@ -1,7 +1,9 @@
 import type { z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import type { DbContext } from '#/core/context';
+import type { ProductEntityType } from 'shared';
+import type { DbContext, Env } from '#/core/context';
 import { errorTitle } from '#/core/error';
+import { accessFrom } from '#/permissions/access';
 import { problemJsonType } from '#/schemas/error-response-schemas';
 
 /** The unfurl of a share's short link in a chat. */
@@ -13,7 +15,7 @@ export interface ShareUnfurl {
 }
 
 /**
- * What a share link shows a visitor of one product type, which its module declares as `visitorView`. The answer is
+ * What a share link shows a visitor of one product type, which its module mounts with `visitorHandlers`. The answer is
  * `schema`, parsed: a field it does not declare never reaches the visitor, and it names no id but the row's own and its
  * files'. `view` builds it from a row the permission engine opened, in a read-only transaction of the row's tenant.
  * `unfurl` gives the short link's page from the answer alone.
@@ -25,13 +27,19 @@ export interface VisitorView<TRow = Record<string, unknown>, S extends z.ZodType
   unfurl(view: z.output<S>): ShareUnfurl;
 }
 
+/** The view of each product type whose module mounts `visitorHandlers`, which the type's share links unfurl. */
+export const mountedVisitorViews = new Map<ProductEntityType, VisitorView>();
+
 /**
- * Keeps a share's answer out of sight: the page it opens sends no `Referer` with the code, and no search engine keeps
- * it. The answer's `private, no-store` is the API's default.
+ * Sets the share code a visitor's request presents and keeps the answer out of sight: the page it opens sends no
+ * `Referer` with the code, and no search engine keeps it. The answer's `private, no-store` is the API's default.
+ * @returns The visitor's access, which counts the code.
  */
-export const setShareAnswerHeaders = (ctx: Context) => {
+export const presentShareCode = (ctx: Context<Env>, shareCode: string) => {
   ctx.header('Referrer-Policy', 'no-referrer');
   ctx.header('X-Robots-Tag', 'noindex, nofollow');
+  ctx.set('shareCode', shareCode);
+  return accessFrom(ctx);
 };
 
 /**

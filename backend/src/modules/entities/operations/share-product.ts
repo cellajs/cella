@@ -1,28 +1,24 @@
 import { randomInt } from 'node:crypto';
 import type { z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
-import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { type ProductEntityType, scopeAllows, visitorViews } from 'shared';
 import { productShareLink } from 'shared/product-share-link';
 import { shareCodeLength } from 'shared/share-link';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertNoWriteBetween, assertPreconditionsChecked, preconditionWhere } from '#/core/preconditions';
-import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
 import { tenantContext } from '#/db/tenant-context';
 import { requestScopeWhere } from '#/db/utils/request-scope';
 import { servedRow } from '#/db/utils/served-columns';
 import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
-import { updateStamps } from '#/db/utils/stamps';
-import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef } from '#/modules/actors/actor-refs';
+import { writeServerUpdate } from '#/modules/entities/operations/move-product';
 import type { shareBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
 import { assertTenantPublicSharing } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
-import { type EntityModel, getEntityTable, type TrackedModel } from '#/tables';
+import { type EntityModel, getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
 const codeCharacters = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -60,44 +56,6 @@ const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) =
   return { shareCode: textOrNull(stored?.shareCode), sharedBy: textOrNull(stored?.sharedBy), shareEndsAt: textOrNull(stored?.shareEndsAt) };
 };
 
-type ShareWrite = { entityType: ProductEntityType; table: ShareTable; entity: EntityModel<ProductEntityType> };
-
-/**
- * Writes a share's served fields through the product's update path, with its code and sharer: one server HLC, the
- * write's stamps, `<type>.updated` with the fields it changed. Nothing when the served fields stay as stored.
- * @returns The row as written, or as stored when nothing changed.
- * @throws AppError 412 when a write landed after the precondition check.
- */
-const writeShare = async (
-  txCtx: ActorContext,
-  { entityType, table, entity }: ShareWrite,
-  ops: { shared: boolean; shareEndsAt: string | null },
-  columns: { shareCode?: string | null; sharedBy?: string | null },
-  stx: StxBase | undefined,
-) => {
-  const resolved = resolveServerUpdateOps(entityType, entity, ops, stx);
-  if (!resolved.changed) {
-    assertPreconditionsChecked(txCtx, entityType);
-    return entity;
-  }
-
-  // Drizzle types an update of a generic table loosely: the constraint names every key set.
-  const values = { ...resolved.values, ...columns, stx: resolved.stx, ...updateStamps(txCtx.var.actor.id) } as PgUpdateSetSource<ShareTable>;
-  const [updated] = await txCtx.var.db
-    .update(table)
-    .set(values)
-    .where(and(eq(table.id, entity.id), requestScopeWhere(txCtx, table), preconditionWhere(txCtx, table)))
-    .returning();
-  if (!updated) {
-    assertNoWriteBetween(txCtx, entityType, entity.id);
-    throw new AppError(404, 'not_found', 'warn', { entityType });
-  }
-  // `table` is the table of `entityType`, a link the generic signature cannot state.
-  const after = updated as TrackedModel<ProductEntityType>;
-  await dispatchMutation(txCtx, `${entityType}.updated`, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
-  return after;
-};
-
 /** A row a share wrote, as an update answers it: less its unserved columns, its writers as references. */
 const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
@@ -121,7 +79,7 @@ export async function shareProductOp(ctx: ActorContext, entityType: ProductEntit
     const shareEndsAt = input.shareEndsAt === undefined ? keptEnd : input.shareEndsAt && new Date(input.shareEndsAt).toISOString();
 
     const columns = lastingCode ? {} : { shareCode, sharedBy: txCtx.var.actor.id };
-    const row = await writeShare(txCtx, { entityType, table, entity }, { shared: true, shareEndsAt }, columns, shareStx(input.stx));
+    const { row } = await writeServerUpdate(txCtx, { entityType, table, entity }, { shared: true, shareEndsAt }, shareStx(input.stx), columns);
     return { link: productShareLink(shareCode, entityType, 'number' in entity ? entity.number : 0), row };
   });
 
@@ -147,7 +105,7 @@ const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: strin
  */
 export async function unshareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof unshareBodySchema>) {
   const table = shareTableOf(entityType);
-  const row = await tenantContext(ctx, async (txCtx) => {
+  const { row } = await tenantContext(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'read', { forUpdate: true });
 
     const actorId = txCtx.var.actor.id;
@@ -160,7 +118,7 @@ export async function unshareProductOp(ctx: ActorContext, entityType: ProductEnt
     if (!mayEnd) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
 
     const columns = { shareCode: null, sharedBy: null };
-    return writeShare(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, columns, shareStx(input.stx));
+    return writeServerUpdate(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, shareStx(input.stx), columns);
   });
 
   log.info('Product unshared', { entityType, id });

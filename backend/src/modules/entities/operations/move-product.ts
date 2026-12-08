@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
-import type { OrgContext } from '#/core/context';
+import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { assertNoWriteBetween, assertPreconditionsChecked, preconditionWhere } from '#/core/preconditions';
 import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
@@ -17,7 +17,46 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { type EntityModel, getEntityTable, type TrackedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-type MovableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
+type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
+
+type ProductWrite = { entityType: ProductEntityType; table: UpdatableTable; entity: EntityModel<ProductEntityType> };
+
+/**
+ * Writes `ops` to a product row the caller holds locked, through the product's update path: one server HLC, the write's
+ * stamps, `<type>.updated` with the fields it changed. `columns` go beside them, outside the field clock. Nothing when
+ * `ops` leave the row as stored.
+ * @returns The row as written, or as stored when nothing changed, and whether it wrote.
+ * @throws AppError 404 when the row left the request scope; 412 when a write landed after the precondition check.
+ */
+export async function writeServerUpdate(
+  txCtx: ActorContext,
+  { entityType, table, entity }: ProductWrite,
+  ops: Record<string, unknown>,
+  stx: StxBase | undefined,
+  columns: Record<string, unknown> = {},
+) {
+  const resolved = resolveServerUpdateOps(entityType, entity, ops, stx);
+  if (!resolved.changed) {
+    assertPreconditionsChecked(txCtx, entityType);
+    return { row: entity, written: false };
+  }
+
+  // Drizzle types an update of a generic table loosely: the constraint names every key set.
+  const values = { ...resolved.values, ...columns, stx: resolved.stx, ...updateStamps(txCtx.var.actor.id) } as PgUpdateSetSource<UpdatableTable>;
+  const [updated] = await txCtx.var.db
+    .update(table)
+    .set(values)
+    .where(and(eq(table.id, entity.id), requestScopeWhere(txCtx, table), preconditionWhere(txCtx, table)))
+    .returning();
+  if (!updated) {
+    assertNoWriteBetween(txCtx, entityType, entity.id);
+    throw new AppError(404, 'not_found', 'warn', { entityType });
+  }
+  // `table` is the table of `entityType`, a link the generic signature cannot state.
+  const after = updated as TrackedModel<ProductEntityType>;
+  await dispatchMutation(txCtx, `${entityType}.updated`, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
+  return { row: after, written: true };
+}
 
 /** A move's body: the destination's home id, under the name a create item gives it (`placementFieldsSchema`), and its `stx`. */
 type MoveInput = { stx: StxBase } & Record<string, unknown>;
@@ -44,7 +83,7 @@ type MoveValues = (
  */
 export async function moveProductOp(ctx: OrgContext, entityType: ProductEntityType, id: string, input: MoveInput, moveValues?: MoveValues) {
   const { stx, ...destination } = input;
-  const table: MovableTable = getEntityTable(entityType);
+  const table: UpdatableTable = getEntityTable(entityType);
 
   const { row, written } = await tenantContext(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true });
@@ -52,27 +91,7 @@ export async function moveProductOp(ctx: OrgContext, entityType: ProductEntityTy
     const { columns } = await resolvePlacement(placeCtx, entityType, destination, entity);
 
     const ops = { ...(await moveValues?.(placeCtx, entity, columns)), ...columns };
-    const resolved = resolveServerUpdateOps(entityType, entity, ops, stx);
-    if (!resolved.changed) {
-      assertPreconditionsChecked(txCtx, entityType);
-      return { row: entity, written: false };
-    }
-
-    // Drizzle types an update of a generic table loosely: the constraint names every key set.
-    const values = { ...resolved.values, stx: resolved.stx, ...updateStamps(txCtx.var.actor.id) } as PgUpdateSetSource<MovableTable>;
-    const [updated] = await txCtx.var.db
-      .update(table)
-      .set(values)
-      .where(and(eq(table.id, entity.id), requestScopeWhere(txCtx, table), preconditionWhere(txCtx, table)))
-      .returning();
-    if (!updated) {
-      assertNoWriteBetween(txCtx, entityType, entity.id);
-      throw new AppError(404, 'not_found', 'warn', { entityType });
-    }
-    // `table` is the table of `entityType`, a link the generic signature cannot state.
-    const after = updated as TrackedModel<ProductEntityType>;
-    await dispatchMutation(txCtx, `${entityType}.updated`, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
-    return { row: after, written: true };
+    return writeServerUpdate(txCtx, { entityType, table, entity }, ops, stx);
   });
 
   if (written) log.info('Product moved', { entityType, id });

@@ -1,6 +1,9 @@
 /** Characters of a row's share code: a digit, then eleven of `[a-z0-9]`, about 60 bits. */
 export const shareCodeLength = 12;
 
+/** The characters of a share code, whatever its length: a digit, then lowercase letters and digits. */
+export const shareCodePattern = /^[0-9][a-z0-9]*$/;
+
 /** The label a share link may take after its code: one lowercase letter naming the product type, then its number, e.g. `a7`. */
 export const productLinkKeyPattern = '[a-z][1-9][0-9]*';
 

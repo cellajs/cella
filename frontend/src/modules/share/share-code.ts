@@ -1,7 +1,4 @@
-import { shareCodeLength } from 'shared/share-link';
-
-/** A share code as `shareLinkPath` reads one: a digit, then lowercase letters and digits. */
-const shareCodePattern = new RegExp(`^[0-9][a-z0-9]{${shareCodeLength - 1}}$`);
+import { shareCodeLength, shareCodePattern } from 'shared/share-link';
 
 /**
  * The share code a page's fragment holds (`#code=…`, `sharedRowUrl`), or null for none or a malformed one, which
@@ -10,5 +7,5 @@ const shareCodePattern = new RegExp(`^[0-9][a-z0-9]{${shareCodeLength - 1}}$`);
  */
 export const shareCodeFrom = (hash: string): string | null => {
   const code = new URLSearchParams(hash).get('code');
-  return code && shareCodePattern.test(code) ? code : null;
+  return code?.length === shareCodeLength && shareCodePattern.test(code) ? code : null;
 };
