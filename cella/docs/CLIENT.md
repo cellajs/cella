@@ -49,7 +49,7 @@ Every screen reads its server data from the query cache, which holds four kinds:
 
 A cached row carries no membership or permission. To decide what the interface shows, ask the permission engine through `useCan`, which reads `meKeys.memberships` ([Permissions](./PERMISSIONS.md#in-the-interface)).
 
-You register an entity's query keys and range fetch once, in its module's `query.ts`. Generic cache and realtime code never import entity modules.
+You register an entity's query keys and range fetch once, in its module's `query.ts`. Generic cache and sync code never import entity modules.
 
 Synced queries stay fresh while the stream is healthy. What the sync engine delivers is a plain cache write: an upsert, or a [refetch mark](./SYNC_ENGINE.md#freshness) on a list it cannot patch.
 

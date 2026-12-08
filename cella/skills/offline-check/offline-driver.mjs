@@ -171,11 +171,8 @@ const dropStoredQueries = (page) =>
       request.onsuccess = () => resolve(request.result);
     });
     await new Promise((resolve) => {
-      const tx = db.transaction(['queries', 'meta'], 'readwrite');
+      const tx = db.transaction(['queries'], 'readwrite');
       tx.objectStore('queries').clear();
-      const meta = tx.objectStore('meta');
-      const read = meta.get('rq');
-      read.onsuccess = () => read.result && meta.put({ ...read.result, bundledQueries: [] });
       tx.oncomplete = resolve;
     });
     db.close();
@@ -248,12 +245,17 @@ async function landsOn(page, prefix, budgetMs = 10_000) {
 await experiment('auth', async () => {
   const { context, page } = await device({ warm: [PAGES[0]] });
   await page.goto(`${BASE}/auth/authenticate`, { waitUntil: 'commit' });
-  check('signed in: /auth/authenticate leaves for home', (await landsOn(page, '/home')).startsWith('/home'));
+  /** A failed check says where the page ended and prints its last console lines. */
+  const lands = async (what, prefix) => {
+    const landed = await landsOn(page, prefix);
+    check(what, landed.startsWith(prefix), { landed }, page);
+  };
+  await lands('signed in: /auth/authenticate leaves for home', '/home');
   await page.goto(`${BASE}/auth/authenticate?redirect=${encodeURIComponent('/account')}`, { waitUntil: 'commit' });
-  check('signed in: /auth/authenticate follows its redirect', (await landsOn(page, '/account')).startsWith('/account'));
+  await lands('signed in: /auth/authenticate follows its redirect', '/account');
   await cut(context, 'offline');
   await page.goto(`${BASE}/auth/authenticate`, { waitUntil: 'commit' });
-  check('signed in, offline: /auth/authenticate leaves for home', (await landsOn(page, '/home')).startsWith('/home'));
+  await lands('signed in, offline: /auth/authenticate leaves for home', '/home');
   await dropStoredUser(page);
   const next = await reopen(context, page, '/auth/authenticate');
   await next.waitForTimeout(2000);

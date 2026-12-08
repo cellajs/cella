@@ -25,7 +25,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | A readable row changes | A `change` frame names it and a range fetch patches the caches (`fetchRangeAndPatch`). The writing tab fetches nothing for its own write (`isOwnEcho`) | | |
 | A change commits while catchup reads | The stream opens before catchup and buffers its frames until catchup ends. A full buffer runs catchup once more (`runCatchupCycle`) | | |
 | Frames are missed: the stream was down, or the API restarted or closed a client that stopped reading | | Catchup fetches each view's sequence gap (`handleStreamCatchup`) | |
-| A frame is lost while the stream stays open: a held change dropped, a dispatch that failed or was denied for all, a frame a tab could not handle | | | None, an open finding: the scope reads the gap at its next frame, from its cursor, or at the next catchup |
+| A frame is lost while the stream stays open: a held change dropped, a dispatch that failed or was denied for all, a frame a tab could not handle | | | None, an open finding: the view reads the gap at its next frame, from its cursor, or at the next catchup |
 | The API stops or dies while it holds bundled changes for an interval | A stop sends them before the process exits (`closeChangeBundles`) | A process that dies loses them with its streams, and catchup fetches each view's gap (`handleStreamCatchup`) | |
 | The read budget is spent | Every read waits in the API client until the budget has reads left, and one of them asks again meanwhile (`untilReadBudget`). A range keeps its place and its cursor, and changes announced meanwhile join it (`flushGroup`) | | |
 | A range fetch fails for another reason | Retried with a growing delay (`flushGroup`) | The cursor moves past the range and its lists get a refetch mark (`invalidateUndelivered`) | |
@@ -46,7 +46,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
 | A membership changes while the stream connects | The memberships are read again once the stream registers, and a change closes it with `access_changed` (`membershipsChangedSince`) | | |
-| A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user | Missed while away: catchup's signal versions and its read of the memberships, after which it drops the list caches of each organization where a channel membership was lost | |
+| A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user | Missed while away: catchup's signal versions and its read of the memberships, after which it drops the list caches of each organization where a channel membership was lost and marks those where one was gained | |
 | A membership is added in an organization the stream never registered on | The user's `membership.changed` reconnects the stream when the sync store lacks the organization, and the new stream registers there (`streamManager.reconnect`) | | |
 | A session is revoked | `session.revoked` closes its streams | | |
 | A session expires, a system role changes, a system admin's last factor goes or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`ensureStreamSessionRecheck`) | | |

@@ -168,7 +168,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     query and ends in `.then(liveRows)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
-    leaves. The canonical one also passes its scope, `organizationId` and `tenantId`: its read merges
+    leaves. The canonical one also passes its home, `organizationId` and `tenantId`: its read merges
     the changes it overlapped, and it stays fresh for as long as sync does, with no `staleTime` of its
     own. The other list names `staleTime: syncStaleTime`, or a time of its own where its rows bring no
     change frame, as bound rows do.
