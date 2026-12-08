@@ -11,7 +11,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { constraintErrorType } from '#/lib/error';
 import { actorsTable } from '#/modules/actors/actors-db';
-import { lastPostedAtOrder, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
+import { lastPostedAtOrder, type MemberStatReads, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
 import { deleteOpenInvitationsOfRemoved } from '#/modules/memberships/invitations-queries';
 import { type InsertMembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
@@ -319,8 +319,10 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
   organizationId: string;
   channel: ChannelRow;
   channelType: ChannelEntityType;
-  /** The caller, whose whole-subtree reads decide which counts and which `lastPostedAt` order it gets. */
+  /** The caller, whose whole-subtree reads decide which membership counts it gets. */
   access: Access<ActorBinding>;
+  /** The stat rows the caller may list, which the product counts and the `lastPostedAt` order read. */
+  statReads: MemberStatReads;
   q?: string;
   offset: number;
   limit: number;
@@ -335,7 +337,7 @@ interface FindMembersPaginatedOpts extends Pick<z.infer<typeof memberListQuerySc
 /** A page of a channel's members, each user with its membership, and the total. */
 export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPaginatedOpts) => {
   const { db } = ctx.var;
-  const { organizationId, channel, channelType, access, q, sort, order, offset, limit, role, userIds, includeCounts, includeMfa } = opts;
+  const { organizationId, channel, channelType, access, statReads, q, sort, order, offset, limit, role, userIds, includeCounts, includeMfa } = opts;
 
   const search = searchFilter([usersTable.name, usersTable.email], q);
 
@@ -359,7 +361,7 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
       lastSeenAt: lastSeenOrder,
       role: membershipsTable.role,
       // Latest live product row by the member in the viewed channel
-      lastPostedAt: lastPostedAtOrder(access, channelType, channel, organizationId),
+      lastPostedAt: lastPostedAtOrder(channelType, channel.id, statReads),
     },
     tieBreaker: usersTable.id,
   });
@@ -369,7 +371,7 @@ export const findMembersPaginated = async (ctx: DbContext, opts: FindMembersPagi
       ...memberSelect,
       membership: membershipBaseSelect,
       // Per-member insight counts on the page rows only; the total below stays free of the subqueries
-      ...(includeCounts && { counts: memberCountsSelect(access, channelType, channel, organizationId) }),
+      ...(includeCounts && { counts: memberCountsSelect(access, channelType, channel, statReads) }),
       ...(includeMfa && { mfaRequired: usersTable.mfaRequired }),
     })
     .from(usersTable)

@@ -284,9 +284,11 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
-A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. The per-member stats of a members list follow the same rule. Counters hold every live, published row bound to no host.
+A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. Counters hold every live, published row bound to no host.
 
-An aggregate your app counts in its own query needs the same rule, or it counts rows a viewer cannot list.
+A members list counts, per member, the rows the reader can list: its numbers are the reader's view of a member, never a total. How many channels of a type a member is in follows the channel rule, and takes a read of all the people below the channel too.
+
+An aggregate your app counts in its own query filters by the list's read predicate or follows the channel rule, or it counts rows a viewer cannot list.
 
 ### Guards
 

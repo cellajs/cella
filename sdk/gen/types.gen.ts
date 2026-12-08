@@ -8033,10 +8033,10 @@ export type ListMembersResponses = {
             [key: string]: unknown;
           };
           products: {
-            attachment?: number;
+            attachment: number;
           };
           activity: {
-            attachment?: number | null;
+            attachment: number | null;
           };
         };
         mfaRequired?: boolean;
