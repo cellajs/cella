@@ -13,7 +13,7 @@ import type { organizationListQuerySchema } from '#/modules/organization/organiz
 import { listedTenantKinds } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
 import type { UserMinimalBase } from '#/schemas/minimal-base';
-import { type PageWindow, windowOf } from '#/utils/list-page';
+import type { PageWindow } from '#/utils/list-page';
 
 /**
  * A page of the organizations the caller reads (`listReadableChannels`): their own, or with `memberUserId` that user's,
@@ -58,18 +58,21 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
   const includeMembership = include.includes('membership');
   const includeMembers = include.includes('members');
 
-  const listed = await findListedOrganizations(ctx, {
-    acrossTenants,
-    memberUserId: ofAnotherUser ? memberUserId : undefined,
-    organizationIds: whereCallerSeesUser ?? ownOrganizationIds,
-    menuUserId: user.id,
-    q,
-    sort: ofAnotherUser && sort === 'displayOrder' ? ('name' as const) : sort,
-    order,
-    // The kind filter is for the list across tenants: a member's own list holds whatever they belong to.
-    tenantKinds: acrossTenants ? (kind.length ? kind : listedTenantKinds()) : undefined,
-  });
-  const { items: organizations, total } = windowOf(listed, page);
+  const { items: organizations, total } = await findListedOrganizations(
+    ctx,
+    {
+      acrossTenants,
+      memberUserId: ofAnotherUser ? memberUserId : undefined,
+      organizationIds: whereCallerSeesUser ?? ownOrganizationIds,
+      menuUserId: user.id,
+      q,
+      sort: ofAnotherUser && sort === 'displayOrder' ? ('name' as const) : sort,
+      order,
+      // The kind filter is for the list across tenants: a member's own list holds whatever they belong to.
+      tenantKinds: acrossTenants ? (kind.length ? kind : listedTenantKinds()) : undefined,
+    },
+    page,
+  );
 
   const access = accessFrom(ctx);
   const counts = includeCounts ? await readChannelCounts(ctx, entityType, organizations) : null;

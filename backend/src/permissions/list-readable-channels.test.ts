@@ -1,4 +1,4 @@
-import { and, eq, getColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getColumns, inArray, sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   type Access,
@@ -13,9 +13,14 @@ import {
 import { coursesMatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getSeedDb } from '#/db/db';
+import { AppError } from '#/core/error';
+import { baseDb, getSeedDb } from '#/db/db';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { channelCandidatesWhere } from './list-readable-channels';
+import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
+import { adminDb, createTestOrganization } from '../../tests/helpers';
+import { clearSecurityTestData } from '../../tests/security/helpers';
+import { getValidChannel } from './get-valid-channel';
+import { channelCandidatesWhere, listReadableChannels } from './list-readable-channels';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -137,5 +142,98 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
 
     const single = rows.filter(reads).map(({ id }) => id);
     expect(rows.filter((row) => candidateIds.has(row.id) && reads(row)).map(({ id }) => id)).toEqual(single);
+  });
+});
+
+/** The organizations of the list below, each in a tenant of its own, in name order. */
+const organizationKeys = ['live', 'draft', 'archived', 'foreign', 'second'] as const;
+type OrganizationKey = (typeof organizationKeys)[number];
+
+/** The organizations the actor holds a membership in: all but `foreign`. */
+const memberOf: OrganizationKey[] = ['live', 'draft', 'archived', 'second'];
+
+interface ListCase {
+  label: string;
+  isSystemAdmin: boolean;
+  role: string | null;
+  /** Lists inside this organization's tenant, as a route behind `tenantGuard` does. */
+  tenantOf?: OrganizationKey;
+  includeArchived?: boolean;
+  /** Narrows the candidates to these organizations through `candidateWhere`. */
+  keep?: OrganizationKey[];
+  offset?: number;
+  limit?: number;
+}
+
+const accesses = [
+  ...appHierarchy.getRoles('organization').map((role) => ({ label: role, isSystemAdmin: false, role })),
+  { label: 'non-member', isSystemAdmin: false, role: null },
+  { label: 'system admin', isSystemAdmin: true, role: null },
+];
+const variants: Omit<ListCase, 'label' | 'isSystemAdmin' | 'role'>[] = [
+  {},
+  { tenantOf: 'live' },
+  { includeArchived: true },
+  { keep: ['draft', 'foreign', 'second'] },
+  { offset: 2, limit: 2 },
+];
+const listCases: ListCase[] = accesses.flatMap((access) =>
+  variants.map((variant) => ({ ...access, ...variant, label: `${access.label} ${JSON.stringify(variant)}` })),
+);
+
+// On the organizations table itself: a page and its total hold the rows a single read admits, after the list's
+// tenant, archive and candidate filters, for each organization role, a non-member and a system admin.
+describe('organization list ≍ single read', () => {
+  const organizations = {} as Record<OrganizationKey, OrganizationModel>;
+
+  beforeAll(async () => {
+    await clearSecurityTestData();
+    for (const [index, key] of organizationKeys.entries()) {
+      organizations[key] = await createTestOrganization({
+        name: `list-${index}-${key}`,
+        ...(key === 'draft' && { publishedAt: null }),
+        ...(key === 'archived' && { archived: true }),
+      });
+    }
+  });
+
+  afterAll(async () => {
+    await clearSecurityTestData();
+  });
+
+  /** Whether `getValidChannel` admits the read, in the row's own tenant as `tenantGuard` sets it. */
+  const readsAlone = (vars: Parameters<typeof getValidChannel>[0]['var'], id: string) =>
+    getValidChannel({ var: vars }, id, 'organization', 'read').then(
+      () => true,
+      (error) => {
+        if (error instanceof AppError && error.status === 404) return false;
+        throw error;
+      },
+    );
+
+  it.each(listCases)('$label', async ({ isSystemAdmin, role, tenantOf, includeArchived = false, keep, offset = 0, limit = 10 }) => {
+    const memberships = role ? memberOf.map((key) => actorMembership('organization', organizations[key].id, role, organizations[key].id)) : [];
+    const vars = { db: baseDb, actor: { id: 'actor', bindings: memberships, scopes: null }, isSystemAdmin };
+    const tenantId = tenantOf && organizations[tenantOf].tenantId;
+    const keptIds = keep?.map((key) => organizations[key].id);
+
+    const listed = await listReadableChannels({ var: { ...vars, tenantId } }, 'organization', keptIds && inArray(organizationsTable.id, keptIds), {
+      orderBy: [asc(organizationsTable.name)],
+      includeArchived,
+      offset,
+      limit,
+    });
+
+    const rows = await adminDb
+      .select({ id: organizationsTable.id, tenantId: organizationsTable.tenantId, archived: organizationsTable.archived })
+      .from(organizationsTable)
+      .orderBy(asc(organizationsTable.name), asc(organizationsTable.id));
+    const read: string[] = [];
+    for (const row of rows) {
+      if ((tenantId && row.tenantId !== tenantId) || (row.archived && !includeArchived) || (keptIds && !keptIds.includes(row.id))) continue;
+      if (await readsAlone({ ...vars, tenantId: row.tenantId }, row.id)) read.push(row.id);
+    }
+
+    expect({ ids: listed.items.map(({ id }) => id), total: listed.total }).toEqual({ ids: read.slice(offset, offset + limit), total: read.length });
   });
 });

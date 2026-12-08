@@ -15,6 +15,7 @@ import { tenantOfKind } from '#/modules/tenants/tenants-queries';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
 import { listReadableChannels } from '#/permissions/list-readable-channels';
 import { getIsoDate } from '#/utils/iso-date';
+import type { PageWindow } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 import { searchFilter } from '#/utils/sql';
 
@@ -128,10 +129,10 @@ interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationLi
 }
 
 /**
- * Every organization of the list the caller reads (`listReadableChannels`), in its order. A deleted tenant's
- * organization is listed only `acrossTenants`.
+ * A page of the organizations the caller reads (`listReadableChannels`), in the list's order, and their total. A deleted
+ * tenant's organization is listed only `acrossTenants`.
  */
-export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts) => {
+export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
   const { acrossTenants, memberUserId, organizationIds, menuUserId, q, sort, order, tenantKinds } = opts;
   const { db } = ctx.var;
   const entityType = 'organization';
@@ -157,6 +158,6 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
     tieBreaker: organizationsTable.id,
   });
 
-  const organizations = await listReadableChannels(ctx, entityType, candidateWhere, { orderBy });
-  return organizations.map(withOrganizationDefaults);
+  const { items, total } = await listReadableChannels(ctx, entityType, candidateWhere, { orderBy, ...page });
+  return { items: items.map(withOrganizationDefaults), total };
 };
