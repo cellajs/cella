@@ -108,41 +108,44 @@ export function classifyRlsTables(): {
   // A seed reads its product row FOR SHARE, which needs UPDATE on one column: `id`, which the immutable-keys trigger refuses to change.
   const relayLockedTables = productTableNames;
 
-  // Tables with a tenant_id and no tenant policy, grouped by the reason each stays out; the verify block refuses any other.
-  const tenantTablesOutsideRls = [
-    // A user's reads span tenants (menu, invitations, inbox), and LTI rows go with their channel.
-    ...channelTableNames,
-    ...membershipTableNames,
-    'notifications',
-    'lti_contexts',
-    'lti_resource_links',
-    // Read before a tenant exists: sign-in, a machine guard, an OAuth or LTI endpoint finds the tenant through them.
-    'tokens',
-    'identities',
-    'connections',
-    'service_accounts',
-    'api_keys',
-    'oauth_clients',
-    // Written only by the CDC worker or a definer trigger, never by a request.
-    'activities',
-    ...definerFedTables,
+  // Tables with a tenant_id and no tenant policy, each with the reason it stays out; the verify block refuses any other.
+  const tenantTablesOutsideRls: Record<string, string> = {
+    ...Object.fromEntries(channelTableNames.map((t) => [t, "a user's menu reads their channels across tenants"])),
+    [getTableName(membershipsTable)]: "a user's menu and stream read their memberships across tenants",
+    [getTableName(invitationsTable)]: "a user's inbox reads their invitations across tenants",
+    notifications: "a user's inbox reads their notifications across tenants",
+    lti_contexts: 'goes with its channel, which has no tenant policy',
+    lti_resource_links: 'goes with its channel, which has no tenant policy',
+    tokens: 'read before a tenant is known: redeeming a handoff token finds the tenant it acts for',
+    identities: "read before a tenant is known: an LTI launch finds its account through the identity of the platform's tenant",
+    connections: 'read before a tenant is known: an SSO or LTI endpoint finds the tenant through its connection',
+    service_accounts: 'read before a tenant is known: a machine guard finds the tenant through the account',
+    api_keys: 'read before a tenant is known: the API key guard finds the tenant through the key',
+    oauth_clients: 'read before a tenant is known: an OAuth endpoint finds the tenant through its client',
+    activities: 'written only by the CDC worker, never by a request',
+    ...Object.fromEntries(definerFedTables.map((t) => [t, 'written only by a definer trigger, never by a request'])),
     ...appTenantTablesOutsideRls,
-  ];
+  };
 
   // Tables without a tenant_id that name an organization or key to a tenant table, each with its reason; the verify block
   // refuses any other. A table that holds a tenant's rows carries a tenant_id.
-  const tablesWithoutTenant = [
-    // A user's own: the pair outlives a membership and goes with the user row as much as with the organization.
-    'active_days',
-    // A user's sign-in spans tenants; its connection names the trust it came through.
-    'sessions',
-    // Each extends a row of one tenant and is read only through it: its service account, or its context and membership.
-    'lti_installations',
-    'lti_context_memberships',
+  const tablesWithoutTenant: Record<string, string> = {
+    active_days: "a user's own: the pair outlives a membership and goes with the user row as much as with the organization",
+    sessions: "a user's sign-in spans tenants; its connection names the trust it came through",
+    lti_installations: "extends its service account, one tenant's row, and is read only through it",
+    lti_context_memberships: "extends its LTI context and membership, one tenant's rows, and is read only through them",
     ...appTablesWithoutTenant,
-  ];
+  };
 
-  return { rlsTables, runtimeGrants, relayGrants, relayLockedTables, definerFedTables, tenantTablesOutsideRls, tablesWithoutTenant };
+  return {
+    rlsTables,
+    runtimeGrants,
+    relayGrants,
+    relayLockedTables,
+    definerFedTables,
+    tenantTablesOutsideRls: Object.keys(tenantTablesOutsideRls),
+    tablesWithoutTenant: Object.keys(tablesWithoutTenant),
+  };
 }
 
 /**
