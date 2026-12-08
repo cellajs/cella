@@ -7,15 +7,13 @@ import { z } from 'zod';
 loadRootEnv(import.meta.url);
 
 const envSchema = workerEnvBase.extend({
-  // Reads the replication stream and writes what a change leaves: its role needs REPLICATION and an effective RLS
-  // bypass. A local stack defaults to the dev container; a deployed one receives it as a runtime secret.
+  // The role needs REPLICATION to read the stream and an effective RLS bypass to write what a change leaves.
   DATABASE_CDC_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'admin_role')) : z.url(),
 
-  // The backend's internal listener, an http base; the CDC socket is its `/internal/cdc` route.
   BACKEND_INTERNAL_URL: z.url().default(`http://localhost:${appConfig.services.backend.internalPort}`),
-  // Authenticates the worker on that socket.
+  // Authenticates CDC on its socket to the API.
   CDC_SECRET: z.string().min(16, 'CDC_SECRET must be at least 16 characters'),
 });
 
-/** The worker's environment, validated when the module loads: a missing or malformed variable stops it at start. */
+/** Validated at module load: a missing or malformed variable stops CDC at start. */
 export const env = parseEnv(envSchema, process.env);

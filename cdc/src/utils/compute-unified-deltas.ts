@@ -7,9 +7,8 @@ import type { CdcRowData, CounterDeltas, PendingEvent } from '../types';
 import { getCountDeltas } from './count-deltas';
 import { isTombstone } from './is-tombstone';
 
-/** One sequence group per organization (reserved by RETURNING UPSERT) plus accumulated count deltas. */
+/** One sequence group per organization, plus the accumulated count deltas. */
 export interface BatchUnifiedDeltaPlan {
-  /** One per organization: reserves `sequence` and stamps its events in WAL order. */
   orgSequenceGroups: OrgSequenceGroup[];
   /** Merged across all events by channelKey; excludes sequence and frontier deltas. */
   countDeltasByChannelKey: CounterDeltas;
@@ -23,11 +22,7 @@ export interface OrgSequenceGroup {
   events: PendingEvent[];
 }
 
-/**
- * Home key of a product row: its deepest populated ancestor, falling back to the activity organization; a missing
- * organization violates the hierarchy and throws. The API messages group a row by it when its product path cannot be
- * computed.
- */
+/** Home key of a product row: its deepest populated ancestor, else the organization; throws without either. */
 export function resolveChannelKey(entityType: string, rowData: CdcRowData, activity: CdcActivity, h: EntityHierarchy = hierarchy): string {
   const deepest = h.resolveDeepestAncestorId(entityType, rowData);
   if (deepest) return deepest;
@@ -47,19 +42,14 @@ export function mergeDelta(map: CounterDeltas, channelKey: string, deltas: Recor
   }
 }
 
-/** The parts of a change that decide whether it is stamped. */
 type StampableChange = Pick<ParseMessageResult, 'tableMeta' | 'activity' | 'rowData'>;
 
-/**
- * Whether a change gets a sequence value: one that leaves a product row in its table, a soft delete's tombstone
- * included. A bound row gets none: no range read serves it, and its host's change tells its readers.
- */
+/** True for a change that leaves a product row in its table; false for a bound row, which no range read serves. */
 export function isStampable({ tableMeta, activity: { action }, rowData }: StampableChange, h: EntityHierarchy = hierarchy): boolean {
   if (tableMeta.kind !== 'entity' || !h.isProduct(tableMeta.type) || isBoundRow(tableMeta.type, rowData)) return false;
   return action === 'create' || action === 'update' || (action === 'delete' && isTombstone(rowData));
 }
 
-/** The organization a stampable change reserves its sequence value from; a change without one violates the hierarchy. */
 function organizationOf({ result: { tableMeta, activity, rowData } }: PendingEvent): string {
   if (!activity.organizationId) {
     throw new Error(`No organization for ${tableMeta.type} row ${rowData.id}: the hierarchy model requires an organization ancestor`);
@@ -67,10 +57,7 @@ function organizationOf({ result: { tableMeta, activity, rowData } }: PendingEve
   return activity.organizationId;
 }
 
-/**
- * The versioned signals each change of a flush moves. A channel deleted under another channel the same flush deletes
- * moves none that names its row: the signal of the deleted root tells its readers to drop the whole subtree.
- */
+/** A channel deleted in one flush with an ancestor moves no row-naming signal: readers drop it with the ancestor. */
 function flushSignals(events: PendingEvent[], h: EntityHierarchy = hierarchy): (event: PendingEvent) => VersionedSignal[] {
   const isChannelDelete = ({ result: { tableMeta, activity } }: PendingEvent) => activity.action === 'delete' && h.isChannel(tableMeta.type);
   const deletedChannelIds = new Set(events.filter(isChannelDelete).map(({ result }) => result.rowData.id));
@@ -82,10 +69,7 @@ function flushSignals(events: PendingEvent[], h: EntityHierarchy = hierarchy): (
   };
 }
 
-/**
- * Reserves one sequence range per organization, shared by all product entity types and preserving WAL
- * order, and accumulates count deltas. Frontier (`e:f:`) deltas wait until seq values are assigned.
- */
+/** Plans one sequence range per organization, shared by every product type in WAL order, and merges count deltas. */
 export function computeBatchUnifiedDeltas(events: PendingEvent[], h: EntityHierarchy = hierarchy): BatchUnifiedDeltaPlan {
   const stamped = events.filter(({ result }) => isStampable(result, h));
   const orgSequenceGroups = [...Map.groupBy(stamped, organizationOf)].map(([orgKey, group]) => ({ orgKey, events: group }));
@@ -97,7 +81,7 @@ export function computeBatchUnifiedDeltas(events: PendingEvent[], h: EntityHiera
     for (const { channelKey, deltas } of getCountDeltas(result.tableMeta, result.activity, result.rowData, result.oldRowData, h, signalsOf(event))) {
       mergeDelta(countDeltasByChannelKey, channelKey, deltas);
     }
-    // The rows a channel delete took with it: their own deletes were suppressed, and this change carries their counts.
+    // Cascaded rows' deletes were suppressed: the channel delete carries their counts.
     for (const [channelKey, deltas] of cascadeCounts ?? []) mergeDelta(countDeltasByChannelKey, channelKey, deltas);
   }
 
@@ -105,13 +89,11 @@ export function computeBatchUnifiedDeltas(events: PendingEvent[], h: EntityHiera
 }
 
 /**
- * The version each change of a flush gave its versioned signals: the flush's changes of one signal type in one
- * organization take the values just below the counter the flush left, in commit order, the last one the counter itself.
- * What the flush moved without a change of its own (a cascade's counts) sits below them, so a client sees a gap.
+ * The version each change gave its signals: per organization and signal type, consecutive values up to the counter.
+ * A cascade's counts, moved without a change of their own, sit below these versions: a client sees a gap.
  * @param events - The changes the flush recorded, in commit order.
  * @param counters - The counter row of each organization as the flush left it.
- * @returns Per change, its versions by signal type: empty for a change another of its flush covers (`flushSignals`),
- *   absent for a change that moves none.
+ * @returns Versions by signal type per change: empty for a covered change, absent for one that moves no signal.
  */
 export function signalVersionsOf(
   events: PendingEvent[],
@@ -125,7 +107,7 @@ export function signalVersionsOf(
     const { tableMeta, activity } = event.result;
     if (!activity.organizationId) continue;
     const signals = signalsOf(event);
-    // A covered change carries an empty record, which tells the API to send no live signal for it either.
+    // An empty record tells the API to send no live signal for the covered change.
     if (signals.length < versionedSignalsOf(tableMeta.type, activity.action, h).length) versions.set(event, {});
     for (const { type } of signals) {
       const key = `${activity.organizationId}:${type}`;

@@ -30,7 +30,7 @@ class Metrics {
   slotActive: boolean | null = null;
   /** pg_replication_slots.wal_status: 'reserved', 'extended', 'unreserved' or 'lost'; null until the first poll. */
   slotStatus: string | null = null;
-  /** Logical messages of the API dropped since the process started: a body that does not parse, or one out of place. */
+  /** Logical messages from the API dropped since the process started: unparsable or out of place. */
   refusedMessages = 0;
   private buckets: Bucket[] = [];
   private lagInterval: ReturnType<typeof setInterval> | null = null;
@@ -48,7 +48,6 @@ class Metrics {
     return bucket;
   }
 
-  /** Record one recorded and dispatched flush. */
   recordProcessing(eventCount: number, durationMs: number): void {
     const bucket = this.currentBucket();
     bucket.eventCount += eventCount;
@@ -56,7 +55,6 @@ class Metrics {
     bucket.batchSizes.push(eventCount);
   }
 
-  /** Snapshot for health endpoint. */
   getSnapshot(): MetricsSnapshot {
     const allProcessing: number[] = [];
     const allBatchSizes: number[] = [];
@@ -96,7 +94,6 @@ class Metrics {
     };
   }
 
-  /** Reads the slot now and every `lagPollMs` after, until `stop`. */
   startLagPolling(): void {
     if (this.lagInterval) return;
     void this.pollLag();
@@ -104,13 +101,12 @@ class Metrics {
     this.lagInterval.unref?.();
   }
 
-  /** Stop all background tasks. */
   stop(): void {
     if (this.lagInterval) clearInterval(this.lagInterval);
     this.lagInterval = null;
   }
 
-  /** One log line each time the lag passes a threshold. Health carries the lag itself, with every push. */
+  /** Logs once per threshold crossing: health reports the lag itself on every push. */
   private logLagThresholds(lagBytes: number): void {
     if (lagBytes < walLagWarnBytes) {
       this.hasWarned = false;
@@ -129,7 +125,6 @@ class Metrics {
     }
   }
 
-  /** Reads the slot's lag, whether it is read and its `wal_status`; a subscription that starts reads it at once too. */
   async pollLag(): Promise<void> {
     try {
       const result = await cdcDb.execute<{ lag_bytes: string; active: boolean; wal_status: string }>(
@@ -156,7 +151,7 @@ class Metrics {
   }
 }
 
-/** What the worker did in the last minute, for the health endpoint. The bench reads `throughput` and `processingLatency.p95`. */
+/** CDC's last minute of flushes; the bench reads `throughput` and `processingLatency.p95`. */
 export interface MetricsSnapshot {
   windowSeconds: number;
   eventsProcessed: number;
@@ -167,5 +162,5 @@ export interface MetricsSnapshot {
   refusedMessages: number;
 }
 
-/** The worker's rolling minute of flushes, and the last poll of its slot: lag, whether it is read, its `wal_status`. */
+/** CDC's rolling minute of flushes and the last poll of its replication slot. */
 export const metrics = new Metrics();

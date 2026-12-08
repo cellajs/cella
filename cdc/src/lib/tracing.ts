@@ -6,28 +6,25 @@ import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext }
 import { env } from '../env';
 import { log } from './pino';
 
-/** Bridges every finished span to a pino trace line. */
 const debugProcessor = createSpanStoreProcessor({
   onSpanEnd: (span) => {
     log.trace(`Span: ${span.name}`, { traceId: span.traceId, duration: `${span.duration}ms`, status: span.status, ...span.attributes });
   },
 });
 
-/** The worker's OTel SDK: traces and metrics of the service `<slug>-cdc`. */
+/** Traces and metrics of the service `<slug>-cdc`. */
 export const otel: OtelSDK = createOtelSDK({
   serviceName: `${appConfig.slug}-cdc`,
   serviceVersion: env.RELEASE_SHA,
   sink: resolveOtlpSink(env),
   autoInstrumentations: false,
   spanProcessors: [debugProcessor],
-  // The worker pool's connections; the replication connection is no pool's.
+  // `cdcDb`'s connections only: the replication connection belongs to no pool.
   pool: { name: 'cdc', load: async () => (await import('./db')).cdcDb.$client },
 });
 
-/** The value `cdc.replication.status` reports for each status. */
 const replicationStatusValues = { stopped: 0, paused: 1, active: 2 } as const;
 
-/** The worker's health gauges and counters, observed at every export. */
 const meter = otel.meterProvider.getMeter('cdc-health');
 
 meter
@@ -64,7 +61,7 @@ meter
 
 const tracer = trace.getTracer(`${appConfig.slug}-cdc`);
 
-/** Runs `fn` in a CDC span and hands it that span's W3C context for `_trace`, which the API continues the trace from. */
+/** Runs `fn` in a CDC span; `fn` gets the span's W3C context for `_trace`, which the API continues the trace from. */
 export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: (traceContext: TraceContext) => Promise<T>): Promise<T> {
   return tracer.startActiveSpan(name, async (span) => {
     for (const [key, value] of Object.entries(attrs)) {

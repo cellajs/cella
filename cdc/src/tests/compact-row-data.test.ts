@@ -8,8 +8,7 @@ import { dmlMessage } from './factories';
 const apiKey = { id: 'k1', tenant_id: 't1', created_by: 'p-owner', name: 'ci', prefix: 'app_sk_live_ab', last4: '1234', hash: 'sha256-of-the-key' };
 const apiKeyOnTheWire = { id: 'k1', tenantId: 't1', createdBy: 'p-owner', name: 'ci', prefix: 'app_sk_live_ab', last4: '1234' };
 
-// The handlers compact every row image they emit, so a column in `secretColumns` (backend/src/db/secret-columns.ts)
-// never reaches the backend or the worker's log.
+// A column in `secretColumns` never reaches the API or CDC's log: the handlers compact every row image they emit.
 describe('parseMessage strips secret columns from the row images the handlers emit', () => {
   it('an api_key update carries the hash in neither image, and keeps the other columns', () => {
     const result = parseMessage(dmlMessage('update', 'api_keys', { ...apiKey, name: 'ci renamed' }, apiKey));

@@ -136,7 +136,7 @@ const ddl = [
   'CREATE TABLE channel_counters (LIKE public.channel_counters INCLUDING ALL)',
 ];
 
-/** A change as the stream delivers it: the table and the row images. */
+/** A change as the stream delivers it. */
 type Change = { table: string; tag: 'insert' | 'update' | 'delete'; old?: Row; new?: Row };
 
 /** Rolls the transaction back once the case is through. */
@@ -160,7 +160,7 @@ function randomOf(seed: number) {
   };
 }
 
-/** The workload of one run on one transaction: the rows it made, and the worker's side of every change. */
+/** The workload of one run on one transaction: it writes rows and runs CDC's side of every change. */
 function workloadOn(tx: Tx, seed: number) {
   const random = randomOf(seed);
   const log: string[] = [];
@@ -183,7 +183,6 @@ function workloadOn(tx: Tx, seed: number) {
   };
   const all = async (type: string): Promise<Row[]> => (await tx.select().from(tableOf(type))) as Row[];
 
-  /** Writes a row and returns the change the stream would deliver for it. */
   const insert = async (type: string, row: Row): Promise<Change> => {
     await tx.insert(tableOf(type)).values(row);
     return { table: sqlName(type), tag: 'insert', new: (await read(type, row.id)) as Row };
@@ -208,10 +207,7 @@ function workloadOn(tx: Tx, seed: number) {
     stx: { mutationId: newId(), sourceId: 'tab-1', fieldTimestamps: {} },
   });
 
-  /**
-   * One source transaction through the worker: parsed, buffered until its commit, counted, and cleaned up after. The
-   * worker's own cleanup writes come back as changes of their own, as they do from the slot.
-   */
+  /** Runs a source transaction through CDC, whose cleanup writes come back as changes, like they do from the slot. */
   const deliver = async (changes: Change[]): Promise<PendingEvent[]> => {
     const survivors: PendingEvent[] = [];
     const buffer = new TransactionBuffer(async (events) => {
@@ -257,7 +253,7 @@ function workloadOn(tx: Tx, seed: number) {
     await deliver(changes);
   };
 
-  /** The channels of an organization. A row never leaves its organization. */
+  /** The channels of an organization: a row never leaves its organization. */
   const placements = async (organizationId: string) => {
     const own = (rows: Row[]) => rows.filter((row) => row.organizationId === organizationId);
     return { courses: own(await all('course')), sections: own(await all('courseSection')), projects: own(await all('project')) };
@@ -277,7 +273,6 @@ function workloadOn(tx: Tx, seed: number) {
   const live = (rows: Row[]) => rows.filter((row) => row.deletedAt == null);
   const deleted = (rows: Row[]) => rows.filter((row) => row.deletedAt != null);
 
-  /** A channel goes, and every row under it with it, in one transaction. The order of the deletes is not fixed. */
   const removeChannel = async (name: string, type: 'course' | 'courseSection' | 'project', channel: Row) => {
     const column = { course: 'courseId', courseSection: 'courseSectionId', project: 'projectId' }[type];
     const changes: Change[] = [];
@@ -290,7 +285,6 @@ function workloadOn(tx: Tx, seed: number) {
   };
 
   const steps: Array<(organizationId: string) => Promise<void>> = [
-    // ── Channels ────────────────────────────────────────────────────────────────────────────────────────────────────
     async (organizationId) => run('create course', [await insert('course', { id: newId(), organizationId })]),
     async (organizationId) => {
       const course = random.pick((await placements(organizationId)).courses);
@@ -315,7 +309,6 @@ function workloadOn(tx: Tx, seed: number) {
       const course = random.pick((await placements(organizationId)).courses);
       if (course && random.next() < 0.15) await removeChannel('delete course', 'course', course);
     },
-    // ── Items: the embedded product, at any depth ──────────────────────────────────────────────────────────────────
     async (organizationId) =>
       run('create item', [await insert('item', { id: newId(), ...(await anywhere(organizationId)), name: 'item', createdAt: now() })]),
     async (organizationId) =>
@@ -337,7 +330,6 @@ function workloadOn(tx: Tx, seed: number) {
       const item = random.pick(await all('item'));
       if (item) await run('delete item', [await remove('item', item.id)]);
     },
-    // ── Tasks: the host, in a project ──────────────────────────────────────────────────────────────────────────────
     async (organizationId) => {
       const project = random.pick((await placements(organizationId)).projects);
       if (!project) return;
@@ -363,7 +355,7 @@ function workloadOn(tx: Tx, seed: number) {
       const task = random.pick(await all('task'));
       if (task) await run('delete task', [await remove('task', task.id)]);
     },
-    // An item is deleted, the API takes it off its hosts in the same transaction, and renames or deletes another task there.
+    // In the transaction that deletes an item, the API takes it off its hosts and renames or deletes another task.
     async () => {
       const item = random.pick(await all('item'));
       if (!item) return;
@@ -376,7 +368,6 @@ function workloadOn(tx: Tx, seed: number) {
       if (other) changes.push(await update('task', other.id, random.next() < 0.5 ? edit({ name: 'renamed' }) : edit({ deletedAt: now() })));
       await run('delete item with its references', changes);
     },
-    // ── Memberships, of the organization and of a channel below it ────────────────────────────────────────────────
     async (organizationId) => {
       const role = random.pick(['admin', 'member'] as const) ?? 'member';
       const place = { organizationId, courseId: null, courseSectionId: null, projectId: null };
@@ -429,7 +420,7 @@ async function onSyntheticTables(body: (tx: Tx) => Promise<void>): Promise<void>
     });
 }
 
-/** Whether the suite's database is migrated: the synthetic counters table is made like the real one, and the deltas go through `apply_count_deltas`. */
+/** Whether the suite's database is migrated: the test needs `apply_count_deltas` and the real `channel_counters`. */
 async function probeReady(): Promise<boolean> {
   try {
     const found = await cdcDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_proc WHERE proname = 'apply_count_deltas'`);
@@ -441,11 +432,7 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/**
- * The template has one channel level and no embedding. Here the worker's own parser, buffer, deltas and cleanup run
- * over a random workload on synthetic tables, and the backend's recount counts those tables: the two must agree as a
- * verify compares them. All of it happens in one transaction that is rolled back.
- */
+/** Runs on synthetic tables because the template has one channel level and no embedding. */
 describe.skipIf(!ready)('The books on a deep hierarchy with an embedding (integration)', () => {
   it.each([11, 23, 47, 101])(
     'agree with a recount from the tables after a random workload (seed %i)',

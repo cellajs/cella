@@ -19,7 +19,7 @@ import { ensureBooksStateRestored, readLostCaseFacts, rebuildBooks, rebuildWasIn
 const { runtime } = resourceLimits;
 const { walLagUnhealthyBytes } = resourceLimits.health;
 
-/** The replication connection's string and verified TLS, matching the query connection's; the string asks for replication. */
+/** Verified TLS that matches the query connection's, on a URL that asks for a replication connection. */
 function replicationConnection() {
   const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
   const replicationUrl = new URL(connectionString);
@@ -29,33 +29,27 @@ function replicationConnection() {
   return { connectionString: replicationUrl.toString(), ssl };
 }
 
-/**
- * The service of one subscription: its replication connection, the handlers of what the stream delivers, and the
- * timer that keeps Postgres from dropping a held stream. The loop makes a new one for every subscription.
- */
+/** The service of one subscription: the reconnect loop creates a new service for every subscription. */
 export function createReplicationService(): LogicalReplicationService {
   const service = new LogicalReplicationService(
     {
       // Certificate identity is pinned to the dialed host in production.
       ...replicationConnection(),
       application_name: `${appConfig.slug}-cdc-worker`,
-      // A peer that is gone without a word is noticed by the probes, and the read fails like any other.
+      // Probes detect a peer that disappeared without closing the connection, and the read then fails normally.
       keepAlive: true,
       keepAliveInitialDelayMillis: 30_000,
     },
     { acknowledge: { auto: false, timeoutSeconds: 0 }, flowControl: { enabled: true } },
   );
 
-  // The handler's promise is returned: with flow control on, the service reads the next message only once it resolved,
-  // so a worker that is behind holds the stream where it is.
-  // A service that was replaced can still hold queued messages. They belong to a stream that is read again, so they
-  // are left alone.
+  // Flow control waits for the returned promise before the next message: a CDC that is behind holds the stream.
+  // Queued messages of a replaced service are skipped: the next subscription reads their stream again.
   service.on('data', (lsn: string, message: Pgoutput.Message) =>
     replicationState.service === service ? handleDataMessage(lsn, message) : undefined,
   );
 
-  // The stream is open: the slot is read once more and the API hears at once that the worker reads. The push at
-  // connect came before any subscription, and the next one is up to 15 seconds away.
+  // The API learns at once that CDC reads the stream: the next scheduled health push is up to 15 seconds away.
   service.on('start', () => {
     void metrics
       .pollLag()
@@ -68,16 +62,14 @@ export function createReplicationService(): LogicalReplicationService {
     log.debug('Replication connection error', { err: error });
   });
 
-  // A keepalive tells how far Postgres has sent: an idle worker acknowledges that position. Checked once the current
-  // turn is over, so data messages of the same socket read reach their handlers first.
+  // The idle check runs after this turn: data messages from the same socket read reach their handlers first.
   service.on('heartbeat', (lsn: string) => {
     replicationState.lastKeepaliveLsn = lsn;
     scheduleIdleCheck();
   });
 
-  // Postgres drops a sender it has not heard from for `wal_sender_timeout`. While a flush holds the stream nothing
-  // else is sent, so the last acknowledged position is repeated on a timer. It acknowledges nothing new, and before
-  // the first acknowledgement 0/0 leaves the slot where it is.
+  // Postgres drops a connection silent for `wal_sender_timeout`, and nothing is sent while a flush holds the stream.
+  // The timer never acknowledges a new position; before the first acknowledgement, 0/0 leaves the slot in place.
   const statusTimer = setInterval(() => {
     if (replicationState.service !== service) return clearInterval(statusTimer);
     void service.acknowledge(replicationState.lastAckedLsn ?? '0/00000000').catch(() => {});
@@ -88,12 +80,8 @@ export function createReplicationService(): LogicalReplicationService {
 }
 
 /**
- * Makes sure the slot exists and still holds its WAL. A slot that cannot be read on is dropped and made anew: one
- * Postgres invalidated (it passed `max_slot_wal_keep_size`), and one that reached the WAL bound while the worker could
- * not get past a failure, so the WAL would fill the disk.
- * @returns `created` when a slot had to be made. On a database with a history that is a lost case: what was written
- *   since the old slot's position is in no stream. `held` when another worker still reads the slot, as during a
- *   deploy: its flushes go on, so nothing may be settled beside them. `unknown` when the slot could not be looked up.
+ * Makes sure a readable slot exists: an invalidated slot or one stalled at the WAL bound is dropped and made anew.
+ * @returns `held` while another CDC instance reads the slot, `created` for a new slot, `unknown` if the lookup failed.
  * @throws When a slot could not be made: the attempt fails, and nothing is settled while there is no slot.
  */
 export async function ensureReplicationSlot(): Promise<'present' | 'held' | 'created' | 'unknown'> {
@@ -123,11 +111,10 @@ export async function ensureReplicationSlot(): Promise<'present' | 'held' | 'cre
     return 'unknown';
   }
 
-  // The rebuild a new slot owes is asked for before the slot exists: a worker that stops before that rebuild commits
-  // finds the request at its next start. It replaces a verify that waits: the rebuild recounts.
+  // The rebuild request precedes the slot: if CDC stops before the rebuild commits, its next start finds the request.
   if ((await readLostCaseFacts()).lastActivityAt) await requestBooks(cdcDb, 'rebuild');
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${cdcSlotName}, 'pgoutput')`);
-  // What was acknowledged and measured belongs to the old slot: the status timer would repeat it, and the bound read it.
+  // The status timer would repeat the old slot's position, and the WAL bound check would read its lag.
   replicationState.lastAckedLsn = null;
   metrics.lagBytes = null;
   await metrics.pollLag();
@@ -135,19 +122,13 @@ export async function ensureReplicationSlot(): Promise<'present' | 'held' | 'cre
   return 'created';
 }
 
-/** The steps of a subscription attempt that reach outside the loop, so a test can stand in for them. */
 interface SubscriptionSteps {
   createService: () => LogicalReplicationService;
   checkSetup: () => Promise<string[]>;
   settle: (slotCreated: boolean) => Promise<void>;
 }
 
-/**
- * The lost cases, handled between two subscriptions: the WAL cannot bring the books back, so they are rebuilt from the
- * tables and every client refetches. A slot that had to be made on a database with a history, counters that are gone
- * (a truncate, a partial restore), a restart inside the fence of a rebuild, or a rebuild that was asked for while no
- * subscription could answer it.
- */
+/** Between two subscriptions, rebuilds the books from the tables in each case the WAL cannot repair. */
 export async function settleLostCases(slotCreated: boolean): Promise<void> {
   await ensureBooksStateRestored();
   const { lastActivityAt, countersAreLost } = await readLostCaseFacts();
@@ -159,15 +140,13 @@ export async function settleLostCases(slotCreated: boolean): Promise<void> {
   if (countersAreLost) return rebuildBooks('lost_counters');
   if (rebuildWasInterrupted()) return rebuildBooks('interrupted');
 
-  // Read from the database: a rebuild above answers a request too, and a worker whose rebuild for a new slot did not
-  // commit finds its own request here.
+  // Checked last: a rebuild above answers the request, and a new slot's uncommitted rebuild left its request.
   if ((await findBooksRequest(cdcDb)) === 'rebuild') return rebuildBooks('requested');
 }
 
 /**
- * Subscribes for as long as the worker runs. Every subscription is a new service with empty buffers, so it starts at
- * the slot's acknowledged position: whatever an earlier subscription had received without acknowledging is delivered
- * again, and a flush records each change once however often it arrives.
+ * Subscribes until shutdown; each subscription starts at the slot's acknowledged position with empty buffers.
+ * Changes received but not acknowledged arrive again, and a flush records each change once however often it arrives.
  */
 export async function subscribeWithReconnect(
   plugin: PgoutputPlugin,
@@ -179,23 +158,20 @@ export async function subscribeWithReconnect(
       // A subscription takes the slot: it waits for an API to hand the changes to.
       await wsClient.whenConnected();
 
-      // A stream from a setup that does not match the worker would drop or misread changes without a sign. Checked
-      // before the slot: a slot the worker makes ahead of a missing publication can never be read.
+      // Checked before the slot: a slot created before its publication exists can never be read.
       replicationState.setupProblems = await checkSetup();
       if (replicationState.setupProblems.length)
         throw new Error(`Replication setup does not match the worker: ${replicationState.setupProblems.join('; ')}`);
 
-      // Every attempt: dropping a database removes its slots, and no slot can be created while it is
-      // unreachable. One catalog SELECT per attempt, and a no-op when another worker holds the slot.
+      // Checked every attempt: dropping the database removes its slots, and an unreachable database gets no slot.
       const slot = await ensureReplicationSlot();
 
-      // First the buffers: a flush still in flight belongs to the subscription that ended, and what it holds is read
-      // again. The lost cases are settled only by the worker that can take the slot: while another one holds it, the
-      // subscribe below fails and this attempt is made again.
+      // Buffers reset first: a flush still in flight belongs to the ended subscription, and its changes are read again.
+      // Only the process that can take the slot settles lost cases: while another holds it, the subscribe below fails.
       await resetBuffers();
       if (slot !== 'held') await settle(slot === 'created');
 
-      // A shutdown that came while this attempt prepared stops the service the loop held before: none is made after it.
+      // No service is created after a shutdown: a shutdown during this attempt stopped the previous service.
       if (replicationState.stopping) break;
       service = createService();
       replicationState.service = service;
@@ -208,8 +184,7 @@ export async function subscribeWithReconnect(
         replicationState.subscribed = false;
       }
 
-      // The subscription ended without an error: a failed flush stopped it. The same changes come next, so wait first:
-      // longer with every failure in a row.
+      // A failed flush ends the subscription without an error: wait before the same changes are read again.
       if (flushHasFailed() && !replicationState.stopping) {
         const { failure, rereadDelayMs, stalled } = replicationState;
         log[stalled ? 'error' : 'warn']('Reading again after a failed flush', { ...failure, rereadDelayMs });
@@ -219,8 +194,7 @@ export async function subscribeWithReconnect(
       if (replicationState.stopping) break;
       // The stream of this attempt is over, but its service can still hold a connection and queued messages.
       await service?.stop().catch(() => {});
-      // A failure like a failed flush, with the same waits: a slot another worker still holds during a deploy, a
-      // connection refused, a setup that does not match. A failure the stream had shown keeps its position.
+      // Recorded like a failed flush, with the same waits; a failure the stream had shown keeps its position.
       replicationState.recordFailure(replicationState.failure?.position ?? null, error);
       const { rereadDelayMs, stalled } = replicationState;
       log[stalled ? 'error' : 'warn'](`Subscription to replication slot '${cdcSlotName}' failed, next attempt in ${rereadDelayMs / 1000}s`, {

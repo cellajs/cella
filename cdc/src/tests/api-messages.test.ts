@@ -81,7 +81,6 @@ describe('sendProductMessagesToApi', () => {
     expect(wsClient.send).toHaveBeenCalledTimes(2);
     const orgA = sent().find((message) => message.rows[0].rowData.organizationId === 'org-a');
     const orgB = sent().find((message) => message.rows[0].rowData.organizationId === 'org-b');
-    // Each message speaks only for its own audience's rows.
     expect(orgA?.rows.map((row) => row.seq)).toEqual([10, 11]);
     expect(orgB?.rows.map((row) => row.seq)).toEqual([5, 6, 7]);
   });
@@ -104,7 +103,6 @@ describe('sendProductMessagesToApi', () => {
       expect.objectContaining({ activityId: 'act-10', actorId: 'writer-1', changedFields: ['name'], stx: first.activity.stx, seq: 10 }),
       expect.objectContaining({ activityId: 'act-11', actorId: 'writer-2', changedFields: ['description'], stx: null, seq: 11 }),
     ]);
-    // What the rows share speaks for the message; no row's identity does.
     expect(message.activity).toMatchObject({ type: 'attachment.created', action: 'create' });
     for (const key of ['id', 'actorId', 'subjectId', 'changedFields', 'stx']) expect(message.activity).not.toHaveProperty(key);
   });

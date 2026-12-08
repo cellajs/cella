@@ -10,7 +10,6 @@ import { wsClient } from './websocket-client';
 
 const limits = resourceLimits.health;
 
-/** What a person needs beside the grade, to see why the worker reports it. */
 type WorkerHealthDetails = {
   replication: ReplicationStatus;
   lastAckedLsn: string | null;
@@ -19,18 +18,17 @@ type WorkerHealthDetails = {
   slotActive: boolean | null;
   slotStatus: string | null;
   lagBytes: number | null;
-  /** How long ago the source transaction read last committed; null before the first one. */
+  /** Time since the commit of the last source transaction read; null before the first. */
   lagMs: number | null;
   lastEventAt: string | null;
-  /** The failure the worker is reading again from. */
   failure: ReplicationFailure | null;
-  /** What the setup check found wrong: the worker does not read while this is not empty. */
+  /** What the setup check found wrong; CDC reads nothing until this is empty. */
   setupProblems: string[];
   messagesSent: number;
   eventLoopLagMs: number;
 };
 
-/** The worker's health as the worker itself grades it: the one grade the endpoint answers and the API is pushed. */
+/** CDC's grade of itself, which its endpoint answers and the API is pushed. */
 export interface WorkerGrade {
   status: HealthStatus;
   /** Why the status is not healthy, one identifier per rule that holds; the rules that make it unhealthy come first. */
@@ -48,15 +46,13 @@ interface HealthResponse {
   metrics: MetricsSnapshot;
 }
 
-/** The reasons whose rule holds, in the order given. */
 function holding(rules: [holds: boolean, reason: string][]): string[] {
   return rules.filter(([holds]) => holds).map(([, reason]) => reason);
 }
 
 /**
- * Grades the worker, for its own endpoint and for the push to the API alike, so the two never disagree. Unhealthy is
- * what needs a person or fails a deploy; degraded passes by itself: the API coming back, the next read, another worker
- * handing the slot over during a deploy.
+ * One grade for the endpoint and the push to the API alike: the two never disagree.
+ * Unhealthy needs a person or fails a deploy; degraded passes by itself, e.g. once the API comes back.
  */
 export function gradeWorker(): WorkerGrade {
   const { failure, stalled, setupProblems, subscribed } = replicationState;
@@ -66,7 +62,6 @@ export function gradeWorker(): WorkerGrade {
 
   const unhealthy = holding([
     [setupProblems.length > 0, 'setup_problems'],
-    // Without the API nothing is recorded: after a while that is an outage of sync, not a restart.
     [apiAwayMs !== null && apiAwayMs > limits.apiAwayUnhealthyMs, 'api_away'],
     [stalled, 'reading_again'],
     // The slot does not hold the WAL the worker needs any more, or is about to lose it.
@@ -80,7 +75,6 @@ export function gradeWorker(): WorkerGrade {
     // Between two reads, and while another worker still holds the slot during a deploy.
     [!subscribed && apiAwayMs === null && setupProblems.length === 0, 'replication_stopped'],
     [failure !== null, 'reading_again'],
-    // Known only after the first poll of the slot: before it there is nothing to judge.
     [subscribed && slotStatus !== null && slotActive === false, 'slot_inactive'],
     [lagBytes !== null && lagBytes >= limits.walLagDegradedBytes && lagBytes < limits.walLagUnhealthyBytes, 'wal_lag_high'],
     [eventLoopLagMs >= eventLoopLagLimitsMs.degraded, 'event_loop_lag'],
@@ -106,7 +100,7 @@ export function gradeWorker(): WorkerGrade {
   };
 }
 
-/** The body of `GET /health?depth=full`: the grade, with what only the endpoint shows. Answers 503 when unhealthy. */
+/** Body of `GET /health?depth=full`; answers 503 when unhealthy. */
 export function getHealthResponse(): { response: HealthResponse; httpStatus: FullHealth['httpStatus'] } {
   const { status, reasons, details } = gradeWorker();
   const { replication, messagesSent, eventLoopLagMs, ...rest } = details;

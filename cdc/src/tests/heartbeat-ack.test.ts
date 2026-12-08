@@ -136,9 +136,7 @@ describe('a keepalive from Postgres', () => {
             release = resolve;
           }),
       );
-      // One socket read, as the client parses it: a commit with nothing to record, a whole transaction, a keepalive.
-      // The keepalive is announced at once; the data messages reach their handlers one after another, with no turn
-      // of the event loop between them.
+      // The client announces the keepalive of a socket read at once; its data messages follow with no event-loop turn.
       service.emit('heartbeat', '0/1F0', Date.now(), false);
       await handleDataMessage('0/B0', { tag: 'commit', commitEndLsn: '0/B0' } as never);
       await handleDataMessage('0/C0', { tag: 'begin', xid: 9, commitLsn: '0/E0', commitTime: BigInt(0) });
@@ -157,7 +155,7 @@ describe('a keepalive from Postgres', () => {
       replicationState.lastAckedLsn = '0/AB';
       replicationState.lastKeepaliveLsn = '0/1F0';
 
-      // A new subscription reads again from the acknowledged position: the first thing it delivers has nothing to record.
+      // A new subscription reads again from the acknowledged position: its first message has nothing to record.
       await resetBuffers();
       await handleDataMessage('0/B0', { tag: 'commit', commitEndLsn: '0/B0' } as never);
       await settle();
@@ -235,7 +233,7 @@ describe('replication status timer', () => {
   it('repeats the last acknowledged position while a flush holds the stream, so Postgres keeps the connection', async () => {
     subscribe();
     replicationState.lastAckedLsn = '0/AB';
-    // A transaction is open and nothing is read: without the timer Postgres would hear nothing for as long as that lasts.
+    // A transaction stays open and nothing is read: without the timer Postgres would hear nothing meanwhile.
     await handleDataMessage('0/100', { tag: 'begin', xid: 7, commitLsn: '0/1E0', commitTime: BigInt(0) });
 
     await vi.advanceTimersByTimeAsync(35_000);

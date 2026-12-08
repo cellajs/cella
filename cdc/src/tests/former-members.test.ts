@@ -39,7 +39,7 @@ const commitOf = async (results: ParseMessageResult[]) => {
   return emitted;
 };
 
-// A channel's cascade drops its membership deletes, and the API ends the organization memberships they brought along from the channel's delete.
+// A channel cascade's membership deletes are dropped; the API ends the organization memberships they brought along.
 describe('TransactionBuffer: the users of a deleted channel', () => {
   it("names on the channel's delete the users whose memberships went with it, whichever arrived first", async () => {
     const emitted = await commitOf([

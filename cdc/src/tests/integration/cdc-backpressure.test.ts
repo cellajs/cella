@@ -19,7 +19,7 @@ import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, slotA
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
 
-/** Probe whether the configured DB can support this suite. TEST_MODE gating lives in vitest.config.ts. */
+/** The TEST_MODE gate is in vitest.config.ts. */
 async function probeReady(): Promise<boolean> {
   try {
     if (await walLevelProblem()) return false;
@@ -32,7 +32,6 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/** Current retained WAL for the CDC slot, in bytes. */
 async function slotLagBytes(): Promise<number> {
   const res = await cdcDb.execute<{ lag: string | null }>(
     sql`SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::text AS lag
@@ -41,7 +40,6 @@ async function slotLagBytes(): Promise<number> {
   return Number(res.rows[0]?.lag ?? 0);
 }
 
-/** Whether the slot has acknowledged a position at or past `target`. */
 async function slotReached(target: string): Promise<boolean> {
   const slot = await cdcDb.execute<{ reached: boolean }>(sql`
     SELECT confirmed_flush_lsn >= ${target}::pg_lsn AS reached FROM pg_replication_slots WHERE slot_name = ${cdcSlotName}
@@ -49,30 +47,24 @@ async function slotReached(target: string): Promise<boolean> {
   return slot.rows[0]?.reached === true;
 }
 
-/** How many activities the worker recorded for these subjects. */
 const recordedOf = async (ids: string[]) =>
   (await cdcDb.select({ id: activitiesTable.id }).from(activitiesTable).where(inArray(activitiesTable.subjectId, ids))).length;
 
-/** A message as the stub API received it: the activity id and the id of each row it holds. */
 interface ReceivedMessage {
   activityIds: string[];
   rowIds: string[];
 }
 
-/**
- * The worker's real subscription loop against a stub API: nothing is recorded while the API is away, and a flush that
- * fails is read again by the loop itself. Skipped unless the database can decode its WAL and has `cdc_pub`.
- */
+/** Runs CDC's real subscription loop against a stub API. */
 describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   let WebSocketServer: any;
   let wss: any = null;
-  /** Messages for rows that the stub API received (health pushes left out). */
+  /** Row messages the stub API received, without health pushes. */
   let received: ReceivedMessage[] = [];
   let harness: CdcPipelineHarness | null = null;
   const startedAt = new Date().toISOString();
   const organizationTenantId = nanoidTenant();
   const organizationId = generateId();
-  /** Every tenant and attachment this suite wrote, for the cleanup. */
   const tenantIds: string[] = [organizationTenantId];
   const attachmentIds: string[] = [];
   let home: AttachmentHome;
@@ -81,7 +73,6 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
   const delivered = (id: string) => received.some((message) => message.rowIds.includes(id));
 
-  /** Start (or restart) the stub WS receiver on the worker's configured port. */
   async function startStubWs(): Promise<void> {
     await new Promise<void>((resolve) => {
       wss = new WebSocketServer({ port: wsPort });
@@ -89,7 +80,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
         socket.on('message', (data: any) => {
           try {
             const { activity, rows } = JSON.parse(data.toString());
-            // A message for rows carries an `activity`; a product message names each of its rows with its activity, any other is its one row.
+            // Only a row message carries `activity`; a product message lists its `rows`, any other holds one row.
             if (!activity) return;
             if (rows) received.push({ activityIds: rows.map((row: any) => row.activityId), rowIds: rows.map((row: any) => row.rowData.id) });
             else received.push({ activityIds: [activity.id], rowIds: [activity.subjectId] });
@@ -102,7 +93,6 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     });
   }
 
-  /** Close the stub WS receiver and forcibly drop all sockets. */
   async function stopStubWs(): Promise<void> {
     if (!wss) return;
     for (const client of wss.clients as Set<any>) client.terminate();
@@ -110,16 +100,16 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     wss = null;
   }
 
-  /** Insert a tracked `tenant` row (minimal columns): one activity, one message. */
+  /** Inserts a tracked `tenant` row, which gives one activity and one message. */
   async function insertTenant(name: string): Promise<string> {
-    // `id` has a JS-side default in the Drizzle schema (not a DB default), so generate it here.
+    // The `id` default is in the Drizzle schema, not in the database.
     const id = nanoidTenant();
     tenantIds.push(id);
     await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${id}, ${name})`);
     return id;
   }
 
-  /** The columns of a new attachment in the suite's organization: a product row, which gets a sequence value. */
+  /** A new attachment in the suite's organization: a product row, which gets a sequence value. */
   const attachmentRow = () => {
     const id = generateId();
     attachmentIds.push(id);
@@ -145,7 +135,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     await startStubWs();
 
-    // The loop rebuilds counters that are empty on a database with a history: the books start from what the tables hold.
+    // The loop rebuilds empty counters on a database with a history: the books start from what the tables hold.
     await cdcDb.execute(sql`INSERT INTO tenants (id, name) VALUES (${organizationTenantId}, ${`bp-org-${organizationTenantId}`})`);
     await cdcDb
       .insert(organizationsTable)
@@ -182,12 +172,11 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await waitFor(() => delivered(id), 15_000, 'activity delivered to WS');
     expect(received.length).toBeGreaterThan(before);
 
-    // With WS up, the slot should drain back down (acks flowing).
     await waitFor(async () => (await slotLagBytes()) < 65_536, 15_000, 'slot drained while WS up');
   }, 30_000);
 
   it('advances an idle slot past WAL that carries no published change', async () => {
-    // A flush acknowledges the commit of its last source transaction; only the idle acknowledgement moves the slot past what follows.
+    // A flush acknowledges up to its last commit; only the idle acknowledgement moves the slot past later WAL.
     const res = await cdcDb.execute<{ target: string }>(sql`
       SELECT pg_logical_emit_message(false, 'cdc-idle-test', repeat('x', 1048576))::text AS target
     `);
@@ -200,12 +189,11 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await waitFor(() => delivered(id), 15_000, 'the tenant recorded');
     const messages = received.length;
 
-    // An update that changes no column: Postgres writes it to the WAL, and the parser drops it. Its source transaction
-    // leaves nothing to record, so no flush acknowledges it.
+    // Postgres writes a no-op update to the WAL and the parser drops it: no flush acknowledges its transaction.
     await cdcDb.execute(sql`UPDATE tenants SET name = name WHERE id = ${id}`);
     const { target } = (await cdcDb.execute<{ target: string }>(sql`SELECT pg_current_wal_flush_lsn()::text AS target`)).rows[0];
 
-    // The idle acknowledgement of the keepalive position does: within a few seconds, with no other change to help.
+    // The idle acknowledgement of the keepalive position moves the slot within seconds, with no other change.
     await waitFor(() => slotReached(target), 5000, 'the slot moved past the commit of the dropped transaction');
     expect(await recordedOf([id])).toBe(1);
     expect(received.length).toBe(messages);
@@ -215,7 +203,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     const generation = replicationState.generation;
     const rows = [attachmentRow(), attachmentRow(), attachmentRow()];
 
-    // As the migrate companion writes, as the owner: the marker row first, then the rows, in one transaction.
+    // Like the migrate companion, as the tables' owner: the marker row first, then the rows, in one transaction.
     const { target } = await cdcDb.transaction(async (tx) => {
       await tx.insert(syncBulkMarkersTable).values({ label: 'migrate:backpressure-test' });
       await tx.insert(attachmentsTable).values(rows);
@@ -240,7 +228,6 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     const lagBefore = await slotLagBytes();
 
-    // Committed while the worker has no API to hand them to.
     for (let i = 0; i < 200; i++) burstIds.push(await insertTenant(`bp-down-${i}-${Date.now()}`));
 
     // Long enough for a worker that still recorded to have recorded the burst.
@@ -278,7 +265,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     tenantIds.push(tenant.id);
     const attachments = [attachmentRow(), attachmentRow(), attachmentRow()];
 
-    // The second message of the next flush is not taken: the socket is cut between the two.
+    // The second send of the next flush throws, like a socket cut between the two messages.
     let sends = 0;
     const realSend = wsClient.send.bind(wsClient);
     const send = vi.spyOn(wsClient, 'send').mockImplementation((data: unknown) => {
@@ -287,7 +274,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
       realSend(data);
     });
 
-    // One source transaction, so one flush: the tenant goes to the API alone and first, the attachments after it.
+    // One source transaction makes one flush: the tenant goes to the API alone and first, the attachments after it.
     await cdcDb.transaction(async (tx) => {
       await tx.execute(sql`INSERT INTO tenants (id, name) VALUES (${tenant.id}, ${tenant.name})`);
       await tx.insert(attachmentsTable).values(attachments);

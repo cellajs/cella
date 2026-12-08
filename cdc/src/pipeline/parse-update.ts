@@ -12,17 +12,14 @@ import { pickPermissionRowData } from '../utils/permission-row-data';
 import type { ParseMessageResult } from './parse-message';
 
 /**
- * Columns the diff leaves out: `seq` is the worker's own stamp, `stx` is rewritten by every write and by the worker's reference strip
- * (which `isReferenceStripWrite` relies on), and the generated `path` moves with the placement columns. None is a user's edit.
+ * None is a user's edit: CDC stamps `seq`, every write rewrites `stx`, and `path` is generated from placement columns.
+ * `isReferenceStripWrite` relies on `stx` staying out of the diff.
  */
 const stampedFields = new Set(['stx', 'seq', 'path']);
 
 /**
- * An update as the worker records it: the activity with the fields that differ between the old and the new row, and
- * for a row that moved and left readers behind, the permission fields it had. A product's
- * soft delete is recorded as a `delete` carrying the tombstone, with the row before it as `oldRowData`.
- * @returns null for an update that changed nothing a client holds: no field, only the stamp, the path or `updatedAt`,
- *   a row that was soft-deleted already, or the worker's own strip of an embedding column.
+ * An update as CDC records it; a product's soft delete becomes a `delete` carrying the tombstone and the row before it.
+ * @returns null for an update of `stampedFields` or `updatedAt` alone, of a tombstone, or by CDC's embedding strip.
  * @throws When the update carries no old row, which a table with REPLICA IDENTITY FULL always sends.
  */
 export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdate): ParseMessageResult | null {
@@ -48,14 +45,13 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
   activity.changes = changesOf(tableMeta, oldRowData, rowData);
 
-  // Move-out: when the location path changes, the old row's permission subset lets dispatch tell subscribers who could
-  // read it and cannot now. A channel's own id never changes in an update. Its ancestor path alone tells a move.
+  // Only the ancestor path tells a move: a channel's own id never changes in an update.
   const oldLocation = hierarchy.computeProductPath(tableMeta.type, oldRowData);
   const newLocation = hierarchy.computeProductPath(tableMeta.type, rowData);
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
   const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 
-  // changedFields is computed, so the large columns can go: nothing downstream reads them.
+  // Compacted after the diff: nothing downstream reads the large columns.
   return {
     activity,
     rowData: compactRowData(tableMeta, rowData),

@@ -6,7 +6,6 @@ import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import type { CdcRowData } from '../types';
 
-/** Pre-resolved embedding with Drizzle column references. */
 interface ResolvedEmbedding {
   embeddedProductType: ProductEntityType;
   hostTable: AnyPgTable;
@@ -17,10 +16,9 @@ interface ResolvedEmbedding {
   hostIdColumn: AnyPgColumn;
 }
 
-/** What the strip writes through: the worker's pool, or the transaction a test keeps to itself. */
 type StripExecutor = Pick<typeof cdcDb, 'transaction'>;
 
-/** Resolves productEmbeddings to Drizzle column references at module init; throws on misconfiguration. */
+/** Throws at module load on a misconfigured `productEmbeddings` entry. */
 function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]> {
   const resolved: ResolvedEmbedding[] = [];
 
@@ -37,9 +35,7 @@ function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]
       throw new Error(`productEmbeddings: column "${hostColumnName}" not found on "${hostProductType}" table`);
     }
 
-    // Scope by the deepest strict ancestor, not the parent: a nullable placement column may be null on the deleted row,
-    // which would skip the strip with no error, while the strict ancestor (ultimately the organization) is present on
-    // the row and on every host table.
+    // The deepest non-nullable ancestor: a null placement column on the deleted row would skip the strip with no error.
     const nullableAncestors = new Set<string>(hierarchy.getNullableAncestors(embeddedProductType));
     const parentType = hierarchy.getOrderedAncestors(embeddedProductType).find((ancestor) => !nullableAncestors.has(ancestor));
     if (!parentType) throw new Error(`productEmbeddings: "${embeddedProductType}" has no parent channel: the strip requires a scoping column`);
@@ -62,13 +58,9 @@ function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]
   return Map.groupBy(resolved, (embedding) => embedding.embeddedProductType);
 }
 
-/** Pre-resolved embedding lookups, keyed by embedded entity type. */
 const embeddingsByProduct = resolveEmbeddings();
 
-/**
- * Removes the ids of deleted embedded rows (soft-deleted, unpublished or gone) from configured host arrays. Runs
- * outside request handlers so the indexed, parent-scoped update does not take row locks on the request path.
- */
+/** Removes the ids of deleted embedded rows from host arrays, in CDC to keep its row locks off the request path. */
 export async function stripEmbeddingReferences(
   embeddedProductType: ProductEntityType,
   events: { result: { rowData: CdcRowData } }[],
@@ -84,10 +76,9 @@ export async function stripEmbeddingReferences(
       log.warn(`stripEmbeddingReferences: missing "${parentColumnName}" for embedded entity`, { id: rowData.id });
       return [];
     });
-    // Grouped by parent scope, e.g. projectId.
     const byParent = Map.groupBy(references, (reference) => reference.parentId);
 
-    // One parent after another, in a fixed order: two strips never wait for each other's rows the other way round.
+    // Parents in sorted order: two strips never wait for each other's rows in opposite orders.
     for (const parentId of [...byParent.keys()].sort()) {
       const embeddedIds = byParent.get(parentId)?.map((reference) => reference.id) ?? [];
       await db.transaction(async (tx) => {
@@ -120,16 +111,12 @@ export async function stripEmbeddingReferences(
   }
 }
 
-/** Per host product: the embedding columns it declares. */
 const embeddingColumnsByHost = new Map<string, Set<string>>();
 for (const { hostProductType, hostColumn } of appConfig.productEmbeddings) {
   embeddingColumnsByHost.set(hostProductType, (embeddingColumnsByHost.get(hostProductType) ?? new Set<string>()).add(hostColumn));
 }
 
-/**
- * Whether an update of a `hostProductType` row is the one `stripEmbeddingReferences` writes: its embedding columns only,
- * and no `updatedAt`, which every other write moves. The same column name on another table is no such column.
- */
+/** True for a strip's own update: embedding columns only, and no `updatedAt`, which every other write moves. */
 export function isReferenceStripWrite(hostProductType: string, changedFields: string[]): boolean {
   const columns = embeddingColumnsByHost.get(hostProductType);
   if (!columns || changedFields.length === 0 || changedFields.includes('updatedAt')) return false;

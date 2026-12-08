@@ -1,7 +1,7 @@
 import { isPlainCountKey } from '#/modules/entities/counter-keys';
 import type { CounterDeltas } from '../types';
 
-/** A `pg_current_snapshot()`: transactions below `xmin` are over, those from `xmax` on had not started, `xip` were running. */
+/** A `pg_current_snapshot()`: transactions below `xmin` ended, from `xmax` on not started, in `xip` still running. */
 export interface Snapshot {
   xmin: bigint;
   xmax: bigint;
@@ -18,11 +18,8 @@ export function parseSnapshot(text: string): Snapshot {
 }
 
 /**
- * Whether a transaction that committed was already visible in a snapshot. The stream gives a transaction's id in 32
- * bits and a snapshot holds 64-bit ids, so the id takes the epoch that puts it nearest to the snapshot's `xmax`.
+ * Whether a committed transaction was visible in a 64-bit snapshot: its 32-bit `xid` takes the epoch nearest to `xmax`.
  * @param xid - The transaction id from its BEGIN message.
- * @param snapshot - The snapshot a count was taken at.
- * @returns True when the count saw the transaction's changes.
  */
 export function isVisibleIn(xid: number, snapshot: Snapshot): boolean {
   let full = (snapshot.xmax & ~(xidRange - 1n)) | BigInt(xid >>> 0);
@@ -68,17 +65,11 @@ interface OpenFence {
   settle: (passed: boolean) => void;
 }
 
-/** The fence that is open; null when none is. */
 let current: OpenFence | null = null;
 
-/**
- * The fence around a count from the tables. The count is taken at a snapshot while the stream goes on, so until the
- * stream has passed that snapshot some transactions it delivers were already counted. The transaction id says which.
- * A verify adds their plain counts up, to compare with; a rebuild leaves them out of what it applies. The stream has
- * passed the snapshot when the marker arrives: a logical message written right after the snapshot was taken.
- */
+/** Fence around a table count: until its marker arrives, the stream may deliver transactions the count already saw. */
 export const fence = {
-  /** Opens the fence at a snapshot. One fence is open at a time: one still open ends here, without having been passed. */
+  /** Opens a fence at a snapshot; a fence still open settles as not passed. */
   open(mode: OpenFence['mode'], snapshotText: string, marker: string): void {
     current?.settle(false);
     let settle: OpenFence['settle'] = () => {};
@@ -92,12 +83,12 @@ export const fence = {
     return current?.mode ?? null;
   },
 
-  /** The marker of the open fence, which tells it from a later one; null when none is open. */
+  /** The open fence's marker, which tells it from a later fence; null when none is open. */
   get marker(): string | null {
     return current?.marker ?? null;
   },
 
-  /** Whether the count behind the open fence already saw this transaction. False when no fence is open. */
+  /** Whether the open fence's count already saw this transaction. */
   sawTransaction(xid: number): boolean {
     return current !== null && isVisibleIn(xid, current.snapshot);
   },
@@ -112,10 +103,7 @@ export const fence = {
     if (current?.marker === marker) current.settle(true);
   },
 
-  /**
-   * Resolves once the open fence is over: true when the stream has passed its snapshot, false when it was closed or
-   * another fence took its place before that. False at once when no fence is open.
-   */
+  /** Resolves when the open fence ends: true if the stream passed its snapshot, false if it closed or was replaced. */
   whenPassed(): Promise<boolean> {
     return current?.passed ?? Promise.resolve(false);
   },

@@ -15,11 +15,7 @@ import { parseUpdate } from './parse-update';
 /** A change of a row, the one kind of message the parser reads. */
 export type DmlMessage = Pgoutput.MessageInsert | Pgoutput.MessageUpdate | Pgoutput.MessageDelete;
 
-/**
- * An activity before it has its id, which a flush derives from the commit position of its source transaction: what the
- * API receives of it, and the columns the worker records alone. It names every channel the hierarchy declares, also one
- * whose id the activities table holds no column for.
- */
+/** An activity before its flush adds the id; it carries every channel id column, also one `activitiesTable` lacks. */
 export type CdcActivity = Omit<WireActivity, 'id'> & Pick<ActivityModel, keyof typeof auditOnlyColumns> & ChannelIdColumns;
 
 /** A change as the parser hands it on: its activity, its row and, for an update, the row as it was. */
@@ -32,7 +28,6 @@ export interface ParseMessageResult {
   tableMeta: TableMeta;
 }
 
-/** A create or a delete: the whole row is the change. An insert carries the new row, a delete the row as it was. */
 function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'create' | 'delete'): ParseMessageResult {
   const rowData = convertRowKeys(row ?? {}, tableMeta.columnNameMap);
   const activity = createActivity(tableMeta, rowData, action);
@@ -54,8 +49,7 @@ export function parseMessage(message: DmlMessage): ParseMessageResult | null {
     case 'update':
       return parseUpdate(tableMeta, message);
     case 'delete': {
-      // The removal of a tombstone (apply_retention()) changes nothing a client holds: the delete reached everyone as
-      // the tombstone, and the counters never counted it.
+      // Skips retention's tombstone removal: clients got the delete as the tombstone, and counters never counted it.
       const removed = parseWholeRow(tableMeta, message.old, 'delete');
       return isTombstone(removed.rowData) ? null : removed;
     }

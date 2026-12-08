@@ -15,8 +15,7 @@ function expectedRowFilter(table: string): string | null {
 }
 
 /**
- * Whether the server can decode its WAL. From Postgres 19, which has `effective_wal_level`, a `wal_level` of 'replica'
- * also serves: the first logical slot raises it to logical, and the worker makes its slot after this check.
+ * From Postgres 19 a `wal_level` of 'replica' also serves: the first logical slot, made after this check, raises it.
  * @returns What is wrong in a sentence, or null when the server can decode its WAL.
  */
 export async function walLevelProblem(db: Executor = cdcDb): Promise<string | null> {
@@ -31,12 +30,8 @@ export async function walLevelProblem(db: Executor = cdcDb): Promise<string | nu
 }
 
 /**
- * What the stream depends on: `wal_level`, a publication that holds exactly the tables of the worker's registry and the
- * bulk marker table, each tracked one with its row filter (the draft boundary: no draft of a product reaches the worker), replica identity FULL on each
- * (the worker diffs old and new rows, and a delete needs the old one), and a role that may read the slot and write past
- * row-level security. The CDC migration sets up the publication and the replica identity, and a failure in it is only a
- * warning in its log, so the worker checks before it reads.
- * @param db - What the catalog is read through: the worker's pool, or a transaction a test set a role in.
+ * Checks what the stream depends on before CDC reads: a failed CDC migration only logs a warning.
+ * Row filters keep every product draft from CDC; replica identity FULL sends the old row a diff and a delete need.
  * @returns What is wrong, in sentences for the log and health; empty when the setup holds.
  */
 export async function checkReplicationSetup(db: Executor = cdcDb): Promise<string[]> {
@@ -78,8 +73,8 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     problems.push(`tracked tables without REPLICA IDENTITY FULL: ${identities.rows.map((row) => row.relname).join(', ')}. Run the CDC migration`);
   }
 
-  // Managed providers refuse BYPASSRLS, so the bypass is read the way Postgres grants it: per table, to the owner of
-  // a table whose row-level security is not forced. Without it a seq stamp changes zero rows and reports no error.
+  // Managed providers refuse BYPASSRLS; Postgres exempts a table's owner from row-level security that is not forced.
+  // Without either bypass a seq stamp changes zero rows and reports no error.
   const role = (
     await db.execute<{ role: string; superuser: boolean; bypass_rls: boolean; replication: boolean; rls_blocked_tables: string[] }>(
       sql`SELECT r.rolname AS role, r.rolsuper AS superuser, r.rolbypassrls AS bypass_rls, r.rolreplication AS replication,

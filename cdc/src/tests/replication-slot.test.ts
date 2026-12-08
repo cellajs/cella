@@ -3,10 +3,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { LogicalReplicationService, PgoutputPlugin } from 'pg-logical-replication';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * A stand-in for Postgres: whether it answers, whether the slot exists and predates its publication, and every
- * statement it was sent.
- */
+/** A stand-in for Postgres; `stale` marks a slot made ahead of its publication. */
 const postgres = vi.hoisted(() => ({ reachable: true, slot: true, stale: false, heldByAnother: false, statements: [] as string[] }));
 
 vi.mock('../lib/db', () => {
@@ -30,7 +27,7 @@ vi.mock('../lib/db', () => {
 
 vi.mock('../network/websocket-client', () => ({ wsClient: { isConnected: () => true, whenConnected: async () => {}, apiAwaySince: null } }));
 
-// The lost cases have their own tests: here the loop gets a `settle` step.
+// The lost cases have their own tests: here each test passes the loop its own `settle`.
 vi.mock('../pipeline/verify', () => ({
   readLostCaseFacts: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildBooks: vi.fn(),
@@ -51,7 +48,7 @@ const { rereadUnhealthyMs, walLagUnhealthyBytes } = resourceLimits.health;
 
 const slotIsMissing = Object.assign(new Error('replication slot "cdc_slot" does not exist'), { code: '42704' });
 
-/** A service whose subscribe() rejects `failures` times with `error`, then stays pending as a live subscription does. */
+/** Rejects `failures` subscribe() calls with `error`, then stays pending like a live subscription. */
 function makeService(failures: number, error: Error = slotIsMissing): LogicalReplicationService {
   let calls = 0;
   return {
@@ -63,14 +60,13 @@ function makeService(failures: number, error: Error = slotIsMissing): LogicalRep
   } as unknown as LogicalReplicationService;
 }
 
-/** How many statements holding `fragment` the worker sent. */
 const sent = (fragment: string) => postgres.statements.filter((statement) => statement.includes(fragment)).length;
 const slotLookups = () => sent('FROM pg_replication_slots');
 const slotsMade = () => sent('pg_create_logical_replication_slot');
 const slotsDropped = () => sent('pg_drop_replication_slot');
 
 const plugin = {} as PgoutputPlugin;
-/** The setup check and the lost cases have their own tests; here every statement is the slot's. */
+/** The setup check and the lost cases have their own tests: here every statement sent concerns the slot. */
 const noOtherSteps = { checkSetup: async () => [], settle: async () => {} };
 
 beforeEach(() => {
@@ -81,7 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // A loop left waiting on a timer ends there.
+  // Ends a loop left waiting on a timer.
   replicationState.stopping = true;
   vi.useRealTimers();
 });
@@ -115,7 +111,6 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
 
     endSubscription(new Error('Connection terminated unexpectedly'));
     await vi.advanceTimersByTimeAsync(0);
-    // Between two subscriptions: health reports the worker as not reading.
     expect(replicationState.subscribed).toBe(false);
   });
 
@@ -130,7 +125,6 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     expect(service.subscribe).not.toHaveBeenCalled();
     expect(replicationState.setupProblems).toEqual(["publication 'cdc_pub' lacks tracked tables: attachments"]);
 
-    // Once the setup holds, the worker reads.
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1] + 10);
     expect(service.subscribe).toHaveBeenCalledTimes(1);
     expect(replicationState.setupProblems).toEqual([]);
@@ -155,7 +149,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(slotLookups()).toBe(1);
 
-    // Each attempt looks again: a database that was dropped took its slots with it.
+    // A dropped database takes its slots with it.
     await vi.advanceTimersByTimeAsync(delaysMs[0]);
     expect(slotLookups()).toBe(2);
 
@@ -164,8 +158,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
   });
 
   it('makes the slot once the database becomes reachable (worker started while it was down)', async () => {
-    // The incident: the worker starts against an unreachable database, so the slot cannot be made. Looking for it
-    // at startup only would leave replication dead for good.
+    // CDC started while the database is down never replicates if it looks for the slot at startup only.
     postgres.reachable = false;
     postgres.slot = false;
     const service = makeService(1);
@@ -210,7 +203,6 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
     expect(service.subscribe).toHaveBeenCalledTimes(2);
     expect(settle).not.toHaveBeenCalled();
 
-    // The outgoing worker is gone: this attempt settles, then subscribes.
     postgres.heldByAnother = false;
     await vi.advanceTimersByTimeAsync(delaysMs[1]);
     expect(settle).toHaveBeenCalledTimes(1);
@@ -218,7 +210,7 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
   });
 
   it('must not settle the lost cases while a flush of the subscription that ended is in flight', async () => {
-    // What holds the buffer: a flush that is still recording, or a verify taking its snapshot.
+    // Stands for what holds the buffer: a flush still recording, or a verify taking its snapshot.
     let finish: () => void = () => {};
     void runBetweenFlushes(
       () =>
@@ -235,7 +227,7 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
     finish();
     await vi.advanceTimersByTimeAsync(0);
 
-    // A rebuild beside that flush would count its changes a second time.
+    // A rebuild beside an in-flight flush would count its changes twice.
     expect(settledMeanwhile).toBe(0);
     expect(settle).toHaveBeenCalledOnce();
     expect(service.subscribe).toHaveBeenCalledOnce();
@@ -292,7 +284,6 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
     void subscribeWithReconnect(plugin, { createService: () => service, checkSetup: async () => [], settle });
     await vi.advanceTimersByTimeAsync(rereadUnhealthyMs + 60_000);
 
-    // Read again at every attempt, and nothing drops the slot.
     expect(slotsDropped()).toBe(0);
     expect(sent('pg_terminate_backend')).toBe(0);
     expect(settle).not.toHaveBeenCalledWith(true);
@@ -300,7 +291,7 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
     expect(gradeWorker().reasons).toContain('reading_again');
     expect(vi.mocked(log.error)).toHaveBeenCalledWith(expect.stringContaining(`replication slot '${cdcSlotName}'`), expect.anything());
 
-    // The operator runs pg_drop_replication_slot: the next attempt makes a slot, and the loss is settled before the stream is read.
+    // An operator drops the slot: the next attempt makes a new one and settles the loss before it reads the stream.
     postgres.slot = false;
     const attempts = vi.mocked(service.subscribe).mock.calls.length;
     await vi.advanceTimersByTimeAsync(delaysMs.at(-1) ?? 0);
