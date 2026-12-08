@@ -26,7 +26,7 @@ A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challe
 
 From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. Without a passkey or authenticator app they act as a plain user, and a system route answers `step_up_required` offering `enroll`.
 
-Run the API behind exactly one proxy that appends the connecting peer's address, as the template's load balancer does. Without such a proxy, a client can choose the address the allowlist and rate limits read.
+The allowlist and rate limits read the address the outermost proxy in front of the API appended. `trustedProxyHops` in the mode's config says how many such proxies there are: one in the template's production and staging, its load balancer. A count above the real one lets a client choose the address, and one below gives every client the same address, which the allowlist never matches.
 
 ## Sign-up
 

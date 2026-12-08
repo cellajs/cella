@@ -508,6 +508,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   devAppIndex: number;
   services: Record<string, AppServiceConfig>;
   singleVM: boolean;
+  trustedProxyHops: number;
   aboutUrl: string;
   statusUrl: string;
   productionUrl: string;

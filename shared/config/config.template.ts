@@ -229,6 +229,13 @@ export const config = {
   // updates pause until it is reaped.
   singleVM: false,
 
+  /**
+   * The proxies in front of the API that each append their peer's address to `X-Forwarded-For`. The client's address is
+   * the entry this many places from the right, and at 0 the socket's peer. A header with fewer entries gives none, which
+   * no system admin allowlist matches.
+   */
+  trustedProxyHops: 0,
+
   aboutUrl: '/about',
   statusUrl: 'https://status.__project_slug__.example.com',
   productionUrl: 'https://www.__project_slug__.example.com',

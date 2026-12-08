@@ -9,34 +9,23 @@ const makeCtx = (headers: Record<string, string>, remoteAddress?: string): Conte
     env: { incoming: { socket: { remoteAddress } } },
   }) as unknown as Context;
 
+// The client writes every entry left of the ones its proxies appended: `spoof` and `6.6.6.6` are its own.
+const cases: { hops: number; xff?: string; socket?: string; expected: string | null }[] = [
+  { hops: 0, xff: 'spoof, 6.6.6.6', socket: '10.0.0.1', expected: '10.0.0.1' },
+  { hops: 0, xff: 'spoof, 6.6.6.6', expected: null },
+  { hops: 1, xff: 'spoof, 6.6.6.6, 9.9.9.9', socket: '10.0.0.1', expected: '9.9.9.9' },
+  { hops: 1, xff: '1.1.1.1,  , 2.2.2.2 ', socket: '10.0.0.1', expected: '2.2.2.2' },
+  { hops: 1, socket: '10.0.0.1', expected: null },
+  { hops: 2, xff: 'spoof, 6.6.6.6, 9.9.9.9, 10.0.0.2', socket: '10.0.0.3', expected: '9.9.9.9' },
+  { hops: 2, xff: '10.0.0.2', socket: '10.0.0.3', expected: null },
+];
+
 describe('getIp', () => {
-  it('returns the right-most X-Forwarded-For entry (client appended by the trusted single-hop LB)', () => {
-    const ctx = makeCtx({ 'x-forwarded-for': '1.2.3.4, 9.9.9.9' }, '10.0.0.1');
-    expect(getIp(ctx)).toBe('9.9.9.9');
+  it.each(cases)('takes $expected behind $hops proxies from $xff', ({ hops, xff, socket, expected }) => {
+    expect(getIp(makeCtx(xff === undefined ? {} : { 'x-forwarded-for': xff }, socket), hops)).toBe(expected);
   });
 
-  it('ignores forged left-most entries', () => {
-    const ctx = makeCtx({ 'x-forwarded-for': 'evil-spoof, 6.6.6.6, 8.8.8.8' }, '10.0.0.1');
-    expect(getIp(ctx)).toBe('8.8.8.8');
-  });
-
-  it('falls back to the socket peer when no XFF header is present', () => {
-    const ctx = makeCtx({}, '10.0.0.1');
-    expect(getIp(ctx)).toBe('10.0.0.1');
-  });
-
-  it('does not trust X-Real-IP (spoofable, dropped)', () => {
-    const ctx = makeCtx({ 'x-real-ip': '7.7.7.7' }, '10.0.0.1');
-    expect(getIp(ctx)).toBe('10.0.0.1');
-  });
-
-  it('trims whitespace and skips empty entries', () => {
-    const ctx = makeCtx({ 'x-forwarded-for': '1.1.1.1,  , 2.2.2.2 ' }, '10.0.0.1');
-    expect(getIp(ctx)).toBe('2.2.2.2');
-  });
-
-  it('returns null when there is neither an XFF header nor a socket peer', () => {
-    const ctx = makeCtx({}, undefined);
-    expect(getIp(ctx)).toBeNull();
+  it('does not trust X-Real-IP', () => {
+    expect(getIp(makeCtx({ 'x-real-ip': '7.7.7.7' }, '10.0.0.1'), 1)).toBeNull();
   });
 });
