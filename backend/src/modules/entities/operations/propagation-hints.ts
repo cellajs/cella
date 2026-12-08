@@ -50,7 +50,6 @@ export async function buildPropagationHints(
         (readCtx) =>
           findChangedEntityDeltaIds(readCtx, {
             entityType: embeddedProductType,
-            organizationId,
             afterSeq: clientCursor,
             readWhere: readableRowsWhere(readCtx, getEntityTable(embeddedProductType)).where,
             limit: maxHintRows + 1,

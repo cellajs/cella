@@ -243,9 +243,8 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
 
 interface FindChangedEntityDeltaIdsOpts {
   entityType: ProductEntityType;
-  organizationId: string;
   afterSeq: number;
-  /** The rows the caller may read (`readableRowsWhere`). */
+  /** The rows the caller may read, in the organization it names (`readableRowsWhere`). */
   readWhere: SQL;
   /** The most rows read, in no order. */
   limit: number;
@@ -255,10 +254,7 @@ interface FindChangedEntityDeltaIdsOpts {
  * The ids of an organization's rows stamped after `afterSeq`, split into live rows and soft-delete tombstones, and the
  * highest seq among them (null when none). A tombstone is read only in a transaction that includes deleted rows.
  */
-export const findChangedEntityDeltaIds = async (
-  ctx: DbContext,
-  { entityType, organizationId, afterSeq, readWhere, limit }: FindChangedEntityDeltaIdsOpts,
-) => {
+export const findChangedEntityDeltaIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindChangedEntityDeltaIdsOpts) => {
   const table = getEntityTable(entityType);
   const deletedAtSelect = hasDeletedAt(table) ? sql.raw('deleted_at') : sql.raw('NULL');
 
@@ -266,7 +262,7 @@ export const findChangedEntityDeltaIds = async (
   const result = await ctx.var.db.execute<{ id: string; deletedAt: Date | null; seq: string }>(sql`
     SELECT id, ${deletedAtSelect} AS "deletedAt", seq
     FROM ${table}
-    WHERE seq > ${afterSeq} AND organization_id = ${organizationId} AND ${readWhere}
+    WHERE seq > ${afterSeq} AND ${readWhere}
     LIMIT ${limit}
   `);
 

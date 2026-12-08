@@ -1,6 +1,6 @@
 import type { ChannelEntityType, EntityActionType } from 'shared';
 import { buildSubjectFromEntity, checkAccess } from 'shared';
-import type { ActorBinding, ScopeContext, TenantDbContext } from '#/core/context';
+import type { ActorBinding, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions, type PreconditionContext } from '#/core/preconditions';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -13,17 +13,6 @@ export interface ValidChannelResult<T extends ChannelEntityType, G extends Actor
   entity: EntityModel<T>;
   membership: G | null;
 }
-
-/**
- * Whether a row matches every id of the request scope, for the batch read (`splitByPermission`). Only ids present on
- * both sides are compared: cross-tenant routes set no scope, and the organization row carries no organizationId.
- */
-export const inRequestScope = (ctx: ScopeContext, row: { tenantId: string; organizationId?: string | null }): boolean => {
-  const { tenantId, organizationId } = ctx.var;
-  if (tenantId && row.tenantId !== tenantId) return false;
-  if (organizationId && 'organizationId' in row && row.organizationId !== organizationId) return false;
-  return true;
-};
 
 /** How a channel is looked up: by slug in place of its id, and `forUpdate` locked until the caller's transaction ends, to write it. */
 type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };

@@ -10,9 +10,8 @@ import {
 } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';
 import type { ActorBinding, ActorContext, TenantDbContext } from '#/core/context';
-import { tenantRead } from '#/db/tenant-context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
-import { findAttachmentsByIds, findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
+import { findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
 import type {
   attachmentPresignedUrlSchema,
   attachmentPresignedUrlsBodySchema,
@@ -20,8 +19,7 @@ import type {
 } from '#/modules/attachment/attachment-schema';
 import { getSignedUrlFromKey, shareUrlLifetimeSeconds } from '#/modules/attachment/helpers/signed-url';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
-import { accessFrom } from '#/permissions/access';
-import { findBoundHosts } from '#/permissions/bound-hosts';
+import { partitionByPermission } from '#/permissions/split-by-permission';
 
 type PresignedUrlsBody = z.infer<typeof attachmentPresignedUrlsBodySchema>;
 type PresignedUrlItem = z.infer<typeof attachmentPresignedUrlSchema>;
@@ -68,19 +66,9 @@ const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): st
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
 
 /**
- * Signs the requested variants of the `rows` that `access` may read, in one permission check before anything is
- * signed. Missing and denied ids merge into one `rejectedIds` list, so the response is not an existence oracle, and it
- * succeeds even when every item is rejected.
- */
-const signReadable = (
-  access: Access<ActorBinding>,
-  rows: AttachmentModel[],
-  items: PresignedUrlsBody['items'],
-  hosts?: ReadonlyMap<string, SubjectForPermission>,
-): Promise<PresignedUrlsResult> => signFiles(rows, items, readableAttachmentIds(access, rows, hosts));
-
-/**
- * Signs the requested variants of the `rows` whose ids are `readable`, as `signReadable` does once it decided.
+ * Signs the requested variants of the `rows` whose ids are `readable`, decided before anything is signed. Missing and
+ * denied ids merge into one `rejectedIds` list: the response is no existence oracle. It succeeds even when every item
+ * is rejected.
  * @param lifetime - How long each URL lives from when; `getSignedUrlFromKey`'s default when absent.
  */
 async function signFiles(
@@ -127,17 +115,10 @@ async function signFiles(
   return { results: signed, rejectedIds };
 }
 
-/** Signs private-bucket download URLs for up to 50 attachments the caller may read; the rows resolve under tenant RLS. */
+/** Signs private-bucket download URLs for up to 50 attachments the caller may read (`partitionByPermission`). */
 export async function getPresignedUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
-  const { rows, hosts } = await tenantRead(ctx, async (readCtx) => {
-    const rows = await findAttachmentsByIds(readCtx, { ids: idsOf(items) });
-    const hosts = await findBoundHosts(
-      readCtx,
-      rows.map((row) => buildSubjectFromEntity('attachment', row)),
-    );
-    return { rows, hosts };
-  });
-  return signReadable(accessFrom(ctx), rows, items, hosts);
+  const { allowed, allowedIds } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
+  return signFiles(allowed, items, new Set(allowedIds));
 }
 
 /**

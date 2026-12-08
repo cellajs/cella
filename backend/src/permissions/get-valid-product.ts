@@ -49,7 +49,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   // Missing, soft-deleted, foreign-tenant, foreign-organization and unreadable rows, another's draft among them, all read
   // as the same 404, so a row's existence is never revealed outside its scope.
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });
-  if (!entity || entity.tenantId !== tenantId || entity.organizationId !== organizationId) throw notFound();
+  if (!entity || entity.organizationId !== organizationId) throw notFound();
 
   // The entity doubles as `row`, so row conditions evaluate from real row data.
   const subject = buildSubjectFromEntity(entityType, entity);

@@ -2,20 +2,11 @@ import { appConfig } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserContext } from '#/core/context';
 
-// Boundaries mocked: the RLS transaction passes through; DB query, signer and permission are stubbed.
-vi.mock('#/db/tenant-context', () => ({ tenantRead: (ctx: UserContext, fn: (c: UserContext) => unknown) => fn(ctx) }));
-const findAttachmentsByIds = vi.fn();
-vi.mock('#/modules/attachment/attachment-queries', () => ({ findAttachmentsByIds: (...args: unknown[]) => findAttachmentsByIds(...args) }));
+// Boundaries mocked: the permission split and the signer are stubbed.
+const partitionByPermission = vi.fn();
+vi.mock('#/permissions/split-by-permission', () => ({ partitionByPermission: (...args: unknown[]) => partitionByPermission(...args) }));
 const getSignedUrlFromKey = vi.fn();
 vi.mock('#/modules/attachment/helpers/signed-url', () => ({ getSignedUrlFromKey: (...args: unknown[]) => getSignedUrlFromKey(...args) }));
-const checkAccessBatch = vi.fn();
-const buildSubjectFromEntity = vi.fn();
-vi.mock('shared', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('shared')>()),
-  checkAccessBatch: (...args: unknown[]) => checkAccessBatch(...args),
-  buildSubjectFromEntity: (...args: unknown[]) => buildSubjectFromEntity(...args),
-}));
-vi.mock('#/permissions/access', () => ({ accessFrom: () => ({ actorId: 'user-1', memberships: [] }) }));
 
 const { getPresignedUrlsOp } = await import('./get-presigned-urls');
 
@@ -43,21 +34,19 @@ const attachmentB = {
   keys: { original: 'org-1/user-2/b.doc', converted: 'org-1/user-2/b.pdf' },
 };
 
-/** Allow every subject the engine sees, keyed by subject id as `checkAccessBatch` keys them. */
-const allowAll = (rows: { id: string }[]) => {
-  checkAccessBatch.mockReturnValue(new Map(rows.map((row) => [row.id, { allowed: true, membership: null }])));
+/** The rows the permission split allows; any other id it rejects. */
+const allow = (rows: { id: string }[]) => {
+  partitionByPermission.mockResolvedValue({ allowed: rows, allowedIds: rows.map((row) => row.id) });
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   getSignedUrlFromKey.mockImplementation(async (key: string) => `https://signed.example/${key}`);
-  buildSubjectFromEntity.mockImplementation((_type: string, entity: { id: string }) => ({ id: entity.id }));
 });
 
 describe('getPresignedUrlsOp: fail-closed batch signing', () => {
-  it('resolves rows once, signs each allowed pair, and dedupes repeated pairs', async () => {
-    findAttachmentsByIds.mockResolvedValue([attachmentA, attachmentB]);
-    allowAll([attachmentA, attachmentB]);
+  it('reads each id once, signs each allowed pair, and dedupes repeated pairs', async () => {
+    allow([attachmentA, attachmentB]);
 
     const res = await getPresignedUrlsOp(ctx, {
       items: [
@@ -67,8 +56,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
       ],
     });
 
-    expect(findAttachmentsByIds).toHaveBeenCalledTimes(1);
-    expect(findAttachmentsByIds).toHaveBeenCalledWith(ctx, { ids: ['att-a', 'att-b'] });
+    expect(partitionByPermission).toHaveBeenCalledWith(ctx, 'read', 'attachment', ['att-a', 'att-b']);
     expect(getSignedUrlFromKey).toHaveBeenCalledTimes(2);
     expect(res).toEqual({
       results: [
@@ -79,19 +67,8 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     });
   });
 
-  it('checks read access with subjects built from the resolved rows', async () => {
-    findAttachmentsByIds.mockResolvedValue([attachmentA]);
-    allowAll([attachmentA]);
-
-    await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-a', variant: 'original' }] });
-
-    expect(buildSubjectFromEntity).toHaveBeenCalledWith('attachment', attachmentA);
-    expect(checkAccessBatch).toHaveBeenCalledWith({ actorId: 'user-1', memberships: [] }, 'read', [{ id: 'att-a' }], new Map());
-  });
-
   it('falls back to the original key when the requested variant is missing', async () => {
-    findAttachmentsByIds.mockResolvedValue([attachmentA]);
-    allowAll([attachmentA]);
+    allow([attachmentA]);
 
     const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-a', variant: 'converted' }] });
 
@@ -105,8 +82,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
   });
 
   it('puts unresolved ids in rejectedIds and never signs them', async () => {
-    findAttachmentsByIds.mockResolvedValue([attachmentA]);
-    allowAll([attachmentA]);
+    allow([attachmentA]);
 
     const res = await getPresignedUrlsOp(ctx, {
       items: [
@@ -120,12 +96,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
   });
 
   it('puts denied ids in rejectedIds, indistinguishable from missing ones', async () => {
-    findAttachmentsByIds.mockResolvedValue([attachmentA, attachmentB]);
-    const results = new Map([
-      ['att-a', { allowed: true, membership: null }],
-      ['att-b', { allowed: false, membership: null }],
-    ]);
-    checkAccessBatch.mockReturnValue(results);
+    allow([attachmentA]);
 
     const res = await getPresignedUrlsOp(ctx, {
       items: [
@@ -142,8 +113,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
   it('rejects a whole id when a requested variant names storage outside its organization, never signing it', async () => {
     const planted = { ...attachmentB, keys: { original: attachmentB.keys.original, preview: 'org-2/user-9/secret.jpg' } };
     const foreignBucket = { ...attachmentA, id: 'att-c', bucketName: 'another-apps-bucket' };
-    findAttachmentsByIds.mockResolvedValue([attachmentA, planted, foreignBucket]);
-    allowAll([attachmentA, planted, foreignBucket]);
+    allow([attachmentA, planted, foreignBucket]);
 
     const res = await getPresignedUrlsOp(ctx, {
       items: [
@@ -160,8 +130,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
   });
 
   it('succeeds with empty data when every item is rejected', async () => {
-    findAttachmentsByIds.mockResolvedValue([]);
-    checkAccessBatch.mockReturnValue(new Map());
+    allow([]);
 
     const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-missing', variant: 'original' }] });
 

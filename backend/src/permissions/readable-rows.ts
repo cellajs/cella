@@ -25,6 +25,8 @@ const productTypeOf = (table: ProductTable): ProductEntityType => {
  * The rows of a product table the caller may list in the request's organization, as one predicate: the request's
  * tenant and organization, the caller's read scope, published rows only and no bound row. The type is read off the table,
  * so filter, table and organization never disagree. `orgWide` says the caller reads every row of the organization.
+ * `ownDrafts` holds the caller's own drafts among the rows the same scope reads, which no list holds and the engine
+ * reads beside it: none for a visitor or a table without drafts.
  * @param requested - Home-channel narrowing from the request (`resolveCollectionReadFilter`).
  * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`; 404 for a requested channel outside the scope.
  */
@@ -32,29 +34,18 @@ export const readableRowsWhere = (
   ctx: ScopeContext & AccessContext,
   table: ProductTable,
   requested?: { homeChannelId?: string; homeChannelIds?: string[] },
-): { where: SQL; orgWide: boolean } => {
+): { where: SQL; ownDrafts: SQL; orgWide: boolean } => {
   const entityType = productTypeOf(table);
   const { organizationId } = requestScope(ctx, entityType);
   const scopeWhere = requestScopeWhere(ctx, table, entityType);
   const access = accessFrom(ctx);
   const filter = resolveCollectionReadFilter(access, entityType, organizationId, requested);
   recordListRead(entityType);
-  return { where: and(scopeWhere, buildCollectionReadWhere(filter, table, access, organizationId)) ?? scopeWhere, orgWide: filter.orgWide };
-};
-
-/**
- * The caller's own drafts of a product table in the request's organization, among the rows its read scope reads: what
- * the engine reads beside {@link readableRowsWhere}. None for a visitor or a table without drafts.
- * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
- */
-export const ownDraftsWhere = (ctx: ScopeContext & AccessContext, table: ProductTable): SQL => {
-  const entityType = productTypeOf(table);
-  const { organizationId } = requestScope(ctx, entityType);
-  const scopeWhere = requestScopeWhere(ctx, table, entityType);
-  const access = accessFrom(ctx);
-  const filter = resolveCollectionReadFilter(access, entityType, organizationId);
-  recordListRead(entityType);
-  return and(scopeWhere, buildOwnDraftsWhere(filter, table, access, organizationId)) ?? scopeWhere;
+  return {
+    where: and(scopeWhere, buildCollectionReadWhere(filter, table, access, organizationId)) ?? scopeWhere,
+    ownDrafts: and(scopeWhere, buildOwnDraftsWhere(filter, table, access, organizationId)) ?? scopeWhere,
+    orgWide: filter.orgWide,
+  };
 };
 
 /**

@@ -13,7 +13,6 @@ import {
 import type { DbContext, ScopeContext } from '#/core/context';
 import { servedColumns } from '#/db/utils/served-columns';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import type { ChannelScopeGrant } from '#/permissions/channel-collection-scope';
 import { recordListRead } from '#/permissions/list-read-check';
 import { type EntityModel, getEntityTable } from '#/tables';
 import type { PageWindow } from '#/utils/list-page';
@@ -26,7 +25,7 @@ import type { PageWindow } from '#/utils/list-page';
  * @returns undefined where every row is a candidate.
  */
 export const channelCandidatesWhere = (
-  access: Access<ChannelScopeGrant>,
+  access: Access,
   channelType: string,
   columns: Record<string, AnyColumn>,
   hierarchy: EntityHierarchy = appHierarchy,

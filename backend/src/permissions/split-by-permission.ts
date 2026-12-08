@@ -13,7 +13,6 @@ import { resolveEntities } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { isArchivedFor } from '#/permissions/archive';
 import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
-import { inRequestScope } from '#/permissions/get-valid-channel';
 
 /**
  * Resolves `ids` and splits them into `allowedIds` / `rejectedIds` by whether the user may `action`: the batch twin of
@@ -50,7 +49,9 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
     if (forUpdate) await lockBoundHostsOf(readCtx, entityType, ids);
     return resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate });
   });
-  const entities = resolved.filter((entity) => inRequestScope(ctx, entity));
+  // The organization row carries no organizationId; a route without `orgGuard` sets none.
+  const { organizationId } = ctx.var;
+  const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
 
   // Each entity doubles as `row`, so row conditions evaluate from real row data.
   const subjects = entities.map((entity) => buildSubjectFromEntity(entityType, entity));

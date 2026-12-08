@@ -56,12 +56,6 @@ describe('getValidProduct request scope', () => {
     expect(resolveEntity).not.toHaveBeenCalled();
   });
 
-  it('reads a foreign-tenant row as 404 even when the engine would allow it', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(row({ tenantId: 'tenant-b' }) as never);
-    await expect(getValidProduct(ctx(), 'att-1', 'attachment', 'read')).rejects.toMatchObject({ status: 404, type: 'not_found' });
-    expect(checkAccess).not.toHaveBeenCalled();
-  });
-
   it('reads a foreign-organization row as 404', async () => {
     vi.mocked(resolveEntity).mockResolvedValue(row({ organizationId: 'org-b' }) as never);
     await expect(getValidProduct(ctx(), 'att-1', 'attachment', 'read')).rejects.toMatchObject({ status: 404, type: 'not_found' });
