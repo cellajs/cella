@@ -8,6 +8,7 @@ import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/help
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import type { invitationsTable } from '#/modules/memberships/invitations-db';
 import { insertInvitations, raiseInvitations } from '#/modules/memberships/invitations-queries';
+import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
 import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
@@ -38,7 +39,7 @@ const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof 
 
 /**
  * Invites each address as its plan says, for an inviter who may update the channel and read its people: a new invitation, the earlier one sent again (a higher role replaces a lower
- * one), an organization member added at once, or a declined invitation or a member left out. An earlier invitation at a
+ * one), an organization member added at once, a member kept at their role as a direct one, or a declined invitation left out. An earlier invitation at a
  * role the inviter may not hand out is left out as rejected.
  * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done. Returns
  * what happened to each address.
@@ -96,6 +97,8 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     const createdMemberships = await insertMemberships(txCtx, {
       items: adds.map(({ userId }) => ({ userId, role, entity: { ...entity, tenantId }, createdBy: user.id })),
     });
+    // A member invited again holds the membership on purpose: one another brought along no longer ends with it.
+    await clearBroughtAlong(txCtx, { userIds: planned('member').map(({ userId }) => userId), channelId: entity.id, by: user.id });
     const inserted = await insertInvitations(txCtx, {
       invitations: invites.map(({ email, userId }): typeof invitationsTable.$inferInsert => ({
         id: generateId(),

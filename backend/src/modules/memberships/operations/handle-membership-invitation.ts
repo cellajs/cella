@@ -118,7 +118,7 @@ export async function handleMembershipInvitationOp(
       // Invited on another address while already a member: the invitation is spent, and the membership keeps its role
       // as a direct one, which outlasts what brought it along.
       const alreadyMember = ctx.var.memberships.some((m) => m.channelId === invitation.channelId);
-      if (alreadyMember) await clearBroughtAlong(txCtx, { userId, channelId: invitation.channelId, by: userId });
+      if (alreadyMember) await clearBroughtAlong(txCtx, { userIds: [userId], channelId: invitation.channelId, by: userId });
 
       const activatedMemberships = alreadyMember
         ? []

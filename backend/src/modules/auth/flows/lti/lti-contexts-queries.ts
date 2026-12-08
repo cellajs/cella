@@ -73,10 +73,11 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
   return row;
 };
 
-/** A membership a launch or an import of an LTI context gave or found, and whether it made it. */
+/** A membership a launch or an import of an LTI context gave or found. */
 export interface LtiAdmission {
   id: string;
-  created: boolean;
+  /** The context gives it now: it made it, or took over one another membership brought along. */
+  given: boolean;
 }
 
 /** The memberships of one user, for a condition on a membership id. */
@@ -93,15 +94,15 @@ interface RecordLtiContextMembershipsOpts {
 }
 
 /**
- * Records that the context gave these memberships of a person it admits, now, as written by `by`: those it made, and
- * those a context recorded before. A membership given another way stays unrecorded. A launch leaves `listed` as it is.
+ * Records that the context gave these memberships of a person it admits, now, as written by `by`: those it gives now,
+ * and those a context recorded before. A membership given another way stays unrecorded. A launch leaves `listed` as it is.
  * Runs under the person's identity lock.
  */
 export const recordLtiContextMemberships = async (ctx: DbContext, { contextId, userId, admissions, listed, by }: RecordLtiContextMembershipsOpts) => {
   const rows = ltiContextMembershipsTable;
-  const found = admissions.filter(({ created }) => !created).map(({ id }) => id);
-  const given = found.length ? await ctx.var.db.selectDistinct({ id: rows.membershipId }).from(rows).where(inArray(rows.membershipId, found)) : [];
-  const ids = [...admissions.filter(({ created }) => created).map(({ id }) => id), ...given.map(({ id }) => id)];
+  const found = admissions.filter(({ given }) => !given).map(({ id }) => id);
+  const recorded = found.length ? await ctx.var.db.selectDistinct({ id: rows.membershipId }).from(rows).where(inArray(rows.membershipId, found)) : [];
+  const ids = [...admissions.filter(({ given }) => given).map(({ id }) => id), ...recorded.map(({ id }) => id)];
   if (!ids.length) return;
   // The application's clock, which the read that ends a row compares with.
   const at = getIsoDate();

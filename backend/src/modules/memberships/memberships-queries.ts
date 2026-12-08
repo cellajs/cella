@@ -138,13 +138,14 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
   );
 };
 
-/** Clears the brought-along mark of the user's membership in the channel, written by `by`; none marked writes nothing. */
-export const clearBroughtAlong = async (ctx: DbContext, { userId, channelId, by }: { userId: UserId; channelId: string; by: ActorId }) => {
+/** Clears the brought-along mark of these users' memberships in the channel, written by `by`; none marked writes nothing. */
+export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by }: { userIds: UserId[]; channelId: string; by: ActorId }) => {
+  if (!userIds.length) return;
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(membershipsTable)
       .set({ broughtAlong: false, ...updateStamps(by) })
-      .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.channelId, channelId), eq(membershipsTable.broughtAlong, true))),
+      .where(and(inArray(membershipsTable.userId, userIds), eq(membershipsTable.channelId, channelId), eq(membershipsTable.broughtAlong, true))),
   );
 };
 

@@ -3,11 +3,18 @@ import type { MenuSection } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { ltiContextMembershipsTable, ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
+import { applyLtiRole } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
-import { adminDb, createTestOrganization, createTestUser } from './helpers';
+import { memberRole } from './fixtures';
+import { adminDb, createOrganizationAdminUser, createTestOrganization, createTestSession, createTestUser } from './helpers';
+import { inviteToOrganization } from './invitations/helpers';
 import { clearSecurityTestData } from './security/helpers';
+import { setTestConfig } from './test-utils';
+
+setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 // The menu nests sections under a course, and a project sits below the organization outside the menu. The template
 // declares none of these types: a fixture of the shape `menuStructure` gives them in an app.
@@ -48,16 +55,16 @@ describe('endBroughtAlongMemberships', () => {
     const id = generateId();
     await db.execute(sql`
       INSERT INTO memberships (id, tenant_id, organization_id, user_id, channel_type, channel_id, role, display_order, brought_along, created_by, course_id)
-      VALUES (${id}, ${org.tenantId}, ${org.id}, ${userId}, ${channelType}, ${channelId}, 'member', 1, ${broughtAlong}, ${userId}, ${courseId ?? null})
+      VALUES (${id}, ${org.tenantId}, ${org.id}, ${userId}, ${channelType}, ${channelId}, ${memberRole}, 1, ${broughtAlong}, ${userId}, ${courseId ?? null})
     `);
     return id;
   };
 
   /** A person with an organization membership, marked as brought along or given directly. */
   const person = async (seatBroughtAlong: boolean) => {
-    const { id: userId } = await createTestUser(`brought-along-${++people}@example.com`);
+    const { id: userId, email } = await createTestUser(`brought-along-${++people}@example.com`);
     const seatId = await insertRow(userId, { channelType: 'organization', broughtAlong: seatBroughtAlong });
-    return { userId, seatId };
+    return { userId, email, seatId };
   };
 
   const end = (userIds: string[]) => endBroughtAlongMemberships({ organizationId: org.id, userIds }, sections);
@@ -71,6 +78,53 @@ describe('endBroughtAlongMemberships', () => {
       .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.organizationId, org.id)));
     return rows.map(({ id }) => id).sort();
   };
+
+  const isMarked = async (id: string) =>
+    (await db.select({ broughtAlong: membershipsTable.broughtAlong }).from(membershipsTable).where(eq(membershipsTable.id, id)))[0]?.broughtAlong;
+
+  it('makes a brought-along organization membership direct when a manager invites its holder, who then keeps it', async () => {
+    const inviter = await createOrganizationAdminUser(`inviter-${++people}@example.com`, org.id, undefined, org.tenantId);
+    const { userId, email, seatId } = await person(true);
+    const project = await insertRow(userId, { channelType: 'project', channelId: generateId() });
+
+    const { data } = await inviteToOrganization(org, [email], memberRole, await createTestSession(inviter));
+    expect(data).toMatchObject({ outcomes: [{ email, outcome: 'member', role: memberRole }] });
+    expect(await isMarked(seatId)).toBe(false);
+
+    await remove([project]);
+    expect(await end([userId])).toEqual([]);
+    expect(await heldIds(userId)).toEqual([seatId]);
+  });
+
+  it("makes a brought-along membership direct when a launch from its channel's own LTI context admits its holder at the same role", async () => {
+    const { userId, seatId } = await person(true);
+    const project = await insertRow(userId, { channelType: 'project', channelId: generateId() });
+    const [context] = await db
+      .insert(ltiContextsTable)
+      .values({
+        tenantId: org.tenantId,
+        organizationId: org.id,
+        issuer: 'https://lms.example.com',
+        contextId: generateId(),
+        channelType: 'organization',
+        channelId: org.id,
+        createdBy: userId,
+      })
+      .returning();
+
+    const seat = { id: seatId, role: memberRole, broughtAlong: true };
+    await applyLtiRole(
+      { var: { db } },
+      { organization: org, contextId: context.id, listed: false, channel: org, userId, seat, role: memberRole, by: userId },
+    );
+    expect(await isMarked(seatId)).toBe(false);
+    const records = await db.select().from(ltiContextMembershipsTable).where(eq(ltiContextMembershipsTable.membershipId, seatId));
+    expect(records.map((record) => record.contextId)).toEqual([context.id]);
+
+    await remove([project]);
+    expect(await end([userId])).toEqual([]);
+    expect(await heldIds(userId)).toEqual([seatId]);
+  });
 
   it("keeps a direct organization membership after its holder's last project goes, and ends a brought-along one, once", async () => {
     const direct = await person(false);

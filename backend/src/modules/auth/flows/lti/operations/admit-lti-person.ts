@@ -18,7 +18,7 @@ import { createLtiAccount, type LtiPerson, ltiKeptEmail, nameLtiAccount } from '
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { resolveOrganizationMembershipRole } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
-import { findMembershipsByUserIdsAndChannel, updateMembershipRole } from '#/modules/memberships/memberships-queries';
+import { clearBroughtAlong, findMembershipsByUserIdsAndChannel, updateMembershipRole } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
@@ -59,7 +59,7 @@ export const assertBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierar
 };
 
 /** A person's organization membership, when they hold a seat. */
-type Seat = Pick<MembershipModel, 'id' | 'role'>;
+type Seat = Pick<MembershipModel, 'id' | 'role' | 'broughtAlong'>;
 
 /** Who a platform names, as the connection's tenant knows them: its `lti` identity and its organization seat. */
 interface LtiPersonOpts {
@@ -168,7 +168,8 @@ interface ApplyLtiRoleOpts {
  * Gives a person the role a launch or an import maps them to in the context's channel, and records the seat and the
  * channel's membership as the context's where it made them or a context recorded them. A parent membership the
  * channel's brings along gets no record: it ends with the last membership under it that brings it along
- * (`endBroughtAlongMemberships`), unless a role this writes clears its mark. A role in a channel below the organization
+ * (`endBroughtAlongMemberships`). A launch or an import of the parent's own context takes it over at any role: it
+ * clears the mark and records the row as the context's. A role in a channel below the organization
  * follows the platform up and down. An organization role only goes up, and never to one that administers anything
  * (`capFederationRole`): a platform's administrator administers the platform, not this organization. A person without
  * a seat is seated first at such a role: the channel's membership then brings along no organization membership above
@@ -183,21 +184,24 @@ export const applyLtiRole = async (ctx: DbContext, { organization, contextId, li
   const admissions: LtiAdmission[] = [];
   if (!seat) {
     const [made] = await insertMemberships(ctx, { items: [{ userId, role: organizationRole, entity: organization, createdBy: by }] });
-    admissions.push({ id: made.id, created: true });
+    admissions.push({ id: made.id, given: true });
   } else {
-    if (channel.entityType === 'organization' && hierarchy.outranks('organization', organizationRole, seat.role))
+    const ownContext = channel.entityType === 'organization';
+    if (ownContext && hierarchy.outranks('organization', organizationRole, seat.role))
       await updateMembershipRole(ctx, { id: seat.id, role: organizationRole, by });
-    admissions.push({ id: seat.id, created: false });
+    else if (ownContext && seat.broughtAlong) await clearBroughtAlong(ctx, { userIds: [userId], channelId: organization.id, by });
+    admissions.push({ id: seat.id, given: ownContext && seat.broughtAlong });
   }
 
   if (channel.entityType !== 'organization') {
     const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [userId], channelId: channel.id });
     if (!membership) {
       const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by, capBroughtAlong: capFederationRole }] });
-      admissions.push({ id: made.id, created: true });
+      admissions.push({ id: made.id, given: true });
     } else {
       if (membership.role !== role) await updateMembershipRole(ctx, { id: membership.id, role, by });
-      admissions.push({ id: membership.id, created: false });
+      else if (membership.broughtAlong) await clearBroughtAlong(ctx, { userIds: [userId], channelId: channel.id, by });
+      admissions.push({ id: membership.id, given: membership.broughtAlong });
     }
   }
   await recordLtiContextMemberships(ctx, { contextId, userId, admissions, listed, by });
