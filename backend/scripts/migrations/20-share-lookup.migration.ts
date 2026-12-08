@@ -26,9 +26,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   ${body};
 $$;
 --> statement-breakpoint
-ALTER FUNCTION public.${findSharedRowFunctionName}(varchar) OWNER TO admin_role;
---> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION public.${findSharedRowFunctionName}(varchar) FROM PUBLIC;`;
+ALTER FUNCTION public.${findSharedRowFunctionName}(varchar) OWNER TO admin_role;`;
 
   return {
     tag: 'share_lookup',

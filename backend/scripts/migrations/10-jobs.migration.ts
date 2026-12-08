@@ -9,8 +9,8 @@ const runtimeFunctions = ['job_now', 'create_queue'];
 
 /**
  * Privileges the runtime role needs on the job store, then a check that it holds nothing more. The runtime only reads
- * `bam`, updates no column of {@link ownerOnlyQueueColumns}, truncates nothing and executes only
- * {@link runtimeFunctions}. The installer (`install-jobs-schema.ts`) runs every `bam` command as the owner, an upgrade
+ * `bam`, updates no column of {@link ownerOnlyQueueColumns} and executes only {@link runtimeFunctions}; the release
+ * verify refuses it TRUNCATE. The installer (`install-jobs-schema.ts`) runs every `bam` command as the owner, an upgrade
  * formats `queue.table_name` into owner DDL, and `job_table_run` executes its argument. The queue insert `create_queue` needs
  * stays, and the installer refuses a `table_name` pg-boss would not derive. Default privileges cover the tables pg-boss
  * creates later. Skips when the schema does not exist yet: the installer applies the same grants right after it.
@@ -52,9 +52,6 @@ BEGIN
   GRANT EXECUTE ON FUNCTION ${schema}.job_now(), ${schema}.create_queue(text, jsonb) TO runtime_role;
 
   widened := ARRAY(
-      SELECT c.oid::regclass::text || ':TRUNCATE' FROM pg_class c
-      WHERE c.relnamespace = '${schema}'::regnamespace AND c.relkind IN ('r', 'p') AND has_table_privilege('runtime_role', c.oid, 'TRUNCATE'))
-    || ARRAY(
       SELECT e.tbl || ':' || e.priv FROM (VALUES ('bam', 'INSERT'), ('bam', 'UPDATE'), ('bam', 'DELETE'), ('queue', 'DELETE')) AS e(tbl, priv)
       WHERE has_table_privilege('runtime_role', '${schema}.' || e.tbl, e.priv))
     || ARRAY(

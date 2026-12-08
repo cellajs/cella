@@ -22,7 +22,7 @@ const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
 /**
  * Global test setup: provisions the RLS roles, then creates and migrates the test databases. The order matters: the RLS,
- * trigger and grant blocks need the roles at migration time, and the verify block aborts the migration without them.
+ * trigger and grant blocks need the roles at migration time, and a grant to a missing role aborts the migration.
  * Nothing here repairs catalog state after the migration; the schema the tests inspect is the schema the migration
  * produced.
  */
@@ -67,8 +67,8 @@ export default async function globalSetup(project: TestProject) {
 
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
 
-  // Roles first: the side-effect migration blocks apply ownership, RLS, grants and triggers
-  // only when the roles exist, and the verify block rejects a database without them.
+  // Roles first: the side-effect migration blocks apply ownership, RLS and triggers only when the roles exist, and
+  // its grants fail without them.
   // admin_role gets no BYPASSRLS on purpose: production providers (Scaleway) cannot grant it, so the
   // suite proves the owner-bypass path the CDC worker and admin connection rely on. An older volume
   // that created the role with the attribute is converged.

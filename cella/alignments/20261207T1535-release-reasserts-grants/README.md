@@ -23,8 +23,8 @@ objects or privileges outside table DML.
 ## Blast radius
 
 Every app, at its first release after the upgrade. An app whose production `runtime_role` holds one of the listed
-privileges fails that release until the privilege goes. An app SQL function with `SECURITY DEFINER` that PUBLIC may
-execute fails it too. No lens, no cache bump.
+privileges fails that release until the privilege goes. An app SQL function with `SECURITY DEFINER` outside `public`
+that PUBLIC may execute fails it too: the grant block takes EXECUTE in `public` from PUBLIC. No lens, no cache bump.
 
 ## Run
 
@@ -35,7 +35,7 @@ No script: manual.
 1. Run `pnpm generate` and commit the new `backend/drizzle/<timestamp>_side_effects` folder.
 2. Before the release, as `admin_role` on production: `SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname = 'runtime_role';` answers all false.
 3. As `admin_role`: `SELECT roleid::regrole FROM pg_auth_members WHERE member = 'runtime_role'::regrole;` answers no row; revoke what it lists.
-4. Give an app function with `SECURITY DEFINER` `REVOKE EXECUTE ON FUNCTION <name> FROM PUBLIC` in the SQL that creates it.
+4. Give an app function with `SECURITY DEFINER` outside `public` `REVOKE EXECUTE ON FUNCTION <name> FROM PUBLIC` in the SQL that creates it.
 
 ## Verify
 

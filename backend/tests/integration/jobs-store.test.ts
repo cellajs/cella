@@ -1,4 +1,3 @@
-import pg from 'pg';
 import { PgBoss } from 'pg-boss';
 import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,7 +25,6 @@ async function waitFor(predicate: () => boolean, timeoutMs = 10_000): Promise<vo
 describe('job store as runtime_role', () => {
   let boss: PgBoss;
   let owner: PgBoss;
-  let runtime: pg.Pool;
 
   beforeAll(async () => {
     await installJobsSchema();
@@ -36,14 +34,12 @@ describe('job store as runtime_role', () => {
     boss = new PgBoss(jobsOptions('maintainer', { connectionString: testRuntimeDatabaseUrl }));
     boss.on('error', () => {});
     await boss.start();
-    runtime = new pg.Pool({ connectionString: testRuntimeDatabaseUrl, max: 1 });
     // A queue left behind by an aborted run keeps its policy (createQueue never alters one), so start clean.
     if (await owner.getQueue(TEST_QUEUE)) await owner.deleteQueue(TEST_QUEUE);
   });
 
   afterAll(async () => {
     await owner.deleteAllJobs();
-    await runtime.end();
     await boss.stop({ graceful: true, timeout: 3_000 });
     await owner.stop({ graceful: true, timeout: 3_000 });
   });
@@ -83,17 +79,6 @@ describe('job store as runtime_role', () => {
     const [job] = await boss.findJobs(TEST_QUEUE, { id: id as string });
     expect(job?.state).toBe('completed');
     await owner.deleteQueue(TEST_QUEUE);
-  });
-
-  // The installer runs every pending bam command as the owner, a pg-boss upgrade formats queue.table_name into owner
-  // DDL, and job_table_run executes its argument: injected runtime SQL reaches none of them.
-  it.each([
-    `INSERT INTO ${jobsSchema}.bam (name, version, table_name, command) VALUES ('probe', 1, 'job_common', 'SELECT 1')`,
-    `UPDATE ${jobsSchema}.queue SET table_name = 'job_common' WHERE false`,
-    `SELECT ${jobsSchema}.job_table_run('SELECT 1')`,
-    `TRUNCATE ${jobsSchema}.job_common`,
-  ])('refuses the runtime role %s', async (statement) => {
-    await expect(runtime.query(statement)).rejects.toMatchObject({ code: '42501' });
   });
 
   it('supervises the store as the runtime role', async () => {

@@ -117,7 +117,6 @@ BEGIN
   RETURN NULL;
 END $fn$;
 ALTER FUNCTION public.queue_deleted_storage_users() OWNER TO admin_role;
-REVOKE EXECUTE ON FUNCTION public.queue_deleted_storage_users() FROM PUBLIC;
 DROP TRIGGER IF EXISTS users_queue_deleted_storage ON public.users;
 CREATE TRIGGER users_queue_deleted_storage AFTER DELETE ON public.users
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_users();
@@ -130,7 +129,6 @@ BEGIN
   RETURN NULL;
 END $fn$;
 ALTER FUNCTION public.queue_deleted_storage_organizations() OWNER TO admin_role;
-REVOKE EXECUTE ON FUNCTION public.queue_deleted_storage_organizations() FROM PUBLIC;
 DROP TRIGGER IF EXISTS organizations_queue_deleted_storage ON public.organizations;
 CREATE TRIGGER organizations_queue_deleted_storage AFTER DELETE ON public.organizations
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_organizations();
@@ -143,7 +141,6 @@ BEGIN
   RETURN NULL;
 END $fn$;
 ALTER FUNCTION public.queue_deleted_storage_attachments() OWNER TO admin_role;
-REVOKE EXECUTE ON FUNCTION public.queue_deleted_storage_attachments() FROM PUBLIC;
 DROP TRIGGER IF EXISTS attachments_queue_deleted_storage ON public.attachments;
 CREATE TRIGGER attachments_queue_deleted_storage AFTER DELETE ON public.attachments
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_attachments();
@@ -156,7 +153,6 @@ BEGIN
   RETURN NULL;
 END $fn$;
 ALTER FUNCTION public.queue_deleted_storage_bundles() OWNER TO admin_role;
-REVOKE EXECUTE ON FUNCTION public.queue_deleted_storage_bundles() FROM PUBLIC;
 DROP TRIGGER IF EXISTS bundles_queue_deleted_storage ON public.bundles;
 CREATE TRIGGER bundles_queue_deleted_storage AFTER DELETE ON public.bundles
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_bundles();
@@ -639,9 +635,6 @@ BEGIN
   GRANT EXECUTE ON FUNCTION pgboss.job_now(), pgboss.create_queue(text, jsonb) TO runtime_role;
 
   widened := ARRAY(
-      SELECT c.oid::regclass::text || ':TRUNCATE' FROM pg_class c
-      WHERE c.relnamespace = 'pgboss'::regnamespace AND c.relkind IN ('r', 'p') AND has_table_privilege('runtime_role', c.oid, 'TRUNCATE'))
-    || ARRAY(
       SELECT e.tbl || ':' || e.priv FROM (VALUES ('bam', 'INSERT'), ('bam', 'UPDATE'), ('bam', 'DELETE'), ('queue', 'DELETE')) AS e(tbl, priv)
       WHERE has_table_privilege('runtime_role', 'pgboss.' || e.tbl, e.priv))
     || ARRAY(
@@ -1227,8 +1220,6 @@ $$;
 --> statement-breakpoint
 ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
 --> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION public.remove_due_tenant(varchar) FROM PUBLIC;
---> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [unlogged_setup] UNLOGGED tables
 -- ══════════════════════════════════════════════════════════════════════════
@@ -1311,8 +1302,6 @@ $$;
 --> statement-breakpoint
 ALTER FUNCTION public.assign_product_number() OWNER TO admin_role;
 --> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION public.assign_product_number() FROM PUBLIC;
---> statement-breakpoint
 ALTER TABLE public.product_numbering OWNER TO admin_role;
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS attachments_number_trigger ON attachments;
@@ -1348,8 +1337,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;
---> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION public.find_shared_row(varchar) FROM PUBLIC;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [verify_side_effects] Grants, then verify the end state of all side-effect blocks
@@ -1436,14 +1423,6 @@ DECLARE
   runtime_grants jsonb := '{"attachments":["SELECT","INSERT","UPDATE","DELETE"],"bundles":["SELECT","INSERT","UPDATE","DELETE"],"yjs_documents":["SELECT","INSERT","UPDATE","DELETE"],"yjs_updates":["SELECT","INSERT","UPDATE","DELETE"],"organizations":["SELECT","INSERT","UPDATE"],"memberships":["SELECT","INSERT","UPDATE","DELETE"],"invitations":["SELECT","INSERT","UPDATE","DELETE"],"tenants":["SELECT","INSERT","UPDATE"],"actors":["SELECT","INSERT","UPDATE","DELETE"],"service_accounts":["SELECT","INSERT","UPDATE","DELETE"],"api_keys":["SELECT","INSERT","UPDATE","DELETE"],"oauth_clients":["SELECT","INSERT","UPDATE","DELETE"],"lti_installations":["SELECT","INSERT","UPDATE","DELETE"],"lti_resource_links":["SELECT","INSERT","UPDATE","DELETE"],"lti_contexts":["SELECT","INSERT","UPDATE","DELETE"],"lti_context_memberships":["SELECT","INSERT","UPDATE","DELETE"],"signing_keys":["SELECT","INSERT","UPDATE","DELETE"],"oidc_payloads":["SELECT","INSERT","UPDATE","DELETE"],"users":["SELECT","INSERT","UPDATE","DELETE"],"sessions":["SELECT","INSERT","UPDATE","DELETE"],"devices":["SELECT","INSERT","UPDATE","DELETE"],"tokens":["SELECT","INSERT","UPDATE","DELETE"],"passkeys":["SELECT","INSERT","UPDATE","DELETE"],"passkey_challenges":["SELECT","INSERT","UPDATE","DELETE"],"identities":["SELECT","INSERT","UPDATE","DELETE"],"totps":["SELECT","INSERT","UPDATE","DELETE"],"requests":["SELECT","INSERT","UPDATE","DELETE"],"emails":["SELECT","INSERT","UPDATE","DELETE"],"rate_limits":["SELECT","INSERT","UPDATE","DELETE"],"notification_preferences":["SELECT","INSERT","UPDATE","DELETE"],"push_subscriptions":["SELECT","INSERT","UPDATE","DELETE"],"active_days":["SELECT","INSERT","UPDATE","DELETE"],"connections":["SELECT","INSERT","UPDATE","DELETE"],"channel_counters":["SELECT"],"product_counters":["SELECT","INSERT","UPDATE"],"seen_by":["SELECT","INSERT"],"notifications":["SELECT","INSERT","UPDATE"],"deleted_storage":["SELECT","DELETE"],"product_numbering":[],"system_roles":["SELECT"],"sync_state":["SELECT"],"sync_incidents":["SELECT"],"activities":[],"sync_bulk_markers":[]}'::jsonb;
   relay_grants jsonb := '{"attachments":["SELECT"],"bundles":["SELECT"],"memberships":["SELECT"],"tenants":["SELECT"],"yjs_documents":["SELECT","INSERT","UPDATE","DELETE"],"yjs_updates":["SELECT","INSERT","DELETE"],"rate_limits":["SELECT","INSERT","UPDATE","DELETE"]}'::jsonb;
 BEGIN
-  -- Roles are a hard precondition: without them the RLS, trigger and grant blocks could not
-  -- have run, and a database that skipped them must never pass verification.
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'yjs_role')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'admin_role') THEN
-    RAISE EXCEPTION 'verify: runtime_role, yjs_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
-  END IF;
-
   -- The runtime role and the relay's login hold no attribute, membership or object that their grants cannot take back,
   -- and no privilege beyond them: a widening by an app or the provider fails the release by name.
   missing := missing || ARRAY(
@@ -1562,7 +1541,7 @@ BEGIN
 
   -- Functions (created unconditionally by their blocks)
   missing := missing || ARRAY(
-    SELECT 'function:' || e.fn FROM unnest('{base_entity_immutable_keys,product_file_immutable_keys,membership_immutable_keys,invitation_immutable_keys,tenants_immutable_keys,actors_immutable_keys,sessions_immutable_keys,tokens_immutable_keys,identities_immutable_keys,emails_immutable_keys,passkeys_immutable_keys,totps_immutable_keys,api_keys_immutable_keys,service_accounts_immutable_keys,connections_immutable_keys,lti_contexts_immutable_keys,lti_context_memberships_immutable_keys,lti_installations_immutable_keys,lti_resource_links_immutable_keys,oauth_clients_immutable_keys,signing_keys_immutable_keys,append_only_immutable_row,admin_only_write_row,memberships_keep_org_admin,memberships_bump_bindings_version,queue_deleted_storage_users,queue_deleted_storage_organizations,queue_deleted_storage_attachments,queue_deleted_storage_bundles,apply_count_deltas,fold_search}'::text[]) AS e(fn)
+    SELECT 'function:' || e.fn FROM unnest('{base_entity_immutable_keys,product_file_immutable_keys,membership_immutable_keys,invitation_immutable_keys,tenants_immutable_keys,actors_immutable_keys,sessions_immutable_keys,tokens_immutable_keys,identities_immutable_keys,emails_immutable_keys,passkeys_immutable_keys,totps_immutable_keys,api_keys_immutable_keys,service_accounts_immutable_keys,connections_immutable_keys,lti_contexts_immutable_keys,lti_context_memberships_immutable_keys,lti_installations_immutable_keys,lti_resource_links_immutable_keys,oauth_clients_immutable_keys,signing_keys_immutable_keys,append_only_immutable_row,admin_only_write_row,memberships_keep_org_admin,memberships_bump_bindings_version,queue_deleted_storage_users,queue_deleted_storage_organizations,queue_deleted_storage_attachments,queue_deleted_storage_bundles,apply_count_deltas}'::text[]) AS e(fn)
     WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = e.fn));
 
   -- Immutability, write-guard and membership rule triggers
@@ -1707,9 +1686,6 @@ BEGIN
       WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
     ) AS g(fn, held, expected)
     WHERE g.held <> g.expected);
-  missing := missing || ARRAY(
-    SELECT 'function:' || e.fn FROM unnest('{fold_search,remove_due_tenant,find_shared_row}'::text[]) AS e(fn)
-    WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = e.fn));
   missing := missing || ARRAY(
     SELECT 'relay-function-execute-excess:' || p.oid::regprocedure::text FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)

@@ -151,15 +151,18 @@ export function classifyRlsTables(): {
 /**
  * Functions in public the runtime role executes, each with its reason; every release takes EXECUTE on any other from
  * PUBLIC and the runtime role. A trigger fires its function without EXECUTE, but a function that one calls is checked
- * against the writer.
+ * against the writer. A `definer` runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks
+ * its own input; the verify refuses EXECUTE on any other definer function.
  */
 export const runtimeFunctions = [
   // Search filters (`searchFilter`).
-  'fold_search',
-  // The due-tenant sweep (`deleteDueTenant`): a definer function that reads dueness itself.
-  'remove_due_tenant',
-  // A share's short link: a definer function that answers ids for an exact code.
-  'find_shared_row',
+  { name: 'fold_search', definer: false },
+  // The due-tenant sweep (`deleteDueTenant`): removes a tenant only when it is due, read again under the row lock; the
+  // runtime role holds no DELETE on tenants.
+  { name: 'remove_due_tenant', definer: true },
+  // A share's short link names no tenant, and the runtime role reads product tables only inside one: it answers tenant,
+  // type and id for an exact code, and the read under that tenant decides.
+  { name: 'find_shared_row', definer: true },
 ];
 
 /** `GRANT` statements of a per-table map; a table whose entry is empty gets none. */
@@ -188,7 +191,7 @@ ${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;
 
   REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA public FROM PUBLIC, runtime_role, yjs_role;
   ALTER DEFAULT PRIVILEGES FOR ROLE admin_role REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
-  GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map((name) => `public.${name}`).join(', ')} TO runtime_role;
+  GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map(({ name }) => `public.${name}`).join(', ')} TO runtime_role;
 
   -- Grants: admin_role (full access; also used by the CDC worker)
   GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;

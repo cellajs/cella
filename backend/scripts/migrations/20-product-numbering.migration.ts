@@ -116,8 +116,6 @@ $$;
 --> statement-breakpoint
 ALTER FUNCTION public.${assignNumberFunctionName}() OWNER TO admin_role;
 --> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION public.${assignNumberFunctionName}() FROM PUBLIC;
---> statement-breakpoint
 ALTER TABLE public.${counter} OWNER TO admin_role;
 --> statement-breakpoint
 ${triggers}`;

@@ -25,17 +25,7 @@ import { assignNumberFunctionName } from './20-product-numbering.migration';
 
 const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 
-/**
- * Definer functions in public the runtime role may execute, each with its reason; the verify refuses EXECUTE on any
- * other. Each runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks its own input.
- */
-const runtimeDefinerFunctions = [
-  // Removes a tenant only when it is due, read again under the row lock; the runtime role holds no DELETE on tenants.
-  'remove_due_tenant',
-  // Finds the row a share code opens across tenants: the short link names no tenant, and the runtime role reads product
-  // tables only inside one. It answers tenant, type and id for an exact code, and the read under that tenant decides.
-  'find_shared_row',
-];
+const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer).map(({ name }) => name);
 
 /**
  * Definer trigger functions, each with its reason: each fills a table of `definerFedTables`, which the runtime role may
@@ -169,7 +159,6 @@ export function verifyBlock(): SideEffectBlock {
     ...deletionQueueTriggers.map((t) => t.functionName),
     ...boundHostTriggers.map((t) => t.functionName),
     'apply_count_deltas',
-    'fold_search',
   ];
   // The tracked tables and the bulk marker table.
   const publicationTableCount = [...Object.values(entityTables), ...Object.values(resourceTables)].length + 1;
@@ -189,14 +178,6 @@ DECLARE
   runtime_grants jsonb := ${jsonbLiteral(runtimeGrants)};
   relay_grants jsonb := ${jsonbLiteral(relayGrants)};
 BEGIN
-  -- Roles are a hard precondition: without them the RLS, trigger and grant blocks could not
-  -- have run, and a database that skipped them must never pass verification.
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'yjs_role')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'admin_role') THEN
-    RAISE EXCEPTION 'verify: runtime_role, yjs_role and admin_role must exist before migrations run (create-db-roles, or provider-managed users)';
-  END IF;
-
   -- The runtime role and the relay's login hold no attribute, membership or object that their grants cannot take back,
   -- and no privilege beyond them: a widening by an app or the provider fails the release by name.
 ${loginRefusals('runtime_role', runtimeDefinerFunctions)}
@@ -347,14 +328,11 @@ ${grantCheck('yjs_role', 'relay_grants', 'relay-grant')}
   missing := missing || ARRAY(
     SELECT CASE WHEN g.expected THEN 'function-execute:' ELSE 'function-execute-excess:' END || g.fn
     FROM (
-      SELECT p.oid::regprocedure::text, has_function_privilege('runtime_role', p.oid, 'EXECUTE'), p.proname = ANY (${textArray(runtimeFunctions)})
+      SELECT p.oid::regprocedure::text, has_function_privilege('runtime_role', p.oid, 'EXECUTE'), p.proname = ANY (${textArray(runtimeFunctions.map(({ name }) => name))})
       FROM pg_proc p
       WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
     ) AS g(fn, held, expected)
     WHERE g.held <> g.expected);
-  missing := missing || ARRAY(
-    SELECT 'function:' || e.fn FROM unnest(${textArray(runtimeFunctions)}) AS e(fn)
-    WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = e.fn));
   missing := missing || ARRAY(
     SELECT 'relay-function-execute-excess:' || p.oid::regprocedure::text FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)

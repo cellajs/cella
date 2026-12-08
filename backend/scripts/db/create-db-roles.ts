@@ -28,12 +28,6 @@ function buildCreateRolesSql(runtimePassword: string, adminPassword: string): st
   return `
 DO $$
 BEGIN
--- Check if we can create roles
-IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'pg_database_owner') THEN
-  RAISE NOTICE 'Role management not available - skipping.';
-  RETURN;
-END IF;
-
 -- runtime_role: Normal authenticated requests, subject to RLS
 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'runtime_role') THEN
   CREATE ROLE runtime_role WITH LOGIN PASSWORD '${escSql(runtimePassword)}';

@@ -25,9 +25,7 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
---> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION public.remove_due_tenant(varchar) FROM PUBLIC;`;
+ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;`;
 
   return {
     tag: 'tenant_removal',

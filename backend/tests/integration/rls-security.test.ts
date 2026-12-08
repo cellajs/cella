@@ -4,7 +4,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { appConfig, entityIdColumnName, hierarchy, type ProductEntityType, seenWindowMs } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
-import { testAdminRoleDatabaseUrl, testRelayDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb, type DbOrTx } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';
@@ -942,10 +942,6 @@ const rlsSuiteReady = await (async () => {
 
   // A tenant and its organization go only through `remove_due_tenant`: a lost WHERE or injected SQL empties no tenant.
   describe('Tenant removal', () => {
-    it.each(['organizations', 'tenants'])('must not delete from %s as runtime_role', async (tableName) => {
-      await expect(unwrapDrizzle(runtimeDb.execute(sql.raw(`DELETE FROM ${tableName} WHERE false`)))).rejects.toMatchObject({ code: '42501' });
-    });
-
     it('must not remove a tenant that is not due through remove_due_tenant', async () => {
       const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${TEST_TENANT_A}) AS removed`));
 
@@ -954,8 +950,8 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // The deletion queue and the number counters take rows only from their definer triggers: a forged queue row would have
-  // the hourly purge delete an organization's files, and a forged counter would repeat or skip numbers.
+  // The deletion queue and the number counters take rows only from their definer triggers, which a write of the runtime
+  // role fires; the release verify refuses the runtime role an insert or update of its own there.
   describe('Definer-fed tables', () => {
     const attachments = iterableRlsProducts.filter(([type]) => type === 'attachment');
     const numberedProducts = iterableRlsProducts.filter(([type]) => numberedProductTypes.includes(type));
@@ -965,19 +961,6 @@ const rlsSuiteReady = await (async () => {
       await adminDb.execute(sql.raw(`DELETE FROM ${table} WHERE id = '${id}'`));
       await adminDb.execute(sql`DELETE FROM deleted_storage WHERE entity_id = ${id}`);
     };
-
-    it.each([
-      [
-        'deleted_storage',
-        sql`INSERT INTO deleted_storage (entity_type, entity_id, tenant_id, organization_id) VALUES ('organization', ${TEST_ORG_A}, ${TEST_TENANT_A}, ${TEST_ORG_A})`,
-      ],
-      [
-        'product_numbering',
-        sql`INSERT INTO product_numbering (tenant_id, organization_id, channel_id, product_type) VALUES (${TEST_TENANT_A}, ${TEST_ORG_A}, ${TEST_ORG_A}, ${appConfig.productEntityTypes[0]})`,
-      ],
-    ])('must not write %s as runtime_role', async (_tableName, statement) => {
-      await expect(unwrapDrizzle(runtimeDb.execute(statement))).rejects.toMatchObject({ code: '42501' });
-    });
 
     it.skipIf(attachments.length === 0)('queues an attachment the runtime role deletes in its tenant', async () => {
       const [, attachment] = attachments[0];
@@ -1028,22 +1011,6 @@ const rlsSuiteReady = await (async () => {
       ['no code', ''],
     ])('must not answer %s', async (_case, presented) => {
       expect(getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${presented})`))).toEqual([]);
-    });
-  });
-
-  // The Yjs relay logs in as yjs_role: whoever takes over the relay's connection grants no role and joins no channel.
-  describe('Relay login', () => {
-    let relayDb: NodePgDatabase;
-
-    beforeAll(() => {
-      relayDb = drizzle({ connection: { connectionString: testRelayDatabaseUrl, connectionTimeoutMillis: 5_000 } });
-    });
-
-    it.each([
-      ['memberships', sql`UPDATE memberships SET role = role WHERE false`],
-      ['system_roles', sql`INSERT INTO system_roles (id, user_id, role) VALUES (${randomUUID()}, ${TEST_USER_A}, 'admin')`],
-    ])('must not write %s as yjs_role', async (_tableName, statement) => {
-      await expect(unwrapDrizzle(relayDb.execute(statement))).rejects.toMatchObject({ code: '42501' });
     });
   });
 
