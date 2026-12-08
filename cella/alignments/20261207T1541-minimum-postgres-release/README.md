@@ -30,7 +30,10 @@ No script: manual.
 ## Manual steps
 
 1. Run `pnpm docker` and `pnpm docker:test` to rebuild the local images.
-2. As `admin_role` on production: `SELECT current_setting('server_version_num');` answers `170012` or more before the release.
+2. Rebuild the testbed's image, which `pnpm testbed` starts without a build:
+   `pnpm --filter backend compose --profile testbed build db_testbed`. An older one fails the testbed's seed with
+   "PostgreSQL 17.11 is below the minimum 17.12".
+3. As `admin_role` on production: `SELECT current_setting('server_version_num');` answers `170012` or more before the release.
 
 ## Verify
 
