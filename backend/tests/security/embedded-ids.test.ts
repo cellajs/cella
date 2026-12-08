@@ -27,7 +27,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
-// The template declares no embedding: an attachment names others here by a single reference (`groupId`) and an id array.
+// The template declares no embedding: here an attachment names others by one reference (`groupId`) and an id array.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const productEmbeddings = [
@@ -50,10 +50,7 @@ vi.mock('shared/schema-evolution/lens-list', async () => {
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * A host row stores the ids of the rows it embeds and answers with their fields: it keeps only the ids its writer reads.
- * A create in a home channel the caller cannot read answers as one in a home that does not exist.
- */
+/** A host row answers with the fields of the rows it embeds: it keeps only the ids its writer reads. */
 describe('Embedded ids and create homes', async () => {
   // A member reads only the attachments it created: the admin's rows stand in for a channel the member is not in.
   assumeMemberAttachmentPolicy({ read: 'own' });
@@ -144,7 +141,7 @@ describe('Embedded ids and create homes', async () => {
   });
 
   describe('an update', () => {
-    // The template's attachment takes no id array in its update: a contract of its own declares one for the host column.
+    // The template's attachment takes no id array in its update: this test's contract declares one for the host column.
     const hostContract = evolutionContract.product('attachment', {
       createItem: z.object({ id: z.string() }),
       updateOps: { attachments: arrayDeltaSchema(z.string()), groupId: z.string() },
@@ -165,7 +162,7 @@ describe('Embedded ids and create homes', async () => {
     });
 
     it('must not add one under an older name of the host column', async () => {
-      // Sent under both names, the older one wins as the lens renames it.
+      // Sent under both names, the older name wins: the lens renames `files` onto `attachments`.
       const ops = { attachments: add([readable]), files: add([alsoHidden, readable]) };
       expect(hostContract.updateBodySchema.safeParse({ ops, stx }).success).toBe(true);
 

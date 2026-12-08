@@ -48,23 +48,19 @@ afterEach(clearSecurityTestData);
 
 type TenantAnswer = { id: string; kind: string; expiresAt: string | null; organization: { id: string; slug: string } };
 
-/** A page of ids as a list answers it. */
 const idsOf = ({ data }: { data: unknown }) => (data as { results: { id: string }[] }).results.map(({ id }) => id);
 
-/** A session not revoked: a replaced one keeps its row. */
+/** Not revoked: a replaced session keeps its row. */
 const isLive = () => isNull(sessionsTable.revokedAt);
 
 const rows = async (table: typeof usersTable | typeof actorsTable | typeof tenantsTable, id: string) =>
   (await db.select({ total: count() }).from(table).where(eq(table.id, id)))[0].total;
 
-/**
- * A demo is a visitor's throwaway: an account nobody signed up for, in a tenant that goes after two days. It must stay
- * that: nothing it does may mail a third party, outlive its tenant or turn it into an account.
- */
+/** Nothing a demo does may mail a third party, outlive its tenant or turn the demo into an account. */
 describe('Demo tenants', async () => {
   const call = await createAppClient();
 
-  /** Takes a demo from a browser of its own, as a visitor does. */
+  /** Takes a demo from a browser of its own. */
   const takeDemo = async () => {
     const answer = await call(createDemo, {
       headers: { ...defaultHeaders, 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${nanoid(2).length}` },
@@ -118,7 +114,7 @@ describe('Demo tenants', async () => {
     const demo = await takeDemo();
     const [session] = await db.select({ expiresAt: sessionsTable.expiresAt }).from(sessionsTable).where(eq(sessionsTable.userId, demo.user.id));
     expect(session.expiresAt <= String(demo.tenant.expiresAt)).toBe(true);
-    // The browser forgets the demo at this time without asking: `/me` names it.
+    // The browser forgets the demo at the session's end without asking: `/me` names that time.
     const me = (await call(getMe, { headers: demo.headers })).data as { session: { expiresAt: string } };
     expect(me.session.expiresAt).toBe(session.expiresAt);
 
@@ -170,7 +166,7 @@ describe('Demo tenants', async () => {
     expect(await rows(usersTable, demo.user.id)).toBe(0);
     const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, demo.tenant.id));
     expect(tenant.status).toBe('deleted');
-    // The cookie a browser kept signs nobody in, and takes a new demo.
+    // The cookie a browser kept signs nobody in; that browser takes a new demo.
     await expectRefusal(await call(getMe, { headers: demo.headers }), 401, 'no_session');
     const next = await call(createDemo, { headers: { ...demo.headers, 'x-forwarded-for': '10.201.0.1' } });
     expect([201, 503]).toContain(next.response.status);

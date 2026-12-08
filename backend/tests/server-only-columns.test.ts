@@ -23,18 +23,13 @@ interface Case {
   route: string;
   send: () => Promise<{ status: number; body: unknown }>;
   status: number;
-  /** Ids the body must contain, so an answer that left the rows out cannot pass. */
+  /** Ids the body must contain: an answer that leaves the rows out fails. */
   shows: () => string[];
 }
 
-/** The names no answer carries: the server-only columns and the share code. */
 const unservedNames = [...serverOnlyColumns, ...spreadSecretColumns];
 
-/**
- * Response schemas omit `serverOnlyColumns` and the share code, but no answer is held to its schema at runtime. These
- * look for the names at any depth in the raw bodies of every product's list, range read and single read, and of the
- * template's writes, and for the code of each shared row in their text.
- */
+/** Schemas omit `serverOnlyColumns` and the share code, but no answer is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -62,7 +57,6 @@ describe('Server-only columns in responses', async () => {
   let tenant: TestTenant;
   let restoreEnv: () => void;
   const seeded = new Map<ProductEntityType, { plan: TestEntityHierarchyPlan; liveId: string; deletedId: string }>();
-  // The live row of each type with a visitor view is shared under its code.
   const shareCodes = new Map<ProductEntityType, string>();
   const created = { attachmentId: generateId(), bundleId: generateId() };
 
@@ -78,7 +72,7 @@ describe('Server-only columns in responses', async () => {
     restoreEnv = overrideConfig(env, transloaditTestKeys);
     tenant = await createTestTenant(call, 'server-only-columns');
 
-    // A live row and a tombstone per product, written by the organization admin: `seq` stands in for the CDC stamp.
+    // A live row and a tombstone per product; `seq` stands in for the CDC stamp.
     for (const { entityType } of productLists) {
       const plan = toStrictHomePlan(
         buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
@@ -141,7 +135,7 @@ describe('Server-only columns in responses', async () => {
     ];
   });
 
-  // In order: the replay, the updates, the share and the link read the attachment the create wrote.
+  // Order matters: the attachment cases after the create read the attachment the create wrote.
   const attachments = () => `${organizationPath()}/attachments`;
   const writes: Case[] = [
     {
@@ -172,7 +166,7 @@ describe('Server-only columns in responses', async () => {
       shows: () => [seededRows('attachment').liveId],
     },
     {
-      // Its answer is the link; the writes after it answer a shared row.
+      // The share answers the link; the attachment writes after the share answer a shared row.
       route: 'POST attachments/{attachmentId}:share',
       send: () => send(`${attachments()}/${created.attachmentId}:share`, { method: 'POST', body: {} }),
       status: 200,

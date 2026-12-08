@@ -18,7 +18,7 @@ import { cancelOpenStreams, expectClosedWith, expectReleased, insertSession, ope
 
 const gate = vi.hoisted(() => ({ held: null as Promise<void> | null, entered: 0 }));
 
-// Holds a connect between its guard and its registration, where a membership event reaches no subscriber of it.
+// Holds a connect after its guard and before it registers: a membership event in that gap reaches no subscriber.
 vi.mock('#/modules/entities/stream/helpers', async (importOriginal) => {
   const original = await importOriginal<typeof import('#/modules/entities/stream/helpers')>();
   return {
@@ -36,10 +36,10 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/** A deleted attachment of the organization, as the CDC worker delivers it: one frame per reader, no notification. */
+/** Emits an attachment delete the way CDC does: one frame per reader, no notification. */
 const emitAttachmentDeleted = (org: { id: string; tenantId: string }, authorId: string, home: Record<string, string | null>) => {
   const id = generateId();
-  // A row names each of its ancestors, null where it is homed above them: the stream reads them to route a frame
+  // The stream routes a frame by the row's ancestor columns, null for an ancestor below the row's home
   const ancestorColumns = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [appConfig.entityIdColumnKeys[type], null]));
   activityBus.emit({
     id: generateId(),
@@ -72,13 +72,9 @@ const emitAttachmentDeleted = (org: { id: string; tenantId: string }, authorId: 
 
 const changesOf = (stream: { events: { event: string; data: string }[] }) => stream.events.filter((e) => e.event === 'change');
 
-/** The rows of every change frame a stream received. */
 const changedRowsOf = (stream: { events: { event: string; data: string }[] }) => changesOf(stream).flatMap((e) => JSON.parse(e.data).rows);
 
-/**
- * A stream holds what its client may read while the client reads it. A client that stops reading, or a connect that
- * crosses its user's removal, must not keep the server's memory or the organization's frames.
- */
+/** A stalled client or a connect across its user's removal must not keep server memory or the organization's frames. */
 describe('The stream lets go of what its client cannot hold', async () => {
   const call = await createAppClient();
 
@@ -92,7 +88,7 @@ describe('The stream lets go of what its client cannot hold', async () => {
     const stalledStream = await openUnreadStream(stalled.id, await insertSession(stalled));
     const readerStream = await openStream(reader.id, await insertSession(reader));
 
-    // Twice the ceiling in rows of at least 70 bytes, a few to a tick, as CDC messages arrive. Held, they go 20 to a frame.
+    // At least 70 bytes per row makes this twice the ceiling, emitted a few per tick the way CDC messages arrive.
     const changes = Math.ceil((2 * maxPendingStreamBytes) / 70);
     for (let i = 1; i <= changes; i++) {
       emitAttachmentDeleted(org, reader.id, plan.channelIdColumns);
@@ -110,7 +106,6 @@ describe('The stream lets go of what its client cannot hold', async () => {
     const plan = await seedAttachmentHome(org, admin.id);
     const adminStream = await openStream(admin.id, await insertSession(admin));
 
-    // The member's connect passes its guard with the membership, then holds before it registers.
     let release = () => {};
     gate.held = new Promise((resolve) => {
       release = resolve;
@@ -121,7 +116,7 @@ describe('The stream lets go of what its client cannot hold', async () => {
     const connecting = baseApp.request('http://localhost/me/stream', { headers: removedSession.headers });
     await vi.waitFor(() => expect(gate.entered).toBe(entered + 1));
 
-    // The admin removes the member, and CDC delivers the delete while the connect holds.
+    // CDC delivers the membership delete while the connect holds.
     const [membership] = await db
       .select()
       .from(membershipsTable)
@@ -156,7 +151,6 @@ describe('The stream lets go of what its client cannot hold', async () => {
     const removedStream = readStream(response, removedSession.id);
     await expectClosedWith(removedStream, 'access_changed');
 
-    // The organization's next change reaches its admin only.
     emitAttachmentDeleted(org, admin.id, plan.channelIdColumns);
     await vi.waitFor(() => expect(changesOf(adminStream).length).toBe(1));
     expect(changesOf(removedStream)).toEqual([]);
@@ -167,7 +161,7 @@ describe('The stream lets go of what its client cannot hold', async () => {
     const leaver = await createOrgUser(call, org.tenantId, org.id, 'leaver');
     const session = await insertSession(leaver);
 
-    // The connect holds before its first write while its client leaves: node-server cancels the body of a closed socket.
+    // The client leaves while the connect holds: node-server cancels the body of a closed socket.
     let release = () => {};
     gate.held = new Promise((resolve) => {
       release = resolve;

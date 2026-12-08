@@ -17,11 +17,7 @@ async function waitFor(holds: () => boolean, timeoutMs = 10_000): Promise<void> 
   }
 }
 
-/**
- * The store as production runs it: installed, granted and given its queues by the owner (the migrate
- * companion, here the test superuser), then enqueued, worked, scheduled and supervised by `runtime_role`
- * through the grants alone. Uses the test schema, never the development store.
- */
+/** As in production: the owner installs the store and its queues, and `runtime_role` uses them through grants alone. */
 describe('job store as runtime_role', () => {
   let boss: PgBoss;
   let owner: PgBoss;
@@ -63,7 +59,7 @@ describe('job store as runtime_role', () => {
   });
 
   it('enqueues, works and completes a job', async () => {
-    // `stately` keeps one job per state and key, so an identical send while one waits collapses into it.
+    // `stately` keeps one job per state and key.
     await owner.createQueue(TEST_QUEUE, { policy: 'stately', retryLimit: 0 });
     const id = await boss.send(TEST_QUEUE, { hello: 'world' }, { singletonKey: 'once' });
     expect(id).not.toBeNull();

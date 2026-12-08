@@ -12,7 +12,7 @@ afterEach(async () => await clearSecurityTestData());
 describe('Route scopes', async () => {
   const call = await createAppClient();
 
-  /** An organization, its admin, and keys of an admin service account there, one per scope list. */
+  /** An organization, its admin, and one key per scope list, each on an admin service account of its own. */
   const keysIn = async (...scopeLists: KeyScopes[]) => {
     const organization = await createTestOrganization();
     const admin = await createFactorOrgUser(call, organization.tenantId, organization.id, `route-scopes-admin-${generateId()}`, adminRole);
@@ -20,7 +20,7 @@ describe('Route scopes', async () => {
     return { organization, admin, headers: keys.map(({ clientSecret }) => bearerHeaders(clientSecret)) };
   };
 
-  // The route-guards sweep refuses a key on every route its scopes leave out; this shows a covering key gets through.
+  // The refusal half is in route-guards.test.ts, for every route a key's scopes leave out.
   it('passes a key whose scope covers the route, which then meets the missing row (positive control)', async () => {
     const { organization, headers } = await keysIn(['attachment:write']);
     const path = { tenantId: organization.tenantId, organizationId: organization.id, attachmentId: generateId() };

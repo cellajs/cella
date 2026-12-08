@@ -18,10 +18,8 @@ interface AssertOptions {
 type CborValue = Parameters<typeof isoCBOR.encode>[0];
 
 /**
- * A software WebAuthn authenticator with a P-256 key: `publicKey` is stored like a registered passkey (COSE,
- * base64url), `assert` signs an authentication response for a challenge, and `attest` answers a registration challenge
- * with a `none` attestation, each valid unless an option says otherwise. `credentialId` defaults to random bytes; an
- * authenticator may claim any id, so a test can pass one another account already registered.
+ * A software WebAuthn authenticator with a P-256 key; `publicKey` is base64url COSE, the form a passkey row stores.
+ * An authenticator may claim any `credentialId`: a test can pass one another account already registered.
  */
 export function softwarePasskey({ credentialId = randomBytes(16).toString('base64url') } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });

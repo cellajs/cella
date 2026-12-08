@@ -1,10 +1,6 @@
 import { ltiNrps } from '#/lib/lti-vocabulary';
 
-/**
- * Learning platforms as their own code answers, for the LTI tool's tests: the OpenID configuration a registration
- * reads, the answer to the registration, and the member pages NRPS reads. Each follows its source, cited at its
- * builder, not this app's platform.
- */
+/** A learning platform's answers to the LTI tool, after the platform's own source, which each builder cites. */
 export interface PlatformFixture {
   configurationUrl: string;
   configuration: Record<string, unknown> & { issuer: string; registration_endpoint: string; token_endpoint: string };
@@ -16,12 +12,8 @@ export interface PlatformFixture {
 const nrpsHeaders = { 'Content-Type': ltiNrps.mediaType };
 
 /**
- * Instructure's hosted Canvas (canvas-lms `SecurityController#openid_configuration`, `Lti::Oidc.auth_domain`): the
- * issuer `https://canvas.instructure.com` serves the configuration, every endpoint sits on the sign-in host
- * `sso.canvaslms.com`, `authorization_server` is that host bare, the platform configuration names the school's domain
- * as its account domain, and members are on that domain at `/api/lti/courses/:id/names_and_roles`. The registration
- * answer (`DynamicRegistrationController#render_registration`)
- * names the deployment and the registration's address beside the client id.
+ * Instructure's hosted Canvas, after canvas-lms `SecurityController#openid_configuration` and `Lti::Oidc.auth_domain`.
+ * Its registration answer follows `DynamicRegistrationController#render_registration`.
  */
 export const canvasPlatform = (schoolHost: string, clientId: string): PlatformFixture => {
   const issuer = 'https://canvas.instructure.com';
@@ -63,10 +55,7 @@ export const canvasPlatform = (schoolHost: string, clientId: string): PlatformFi
   };
 };
 
-/**
- * One page of Canvas's member list (canvas-lms docs, names_and_role): a member as its example shows it, and the `Link`
- * header its API pagination writes, which names the current, first and last page beside the next.
- */
+/** One page of Canvas's member list, after the canvas-lms docs (names_and_role, API pagination). */
 export const canvasMemberPage = (url: URL, members: Record<string, unknown>[], next?: string) => {
   const page = (number: number) => `${url.origin}${url.pathname}?page=${number}&per_page=50`;
   const links = [`<${url.href}>; rel="current"`, ...(next ? [`<${next}>; rel="next"`] : []), `<${page(1)}>; rel="first"`, `<${page(2)}>; rel="last"`];
@@ -93,9 +82,8 @@ export const canvasMember = (userId: string, name: string) => ({
 });
 
 /**
- * A Moodle site (mod/lti/openid-configuration.php): the issuer is the site root, and an assertion names the token
- * endpoint, as the configuration names no `authorization_server`; members at the memberships service of a course and
- * an LTI tool's type (ltiservice_memberships `contextmemberships`).
+ * A Moodle site, after mod/lti/openid-configuration.php and ltiservice_memberships `contextmemberships`.
+ * Its configuration names no `authorization_server`: an assertion names the token endpoint.
  */
 export const moodlePlatform = (host: string, clientId: string): PlatformFixture => ({
   configurationUrl: `https://${host}/mod/lti/openid-configuration.php`,
@@ -122,11 +110,7 @@ export const moodlePlatform = (host: string, clientId: string): PlatformFixture 
   membershipsUrl: (courseId) => `https://${host}/mod/lti/services.php/CourseSection/${courseId}/bindings/1/memberships`,
 });
 
-/**
- * One page of Moodle's member list (ltiservice_memberships `users_to_json`): the container's id is the endpoint, the
- * next page's absolute address `?limit=&from=` in a `Link` header, and a member's roles hold institution and system
- * roles beside its context roles.
- */
+/** One page of Moodle's member list, after ltiservice_memberships `users_to_json`. */
 export const moodleMemberPage = (url: URL, members: Record<string, unknown>[], nextFrom?: number) => {
   const nextUrl = nextFrom !== undefined && `${url.origin}${url.pathname}?limit=50&from=${nextFrom}`;
   const container = { id: `${url.origin}${url.pathname}`, context: { id: '2', label: 'BIO101', title: 'Introduction to biology' }, members };

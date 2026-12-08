@@ -61,7 +61,6 @@ import { expectClosedWith, expectStillOpen, readStream } from './security/sessio
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// The template's answers in the files an app fills: an app's own answers leave these tests as they are.
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
 );
@@ -87,7 +86,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
     for (const server of keyServers) server.close();
   });
 
-  /** A platform of its own: an RS256 key pair whose public half a key set on a loopback address serves. */
   async function fakePlatform(name: string) {
     const { publicKey, privateKey } = await generateKeyPair('RS256');
     const jwk = { ...(await exportJWK(publicKey)), kid: `${name}-key`, alg: 'RS256', use: 'sig' };
@@ -101,8 +99,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
   type TestOrganization = Awaited<ReturnType<typeof createTestOrganization>>;
 
   /**
-   * A tenant's active connection to `platform`, as a registration stores it. Its token endpoint sits on another host,
-   * as Brightspace's and Schoology's do: a launch never reads it.
+   * An active connection whose token endpoint sits on another host, as Brightspace's and Schoology's do: a launch
+   * never reads it.
    */
   async function connect(
     platform: Platform,
@@ -137,7 +135,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
   type Connected = Awaited<ReturnType<typeof connect>>;
 
-  /** Starts a login as the platform's frame does, naming its storage frame, and reads what its page stores and where it goes next. */
   async function login(connected: Connected) {
     const query = new URLSearchParams({
       iss: connected.issuer,
@@ -172,7 +169,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
   const sign = (claims: JWTPayload, platform: Pick<Platform, 'privateKey' | 'kid'>) =>
     new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: platform.kid }).sign(platform.privateKey);
 
-  /** The launch page's same-origin post to the finish route, with the value the frame kept. */
   const finish = (fields: { id_token: string; state: string; storage_value: string }, headers: Record<string, string> = {}) =>
     fetchApp('/auth/lti/finish', {
       method: 'POST',
@@ -180,10 +176,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       body: new URLSearchParams(fields),
     });
 
-  /**
-   * A launch through login and finish; `changes` replace claims of the valid launch, an undefined one drops it. `headers`
-   * go with the finish post, as the frame's cookies.
-   */
+  /** A `changes` entry replaces a claim of the valid launch; an undefined one drops the claim. */
   async function launch(
     connected: Connected,
     changes: Partial<Record<string, unknown>> = {},
@@ -198,7 +191,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
     return { started, idToken, response: await finish({ id_token: idToken, state: started.state, storage_value: started.value }, headers) };
   }
 
-  /** A refusal page naming the error's translated text, for the entity type it is about where it names one, with no session set. */
   const expectRefusalPage = async (response: Response, status: number, type: ErrorKey, entityType?: string) => {
     expect(response.status).toBe(status);
     const text = resourceErrorTexts(type, entityType)?.text ?? new AppError(400, type, 'info').message;
@@ -206,9 +198,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(browserKeyCookieOf(response)).toBeUndefined();
   };
 
-  // Attack: a page on an origin the deploy lists for embedded pages, or one another connection's platform frames from,
-  // frames this connection's login and launch pages to run its launch inside itself. Neither may frame them, and both
-  // storage messages go to the connection's authorization origin.
+  // Attack: no `ltiFrameAncestors` origin or other connection's page origin frames the login and launch pages.
+  // Both storage messages go to the connection's authorization origin.
   it("lets only the connection's authorization origin and recorded page origin frame its login and launch pages", async () => {
     onTestFinished(overrideConfig(appConfig, { ltiFrameAncestors: ['https://listed.example.com'] }));
     const connected = await connect(await fakePlatform('canvas-a'), { pageOrigin: 'https://school-a.example.com' });
@@ -380,10 +371,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await expectRefusalPage(replay, 401, 'lti-nonce_not_found');
   });
 
-  // Contract: the template's role mapping as a platform's launch meets it: a context role admits. Attack: an Instructor,
-  // whom the mapping gives the most privileged role, administers nothing of the organization. An institution
-  // Administrator without a context role, as Canvas sends anyone who administers any of its accounts, is refused like
-  // anyone else without one, and creates no account.
+  // Attack: an Instructor, whom the template maps to the most privileged role, administers nothing of the organization.
+  // Canvas sends institution Administrator to anyone who administers any of its accounts: only a context role admits.
   it('admits a Learner at the least privileged role and an Instructor at the highest that administers nothing, and refuses institution roles alone and no roles', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const roleOf = async (sub: string) => {
@@ -412,9 +401,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
       expect((await launch(connected, { [ltiClaims.deploymentId]: deploymentId })).response.status, deploymentId).toBe(303);
   });
 
-  // Attack: every frame of the app on the platform's page sends the partitioned browser key cookie, and a token can
-  // leave the browser. Neither half alone, nor a token beside another browser's key, reads a session. Bug: a later
-  // launch in the same partition replaced the session an open frame sent.
+  // Attack: the browser key cookie alone, the token alone or a token beside another browser's key reads no session.
+  // Bug: a later launch in the same partition replaced the session an open frame sent.
   it('reads the embedded session only with its token beside the browser key it recorded, never the normal one for it, and ends it with its connection', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
@@ -433,13 +421,12 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const elsewhereKey = browserKeyCookieOf((await launch(connected)).response)?.pair ?? '';
     expect((await me(embeddedHeaders({ token: embedded.token, cookie: elsewhereKey }))).status).toBe(401);
 
-    // Another account's launch in the same partition, and both frames keep their own session.
     const later = await launch(connected, {}, connected.platform, { Cookie: embedded.cookie });
     const laterUser = await userOf(embeddedHeaders(await embeddedSessionOf(fetchApp, later.response)));
     expect(laterUser.id).not.toBe(embeddedUser.id);
     expect((await userOf(embeddedHeaders(embedded))).id).toBe(embeddedUser.id);
 
-    // An account a launch made has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as a tenant of its own.
+    // A launch's account has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as a tenant.
     const tenant = await fetchApp('/tenants', {
       method: 'POST',
       headers: { ...embeddedHeaders(embedded), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
@@ -448,7 +435,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(tenant.status).toBe(403);
     expect((await tenant.json()).type).toBe('anonymous_session_restricted');
 
-    // Deleting the connection ends the sessions its launches started.
     const deleted = await call(deleteLtiConnection, {
       path: { tenantId: connected.org.tenantId, organizationId: connected.org.id, connectionId: connected.connection.id },
       headers: { ...defaultHeaders, Cookie: member.sessionCookie },
@@ -457,8 +443,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await me(embeddedHeaders(embedded))).status).toBe(401);
   });
 
-  // Attack: an app converts an LTI account, which joins another tenant, or the account is a system admin. A platform
-  // admin who signs in as that person through the platform reaches only the tenant the connection belongs to.
+  // Attack: a platform admin signs in as a person whose account also belongs to another tenant or is a system admin.
   it("reaches only its connection's tenant on an embedded session, whatever else the account belongs to", async () => {
     const connected = await connect(await fakePlatform('platform-bound'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
@@ -479,8 +464,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await organizationOn({ Cookie: await createTestSession({ id: userId }) }, globex)).toBe(200);
   });
 
-  // Bug: the stream compared every membership of the account with the embedded session's, which holds its connection's
-  // tenant alone, and closed right after connecting whenever the account belonged to another tenant too.
+  // Bug: an embedded session's stream closed right after connecting when its account belonged to another tenant too.
   it('keeps the event stream of an embedded session open while its account belongs to another tenant too', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
@@ -501,14 +485,13 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await recheckStreamSessions();
     expectStillOpen(userId, stream);
 
-    // Attack: a session of a disabled connection answers 401 on a request, and its open stream kept delivering.
+    // Attack: an open stream of a disabled connection's session would keep delivering while requests answer 401.
     await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connected.connection.id));
     await recheckStreamSessions();
     await expectClosedWith(stream, 'access_changed');
   });
 
-  // Attack: a token in a query is easier to carry off than a header. Only the event stream, which an EventSource opens
-  // without a header, reads it there: a write or another read with it presents no embedded session.
+  // Attack: a query token is easier to carry off than a header. Only the stream reads it: EventSource sends no header.
   it('reads the embedded token from a query on the event stream alone', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
@@ -527,9 +510,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await stream.body?.cancel();
   });
 
-  // Attack: a page on the platform's site sends the browser key cookie with any request it makes to the app, and may
-  // hold a token that left the frame. A cross-site form post or DELETE with the query token, a bodyless post with the
-  // cookie alone and a post to the redeem route each change nothing, and the session answers afterwards.
+  // Attack: a page on the platform's site sends the browser key cookie and may hold a token that left the frame.
   it('refuses cross-site writes on the embedded session', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
@@ -552,9 +533,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await fetchApp('/me', { headers: embeddedHeaders(embedded) })).status).toBe(200);
   });
 
-  // Attack: a hand-over code from another browser's launch, planted in this frame, or one carried off, redeems nothing
-  // beside the wrong browser key or none; a spent one redeems nothing; an unredeemed one is no session; and none
-  // redeems once its connection is gone.
+  // Attack: a hand-over code planted from another browser or carried off redeems nothing beside the wrong browser key.
   it('redeems a hand-over once, beside the browser key its launch kept, while its connection lasts', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const here = (await launch(connected)).response;
@@ -577,8 +556,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await redeemHandoff(fetchApp, handoffCodeOf(unredeemed), hereKey)).status).toBe(401);
   });
 
-  // Attack: the operator suspends a tenant, or its demo runs out, while its platform keeps launching. No launch may seat
-  // anyone or redeem a hand-over issued before, and the demo's end needs no write.
+  // Attack: a platform keeps launching into a suspended tenant or an ended demo; the demo's end needs no write.
   it('refuses launches into a suspended tenant or a demo past its end as an unknown platform, and seats no one', async () => {
     const hour = 60 * 60 * 1000;
     const written = async () => ({
@@ -623,8 +601,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await afterItsEnd();
   });
 
-  // Bug: a launch on the app's own site, where the frame sends the device id of the app's tab, revoked the person's
-  // ordinary session there, and a sign-in there revoked the embedded one.
+  // Bug: a frame on the app's site sends the app tab's device id; a launch and a sign-in revoked each other's session.
   it('ends no ordinary session on the device with a launch, and no embedded session with a sign-in', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const sub = `lms-${nanoid(6)}`;
@@ -651,8 +628,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await fetchApp('/me', { headers: embeddedHeaders(embedded) })).status).toBe(200);
   });
 
-  // Bug: every launch counted as a new device, as a frame keeps no device cookie. An account with an address that
-  // signed in before got a new sign-in mail per launch.
+  // Bug: a frame keeps no device cookie: each launch counted as a new device and sent a new sign-in mail.
   it('records no device for a launch and sends no new sign-in mail', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const sub = `lms-${nanoid(6)}`;
@@ -692,9 +668,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await meStatus(asEmbedded)).toBe(401);
   });
 
-  // The platform names where its course's members are, and the connection's token goes there: an address the guarded
-  // fetch takes, on any host, as Canvas names one apart from its issuer. A launch without the claim keeps what an
-  // earlier one kept: Moodle names it on some launch paths only.
+  // The connection's token goes to the member list address a launch names, on any host the guarded fetch takes.
+  // A launch without the claim keeps the stored address: Moodle names it on some launch paths only.
   it("keeps the membership address a launch names, also through a launch without it, and asks for a member import after a teacher's launch", async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const membershipsUrl = 'https://school.example.net/api/lti/courses/c1/names_and_roles';
@@ -740,9 +715,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await kept()).toMatchObject({ membershipsUrl });
   });
 
-  // Attack: a list takes away only what a list once held. A platform on the template lets whoever may change a channel
-  // open its tab for editors as Instructor and lists members alone, as Moodle lists a category manager nowhere. Their
-  // launch starts the import that reads a whole list without them, and they keep what the launch gave them.
+  // Attack: an import takes away only what a member list once held; Moodle lists a category manager nowhere.
   it('keeps what a launch gave someone the whole list of the context never held, through the import their launch starts', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const membershipsUrl = 'https://school.example.net/api/lti/courses/c1/names_and_roles';
@@ -766,7 +739,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await orgMembershipOf(identity.userId, connected.org.id)).toMatchObject({ role: topLtiOrganizationRole });
   });
 
-  /** Sets the tenant's member limit to the seats its organization holds, and `free` more. */
   async function limitMembers({ org }: Connected, free = 0) {
     const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, org.tenantId));
     const user = (await countTakenSeats({ var: { db } }, { organizationId: org.id })) + free;
@@ -806,10 +778,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await orgMembershipOf(member.id, connected.org.id)).toMatchObject({ role: adminRole });
   });
 
-  // Attack: a launch without a course, such as a platform's navigation outside one, is no way into the organization. It
-  // signs in only a person a launch in a context or an import made a member here, and adds no membership, role or
-  // seat. A context whose types name no LIS course or group, such as Canvas's account and user navigation, counts as
-  // none.
+  // Attack: a launch without a course is no way in; a context whose types name no LIS course or group counts as none.
   it('signs in only a known member from a launch without a course, and adds no membership, role or seat', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const memberships = () => db.select().from(membershipsTable).where(eq(membershipsTable.organizationId, connected.org.id));
@@ -849,7 +818,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.connectionId, connected.connection.id))).toEqual(courses);
   });
 
-  // Attack: an invitation and a launch that both count the last seat free pass the limit together, unless one lock orders them.
+  // Attack: an invitation and a launch that both see the last seat free pass the limit together without a shared lock.
   it('lets in one of an invitation and a launch racing for the last seat', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const { org } = connected;
@@ -897,8 +866,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect([invitation.response.status === 200, launching.response.status === 303].filter(Boolean)).toHaveLength(1);
   });
 
-  // Attack: any tenant's admin can register "a platform" under an issuer whose host serves a file of theirs, with keys of
-  // their own. A launch through that connection reaches the accounts made through its own tenant alone.
+  // Attack: any tenant's admin can register "a platform" under an issuer whose host serves a file of theirs.
   it("makes a new account for a person another tenant's connection to the same issuer knows, with no membership there", async () => {
     const victim = await connect(await fakePlatform('platform-a'));
     expect((await launch(victim, { sub: 'lms-person' })).response.status).toBe(303);
@@ -914,8 +882,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await orgMembershipOf(attackerAccount, victim.org.id)).toBeUndefined();
   });
 
-  // Registering a platform again in a tenant gives a new connection: it takes over the courses of the one it replaces,
-  // with their channels and their people.
   it('lets a new registration of the same platform take over a course, its channel and its people', async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);
@@ -937,7 +903,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     const second = await connect(platform, { org: first.org, clientId: 'platform-a-client-again' });
     expect((await launch(second, teacher)).response.status).toBe(303);
-    // The takeover's launch named no member list: the old connection's address goes with it.
+    // The takeover's launch named no member list: the address the old connection named is cleared.
     expect(await courses()).toEqual([
       expect.objectContaining({ id: course.id, connectionId: second.connection.id, channelId: course.channelId, membershipsUrl: null }),
     ]);
@@ -945,10 +911,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     for (const userId of people) expect(await orgMembershipOf(userId, first.org.id)).toBeDefined();
   });
 
-  // Attack: two active connections of one tenant and issuer, such as two schools on one hosted platform. A launch through
-  // one opens the course the other holds and admits its person, and writes nothing on the course: not its label, title,
-  // membership address or import state, and it queues no import, also once the holder's hour is spent. An import signs
-  // as the connection that named the address and sends its token there alone.
+  // Attack: another connection's launch writes nothing on the course and queues no import, also past the import period.
+  // An import signs as the connection that named the address and sends its token to that address alone.
   it("leaves a course another active connection holds as it is, and admits that connection's people into it", async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);
@@ -1005,8 +969,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(identity.email).toBeNull();
   });
 
-  // The template's hierarchy has no channel below the organization: who sets a context up is checked as an app with one
-  // meets it. Attack: an institution Administrator, alone or beside a Learner, sets no context up.
+  // The template has no channel below the organization: who sets a context up is checked as an app with one meets it.
+  // Attack: an institution Administrator, alone or beside a Learner, sets no context up.
   it('lets whoever the mapping gives a role that may update set up a context below the organization, and nobody else', async () => {
     const { org, connection } = await connect(await fakePlatform('platform-a'));
     if (!isLtiConnection(connection)) throw new Error('the test stored no LTI connection');
@@ -1024,9 +988,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       expect(setsUp(roles), roles.join(' ')).toBe(false);
   });
 
-  // Attack: a context the app mapped keeps its channel whatever types a later launch sends. A platform that sends a
-  // course again as a navigation context, which the template maps to none, cannot turn it into a launch without a
-  // context: its person still joins the course's channel, and the import goes on filling it.
+  // Attack: a platform sends a mapped course again as a navigation context, which the template maps to no channel.
   it('keeps the channel of a mapped context when a later launch sends it with other types', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const course = { id: 'course-1', title: 'Course one', type: ['CourseSection'] };
@@ -1038,11 +1000,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await orgMembershipOf(identity.userId, connected.org.id)).toBeDefined();
   });
 
-  /**
-   * One app as the platform in one tenant and the LTI tool in another, launching itself as the development seed does:
-   * the registration of lti-platform.test.ts, an approval, a tab on the platform's organization, and a launch through
-   * both sides, the test playing the browser and the platform's storage.
-   */
+  /** The app launches itself as the development seed does: the platform in one tenant, the LTI tool in another. */
   async function launchItself(oauth: TestOauthServer) {
     const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
     await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes: ['user:read'] });
@@ -1061,7 +1019,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
     return { toolSide, platformSide, connection, claims: decodeJwt(idToken), finished };
   }
 
-  // One app is the platform in one tenant and the LTI tool in another, and launches itself, as the development seed does.
   it('launches itself: a tab in one tenant opens the other tenant as an embedded session of a new account', async () => {
     const oauth: TestOauthServer = await startTestOauthServer();
     try {
@@ -1094,9 +1051,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     }
   });
 
-  // Contract and attack: an app whose organization is no LTI context still holds organization tabs. Their launch carries
-  // no context claim and no member list, and institution roles alone; an LTI tool on the template signs in nobody it
-  // does not know from such a launch.
+  // Contract and attack: an app whose organization is no LTI context still holds organization tabs.
   it('launches an organization that is no LTI context without a context, and the receiving app admits nobody new from it', async () => {
     const oauth: TestOauthServer = await startTestOauthServer();
     vi.mocked(ltiContextTypes).mockImplementation(() => null);

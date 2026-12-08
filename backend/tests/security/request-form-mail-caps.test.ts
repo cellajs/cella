@@ -20,7 +20,6 @@ describe('Request form mail caps', async () => {
     const victim = `request-victim-${nanoid(8)}@security-test.com`.toLowerCase();
     const account = await createTestUser(`request-holder-${nanoid(8)}@security-test.com`.toLowerCase());
 
-    // Two contact messages and a waitlist entry: all stored for the team, one confirmation to the address.
     expect([await submit(victim, 'contact', 'Hi'), await submit(victim, 'contact', 'Hi'), await submit(victim, 'waitlist', null)]).toEqual([
       204, 204, 204,
     ]);
@@ -30,7 +29,7 @@ describe('Request form mail caps', async () => {
     );
     expect(mailsTo(victim)).toHaveLength(1);
 
-    // The waitlist naming an account's address tells it of its account once.
+    // A waitlist request with an account's address mails the address once, about its existing account.
     expect([await submit(account.email, 'waitlist', null), await submit(account.email, 'waitlist', null)]).toEqual([204, 204]);
     await waitForMail(() => expect(mailsTo(account.email)).toHaveLength(1));
   });

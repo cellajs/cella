@@ -13,17 +13,16 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 
 const quoteIdent = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
-/** Minimal shape needed to run raw SQL, satisfied by both `baseDb` and the admin connection. */
 type ExecutableDb = { execute: (query: ReturnType<typeof sql>) => Promise<unknown> };
 
-/** Insert every intermediate context row the plan declares (the organization row is assumed to exist). */
+/** Inserts every channel row the plan declares; the organization row must already exist. */
 export async function seedEntityHierarchy(
   db: ExecutableDb,
   plan: TestEntityHierarchyPlan,
   opts: { tenantId: string; createdBy: string; slugPrefix: string },
 ): Promise<void> {
   for (const row of plan.seedChannelRows) {
-    // Every ancestor id column is NOT NULL on channel tables, so insert all of them.
+    // Every ancestor id column is NOT NULL on channel tables.
     const ancestorNames = sql.join(
       row.ancestorColumns.map((column) => sql.raw(quoteIdent(column.columnName))),
       sql`, `,
@@ -52,12 +51,7 @@ export async function cleanupEntityHierarchy(db: ExecutableDb, ...plans: TestEnt
   }
 }
 
-/**
- * Seeds, on the admin connection, the channels between an organization and where its attachments live, and returns
- * the plan: none in the template, whose attachments live in the organization itself. Rows home at the deepest strict
- * ancestor, the one place every app's hierarchy allows, so the plan holds that channel and the ones above it and
- * leaves every channel below it unseeded and its column unset.
- */
+/** Seeds the channels down to an attachment's home, its deepest strict ancestor, and returns the plan. */
 export async function seedAttachmentHome(org: { id: string; tenantId: string }, createdBy: string) {
   const plan = toStrictHomePlan(
     buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: org.id, makeChannelId: () => generateId() }),
@@ -66,18 +60,13 @@ export async function seedAttachmentHome(org: { id: string; tenantId: string }, 
   return plan;
 }
 
-/** The role a member joins a seeded channel at when the caller names none. */
 const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType) => {
   const role = memberRoleIn(channelType, plan.entityType);
   if (!role) throw new Error(`joinAttachmentHome: no ${channelType} role reads the channel and creates ${plan.entityType} where it may home`);
   return role;
 };
 
-/**
- * Makes `userId` a member of every channel the plan seeded, at `role` (one role, or one per channel type) or else at
- * `memberRoleIn` each, on the admin connection. A member acts below the organization through these memberships: an
- * organization role that is not elevated reaches no row homed there. None in the template, whose plans seed no channel.
- */
+/** Joins `userId` to each seeded channel: a non-elevated organization role reaches no row below the organization. */
 export async function joinAttachmentHome(
   org: { id: string; tenantId: string },
   plan: TestEntityHierarchyPlan,
@@ -108,7 +97,7 @@ export async function joinAttachmentHome(
   invalidateCache.user(userId);
 }
 
-/** The id column a create body names its home by: the deepest channel in the plan's columns, none when that is the organization. */
+/** A create body's home column: the deepest channel in the plan's columns, empty when the home is the organization. */
 export function homeColumns(plan: TestEntityHierarchyPlan): Record<string, string> {
   const home = hierarchy
     .getOrderedAncestors(plan.entityType)
@@ -118,10 +107,7 @@ export function homeColumns(plan: TestEntityHierarchyPlan): Record<string, strin
   return { [key]: plan.channelIdColumns[key] };
 }
 
-/**
- * A create body for one attachment in the plan's home, its file still local as after an offline upload: a stored key
- * must lie under the uploader's own prefix, which the plan does not know. `fields` add or replace body fields.
- */
+/** An attachment create body whose file is still local: a stored key must lie under the uploader's own prefix. */
 export const attachmentBody = (
   id: string,
   plan: TestEntityHierarchyPlan,
@@ -145,10 +131,7 @@ export const insertAttachmentRow = (row: Record<string, unknown>) =>
     .insert(attachmentsTable)
     .values(row as typeof attachmentsTable.$inferInsert);
 
-/**
- * Inserts an attachment `createdBy` wrote in the plan's home, mocked from `key` with its other writers nulled: the
- * mock's random ids reference no users rows. `columns` add or replace columns.
- */
+/** Inserts a mocked attachment by `createdBy` in the plan's home: the mock's other writer ids reference no user row. */
 export const insertAttachmentIn = (
   plan: TestEntityHierarchyPlan,
   { tenantId, createdBy, ...columns }: { id: string; tenantId: string; createdBy: string } & Record<string, unknown>,

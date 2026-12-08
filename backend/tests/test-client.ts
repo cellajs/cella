@@ -7,7 +7,7 @@ export type TestResult<TData = unknown, TError = unknown> =
   | { data: TData; error: undefined; request: Request; response: Response }
   | { data: undefined; error: TError; request: Request; response: Response };
 
-/** SDK client wired to Hono's in-process app.fetch(); no HTTP server. */
+/** SDK client that calls Hono's in-process `app.fetch()`; no HTTP server. */
 export function createTestClient(app: AppLike): Client {
   return createClient(
     createConfig({ baseUrl: 'http://localhost', fetch: ((req: Request | string | URL) => app.fetch(req as Request)) as typeof fetch }),

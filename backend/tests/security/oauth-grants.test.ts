@@ -69,7 +69,7 @@ const REDIRECT_URI = 'http://localhost:9999/callback';
 const APP_ID = 'grant-policy-portfolio';
 const APP_LOGO = 'https://cdn.example/portfolio.png';
 const CIMD_ID = 'https://mcp-client.example/oauth/client.json';
-/** The same client's document claiming the kind the adapter gives service accounts. */
+/** The same client's metadata document, claiming the service account kind. */
 const SERVICE_CLAIM_ID = 'https://mcp-client.example/oauth/service.json';
 
 /** An unregistered client's own description: every property in it is the client author's choice. */
@@ -84,7 +84,6 @@ const cimdDocument = {
 
 const reasonOf = (error: unknown) => (error as ErrorResponse).reason;
 
-/** A user's grants with the codes and refresh tokens issued under them (the provider's sessions are left out). */
 const grantRowsOf = (userId: string) =>
   db
     .select({ type: oidcPayloadsTable.type })
@@ -92,8 +91,8 @@ const grantRowsOf = (userId: string) =>
     .where(and(eq(oidcPayloadsTable.accountId, userId), inArray(oidcPayloadsTable.type, ['Grant', 'AuthorizationCode', 'RefreshToken'])));
 
 /**
- * A grant is valid only while the grant policy says so: at consent, at every code exchange and refresh, and at the
- * guard for every access token. Codes and refresh tokens are single use and stored hashed.
+ * The grant policy decides at consent, at each code exchange and refresh, and at the guard for each access token.
+ * Codes and refresh tokens are single use and stored hashed.
  */
 describe('OAuth grants', async () => {
   const call = await createAppClient();
@@ -110,7 +109,6 @@ describe('OAuth grants', async () => {
   });
   afterEach(async () => await clearSecurityTestData());
 
-  /** A tenant with an admin and a member; the registered app is installed there unless `installed` is false. */
   async function tenantWithApp({ installed = true } = {}) {
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
@@ -131,7 +129,6 @@ describe('OAuth grants', async () => {
     sessionCookie: user.sessionCookie,
   });
 
-  /** The member consents and the client exchanges the code. */
   async function consent(ctx: Tenant, clientId = APP_ID) {
     const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, clientId));
     expect(result.status).toBe(200);
@@ -143,7 +140,6 @@ describe('OAuth grants', async () => {
   const readAttachments = (ctx: Tenant, jwt: string) =>
     call(listAttachments, { path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id }, headers: bearerHeaders(jwt) });
 
-  /** The grant a person's access token names. */
   async function grantIdOf(ctx: Tenant, jwt: string) {
     const token = await verifyAccessToken(jwt, { tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
     if (token.kind !== 'user') throw new Error("Expected a person's token");
@@ -164,8 +160,7 @@ describe('OAuth grants', async () => {
       const ctx = await tenantWithApp();
       const grant = await consent(ctx);
 
-      // Positive control: while the app is installed, the refresh token rotates and its token reads, which also
-      // caches the grant's verdict at the guard.
+      // Positive control, which also caches the grant's verdict at the guard.
       const rotated = await refresh(grant.refresh);
       expect(rotated.status).toBe(200);
       const access = String(rotated.body.access_token);
@@ -298,8 +293,8 @@ describe('OAuth grants', async () => {
       const ctx = await tenantWithApp();
       const grant = await consent(ctx);
 
-      // No route deletes a registered app: an operator deletes its row, which takes its installations along. The tenant
-      // still allows unregistered clients, and a registered app's grant must not pass for one.
+      // No route deletes a registered app: an operator deletes its row, and its installations go with it.
+      // The tenant still allows unregistered clients, and the grant must not pass for one.
       await db.delete(oauthClientsTable).where(eq(oauthClientsTable.id, APP_ID));
 
       const read = await readAttachments(ctx, grant.access);
@@ -309,7 +304,6 @@ describe('OAuth grants', async () => {
 
     it("must not delete a person's grant via an authorization request that names no resource", async () => {
       const ctx = await tenantWithApp();
-      // One browser: the member consents, then the client asks again without a resource.
       const browser = new CookieJar([ctx.member.sessionCookie]);
       const first = await authorizationCode(oauth.issuer, { ...authorization(ctx), browser });
       const tokens = await exchangeCode(oauth.issuer, {
@@ -325,7 +319,6 @@ describe('OAuth grants', async () => {
       expect(unscoped.redirect?.get('error')).toBe('invalid_target');
       expect(unscoped.code).toBeNull();
 
-      // The grant the member gave stays, with its refresh token.
       expect((await grantRowsOf(ctx.member.id)).map((row) => row.type)).toContain('Grant');
       expect((await refresh(String(tokens.body.refresh_token))).status).toBe(200);
     });
@@ -338,7 +331,7 @@ describe('OAuth grants', async () => {
 
       const listed = await call(listConnectedApps, { headers: memberHeaders });
       const [app] = (listed.data as { results: { id: string }[] }).results;
-      // Someone else who knows the grant's id, the organization's admin here, finds no connected app of theirs.
+      // Someone else who knows the grant's id, here the organization's admin, finds no connected app of their own.
       const notTheirs = await call(deleteConnectedApp, { path: { connectedAppId: app.id }, headers: ctx.adminHeaders });
       expect(notTheirs.response.status).toBe(404);
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
@@ -377,8 +370,7 @@ describe('OAuth grants', async () => {
         .values({ tenantId: ctx.org.tenantId, kind: 'sso', federation: 'surfconext', name: 'Institution', status: 'active' })
         .returning({ id: connectionsTable.id });
 
-      // The member consents in a session that came through the connection, where the institution confirmed MFA; the
-      // grant records the connection.
+      // The member consents in a session through the connection; the grant records the connection.
       const sessionCookie = await createTestSession(ctx.member, { authStrategy: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
       const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, APP_ID, { ...ctx.member, sessionCookie }));
       expect(result.status).toBe(200);
@@ -475,7 +467,7 @@ describe('OAuth grants', async () => {
       // Positive control.
       await bot.tokenFor(bot.key.secret);
 
-      // A disable this process has not heard of yet: another process's write, or one outside the API.
+      // A disable this process has not heard of: a write by another process or outside the API.
       await db.update(serviceAccountsTable).set({ status: 'disabled' }).where(eq(serviceAccountsTable.id, bot.accountId));
 
       expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
@@ -561,19 +553,17 @@ describe('OAuth grants', async () => {
   });
 
   /**
-   * The authorization server keeps a session of its own in the browser (its `_session` cookie). It may answer a client
-   * at once only while the same person is signed in to the app in that browser; otherwise a shared computer hands the
-   * next person a code for the previous one, with no sign-in and no consent screen.
+   * The provider issues a code at once only while the same person is signed in to the app in that browser.
+   * Otherwise a shared computer hands the next person a code for the previous one, without sign-in or consent.
    */
   describe('one browser, several people', () => {
-    /** The provider's session rows for a user: what lets a browser get codes for them without asking. */
+    /** A provider session lets a browser get a user's codes without asking. */
     const providerSessionsOf = (userId: string) =>
       db
         .select({ id: oidcPayloadsTable.id })
         .from(oidcPayloadsTable)
         .where(and(eq(oidcPayloadsTable.type, 'Session'), eq(oidcPayloadsTable.accountId, userId)));
 
-    /** The member consents in `browser` and the client exchanges the code. */
     async function consentIn(ctx: Tenant, browser: CookieJar) {
       const { code, verifier } = await authorizationCode(oauth.issuer, { ...authorization(ctx), browser });
       const tokens = await exchangeCode(oauth.issuer, { clientId: APP_ID, redirectUri: REDIRECT_URI, code: code ?? '', verifier });
@@ -618,13 +608,13 @@ describe('OAuth grants', async () => {
       expect(next.code).toBeNull();
       expect(next.uid).toBeTruthy();
 
-      // Consenting there gets the one signed in a grant and a token of their own.
+      // The other person's consent gets them a grant and a token of their own.
       const granted = await authorizationCodeToken(oauth.issuer, { ...authorization(ctx, APP_ID, other), browser });
       expect(granted.status).toBe(200);
       const token = await verifyAccessToken(String(granted.body.access_token), { tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
       expect(token.actorId).toBe(other.id);
       expect(await grantRowsOf(other.id)).toContainEqual({ type: 'Grant' });
-      // The member's grant is theirs still, and untouched.
+      // The member's grant stays untouched.
       expect((await refresh(String(memberTokens.refresh_token))).status).toBe(200);
     });
 
@@ -687,13 +677,12 @@ describe('OAuth grants', async () => {
   describe('codes and refresh tokens are single use', () => {
     it('must not issue a code via an authorization request without a PKCE challenge', async () => {
       const ctx = await tenantWithApp();
-      // One browser in which the member consented: a request with PKCE gets a code at once (positive control), so the
-      // refusal below is the request's, not consent's.
+      // Positive control with PKCE: the refusal below comes from the missing challenge, not from consent.
       const browser = new CookieJar([ctx.member.sessionCookie]);
       expect((await authorizationCode(oauth.issuer, { ...authorization(ctx), browser })).code).toBeTruthy();
       expect((await startAuthorization(oauth.issuer, { ...authorization(ctx), browser })).code).toBeTruthy();
 
-      // Without a challenge, a code would bind to nothing: whoever intercepts it can exchange it.
+      // Without a challenge, a code binds to nothing: anyone who intercepts it can exchange it.
       const unbound = await startAuthorization(oauth.issuer, { ...authorization(ctx), browser, pkce: false });
       expect(unbound.code).toBeNull();
       expect(unbound.redirect?.get('error')).toBe('invalid_request');
@@ -812,7 +801,7 @@ describe('OAuth grants', async () => {
       expect(refused.status).toBe(400);
       expect(refused.body.error).toBe('unauthorized_client');
 
-      // Positive control: a service account's key still mints one.
+      // Positive control: a service account's key still mints a service token.
       const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
       const minted = await clientCredentialsToken(oauth.issuer, client, { scope: 'organization:write', resource });
@@ -859,7 +848,7 @@ describe('OAuth grants', async () => {
       expect(described.status).toBe(400);
       expect(described.body.error).toBe('unauthorized_client');
 
-      // The kind comes from the table the adapter read a client from; a document claiming one is refused as a document.
+      // The kind comes from the adapter's table: a metadata document that sets `client_kind` is refused.
       const claimed = await mint(SERVICE_CLAIM_ID);
       expect(claimed.status).toBe(400);
       expect(claimed.body).toMatchObject({

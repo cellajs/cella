@@ -25,7 +25,6 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 type RenameItem = { id: string; name: string };
 type DescribeItem = { id: string; description: string };
 
-/** The name of a row the probe module's `yjsEditable` closes. */
 const closedName = 'Closed';
 
 const dispatched: { updated: MutationPayload<'attachment.updated'>[]; deleted: MutationPayload<'attachment.deleted'>[] } = {
@@ -34,8 +33,7 @@ const dispatched: { updated: MutationPayload<'attachment.updated'>[]; deleted: M
 };
 
 /**
- * Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`: a row its
- * writer refuses must cost that row alone, and a narrowed delete must still tombstone and dispatch as the factory does.
+ * Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`.
  * Run it as `TEST_DB_ROLE=runtime` too: only under RLS does a tombstone need the deleted rows readable.
  */
 describe('Product batch parts', async () => {
@@ -69,7 +67,6 @@ describe('Product batch parts', async () => {
     return Object.fromEntries(rows.map((row) => [row.id, { name: row.name, description: row.description, deleted: row.deletedAt !== null }]));
   };
 
-  /** Renames its row, then refuses the rows in `refused` with `status`, as a check after a partial write does. */
   const renameRefusing =
     (refused: string[], status: 403 | 409 = 403): RowWriter<'attachment', RenameItem> =>
     async (txCtx, row, { name }) => {
@@ -192,7 +189,7 @@ describe('Product batch parts', async () => {
     dispatched.deleted.length = 0;
 
     const { allowedIds } = await splitDeleteByPermission(ctx, attachmentsTable, 'attachment', [deleted, kept], stx);
-    // Opened without deleted rows: the tombstone must not depend on how its caller opened the transaction.
+    // Opened without `includeDeleted`: the tombstone must not depend on how its caller opened the transaction.
     const tombstoned = await tenantContext(ctx, (txCtx) =>
       tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx }),
     );

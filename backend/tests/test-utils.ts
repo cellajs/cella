@@ -11,7 +11,7 @@ type OAuthProvider = 'github' | 'google' | 'microsoft';
 
 type ConfigOverride = { enabledAuthStrategies?: AuthStrategy[]; enabledOAuthProviders?: OAuthProvider[]; selfRegistration?: boolean };
 
-/** Empties the auth tables and everything that references them, plus a mock-enforcer reset so unique values do not conflict across tests. */
+/** Empties the auth tables and every table that references them, and resets the mock enforcers. */
 export async function clearDatabase() {
   resetMockEnforcers();
 
@@ -27,18 +27,17 @@ export async function clearDatabase() {
     'actors',
     'oidc_payloads',
     'oauth_clients',
-    // No foreign key ties requests to the roots above, and a row left behind trips the unique signup index on the next run.
+    // No foreign key ties `requests` to the roots; a row left behind trips the unique signup index on the next run.
     'requests',
   ]);
 }
 
-/** Per root list: the roots and every table a chain of foreign keys ties to them, the set `TRUNCATE ... CASCADE` reaches. */
+/** Per root list, the tables `TRUNCATE ... CASCADE` reaches from those roots. */
 const cascadeSets = new Map<string, string[]>();
 
 /**
- * Empties `roots` and every table referencing them, on the admin connection (runtime_role may not). Deleting a test's
- * few rows takes ~10ms; TRUNCATE gives each of the ~25 tables new files and takes ~400ms, after every test.
- * `replica` skips row triggers and foreign key checks, as TRUNCATE does.
+ * Empties `roots` and every table referencing them, on the admin connection (`runtime_role` may not).
+ * `replica` skips row triggers and foreign key checks, as `TRUNCATE` does.
  */
 export async function emptyTables(roots: string[]) {
   const db = getAdminDb('test cleanup');
@@ -64,13 +63,13 @@ export async function emptyTables(roots: string[]) {
   });
 }
 
-/** Vitest hoists vi.mock(), so call at top level: vi.mock('#/middlewares/rate-limiter/core', rateLimiterCoreMock) */
+/** Use at top level: vi.mock('#/middlewares/rate-limiter/core', rateLimiterCoreMock) */
 export const rateLimiterCoreMock = () => ({
   rateLimiter: vi.fn().mockImplementation((mode: string, key: string, _identifiers: unknown, opts?: { functionName?: string }) => {
     const handler = async (_: Context, next: Next) => {
       await next();
     };
-    // Named and marked as the real limiter is, so a route documents the limiter and its 400 and 429 under tests too.
+    // Named and marked like the real limiter: a route documents the limiter and its 400 and 429 under tests too.
     Object.defineProperty(handler, 'name', { value: opts?.functionName ?? `${key}Limiter` });
     return Object.assign(handler, { keyPrefix: `${key}_${mode}`, buckets: [], __extensionType: 'x-rate-limiter', __errors: [400, 429] });
   }),
@@ -103,20 +102,15 @@ export function setTestConfig({ selfRegistration, ...overrides }: ConfigOverride
   if (selfRegistration !== undefined) overrideConfig(appConfig.has, { selfRegistration });
 }
 
-/**
- * In-memory cookie store standing in for the real cookie helpers.
- * Use at top level: vi.mock('#/modules/auth/core/general/helpers/cookie', async () => (await import('../test-utils')).cookieMock())
- * Call clearCookieStore() in afterEach; pre-populate by writing to mockCookieStore.
- */
+/** In-memory cookie store behind `cookieMock`; call `clearCookieStore()` in afterEach. */
 export const mockCookieStore = new Map<string, string>();
 export const clearCookieStore = () => mockCookieStore.clear();
 
-/** An auth cookie's name as the app gives it in test mode, which is secure, so the __Host- prefix applies. */
+/** An auth cookie's name in test mode, which is secure and takes the `__Host-` prefix. */
 const mockCookieName = (name: string) => `__Host-${appConfig.slug}-${name}-${appConfig.cookieVersion}`;
 
 export const cookieMock = () => ({
   authCookieName: mockCookieName,
-  // The store keeps plain values, so a sealed value is its content.
   sealAuthCookie: (_name: string, content: string) => content,
   cookieSecrets: ['test-cookie-secret-for-unit-tests'],
   setAuthCookie: vi.fn().mockImplementation((ctx, name, value, _maxAge) => {
@@ -131,7 +125,7 @@ export const cookieMock = () => ({
   }),
 });
 
-/** Use at top level: vi.mock('#/modules/auth/core/sessions/operations/create-session', createSessionMock). The module's other exports stay real. */
+/** Use at top level: vi.mock('#/modules/auth/core/sessions/operations/create-session', createSessionMock) */
 export const createSessionMock = async (importOriginal: () => Promise<object>) => ({
   ...(await importOriginal()),
   setUserSession: vi.fn().mockImplementation(async (ctx, _user, _provider) => {
@@ -141,10 +135,10 @@ export const createSessionMock = async (importOriginal: () => Promise<object>) =
   }),
 });
 
-/** Use at top level: vi.mock('#/modules/auth/core/sessions/operations/resolve-session', resolveSessionMock). The module's other exports stay real. */
+/** Use at top level: vi.mock('#/modules/auth/core/sessions/operations/resolve-session', resolveSessionMock) */
 export const resolveSessionMock = async (importOriginal: () => Promise<object>) => ({
   ...(await importOriginal()),
   resolveSession: vi.fn().mockResolvedValue({ user: { id: 'test-user-id' }, session: { id: 'test-session-id' } }),
-  // A request that may present no session presents none, so an emailed link opens as in a signed-out browser.
+  // A route whose session is optional sees none: an emailed link opens the way it does when signed out.
   findSession: vi.fn().mockResolvedValue(null),
 });

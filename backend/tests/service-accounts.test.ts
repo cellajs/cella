@@ -78,8 +78,7 @@ describe('Service accounts and API keys', async () => {
     expect(JSON.stringify(row)).not.toContain(key);
   });
 
-  // The role cap at the creator's own rank is unreachable with two organization roles: only an admin gets past the
-  // update check, and an admin may bind either role.
+  // With two organization roles the creator's role cap is unreachable: only an admin creates accounts, of either role.
   it('refuses a member creating an account', async () => {
     const member = await orgWithAdmin(memberRole);
     const { response, error } = await call(createServiceAccount, {
@@ -158,7 +157,7 @@ describe('Service accounts and API keys', async () => {
     expect(new Date(old.expiresAt as string).getTime()).toBeGreaterThan(Date.now());
   });
 
-  // A roll once issued an unscoped successor that never expired, whatever the key it replaced could do.
+  // Reproduces a bug: a roll issued an unscoped successor that never expired.
   it("gives a rolled key's successor its scopes and expiry", async () => {
     const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
     const { org, account, apiKey, headers } = await issueKey({ scopes: ['attachment:read'], expiresAt });
@@ -214,7 +213,7 @@ describe('Service accounts and API keys', async () => {
     const { response } = await call(listAttachments, { path, headers: bearerHeaders(key) });
     expect(response.status).toBe(200);
 
-    // The guard does not wait for the write, so it can land after the response.
+    // The guard writes `lastSeenAt` without waiting: the write can finish after the response.
     await vi.waitFor(async () => {
       const list = await call(listServiceAccounts, { path, headers });
       const items = (list.data as { results: { id: string; lastSeenAt: string | null }[] }).results;
@@ -222,8 +221,7 @@ describe('Service accounts and API keys', async () => {
     });
   });
 
-  // The suite runs two hours off UTC (the root vitest config): an expiry stored without its zone and read back as local
-  // time lands two hours early, so a key with half an hour left reads as expired.
+  // The suite runs two hours off UTC (root vitest config): an expiry stored without its zone reads two hours early.
   it('must not accept a key that expired half an hour ago, nor refuse one with half an hour left', async () => {
     const halfAnHour = 30 * 60 * 1000;
     const read = async (issued: Awaited<ReturnType<typeof issueKey>>) =>
@@ -254,7 +252,7 @@ describe('Service accounts and API keys', async () => {
     });
     expect(refusal(withKey)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
 
-    // The account itself is the system admin's to make, and to hand to an admin of the organization for its keys.
+    // A system admin may create the bare account; an admin of the organization issues the account's keys.
     const bare = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers });
     expect(bare.response.status).toBe(201);
     const serviceAccountId = (bare.data as { serviceAccount: { id: string } }).serviceAccount.id;
@@ -276,7 +274,7 @@ describe('Service accounts and API keys', async () => {
     const ben = await createFactorOrgUser(call, ada.org.tenantId, ada.org.id, `admin-${nanoid(8)}`, adminRole);
     const { id } = await orgMembershipOf(ada.user.id, ada.org.id);
     await db.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
-    // Stands in for the 10 seconds another process keeps a key.
+    // Stands in for the 10 seconds another process caches a key.
     dropCachedApiKeys(ada.account.id);
     const demoted = await rename(ada.key);
     expect({ status: demoted.response.status, reason: (demoted.error as ErrorResponse).reason }).toEqual({ status: 401, reason: 'invalid_api_key' });
@@ -299,7 +297,7 @@ describe('Service accounts and API keys', async () => {
     const disabled = await issueKey();
     const readAsDisabled = () =>
       call(listAttachments, { path: { tenantId: disabled.org.tenantId, organizationId: disabled.org.id }, headers: bearerHeaders(disabled.key) });
-    // A read first, so the key and its account are cached at the guard when the account is disabled.
+    // Read first: the key and its account must be in the guard's cache when the account is disabled.
     expect((await readAsDisabled()).response.status).toBe(200);
     const update = await call(updateServiceAccount, {
       path: { tenantId: disabled.org.tenantId, organizationId: disabled.org.id, serviceAccountId: disabled.account.id },
@@ -364,7 +362,7 @@ describe('Service accounts and API keys', async () => {
       headers: bearerHeaders(key),
     });
     expect(response.status).toBe(403);
-    // tenantGuard's refusal, before any organization is resolved; orgGuard's would name the organization.
+    // `tenantGuard` refuses before any organization is resolved; `orgGuard` would name the organization.
     expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
 });

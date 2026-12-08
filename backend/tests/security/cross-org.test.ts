@@ -48,16 +48,14 @@ const forbidden = { status: 403, type: 'forbidden' };
 interface Row {
   route: string;
   attempt: (as: Session) => Promise<TestResult>;
-  /** The one answer for a foreign id, the same as for an id that names nothing. */
+  /** The refusal of a foreign id, the same as for an id that names nothing. */
   refusal?: { status: number; type: string };
-  /** What the attempts must have left as it was. */
   unchanged?: () => Promise<void>;
 }
 
 /**
- * One tenant holds one organization, so another organization's id is tried on the caller's OWN tenant path: that
- * passes tenantGuard and leaves orgGuard and the handlers' scope check as the barrier. Organizations and memberships
- * sit outside RLS, so that check is their only one. The tenant boundary itself is cross-tenant.test.ts.
+ * Org B's ids go on tenant A's own path, which passes `tenantGuard`: `orgGuard` and the handlers are the barrier.
+ * Organizations and memberships sit outside RLS: for them the handlers' check is the only barrier.
  */
 describe('Cross-organization API isolation', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
@@ -69,7 +67,6 @@ describe('Cross-organization API isolation', async () => {
   let userB: { id: string; email: string; sessionCookie: string };
   /** A member of org A and an admin of org B, whose org B role must not carry over to tenant A's path. */
   let insider: { id: string; email: string; sessionCookie: string };
-  /** Org B's attachment, its admin's membership row and a pending invitation: the ids tried on tenant A's path. */
   let attachmentB: { id: string; name: string | null };
   let membershipB: { id: string };
   let invitationB: { id: string };
@@ -114,7 +111,7 @@ describe('Cross-organization API isolation', async () => {
     await clearSecurityTestData();
   });
 
-  /** Org B's ids on tenant A's path, on every route that takes one; read-sweep.test.ts tries a channel or product id in a path. */
+  /** Every route that takes one of org B's ids; read-sweep.test.ts tries a channel or product id in a path. */
   const rows: Row[] = [
     {
       route: 'batchCreateAttachments',
@@ -129,7 +126,7 @@ describe('Cross-organization API isolation', async () => {
       route: 'batchDeleteOrganizations',
       attempt: (as) => call(batchDeleteOrganizations, { path: { tenantId: tenant.tenantId }, body: { ids: [orgB.id] }, headers: headers(as) }),
       refusal: forbidden,
-      // The row stays either way, since a delete marks the tenant deleted: the tenant must still be active.
+      // A delete marks the tenant deleted and keeps the row: the tenant must still be active.
       unchanged: async () => expect(await tenantStatus(orgB.tenantId)).toBe('active'),
     },
     {
@@ -205,7 +202,7 @@ describe('Cross-organization API isolation', async () => {
   ];
 
   it.each(rows)("must not reach org B via $route on tenant A's path", async ({ attempt, refusal = notFound, unchanged }) => {
-    // The organization is resolved inside the URL's tenant: a role in org B does not carry it over either.
+    // The organization resolves inside the URL's tenant, also for the insider who holds a role in org B.
     for (const attacker of [tenant, insider]) await expectRefusal(await attempt(attacker), refusal.status, refusal.type);
     await unchanged?.();
   });
@@ -272,13 +269,13 @@ describe('Cross-organization API isolation', async () => {
     };
     expect(await listedFor(tenant)).not.toContain(userB.id);
 
-    // Positive control: the member of both organizations shares one with user B.
+    // Positive control: the insider shares org B with user B.
     expect((await call(getUser, { path: { userId: userB.id }, headers: headers(insider) })).response.status).toBe(200);
     expect(await listedFor(insider)).toContain(userB.id);
   });
 
   it("must not serve org B's attachment on tenant A's path from a cache its own path warmed", async () => {
-    // The member of both organizations reads it on its own path, which caches it.
+    // The insider reads the attachment on org B's path, which warms the cache.
     const own = await call(getAttachment, {
       path: { tenantId: orgB.tenantId, organizationId: orgB.id, attachmentId: attachmentB.id },
       headers: headers(insider),

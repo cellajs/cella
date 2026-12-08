@@ -27,11 +27,10 @@ import { clearDatabase } from './test-utils';
 const { retention } = appConfig;
 const day = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * day);
-// A day either side of the line, so a slow run never crosses it.
+// A day either side of the period's boundary: a slow run never crosses it.
 const inside = (period: number) => ago(period - 1);
 const outside = (period: number) => ago(period + 1);
 
-/** The ids a rule must keep and the ids it must remove, read back after the run. */
 interface RuleCase {
   rule: string;
   remaining: () => Promise<string[]>;
@@ -39,11 +38,7 @@ interface RuleCase {
   removed: string[];
 }
 
-/**
- * Every row rule of `apply_retention()`: a row just inside its period stays, one just outside goes. Each rule is checked
- * against rows, under the admin role the retention job runs it as: the procedure deletes personal data nothing can
- * bring back.
- */
+/** Each rule runs on rows under the retention job's admin role: `apply_retention()` deletes personal data for good. */
 describe('apply_retention() row rules', () => {
   const cases: RuleCase[] = [];
   const cleanups: (() => Promise<void>)[] = [];
@@ -90,7 +85,7 @@ describe('apply_retention() row rules', () => {
       kept: await device(user.id, inside(retention.deviceDaysSinceSignIn)),
     };
     cases.push({ rule: 'devices since sign-in', remaining: devicesOf(user.id), kept: [signedInLongAgo.kept], removed: [signedInLongAgo.gone] });
-    // Minutes apart and recent: only the cap decides, and the two least recently signed in from go.
+    // Recent sign-ins minutes apart: only the cap decides which devices go.
     const crowdedDevices: string[] = [];
     for (let i = 0; i < appConfig.maxDevicesPerUser + 2; i++) crowdedDevices.push(await device(crowded.id, new Date(Date.now() - i * 60_000)));
     cases.push({
@@ -170,14 +165,14 @@ describe('apply_retention() row rules', () => {
     const invitations = {
       declinedPastHold: await invitation('declined', { at: outside(retention.declinedInvitationHoldDays) }),
       declinedInHold: await invitation('declined', { at: inside(retention.declinedInvitationHoldDays) }),
-      // The invitee's resend from its link extends nothing; a manager's resend, which stamps it, does.
+      // A manager's resend stamps `updatedAt` and extends the invitation; an invitee's resend extends nothing.
       resentFromLink: await invitation('pending', { at: outside(retention.invitationDays), mailedAt: inside(retention.invitationDays) }),
       resentByManager: await invitation('pending', {
         at: outside(retention.invitationDays),
         mailedAt: inside(retention.invitationDays),
         updatedAt: inside(retention.invitationDays),
       }),
-      // Made long ago in a draft, released by its publish lately.
+      // Created long ago in a draft and released by a recent publish.
       releasedRecently: await invitation('pending', { at: inside(retention.invitationDays) }),
       neverMailed: await invitation('pending'),
       held: await invitation('held'),
@@ -192,7 +187,7 @@ describe('apply_retention() row rules', () => {
       removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverMailed],
     });
 
-    // `newest` holds the organization's latest position and goes all the same: a rebuild that regresses the counter moves the generation.
+    // `newest` holds the latest seq and still goes: a rebuild that regresses the counter moves the generation.
     const plan = await seedAttachmentHome({ id: organization.id, tenantId: organization.tenantId }, user.id);
     cleanups.push(() => cleanupEntityHierarchy(db, plan));
     const attachment = async (deletedAt: Date | null, seq: number) => {
@@ -280,8 +275,7 @@ describe('apply_retention() row rules', () => {
       removed: crowdedSubscriptions.slice(appConfig.maxPushSubscriptionsPerUser),
     });
 
-    // An account an LTI member import made goes once nothing holds it; one that signed in, holds a membership, is
-    // younger than the period or belongs to a live connection stays.
+    // An LTI-imported account goes unless it signed in, is a member, is inside the period or has a live connection.
     const [liveConnection] = await db
       .insert(connectionsTable)
       .values({
@@ -363,8 +357,8 @@ describe('apply_retention() row rules', () => {
 });
 
 /**
- * The rule of an owned embedding (`appConfig.productEmbeddings`), which the template declares none of: the statement
- * the procedure runs for one, against a host table of this test. It soft-deletes files, so it is checked against rows.
+ * The template declares no owned embedding: this runs the procedure's statement for one on a test host table.
+ * It runs against rows because the statement soft-deletes files.
  */
 describe('apply_retention() collection of unreferenced owned rows', () => {
   const rule = {
@@ -432,7 +426,7 @@ describe('apply_retention() collection of unreferenced owned rows', () => {
     const collected = stored.filter((row) => row.deletedAt !== null && row.id !== rows.deletedByAPerson);
 
     expect(collected.map((row) => row.id).sort()).toEqual([rows.unnamed, rows.namedByDeletedHost, rows.namedElsewhere].sort());
-    // Ids of its own: the tab of a row's last writer takes a delete with that writer's ids for an echo.
+    // The run's own `sourceId`: a delete carrying the last writer's ids reads as an echo in that writer's tab.
     for (const row of collected) expect(row.stx).toMatchObject({ sourceId: 'retention' });
   });
 });

@@ -32,9 +32,8 @@ const linkCardBlock = (props: Record<string, unknown>) => ({
 const urlsIn = (description: string | null) => (JSON.parse(description ?? '[]') as { props: { url: string } }[]).map((block) => block.props.url);
 
 /**
- * A media block renders its `url` in every viewer's browser. It may name only an attachment id or a storage key under
- * the document's own organization (plus a re-hosted asset, not configured here): a client write naming anything else is
- * refused, and the Yjs relay, whose writes must persist, blanks it.
+ * A media block may name only an attachment id, a key under the document's organization or a re-hosted asset.
+ * A client write naming anything else is refused; the Yjs relay, whose writes must persist, blanks it.
  */
 describe('Block media references', async () => {
   const call = await createAppClient();
@@ -49,7 +48,6 @@ describe('Block media references', async () => {
   const ownKey = () => `${owner.organization.id}/${owner.user.id}/photo.webp`;
   const victimKey = () => `${victim.organization.id}/${victim.user.id}/contract.png`;
 
-  /** Each vector names another origin, another organization's object, or a path that climbs out of the own prefix. */
   const bypasses = (): [string, string][] => [
     ['a CDN-prefixed userinfo URL', `${cdn}@evil.example/pixel.png`],
     ['a CDN-prefixed hostname', `${cdn}.evil.example/pixel.png`],
@@ -143,7 +141,7 @@ describe('Block media references', async () => {
       }
     });
 
-    // The walkers over a document recurse once per level: 400,000 levels pass the stack.
+    // The walkers over a document recurse once per level: 400,000 levels exceed the stack.
     it('must not answer a server error to a description nested past the depth cap', async () => {
       const { error, response } = await putDescription(`${'['.repeat(400_000)}${']'.repeat(400_000)}`);
       await expectRefusal({ response, error }, 400, 'nested_too_deep');

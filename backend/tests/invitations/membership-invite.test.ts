@@ -22,7 +22,7 @@ import { clearDatabase, setTestConfig } from '../test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'], selfRegistration: true });
 
-// Hides a channel's invitations from the invite's plan, as when another request inserts one between the plan and the insert.
+// Hides invitations from the invite's plan, as if another request inserted one between the plan and the insert.
 const planSees = vi.hoisted(() => ({ invitations: true }));
 vi.mock('#/modules/memberships/invitations-queries', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/memberships/invitations-queries')>();
@@ -122,7 +122,7 @@ describe('Membership Invitation', async () => {
 
     const [invitation] = await getInactiveMemberships(organization.id);
     expect(invitation.userId).toBe(existingUser.id);
-    // Known address, so no token: the invitation is answered in-app.
+    // A known address gets no token: the invitation is answered in-app.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitation.id))).toHaveLength(0);
   });
 
@@ -207,7 +207,7 @@ describe('Membership Invitation', async () => {
     );
 
     expect(res.status).toBe(200);
-    // Their own membership: the client files it with their other memberships, menu order included.
+    // The client files this membership with the user's other memberships, menu order included.
     const [joined] = (data as { results: Record<string, unknown>[] }).results;
     expect(joined).toMatchObject({ userId: sysAdmin.id, role: memberRole, hidden: false, muted: false });
     expect(joined.displayOrder).toEqual(expect.any(Number));

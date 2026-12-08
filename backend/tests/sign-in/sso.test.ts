@@ -34,8 +34,7 @@ import { clearCookieStore, clearDatabase, mockCookieStore, setTestConfig } from 
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'sso'], selfRegistration: false });
 
-// The federation itself is out of reach: the client answers with the claims a test hands it, and the authorization URL
-// echoes the state and the IdP pin so the round trip can be followed.
+// The federation is out of reach: the mock returns the claims a test hands it and echoes `state` and the IdP pin.
 vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   createFederationAuthorizationUrl: vi.fn(async (_federation: unknown, { state, loginHint }: { state: string; loginHint?: string }) => {
     const url = new URL('https://connect.test.surfconext.nl/oidc/authorize');
@@ -85,10 +84,10 @@ afterEach(async () => {
 
 const subject = '0dd64f5cf2a23bef04a1e2ec225e76ff3935cece';
 const studentEmail = 's.devries@student.hu.nl';
-// What a sign-in gets when the seam answers the most privileged role.
+// The role a sign-in gets when `roleFromClaims` answers the most privileged role.
 const cappedRole = hierarchy.getRoles('organization').find((role) => administersNothing('organization', role));
 
-/** What SURFconext asserts for a Hogeschool Utrecht student, shaped like the test IdP's id_token plus userinfo. */
+/** SURFconext's claims for a Hogeschool Utrecht student, shaped like the test IdP's id_token plus userinfo. */
 const claimsOf = (overrides: Record<string, unknown> = {}) => ({
   iss: 'https://connect.test.surfconext.nl',
   sub: subject,
@@ -102,7 +101,6 @@ const claimsOf = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** A tenant with its organization and an active connection to Hogeschool Utrecht, which runs two IdPs. */
 const seedConnection = async (overrides: Partial<InsertConnectionModel> = {}) => {
   const organization = await createTestOrganization();
   const [connection] = await db
@@ -129,7 +127,6 @@ describe('SSO sign-in through an institution', async () => {
   const call = await createAppClient();
 
   const stateOf = (response: Response) => new URL(response.headers.get('location') ?? 'http://x').searchParams.get('state') ?? '';
-  /** The browser's state cookie, which must hold the round trip `state` names. */
   const statePayload = (state: string) => {
     const payload = JSON.parse(mockCookieStore.get('oauth-state') ?? '{}');
     expect(payload.state).toBe(state);
@@ -144,7 +141,7 @@ describe('SSO sign-in through an institution', async () => {
   const signInThrough = async (connectionId: string, claims: Record<string, unknown> = claimsOf()) =>
     finish(stateOf((await start(connectionId)).response), claims);
   const lastSessionCall = () => vi.mocked(setUserSession).mock.calls.at(-1)?.slice(2);
-  /** The pin startOAuthConnect leaves: a token for the user and the session that asked, its raw value in this browser's cookie. */
+  /** Recreates the pin that `startOAuthConnect` leaves for the user and the session that asked. */
   const pinConnect = async (user: { id: string; email: string }) => {
     const { id: sessionId } = await insertTestSession(user, { expiresInMs: 60 * 60 * 1000 });
     const pin = await insertTestToken('oauth-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
@@ -225,7 +222,6 @@ describe('SSO sign-in through an institution', async () => {
 
     expect(await membershipsOf(user.id)).toMatchObject([{ channelType: 'organization', channelId: organization.id, role: memberRole }]);
 
-    // The session records the method and the connection it came through.
     expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
   });
 
@@ -254,8 +250,7 @@ describe('SSO sign-in through an institution', async () => {
     await signInThrough(connection.id, claimsOf({ auth_time: secondsAgo(60) }));
     expect(lastSessionCall()).toEqual(notSteppedUp);
 
-    // The institution's session signs a returning person in without a login: an MFA from hours ago proves no presence
-    // now, and a token that does not date its authentication proves none either.
+    // The institution's session skips the login: an MFA without a recent `auth_time` proves no presence now.
     await signInThrough(connection.id, claimsOf({ acr: mfa, auth_time: secondsAgo(3 * 60 * 60) }));
     expect(lastSessionCall()).toEqual(notSteppedUp);
     await signInThrough(connection.id, claimsOf({ acr: mfa }));
@@ -279,12 +274,10 @@ describe('SSO sign-in through an institution', async () => {
     await enableMFAForUser(identity.userId);
     const sessionsBefore = vi.mocked(setUserSession).mock.calls.length;
 
-    // Without an asserted factor the app's own challenge runs, and no session is set yet.
     const { response: challenged } = await signInThrough(connection.id);
     expect(landing(challenged)).toBe('/auth/mfa');
     expect(vi.mocked(setUserSession).mock.calls.length).toBe(sessionsBefore);
 
-    // The institution's MFA is the second factor: the challenge is skipped and the session starts stepped up by it.
     const { response: signedIn } = await signInThrough(connection.id, claimsOf({ acr: mfa, auth_time: authTime }));
     expect(landing(signedIn)).not.toBe('/auth/mfa');
     const steppedUpAt = new Date(authTime * 1000).toISOString();
@@ -331,12 +324,12 @@ describe('SSO sign-in through an institution', async () => {
     const invitee = async (id: string) => (await db.select().from(invitationsTable).where(eq(invitationsTable.id, id)))[0].userId;
     const ledgerOf = (email: string) => db.select().from(emailsTable).where(eq(emailsTable.email, email));
 
-    // A first sign-in is refused before any account holds the address, with the offer to prove the inbox by mail.
+    // A first sign-in is refused, with an offer to prove the inbox by mail.
     await expectRefusal(await signInThrough(connection.id, claimsOf({ email: foreign, sub: 'attacker' })), 409, 'sso_email_unproven');
     expect(await getUserByEmail(foreign)).toHaveLength(0);
     expect(JSON.parse(mockCookieStore.get('sso-recovery') ?? '{}')).toEqual({ email: foreign, connectionId: connection.id });
 
-    // A returning identity and a connect assert it later: still not stored.
+    // A returning identity and a connect that assert the address later still do not store it.
     await signInThrough(connection.id);
     const [student] = await getUserByEmail(studentEmail);
     expect((await signInThrough(connection.id, claimsOf({ email: foreign }))).response.status).toBe(302);
@@ -369,7 +362,7 @@ describe('SSO sign-in through an institution', async () => {
     const inviter = await createTestUser('admin@elsewhere.example');
     await createInvitation({ organization: elsewhere, email: studentEmail, createdBy: inviter.id });
 
-    // The invitation admits the account; it is no invitation to this tenant's organization.
+    // An invitation elsewhere admits the account, not a membership of this tenant's organization.
     expect((await signInThrough(connection.id)).response.status).toBe(302);
     const [user] = await getUserByEmail(studentEmail);
     expect(await membershipsOf(user.id)).toHaveLength(0);
@@ -385,7 +378,6 @@ describe('SSO sign-in through an institution', async () => {
     const [first] = await getUserByEmail(studentEmail);
     expect(await membershipsOf(first.id)).toHaveLength(1);
 
-    // The one seat is taken: the next person signs in, as a member of nothing.
     const second = 'j.bakker@hu.nl';
     expect((await signInThrough(connection.id, claimsOf({ sub: 'second-subject', email: second }))).response.status).toBe(302);
     const [secondUser] = await getUserByEmail(second);
@@ -414,7 +406,6 @@ describe('SSO sign-in through an institution', async () => {
       claims: { eduperson_affiliation: ['employee', 'member'] },
     });
 
-    // A later sign-in keeps the role: the seam is not asked again.
     const asked = vi.mocked(roleFromClaims).mock.calls.length;
     expect((await signInThrough(connection.id, claimsOf())).response.status).toBe(302);
     expect(vi.mocked(roleFromClaims).mock.calls).toHaveLength(asked);
@@ -434,7 +425,7 @@ describe('SSO sign-in through an institution', async () => {
     expect(response.status).toBe(302);
     const [user] = await getUserByEmail(studentEmail);
 
-    // The invitation into the organization is bound to the new account and names the role; the sign-in grants no membership of its own.
+    // The sign-in binds the invitation to the new account and creates no membership of its own.
     const [bound] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id));
     expect(bound.userId).toBe(user.id);
     expect(await membershipsOf(user.id)).toHaveLength(0);
@@ -479,7 +470,7 @@ describe('SSO sign-in through an institution', async () => {
       expect(await identitiesOf(user.id)).toMatchObject([
         { kind: 'sso', provider: 'surfconext', subject: 'lars-subject', verifiedAt: expect.any(String), connectionId: connection.id },
       ]);
-      // The institution operates the mailbox it asserts: the address joins the account's ledger.
+      // The institution operates the mailboxes on its domains: the address joins the account's ledger.
       expect(await db.select().from(emailsTable).where(eq(emailsTable.email, 'lars@student.hu.nl'))).toMatchObject([
         { userId: user.id, lastVerifiedVia: 'surfconext' },
       ]);
@@ -576,11 +567,11 @@ describe('SSO sign-in through an institution', async () => {
       await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
       await requireSso(organization.tenantId);
 
-      // The institution proved the address and its tenant excludes magic links: the address sends none on request.
+      // The institution proved the address and its tenant excludes magic links: a request mints no magic link.
       expect((await call(sendMagicLink, { body: { email: studentEmail }, headers: defaultHeaders })).response.status).toBe(204);
       expect(await magicTokensOf(user.id)).toHaveLength(0);
 
-      // The same person under a new subject collides with their own account; having signed in there, the link goes out.
+      // A new subject collides with the person's own account, and that sign-in earns the recovery link.
       await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
       expect((await recover()).response.status).toBe(200);
       expect(await magicTokensOf(user.id)).toMatchObject([{ kind: 'magic', email: studentEmail }]);
@@ -594,7 +585,7 @@ describe('SSO sign-in through an institution', async () => {
       await db.update(emailsTable).set({ lastVerifiedVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
       await requireSso(organization.tenantId);
 
-      // An account at another connected institution that asserts the same address, outside that institution's domains.
+      // Another connected institution asserts the same address, outside its own domains.
       const refused = await signInThrough(other.connection.id, claimsOf({ sub: 'someone-at-uu', schac_home_organization: 'uu.nl' }));
       await expectRefusal(refused, 409, 'sso_email_unproven');
 

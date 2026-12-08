@@ -5,12 +5,7 @@ import { authOAuthRoutes } from '#/modules/auth/flows/oauth/oauth-routes';
 import { authPasskeysRoutes } from '#/modules/auth/flows/passkeys/passkeys-routes';
 import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
 
-/**
- * Every route of a sign-in method names that method as its config switch (`xEnabledBy`), so switching the method off
- * in `appConfig` refuses the route before its guards run. The routes that stay reachable while their method is off
- * (deleting a factor) are listed here; any other route without the switch fails. The magic link route checks its
- * switch per token type, in its handler (enforcement.test.ts).
- */
+/** A route here is refused before its guards while its sign-in method is off, except a factor deletion. */
 const strategyRoutes = { totp: authTotpsRoutes, passkey: authPasskeysRoutes, magic: authMagicLinkRoutes, oauth: authOAuthRoutes };
 const reachableWhileOff = new Set(['deletePasskey', 'deleteTotp']);
 

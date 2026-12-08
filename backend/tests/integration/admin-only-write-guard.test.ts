@@ -13,7 +13,6 @@ const TEST_ROLE_ROW = '00000000-0000-4000-b000-0000000000f2';
 const TEST_ACTIVITY = 'write-guard-activity-001';
 
 const guardedTables = allAdminOnlyWriteTables.map(({ tableName }) => tableName);
-/** The history CDC keeps: the guarded tables beside `system_roles`. */
 const historyTables = guardedTables.filter((tableName) => tableName !== 'system_roles');
 
 /** Return the PostgreSQL cause so tests distinguish trigger rejection from grant rejection. */
@@ -27,10 +26,9 @@ async function rejectionMessage(run: Promise<unknown>): Promise<string> {
   return String(cause ?? error);
 }
 
-/** A role no migration names, as a login a provider adds would be: every write and TRUNCATE on `system_roles`. */
+/** A role no migration names, like a login a provider adds. */
 const otherLogin = 'write_guard_probe_login';
 
-/** Runs `statement` as {@link otherLogin}, then rolls back, the role with it. */
 function asOtherLogin(statement: SQL) {
   return adminDb.transaction(async (tx) => {
     await tx.execute(
@@ -46,12 +44,10 @@ function asOtherLogin(statement: SQL) {
 let runtimePool: pg.Pool | undefined;
 let runtimeDb: NodePgDatabase;
 
-// Vitest evaluates the suite gate during collection. Gate only on database reachability
-// so a missing trigger fails the suite.
+// The gate checks database reachability only: a missing trigger must fail the suite.
 const guardSuiteReady = await (async () => {
   try {
-    // Open the GRANT layer wide, as a `permission=all` reconcile would; otherwise the grant
-    // rejects the write first and the trigger is never exercised.
+    // Open every grant, like a `permission=all` reconcile: a closed grant rejects the write before the trigger runs.
     await adminDb.execute(sql`GRANT USAGE ON SCHEMA public TO runtime_role`);
     for (const tableName of guardedTables) await adminDb.execute(sql.raw(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tableName} TO runtime_role`));
     await adminDb.execute(sql`GRANT SELECT, INSERT, UPDATE, DELETE ON users TO runtime_role`);
@@ -69,7 +65,7 @@ const guardSuiteReady = await (async () => {
 
 afterAll(async () => {
   if (runtimePool) {
-    // The grants a release gives, from none.
+    // Resets the grants to what a release gives.
     await adminDb.execute(sql.raw(runtimeGrantsSql())).catch(() => {});
     await runtimePool.end().catch(() => {});
   }
@@ -78,8 +74,7 @@ afterAll(async () => {
   await adminDb.execute(sql`DELETE FROM actors WHERE id = ${TEST_USER}`).catch(() => {});
 });
 
-// Runtime writes must remain blocked even when database grants are open. Runtime reads
-// and owner-driven `ON DELETE CASCADE` must continue to work.
+// Runtime writes stay blocked with the grants open; runtime reads and the owner's `ON DELETE CASCADE` still work.
 (guardSuiteReady ? describe : describe.skip)('admin-only write guard', () => {
   beforeAll(async () => {
     await adminDb.execute(sql`DELETE FROM actors WHERE id = ${TEST_USER}`);
@@ -128,7 +123,7 @@ afterAll(async () => {
     expect(survived.rows).toHaveLength(1);
   });
 
-  // `DEFAULT VALUES` names no column and a row trigger fires before any NOT NULL check: one statement probes every table.
+  // A row trigger fires before any NOT NULL check: one `DEFAULT VALUES` insert probes every table.
   it.each(historyTables)('blocks runtime_role from inserting into %s, even with the grant open', async (tableName) => {
     const message = await rejectionMessage(runtimeDb.execute(sql.raw(`INSERT INTO ${tableName} DEFAULT VALUES`)));
     expect(message).toMatch(/not writable by runtime_role/);
@@ -167,8 +162,7 @@ afterAll(async () => {
   });
 
   it('does not break the ON DELETE CASCADE from users', async () => {
-    // The cascade deletes system_roles as the referencing table's owner; the guard must not fire
-    // or account deletion breaks for every user holding a system role.
+    // The cascade runs as the table owner: if the guard fired, no user holding a system role could be deleted.
     await expect(runtimeDb.execute(sql`DELETE FROM users WHERE id = ${TEST_USER}`)).resolves.toBeDefined();
 
     const orphaned = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM system_roles WHERE user_id = ${TEST_USER}`);

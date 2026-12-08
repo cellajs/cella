@@ -22,9 +22,8 @@ const deletedKeys = () => vi.mocked(deleteStoredObjects).mock.calls.flatMap(([, 
 const deletedPrefixes = () => vi.mocked(deleteStoredPrefix).mock.calls.map(([bucket, prefix]) => `${bucket}:${prefix}`);
 
 /**
- * The cleanup job deletes stored files, which nothing recovers after the buckets' own expiry. It must reach the files of
- * a row however the row left (a purge, a hand-written delete, an organization's cascade) and take only what that row
- * alone named under its organization's prefix.
+ * The job deletes a removed row's files for good, however the row left.
+ * It takes only keys that row alone named under its organization's prefix.
  */
 describe('Deleted storage', async () => {
   const call = await createAppClient();
@@ -50,7 +49,7 @@ describe('Deleted storage', async () => {
     return { tenant, keyOf, insert };
   };
 
-  // One run takes the queue's oldest batch, so rows other files in this worker queued would crowd out this file's.
+  // A run takes the oldest batch only: rows queued by other files in this worker would crowd out this file's.
   beforeEach(async () => {
     await db.delete(deletedStorageTable);
     vi.mocked(deleteStoredObjects).mockClear();
@@ -65,7 +64,7 @@ describe('Deleted storage', async () => {
   it("deletes a purged or dropped row's files and documents, never a key a live row or a seed names", async () => {
     const { tenant, keyOf, insert } = await seed('deleted-storage');
     const expiredAt = new Date(Date.now() - (appConfig.retention.deletedItemsDays + 1) * 86_400_000).toISOString();
-    // Fresh: where attachments are an owned embedding, retention collects an old row no host names
+    // A fresh row: retention collects an old row no host names when attachments are an owned embedding.
     await insert({ original: keyOf('shared.pdf') }, { createdAt: getIsoDate() });
     await insert({ original: keyOf('gone.pdf'), preview: keyOf('shared.pdf') }, { deletedAt: expiredAt, seq: 5 });
     await insert({ original: 'seed/v1/notes/original.txt' }, { deletedAt: expiredAt, seq: 6 });
@@ -107,7 +106,7 @@ describe('Deleted storage', async () => {
     const banner = keyOf('banner.webp');
     const bannerUrl = `${appConfig.s3.publicCDNUrl}/${banner}`;
     await db.update(organizationsTable).set({ bannerUrl }).where(eq(organizationsTable.id, tenant.organization.id));
-    // An attachment stands in for any row of the organization that names its banner, a sub-channel's image included.
+    // The attachment stands in for any row of the organization that names its banner.
     const attachment = await insert({ original: banner, thumbnail: keyOf('thumbnail.webp') }, { bucketName: appConfig.s3.publicBucketName });
 
     await db.delete(attachmentsTable).where(eq(attachmentsTable.id, attachment));

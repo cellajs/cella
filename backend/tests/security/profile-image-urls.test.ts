@@ -15,11 +15,7 @@ const cdn = appConfig.s3.publicCDNUrl;
 const imageUrlsOf = async (userId: string) =>
   (await db.select({ thumbnailUrl: usersTable.thumbnailUrl, bannerUrl: usersTable.bannerUrl }).from(usersTable).where(eq(usersTable.id, userId)))[0];
 
-/**
- * Avatars and banners render as `<img src>` in every viewer's browser. Only the app's own CDN may serve them, so a
- * user cannot make each viewer's browser call a server of the user's choosing (a tracking pixel that logs who looked).
- * The origin check and its bypass forms are covered in shared/src/is-cdn-url.test.ts and url-origin.test.ts.
- */
+/** Only the app's CDN may serve an avatar or banner: a user's own host would log each viewer, as a tracking pixel. */
 describe('Profile image URLs', async () => {
   const call = await createAppClient();
 

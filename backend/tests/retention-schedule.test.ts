@@ -5,10 +5,7 @@ import { copyRules, expiryRules, partitionConfigs, sweepRules, tenantPeriods, to
 // Values no config holds, so a rendered condition shows which of them it reads.
 const probe = { after: "interval '987654 days'", cap: 876543 };
 
-/**
- * The retention schedule in the spec states only what the code applies: every period of `appConfig.retention` is read
- * by a rule, and every sweep rule renders its SQL from the period and the cap it names.
- */
+/** The retention schedule in the spec states only what the code applies. */
 describe('retention rules', () => {
   it('read every period of appConfig.retention', () => {
     const read = new Set<string | null>([

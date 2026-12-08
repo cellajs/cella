@@ -6,8 +6,7 @@ import { toClientError } from '#/lib/error';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';
 import { failedInsertReason, failRequestInserts } from './helpers';
 
-// The backend's event log (`baseLog`, which `log` and `toClientError` write through), built the way the app builds it
-// but writing its lines here.
+// The backend's `baseLog`, built the way the app builds it but writing its lines to `logged`.
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
@@ -22,11 +21,7 @@ vi.mock('#/lib/pino', async (importOriginal) => {
   return { ...actual, baseLog: createLog(logger) };
 });
 
-/**
- * A failed query's error carries its SQL and every value it bound, in its message and stack and as `params`: request
- * values, email addresses, a token looked up by its value. The error log line and the request span's exception event
- * keep only what the database said.
- */
+/** A failed query's error carries its bound values: the log line and span event keep only what the database said. */
 describe('failed queries in telemetry', () => {
   const exported: ExportedSpan[] = [];
   // Built at run time: the test proves this value never leaves the process.
@@ -77,10 +72,7 @@ describe('failed queries in telemetry', () => {
   });
 });
 
-/**
- * A constraint violation answers 409 without a query to redact, and its `detail` quotes the row it refused: a unique
- * violation names the value that collided. The error log line keeps the database's code and constraint only.
- */
+/** A unique violation's `detail` names the colliding value: the error log line keeps only the code and constraint. */
 describe('refused writes in the error log', () => {
   it("must not log a colliding value via a database error's detail", () => {
     // Built at run time: the test proves this value never reaches a log line.

@@ -14,10 +14,7 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/**
- * Fails the query that reads a session by its token's hash, as a database outage would: the first `skip` such lookups
- * pass, the next one throws.
- */
+/** Makes the session lookup by token hash throw once, as in a database outage, after `skip` lookups pass. */
 const failSessionLookup = ({ skip = 0 } = {}) => {
   const select = db.select.bind(db);
   let seen = 0;
@@ -30,11 +27,7 @@ const failSessionLookup = ({ skip = 0 } = {}) => {
   }) as unknown as typeof db.select);
 };
 
-/**
- * A session is its cookie's random token: the database keeps only the token's hash and the auth cache is keyed by that
- * hash. Signing a cookie (a leaked `COOKIE_SECRET`) or reading a sessions row therefore never yields a session, and a
- * cached entry answers only to the token itself, and only until the session expires.
- */
+/** A leaked `COOKIE_SECRET` or a read sessions row never yields a session: only the token's hash is kept. */
 describe('session model', async () => {
   const call = await createAppClient();
 
@@ -80,7 +73,7 @@ describe('session model', async () => {
     const user = await createTestUser('outage@security-test.com');
     const session = await insertSession(user);
 
-    // The cookie holds the only copy of the token: a lookup that fails must leave it in place.
+    // The cookie holds the only copy of the token: a failed lookup must not clear the cookie.
     const lookup = failSessionLookup();
     const { response } = await me(session.cookie);
     lookup.mockRestore();

@@ -11,8 +11,6 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-// Verifies the view-driven catchup contract end-to-end (sequence sync): signal versions
-// via organizations.signals, product sync via a frontier answer per organization view.
 describe('Catchup (view-driven, sequence)', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;

@@ -18,7 +18,6 @@ describe.skipIf(!second)('Organization default language', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** An organization with the given languages and the headers of its admin. */
   const seed = async (languageCodes: Language[], defaultLanguageCode: Language) => {
     const organization = await createTestOrganization({ languageCodes, defaultLanguageCode });
     const admin = await createOrganizationAdminUser('default-language-admin@example.test', organization.id, adminRole, organization.tenantId);

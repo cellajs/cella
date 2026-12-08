@@ -9,7 +9,7 @@ import { writeTransaction } from '#/db/write-transaction';
 // requestTransaction reads only `var.db` and `var.tenantId`; the rest of a request context is absent (test mock).
 const ctxWith = (db: DbOrTx, tenantId: string) => ({ var: { db, tenantId } }) as unknown as ActorContext;
 
-/** The server process behind this context's connection: equal pids mean one connection, so one transaction. */
+/** The connection's server process: equal pids mean one connection and one transaction. */
 const backendPid = async (db: DbOrTx) => {
   const { rows } = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
   return rows[0].pid;
@@ -21,9 +21,9 @@ const includeDeletedSetting = async (db: DbOrTx) => {
 };
 
 /**
- * A tenant helper called inside a tenant transaction must not begin a second connection: a nested operation there
- * cannot see the outer transaction's uncommitted rows and survives its rollback, which breaks every module hook
- * (`onDemoCreated`) that calls an operation opening its own transaction. Apps hang their hooks on this contract.
+ * A tenant helper inside a tenant transaction runs on the transaction's connection and sees its uncommitted rows.
+ * Module hooks such as `onDemoCreated`, in apps too, depend on this.
+ * An operation on a second connection would survive the outer transaction's rollback.
  */
 describe('joining an open tenant transaction', () => {
   it('runs a same-tenant read or write on the open connection', async () => {

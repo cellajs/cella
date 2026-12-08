@@ -22,10 +22,7 @@ assumeMembersReadPeople();
 
 type UserRow = { id: string; role?: string | null };
 
-/**
- * The user list reaches every user sharing an organization with the caller. Which of them holds a system role is a
- * system admin's to know: shown to anyone else, as a field, a filter or a sort, it lists the system admins.
- */
+/** Only a system admin sees who holds a system role: a role field, filter or sort would list the system admins. */
 describe('System roles in the user list', async () => {
   const call = await createAppClient();
   let member: { id: string; sessionCookie: string };
@@ -37,11 +34,11 @@ describe('System roles in the user list', async () => {
   };
 
   beforeAll(async () => {
-    // A system admin lists every user, so one left by an earlier file in this worker would join the lists below.
+    // A system admin lists every user: a user left by an earlier file in this worker would join the lists below.
     await clearSecurityTestData();
     const organization = await createTestOrganization();
     member = await createOrgUser(call, organization.tenantId, organization.id, 'role-list-member');
-    // A system admin who is also a member here, so the member's list includes them.
+    // The system admin is also a member here: the member's list includes them.
     sysAdmin = await createOrgUser(call, organization.tenantId, organization.id, 'role-list-sysadmin');
     await getAdminDb('test setup').insert(systemRolesTable).values({ userId: sysAdmin.id, role: 'admin', createdAt: mockPastIsoDate() });
     // The role counts only for an account with a second factor.

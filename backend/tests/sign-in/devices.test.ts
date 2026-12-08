@@ -32,7 +32,7 @@ const browser = (deviceId = nanoid(24)): SignInContext => ({
   deviceId,
 });
 
-/** Marks the account as one that has signed in before; createTestUser leaves lastSignInAt empty. */
+/** `createTestUser` leaves `lastSignInAt` empty. */
 const seedEarlierSignIn = (userId: string) =>
   db
     .update(actorsTable)
@@ -41,13 +41,11 @@ const seedEarlierSignIn = (userId: string) =>
 
 const devicesOf = (userId: string) => db.select().from(devicesTable).where(eq(devicesTable.userId, userId));
 
-/** Statics of every new sign-in notice handed to the mailer. */
 const notices = () =>
   sentMails()
     .map(({ statics }) => statics as { type: string; details: Record<string, string> })
     .filter((statics) => statics.type === 'new-sign-in');
 
-/** A full sign-in without a request: the session, then the notice its new device calls for. */
 const signIn = async (user: Awaited<ReturnType<typeof createTestUser>>, context: SignInContext, strategy: AuthStrategy = 'passkey') => {
   const { newDevice } = await createSession(user, context, strategy);
   if (newDevice) await notifyNewSignIn({ user, strategy, newDevice });
@@ -128,7 +126,7 @@ describe('new sign-in notice', () => {
     const context = browser();
 
     await signIn(user, context, strategy);
-    // The browser proved itself through the inbox, so a later passkey sign-in from it is familiar.
+    // The inbox sign-in enrolls the browser: a later passkey sign-in from the same browser is not new.
     const later = await signIn(user, context, 'passkey');
 
     expect(later).toBeNull();
@@ -160,8 +158,7 @@ describe('new sign-in notice', () => {
 describe('new sign-in notice through the sign-in endpoint', async () => {
   const call = await createAppClient();
 
-  // A GitHub sign-in that continues into its MFA challenge: the notice names the method, and a method through the
-  // inbox (magic link) would send no notice at all.
+  // A GitHub sign-in through its MFA challenge: a sign-in through the inbox would send no notice.
   const signInWithMfa = async (user: { id: string; email: string }, deviceCookie?: string) => {
     const mfaToken = await createMfaToken(user, 'github');
     const cookies = [authCookie('confirm-mfa', mfaToken), deviceCookie].filter(Boolean).join('; ');
@@ -179,7 +176,7 @@ describe('new sign-in notice through the sign-in endpoint', async () => {
     expect(notices()[0].details.strategy).toBe('GitHub');
 
     await signInWithMfa(user, deviceCookie);
-    // Let a wrongly sent second notice surface before asserting there is none.
+    // Wait for a wrongly sent second notice to arrive before asserting there is none.
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(notices()).toHaveLength(1);

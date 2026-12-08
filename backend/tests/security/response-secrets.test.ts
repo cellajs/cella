@@ -15,10 +15,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * The table of each `secretColumns` entry, found by name in the `*-db.ts` files drizzle-kit reads: a table an app adds to
- * the registry needs no import here.
- */
+/** Finds each `secretColumns` table by name in the `*-db.ts` files: a table an app registers needs no import here. */
 async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
   const srcDir = path.resolve(import.meta.dirname, '../../src');
   const byName = new Map<string, PgTable>();
@@ -38,7 +35,6 @@ async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
 
 let secretTables: [SecretColumnTable, PgTable][] = [];
 
-/** Every value stored in a secret column at this moment, by table. */
 async function storedSecrets() {
   const stored = {} as Record<SecretColumnTable, string[]>;
   for (const [name, table] of secretTables) {
@@ -61,11 +57,7 @@ interface Case {
   shows: () => string[];
 }
 
-/**
- * Response schemas omit every `secretColumns` entry (db/utils/drizzle-schema.ts), and in tests an answer with a member
- * its schema does not declare answers 500 (`x-routes.ts`). These routes answer secret material by design, under fields
- * their schemas declare: each case reads the raw body and looks in it for every value stored in a secret column.
- */
+/** These routes answer secret material by design, yet none may send a value stored in a secret column. */
 describe('Secret columns in responses', async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
@@ -77,7 +69,6 @@ describe('Secret columns in responses', async () => {
 
   const serviceAccounts = () => `/tenants/${organization.tenantId}/organizations/${organization.id}/service-accounts`;
 
-  /** A raw request as the admin that hands its body to `keep`, which stores the ids a later case needs. */
   const sendAndKeep = async (path: string, init: { method: string; body?: unknown }, keep: (body: Record<string, unknown>) => void) => {
     const result = await rawJsonRequest(path, admin.sessionCookie, init);
     if (result.status < 300) keep(result.body as Record<string, unknown>);
@@ -106,7 +97,7 @@ describe('Secret columns in responses', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  // In order: the roll reads the key the first case created.
+  // Order matters: the second case rolls the key the first case creates.
   const cases: Case[] = [
     {
       route: 'POST service-accounts',

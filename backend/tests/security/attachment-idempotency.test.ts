@@ -20,9 +20,8 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 type Created = { results: { id: string; createdBy: { id: string } | null }[]; rejectedIds: string[] };
 
 /**
- * A replayed create answers with the rows its first attempt wrote, before the CDC worker saw them (the suite runs without
- * it), and a resent delete as its first attempt did. Row and mutation ids travel in sync payloads, so another member can
- * learn them: their replay must never return someone else's rows, nor count someone else's delete as theirs.
+ * Row and mutation ids travel in sync payloads, where another member can learn them.
+ * A replay must never return someone else's rows, nor count someone else's delete as the caller's.
  */
 describe('Idempotent attachment creates and deletes', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
@@ -35,7 +34,6 @@ describe('Idempotent attachment creates and deletes', async () => {
   let owner: { id: string; sessionCookie: string };
   let other: { id: string; sessionCookie: string };
 
-  /** A create body for an upload in `home`, sent as the sync mutation `mutationId`. */
   const bodyFor = (id: string, mutationId: string, home = plan) =>
     attachmentBody(id, home, {
       bucketName: appConfig.s3.privateBucketName,
@@ -56,7 +54,6 @@ describe('Idempotent attachment creates and deletes', async () => {
     return { status: response.status, body: error, data: created?.results ?? [], rejectedIds: created?.rejectedIds ?? [] };
   };
 
-  /** A delete of `ids`, sent as the sync mutation `mutationId`. */
   const remove = async (as: { sessionCookie: string }, ids: string[], mutationId: string) => {
     const { data, response } = await call(batchDeleteAttachments, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
@@ -76,7 +73,6 @@ describe('Idempotent attachment creates and deletes', async () => {
     return total;
   };
 
-  /** Sets the tenant's attachment quota for the rest of the test. */
   const limitAttachments = async (quota: number) => {
     const { tenantId } = organization;
     const [tenant] = await adminDb.select().from(tenantsTable).where(eq(tenantsTable.id, tenantId));
@@ -127,7 +123,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     const ownersId = generateId();
     expect((await create(owner, bodyFor(ownersId, generateId()))).status).toBe(201);
 
-    // The id is refused as any taken id is: nothing created, nothing of the row returned.
+    // Refused like any taken id: nothing is created and nothing of the row is returned.
     const { status, data, rejectedIds } = await create(other, bodyFor(ownersId, generateId()));
     expect(status).toBe(200);
     expect(data).toEqual([]);
@@ -161,7 +157,6 @@ describe('Idempotent attachment creates and deletes', async () => {
     const first = generateId();
     expect((await create(owner, bodyFor(first, generateId()))).status).toBe(201);
 
-    // A retry that adds a file, under a new mutation id: the repeated row comes back, the new one is created.
     const second = generateId();
     const { status, data } = await create(owner, [bodyFor(first, generateId()), bodyFor(second, generateId())]);
     expect(status).toBe(201);
@@ -208,7 +203,7 @@ describe('Idempotent attachment creates and deletes', async () => {
   it('refuses a create past the tenant quota with 403 restrict_by_app, and still answers a replay of rows it wrote', async () => {
     const body = bodyFor(generateId(), generateId());
     expect((await create(owner, body)).status).toBe(201);
-    // The stored row counts before the CDC worker (absent here) has counted it: 1 stored and 2 more pass a quota of 2.
+    // The stored row counts though CDC (absent here) never counted it: 1 stored and 2 more exceed a quota of 2.
     await limitAttachments(2);
 
     const overQuota = await call(batchCreateAttachments, {
@@ -253,8 +248,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect(data.map((row) => row.id).sort()).toEqual(batch.map((item) => item.id).sort());
   });
 
-  // A delete whose answer was lost is sent again: the rows it deleted no longer resolve, so it was refused with a 403,
-  // and the client put them back and dropped a delete that had happened.
+  // A resent delete must not answer 403 for rows its first attempt deleted: the client would put them back.
   it('answers a delete sent again as its first attempt, refusing a row another delete removed both times', async () => {
     const [removedBefore, removedNow] = [generateId(), generateId()];
     for (const id of [removedBefore, removedNow]) expect((await create(owner, bodyFor(id, generateId()))).status).toBe(201);

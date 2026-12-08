@@ -40,7 +40,6 @@ describe('OAuth authorization server', async () => {
     return { org, user, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
-  /** An organization with its admin, and a service account there whose key is its client secret (D12). */
   async function serviceAccountClient() {
     const ctx = await orgWithAdmin();
     return { ...ctx, ...(await serviceAccountWithKey(ctx.org, ctx.user.sessionCookie)) };
@@ -74,7 +73,7 @@ describe('OAuth authorization server', async () => {
     const token = await verifyAccessToken(String(body.access_token), { tenantId: client.org.tenantId });
     expect(token).toMatchObject({ kind: 'service', actorId: client.clientId, tenantId: client.org.tenantId, scopes: ['attachment:read'] });
 
-    // Scheme, host and tenant id in capitals name the same resource, and the token carries the audience the guards build.
+    // Scheme, host and tenant id in capitals name the same resource; the token carries the audience the guards build.
     const shouted = `${appConfig.backendUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/tenants/${client.org.tenantId.toUpperCase()}`;
     const capitals = await clientCredentials(client, { scope: 'attachment:read', resource: shouted });
     expect(capitals.status).toBe(200);
@@ -140,8 +139,7 @@ describe('OAuth authorization server', async () => {
     expect(await challenge('other01', bearerHeaders(String(body.access_token)))).toBe(
       `Bearer error="invalid_token", error_description="invalid_token", resource_metadata="${metadata('other01')}"`,
     );
-    // A tenant id with a control character, a quote or a non-ASCII letter goes percent-encoded into the header, which
-    // a raw one would end or break: the answer stays a 401, never a 500, and no parameter is added.
+    // A hostile tenant id goes percent-encoded into the header: the answer stays a 401 and gains no parameter.
     for (const hostile of ['a\nb', 'a\r\nb', 'a", error="x', 'ä']) {
       expect(await challenge(hostile, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(hostile)}"`);
     }
@@ -179,7 +177,7 @@ describe('OAuth authorization server', async () => {
       expect(claims.amr).toEqual(expect.arrayContaining(['mfa']));
       expect(claims.auth_time).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
 
-      // A session an institution's asserted MFA stepped up meets the factor tier too, and its tokens say so.
+      // A session stepped up by an institution's asserted MFA also meets the factor tier, and its tokens say so.
       const { cookie } = await insertTestSession(user, { authStrategy: 'surfconext', steppedUpVia: 'sso' });
       const federated = await authorizationCodeToken(oauth.issuer, {
         clientId,

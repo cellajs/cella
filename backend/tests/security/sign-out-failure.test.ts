@@ -7,10 +7,10 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 import { insertSession, warmSession } from './session-helpers';
 
-/** The sign-out write that fails next, as an exhausted pool would make it; null runs every write as usual. */
+/** The sign-out write that fails next; null runs every write as usual. */
 const nextFailure = vi.hoisted(() => ({ write: null as 'revoke' | null }));
 
-/** Throws the pool's timeout once for `write` when it is the failure asked for. */
+/** Throws the pool's timeout once when `write` is the next failure. */
 const failIfAsked = (write: 'revoke') => {
   if (nextFailure.write !== write) return;
   nextFailure.write = null;
@@ -36,9 +36,8 @@ afterEach(async () => {
 });
 
 /**
- * A sign-out that fails must not read as one: a cookie deleted while its session still works leaves the row live for
- * anyone who copied the cookie, and the browser no way to end it. Every write runs first, so a failure keeps every
- * cookie and a retry signs out.
+ * A failed sign-out keeps the cookie: the browser needs the cookie to end the still live session.
+ * Every sign-out write runs before any cookie is deleted.
  */
 describe('A sign-out that fails', async () => {
   const call = await createAppClient();

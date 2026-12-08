@@ -17,15 +17,10 @@ const scannerHeaders = {
   'x-forwarded-for': '203.0.113.7',
 };
 
-/**
- * A mail scanner or a link preview fetches an invitation or address verification link before its owner does. A GET,
- * and a HEAD that runs the GET handler, only hold the link for the app's confirm page, whose POST redeems it, so the
- * owner who opens the link afterwards still can.
- */
+/** A scanner's GET or HEAD of a held link redeems nothing: only the confirm page's POST redeems it. */
 describe('invitation and verification links fetched by a scanner', () => {
   const address = (label: string) => `${label}-${nanoid(6)}@security-test.com`.toLowerCase();
 
-  /** A scanner's HEAD and GET of the link: each answers with the confirm page and redeems nothing. */
   const scan = async (type: HeldLinkKind, rawToken: string) => {
     const { baseApp } = await import('#/routes');
     for (const method of ['HEAD', 'GET']) {

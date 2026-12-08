@@ -41,8 +41,8 @@ const lockoutMailsTo = (email: string) => mailsTo(email).filter(({ statics }) =>
 const magicLinkMailsTo = (email: string) => mailsTo(email).filter(({ template }) => template === magicLinkEmail);
 
 /**
- * Failure budgets end a guessing run: after the configured number of failures the next attempt is refused with 429,
- * even when it would succeed. Every other backend test mocks the limiters, so this file is where they are proven.
+ * After the configured number of failures the next attempt is refused with 429, even one that would succeed.
+ * Every other backend test mocks the limiters: this file is where they are proven.
  */
 describe('brute-force budgets', async () => {
   const call = await createAppClient();
@@ -52,7 +52,7 @@ describe('brute-force budgets', async () => {
   it('must not keep mailing an address magic links via /auth/send-magic-link from ever new client addresses', async () => {
     const owner = await createTestUser(`magic-limit-${nanoid(8)}@security-test.com`.toLowerCase());
     const other = await createTestUser(`magic-other-${nanoid(8)}@security-test.com`.toLowerCase());
-    /** A request for a link to `email`, each from a client address of its own: the budget is the mailbox's. */
+    /** Each request comes from a new client address: the budget is the mailbox's. */
     const request = (email: string) => call(sendMagicLink, { body: { email }, headers: fromIp(randomIp()) });
 
     for (let attempt = 0; attempt < 3; attempt++) expect((await request(owner.email)).response.status).toBe(204);
@@ -76,12 +76,12 @@ describe('brute-force budgets', async () => {
 
     for (let attempt = 0; attempt < 3; attempt++) {
       await request(account);
-      // Each link goes out after its answer and deletes the address's one before, so the newest is the last one mailed to it.
+      // Each link goes out after its answer and deletes the address's previous link: the newest is the last mailed.
       await waitForMail(() => expect(magicLinkMailsTo(account)).toHaveLength(attempt + 1));
       await request(nobody);
     }
 
-    // The owner opens the newest link in another browser and confirms it there, as the refusal's text suggests.
+    // Following the refusal's text, the account holder opens and confirms the newest link in another browser.
     const opened = await call(invokeToken, { path: { kind: 'magic', token: mailedLink('magicLinkUrl', account).token }, headers: defaultHeaders });
     const held = setCookiePair(opened.response, 'magic-pending') ?? '';
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
@@ -157,7 +157,7 @@ describe('brute-force budgets', async () => {
     const ip = randomIp();
     const known = await createTestUser(`known-${nanoid(6)}@security-test.com`.toLowerCase());
 
-    // Every lookup counts, whatever it answers: a hit as much as a miss.
+    // Every lookup counts, a hit as much as a miss.
     for (let attempt = 0; attempt < 30; attempt++) {
       const email = attempt % 2 ? known.email : `nobody-${nanoid(6)}@security-test.com`.toLowerCase();
       const { response } = await call(checkEmail, { body: { email }, headers: fromIp(ip) });
@@ -187,7 +187,7 @@ describe('brute-force budgets', async () => {
     const lookup = async () => (await call(checkEmail, { body: { email: known.email }, headers: fromIp(ip) })).response.status;
     const minutes = (count: number) => count * 60 * 1000;
 
-    // Only the clock moves: 30 lookups an hour, and the lookup past the budget starts no block that ends before the hour.
+    // 30 lookups an hour: a lookup past the budget starts no block that ends before the hour.
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const start = Date.now();
@@ -211,7 +211,6 @@ describe('brute-force budgets', async () => {
 
   it("must not keep guessing many accounts' second factors from one IP via totp-verification", async () => {
     const ip = randomIp();
-    /** A second-factor challenge of an account of its own, answered with `code` from `from`. */
     const answerFrom = async (from: string, code: string) => {
       const user = await createTotpUser(`totp-ip-${nanoid(8)}@security-test.com`);
       const Cookie = authCookie('confirm-mfa', await createMfaToken(user));
@@ -238,7 +237,6 @@ describe('brute-force budgets', async () => {
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(ip), Cookie } })).response.status;
     };
 
-    // A campus address: mistyped codes of several people, one sign-in that verifies (204), then more mistypes.
     for (let attempt = 0; attempt < 4; attempt++) expect(await answerFrom(wrongTotpCode())).toBe(401);
     expect(await answerFrom(totpCode())).toBe(204);
     for (let attempt = 0; attempt < 4; attempt++) expect(await answerFrom(wrongTotpCode())).toBe(401);
@@ -279,8 +277,7 @@ describe('brute-force budgets', async () => {
     const user = await createTotpUser(`totp-burst-${nanoid(8)}@security-test.com`);
     const cookie = authCookie('confirm-mfa', await createMfaToken(user));
 
-    // Twenty wrong codes at once, each from its own address, against an account with its whole budget left. A burst of
-    // this size overlaps the attempts closely enough that a budget counted by read-then-write lets more through.
+    // Twenty parallel attempts overlap enough that a budget counted by read-then-write lets more through.
     const statuses = await Promise.all(
       Array.from({ length: 20 }, async () => {
         const { response } = await call(signInWithTotp, { body: { code: wrongTotpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });
@@ -289,7 +286,6 @@ describe('brute-force budgets', async () => {
     );
     expect(statuses.filter((status) => status === 401)).toHaveLength(5);
     expect(statuses.filter((status) => status === 429)).toHaveLength(15);
-    // One lockout, one mail.
     expect(lockoutMailsTo(user.email)).toHaveLength(1);
 
     const { response } = await call(signInWithTotp, { body: { code: totpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });

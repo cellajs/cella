@@ -18,11 +18,7 @@ const description = (text: string) =>
 
 type Edited = { stx: { fieldTimestamps: Record<string, string> } };
 
-/**
- * An update merges its change with the stored row: the field timestamps that later decide which edit of a field wins.
- * Two updates of one row that overlap must each merge with the row as the other left it, or the later write stores
- * timestamps without the earlier one's.
- */
+/** Two overlapping updates of one row must not drop each other's field timestamps, which decide which edit wins. */
 describe('Overlapping edits of one attachment', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -48,8 +44,7 @@ describe('Overlapping edits of one attachment', async () => {
     const attachment = await seedAttachment(tenant, { description: description('before') });
     removals.push(attachment.remove);
 
-    // While the row is held both edits wait on it. Each reads the row only once the lock is its own, so the second
-    // one merges with what the first one stored.
+    // Each edit reads the row only once it holds the lock: the second merges with what the first stored.
     const holder = await holdAttachmentRow(attachment.id);
     const renaming = edit(attachment.id, 'name', 'renamed');
     const describing = edit(attachment.id, 'description', description('after'));

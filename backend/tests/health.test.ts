@@ -3,7 +3,7 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-// The real job store read, which a test can make fail once.
+// Keeps the real job store read; a test can make it fail once.
 vi.mock('#/lib/jobs-health', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/jobs-health')>();
   return { ...actual, readJobsHealth: vi.fn(actual.readJobsHealth) };
@@ -40,7 +40,7 @@ describe('Health endpoint', () => {
     expect(components).toHaveProperty('jobs');
     expect(['healthy', 'degraded']).toContain(components.jobs.status);
     expect(['healthy', 'unhealthy']).toContain(components.database.status);
-    // The answer is public: no count, measurement or diagnostic detail of any component.
+    // The response is public: it carries no count, measurement or diagnostic detail of any component.
     for (const component of Object.values(components)) expect(Object.keys(component).filter((key) => key !== 'reason')).toEqual(['status']);
   });
 
@@ -63,7 +63,7 @@ describe('Health endpoint', () => {
     socket.on = (event, handler) => {
       handlers[event] = handler;
     };
-    // A test double and a private entry: `accept` needs a real HTTP upgrade to get here.
+    // A cast to reach the private `handleConnection`: `accept` needs a real HTTP upgrade.
     (cdcWebSocketServer as unknown as { handleConnection: (ws: typeof socket) => void }).handleConnection(socket);
     const failure = { position: '0/1', count: 2, since: new Date().toISOString(), error: 'Failed query: select x from cdc_marker' };
     const payload = { status: 'degraded', reasons: ['reading_again'], details: { failure }, generation: 1 };
@@ -87,7 +87,7 @@ describe('Health endpoint', () => {
       },
       close: () => {},
     };
-    // A test double and a private entry: `accept` needs a real HTTP upgrade to get here.
+    // A cast to reach the private `handleConnection`: `accept` needs a real HTTP upgrade.
     (cdcWebSocketServer as unknown as { handleConnection: (ws: typeof socket) => void }).handleConnection(socket);
     const payload = {
       status: 'degraded',

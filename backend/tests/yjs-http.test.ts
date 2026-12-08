@@ -28,10 +28,10 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-// The real per-user limiter, so its 429 is proven here: every request in the file counts in its buckets.
+// Unmocked to prove the per-user limiter's 429: every request in this file counts in its buckets.
 vi.unmock('#/middlewares/rate-limiter/core');
 
-/** A gate an operation waits at, holding its transaction open, until released; `fail` then throws in that transaction. */
+/** A gate an operation waits at with its transaction open; after release, `fail` throws inside that transaction. */
 interface Hold {
   reached: () => void;
   release: Promise<void>;
@@ -40,7 +40,6 @@ interface Hold {
 
 /** When set, the next append waits here after inserting its row, before its transaction commits. */
 let appendHold: Hold | null = null;
-/** The options of every append, in order. */
 const appends: AppendYjsUpdateOpts[] = [];
 vi.mock('#/modules/yjs/operations/append-yjs-update', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/yjs/operations/append-yjs-update')>();
@@ -80,7 +79,7 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => {
   };
 });
 
-/** Arms `kind`'s gate: resolves `reached` once an operation waits at it, which `release` lets go. */
+/** Arms `kind`'s gate: `reached` resolves once an operation waits at it, and `release` lets that operation go. */
 function armHold(kind: 'append' | 'seed', { fail = false } = {}) {
   const reached = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
@@ -93,21 +92,17 @@ function armHold(kind: 'append' | 'seed', { fail = false } = {}) {
 const toBase64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
 const fromBase64url = (value: string) => new Uint8Array(Buffer.from(value, 'base64url'));
 
-/** The state vector of a client that holds nothing. */
 const emptyVector = Y.encodeStateVector(new Y.Doc());
 
-/** A client document holding `updates`. */
 const docOf = (...updates: Uint8Array[]) => {
   const doc = new Y.Doc();
   for (const update of updates) Y.applyUpdate(doc, update);
   return doc;
 };
 
-/** The text of each top-level block a document holds. */
 const textsOf = (state: Uint8Array) =>
   (JSON.parse(stateToBlocksJson(state)) as { content: { text?: string }[] }[]).map((block) => block.content.map((part) => part.text ?? '').join(''));
 
-/** The first text node of the editor's fragment: the first paragraph's. */
 function firstText(doc: Y.Doc): Y.XmlText {
   const find = (node: Y.XmlFragment | Y.XmlElement): Y.XmlText | null => {
     for (const child of node.toArray()) {
@@ -124,7 +119,6 @@ function firstText(doc: Y.Doc): Y.XmlText {
   return text;
 }
 
-/** A local edit: `text` typed at the start of the first paragraph, as the one update the edit makes. */
 function typeInto(doc: Y.Doc, text: string): Uint8Array {
   const before = Y.encodeStateVector(doc);
   firstText(doc).insert(0, text);
@@ -135,9 +129,8 @@ function typeInto(doc: Y.Doc, text: string): Uint8Array {
 const blockGroups = (state: Uint8Array) => docOf(state).getXmlFragment(yjsFragmentName).length;
 
 /**
- * Yjs over HTTP: a client that cannot reach the relay pulls and pushes through the API. Both routes authorize as the
- * token route does; a pull seeds a document never opened, and a push appends through the log's one way in, notifying
- * the relays only once it committed. Yjs rows sit under RLS, so they are arranged and read on the admin connection.
+ * Pull and push for a client that cannot reach the relay; both routes authorize like the token route.
+ * Yjs rows sit under RLS, and the tests arrange and read them on the admin connection.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
@@ -166,7 +159,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       headers: headers(cookie),
     });
 
-  /** A pull's answer, decoded; fails the test on a refusal. */
   const pulled = async (answer: ReturnType<typeof pull>) => {
     const { data, response } = await answer;
     expect(response.status).toBe(200);
@@ -175,7 +167,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     return { generation, update: fromBase64url(update), stateVector: fromBase64url(stateVector) };
   };
 
-  /** An attachment in `tenant` holding `description`, created by `createdBy` (the tenant's user by default). */
+  /** An attachment in `tenant` holding `description`; `createdBy` defaults to the tenant's user. */
   const arrange = async (description: string | null, { tenant = owner, createdBy }: { tenant?: TestTenant; createdBy?: string } = {}) => {
     const attachment = await seedAttachment(tenant, { createdBy, description: '', members: tenant === owner ? [member.id] : [] });
     await adminDb.update(attachmentsTable).set({ description }).where(eq(attachmentsTable.id, attachment.id));
@@ -187,7 +179,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     return attachment;
   };
 
-  /** The document as stored: its generation, its log oldest first, and base and log merged. */
   const stored = async (entityId: string) => {
     const [document] = await adminDb
       .select({ state: yjsDocumentsTable.state, generation: yjsDocumentsTable.generation })
@@ -203,10 +194,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     return { generation: document?.generation ?? null, rows, state };
   };
 
-  /** The notices heard for one document. */
   const heardFor = (entityId: string) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
 
-  /** Returns once a notification sent now is heard: notifications arrive in commit order, so every earlier one has too. */
+  /** Waits until every notification committed before now is heard: Postgres delivers them in commit order. */
   const barrier = async () => {
     const token = `barrier-${randomUUID()}`;
     await adminDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
@@ -285,7 +275,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     });
 
     it('must not open a document over a description that does not convert: 400, and nothing is seeded', async () => {
-      // A block type the server's schema lacks, as a newer client could write: an empty seed would replace it at the next write.
+      // A block type only a newer client knows: an empty seed would replace that block at the next write.
       const attachment = await arrange(JSON.stringify([{ id: 'x', type: 'no-such-block', props: {}, content: [], children: [] }]));
       await expectRefusal(await pull(owner.sessionCookie, attachment.id), 400, 'invalid_request');
       expect((await stored(attachment.id)).generation).toBeNull();
@@ -368,7 +358,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const gate = armHold('append');
       const pushing = push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'one '));
       await gate.reached;
-      // The append notifies nothing in its transaction, so the commit never queues behind the database-wide notify lock.
+      // No notify inside the append's transaction: its commit never queues behind the database-wide notify lock.
       expect(appends.at(-1)).toMatchObject({ userId: owner.user.id, generation, notify: false });
       // The row is inserted and its transaction still open: no one sees it, and no relay hears of it.
       await barrier();
@@ -381,7 +371,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       await barrier();
       expect(heardFor(attachment.id)).toEqual([{ tenantId: owner.tenantId, entityType: 'attachment', entityId: attachment.id, logIds: [first.id] }]);
 
-      // Each request sends its own: two pushes, two notifications, each with its row.
+      // Two pushes send two notifications, each naming its own row.
       expect((await push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'two '))).response.status).toBe(200);
       expect((await push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'three '))).response.status).toBe(200);
       const rows = (await stored(attachment.id)).rows;
@@ -439,7 +429,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect(membersOf(answer.error)).toEqual({ generation: null });
       expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
 
-      // The client's recovery: pull, then post again in the generation the pull named.
       const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       expect((await push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'then '))).response.status).toBe(200);
     });
@@ -466,7 +455,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const own = await arrange(paragraph('theirs'), { createdBy: limited.id });
       expect((await pull(limited.sessionCookie, own.id)).response.status).toBe(200);
 
-      // The budget is spent, by pulls and pushes alike.
       const key = `${yjsHttpLimiter.keyPrefix}:${subjectSegment('actorId', limited.id)}`;
       const [bucket] = await adminDb
         .update(rateLimitsTable)
@@ -487,7 +475,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     const gate = armHold('append');
     const pushing = push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'late '));
     await gate.reached;
-    // The delete retires the document in its transaction: its delete of the document row waits for the push's key share.
+    // The deletion retires the document in its transaction: deleting the document row waits for the push's key share.
     const deleting = call(batchDeleteAttachments, {
       path: ownScope(),
       body: { ids: [attachment.id], stx: { mutationId: generateId(), sourceId: 'yjs-http' } },
@@ -506,7 +494,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   });
 
   describe('a seed against an outside write (34)', () => {
-    /** A REST write of the description, as an outside write makes it. */
+    /** An outside write: a REST update of the description. */
     const put = (entityId: string, description: string) =>
       call(updateAttachment, {
         path: { ...ownScope(), attachmentId: entityId },
@@ -550,7 +538,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect(textsOf(first.update)).toEqual(['old']);
       expect((await writing).response.status).toBe(200);
 
-      // The write is a server-origin row of the seeded document, which the client's next pull brings.
+      // The write is a server-origin row in the seeded document; the client's next pull brings that row.
       const after = await stored(attachment.id);
       expect(after.generation).toBe(first.generation);
       expect(after.rows.map((row) => row.userId)).toEqual([null]);
