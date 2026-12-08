@@ -27,9 +27,10 @@ type IncidentReason = Incident['reason'];
 
 /**
  * What an incident says besides its reason: the failure the worker read again from when its slot was lost, what a
- * verify found different, and the commit times between which changes got no activity.
+ * verify found different, the transaction a discard dropped and its changes per table, and the commit times between
+ * which changes got no activity.
  */
-type IncidentDetails = Pick<Incident, 'positionFrom' | 'error' | 'corrections' | 'unrecordedFrom' | 'unrecordedUntil'>;
+type IncidentDetails = Pick<Incident, 'positionFrom' | 'error' | 'xid' | 'discardedChanges' | 'corrections' | 'unrecordedFrom' | 'unrecordedUntil'>;
 
 /**
  * Compares the stored counters with a count from the tables taken at one snapshot. A plain count must equal what was

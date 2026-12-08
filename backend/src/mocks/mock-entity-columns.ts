@@ -44,7 +44,6 @@ type MockProductColumns<T extends ProductEntityType> = MockTenantEntityColumns<T
   updatedBy: string | null;
   deletedAt: string | null;
   deletedBy: string | null;
-  public: boolean;
   seq: number;
 };
 
@@ -62,20 +61,20 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
     updatedBy: options.updatedBy === undefined ? createdBy : options.updatedBy,
     deletedAt: options.deletedAt ?? null,
     deletedBy: options.deletedBy ?? null,
-    public: options.public ?? false,
     seq: options.seq ?? faker.number.int({ min: 1, max: 500 }),
   };
 };
 
+/** Mirrors `shareColumns`, for a row that is not shared. */
+export const mockShareColumns = () => ({ shareCode: null, shared: false, sharedBy: null, shareEndsAt: null });
+
 type MockChannelColumns<T extends ChannelEntityType> = MockTenantEntityColumns<T> & {
   slug: string;
-  code: string;
   thumbnailUrl: string | null;
   bannerUrl: string | null;
   createdBy: string | null;
   updatedBy: string | null;
   publishedAt: string | null;
-  public: boolean;
   archived: boolean;
   toolsConfig: ToolsConfig;
   path: string | null;
@@ -91,14 +90,11 @@ export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, o
   return {
     ...base,
     slug: options.slug ?? slugFromName(base.name),
-    // An insert takes the code its trigger draws, whatever this says
-    code: options.code ?? `${faker.string.numeric(1)}${faker.string.alphanumeric({ length: 6, casing: 'lower' })}`,
     thumbnailUrl: options.thumbnailUrl ?? null,
     bannerUrl: options.bannerUrl ?? null,
     createdBy: options.createdBy ?? null,
     updatedBy: options.updatedBy ?? null,
     publishedAt: options.publishedAt === undefined ? base.createdAt : options.publishedAt,
-    public: options.public ?? false,
     archived: options.archived ?? false,
     toolsConfig: options.toolsConfig ?? {},
     path: hierarchy.computeChannelPath(entityType, { id: base.id, ...options.channelIds }),

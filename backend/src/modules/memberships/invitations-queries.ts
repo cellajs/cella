@@ -1,16 +1,17 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
-import { appConfig, type EntityRole } from 'shared';
+import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { appConfig, type ChannelEntityType, type EntityRole } from 'shared';
 import type { DbContext, OrgContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
-import { type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
+import { type InvitationModel, type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { channelBaseSchema } from '#/schemas/entity-base';
+import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
@@ -68,27 +69,33 @@ export const findInvitationsByEmails = async (ctx: DbContext, { emails, channelI
     .where(and(eq(invitationsTable.channelId, channelId), inArray(invitationsTable.email, emails)));
 };
 
-/** Moves the held invitations of these channels to pending, for their publish to mail, and returns them. */
-export const releaseHeldInvitations = async (ctx: DbContext, { channelIds, by }: { channelIds: string[]; by: UserId }) => {
+/**
+ * Moves the held invitations of these channels to pending, for their publish to mail, and returns them. Each keeps its
+ * sender and `updatedAt`: a publish vouches for none of them.
+ */
+export const releaseHeldInvitations = async (ctx: DbContext, { channelIds }: { channelIds: string[] }) => {
   if (!channelIds.length) return [];
-  const at = getIsoDate();
   return writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ ...statusValues('pending', at), ...updateStamps(by, at) })
+      .set(statusValues('pending', getIsoDate()))
       .where(and(inArray(invitationsTable.channelId, channelIds), eq(invitationsTable.status, 'held')))
       .returning({ id: invitationsTable.id, email: invitationsTable.email }),
   );
 };
 
-/** Stamps `mailedAt` on the invitations whose mail just went out: a first mail, a resend or a publish's. */
-export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by: UserId }) => {
+/**
+ * Stamps `mailedAt` on the invitations whose mail just went out: a first mail, a resend or a publish's. `by`, the
+ * manager whose request mailed them, becomes their sender. A publish and an invitee's resend from its link name none
+ * and keep it.
+ */
+export const stampInvitationsMailed = async (ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) => {
   if (!ids.length) return;
   const at = getIsoDate();
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ mailedAt: at, ...updateStamps(by, at) })
+      .set({ mailedAt: at, ...(by && updateStamps(by, at)) })
       .where(inArray(invitationsTable.id, ids)),
   );
 };
@@ -99,12 +106,12 @@ interface FindPendingInvitationOpts {
   forUpdate?: boolean;
 }
 
-/** A pending invitation by id. */
-export const findPendingInvitation = async (ctx: DbContext, { id, forUpdate = false }: FindPendingInvitationOpts) => {
+/** A pending invitation by id that meets `where`, when given. */
+export const findPendingInvitation = async (ctx: DbContext, { id, forUpdate = false }: FindPendingInvitationOpts, where?: SQL) => {
   const query = ctx.var.db
     .select()
     .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')));
+    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), where));
   const [invitation] = forUpdate ? await query.for('update') : await query;
   return invitation;
 };
@@ -178,20 +185,13 @@ export const findInvitationInOrg = async (ctx: OrgContext, { id }: { id: string 
   return invitation;
 };
 
-interface FindInvitationForUserOpts {
-  id: string;
+interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
   userId: string;
 }
 
 /** Id path: a pending invitation bound to this user; a held one waits for its publish, a declined one is answered. */
-export const findPendingInvitationForUser = async (ctx: DbContext, { id, userId }: FindInvitationForUserOpts) => {
-  const [invitation] = await ctx.var.db
-    .select()
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.userId, userId), eq(invitationsTable.status, 'pending')))
-    .limit(1);
-  return invitation;
-};
+export const findPendingInvitationForUser = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, eq(invitationsTable.userId, userId));
 
 /**
  * An invitation is claimable by a user while it is not declined and unbound, or bound to that same user. A row bound to
@@ -202,22 +202,19 @@ const claimableBy = (userId: string) =>
   and(ne(invitationsTable.status, 'declined'), or(isNull(invitationsTable.userId), eq(invitationsTable.userId, userId)));
 
 /** Token path: the invitation is answerable by this user while it is pending and {@link claimableBy} holds. */
-export const findClaimableInvitation = async (ctx: DbContext, { id, userId }: FindInvitationForUserOpts) => {
-  const [invitation] = await ctx.var.db
-    .select()
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), claimableBy(userId)))
-    .limit(1);
-  return invitation;
-};
+export const findClaimableInvitation = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, claimableBy(userId));
 
-/** Binds claimable invitations to the user and returns the ids it bound; an id missing from the result lost a race or belongs to someone else. */
+/**
+ * Binds claimable invitations to the user and returns the ids it bound; an id missing from the result lost a race or
+ * belongs to someone else. Each keeps its sender.
+ */
 export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) => {
   if (!ids.length) return [];
   const bound = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ userId, ...updateStamps(userId) })
+      .set({ userId })
       .where(and(inArray(invitationsTable.id, ids), claimableBy(userId)))
       .returning({ id: invitationsTable.id }),
   );
@@ -227,13 +224,13 @@ export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: st
 /**
  * Binds every unbound, {@link claimableBy claimable} invitation addressed to `email` and returns the ids it bound. The
  * caller has proven that inbox. An invitation already bound to the user is left out: the link flow that bound it keeps
- * its token.
+ * its token. Each keeps its sender.
  */
 export const bindInvitationsByEmail = async (ctx: DbContext, { email, userId }: { email: string; userId: UserId }) => {
   const bound = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ userId, ...updateStamps(userId) })
+      .set({ userId })
       .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), claimableBy(userId)))
       .returning({ id: invitationsTable.id }),
   );
@@ -271,30 +268,76 @@ export const findInvitationsPaginated = async (ctx: DbContext, opts: FindInvitat
   return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(table).where(where)));
 };
 
-interface RaiseInvitationsOpts {
-  ids: string[];
+interface ReissueInvitationsOpts {
+  /** Each with the role the caller read it at. */
+  invitations: { id: string; role: EntityRole }[];
+  /** The role and status a fresh invite by `by` would give: `held` while the channel's draft holds the role. */
   role: EntityRole;
+  status: 'held' | 'pending';
   by: UserId;
-  /** Move a held invitation to pending, for the raising request to mail now. */
-  release: boolean;
 }
 
-/** Raises open invitations to `role` in place: a link already sent keeps working, now for the higher role. */
-export const raiseInvitations = async (ctx: DbContext, { ids, role, by, release }: RaiseInvitationsOpts) => {
-  if (!ids.length) return;
+/**
+ * Gives open invitations the role and status of an invite that names their addresses again, with its inviter as their
+ * sender: a link already sent keeps working, at that role.
+ * @throws AppError 409 `write_conflict` when one went, was declined or holds another role than read: nothing is written.
+ */
+export const reissueInvitations = async (ctx: DbContext, { invitations, role, status, by }: ReissueInvitationsOpts) => {
+  if (!invitations.length) return;
   const at = getIsoDate();
-  await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
+  const named = or(...invitations.map((invitation) => and(eq(invitationsTable.id, invitation.id), eq(invitationsTable.role, invitation.role))));
+  await writeTransaction(ctx, async (txCtx) => {
+    const reissued = await txCtx.var.db
       .update(invitationsTable)
-      .set({ role, ...(release && statusValues('pending', at)), ...updateStamps(by, at) })
-      .where(and(inArray(invitationsTable.id, ids), ne(invitationsTable.status, 'declined'))),
-  );
+      .set({ role, ...statusValues(status, at), ...updateStamps(by, at) })
+      .where(and(named, ne(invitationsTable.status, 'declined')))
+      .returning({ id: invitationsTable.id });
+    if (reissued.length < invitations.length) throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+  });
 };
 
-/** Deletes invitations by id; their tokens go with them. */
-export const deleteInvitations = async (ctx: DbContext, { ids }: { ids: string[] }) => {
+/**
+ * Deletes invitations by id, their tokens with them; given `heldRole`, only while each still holds it.
+ * @throws AppError 409 `write_conflict` when, given `heldRole`, one went or holds another: nothing is deleted.
+ */
+export const deleteInvitations = async (ctx: DbContext, { ids, heldRole }: { ids: string[]; heldRole?: EntityRole }) => {
   if (!ids.length) return;
-  await writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(invitationsTable).where(inArray(invitationsTable.id, ids)));
+  await writeTransaction(ctx, async (txCtx) => {
+    const deleted = await txCtx.var.db
+      .delete(invitationsTable)
+      .where(and(inArray(invitationsTable.id, ids), heldRole === undefined ? undefined : eq(invitationsTable.role, heldRole)))
+      .returning({ id: invitationsTable.id });
+    if (heldRole !== undefined && deleted.length < ids.length)
+      throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+  });
+};
+
+/**
+ * Deletes the open invitations bound to each removed member in the channel they left and below it, their tokens with
+ * them: none lets them back in. A declined one stays, holding its address from another invite.
+ */
+export const deleteOpenInvitationsOfRemoved = async (
+  ctx: DbContext,
+  { removed }: { removed: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
+) => {
+  if (!removed.length) return;
+  const columns = getColumns(invitationsTable);
+  const boundBelow = removed.map(({ userId, channelType, channelId }) =>
+    and(eq(invitationsTable.userId, userId), eq(columns[appConfig.entityIdColumnKeys[channelType]], channelId)),
+  );
+  await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
+};
+
+/**
+ * Deletes invitations judged lapsed, their tokens with them, each only while it holds the `updatedAt` it was judged by:
+ * one a manager sent again since stays.
+ */
+export const deleteLapsedInvitations = async (ctx: DbContext, { invitations }: { invitations: Pick<InvitationModel, 'id' | 'updatedAt'>[] }) => {
+  if (!invitations.length) return;
+  const asJudged = invitations.map(({ id, updatedAt }) =>
+    and(eq(invitationsTable.id, id), updatedAt === null ? isNull(invitationsTable.updatedAt) : eq(invitationsTable.updatedAt, updatedAt)),
+  );
+  await writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(invitationsTable).where(or(...asJudged)));
 };
 
 /** Declines a pending invitation as its invitee. */
@@ -309,18 +352,18 @@ export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: st
 };
 
 /**
- * The user's pending invitations, each with its channel's base columns and, for a channel below the organization, the
- * organization's name. A held one stays hidden until its channel's publish releases it.
+ * The user's pending invitations in tenants that serve now, each with its channel's row, which a server check reads and
+ * no answer carries whole, and, for a channel below the organization, the organization's name. A held one stays hidden
+ * until its channel's publish releases it.
  */
 export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: { userId: string }) => {
   const results = await Promise.all(
     appConfig.channelEntityTypes.map(async (channelType) => {
       const channelTable = getEntityTable(channelType);
-      const channelBaseSelect = pick(getColumns(channelTable), channelBaseSchema.keyof().options);
       const isOrganization = channelType === 'organization';
 
       const query = ctx.var.db
-        .select({ entity: channelBaseSelect, invitation: invitationsTable, organizationName: organizationsTable.name })
+        .select({ channel: channelTable, invitation: invitationsTable, organizationName: organizationsTable.name })
         .from(invitationsTable)
         .innerJoin(channelTable, eq(channelTable.id, invitationsTable.channelId))
         .$dynamic();
@@ -328,7 +371,12 @@ export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: {
       const joined = isOrganization ? query : query.innerJoin(organizationsTable, eq(organizationsTable.id, invitationsTable.organizationId));
 
       const rows = await joined.where(
-        and(eq(invitationsTable.channelType, channelType), eq(invitationsTable.userId, userId), eq(invitationsTable.status, 'pending')),
+        and(
+          eq(invitationsTable.channelType, channelType),
+          eq(invitationsTable.userId, userId),
+          eq(invitationsTable.status, 'pending'),
+          servingTenantWhere(invitationsTable.tenantId),
+        ),
       );
       return rows.map((row) => ({ ...row, organizationName: isOrganization ? null : row.organizationName }));
     }),

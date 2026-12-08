@@ -1,4 +1,4 @@
-import { type Access, appConfig, type EntityActionType, type SubjectForPermission } from 'shared';
+import { type Access, appConfig, type EntityActionType, type RowToCheck } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/dispatch-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
@@ -8,16 +8,16 @@ import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 // and to the engine behind it.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { getDecisionsForAccesses } = await import('shared/permissions/engine/resolve-access');
+  const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
-  const checkAccessFanout = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
+  const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck) =>
     getDecisionsForAccesses(
       shared.policyMatrix,
-      accesses.map((access) => ('visitor' in access ? { memberships: [] } : access)),
-      subject,
-      { publicGrants: shared.publicReadGrants, productBindings },
+      accesses.map((access) => ('visitor' in access ? { bindings: [] } : access)),
+      row,
+      { productBindings },
     ).map((can) => can[action]);
-  return { ...shared, checkAccessFanout, bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings) };
+  return { ...shared, checkAccessPerActor, productBindingOf: (entityType: string) => shared.productBindingOf(entityType, productBindings) };
 });
 
 const nullAncestors = Object.fromEntries(
@@ -44,8 +44,22 @@ const event = (rows: Record<string, unknown>[]) =>
 
 describe('a bound row on the stream', () => {
   it('never rides along with a row of the same place that its reader may read, in either order', () => {
-    const plain = { id: 'att-plain', organizationId: 'org-1', ...nullAncestors, bundleId: null, createdBy: 'author' };
-    const bound = { id: 'att-bound', organizationId: 'org-1', ...nullAncestors, bundleId: 'bundle-1', createdBy: 'author' };
+    const plain = {
+      id: 'att-plain',
+      organizationId: 'org-1',
+      ...nullAncestors,
+      bundleId: null,
+      createdBy: 'author',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const bound = {
+      id: 'att-bound',
+      organizationId: 'org-1',
+      ...nullAncestors,
+      bundleId: 'bundle-1',
+      createdBy: 'author',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    };
     const named = (rows: Record<string, unknown>[]) =>
       readerFrames([member], event(rows)).flatMap((frame) => frame.rows.map(({ rowData }) => rowData.id));
 

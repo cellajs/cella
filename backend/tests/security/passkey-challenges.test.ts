@@ -6,11 +6,21 @@ import { baseDb as db } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, cookieChange, createMfaToken, createTestSession, createTestUser, expectRefusal, sessionsOf, tokenRowOf } from '../helpers';
+import {
+  authCookie,
+  cookieChange,
+  createMfaToken,
+  createTestSession,
+  createTestUser,
+  expectRefusal,
+  insertPasskey,
+  sessionsOf,
+  tokenRowOf,
+} from '../helpers';
 import { type SoftwarePasskey, softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, insertPasskey, passkeyChallenge, passkeySignIn } from './helpers';
+import { clearSecurityTestData, passkeyChallenge, passkeySignIn } from './helpers';
 
 /** Runs between a response's verification and the counter write: where a concurrent sign-in would land. */
 const hooks = vi.hoisted(() => ({ afterVerify: undefined as (() => Promise<void>) | undefined }));

@@ -18,7 +18,7 @@ import { log } from '#/utils/logger';
  *   approval or rejection decides.
  */
 export async function updateServiceAccountOp(ctx: UserContext, serviceAccountId: string, input: UpdateServiceAccountInput) {
-  const account = await getManagedServiceAccount(ctx, serviceAccountId);
+  const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
   if (input.status && account.status === 'pending') throw new AppError(409, 'service_account_pending', 'warn', { meta: { serviceAccountId } });
   if (input.status === 'active' && account.status !== 'active') await requireStepUp(ctx, 'factor');
   const updated = await updateServiceAccount(ctx, {

@@ -101,6 +101,8 @@ declare module '@tanstack/react-router' {
     keepNavSheet?: true;
     /** Nav tab placement for PageTabNav: default order 0, lower first, ties keep route order. */
     navTab?: PlacementDescriptor;
+    /** The address carries a secret in its fragment, a share code: no third-party script runs while this route shows. */
+    secretFragment?: true;
     /** The placement surface this route's tab bar is: its tabs resolve against `appConfig.surfaces[tabsSlot]`. A tabbed layout route must declare it. */
     tabsSlot?: Slot;
   }

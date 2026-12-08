@@ -3,16 +3,17 @@ import type { AddressInfo } from 'node:net';
 import { and, eq, sql } from 'drizzle-orm';
 import { decodeJwt, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { nanoid } from 'nanoid';
-import { deleteLtiConnection, getMe, inviteMembers } from 'sdk';
-import { appConfig, getEntityPolicies, getPolicyPermissions, hierarchy, policyMatrix } from 'shared';
+import { deleteLtiConnection, getMe, getOrganization, inviteMembers, listMyMemberships } from 'sdk';
+import { appConfig, hierarchy } from 'shared';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/error';
-import { baseDb as db } from '#/db/db';
+import { baseDb as db, getAdminDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
@@ -21,15 +22,29 @@ import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person'
 import { setsUpLtiContext } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
+import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { mockOrganization } from '#/modules/organization/organization-mocks';
+import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { administersNothing } from '#/permissions/federation-roles';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { authCookie, cookieChange, createTestOrganization, createTestUser, sentMails, sessionRow } from './helpers';
+import {
+  authCookie,
+  cookieChange,
+  createTestOrganization,
+  createTestSession,
+  createTestUser,
+  insertOrgMembership,
+  sentMails,
+  sessionRow,
+  sessionsOf,
+} from './helpers';
 import { approveLtiTool, fetchApp, launchLtiTab, pageExchange, placeLtiTool, registerAppAtItself } from './lti-helpers';
 import {
   browserKeyCookieOf,
@@ -42,6 +57,7 @@ import {
   type TestOauthServer,
 } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
+import { expectClosedWith, expectStillOpen, readStream } from './security/session-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
@@ -59,10 +75,8 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
 setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
-/** The organization role of a person whose context role is the top one: the highest that may not update the organization. */
-const topLtiOrganizationRole = hierarchy
-  .getRoles('organization')
-  .find((role) => getPolicyPermissions(getEntityPolicies(policyMatrix, 'organization'), 'organization', role)?.update !== 1);
+/** The organization role of a person whose context role is the top one: the highest that administers nothing. */
+const topLtiOrganizationRole = hierarchy.getRoles('organization').find((role) => administersNothing('organization', role));
 
 describe('LTI launch at the app as an LTI tool', async () => {
   const call = await createAppClient();
@@ -366,10 +380,11 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await expectRefusalPage(replay, 401, 'lti-nonce_not_found');
   });
 
-  // Contract: the template's role mapping as a platform's launch meets it: a context role admits. Attack: an institution
+  // Contract: the template's role mapping as a platform's launch meets it: a context role admits. Attack: an Instructor,
+  // whom the mapping gives the most privileged role, administers nothing of the organization. An institution
   // Administrator without a context role, as Canvas sends anyone who administers any of its accounts, is refused like
   // anyone else without one, and creates no account.
-  it('admits a context role at the least privileged role, and refuses institution roles alone and no roles', async () => {
+  it('admits a Learner at the least privileged role and an Instructor at the highest that administers nothing, and refuses institution roles alone and no roles', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const roleOf = async (sub: string) => {
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, sub));
@@ -378,6 +393,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     expect((await launch(connected, { sub: 'lms-learner', [ltiClaims.roles]: [lisContextRoles.learner] })).response.status).toBe(303);
     expect(await roleOf('lms-learner')).toBe(hierarchy.getLeastPrivilegedRole('organization'));
+    expect((await launch(connected, { sub: 'lms-teacher', [ltiClaims.roles]: [lisContextRoles.instructor] })).response.status).toBe(303);
+    expect(await roleOf('lms-teacher')).toBe(topLtiOrganizationRole);
     for (const [sub, roles] of [
       ['lms-admin', [lisInstitutionRoles.administrator]],
       ['lms-staff', [lisInstitutionRoles.staff]],
@@ -422,7 +439,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(laterUser.id).not.toBe(embeddedUser.id);
     expect((await userOf(embeddedHeaders(embedded))).id).toBe(embeddedUser.id);
 
-    // An account a launch made has no proven address: the gate refuses it what it refuses a guest, such as a tenant of its own.
+    // An account a launch made has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as a tenant of its own.
     const tenant = await fetchApp('/tenants', {
       method: 'POST',
       headers: { ...embeddedHeaders(embedded), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
@@ -438,6 +455,56 @@ describe('LTI launch at the app as an LTI tool', async () => {
     });
     expect(deleted.response.status).toBe(204);
     expect((await me(embeddedHeaders(embedded))).status).toBe(401);
+  });
+
+  // Attack: an app converts an LTI account, which joins another tenant, or the account is a system admin. A platform
+  // admin who signs in as that person through the platform reaches only the tenant the connection belongs to.
+  it("reaches only its connection's tenant on an embedded session, whatever else the account belongs to", async () => {
+    const connected = await connect(await fakePlatform('platform-bound'));
+    const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
+    const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
+    const [globex, initech] = [await createTestOrganization(), await createTestOrganization()];
+    await insertOrgMembership(userId, globex, { role: adminRole, displayOrder: 2 });
+    await getAdminDb('test setup').insert(systemRolesTable).values({ userId, role: 'admin' });
+
+    const organizationOn = async (headers: Record<string, string>, org: TestOrganization) =>
+      (await call(getOrganization, { path: { tenantId: org.tenantId, organizationId: org.id }, headers })).response.status;
+    expect(await organizationOn(embeddedHeaders(embedded), connected.org)).toBe(200);
+    expect(await organizationOn(embeddedHeaders(embedded), globex)).toBe(403);
+    expect(await organizationOn(embeddedHeaders(embedded), initech)).toBe(403);
+    const { data } = await call(listMyMemberships, { headers: embeddedHeaders(embedded) });
+    expect(data).toMatchObject({ results: [{ tenantId: connected.org.tenantId }], totalSize: 1 });
+
+    // Positive control: the account's own session reaches the other tenant.
+    expect(await organizationOn({ Cookie: await createTestSession({ id: userId }) }, globex)).toBe(200);
+  });
+
+  // Bug: the stream compared every membership of the account with the embedded session's, which holds its connection's
+  // tenant alone, and closed right after connecting whenever the account belonged to another tenant too.
+  it('keeps the event stream of an embedded session open while its account belongs to another tenant too', async () => {
+    const connected = await connect(await fakePlatform('platform-a'));
+    const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
+    const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
+    await insertOrgMembership(userId, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
+    const [{ id: sessionId }] = (await sessionsOf(userId)).filter(({ authStrategy }) => authStrategy === 'lti');
+
+    const response = await fetchApp(`/me/stream?${new URLSearchParams({ [embeddedSessionParam]: embedded.token })}`, {
+      headers: { Cookie: embedded.cookie },
+    });
+    expect(response.status).toBe(200);
+    const stream = readStream(response, sessionId);
+    onTestFinished(() => stream.cancel());
+    // The first ping follows the check the stream runs once it registered.
+    await vi.waitFor(() => expect(stream.ended() || stream.events.some(({ event }) => event === 'ping')).toBe(true));
+    expectStillOpen(userId, stream);
+
+    await recheckStreamSessions();
+    expectStillOpen(userId, stream);
+
+    // Attack: a session of a disabled connection answers 401 on a request, and its open stream kept delivering.
+    await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connected.connection.id));
+    await recheckStreamSessions();
+    await expectClosedWith(stream, 'access_changed');
   });
 
   // Attack: a token in a query is easier to carry off than a header. Only the event stream, which an EventSource opens
@@ -508,6 +575,52 @@ describe('LTI launch at the app as an LTI tool', async () => {
     });
     expect(deleted.response.status).toBe(204);
     expect((await redeemHandoff(fetchApp, handoffCodeOf(unredeemed), hereKey)).status).toBe(401);
+  });
+
+  // Attack: the operator suspends a tenant, or its demo runs out, while its platform keeps launching. No launch may seat
+  // anyone or redeem a hand-over issued before, and the demo's end needs no write.
+  it('refuses launches into a suspended tenant or a demo past its end as an unknown platform, and seats no one', async () => {
+    const hour = 60 * 60 * 1000;
+    const written = async () => ({
+      memberships: (await db.select().from(membershipsTable)).length,
+      identities: (await db.select().from(identitiesTable)).length,
+    });
+    const refusesLaunches = async (connected: Connected) => {
+      const handedOver = (await launch(connected)).response;
+      expect(handedOver.status).toBe(303);
+      const started = await login(connected);
+      return async () => {
+        const before = await written();
+        const query = new URLSearchParams({ iss: connected.issuer, client_id: connected.clientId, login_hint: 'hint' });
+        expect((await fetchApp(`/auth/lti/login?${query}`)).status).toBe(401);
+        const idToken = await sign(launchClaims(connected, started.nonce), connected.platform);
+        await expectRefusalPage(await finish({ id_token: idToken, state: started.state, storage_value: started.value }), 401, 'lti_platform_unknown');
+        expect((await redeemHandoff(fetchApp, handoffCodeOf(handedOver), browserKeyCookieOf(handedOver)?.pair ?? '')).status).toBe(401);
+        expect(await written()).toEqual(before);
+      };
+    };
+
+    const suspended = await connect(await fakePlatform('platform-a'));
+    const afterSuspension = await refusesLaunches(suspended);
+    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, suspended.org.tenantId));
+    invalidateCache.tenant(suspended.org.tenantId);
+    await afterSuspension();
+
+    const [demoTenant] = await db
+      .insert(tenantsTable)
+      .values({ name: 'Demo', kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() })
+      .returning();
+    const [demoOrg] = await db
+      .insert(organizationsTable)
+      .values({ ...mockOrganization(), tenantId: demoTenant.id })
+      .returning();
+    const afterItsEnd = await refusesLaunches(await connect(await fakePlatform('platform-b'), { org: demoOrg }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(Date.now() + 2 * hour);
+    await afterItsEnd();
   });
 
   // Bug: a launch on the app's own site, where the frame sends the device id of the app's tab, revoked the person's

@@ -1,4 +1,5 @@
-import { type AnyPgTable, foreignKey, index, type PgColumn, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { type AnyPgTable, check, foreignKey, index, type PgColumn, uuid } from 'drizzle-orm/pg-core';
 import {
   type AncestorChannelType,
   appConfig,
@@ -94,6 +95,23 @@ export const membershipChannelColumns = (): MembershipChannelColumns => {
 
 /** The composite tenant key of each {@link membershipChannelColumns} column, for the table's constraint list. */
 export const membershipChannelForeignKeys = (table: Record<string, PgColumn>) => channelForeignKeys(table, appConfig.channelEntityTypes);
+
+/**
+ * `<table>_channel_id_check`: `channel_id` equals the id column of its `channel_type`, `organization_id` or a
+ * {@link membershipChannelColumns} column. The composite tenant key of that column then holds for `channel_id` too,
+ * and a null id column fails the check.
+ */
+export const membershipChannelIdCheck = (tableName: string, table: Record<string, PgColumn>) =>
+  check(
+    `${tableName}_channel_id_check`,
+    sql.join(
+      appConfig.channelEntityTypes.map(
+        (type) =>
+          sql`(${table.channelType} = ${sql.raw(`'${type}'`)} AND ${table.channelId} IS NOT DISTINCT FROM ${table[appConfig.entityIdColumnKeys[type]]})`,
+      ),
+      sql` OR `,
+    ),
+  );
 
 /**
  * One `(<channel>_id, user_id, hidden)` index per sub-organization channel, named

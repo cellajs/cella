@@ -105,14 +105,13 @@ describe('OAuth authorization server', async () => {
     const read = await call(listAttachments, { path: { tenantId: client.org.tenantId, organizationId: client.org.id }, headers: bearerHeaders(jwt) });
     expect(read.response.status).toBe(200);
 
-    // The account is an admin, the token only carries attachment:read: under that mask it cannot read the
-    // organization, which therefore reads as missing.
+    // The account is an admin, the token only carries attachment:read: the route's organization scope refuses it.
     const write = await call(updateOrganization, {
       path: { tenantId: client.org.tenantId, organizationId: client.org.id },
       body: { name: 'Should not happen' },
       headers: bearerHeaders(jwt),
     });
-    expect(write.response.status).toBe(404);
+    expect({ status: write.response.status, error: write.error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
 
     const otherTenant = await call(listAttachments, { path: { tenantId: 'other01', organizationId: client.org.id }, headers: bearerHeaders(jwt) });
     expect(otherTenant.response.status).toBe(401);

@@ -77,11 +77,11 @@ describe('Revoke my sessions', async () => {
     const { data, response } = await call(revokeMySessions, { body: { ids: [other.id, strangerSession.id] }, headers });
     expect(response.status).toBe(200);
     expect(data).toMatchObject({
-      results: [{ id: other.id, revokedBy: user.id, revocationReason: 'other_session' }],
+      results: [{ id: other.id, revocationReason: 'other_session' }],
       rejectedIds: [strangerSession.id],
     });
 
-    expect((await sessionRow(other.id)).revokedAt).not.toBeNull();
+    expect(await sessionRow(other.id)).toMatchObject({ revokedAt: expect.any(String), revokedBy: user.id });
     expect((await sessionRow(strangerSession.id)).revokedAt).toBeNull();
 
     // The revoked session stays in the list, and the current one still authenticates.

@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { URL } from 'node:url';
+import * as decoding from 'lib0/decoding';
 import { appConfig, MissingAncestorError, type YjsDocScope } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import type { WebSocket, WebSocketServer } from 'ws';
@@ -23,6 +24,8 @@ export interface SocketContext {
   userId: string;
   /** The document its token asks for. */
   requested: YjsDocScope;
+  /** When the socket closes, epoch ms: its token's expiry, which a renewal moves. */
+  expiresAt: number;
   /**
    * The document as its entity row states it, null until authorization read that row. Only a scope read from the row
    * reaches storage or a session: it is the session key, the tenant its rows are stored and read under, and the scope
@@ -91,6 +94,40 @@ async function verifyEntityAccess(ws: WebSocket, ctx: SocketContext): Promise<vo
   }
 }
 
+/**
+ * Moves the socket's deadline to the expiry of a fresh token, which the client fetched from the token route. That route
+ * runs every check the backend decides by: a user whose access ended gets no token, and the socket closes at the expiry
+ * it holds. A token that does not verify, or names another user or document, closes the socket with `TokenInvalid`, and
+ * the client reconnects through the upgrade's checks.
+ */
+function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
+  let token: string;
+  try {
+    const decoder = decoding.createDecoder(data);
+    decoding.readVarUint(decoder);
+    token = decoding.readVarString(decoder);
+  } catch {
+    refuseFrame(ctx.requested, ctx.userId, ws, 'Malformed renewal');
+    return;
+  }
+  const result = verifyToken(token);
+  const { requested } = ctx;
+  const claims = result.ok ? result.payload : null;
+  if (
+    claims?.userId === ctx.userId &&
+    claims.entityType === requested.entityType &&
+    claims.entityId === requested.entityId &&
+    claims.tenantId === requested.tenantId &&
+    claims.organizationId === requested.organizationId
+  ) {
+    ctx.expiresAt = Math.max(ctx.expiresAt, claims.exp);
+    return;
+  }
+  if (!result.ok && result.reason === 'expired') log.debug('WS renewal token expired');
+  else log.warn(`WS renewal token refused for ${docKey(requested)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
+  ws.close(yjsCloseCodes.TokenInvalid, 'Invalid or expired token');
+}
+
 /** Parses the request target; the Host header plays no part, so only the path and query decide. Null when no URL can hold it. */
 function parseTarget(req: IncomingMessage): URL | null {
   try {
@@ -101,7 +138,7 @@ function parseTarget(req: IncomingMessage): URL | null {
 }
 
 /**
- * Validates the token, then accepts the connection until the token expires; entity-level access is verified
+ * Validates the token, then accepts the connection until its latest token expires; entity-level access is verified
  * asynchronously while sync frames wait in the socket's queue and the socket stays outside the document.
  * Until `ws` takes the socket over, nothing else listens for its errors: a peer resetting the connection mid-handshake
  * would raise an uncaught 'error', which ends the process, under singleVM the whole API. So the handler's own
@@ -203,6 +240,7 @@ async function admitUpgrade(
       tenantId: payload.tenantId,
       organizationId: payload.organizationId,
     },
+    expiresAt: payload.exp,
     scope: null,
     awaitingReply: false,
   };
@@ -213,13 +251,14 @@ async function admitUpgrade(
   handOver((ws) => {
     // Awaited as the first task of the socket's queue, so no sync frame runs before it settles.
     const verification = verifyEntityAccess(ws, ctx);
-    // The socket lives no longer than its token: the client reconnects with a fresh one, which a user whose access was revoked cannot get.
-    const deadline = setTimeout(
-      () => {
-        if (ws.readyState === ws.OPEN) ws.close(yjsCloseCodes.TokenInvalid, 'Token expired');
-      },
-      Math.max(0, payload.exp - Date.now()),
-    );
+    // The socket lives no longer than its latest token: a user whose access was revoked gets no fresh one to renew with.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const closeAtExpiry = () => {
+      const left = ctx.expiresAt - Date.now();
+      if (left > 0) deadline = setTimeout(closeAtExpiry, left);
+      else if (ws.readyState === ws.OPEN) ws.close(yjsCloseCodes.TokenInvalid, 'Token expired');
+    };
+    deadline = setTimeout(closeAtExpiry, Math.max(0, ctx.expiresAt - Date.now()));
     // A peer that vanished without closing raises nothing on its socket: one that answers no ping is ended.
     let answered = true;
     ws.on('pong', () => {
@@ -242,7 +281,7 @@ async function admitUpgrade(
  * Sync frames from one socket run one at a time in arrival order through a serial queue whose
  * first task awaits the socket's entity verification and then joins the document: nothing is
  * applied, and no peer frame is received, before access is known, and a burst of keystrokes can
- * never interleave. Awareness bypasses the queue and is relayed only for a joined socket. A new
+ * never interleave. Awareness bypasses the queue and is relayed only for a joined socket; a renewal bypasses it too. A new
  * editor sees its peers' cursors and they see its own at once: the join sends the socket the
  * presence its session holds and relays the latest frame it sent before.
  * Closing an unjoined socket drops whatever has not started. A joined socket's queue drains first,
@@ -300,6 +339,7 @@ export function setupConnectionHandler(server: WebSocketServer): void {
       if (ws.readyState !== ws.OPEN) return;
       const messageType = peekMessageType(data);
       if (messageType === null) return refuseFrame(ctx.requested, ctx.userId, ws, 'Malformed frame');
+      if (messageType === yjsMessageTypes.Renewal) return renewToken(ctx, ws, data);
       if (messageType === yjsMessageTypes.Awareness) {
         if (joined) relayAwareness(joined, data);
         else if (!queue.closed) heldAwareness = data;

@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
-import { type Connection, createConnection, deleteConnection, listConnections, updateConnection } from 'sdk';
+import { type Connection, createConnection, deleteConnection, getMe, listConnections, updateConnection } from 'sdk';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { clearSessionCache } from '#/middlewares/guard/session-cache';
 import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import { defaultHeaders } from './fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from './helpers';
@@ -105,6 +106,27 @@ describe('connections, managed per tenant by system admins', async () => {
 
     const collision = await call(updateConnection, { path, body: { claimValues: ['uu.nl'] }, headers });
     await expectRefusal(collision, 409, 'resource_already_exists');
+  });
+
+  it('stops a session through a connection while the connection is not active, and lets it act after a re-enable', async () => {
+    const headers = await adminHeaders();
+    const organization = await createTestOrganization();
+    const { data: created } = await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers });
+    const path = { tenantId: organization.tenantId, connectionId: (created as Connection).id };
+    await call(updateConnection, { path, body: { status: 'active' }, headers });
+
+    const student = await createTestUser(`student-${nanoid(8)}@hu.nl`);
+    const cookie = await createTestSession(student, { authStrategy: 'surfconext', connectionId: path.connectionId });
+    const me = async () => (await call(getMe, { headers: { ...defaultHeaders, Cookie: cookie } })).response.status;
+    expect(await me()).toBe(200);
+
+    expect((await call(updateConnection, { path, body: { status: 'disabled' }, headers })).response.status).toBe(200);
+    // Stands in for the 10 seconds a process keeps a session.
+    clearSessionCache();
+    expect(await me()).toBe(401);
+
+    await call(updateConnection, { path, body: { status: 'active' }, headers });
+    expect(await me()).toBe(200);
   });
 
   it('deletes a connection once', async () => {

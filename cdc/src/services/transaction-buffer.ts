@@ -1,3 +1,4 @@
+import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
 import { isChannel } from 'shared';
 import type { WriteContext } from '#/modules/activities/activity-messages';
@@ -11,11 +12,13 @@ import { commitTimeMs } from '../utils/commit-time';
 import { mergeDelta } from '../utils/compute-unified-deltas';
 import { getCountDeltas } from '../utils/count-deltas';
 
-/** What the COMMIT of a discarded transaction reports: why it was discarded and how many tracked changes it had. */
+/** What the COMMIT of a discarded transaction reports: why it was discarded, which it was and the tracked changes it had. */
 export interface DiscardedTransaction {
-  /** The marker's label, or `oversized` for a transaction past the limit. */
+  /** The marker row's label, or `oversized` for a transaction past the limit. */
   label: string;
-  changeCount: number;
+  xid: number;
+  /** Its tracked changes per table, those before the discard included. */
+  changes: Record<string, number>;
   /** When it committed: its changes got no activity. */
   committedAt: string;
 }
@@ -43,8 +46,8 @@ function applyContext(activity: CdcActivity, { actorId, ...recorded }: WriteCont
  * Buffers the changes of one source transaction and suppresses cascaded deletes as they arrive. Tracking
  * deleted channel ids bounds memory to surviving changes regardless of cascade size. A transaction leaves the buffer
  * whole, at its COMMIT, however long it takes to arrive: a part of one is never emitted. A transaction declared bulk
- * by its marker, or one past `maxTransactionEvents` kept changes, is discarded: what it held is dropped, the rest
- * only counted, and its COMMIT reports the count for the rebuild that replaces its changes. A change outside a
+ * by its marker row, or one past `maxTransactionEvents` kept changes, is discarded: what it held is dropped, the rest
+ * only counted, and its COMMIT reports the counts for the rebuild that replaces its changes. A change outside a
  * transaction throws, which the stream never sends.
  *
  * A suppressed delete is no activity, and it still counted: its row leaves the counts of every channel above the one
@@ -62,6 +65,9 @@ export class TransactionBuffer {
 
   /** Count of changes suppressed in the current transaction. */
   private suppressedCount = 0;
+
+  /** Every change of the current transaction per table, kept or suppressed: what a discard reports. */
+  private tableCounts = new Map<string, number>();
 
   /** What the suppressed deletes of the current transaction take off the row counts, per channel key. */
   private cascadeCounts: CounterDeltas = new Map();
@@ -100,7 +106,8 @@ export class TransactionBuffer {
   async onEvent(lsn: string, result: ParseMessageResult, index: number): Promise<void> {
     const { transaction } = this;
     if (!transaction) throw new Error(`The change at ${lsn} arrived outside a transaction`);
-    if (this.discarded) return this.onDiscardedChange();
+    const table = getTableName(result.tableMeta.table);
+    this.tableCounts.set(table, (this.tableCounts.get(table) ?? 0) + 1);
 
     const { activity } = result;
     activity.createdAt = transaction.commitTime;
@@ -130,12 +137,13 @@ export class TransactionBuffer {
 
   /**
    * Discards the open transaction: what it held is dropped, and every change until its COMMIT is only counted. The
-   * marker of a bulk transaction calls it ahead of the changes, the limit from within them.
+   * marker row of a bulk transaction calls it ahead of the changes, the limit from within them.
    */
   discard(label: string): void {
-    if (!this.transaction) throw new Error(`A ${label} marker arrived outside a transaction`);
+    const { transaction } = this;
+    if (!transaction) throw new Error(`A ${label} marker arrived outside a transaction`);
     if (this.discarded) return;
-    this.discarded = { label, changeCount: this.pendingEvents.length + this.suppressedCount, committedAt: this.transaction.commitTime };
+    this.discarded = { label, xid: transaction.xid, changes: Object.fromEntries(this.tableCounts), committedAt: transaction.commitTime };
     this.pendingEvents = [];
     this.deletedChannelIds.clear();
     this.cascadeCounts = new Map();
@@ -156,10 +164,10 @@ export class TransactionBuffer {
     return this.discarded !== null;
   }
 
-  /** Counts a tracked change of a discarded transaction. */
-  onDiscardedChange(): void {
+  /** Counts a tracked change of a discarded transaction under its table. */
+  onDiscardedChange(table: string): void {
     if (!this.discarded) throw new Error('No transaction is being discarded');
-    this.discarded.changeCount += 1;
+    this.discarded.changes[table] = (this.discarded.changes[table] ?? 0) + 1;
   }
 
   /**
@@ -208,6 +216,7 @@ export class TransactionBuffer {
     this.pendingEvents = [];
     this.deletedChannelIds.clear();
     this.suppressedCount = 0;
+    this.tableCounts.clear();
     this.cascadeCounts = new Map();
     this.formerMembers.clear();
     this.discarded = null;

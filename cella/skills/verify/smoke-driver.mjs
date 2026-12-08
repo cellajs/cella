@@ -144,8 +144,8 @@ try {
   }
   check('the frontend and the API answer', true, { base, api, ms: Date.now() - t0 });
 
-  // The API passes on what CDC reports about itself. Connected is not enough: a CDC process kept from reading by
-  // its setup check, or stuck at one change, is connected too, and then no change reaches another tab.
+  // The API passes on the grade CDC gives itself. A CDC process kept from reading by its setup check, stuck at one
+  // change or without a subscription grades itself below healthy, and then no change reaches another tab.
   const cdcDeadline = Date.now() + 60_000;
   let cdc = null;
   while (Date.now() < cdcDeadline) {
@@ -153,15 +153,12 @@ try {
       async (response) => (await response.json()).components?.cdc ?? null,
       () => null,
     );
-    if (cdc?.status === 'healthy' && cdc.details?.replication === 'active') break;
+    if (cdc?.status === 'healthy') break;
     await sleep(2000);
   }
-  check('CDC is connected and reads the replication stream', cdc?.status === 'healthy' && cdc.details?.replication === 'active', {
+  check('CDC is connected and reads the replication stream', cdc?.status === 'healthy', {
     status: cdc?.status ?? 'no answer',
     reason: cdc?.reason,
-    replication: cdc?.details?.replication,
-    setupProblems: cdc?.details?.setupProblems,
-    failure: cdc?.details?.failure,
   });
 
   const cookie = `${session.cookie.name}=${session.cookie.value}`;

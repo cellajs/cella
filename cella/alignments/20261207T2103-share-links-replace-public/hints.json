@@ -1,0 +1,6 @@
+[
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "share_code"] },
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "shared"] },
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "shared_by"] },
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "share_ends_at"] }
+]

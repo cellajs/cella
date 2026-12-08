@@ -70,6 +70,20 @@ describe('signing key rotation', async () => {
     expect(await forgedServiceToken(await removedKey())).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
   });
 
+  // A row the runtime role can insert: its ciphertext is a real key's, copied, since only a holder of the encryption key
+  // writes one that decrypts.
+  it('must not act via a token signed by a key planted in the keystore', async () => {
+    const planted = await removedKey();
+    const [real] = await baseDb.select().from(signingKeysTable).where(eq(signingKeysTable.status, 'current'));
+    await baseDb.delete(signingKeysTable).where(eq(signingKeysTable.status, 'previous'));
+    await baseDb.insert(signingKeysTable).values({ id: planted.kid, status: 'previous', privateJwk: real.privateJwk });
+    try {
+      expect(await forgedServiceToken(planted)).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
+    } finally {
+      await baseDb.delete(signingKeysTable).where(eq(signingKeysTable.id, planted.kid));
+    }
+  });
+
   it('still verifies a token signed by the current key (positive control)', async () => {
     expect(await forgedServiceToken(current)).toMatchObject({ status: 200 });
   });

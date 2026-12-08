@@ -9,7 +9,7 @@ import { releasedClaims } from '#/modules/lti-platform/helpers/platform-offer';
 import { findLtiMembers } from '#/modules/lti-platform/lti-platform-queries';
 import type { listLtiMembersQuerySchema, ltiMembershipContainerSchema, ltiMembershipsParamSchema } from '#/modules/lti-platform/lti-platform-schema';
 import { accessFrom } from '#/permissions/access';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/visible-people';
 
 type LtiToolContext = { var: OrgContext['var'] & Pick<Env['Variables'], 'ltiInstallation'> };
 
@@ -21,7 +21,7 @@ const maxBatches = 10;
 /**
  * A page of the members of a channel where an installed LTI tool has a tab that is on, as an NRPS membership
  * container, for its own token. That tab binds it to the channel (`ltiToolGuard`); whom it sees there is what that
- * binding reads (`assertReadsPeople`), masked by the token, and of them the people its access reads
+ * binding reads (`requirePeopleRead`), masked by the token, and of them the people its access reads
  * (`readableMembershipsWhere`). Each member carries the person's id, their LTI context roles from their membership
  * there (`ltiRolesIn`), as a launch decides them, and the personal claims a launch would carry. People come in order
  * of id from after `after`. With `role`, a page holds the members with that role among at most `maxBatches` batches,
@@ -38,13 +38,13 @@ export async function getLtiMembersOp(
   { role, limit, after, rlid }: z.infer<typeof listLtiMembersQuerySchema>,
   search: string,
 ) {
-  const { organizationId, ltiInstallation } = ctx.var;
+  const { tenantId, organizationId, ltiInstallation } = ctx.var;
   const { channelType } = path;
   if (!ltiInstallation) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_installation_missing' } });
   if (rlid) throw new AppError(400, 'lti_rlid_unsupported', 'info');
-  const channel = await resolveEntity(ctx, { entityType: channelType, identifier: path.channelId });
+  const channel = await resolveEntity(ctx, { entityType: channelType, identifier: path.channelId, tenantId });
   if (!channel) throw new AppError(404, 'not_found', 'warn', { entityType: channelType });
-  assertReadsPeople(ctx, channelType, channel);
+  requirePeopleRead(ctx, channelType, channel);
   const access = accessFrom(ctx);
 
   const { installation, client } = ltiInstallation;

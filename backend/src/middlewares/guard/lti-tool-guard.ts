@@ -88,12 +88,12 @@ export const ltiToolGuard = xMiddleware(
       return { found: await resolveInstallationToken(token), scopes: token.scopes };
     });
     const proof = { type: 'access_token', id: found.client.id } as const;
-    setServiceActor(ctx, { ...found.account, bindings: [] }, scopes, proof);
+    await setServiceActor(ctx, { ...found.account, bindings: [] }, scopes, proof);
     ctx.set('ltiInstallation', found);
     // The burst limit counts the request before a path it names costs a read
     return serviceBurstLimiter(ctx, async () => {
       const bindings = await contextBindings(found.account.id, found.account.tenantId, ctx);
-      setServiceActor(ctx, { ...found.account, bindings }, scopes, proof);
+      await setServiceActor(ctx, { ...found.account, bindings }, scopes, proof);
       await next();
     });
   },

@@ -1,5 +1,5 @@
 import type { SSEStreamingApi } from 'hono/streaming';
-import { buildSubject } from 'shared';
+import { rowToCheckFrom } from 'shared';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineBackendModule } from '#/lib/module';
@@ -62,7 +62,7 @@ describe('sendSignal: who hears it', () => {
       mockMembershipBase('mem-signals-other', { channelId: 'org-elsewhere', userId: 'other-user', role: memberRole }),
     ]);
 
-    await sendSignal(testSignalType, toReaders(buildSubject('organization', {}, { id: org })), { organizationId: org });
+    await sendSignal(testSignalType, toReaders(rowToCheckFrom('organization', {}, { id: org })), { organizationId: org });
 
     // The window grows with the organization's open streams; a signal to one user carries none (above).
     expect(member.map(({ data }) => JSON.parse(data))).toEqual([

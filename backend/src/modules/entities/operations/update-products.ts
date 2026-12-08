@@ -3,6 +3,7 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantContext } from '#/db/tenant-context';
 import { dispatchMutation } from '#/lib/mutation-bus';
+import { requireDescriptionEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
@@ -12,7 +13,7 @@ export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
 
 /**
  * A product's update of one locked, checked row in the caller's transaction, which its single update calls too. It
- * refuses the row by throwing the 403 `AppError` that `canCreateEntity` and `getValidChannel` throw.
+ * refuses the row by throwing the 403 `AppError` that `getValidChannel` throws.
  */
 export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
 
@@ -34,7 +35,8 @@ export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: Acto
 
 /**
  * Runs `writeRow` on each item's locked row in request order, each in a savepoint of its own. A 403 the writer throws
- * rejects its row and rolls back that row's writes alone. Any other error fails the batch.
+ * rejects its row and rolls back that row's writes alone, and so does a description write its module's `yjsEditable`
+ * closes on the row as locked. Any other error fails the batch.
  * @returns One outcome per item, in request order; an item without a locked row is rejected.
  * @public
  */
@@ -53,7 +55,11 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
       continue;
     }
     try {
-      const write = await tenantContext(txCtx, (rowCtx) => writeRow(rowCtx, before, item));
+      const write = await tenantContext(txCtx, async (rowCtx) => {
+        const write = await writeRow(rowCtx, before, item);
+        if (write?.changedFields.includes('description')) await requireDescriptionEditable(rowCtx, before.entityType, before);
+        return write;
+      });
       outcomes.push(
         write
           ? { outcome: 'written', id, before, row: write.updated, changedFields: write.changedFields }

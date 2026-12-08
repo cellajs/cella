@@ -6,8 +6,8 @@ import { runAsServer } from '#/lib/write-context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';
+import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 import { failIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
-import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
 /**
@@ -24,7 +24,7 @@ const bundleIdleMs = 60 * 60 * 1000;
  * @throws AppError 404 for a bundle that is not the caller's.
  */
 export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {
-  const { entity } = await getValidProduct(ctx, bundleId, 'bundle', 'read');
+  const entity = await getOwnBundle(ctx, bundleId);
   const row = await tenantRead(ctx, (readCtx) => findBundleStorage(readCtx, entity));
 
   const ref = { tenantId: entity.tenantId, organizationId: entity.organizationId, bundleId: entity.id };

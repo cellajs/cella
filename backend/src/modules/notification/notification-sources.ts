@@ -3,8 +3,8 @@ import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { DbOrTx } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-context';
+import { publishedWhere } from '#/db/utils/draft-rows';
 import type { productColumns } from '#/db/utils/product-columns';
-import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import { servedColumns } from '#/db/utils/served-columns';
 import type { ModuleNotifications, NotificationSubjectRow } from '#/lib/module';
 import { onBackendModuleRegister } from '#/lib/module';
@@ -106,5 +106,5 @@ function productTable(entityType: ProductEntityType): ProductTable {
 }
 
 function liveRows(table: ProductTable, ids: string[]): SQL | undefined {
-  return and(inArray(table.id, ids), isNull(table.deletedAt), publishedRowsPredicate(table));
+  return and(inArray(table.id, ids), isNull(table.deletedAt), publishedWhere(table));
 }

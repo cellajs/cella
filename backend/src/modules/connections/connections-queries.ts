@@ -11,6 +11,7 @@ import {
   type ServedConnection,
 } from '#/modules/connections/connections-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { servingTenantRow, servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
@@ -55,6 +56,16 @@ export const findConnectionById = async (ctx: DbContext, { id, tenantId }: FindC
   return row;
 };
 
+/** Whether the connection exists and is active: what a grant consented through it rests on, as its session does. */
+export const isActiveConnection = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> => {
+  const [row] = await ctx.var.db
+    .select({ id: connectionsTable.id })
+    .from(connectionsTable)
+    .where(and(eq(connectionsTable.id, id), eq(connectionsTable.status, 'active')))
+    .limit(1);
+  return !!row;
+};
+
 /** A connection with the organization its tenant holds (null before the organization exists): what the entry page shows. */
 export const findConnectionEntry = async (ctx: DbContext, { id }: { id: string }) => {
   const [row] = await ctx.var.db
@@ -72,7 +83,7 @@ interface FindActiveSsoConnectionByClaimOpts {
   claimValue: string;
 }
 
-/** The active SSO connection that accepts the asserted institution value, for a sign-in that started without one. */
+/** The active SSO connection of a tenant that serves, which accepts the asserted institution value, for a sign-in that started without one. */
 export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) => {
   const [row] = await ctx.var.db
     .select()
@@ -82,6 +93,7 @@ export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federatio
         eq(connectionsTable.kind, 'sso'),
         eq(connectionsTable.federation, federation),
         eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.tenantId),
         arrayOverlaps(connectionsTable.claimValues, [claimValue]),
       ),
     )
@@ -208,21 +220,31 @@ export const findSsoConnectionByTenant = async (ctx: DbContext, { tenantId }: { 
   return row;
 };
 
-/** The active SSO connections of these tenants: the institutions a member could connect their account to. */
-export const findActiveSsoConnectionsByTenants = async (ctx: DbContext, { tenantIds }: { tenantIds: string[] }) => {
-  if (!tenantIds.length) return [];
+/**
+ * The active SSO connections of tenants that serve, among these tenants' and these connections: the institutions a
+ * member could connect their account to, and those an identity of theirs came through.
+ */
+export const findInstitutionConnections = async (ctx: DbContext, { tenantIds, connectionIds }: { tenantIds: string[]; connectionIds: string[] }) => {
+  if (!tenantIds.length && !connectionIds.length) return [];
   return ctx.var.db
     .select()
     .from(connectionsTable)
-    .where(and(inArray(connectionsTable.tenantId, tenantIds), eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active')));
+    .where(
+      and(
+        eq(connectionsTable.kind, 'sso'),
+        eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.tenantId),
+        or(inArray(connectionsTable.tenantId, tenantIds), inArray(connectionsTable.id, connectionIds)),
+      ),
+    );
 };
 
-/** The federations with at least one active connection: the generic entrance shows a button per federation. */
+/** The federations with at least one active connection of a tenant that serves: the generic entrance shows a button per federation. */
 export const findActiveSsoFederations = async (ctx: DbContext) => {
   const rows = await ctx.var.db
     .selectDistinct({ federation: connectionsTable.federation })
     .from(connectionsTable)
-    .where(and(eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active')));
+    .where(and(eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active'), servingTenantWhere(connectionsTable.tenantId)));
   return rows.map(({ federation }) => federation);
 };
 
@@ -243,16 +265,12 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
 /**
  * The connection and tenant policy that govern an address proven through a federation: the ledger row's proof
  * names the federation, the account's identity through it names the connection, the connection's tenant holds the
- * policy. Undefined for an address proven any other way.
+ * policy. Undefined for an address proven any other way, and while the connection is not active or its tenant serves
+ * no one (`connectionServes`).
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
   const [row] = await ctx.var.db
-    .select({
-      connectionId: connectionsTable.id,
-      name: connectionsTable.name,
-      status: connectionsTable.status,
-      authStrategies: tenantsTable.authStrategies,
-    })
+    .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authStrategies: tenantsTable.authStrategies })
     .from(emailsTable)
     .innerJoin(
       identitiesTable,
@@ -260,7 +278,7 @@ export const findAddressGovernance = async (ctx: DbContext, { email }: { email: 
     )
     .innerJoin(connectionsTable, eq(connectionsTable.id, identitiesTable.connectionId))
     .innerJoin(tenantsTable, eq(tenantsTable.id, connectionsTable.tenantId))
-    .where(eq(emailsTable.email, email))
+    .where(and(eq(emailsTable.email, email), eq(connectionsTable.status, 'active'), servingTenantRow()))
     .limit(1);
   return row;
 };
@@ -271,7 +289,7 @@ interface FindActiveLtiConnectionsOpts {
   clientIds?: string[];
 }
 
-/** The active LTI connections of a platform's issuer, whichever tenant holds them: what a launch is checked against. */
+/** The active LTI connections of a platform's issuer, whichever tenant that serves holds them: what a launch is checked against. */
 export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientIds }: FindActiveLtiConnectionsOpts) => {
   const rows = await ctx.var.db
     .select()
@@ -280,6 +298,7 @@ export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientI
       and(
         eq(connectionsTable.kind, 'lti'),
         eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.tenantId),
         eq(connectionsTable.issuer, issuer),
         clientIds === undefined ? undefined : inArray(connectionsTable.clientId, clientIds),
       ),

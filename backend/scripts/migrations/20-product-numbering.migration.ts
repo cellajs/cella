@@ -1,8 +1,8 @@
 import { getTableName } from 'drizzle-orm';
 import { hierarchy } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
-import { productNumberingTable, productNumberMovesTable } from '#/modules/numbering/numbering-db';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
+import { productNumberingTable } from '#/modules/numbering/numbering-db';
 import { getEntityTable } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
@@ -17,14 +17,15 @@ export const numberTriggerName = (tableName: string) => `${tableName}_number_tri
  *
  * An update keeps the number, with two exceptions. A table with drafts passes `drafts` to the trigger: a draft is
  * inserted at 0 and takes its number in the update that publishes it. And a numbered row that moves to another channel
- * leaves its number in `product_number_moves`, where the old link reads that it moved. It takes the number it had in
- * the target channel before, or the next one. Numbers left behind are never handed out again.
+ * takes the next number there. Numbers left behind are never handed out again.
+ *
+ * The trigger runs as `admin_role`, the owner of the counter rows, which the runtime role may not read or write: a
+ * number comes only from an insert, a publish or a move.
  *
  * A newly numbered table's rows at 0 are numbered once, oldest first, before its trigger exists, which would refuse that update.
  */
 function run(): SideEffectBlock {
   const counter = getTableName(productNumberingTable);
-  const moves = getTableName(productNumberMovesTable);
   const tables = numberedProductTypes.map((type) => {
     const table = getEntityTable(type);
     if (!('number' in table)) throw new Error(`Numbered product type ${type} has no number column: add numberColumn to its table`);
@@ -74,13 +75,13 @@ CREATE TRIGGER ${numberTriggerName(name)} BEFORE INSERT OR UPDATE ON ${name} FOR
     .join('\n--> statement-breakpoint\n');
 
   const migrationSql = `-- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
-CREATE OR REPLACE FUNCTION ${assignNumberFunctionName}() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION public.${assignNumberFunctionName}() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   draft boolean := false;
   publishing boolean := false;
   home uuid;
   old_home uuid;
-  reclaimed integer;
 BEGIN
 ${homeBranches}
   ELSE
@@ -101,15 +102,6 @@ ${homeBranches}
     IF OLD.number = 0 OR home IS NOT DISTINCT FROM old_home THEN
       RETURN NEW;
     END IF;
-    INSERT INTO ${moves} (tenant_id, organization_id, channel_id, product_type, number, entity_id)
-    VALUES (OLD.tenant_id, OLD.organization_id, old_home, OLD.entity_type, OLD.number, OLD.id)
-    ON CONFLICT (channel_id, product_type, number) DO NOTHING;
-    DELETE FROM ${moves} WHERE channel_id = home AND product_type = NEW.entity_type AND entity_id = NEW.id
-    RETURNING number INTO reclaimed;
-    IF reclaimed IS NOT NULL THEN
-      NEW.number := reclaimed;
-      RETURN NEW;
-    END IF;
   ELSIF TG_OP = 'INSERT' AND (draft OR coalesce(NEW.number, 0) > 0) THEN
     RETURN NEW;
   END IF;
@@ -121,6 +113,10 @@ ${homeBranches}
   RETURN NEW;
 END;
 $$;
+--> statement-breakpoint
+ALTER FUNCTION public.${assignNumberFunctionName}() OWNER TO admin_role;
+--> statement-breakpoint
+ALTER TABLE public.${counter} OWNER TO admin_role;
 --> statement-breakpoint
 ${triggers}`;
 

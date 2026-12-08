@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertSwitchOn } from '#/middlewares/config-switch';
+import { requireSwitchOn } from '#/middlewares/config-switch';
 import { deleteAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { readJsonCookie } from '#/modules/auth/core/general/helpers/read-json-cookie';
 import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magic-link';
@@ -37,7 +37,7 @@ const ssoConnectPath = (connectionId: string) => `/account?connect=${connectionI
  * @throws AppError 400 `forbidden_strategy` while magic links are off, 401 `sso_recovery_expired` without a live offer.
  */
 export const sendSsoRecoveryLinkOp = async (ctx: Context<Env>) => {
-  assertSwitchOn({ strategy: 'magic' });
+  requireSwitchOn({ strategy: 'magic' });
 
   const collision = readJsonCookie(ctx, 'sso-recovery', recoverySchema);
   if (!collision) throw new AppError(401, 'sso_recovery_expired', 'warn');

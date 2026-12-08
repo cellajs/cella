@@ -2,21 +2,40 @@ import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { useSyncExternalStore } from 'react';
-import { type Attachment, getAttachment, type ListAttachmentsData, listAttachments } from 'sdk';
+import {
+  type Attachment,
+  getAttachment,
+  type ListAttachmentsData,
+  listAttachments,
+  type OpenAttachmentShareResponse,
+  openAttachmentShare,
+  presignAttachmentShareUrls,
+} from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
 import type { ApiError } from '~/lib/api';
+import type { VisitorViewProps } from '~/lib/entity-modules';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
-import type { CreateAttachmentInput, CreateAttachmentVars, DeleteAttachmentVars, UpdateAttachmentVars } from '~/modules/attachment/query-mutations';
+import type {
+  CreateAttachmentInput,
+  CreateAttachmentVars,
+  DeleteAttachmentVars,
+  ShareAttachmentVars,
+  UpdateAttachmentVars,
+} from '~/modules/attachment/query-mutations';
 import {
   attachmentCreateKeys,
   batchUpdateAttachmentsMutationFn,
   createAttachmentsMutationFn,
   deleteAttachmentsMutationFn,
+  shareAttachmentMutationFn,
+  unshareAttachmentMutationFn,
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { isPassedEndRefusal, shareMarkKeys } from '~/modules/share/share-status';
+import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, cancelKeepingMark, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
@@ -35,6 +54,7 @@ import { prepareProductDelete } from '~/query/offline/prepare-delete';
 import { buildPreparedHandlers, type PreparedVars } from '~/query/offline/prepared-mutation';
 import { prepareProductUpdate, productUpdateOptions } from '~/query/offline/product-update';
 import { createStxForCreate, createStxForDelete } from '~/query/offline/stx-utils';
+import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
 import { queryClient } from '~/query/query-client';
 import type { ListFilters } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
@@ -50,8 +70,8 @@ const keys = {
   },
 };
 // A narrowed range fetch names the channel that covers the due views; org-wide passes none.
-registerEntityQueryKeys('attachment', keys, ({ organizationId, tenantId, channelId, query, rangeKey }) =>
-  listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId }, headers: { 'x-range-key': rangeKey } }),
+registerEntityQueryKeys('attachment', keys, ({ organizationId, tenantId, channelId, query }) =>
+  listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId } }),
 );
 export const attachmentQueryKeys = keys;
 
@@ -60,6 +80,12 @@ const handleError = createResourceError('attachment');
 /** Marks the organization's lists for a refetch; the active ones refetch now unless another attachment mutation is pending. */
 const invalidateOrgLists = (queryClient: QueryClient, organizationId: string) =>
   invalidateIfLastMutation(queryClient, keys.all, keys.list.org(organizationId));
+
+/** Writes the row a write answered into the org lists and the detail, over the cached row: the write's own echo fetches nothing. */
+const writeAnsweredAttachment = (queryClient: QueryClient, organizationId: string, answered: Attachment, mutatedKeys: string[]) => {
+  const merged = mergeServerResponse({ queryClient, cached: findAttachmentInCache(answered.id), serverEntity: answered, mutatedKeys });
+  writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(answered.id), queryClient });
+};
 
 type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
 
@@ -124,6 +150,9 @@ const subscribeToAttachments = (onChange: () => void) =>
 export const useCachedAttachmentKey = (attachmentId: string | undefined, variant: keyof Attachment['keys']) =>
   useSyncExternalStore(subscribeToAttachments, () => (attachmentId ? (findAttachmentInCache(attachmentId)?.keys[variant] ?? null) : null));
 
+/** A cached attachment, current as it changes in the cache; undefined while none is cached. */
+export const useCachedAttachment = (attachmentId: string) => useSyncExternalStore(subscribeToAttachments, () => findAttachmentInCache(attachmentId));
+
 /** An attachment by id from the cache, else from the permission-checked endpoint; null when it is gone or denied. */
 export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>
   queryClient
@@ -149,6 +178,7 @@ export const useGroupAttachments = (tenantId: string | undefined, organizationId
 };
 
 type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
+type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 type DeleteData = Awaited<ReturnType<typeof deleteAttachmentsMutationFn>>;
 
 /** Shared by the live hook and the offline-replay defaults: callbacks take the QueryClient and derive the org key from durable variables, since onMutate does not re-run on replay. */
@@ -254,6 +284,67 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
 
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
 };
+
+/**
+ * `~share` and `~unshare` need the server: they never pause, queue or replay, and take no mutation defaults.
+ * `gcTime: 0` drops a share from the mutation cache, its link with it, once its control unmounts. A refused end shows
+ * in the control as an ended share.
+ */
+const shareMutationOptions = {
+  networkMode: 'always',
+  retry: false,
+  gcTime: 0,
+  meta: { suppressGlobalErrorToast: isPassedEndRefusal },
+} as const;
+
+/** Shares an attachment; the answer's link is the caller's to keep. */
+export const useAttachmentShareMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation<ShareData, ApiError, ShareAttachmentVars>({
+    ...shareMutationOptions,
+    mutationFn: shareAttachmentMutationFn,
+    onSuccess: ({ attachment }, { organizationId }) => writeAnsweredAttachment(queryClient, organizationId, attachment, shareMarkKeys),
+  });
+};
+
+export const useAttachmentUnshareMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation<Attachment, ApiError, ShareAttachmentVars>({
+    ...shareMutationOptions,
+    mutationFn: unshareAttachmentMutationFn,
+    onSuccess: (attachment, { organizationId }) => writeAnsweredAttachment(queryClient, organizationId, attachment, shareMarkKeys),
+  });
+};
+
+/** A visitor's read of the file a share code opens, through the share's own route alone. */
+export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>
+  useQuery({
+    ...useVisitorQueryOptions('attachment'),
+    queryFn: ({ signal }) => openAttachmentShare({ path: { tenantId }, body: { shareCode }, signal }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/** Signs again before a URL signed under a share expires, which it does after 15 minutes at most: the newest waits for a download and for a renderer whose URL fails. */
+const shareResignMs = 10 * 60 * 1000;
+
+/** URLs of a shared file's variants, signed by the share's own route alone, again while the page is visible and on its return to view. */
+export const useSharedAttachmentUrls = (
+  { tenantId, shareCode }: VisitorViewProps,
+  attachmentId: string,
+  variants: OpenAttachmentShareResponse['variants'],
+) =>
+  useQuery({
+    ...useVisitorQueryOptions('attachment-urls'),
+    queryFn: ({ signal }) =>
+      presignAttachmentShareUrls({
+        path: { tenantId },
+        body: { shareCode, items: variants.map((variant) => ({ attachmentId, variant })) },
+        signal,
+      }),
+    staleTime: shareResignMs,
+    refetchInterval: shareResignMs,
+    refetchOnWindowFocus: true,
+  });
 
 /** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
 export const prepareAttachmentDelete = (

@@ -65,12 +65,12 @@ export class TTLCache<T> {
     return this.invalidateWhere((_, key) => key.startsWith(prefix));
   }
 
-  /** Invalidate every entry the predicate picks, returning the number deleted. */
-  invalidateWhere(predicate: (value: T, key: string) => boolean): number {
+  /** Invalidate every entry `picks` picks, returning the number deleted. */
+  invalidateWhere(picks: (value: T, key: string) => boolean): number {
     this.generation++;
     let deleted = 0;
     for (const [key, value] of this.cache.entries()) {
-      if (predicate(value, key)) {
+      if (picks(value, key)) {
         this.cache.delete(key);
         deleted++;
       }

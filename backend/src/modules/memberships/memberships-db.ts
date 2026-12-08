@@ -1,8 +1,13 @@
 import { boolean, doublePrecision, index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, hierarchy, roles } from 'shared';
+import { appConfig, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIndexes } from '#/db/utils/channel-relation-columns';
+import {
+  membershipChannelColumns,
+  membershipChannelForeignKeys,
+  membershipChannelIdCheck,
+  membershipChannelIndexes,
+} from '#/db/utils/channel-relation-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -26,9 +31,11 @@ export const membershipsTable = snakeCase.table(
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    role: varchar({ enum: roles.all }).notNull().default(hierarchy.getDefaultRole('organization')),
+    role: varchar({ enum: roles.all }).notNull(),
     hidden: boolean().default(false).notNull(),
     muted: boolean().default(false).notNull(),
+    /** Set on a row `insertMemberships` brings along, which ends with the last membership that brings it (`endBroughtAlongMemberships`); a role change or an accepted invitation to its channel clears it. */
+    broughtAlong: boolean().default(false).notNull(),
     displayOrder: doublePrecision().notNull(),
     organizationId: uuid().notNull(),
     ...membershipChannelColumns(),
@@ -46,6 +53,7 @@ export const membershipsTable = snakeCase.table(
     unique('memberships_unique_channel').on(table.tenantId, table.userId, table.channelId),
     organizationForeignKey(table),
     ...membershipChannelForeignKeys(table),
+    membershipChannelIdCheck('memberships', table),
   ],
 );
 

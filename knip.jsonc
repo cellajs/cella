@@ -10,9 +10,11 @@
     },
     "cella": {
       // Nothing imports these: `pnpm cella align run` runs each alignment's codemod by path, `pnpm cella a11y`,
-      // `pnpm cella shoot` and `pnpm cella pentest` load their adapters by path, and Pulumi.yaml runs program.mjs.
+      // `pnpm cella shoot` and `pnpm cella pentest` load their adapters by path, Pulumi.yaml runs program.mjs and the
+      // CI lint job runs the access path check.
       "entry": [
         "cella.config.ts",
+        "check-access-paths.ts",
         "a11y*.ts",
         "screenshots*.ts",
         "pentest*.ts",
@@ -38,6 +40,8 @@
         "src/utils/extract-keywords.ts",
         // Opt-in draft lifecycle: no cella table declares `publishedAt`, apps add the column with this helper.
         "src/db/utils/published-column.ts",
+        // Unused by cella itself: an app whose product rows change channel calls it from its `~move` route.
+        "src/modules/entities/operations/move-product.ts",
         // `pnpm cella bench` runs bench/run.ts, which imports every scenarios/*.ts; data-setup imports every *.bench.ts.
         "bench/run.ts",
         "bench/scenarios/*.ts",

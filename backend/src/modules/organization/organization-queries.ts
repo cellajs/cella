@@ -1,23 +1,24 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, inArray, isNull, ne, notExists, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { type EntityRole, hierarchy, type TenantKind } from 'shared';
+import { hierarchy, type TenantKind } from 'shared';
 import type { ActorContext, DbContext, UserContext } from '#/core/context';
 import { preconditionWhere } from '#/core/preconditions';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
-import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import { getChannelCountsSelect } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { organizationFlagsSelect, setupConfigSelect } from '#/modules/organization/helpers/select';
+import { inUndeletedTenant } from '#/modules/memberships/memberships-queries';
+import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { tenantOfKind } from '#/modules/tenants/tenants-queries';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
+import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
+import type { PageWindow } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 import { searchFilter } from '#/utils/sql';
 
@@ -116,102 +117,57 @@ export const publishOrganization = async (ctx: UserContext, { id }: { id: string
   return published;
 };
 
-interface FindOrganizationsPaginatedOpts extends Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'> {
-  isSystemAdmin: boolean;
-  targetUserId: string;
-  /** Limits the list, its total and its includes to these organizations; unset lists every one the target belongs to. */
+interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'> {
+  /** A system admin's list across tenants: deleted tenants' organizations included. */
+  acrossTenants: boolean;
+  /** Keeps the organizations this user holds a membership in. */
+  memberUserId?: string;
+  /** Keeps these organizations alone. */
   organizationIds?: string[];
+  /** The user whose menu order `displayOrder` sorts by. */
+  menuUserId: string;
   q?: string;
-  offset: number;
-  limit: number;
-  excludeHidden?: boolean;
-  role?: EntityRole;
-  /** Limits the list to organizations of tenants of these kinds; unset lists every kind. */
+  /** Keeps the organizations of tenants of these kinds; unset keeps every kind. */
   tenantKinds?: TenantKind[];
-  includeCounts: boolean;
 }
 
 /**
- * A page of organizations with its total: with `isSystemAdmin` every organization, deleted tenants included; otherwise
- * the ones `targetUserId` is a member of, without deleted tenants.
+ * A page of the live organizations the caller reads (`readableChannelsWhere`), in the list's order, and their total. A
+ * deleted tenant's organization is listed only `acrossTenants`.
  */
-export const findOrganizationsPaginated = async (ctx: DbContext, opts: FindOrganizationsPaginatedOpts) => {
+export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
+  const { acrossTenants, memberUserId, organizationIds, menuUserId, q, sort, order, tenantKinds } = opts;
   const { db } = ctx.var;
-  const { isSystemAdmin, targetUserId, organizationIds, q, sort, order, offset, limit, excludeHidden, role, tenantKinds, includeCounts } = opts;
-
   const entityType = 'organization';
 
-  const membershipKeyOn = and(
-    eq(membershipsTable.organizationId, organizationsTable.id),
-    eq(membershipsTable.userId, targetUserId),
-    eq(membershipsTable.channelType, entityType),
+  const membershipOf = (userId: string) =>
+    and(eq(membershipsTable.channelType, entityType), eq(membershipsTable.channelId, organizationsTable.id), eq(membershipsTable.userId, userId));
+
+  const where = and(
+    readableChannelsWhere(ctx, organizationsTable),
+    eq(organizationsTable.archived, false),
+    acrossTenants ? undefined : inUndeletedTenant(organizationsTable.tenantId),
+    searchFilter([organizationsTable.name], q),
+    organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
+    memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,
+    tenantKinds ? tenantOfKind(organizationsTable.tenantId, tenantKinds) : undefined,
   );
 
-  // Membership filters (role/hidden) in JOIN ON so they only control whether the membership row is present.
-  const membershipFilterOn = and(...(excludeHidden ? [eq(membershipsTable.hidden, false)] : []), ...(role ? [eq(membershipsTable.role, role)] : []));
-
-  const membershipOn = and(membershipKeyOn, membershipFilterOn);
-
-  const search = searchFilter([organizationsTable.name], q);
-  // Org-only filters belong in WHERE (safe for both admin + non-admin); a deleted tenant's organization lists for system admins only.
-  const orgWhere: SQL[] = [
-    ...(isSystemAdmin
-      ? []
-      : [
-          sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${organizationsTable.tenantId} AND ${tenantsTable.status} = 'deleted')`,
-        ]),
-    ...(search ? [search] : []),
-    ...(organizationIds ? [inArray(organizationsTable.id, organizationIds)] : []),
-    ...(tenantKinds ? [tenantOfKind(organizationsTable.tenantId, tenantKinds)] : []),
-  ];
-
+  const menuOrder = db.select({ displayOrder: membershipsTable.displayOrder }).from(membershipsTable).where(membershipOf(menuUserId));
   const orderBy = getOrderColumns({
     sort,
     order,
-    columns: {
-      id: organizationsTable.id,
-      name: organizationsTable.name,
-      createdAt: organizationsTable.createdAt,
-      displayOrder: membershipsTable.displayOrder,
-    },
+    columns: { id: organizationsTable.id, name: organizationsTable.name, createdAt: organizationsTable.createdAt, displayOrder: sql`(${menuOrder})` },
     tieBreaker: organizationsTable.id,
   });
 
-  const countData = includeCounts ? getChannelCountsSelect(entityType) : null;
-  const selectShape = {
-    ...servedColumns(organizationsTable),
-    organizationFlags: organizationFlagsSelect,
-    setupConfig: setupConfigSelect,
-    ...(countData && { counts: countData.countsSelect }),
-  } as const;
-
-  let query = isSystemAdmin
-    ? db.select(selectShape).from(organizationsTable).leftJoin(membershipsTable, membershipOn).$dynamic()
-    : db.select(selectShape).from(organizationsTable).innerJoin(membershipsTable, membershipOn).$dynamic();
-
-  if (countData) {
-    query = query.leftJoin(channelCountersTable, sql`${organizationsTable.id}::text = ${channelCountersTable.channelKey}`) as typeof query;
-  }
-
-  const itemsQuery = query
-    .where(and(...orgWhere))
+  const itemsQuery = db
+    .select(servedColumns(organizationsTable))
+    .from(organizationsTable)
+    .where(where)
     .orderBy(...orderBy)
-    .limit(limit)
-    .offset(offset);
-
-  const totalQuery = isSystemAdmin
-    ? db
-        .select({ total: count() })
-        .from(organizationsTable)
-        .where(and(...orgWhere))
-    : db.select({ total: count() }).from(
-        db
-          .select({ id: organizationsTable.id })
-          .from(organizationsTable)
-          .innerJoin(membershipsTable, membershipOn)
-          .where(and(...orgWhere))
-          .as('organizations'),
-      );
-
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery));
+    .limit(page.limit)
+    .offset(page.offset);
+  const { items, total } = await resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(organizationsTable).where(where)));
+  return { items: items.map(withOrganizationDefaults), total };
 };

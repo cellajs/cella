@@ -2,7 +2,7 @@ import type { z } from '@hono/zod-openapi';
 import { hasCloudFile } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertNoWriteBetween } from '#/core/preconditions';
+import { requireNoWriteBetween } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
@@ -55,7 +55,7 @@ export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys
         ...updateStamps(actorId),
       },
     });
-    if (!updated) assertNoWriteBetween(txCtx, 'attachment', id);
+    if (!updated) requireNoWriteBetween(txCtx, 'attachment', id);
     await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
     return updated;
   });

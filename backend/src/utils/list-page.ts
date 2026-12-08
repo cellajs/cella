@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { isRecord } from 'shared/utils/as-record';
 import { AppError } from '#/core/error';
+import { requireReadBuilder } from '#/core/list-read-check';
+import { checksAuthoringRules } from '#/core/openapi-validation';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { seqRangeOf } from '#/utils/seq-range';
 
@@ -89,6 +91,7 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
  * of the read besides `items` and `total` stay on the page.
  * @param ctx the request, whose path a token is bound to
  * @throws AppError 400 `invalid_page_token`
+ * @throws AppError 500 in development and tests for entity rows read through no read builder (`requireReadBuilder`)
  */
 export async function readListPage<T, E extends object = object>(
   ctx: { req: { path: string } },
@@ -99,6 +102,7 @@ export async function readListPage<T, E extends object = object>(
 
   if (seqRangeOf(query)) {
     const { items, total, ...rest } = await read({ offset: 0, limit: maxPageSize });
+    if (checksAuthoringRules) requireReadBuilder(items);
     return { ...rest, results: items, totalSize: total };
   }
 
@@ -107,6 +111,7 @@ export async function readListPage<T, E extends object = object>(
   const reach = skip || !position.anchors.length ? 0 : Math.min(anchorReach, position.offset);
   const start = position.offset + skip - reach;
   const { items, total, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
+  if (checksAuthoringRules) requireReadBuilder(items);
 
   const isAnchor = (row: unknown) => {
     const id = idOf(row);

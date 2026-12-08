@@ -6,8 +6,8 @@ import { baseDb as db, getAdminDb } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createOrganizationAdminUser, createTestOrganization, createTestSession, setCookiePair } from '../helpers';
-import { type PasskeyAssertion, softwarePasskey } from '../software-passkey';
+import { createOrganizationAdminUser, createTestOrganization, createTestSession, insertPasskey, setCookiePair } from '../helpers';
+import type { PasskeyAssertion } from '../software-passkey';
 import { createAppClient, type TestResult } from '../test-client';
 import { emptyTables } from '../test-utils';
 
@@ -117,26 +117,6 @@ export async function failRequestInserts() {
       sql.raw('DROP TRIGGER IF EXISTS test_fail_request_insert ON requests; DROP FUNCTION IF EXISTS test_fail_request_insert();'),
     );
   };
-}
-
-/**
- * A software passkey registered to `user` as a registration stores it: its row id, and the authenticator that answers
- * challenges for it. `counter` is the signature counter the row starts from.
- */
-export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) {
-  const authenticator = softwarePasskey();
-  const [{ id }] = await db
-    .insert(passkeysTable)
-    .values({
-      userId: user.id,
-      credentialId: authenticator.credentialId,
-      publicKey: authenticator.publicKey,
-      counter,
-      nameOnDevice: 'Test device',
-      deviceType: 'desktop',
-    })
-    .returning({ id: passkeysTable.id });
-  return { id, ...authenticator };
 }
 
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));

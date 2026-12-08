@@ -1,20 +1,25 @@
-import { TrashIcon, UserIcon } from 'lucide-react';
+import { Link2Icon, TrashIcon, UserIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { appConfig, isSeenTracked, seenWindowMs } from 'shared';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
+import { openShareAttachmentDialog } from '~/modules/attachment/share-attachment';
 import { DescriptionCell, DownloadCell, openDescriptionSheetFromCell, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
 import { EditCellInput, externalEditorOptions, RenderExternalEditor } from '~/modules/common/data-grid/cell-renderers';
 import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
 import { dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
+import type { EllipsisOption } from '~/modules/common/data-table/table-ellipsis';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { DeleteQuestion } from '~/modules/common/popconfirm';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
 import { SeenMark } from '~/modules/seen/seen-mark';
+import { ShareMark } from '~/modules/share/share-mark';
+import { publicSharingOn } from '~/modules/share/share-status';
 import { ActorCell } from '~/modules/user/actor-cell';
 import { cn } from '~/utils/cn';
 
@@ -57,6 +62,14 @@ export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attach
         </span>
       );
     },
+  };
+
+  const sharedColumn: ColumnOrColumnGroup<Attachment> = {
+    key: 'shared',
+    name: t('c:shared'),
+    minBreakpoint: 'md',
+    width: 140,
+    renderCell: ({ row }) => <ShareMark row={row} />,
   };
 
   return [
@@ -116,12 +129,21 @@ export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attach
       width: 32,
       renderCell: ({ row, tabIndex }) => <DownloadCell row={row} tabIndex={tabIndex} />,
     },
-    // Delete is the only row action, so a row the user cannot delete gets no menu.
+    // A row the user can neither share nor delete gets no menu.
     ellipsisColumn<Attachment>((row) => {
-      if (!can('delete', 'attachment', row)) return [];
-
-      return [
-        {
+      const options: EllipsisOption<Attachment>[] = [];
+      if (publicSharingOn && canUpdate(row)) {
+        options.push({
+          label: t('c:share'),
+          icon: Link2Icon,
+          onSelect: (row, triggerRef) => {
+            dropdowner.getState().remove();
+            openShareAttachmentDialog(row, triggerRef);
+          },
+        });
+      }
+      if (can('delete', 'attachment', row)) {
+        options.push({
           label: t('c:delete'),
           icon: TrashIcon,
           variant: 'destructive',
@@ -129,8 +151,9 @@ export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attach
             title: <DeleteQuestion resource="c:attachment" name={row.name} />,
             content: <DeleteAttachments attachments={[row]} />,
           }),
-        },
-      ];
+        });
+      }
+      return options;
     }, 'sm'),
     {
       key: 'filename',
@@ -149,6 +172,7 @@ export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attach
       renderCell: ({ row }) => <span className="text-muted-foreground">{formatBytes(row.size)}</span>,
     },
     ...(viewsTracked ? [viewsColumn] : []),
+    ...(publicSharingOn ? [sharedColumn] : []),
     dateColumn('createdAt', { name: t('c:created_at') }),
     {
       key: 'createdBy',

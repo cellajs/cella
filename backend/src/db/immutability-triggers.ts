@@ -1,12 +1,12 @@
 import { getTableName } from 'drizzle-orm';
-import { appConfig, toColumnName } from 'shared';
+import { appConfig, hierarchy, toColumnName } from 'shared';
 import { storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 
 const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at', 'created_by'] as const;
 const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
 
-/** Every product table carries `organization_id`, which never changes either. */
+/** Every product table carries `organization_id`, which never changes either; the ancestor ids below it change with a move. */
 const productImmutableColumns = [...baseEntityColumns, 'organization_id'] as const;
 
 /** Invitations allow a mutable user_id, for the account that claims one. */
@@ -68,6 +68,7 @@ $$ LANGUAGE plpgsql;`;
 /** Trigger names. Exported so the side-effect migration emits the same names this file does. */
 export const immutableKeysTriggerName = (tableName: string) => `${tableName}_immutable_keys_trigger`;
 export const adminOnlyWriteTriggerName = (tableName: string) => `${tableName}_admin_only_write_trigger`;
+export const adminOnlyTruncateTriggerName = (tableName: string) => `${tableName}_admin_only_truncate_trigger`;
 
 const appendOnlyImmutabilityFunctionSQL = `
 CREATE OR REPLACE FUNCTION append_only_immutable_row() RETURNS TRIGGER AS $$
@@ -77,11 +78,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;`;
 
-/** Blocks runtime_role writes even if provider reconciliation restores table privileges. Admin operations stay allowed. */
+/**
+ * Admits a write or a TRUNCATE only from a role with the privileges of the table's owner, the root's for a partition,
+ * whatever the grants: a login a provider adds later is refused too. A foreign key cascade runs as the referencing
+ * table's owner and passes.
+ */
 const adminOnlyWriteFunctionSQL = `
 CREATE OR REPLACE FUNCTION admin_only_write_row() RETURNS TRIGGER AS $$
 BEGIN
-  IF current_user = 'runtime_role' THEN
+  IF NOT pg_catalog.pg_has_role(current_user, (SELECT relowner FROM pg_catalog.pg_class
+    WHERE oid = COALESCE(pg_catalog.pg_partition_root(TG_RELID), TG_RELID)), 'USAGE') THEN
     RAISE EXCEPTION 'Table % is not writable by %', TG_TABLE_NAME, current_user
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
@@ -89,10 +95,23 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;`;
 
-const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.map((t) => ({
-  tableName: getTableName(entityTables[t]),
-  functionName: 'base_entity_immutable_keys',
-}));
+const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
+
+/**
+ * A channel below the organization keeps the ids of the channels above it: the rows of its subtree carry them, and no
+ * write moves a channel to another parent.
+ */
+const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
+  appConfig.channelEntityTypes.flatMap((type) => {
+    const ancestorColumns = hierarchy.getOrderedAncestors(type).map((ancestor) => toColumnName(appConfig.entityIdColumnKeys[ancestor]));
+    return ancestorColumns.length ? [[getTableName(entityTables[type]), { fixed: [...baseEntityColumns, ...ancestorColumns] }]] : [];
+  }),
+);
+
+const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.map((t) => {
+  const tableName = getTableName(entityTables[t]);
+  return { tableName, functionName: channelRulesByTable[tableName] ? columnRuleFunctionName(tableName) : 'base_entity_immutable_keys' };
+});
 
 /** A tombstone is never lifted: its stored files are queued for removal, and clients that were away drop the row. */
 const productRules: ColumnRules = { fixed: productImmutableColumns, writeOnce: ['deleted_at'] };
@@ -147,10 +166,8 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   lti_installations: { fixed: ['service_account_id'], writeOnce: ['approved_at'] },
   lti_resource_links: { fixed: ['id', ...invitationImmutableColumns, 'installation_id'] },
   oauth_clients: { fixed: ['tenant_id'] },
-  signing_keys: { fixed: ['alg', 'private_jwk', 'public_jwk'] },
+  signing_keys: { fixed: ['alg', 'private_jwk'] },
 };
-
-const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
 
 const columnRuleConfigs: TableImmutabilityConfig[] = Object.keys(columnRulesByTable).map((tableName) => ({
   tableName,
@@ -167,13 +184,17 @@ export const allImmutabilityTables: TableImmutabilityConfig[] = [
 ];
 
 /**
- * Tables only the admin connection writes, whatever the grants say: `system_roles` decides who is a system admin, and
- * the other three are the history CDC keeps (the activities, its sync state and its incidents).
+ * Tables only their owner writes or truncates, whatever the grants say: `system_roles` decides who is a system admin,
+ * three are the history CDC keeps (the activities, its sync state and its incidents), and a row of `sync_bulk_markers`
+ * keeps a transaction out of that history.
  */
-export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = ['system_roles', 'activities', 'sync_state', 'sync_incidents'].map((tableName) => ({
-  tableName,
-  functionName: 'admin_only_write_row',
-}));
+export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = [
+  'system_roles',
+  'activities',
+  'sync_state',
+  'sync_incidents',
+  'sync_bulk_markers',
+].map((tableName) => ({ tableName, functionName: 'admin_only_write_row' }));
 
 /** Every trigger function, which the migration emitter creates ahead of the first `CREATE TRIGGER`. */
 export const allImmutabilityFunctionsSQL: string[] = [
@@ -183,7 +204,9 @@ export const allImmutabilityFunctionsSQL: string[] = [
   buildFunctionSQL('membership_immutable_keys', { fixed: membershipImmutableColumns }),
   // The address is who may claim the role.
   buildFunctionSQL('invitation_immutable_keys', { fixed: [...invitationImmutableColumns, 'email'] }),
-  ...Object.entries(columnRulesByTable).map(([tableName, rules]) => buildFunctionSQL(columnRuleFunctionName(tableName), rules)),
+  ...Object.entries({ ...channelRulesByTable, ...columnRulesByTable }).map(([tableName, rules]) =>
+    buildFunctionSQL(columnRuleFunctionName(tableName), rules),
+  ),
   appendOnlyImmutabilityFunctionSQL,
   adminOnlyWriteFunctionSQL,
 ];

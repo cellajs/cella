@@ -14,16 +14,26 @@ import {
 import { appConfig, type OrganizationRole } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { dropCachedApiKeys } from '#/middlewares/guard/api-key-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
-import { createTestOrganization, type ErrorResponse, expectRefusal, membersOf, rawJsonRequest } from './helpers';
+import {
+  createSystemAdminUser,
+  createTestOrganization,
+  createTestSession,
+  type ErrorResponse,
+  expectRefusal,
+  membersOf,
+  rawJsonRequest,
+} from './helpers';
 import { bearerHeaders } from './oauth-helpers';
-import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
+import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
 import { createAppClient } from './test-client';
 
 afterEach(async () => await clearSecurityTestData());
@@ -102,13 +112,13 @@ describe('Service accounts and API keys', async () => {
 
   it('masks the account grants with the key scopes', async () => {
     const { org, key } = await issueKey({ role: adminRole, scopes: ['attachment:read'] });
-    const { response } = await call(updateOrganization, {
+    const { response, error } = await call(updateOrganization, {
       path: { tenantId: org.tenantId, organizationId: org.id },
       body: { name: 'Should not happen' },
       headers: bearerHeaders(key),
     });
-    // The mask covers no organization read, so the organization reads as missing.
-    expect(response.status).toBe(404);
+    // The mask covers none of the route's scopes: the route refuses the key before reading the organization.
+    expect({ status: response.status, error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
   });
 
   it('rejects a revoked key, a browser origin, and a foreign tenant', async () => {
@@ -225,6 +235,64 @@ describe('Service accounts and API keys', async () => {
 
     const live = await read(await issueKey({ expiresAt: new Date(Date.now() + halfAnHour).toISOString() }));
     expect(live.response.status).toBe(200);
+  });
+
+  it('refuses a key from a system admin who is no admin of the organization: it would never authenticate', async () => {
+    const { org } = await orgWithAdmin();
+    const systemAdmin = await createSystemAdminUser(`system-${nanoid(8)}@test.com`);
+    const headers = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
+    const path = { tenantId: org.tenantId, organizationId: org.id };
+    const refusal = (answer: { response: Response; error?: unknown }) => ({
+      status: answer.response.status,
+      reason: (answer.error as ErrorResponse | undefined)?.reason,
+    });
+
+    const withKey = await call(createServiceAccount, {
+      path,
+      body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } },
+      headers,
+    });
+    expect(refusal(withKey)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
+
+    // The account itself is the system admin's to make, and to hand to an admin of the organization for its keys.
+    const bare = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers });
+    expect(bare.response.status).toBe(201);
+    const serviceAccountId = (bare.data as { serviceAccount: { id: string } }).serviceAccount.id;
+    const key = await call(createApiKey, { path: { ...path, serviceAccountId }, body: { name: 'deploy', scopes: 'all' }, headers });
+    expect(refusal(key)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
+  });
+
+  it('stops a key once its issuer may no longer issue it, until another admin rolls it', async () => {
+    const ada = await issueKey({ role: adminRole });
+    const rename = (key: string) =>
+      call(updateOrganization, {
+        path: { tenantId: ada.org.tenantId, organizationId: ada.org.id },
+        body: { name: `Renamed ${nanoid(4)}` },
+        headers: bearerHeaders(key),
+      });
+    expect((await rename(ada.key)).response.status).toBe(200);
+
+    // The organization keeps an admin through Ada's demotion.
+    const ben = await createFactorOrgUser(call, ada.org.tenantId, ada.org.id, `admin-${nanoid(8)}`, adminRole);
+    const { id } = await orgMembershipOf(ada.user.id, ada.org.id);
+    await db.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
+    // Stands in for the 10 seconds another process keeps a key.
+    dropCachedApiKeys(ada.account.id);
+    const demoted = await rename(ada.key);
+    expect({ status: demoted.response.status, reason: (demoted.error as ErrorResponse).reason }).toEqual({ status: 401, reason: 'invalid_api_key' });
+
+    await db.delete(membershipsTable).where(eq(membershipsTable.id, id));
+    dropCachedApiKeys(ada.account.id);
+    expect((await rename(ada.key)).response.status).toBe(401);
+
+    const rolled = await call(createApiKey, {
+      path: { tenantId: ada.org.tenantId, organizationId: ada.org.id, serviceAccountId: ada.account.id },
+      body: { name: 'deploy v2', rollFrom: ada.apiKey.id, rollOverlapDays: 1 },
+      headers: { ...defaultHeaders, Cookie: ben.sessionCookie },
+    });
+    expect(rolled.response.status).toBe(201);
+    expect((await rename((rolled.data as { secret: string }).secret)).response.status).toBe(200);
+    expect((await rename(ada.key)).response.status).toBe(401);
   });
 
   it('refuses a key of a disabled account', async () => {

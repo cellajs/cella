@@ -62,7 +62,7 @@ const noLaunchMatches = 'no launch matches the hints';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The checks of section 5.1.1.2 a request passes before its launch record is read, in the order the spec lists them. */
-const assertAuthenticationRequest = (request: AuthenticationRequest) => {
+const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
   if (!request.scope?.split(' ').includes('openid')) throw new LaunchError('invalid_scope', 'scope must be openid');
   if (request.response_type !== 'id_token') throw new LaunchError('unsupported_response_type', 'response_type must be id_token');
   if (request.response_mode !== 'form_post') throw new LaunchError('invalid_request', 'response_mode must be form_post');
@@ -100,7 +100,7 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
 type LaunchTarget = NonNullable<Awaited<ReturnType<typeof findLtiLaunchTarget>>>;
 
 /** Who launches, checked at this moment: the tab opens (`ltiTabClosure`), and the person may open it. */
-const assertLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
+const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
   const { resourceLink } = target;
   const { tenantId, organizationId } = resourceLink;
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, { tenantId, organizationId });
@@ -126,7 +126,7 @@ const assertLaunchAllowed = async ({ personId, target }: { personId: string; tar
  */
 const launchClaims = async ({ nonce, target, personId }: { nonce: string; target: LaunchTarget; personId: string }) => {
   const { account, installation, client, resourceLink } = target;
-  const { person, memberships, channel } = await assertLaunchAllowed({ personId, target });
+  const { person, memberships, channel } = await requireLaunchAllowed({ personId, target });
 
   const context = linkContext(resourceLink);
   const roles = ltiLaunchRoles({ personId, memberships, link: resourceLink, channel });
@@ -196,7 +196,7 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
   });
 
   try {
-    const { nonce, loginHint, messageHint } = assertAuthenticationRequest(request);
+    const { nonce, loginHint, messageHint } = requireValidAuthenticationRequest(request);
     if (!sessionId) {
       if (request.resubmitted) throw new LaunchError('login_required', noLaunchMatches, 'no session in this browser');
       return resubmission(request);

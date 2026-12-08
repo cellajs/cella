@@ -13,6 +13,7 @@ import { connectSsoIdentity, touchSsoIdentity } from '#/modules/auth/flows/sso/o
 import { provisionSsoUser } from '#/modules/auth/flows/sso/operations/provision-sso-user';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
 import { findActiveSsoConnectionByClaim, findConnectionById } from '#/modules/connections/connections-queries';
+import { connectionServes } from '#/modules/tenants/tenant-serving';
 import type { EmailProof } from '#/modules/user/emails-db';
 import type { IdentityModel } from '#/modules/user/identities-db';
 import { findIdentityBySubject } from '#/modules/user/identities-queries';
@@ -45,10 +46,10 @@ export interface SsoSignInFacts {
 
 /**
  * Completes a verified SSO sign-in. The institution assertion comes first: the connection the round trip started from
- * (or, for a start without one, the connection whose domains hold the asserted value) must stand active and accept
+ * (or, for a start without one, the connection whose domains hold the asserted value) must serve (`connectionServes`) and accept
  * the institution the claims assert. Then the identity signs in, is created with its account, or is connected to the
  * pinned user, and a session is set with the method and connection recorded.
- * @throws AppError 403 `sso_wrong_institution` when no active connection of the federation accepts the asserted
+ * @throws AppError 403 `sso_wrong_institution` when no connection of the federation that serves accepts the asserted
  *   institution, and what provisioning and connecting throw.
  */
 export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims, payload }: SsoSignIn) => {
@@ -64,7 +65,7 @@ export const completeSsoSignIn = async (ctx: Context<Env>, { federation, claims,
   if (
     connection?.kind !== 'sso' ||
     connection.federation !== federation.key ||
-    connection.status !== 'active' ||
+    !(await connectionServes(connection)) ||
     !claimed ||
     !connection.claimValues.includes(claimed)
   ) {

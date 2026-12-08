@@ -33,7 +33,6 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | Unseen counts miss rows: a range that may hold creates was not delivered whole, or the stream reconnected | | An exact recount, asked for by the undelivered range (`invalidateUndelivered`) and at the end of a catchup (`processStreamCatchup`) | |
 | A change has more rows than a frame names | The `change` frame's `overflow` names their sequence range for a create or update. For a delete or a move-out it names their ids up to the id bound (`maxStreamChangeIds`) | Past the id bound a delete or move-out marks the lists, recounts unseen and drops the type's cached details below the old home (`removeEntityDetailsBelow`). The stored files of those rows stay, an open finding | |
 | A row moves where a reader cannot read it | One `change` frame with the `moveOut` action per reader for the rows one message moved removes them from the caches and purges their stored files (`removeEntity`, the download purge on sync-events) | | |
-| A channel goes private | The same `moveOut`, to the readers who had its rows through their `public` flag alone (`parseUpdate` sets `movedFrom`) | | |
 | A row is hard-deleted or unpublished | A `change` frame with the `delete` action marks its detail stale without a refetch, takes it off the unseen counts, marks its lists, refetching those on screen, and applies its propagation hint (`handleProductChange`) | | |
 | A channel is deleted and its rows leave by cascade | One `channel.deleted`, for the root of the cascade (`flushSignals`), drops the channels and rows cached at and below it (`handleChannelDeleted`) | Missed while away: catchup finds a new signal version and marks the lists (`handleChannelDeleted`) | A reader of only a channel inside the deleted one gets no live signal: its next catchup marks the lists |
 | A channel is updated or archived | One `channel.updated` for each channel the write changed, to its readers. A burst of them refreshes the channel lists and the details at and inside the named channels once. An organization's own update also refreshes the organization lists, at each client's slot in the spread window it carries (`handleChannelUpdated`) | Missed while away: catchup finds a new signal version and refreshes the organization's lists and channels (`handleChannelUpdated`) | |
@@ -50,7 +49,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user | Missed while away: catchup's signal versions and its read of the memberships, after which it drops the list caches of each organization where a channel membership was lost | |
 | A membership is added in an organization the stream never registered on | The user's `membership.changed` reconnects the stream when the sync store lacks the organization, and the new stream registers there (`streamManager.reconnect`) | | |
 | A session is revoked | `session.revoked` closes its streams | | |
-| A session expires or a system role changes | A recheck each minute closes the stream (`ensureStreamSessionRecheck`) | | |
+| A session expires, a system role changes, a system admin's last factor goes or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`ensureStreamSessionRecheck`) | | |
 | The tenant is deleted or restored | Its streams close with `access_changed` (`closeOrganizationStreams`) | | |
 
 ### Stream and tabs
@@ -82,6 +81,6 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
 | A kept range answer predates a write | A write that commits moves its tenant's count, and an answer read under an earlier count is served to no one, a request that waited for that read included (`tenantWriteCount`, `sharedRangeAnswers`) | | |
-| A range key outlives its reader's access | The key answers until it ends, as long as a session that ended in another process still passes (`rangeKeyLifetimeMs`) | | |
-| One client replays a range key | A kept answer serves a bounded number of requests, and the next one runs the route and its limiter (`sharedRangeAnswers`) | | |
+| A reader loses access or changes role while an answer is kept | Its range fetch passes the guards first and takes only an answer kept for its own read class, which holds its roles (`readClassOf`) | | |
+| One client replays a range fetch | A kept answer serves a bounded number of requests, and the next one runs the route and its limiter (`maxServesPerAnswer`) | | |
 | A row is written outside the API process's tenant transactions: by another API process, or by CDC's reference strip | | A kept answer holds the older row until it ends (`rangeAnswerLifetimeMs`) | None, an open finding: a tab that takes it keeps the older row until the row changes again. An app runs one API process |

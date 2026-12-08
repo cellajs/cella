@@ -1,4 +1,4 @@
-import { buildSubjectFromEntity, type ChannelEntityType, checkAccess } from 'shared';
+import { type ChannelEntityType, checkAccess, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import type { LtiAudience } from '#/modules/lti-platform/lti-resource-links-db';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
@@ -19,14 +19,14 @@ export const opensFor = (
   audience: LtiAudience,
   { personId, memberships }: TabOpener,
   channelType: ChannelEntityType,
-  channel: Parameters<typeof buildSubjectFromEntity>[1],
+  channel: Parameters<typeof rowToCheck>[1],
 ) => {
   switch (audience) {
     case 'members':
       return memberships.some((membership) => membership.channelId === channel.id);
     case 'editors': {
       const access = accessFrom({ var: membershipActorVars(personId, memberships) });
-      return checkAccess(access, 'update', buildSubjectFromEntity(channelType, channel)).allowed;
+      return checkAccess(access, 'update', rowToCheck(channelType, channel)).allowed;
     }
     default:
       return false;

@@ -1,7 +1,18 @@
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { batchDeleteUsers, countSystemInvitations, getUser, type ListUsersData, listUsers, type UpdateUserData, type User, updateUser } from 'sdk';
+import {
+  batchDeleteUsers,
+  countSystemInvitations,
+  getUser,
+  type ListUsersData,
+  listUsers,
+  type UpdateMeData,
+  type UpdateUserData,
+  type User,
+  updateUser,
+} from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
+import { withStepUp } from '~/modules/auth/step-up';
 import { useUpdateSelfMutation } from '~/modules/me/query';
 import { type accountSetValues, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
@@ -53,7 +64,7 @@ const useUserUpdateMutation = () => {
 
   return useMutation<User, ApiError, MutationData<UpdateUserData>>({
     mutationKey: keys.update,
-    mutationFn: ({ path, body }) => updateUser({ path, body }),
+    mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
     onSuccess: (updatedUser) => {
       cacheUpdate(listKey, [updatedUser]);
       queryClient.invalidateQueries({ queryKey: keys.detail.base });
@@ -69,8 +80,12 @@ export const useUpdateUser = (userId: string) => {
   const selfMutation = useUpdateSelfMutation();
   const adminMutation = useUserUpdateMutation();
 
-  const mutate = (body: UpdateUserData['body'], options?: { onSuccess?: (user: User) => void }) =>
-    isSelf ? selfMutation.mutate(body, options) : adminMutation.mutate({ path: { userId }, body }, options);
+  const mutate = (body: UpdateMeData['body'], options?: { onSuccess?: (user: User) => void }) => {
+    if (isSelf) return selfMutation.mutate(body, options);
+    // A preference stays the user's own: the system update takes none.
+    const { contrast: _contrast, languageCode: _languageCode, newsletter: _newsletter, ...profile } = body;
+    adminMutation.mutate({ path: { userId }, body: profile }, options);
+  };
 
   return { mutate, isPending: selfMutation.isPending || adminMutation.isPending };
 };
@@ -83,7 +98,7 @@ export const useUserDeleteMutation = () => {
     mutationKey: keys.delete,
     mutationFn: async (users) => {
       const ids = users.map(({ id }) => id);
-      await batchDeleteUsers({ body: { ids } });
+      await withStepUp(() => batchDeleteUsers({ body: { ids } }));
     },
     onSuccess: (_, users) => {
       cacheRemove(listKey, users);

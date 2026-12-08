@@ -1,4 +1,4 @@
-import { and, count, desc, eq, getColumns, gt, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, getColumns, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
@@ -7,6 +7,9 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { insertActors } from '#/modules/actors/actors-queries';
+import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { organizationsTable } from '#/modules/organization/organization-db';
 import { type ApiKeyModel, apiKeySafeColumns, apiKeysTable, type InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { type InsertServiceAccountModel, type ServiceAccountModel, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { getIsoDate } from '#/utils/iso-date';
@@ -141,9 +144,10 @@ interface FindApiKeyWithAccountOpts {
 }
 
 /**
- * A key with its service account, in one read, for `apiKeyRefusal`. The row includes the hash: for the machine guard
- * and the token endpoint only.
- * @returns The key and its account, or undefined when no such key exists.
+ * A key with its service account, then the organizations the account is bound in with its issuer's memberships there,
+ * in two reads, for `apiKeyRefusal`. The row includes the hash: for the machine guard and the token endpoint only.
+ * @returns The key, its account, the organizations (each once) and the issuer's memberships in them, none once the
+ * issuer is gone; undefined when no such key exists.
  */
 export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: FindApiKeyWithAccountOpts) {
   const [row] = await ctx.var.db
@@ -157,7 +161,22 @@ export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: Fi
       ),
     )
     .limit(1);
-  return row;
+  if (!row) return undefined;
+
+  // Only a person's session issues a key: its writer is a user, matched as a plain id.
+  const issuerId: string | null = row.apiKey.createdBy;
+  const organizationIds = row.account.bindings.map(({ organizationId }) => organizationId);
+  const standing =
+    issuerId && organizationIds.length > 0
+      ? await ctx.var.db
+          .select({ organization: organizationsTable, membership: membershipBaseSelect })
+          .from(organizationsTable)
+          .leftJoin(membershipsTable, and(eq(membershipsTable.organizationId, organizationsTable.id), eq(membershipsTable.userId, issuerId)))
+          .where(and(inArray(organizationsTable.id, organizationIds), eq(organizationsTable.tenantId, row.account.tenantId)))
+      : [];
+  const organizations = [...new Map(standing.map(({ organization }) => [organization.id, organization])).values()];
+  const issuerMemberships = standing.flatMap(({ membership }) => (membership ? [membership] : []));
+  return { ...row, organizations, issuerMemberships };
 }
 
 /** The actor's keys without the hash, newest first; revoked and expired ones included. */

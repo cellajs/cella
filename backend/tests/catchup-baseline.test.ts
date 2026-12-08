@@ -1,11 +1,10 @@
 import { inArray } from 'drizzle-orm';
 import { catchUpMyStream } from 'sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { baseDb as db } from '#/db/db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import type { StreamCatchupResponse } from '#/schemas';
 import { defaultHeaders } from './fixtures';
-import { createTestOrganization } from './helpers';
+import { adminDb, createTestOrganization } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
@@ -23,7 +22,7 @@ describe('Catchup (view-driven, sequence)', async () => {
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'catchup-baseline');
     otherOrgId = (await createTestOrganization()).id;
-    await db.insert(channelCountersTable).values({ channelKey: otherOrgId, counts: { sequence: 9, 'e:f:attachment': 7, 'e:c:attachment': 3 } });
+    await adminDb.insert(channelCountersTable).values({ channelKey: otherOrgId, counts: { sequence: 9, 'e:f:attachment': 7, 'e:c:attachment': 3 } });
 
     const counts = {
       sequence: 50,
@@ -34,14 +33,14 @@ describe('Catchup (view-driven, sequence)', async () => {
       'e:c:h:attachment': 12,
       'm:c:admin': 1,
     };
-    await db
+    await adminDb
       .insert(channelCountersTable)
       .values({ channelKey: tenant.organization.id, counts })
       .onConflictDoUpdate({ target: channelCountersTable.channelKey, set: { counts } });
   });
 
   afterAll(async () => {
-    await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, [tenant.organization.id, otherOrgId]));
+    await adminDb.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, [tenant.organization.id, otherOrgId]));
     await clearSecurityTestData();
   });
 

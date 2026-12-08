@@ -1,40 +1,52 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubjectFromEntity } from 'shared';
 import type { UserContext } from '#/core/context';
+import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
-import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertRoleGrant } from '#/permissions/role-grant';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
 type DeleteMembershipsInput = z.infer<typeof channelRefSchema> & { userIds: string[] };
 
 /**
- * Deletes the channel's memberships of these users, which needs `delete` on it and the read of its people; a user id
- * without one comes back rejected.
+ * What follows the commit of a removal of memberships, whatever removed them: their holders' open streams in this
+ * process stop reading through them at once, ahead of the CDC delivery, and their cached memberships go.
+ */
+export const afterMembershipsRemoved = (removed: { id: string; userId: string }[]) => {
+  const removedIds = removed.map(({ id }) => id);
+  for (const userId of new Set(removed.map((row) => row.userId))) {
+    updateStreamMemberships(userId, removedIds);
+    invalidateCache.user(userId);
+  }
+};
+
+/**
+ * Deletes the channel's memberships of these users, which needs the actor to manage members at each of their roles
+ * (`requireMemberManagement`, `delete`); a user id without one comes back rejected.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
- * @throws AppError 403 `role_exceeds_actor` when one of them outranks the actor (`assertRoleGrant`): nobody is removed.
+ * @throws AppError 403 `role_exceeds_actor` when one of them outranks the actor (`requireRoleAssignment`): nobody is removed.
+ * @throws AppError 409 `write_conflict` when one of them changed role or left after the checks read them: nobody is removed.
  */
 export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
-  const { entity } = await getValidChannel(ctx, channelId, channelType, 'delete');
-  assertReadsPeople(ctx, channelType, entity);
-
-  const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId: entity.id });
+  // Read first for their roles: nothing about them answers before the checks have.
+  const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId });
   const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 
-  // Removing a member is refused where granting their role would be.
-  const subject = buildSubjectFromEntity(channelType, entity);
-  for (const target of targets) assertRoleGrant(ctx, { subject, role: target.role, action: 'delete' });
+  const deleted = await writeTransaction(ctx, async (txCtx) => {
+    await requireMemberManagement(
+      txCtx,
+      { channelId, channelType },
+      targets.map((target) => countedRole(channelType, target.role)),
+      'delete',
+      { ignoreArchive: true, userIds: targets.map((target) => target.userId) },
+    );
+    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
+  });
 
-  if (targets.length) {
-    const deleted = await deleteMembershipsByIds(ctx, { ids: targets.map((target) => target.id) });
-    // A removed member's open streams stop reading through these memberships at the commit; the CDC delivery repeats it.
-    const deletedIds = deleted.map((row) => row.id);
-    for (const userId of new Set(deleted.map((row) => row.userId))) updateStreamMemberships(userId, deletedIds);
-    for (const target of targets) invalidateCache.user(target.userId);
+  if (deleted.length) {
+    afterMembershipsRemoved(deleted);
     log.info('Memberships deleted', { count: targets.length, userIds: targets.map((target) => target.userId) });
   }
 

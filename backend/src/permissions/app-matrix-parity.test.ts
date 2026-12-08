@@ -1,23 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { boolean, pgTable, varchar } from 'drizzle-orm/pg-core';
-import {
-  type Access,
-  type EntityHierarchy,
-  getAllDecisions,
-  type PolicyCellInput,
-  type PolicyMatrix,
-  type ProductEntityType,
-  type PublicReadGrants,
-  type SubjectForPermission,
-} from 'shared';
+import { pgTable, varchar } from 'drizzle-orm/pg-core';
+import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, RowToCheck, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppError } from '#/core/error';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { resolveCollectionReadFilter } from './collection-scope';
-import { buildCollectionReadWhere } from './row-predicates';
+import { grantsWhere, listedWhere } from './read-grants';
 
 const seedDb = getSeedDb();
 
@@ -33,7 +22,6 @@ const table = pgTable('test_app_matrix_rows', {
   courseSectionId: varchar('course_section_id'),
   projectId: varchar('project_id'),
   createdBy: varchar('created_by'),
-  public: boolean('public').notNull().default(false),
 });
 
 interface Row {
@@ -41,7 +29,8 @@ interface Row {
   /** Ancestor id per level, null where the row leaves the level unset. */
   chain: Record<string, string | null>;
   createdBy: string | null;
-  public: boolean;
+  /** A live share's code, which no list reads and no visitor here presents. */
+  shareCode: string | null;
 }
 
 /** Every placement of a product: each subset of its levels below the organization, all on the first or second id. */
@@ -54,7 +43,7 @@ const rowsOf = (hierarchy: EntityHierarchy, product: string): Row[] => {
         chain[level] = (mask >> i) & 1 ? (idsAt(level)[idIndex] ?? null) : null;
       });
       return [...users, null].flatMap((createdBy) =>
-        [false, true].map((isPublic) => ({ id: `${mask}.${idIndex}:${createdBy ?? 'none'}:${isPublic}`, chain, createdBy, public: isPublic })),
+        [null, 'code-1'].map((shareCode) => ({ id: `${mask}.${idIndex}:${createdBy ?? 'none'}:${shareCode}`, chain, createdBy, shareCode })),
       );
     }),
   );
@@ -80,7 +69,7 @@ const pick = <T>(random: () => number, values: readonly T[]): T => {
 
 interface Scenario {
   policies: PolicyMatrix;
-  publicGrants: PublicReadGrants;
+  visitorViews: VisitorViews;
   access: Access<MembershipBaseModel>;
   label: string;
 }
@@ -96,12 +85,18 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
         hierarchy.allTypes as never,
         (({ entityType, channels }: { entityType: string; channels: Record<string, Record<string, (cells: object) => void>> }) => {
           if (entityType !== product) return;
-          for (const level of chain)
-            for (const role of hierarchy.getRoles(level)) channels[level]?.[role]?.({ read: pick(random, [0, 1, 'own'] as PolicyCellInput[]) });
+          for (const level of chain) {
+            const roles = hierarchy.getRoles(level);
+            const cells = inRoleOrder(
+              roles.map(() => pick(random, [0, 1, 'own'] as PolicyCellInput[])),
+              false,
+            );
+            for (const [i, role] of roles.entries()) channels[level]?.[role]?.({ read: cells[i] });
+          }
         }) as never,
         { hierarchy },
       );
-  const publicGrants = real ? permissions.publicReadGrants : ((random() < 0.3 ? { [product]: true } : {}) as PublicReadGrants);
+  const visitorViews = real ? permissions.visitorViews : ((random() < 0.3 ? { [product]: true } : {}) as VisitorViews);
 
   // The fixture's channel types are not the app's, so a membership row of them is cast.
   const membership = (channelType: string, channelId: string, organizationId = rootId) =>
@@ -124,11 +119,11 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
   const anonymous = random() < 0.08;
   const access: Access<MembershipBaseModel> = anonymous
     ? { visitor: true }
-    : { actorId: pick(random, users), isSystemAdmin: random() < 0.08, memberships, scopes: null };
+    : { actorId: pick(random, users), isSystemAdmin: random() < 0.08, bindings: memberships, scopes: null };
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
     policies,
-    publicGrants,
+    visitorViews,
     access,
     label: `${product} scenario ${i} (${real ? 'matrix' : 'random cells'}; ${anonymous ? 'anonymous' : holds})`,
   };
@@ -139,7 +134,7 @@ beforeAll(async () => {
   await seedDb.execute(sql`
     create table test_app_matrix_rows (
       id varchar primary key, organization_id varchar not null, course_id varchar, course_section_id varchar,
-      project_id varchar, created_by varchar, public boolean not null default false
+      project_id varchar, created_by varchar
     )
   `);
 });
@@ -148,59 +143,51 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_app_matrix_rows`);
 });
 
-// The hierarchies only apps declare: intermediate, home-scoped and conditional read scopes arise from them alone.
-describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: compiled SQL ≍ engine', (fixture) => {
+// The hierarchies only apps declare: intermediate, home-only and conditional read scopes arise from them alone.
+describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the scope as SQL ≍ engine', (fixture) => {
   const { hierarchy } = fixture;
 
-  it.each(hierarchy.productTypes)('agrees on every %s row, and a narrowed list never reads more than the engine', async (product) => {
+  it.each(hierarchy.productTypes)('agrees on every %s row', async (product) => {
     const rows = rowsOf(hierarchy, product);
     await seedDb.execute(sql`delete from test_app_matrix_rows`);
     await seedDb.insert(table).values(
-      rows.map(({ id, chain, createdBy, public: isPublic }) => ({
+      rows.map(({ id, chain, createdBy }) => ({
         id,
         organizationId: rootId,
         createdBy,
-        public: isPublic,
         ...Object.fromEntries(Object.entries(chain).map(([level, channelId]) => [`${level}Id`, channelId])),
       })),
     );
 
-    const parent = hierarchy.getOrderedAncestors(product)[0] ?? 'organization';
     const random = mulberry32(0xa995 + product.length);
 
     for (let i = 0; i < 100; i++) {
-      const { policies, publicGrants, access, label } = randomScenario(random, fixture, product, i);
-      const rules = { policies, publicGrants, hierarchy };
-      const actor = 'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
+      const { policies, visitorViews, access, label } = randomScenario(random, fixture, product, i);
+      const actor: { actorId?: string; isSystemAdmin?: boolean } =
+        'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
+      const bindings = 'visitor' in access ? [] : access.bindings;
 
       const engineRows = rows.filter((row) => {
-        // The fixture's entity types are not the app's: its subject is cast, and no binding of the app's applies.
-        const subject = { entityType: product, id: row.id, createdBy: row.createdBy, channelIds: row.chain, row } as unknown as SubjectForPermission;
-        const options = { ...actor, publicGrants, hierarchy, productBindings: [] };
-        return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, options).can.read;
+        // The fixture's entity types are not the app's: its row to check is cast, and no product binding of the app's applies.
+        const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
+        const toCheck = {
+          entityType: product,
+          id: row.id,
+          createdBy: row.createdBy,
+          channelIds: row.chain,
+          fields: shareRow,
+        } as unknown as RowToCheck;
+        const options = { ...actor, visitorViews, hierarchy, productBindings: [] };
+        return getAllDecisions(policies, bindings, toCheck, options).can.read;
       });
 
-      const sqlIds = async (requested?: { homeChannelId: string }) => {
-        const filter = resolveCollectionReadFilter(access, product as ProductEntityType, rootId, requested, rules);
-        const where = buildCollectionReadWhere(filter, table, access, rootId);
-        return (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
-      };
+      const grants = readGrantsOf(policies, { bindings, ...actor }, product as ProductEntityType, rootId, { hierarchy });
+      const where = listedWhere(grantsWhere(grants, table, product, actor.actorId), table);
+      const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
 
-      expect(await sqlIds(), label).toEqual(engineRows.map(({ id }) => id).sort());
-
-      if (parent === 'organization') continue;
-      for (const homeChannelId of [...idsAt(parent), `${parent}-unknown`]) {
-        const readable = new Set(engineRows.filter((row) => row.chain[parent] === homeChannelId).map(({ id }) => id));
-        // A home channel outside the readable scope answers 404, which reads nothing.
-        const narrowed = await sqlIds({ homeChannelId }).catch((error: unknown) => {
-          if (error instanceof AppError && error.status === 404) return [];
-          throw error;
-        });
-        expect(
-          narrowed.filter((id) => !readable.has(id)),
-          `${label}; narrowed to ${homeChannelId}`,
-        ).toEqual([]);
-      }
+      expect(sqlIds, label).toEqual(engineRows.map(({ id }) => id).sort());
+      // A visitor without a code reads no row, shared or not, of a type with a visitor view or without one.
+      if ('visitor' in access) expect(engineRows, label).toEqual([]);
     }
   });
 });

@@ -133,7 +133,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
         if (!isRowDragData(source.data)) return;
         const zone = (self.data as Record<string, unknown>).dropZone as DropZone | null;
         if (zone === null) return;
-        // Final guard: re-check the predicate at drop time in case state moved.
+        // Final guard: check again at drop time in case state moved.
         if (canDropRow && !canDropRow({ fromIdx: source.data.rowIdx, toIdx: rowIdx, zone })) return;
         if (zone === 'center') config.onRowReparent?.(source.data.rowIdx, rowIdx);
         else config.onRowReorder(source.data.rowIdx, rowIdx, zone);

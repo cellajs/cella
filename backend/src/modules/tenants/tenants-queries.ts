@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, gt, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { TenantKind } from 'shared';
 import type { DbContext } from '#/core/context';
@@ -9,7 +9,8 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { normalizeRestrictions, publicSharingTenantKinds } from '#/modules/tenants/tenant-restrictions';
+import { normalizeRestrictions } from '#/modules/tenants/tenant-restrictions';
+import { servingTenantRow } from '#/modules/tenants/tenant-serving';
 import { type InsertTenantModel, type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
 import { minimalBaseColumns, toMinimalBase } from '#/schemas/minimal-base';
@@ -127,17 +128,8 @@ export const findOrphanTenant = async (ctx: DbContext, { createdBy }: TenantCrea
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
   const memberOf = ctx.var.db.select({ tenantId: membershipsTable.tenantId }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep removes it
-  const running = and(eq(tenantsTable.kind, 'demo'), eq(tenantsTable.status, 'active'), gt(tenantsTable.expiresAt, getIsoDate()));
-  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), running) });
+  return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), servingTenantRow()) });
 };
-
-/**
- * Admits a row to a public lookup by the tenant `tenantId` names, as `publicTenantRead` decides before it reads: active,
- * not past its end and of a kind that shares with the public. For a lookup by a key of no tenant, such as a share code.
- * @public
- */
-export const publiclyServedTenant = (tenantId: AnyPgColumn): SQL =>
-  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'active' AND (${tenantsTable.expiresAt} IS NULL OR ${tenantsTable.expiresAt} > ${getIsoDate()}) AND ${tenantsTable.kind} IN ${publicSharingTenantKinds()})`;
 
 /** Makes demo builds wait for each other until the transaction ends, so a burst at the day's cap counts one at a time. */
 export const lockDemoCreation = async (ctx: DbContext) => {
@@ -215,7 +207,7 @@ interface DueTenantsOpts {
   now: string;
 }
 
-/** The sweep's condition: read when it lists the tenants, and again under the row lock before each delete. */
+/** The sweep's condition when it lists the tenants; `remove_due_tenant` reads its own again before each delete. */
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
@@ -226,27 +218,16 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .from(tenantsTable)
     .where(dueForRemoval(opts));
 
-interface DeleteDueTenantOpts extends DueTenantsOpts {
-  tenantId: string;
-}
-
 /**
- * Deletes a tenant still due under `opts` and its organization in one transaction. It first locks the tenant row and
- * reads it again: a tenant restored, deleted again or given more time since the sweep listed it stays, and a restore
- * that comes later waits for the delete and then finds no row. The organization goes first: its cascade takes the
- * channels, products, memberships and collaborative documents, and their delete triggers queue the stored files. The
- * tenant row then takes its service accounts, API keys and connections.
+ * Deletes a tenant still due and its organization in one transaction, through `remove_due_tenant`. It locks the tenant
+ * row and reads its dueness again: a tenant restored, deleted again or given more time since the sweep listed it stays,
+ * and a restore that comes later waits for the delete and then finds no row. The organization goes first: its cascade
+ * takes the channels, products, memberships and collaborative documents, and their delete triggers queue the stored
+ * files. The tenant row then takes its service accounts, API keys and connections.
  * @returns Whether the tenant was still due and is deleted.
  */
-export const deleteDueTenant = async (ctx: DbContext, { tenantId, ...due }: DeleteDueTenantOpts): Promise<boolean> =>
+export const deleteDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
-    const [row] = await tx
-      .select({ id: tenantsTable.id })
-      .from(tenantsTable)
-      .where(and(eq(tenantsTable.id, tenantId), dueForRemoval(due)))
-      .for('update');
-    if (!row) return false;
-    await tx.delete(organizationsTable).where(eq(organizationsTable.tenantId, tenantId));
-    await tx.delete(tenantsTable).where(eq(tenantsTable.id, tenantId));
-    return true;
+    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${tenantId}) AS removed`);
+    return rows[0].removed;
   });

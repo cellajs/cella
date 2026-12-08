@@ -25,7 +25,7 @@ const rows = [
   { id: 'r2', name: 'Two', email: 'two@example.com', kind: 'waitlist', invited: true, createdBy: null },
 ];
 // The attachment bar asks the engine per row, as the signed-in user over `memberships`; each row carries every id column of an
-// org-homed attachment, and the binding column of an app that binds the type.
+// org-homed attachment, and the host column of an app that binds the type.
 const attachmentIds = hierarchy.ancestorIdsHomedAt('attachment', 'organization', { id: 'org-1' });
 const attachmentRows = rows.map((row) => ({ ...row, entityType: 'attachment', ...attachmentIds, ...unboundColumns('attachment') }));
 const memberships = {

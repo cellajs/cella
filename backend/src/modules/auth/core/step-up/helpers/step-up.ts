@@ -1,3 +1,4 @@
+import { isStrategyEnabled } from 'shared';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { TimeSpan } from '#/utils/time-span';
 
@@ -23,6 +24,9 @@ export type StepUpTier = (typeof stepUpTiers)[number];
 export const stepUpWindow = new TimeSpan(10, 'm');
 
 type Factor = Extract<StepUpMethod, 'passkey' | 'totp'>;
+
+/** The second-factor methods the app has on: a factor of another method counts for nothing. */
+export const countingFactorMethods = (): Factor[] => (['passkey', 'totp'] as const).filter((method) => isStrategyEnabled(method));
 
 export interface StepUpState {
   /** The session proved its user's presence within the window, well enough for the tier. */

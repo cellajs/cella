@@ -19,7 +19,7 @@ const basePorts: Record<LocalDatabase, number> = { dev: 5432, test: 5434, testbe
 const portEnvNames: Record<LocalDatabase, string> = { dev: 'DATABASE_PORT', test: 'DATABASE_TEST_PORT', testbed: 'DATABASE_TESTBED_PORT' };
 
 /** The roles `backend/compose.yaml` and the backend's role setup create, with their passwords. */
-const passwords = { postgres: 'postgres', runtime_role: 'dev_password', admin_role: 'dev_password' } as const;
+const passwords = { postgres: 'postgres', runtime_role: 'dev_password', admin_role: 'dev_password', yjs_role: 'dev_password' } as const;
 
 export type LocalDatabaseRole = keyof typeof passwords;
 

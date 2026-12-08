@@ -91,6 +91,27 @@ describe('Link cards', async () => {
     expect(transport.mock.calls.filter(([request]) => request.url.href === 'https://example.org/shared')).toHaveLength(1);
   });
 
+  it("must not answer one tenant's resolve from another tenant's cache", async () => {
+    const other = await createTestTenant(call, 'link-cards-cache');
+    site['https://example.org/deal-room'] = () => html('<title>Deal room</title>');
+    const fetches = () => transport.mock.calls.filter(([request]) => request.url.href === 'https://example.org/deal-room').length;
+    const resolveAs = (as: TestTenant) =>
+      call(resolveLinkCard, {
+        path: { tenantId: as.tenantId, organizationId: as.organization.id },
+        body: { url: 'https://example.org/deal-room' },
+        headers: { ...defaultHeaders, Cookie: as.sessionCookie },
+      });
+
+    expect((await resolveAs(tenant)).response.status).toBe(200);
+    expect(fetches()).toBe(1);
+    // Positive control: the tenant's own second ask is a cache hit.
+    expect((await resolveAs(tenant)).response.status).toBe(200);
+    expect(fetches()).toBe(1);
+
+    expect((await resolveAs(other)).response.status).toBe(200);
+    expect(fetches()).toBe(2);
+  });
+
   it('must not read a page past 1 MB', async () => {
     site['https://example.org/large'] = () => html(`<title>${'x'.repeat(1024 * 1024)}</title>`);
 

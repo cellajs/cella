@@ -9,7 +9,7 @@ import { AppError } from '#/core/error';
  * storage key under `organizationId` or a re-hosted asset. One nested past the depth bound is `nested_too_deep`: by that
  * name a client tells the person what to change.
  */
-export const assertBlockMediaUrls = (blocksJson: string, organizationId: string, entityType: EntityType, fieldName: string) => {
+export const requireBlockMediaUrls = (blocksJson: string, organizationId: string, entityType: EntityType, fieldName: string) => {
   // Before the parse and the walk, which recurses once per level
   if (nestsTooDeep(blocksJson)) throw new AppError(400, 'nested_too_deep', 'warn', { entityType });
   const blocks = parseBlocks(blocksJson);

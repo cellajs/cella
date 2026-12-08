@@ -1,4 +1,4 @@
-import { appConfig, buildSubjectFromEntity, type ChannelEntityType, checkAccess, type EntityActionType, hierarchy } from 'shared';
+import { appConfig, type ChannelEntityType, checkAccess, type EntityActionType, hierarchy, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { isLisRole } from '#/lib/lti-vocabulary';
 import { linkContext } from '#/modules/lti-platform/helpers/context-channel';
@@ -19,7 +19,7 @@ const everyCan = Array.from(
  * when the backend starts, before any launch.
  * @throws Error naming the function and the input it answered wrongly.
  */
-const assertSendsLisRoles = () => {
+const validateLisRoles = () => {
   const check = (roles: string[], answer: string, can: (action: EntityActionType) => boolean) => {
     if (!roles.length || roles.some(isLisRole)) return;
     const allowed = appConfig.entityActions.filter(can).join(', ') || 'nothing';
@@ -33,16 +33,16 @@ const assertSendsLisRoles = () => {
     for (const can of everyCan) check(ltiInstitutionRolesFor(can, role), `ltiInstitutionRolesFor(${role})`, can);
 };
 
-assertSendsLisRoles();
+validateLisRoles();
 
 /** A channel as the permission engine reads it: its id and the id columns above it. */
-type ChannelRow = Parameters<typeof buildSubjectFromEntity>[1];
+type ChannelRow = Parameters<typeof rowToCheck>[1];
 
 /** What the permission engine lets a person do in a channel, judged by `memberships` alone. */
 const canIn = (personId: string, memberships: ActorBinding[], channelType: ChannelEntityType, channel: ChannelRow) => {
   const access = accessFrom({ var: membershipActorVars(personId, memberships) });
-  const subject = buildSubjectFromEntity(channelType, channel);
-  return (action: EntityActionType) => checkAccess(access, action, subject).allowed;
+  const row = rowToCheck(channelType, channel);
+  return (action: EntityActionType) => checkAccess(access, action, row).allowed;
 };
 
 /**

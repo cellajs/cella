@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { eq, getColumns, getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { appConfig, entityIdColumnName, type ProductEntityType, seenWindowMs } from 'shared';
+import { appConfig, entityIdColumnName, hierarchy, type ProductEntityType, seenWindowMs } from 'shared';
+import { numberedProductTypes } from 'shared/numbered-products';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -454,7 +455,7 @@ const rlsSuiteReady = await (async () => {
         channels: [{ id: trackedFixture?.homeChannelId ?? TEST_ORG_A, cutoff: cutoff() }],
         productTypes: appConfig.seenTrackedProductTypes,
         // The application's scope is open here: the tenant policy alone decides what counts.
-        scopeWhereByType: Object.fromEntries(appConfig.seenTrackedProductTypes.map((type) => [type, sql`true`])),
+        readableWhereByType: Object.fromEntries(appConfig.seenTrackedProductTypes.map((type) => [type, sql`true`])),
       });
 
     it('counts in-window unseen entities under tenant context', async () => {
@@ -611,8 +612,8 @@ const rlsSuiteReady = await (async () => {
       subOrganizationTypes.map((type) => [type, { foreign: channelOfType(type, TEST_ORG_B), local: channelOfType(type, TEST_ORG_A) }]),
     );
 
-    const insertRow = (table: string, values: Record<string, unknown>) =>
-      adminDb.execute(sql`
+    const insertRow = (table: string, values: Record<string, unknown>, db: Pick<typeof adminDb, 'execute'> = adminDb) =>
+      db.execute(sql`
         INSERT INTO ${sql.raw(quoteIdent(table))} (${sql.join(
           Object.keys(values).map((name) => sql.raw(quoteIdent(name))),
           sql`, `,
@@ -691,6 +692,7 @@ const rlsSuiteReady = await (async () => {
           channel_type: 'organization',
           channel_id: TEST_ORG_A,
           user_id: TEST_USER_B,
+          role: hierarchy.getLeastPrivilegedRole('organization'),
           created_by: TEST_USER_A,
           display_order: 1,
           organization_id: TEST_ORG_A,
@@ -704,6 +706,7 @@ const rlsSuiteReady = await (async () => {
           channel_type: 'organization',
           channel_id: TEST_ORG_A,
           email: `${id}@rls.test`,
+          role: hierarchy.getLeastPrivilegedRole('organization'),
           created_by: TEST_USER_A,
           organization_id: TEST_ORG_A,
         }),
@@ -730,6 +733,29 @@ const rlsSuiteReady = await (async () => {
       }),
     );
 
+    // `channel_id` has no key of its own: a CHECK ties it to the id column of its channel type, whose key holds the tenant.
+    const channelIdCases = (channelType: ChannelRow['channelType'] | 'organization', localId: string, foreignId: string) =>
+      membershipChannelTables.map(({ table, row }) => ({
+        name: `${table} (${channelType})`,
+        constraint: `${table}_channel_id_check`,
+        insert: () =>
+          insertRow(
+            table,
+            { ...row(randomUUID()), channel_type: channelType, [entityIdColumnName(channelType)]: localId, channel_id: foreignId },
+            runtimeDb,
+          ),
+      }));
+    const subOrganizationChannelIdCases = [...channelPairs].flatMap(([type, { foreign, local }]) =>
+      channelIdCases(type, local.row.id, foreign.row.id),
+    );
+
+    it.each(channelIdCases('organization', TEST_ORG_A, TEST_ORG_B))(
+      'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+      async ({ insert, constraint }) => {
+        await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
+      },
+    );
+
     const channelReferenceCases = [...productCases, ...channelCases, ...membershipCases];
     const movableCases = channelReferenceCases.flatMap((reference) => (reference.moved ? [{ ...reference, moved: reference.moved }] : []));
 
@@ -754,6 +780,13 @@ const rlsSuiteReady = await (async () => {
         await expect(unwrapDrizzle(insert(foreignId))).rejects.toThrow(/foreign key constraint/i);
       });
 
+      it.each(subOrganizationChannelIdCases)(
+        'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+        async ({ insert, constraint }) => {
+          await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
+        },
+      );
+
       it.each(movableCases)('must not move $name of a row of tenant A to a channel of tenant B', async (reference) => {
         await expect(unwrapDrizzle(moveTo(reference, reference.foreignId))).rejects.toThrow(/foreign key constraint/i);
       });
@@ -777,12 +810,13 @@ const rlsSuiteReady = await (async () => {
       ...iterableRlsProducts.flatMap(([, fixture]) => fixture.plan.seedChannelRows.map((row) => [row.tableName, row.id] as const)),
     ]);
 
-    // Only target rows this suite seeds.
+    // Only target rows this suite seeds; a channel adds the ids of the channels above it.
     const channelCases: ImmutableEntityCase[] = appConfig.channelEntityTypes.flatMap((entityType) => {
       const tableName = getTableName(entityTables[entityType as keyof typeof entityTables]);
       const rowId = seededChannelRowIdsByTable.get(tableName);
       if (!rowId) return [];
-      return baseImmutableColumns.map((col): ImmutableEntityCase => [tableName, col, entityType, rowId]);
+      const ancestorColumns = hierarchy.getOrderedAncestors(entityType).map(entityIdColumnName);
+      return [...baseImmutableColumns, ...ancestorColumns].map((col): ImmutableEntityCase => [tableName, col, entityType, rowId]);
     });
 
     const seededProductRowIdsByTable = new Map<string, string>(iterableRlsProducts.map(([, fixture]) => [fixture.table, fixture.rowId]));
@@ -903,6 +937,80 @@ const rlsSuiteReady = await (async () => {
         await accepted(`UPDATE attachments SET deleted_at = now() WHERE id = '${fileId}'`);
         await refused(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
       });
+    });
+  });
+
+  // A tenant and its organization go only through `remove_due_tenant`: a lost WHERE or injected SQL empties no tenant.
+  describe('Tenant removal', () => {
+    it('must not remove a tenant that is not due through remove_due_tenant', async () => {
+      const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${TEST_TENANT_A}) AS removed`));
+
+      expect(rows[0]?.removed).toBe(false);
+      expect(getRows(await adminDb.execute(sql`SELECT id FROM organizations WHERE id = ${TEST_ORG_A}`))).toHaveLength(1);
+    });
+  });
+
+  // The deletion queue and the number counters take rows only from their definer triggers, which a write of the runtime
+  // role fires; the release verify refuses the runtime role an insert or update of its own there.
+  describe('Definer-fed tables', () => {
+    const attachments = iterableRlsProducts.filter(([type]) => type === 'attachment');
+    const numberedProducts = iterableRlsProducts.filter(([type]) => numberedProductTypes.includes(type));
+
+    /** Deletes a test row as the owner, with the queue row its delete leaves. */
+    const removeRow = async (table: string, id: string) => {
+      await adminDb.execute(sql.raw(`DELETE FROM ${table} WHERE id = '${id}'`));
+      await adminDb.execute(sql`DELETE FROM deleted_storage WHERE entity_id = ${id}`);
+    };
+
+    it.skipIf(attachments.length === 0)('queues an attachment the runtime role deletes in its tenant', async () => {
+      const [, attachment] = attachments[0];
+      const id = randomUUID();
+      await attachment.insert(adminDb, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A });
+      await queryAsRuntimeRole(TEST_TENANT_A, (tx) => tx.execute(sql`DELETE FROM attachments WHERE id = ${id}`));
+
+      const queued = getRows(await adminDb.execute(sql`SELECT tenant_id, organization_id FROM deleted_storage WHERE entity_id = ${id}`));
+      await removeRow(attachment.table, id);
+      expect(queued).toEqual([{ tenant_id: TEST_TENANT_A, organization_id: TEST_ORG_A }]);
+    });
+
+    it.skipIf(numberedProducts.length === 0)('numbers a row the runtime role inserts at 0', async () => {
+      const [, numbered] = numberedProducts[0];
+      const id = randomUUID();
+      await queryAsRuntimeRole(TEST_TENANT_A, (tx) => numbered.insert(tx, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A }));
+
+      const [row] = getRows<{ number: number }>(await adminDb.execute(sql.raw(`SELECT number FROM ${numbered.table} WHERE id = '${id}'`)));
+      await removeRow(numbered.table, id);
+      expect(row.number).toBeGreaterThan(0);
+    });
+  });
+
+  // A share's short link names no tenant: `find_shared_row` is the one read across tenants, and it answers ids for an
+  // exact code, never for a pattern, a prefix or a row without one.
+  describe('Share lookup', () => {
+    const code = '7rls9share2x';
+
+    beforeAll(async () => {
+      await adminDb.execute(sql`UPDATE attachments SET share_code = ${code}, shared = true WHERE id = ${TEST_ATTACHMENT_A}`);
+    });
+
+    afterAll(async () => {
+      await adminDb.execute(sql`UPDATE attachments SET share_code = NULL, shared = false WHERE id = ${TEST_ATTACHMENT_A}`);
+    });
+
+    it('answers tenant, type and id alone for the exact code, outside any tenant', async () => {
+      expect(getRows(await runtimeDb.execute(sql`SELECT id FROM attachments WHERE share_code = ${code}`))).toEqual([]);
+      const rows = getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${code})`));
+      expect(rows).toEqual([{ tenant_id: TEST_TENANT_A, entity_type: 'attachment', id: TEST_ATTACHMENT_A }]);
+    });
+
+    it.each([
+      ['a pattern', '%'],
+      ['a prefix', code.slice(0, -1)],
+      ['a pattern of its length', `${code.slice(0, -1)}_`],
+      ['another case', code.toUpperCase()],
+      ['no code', ''],
+    ])('must not answer %s', async (_case, presented) => {
+      expect(getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${presented})`))).toEqual([]);
     });
   });
 

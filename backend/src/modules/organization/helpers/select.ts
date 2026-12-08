@@ -1,14 +1,6 @@
-import { sql } from 'drizzle-orm';
 import { appConfig, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
-import { organizationsTable } from '#/modules/organization/organization-db';
 
 /** Merges config-declared defaults under the stored sparse bag, so a flag added to `defaultOrganizationFlags` later needs no backfill. */
-export const organizationFlagsSelect = sql<OrganizationFlags>`${JSON.stringify(appConfig.defaultOrganizationFlags)}::jsonb || ${organizationsTable.organizationFlags}`;
-
-/** Merges config-declared defaults under the stored sparse bag, so widening `defaultSetupConfig` later needs no backfill. */
-export const setupConfigSelect = sql<OrganizationSetupConfig>`${JSON.stringify(appConfig.defaultSetupConfig)}::jsonb || ${organizationsTable.setupConfig}`;
-
-/** JS-side equivalent of `organizationFlagsSelect` for rows that skip our select shapes (org-guard fetch, generic channel reads, `.returning()`). */
 const withOrganizationFlagDefaults = <T extends { organizationFlags: Partial<OrganizationFlags> }>(
   organization: T,
 ): T & { organizationFlags: OrganizationFlags } => ({
@@ -17,7 +9,7 @@ const withOrganizationFlagDefaults = <T extends { organizationFlags: Partial<Org
 });
 
 /**
- * JS-side equivalent of `setupConfigSelect` for rows that don't pass through our own select shapes.
+ * Merges config-declared defaults under the stored sparse bag, so widening `defaultSetupConfig` later needs no backfill.
  * @public
  */
 export const withSetupConfigDefaults = <T extends { setupConfig: Partial<OrganizationSetupConfig> }>(

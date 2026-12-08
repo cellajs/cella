@@ -2,9 +2,9 @@ import { appConfig } from '../src/config-builder/app-config.ts';
 import { configurePermissions } from '../src/permissions/policy-matrix.ts';
 
 // Access policies per entity type: `1` = allowed, `0`/omitted = denied. Elevation vs. self rows,
-// product home rows, publicRead and row conditions are all explained in cella/docs/PERMISSIONS.md.
+// product home rows, visitorView and row conditions are all explained in cella/docs/PERMISSIONS.md.
 
-export const { policyMatrix, publicReadGrants, accessScopes } = configurePermissions(appConfig.entityTypes, ({ entityType, channels }) => {
+export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(appConfig.entityTypes, ({ entityType, channels, visitorView }) => {
   switch (entityType) {
     case 'organization':
       // self (this organization): create is inert here: org creation is gated by tenant quota, not this policy
@@ -12,6 +12,8 @@ export const { policyMatrix, publicReadGrants, accessScopes } = configurePermiss
       channels.organization.member({ read: 1, update: 0, delete: 0 });
       break;
     case 'attachment':
+      // A file's share link opens it to whoever holds the link.
+      visitorView();
       channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
       // 'own': members manage what they created; admins manage everything
       channels.organization.member({ create: 1, read: 1, update: 'own', delete: 'own' });

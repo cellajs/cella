@@ -5,6 +5,7 @@ import { inviteUsers as baseSystemInvite } from 'sdk';
 import { zInviteMembersBody } from 'sdk/zod.gen';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { z } from 'zod';
+import { withStepUp } from '~/modules/auth/step-up';
 import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
@@ -99,7 +100,8 @@ export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInv
 
   const { mutate: membershipInvite, isPending } = useInviteMemberMutation();
   const { mutate: inviteUsers, isPending: isSystemInvitePending } = useMutation({
-    mutationFn: ({ emails }: { emails: string[] }) => sendInBatches(emails, (batch) => baseSystemInvite({ body: { emails: batch } })),
+    mutationFn: ({ emails }: { emails: string[] }) =>
+      sendInBatches(emails, (batch) => withStepUp(() => baseSystemInvite({ body: { emails: batch } }))),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pendingSystemInvitesQueryOptions().queryKey }),
   });
 
@@ -122,7 +124,7 @@ export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInv
     membershipInvite(
       { body, path, query, channel },
       {
-        onSuccess: ({ outcomes, held, unsent }) => report({ outcomes, rejected: [], unsent, held }),
+        onSuccess: ({ outcomes, rejectedEmails, held, unsent }) => report({ outcomes, rejected: rejectedEmails, unsent, held }),
       },
     );
   };

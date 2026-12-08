@@ -15,6 +15,7 @@ import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/se
 import type { AuthStrategy, StepUpProof } from '#/modules/auth/core/strategies';
 import type { HeldLinkKind } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable } from '#/modules/auth/core/tokens/tokens-db';
+import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { generateTOTP } from '#/modules/auth/flows/totps/helpers/totp-core';
 import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
@@ -32,6 +33,7 @@ import { apiErrorSchema } from '#/schemas';
 import { decodeBase32 } from '#/utils/base32';
 import { hashToken, newHashedToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, overrideConfig } from './fixtures';
+import { softwarePasskey } from './software-passkey';
 import { createAppClient } from './test-client';
 
 export type ErrorResponse = z.infer<typeof apiErrorSchema>;
@@ -186,13 +188,38 @@ export async function enableMFAForUser(userId: string) {
   await db.update(usersTable).set({ mfaRequired: true }).where(eq(usersTable.id, userId));
 }
 
+/**
+ * A user with the `admin` system role and a passkey: the role counts only for an account with a second factor, and a
+ * session `createTestSession` makes counts as a passkey sign-in within the step-up window, which every write asks for.
+ */
 export async function createSystemAdminUser(email: string) {
   const user = await createTestUser(email);
 
   // system_roles is admin-only (read-only grant + admin-only write trigger for runtime_role).
   await getAdminDb('test setup').insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
+  await insertPasskey(user);
 
   return user;
+}
+
+/**
+ * A software passkey registered to `user` as a registration stores it: its row id, and the authenticator that answers
+ * challenges for it. `counter` is the signature counter the row starts from.
+ */
+export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) {
+  const authenticator = softwarePasskey();
+  const [{ id }] = await db
+    .insert(passkeysTable)
+    .values({
+      userId: user.id,
+      credentialId: authenticator.credentialId,
+      publicKey: authenticator.publicKey,
+      counter,
+      nameOnDevice: 'Test device',
+      deviceType: 'desktop',
+    })
+    .returning({ id: passkeysTable.id });
+  return { id, ...authenticator };
 }
 
 export async function createOrganizationAdminUser(
@@ -210,7 +237,7 @@ export async function createOrganizationAdminUser(
 export const insertOrgMembership = (
   userId: string,
   organization: { id: string; tenantId: string },
-  columns: Pick<InsertMembershipModel, 'displayOrder'> & Partial<InsertMembershipModel>,
+  columns: Pick<InsertMembershipModel, 'displayOrder' | 'role'> & Partial<InsertMembershipModel>,
 ) =>
   db.insert(membershipsTable).values({
     id: generateId(),
@@ -227,12 +254,13 @@ export async function parseResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-/** The tenant is created first; the FK constraint requires it. */
+/** The tenant is created first; the FK constraint requires it. A demo tenant ends a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,
   tenantKind: TenantKind = 'live',
 ): Promise<OrganizationModel> {
-  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant', kind: tenantKind }).returning();
+  const expiresAt = tenantKind === 'demo' ? new Date(Date.now() + 86_400_000).toISOString() : null;
+  const [tenant] = await db.insert(tenantsTable).values({ name: 'Test Tenant', kind: tenantKind, expiresAt }).returning();
 
   const orgData = mockOrganization();
   const [organization] = await db

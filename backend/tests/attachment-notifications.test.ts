@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { type ListNotificationsResponse, listNotifications, updateAttachment } from 'sdk';
-import { appConfig, publicReadGrants } from 'shared';
+import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -155,7 +155,7 @@ describe('Attachment mentions (template notification source)', async () => {
   /** Subjects of one test each, so one test's inbox rows never dedupe another's. */
   const subjectIds: string[] = [];
 
-  const newSubject = async (description: string | null = null, columns: { public?: boolean; name?: string } = {}) => {
+  const newSubject = async (description: string | null = null, columns: { name?: string } = {}) => {
     const id = generateId();
     subjectIds.push(id);
     await insertAttachmentIn(plan, { id, tenantId: tenant.tenantId, description, createdBy: tenant.user.id, ...columns });
@@ -512,16 +512,6 @@ describe('Attachment mentions (template notification source)', async () => {
 
       await fanOutNotifications(updatedEvent(tenant.user.id, { subjectId }));
       expect(await inboxOf(stranger.id, subjectId)).toEqual([]);
-    });
-
-    it('notifies the users mentioned in a public row next to an id that names no user', async () => {
-      // A public row reads for any id, so only the lookup of the account itself can leave the unknown id out.
-      publicReadGrants.attachment = true;
-      onTestFinished(() => void delete publicReadGrants.attachment);
-      const subjectId = await newSubject(mentionsOf([generateId(), member.id]), { public: true });
-
-      await fanOutNotifications(createdEvent(subjectId));
-      expect(await inboxOf(member.id, subjectId)).toEqual([{ kind: 'mention' }]);
     });
   });
 

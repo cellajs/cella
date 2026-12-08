@@ -1,8 +1,8 @@
 import { index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, hierarchy, roles } from 'shared';
+import { appConfig, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { membershipChannelColumns, membershipChannelForeignKeys } from '#/db/utils/channel-relation-columns';
+import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -32,14 +32,18 @@ export const invitationsTable = snakeCase.table(
     userId: uuid()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    role: varchar({ enum: roles.all }).notNull().default(hierarchy.getDefaultRole('organization')),
+    role: varchar({ enum: roles.all }).notNull(),
     status: varchar({ enum: invitationStatuses }).notNull().default('pending'),
     /** Moved only by a write that changes `status`: the decline's moment for a declined row, which the sweep ages. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
     declinedAt: isoTimestamp(),
     /** When the last mail went out; null until the first. */
     mailedAt: isoTimestamp(),
-    /** The inviter who made the row, credited in its mails and its membership; `updatedBy` records who raised it. */
+    /**
+     * The inviter who made the row, credited in its mails and its membership. The sender an accept asks again is
+     * `updatedBy`, the last manager who resent it or invited its address again, and this inviter until then: a bind, an
+     * invitee's resend from its link and a publish's release leave it, and `updatedAt` with it.
+     */
     createdBy: uuid()
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' })
@@ -56,6 +60,7 @@ export const invitationsTable = snakeCase.table(
     unique('invitations_tenant_email_ctx').on(table.tenantId, table.email, table.channelId),
     organizationForeignKey(table),
     ...membershipChannelForeignKeys(table),
+    membershipChannelIdCheck('invitations', table),
   ],
 );
 

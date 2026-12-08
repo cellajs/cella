@@ -193,9 +193,16 @@ export type Attachment = {
         slug: null;
       }
     | null;
-  public: boolean;
   seq: number;
   number: number;
+  /**
+   * Whether a share link opens the file to whoever holds the link, which no read of the file carries.
+   */
+  shared: boolean;
+  /**
+   * When the share link stops opening the file; null for a share without an end.
+   */
+  shareEndsAt: string | null;
   /**
    * When true, the file is stored in the public bucket and served from the CDN without a presigned URL.
    */
@@ -440,7 +447,6 @@ export type Bundle = {
         slug: null;
       }
     | null;
-  public: boolean;
   seq: number;
   /**
    * `draft` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
@@ -569,10 +575,6 @@ export type StreamChange = {
      */
     remove: Array<string>;
   } | null;
-  /**
-   * Key of the receivers who read the same rows, valid for seconds. Sent in `x-range-key` with the range fetch this frame causes, it lets the fetch take the answer another receiver was just given; absent for a receiver who shares its read scope with no one
-   */
-  rangeKey?: string;
 };
 
 /**
@@ -856,6 +858,8 @@ export type UploadToken = {
     auth: {
       key: string;
       expires?: string;
+      max_size: number;
+      max_number_of_files: number;
     };
     [key: string]: unknown;
   } | null;
@@ -873,6 +877,7 @@ export type MembershipBase = {
   role: 'admin' | 'member';
   hidden: boolean;
   muted: boolean;
+  broughtAlong: boolean;
   displayOrder: number;
   organizationId: string;
 };
@@ -901,6 +906,7 @@ export type Membership = {
   channelId: string;
   userId: string;
   role: 'admin' | 'member';
+  broughtAlong: boolean;
   organizationId: string;
   createdAt: string;
   createdBy:
@@ -1014,11 +1020,9 @@ export type Organization = {
       }
     | null;
   slug: string;
-  code: string;
   thumbnailUrl: string | null;
   bannerUrl: string | null;
   publishedAt: string | null;
-  public: boolean;
   archived: boolean;
   toolsConfig: {
     'organization.settings'?: {
@@ -1062,26 +1066,26 @@ export type Organization = {
   included: {
     membership?: MembershipBase;
     counts?: {
-      membership: {
+      membership?: {
         admin: number;
         member: number;
-        pending: number;
+        pending?: number;
         total: number;
       };
       entities: {
-        attachment: number;
-        bundle: number;
+        attachment?: number;
+        bundle?: number;
       };
       entitiesSelf: {
-        attachment: number;
-        bundle: number;
+        attachment?: number;
+        bundle?: number;
       };
       activity: {
-        attachment: {
+        attachment?: {
           created: number | null;
           updated: number | null;
         };
-        bundle: {
+        bundle?: {
           created: number | null;
           updated: number | null;
         };
@@ -1167,7 +1171,7 @@ export type ApiKey = {
   name: string;
   prefix: string;
   last4: string;
-  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write'> | null;
+  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'>;
   expiresAt: string | null;
   revokedAt: string | null;
   createdBy:
@@ -1373,12 +1377,6 @@ export type Connection = {
 
 export type ListAttachmentsData = {
   body?: never;
-  headers?: {
-    /**
-     * The `rangeKey` of the change frame that caused a range read (`afterSeq`, `untilSeq`): the read may then take the answer just given to a reader of the same rows.
-     */
-    'x-range-key'?: string;
-  };
   path: {
     tenantId: string;
     organizationId: string;
@@ -1426,6 +1424,10 @@ export type ListAttachmentsData = {
       | 'contentType asc'
       | 'contentType desc';
     channelId?: string;
+    /**
+     * Only the rows a share link opens (true) or only the others (false); both when left out.
+     */
+    shared?: 'true' | 'false';
   };
   url: '/tenants/{tenantId}/organizations/{organizationId}/attachments';
 };
@@ -2023,22 +2025,179 @@ export type BatchDeleteAttachmentsResponses = {
 
 export type BatchDeleteAttachmentsResponse = BatchDeleteAttachmentsResponses[keyof BatchDeleteAttachmentsResponses];
 
-export type PresignPublicAttachmentUrlsData = {
+export type ShareAttachmentData = {
   body: {
-    items: Array<{
-      attachmentId: string;
-      variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
-    }>;
+    /**
+     * When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own.
+     */
+    shareEndsAt?: string | null;
+    stx?: {
+      /**
+       * Unique mutation ID
+       */
+      mutationId: string;
+      /**
+       * Tab/instance identifier for echo prevention
+       */
+      sourceId: string;
+    };
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
   };
   path: {
     tenantId: string;
     organizationId: string;
+    attachmentId: string;
   };
   query?: never;
-  url: '/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls';
+  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share';
 };
 
-export type PresignPublicAttachmentUrlsErrors = {
+export type ShareAttachmentErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ShareAttachmentError = ShareAttachmentErrors[keyof ShareAttachmentErrors];
+
+export type ShareAttachmentResponses = {
+  /**
+   * Share link
+   */
+  200: {
+    /**
+     * The link that opens the row to whoever holds it, the same on each share of the row until the share ends.
+     */
+    link: string;
+    attachment: Attachment;
+  };
+};
+
+export type ShareAttachmentResponse = ShareAttachmentResponses[keyof ShareAttachmentResponses];
+
+export type UnshareAttachmentData = {
+  body: {
+    stx?: {
+      /**
+       * Unique mutation ID
+       */
+      mutationId: string;
+      /**
+       * Tab/instance identifier for echo prevention
+       */
+      sourceId: string;
+    };
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    attachmentId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare';
+};
+
+export type UnshareAttachmentErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type UnshareAttachmentError = UnshareAttachmentErrors[keyof UnshareAttachmentErrors];
+
+export type UnshareAttachmentResponses = {
+  /**
+   * Share ended
+   */
+  200: Attachment;
+};
+
+export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof UnshareAttachmentResponses];
+
+export type OpenAttachmentShareData = {
+  body: {
+    /**
+     * The code of the share link, from the fragment of the page it opens.
+     */
+    shareCode: string;
+  };
+  path: {
+    tenantId: string;
+  };
+  query?: never;
+  url: '/public/tenants/{tenantId}/attachments:open-share';
+};
+
+export type OpenAttachmentShareErrors = {
   /**
    * Bad request
    */
@@ -2061,9 +2220,72 @@ export type PresignPublicAttachmentUrlsErrors = {
   429: TooManyRequestsError;
 };
 
-export type PresignPublicAttachmentUrlsError = PresignPublicAttachmentUrlsErrors[keyof PresignPublicAttachmentUrlsErrors];
+export type OpenAttachmentShareError = OpenAttachmentShareErrors[keyof OpenAttachmentShareErrors];
 
-export type PresignPublicAttachmentUrlsResponses = {
+export type OpenAttachmentShareResponses = {
+  /**
+   * Shared attachment
+   */
+  200: {
+    id: string;
+    name: string;
+    filename: string;
+    contentType: string;
+    convertedContentType: string | null;
+    size: number;
+    /**
+     * The stored files of the attachment a visitor may sign, `original` first.
+     */
+    variants: Array<'original' | 'preview' | 'thumbnail' | 'converted'>;
+  };
+};
+
+export type OpenAttachmentShareResponse = OpenAttachmentShareResponses[keyof OpenAttachmentShareResponses];
+
+export type PresignAttachmentShareUrlsData = {
+  body: {
+    /**
+     * The code of the share link, from the fragment of the page it opens.
+     */
+    shareCode: string;
+    items: Array<{
+      attachmentId: string;
+      variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
+    }>;
+  };
+  path: {
+    tenantId: string;
+  };
+  query?: never;
+  url: '/public/tenants/{tenantId}/attachments:presign-share-urls';
+};
+
+export type PresignAttachmentShareUrlsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type PresignAttachmentShareUrlsError = PresignAttachmentShareUrlsErrors[keyof PresignAttachmentShareUrlsErrors];
+
+export type PresignAttachmentShareUrlsResponses = {
   /**
    * Presigned URLs
    */
@@ -2086,7 +2308,7 @@ export type PresignPublicAttachmentUrlsResponses = {
   };
 };
 
-export type PresignPublicAttachmentUrlsResponse = PresignPublicAttachmentUrlsResponses[keyof PresignPublicAttachmentUrlsResponses];
+export type PresignAttachmentShareUrlsResponse = PresignAttachmentShareUrlsResponses[keyof PresignAttachmentShareUrlsResponses];
 
 export type GetAuthHealthData = {
   body?: never;
@@ -5149,7 +5371,7 @@ export type ArchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also changes the channels inside it that the caller may update. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -5222,7 +5444,7 @@ export type UnarchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also changes the channels inside it that the caller may update. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -5523,10 +5745,6 @@ export type ResolveLinkCardResponses = {
      * When the API read the page
      */
     fetchedAt: string;
-    /**
-     * Whether the card came from the cache, without reading the page
-     */
-    cached: boolean;
   };
 };
 
@@ -5589,7 +5807,7 @@ export type ImportLinkImageResponses = {
 
 export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
-export type PreviewChannelLinkData = {
+export type PreviewShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5598,31 +5816,33 @@ export type PreviewChannelLinkData = {
   url: '/links/{code}';
 };
 
-export type PreviewChannelLinkErrors = {
+export type PreviewShareLinkErrors = {
   /**
    * Bad request
    */
   400: BadRequestError;
   /**
-   * Not found
+   * Link refused
+   *
+   * A code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
    */
-  404: NotFoundError;
+  404: unknown;
   /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type PreviewChannelLinkError = PreviewChannelLinkErrors[keyof PreviewChannelLinkErrors];
+export type PreviewShareLinkError = PreviewShareLinkErrors[keyof PreviewShareLinkErrors];
 
-export type PreviewChannelLinkResponses = {
+export type PreviewShareLinkResponses = {
   /**
    * Success
    */
   200: unknown;
 };
 
-export type PreviewProductLinkData = {
+export type PreviewLabeledShareLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5632,24 +5852,26 @@ export type PreviewProductLinkData = {
   url: '/links/{code}/{key}';
 };
 
-export type PreviewProductLinkErrors = {
+export type PreviewLabeledShareLinkErrors = {
   /**
    * Bad request
    */
   400: BadRequestError;
   /**
-   * Not found
+   * Link refused
+   *
+   * A code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
    */
-  404: NotFoundError;
+  404: unknown;
   /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type PreviewProductLinkError = PreviewProductLinkErrors[keyof PreviewProductLinkErrors];
+export type PreviewLabeledShareLinkError = PreviewLabeledShareLinkErrors[keyof PreviewLabeledShareLinkErrors];
 
-export type PreviewProductLinkResponses = {
+export type PreviewLabeledShareLinkResponses = {
   /**
    * Success
    */
@@ -7471,12 +7693,14 @@ export type InviteMembersResponses = {
       channelId: string;
       userId: string;
       role: 'admin' | 'member';
+      broughtAlong: boolean;
       organizationId: string;
       hidden?: boolean;
       muted?: boolean;
       displayOrder?: number;
     }>;
     outcomes: Array<InviteOutcome>;
+    rejectedEmails: Array<string>;
     held: boolean;
   };
 };
@@ -7785,6 +8009,7 @@ export type ListMembersResponses = {
           channelId: string;
           userId: string;
           role: 'admin' | 'member';
+          broughtAlong: boolean;
           organizationId: string;
           hidden?: boolean;
           muted?: boolean;
@@ -8527,26 +8752,26 @@ export type BatchCreateOrganizationsResponses = {
         included?: {
           membership: MembershipBase;
           counts?: {
-            membership: {
+            membership?: {
               admin: number;
               member: number;
-              pending: number;
+              pending?: number;
               total: number;
             };
             entities: {
-              attachment: number;
-              bundle: number;
+              attachment?: number;
+              bundle?: number;
             };
             entitiesSelf: {
-              attachment: number;
-              bundle: number;
+              attachment?: number;
+              bundle?: number;
             };
             activity: {
-              attachment: {
+              attachment?: {
                 created: number | null;
                 updated: number | null;
               };
-              bundle: {
+              bundle?: {
                 created: number | null;
                 updated: number | null;
               };
@@ -9916,8 +10141,6 @@ export type UpdateUserData = {
     description?: string | null;
     givenName?: string | null;
     familyName?: string | null;
-    languageCode?: 'en';
-    newsletter?: boolean;
     thumbnailUrl?: string | null;
     slug?: string;
   };

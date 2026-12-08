@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { getTableName, sql } from 'drizzle-orm';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
+import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
 import { cdcPublicationName } from '../constants';
 import { cdcDb, type Executor } from '../lib/db';
 import { log } from '../lib/pino';
@@ -30,8 +31,8 @@ export async function walLevelProblem(db: Executor = cdcDb): Promise<string | nu
 }
 
 /**
- * What the stream depends on: `wal_level`, a publication that holds exactly the tables of the worker's registry, each
- * with its row filter (the draft boundary: no draft of a product reaches the worker), replica identity FULL on each
+ * What the stream depends on: `wal_level`, a publication that holds exactly the tables of the worker's registry and the
+ * bulk marker table, each tracked one with its row filter (the draft boundary: no draft of a product reaches the worker), replica identity FULL on each
  * (the worker diffs old and new rows, and a delete needs the old one), and a role that may read the slot and write past
  * row-level security. The CDC migration sets up the publication and the replica identity, and a failure in it is only a
  * warning in its log, so the worker checks before it reads.
@@ -53,8 +54,9 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     ).rows.map((row) => [row.tablename, row.rowfilter]),
   );
   const published = [...publishedFilters.keys()];
-  const missing = tracked.filter((table) => !publishedFilters.has(table));
-  const extra = published.filter((table) => !tracked.includes(table));
+  const expected = [...tracked, getTableName(syncBulkMarkersTable)];
+  const missing = expected.filter((table) => !publishedFilters.has(table));
+  const extra = published.filter((table) => !expected.includes(table));
   const misfiltered = tracked.filter((table) => publishedFilters.has(table) && publishedFilters.get(table) !== expectedRowFilter(table));
   if (missing.length) problems.push(`publication '${cdcPublicationName}' lacks tracked tables: ${missing.join(', ')}. Run the CDC migration`);
   if (extra.length) problems.push(`publication '${cdcPublicationName}' holds tables the worker does not track: ${extra.sort().join(', ')}`);

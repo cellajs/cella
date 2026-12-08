@@ -29,6 +29,7 @@ describe('API key planted in the database', async () => {
       actorId: clientId,
       tenantId: org.tenantId,
       name: 'planted',
+      scopes: ['attachment:read'],
       prefix: parsed.prefix,
       hash: createHash('sha256').update(key, 'utf8').digest('hex'),
       last4: parsed.last4,

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { type AnyColumn, and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
@@ -10,8 +10,10 @@ import {
   sessionSafeColumns,
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
+import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
+import { connectionsTable } from '#/modules/connections/connections-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { userSelect } from '#/modules/user/helpers/select';
@@ -58,8 +60,8 @@ interface FindSessionBySecretOpts {
 }
 
 /**
- * The session a token's hash names, whether revoked or expired, with its user, the user's system role and the version
- * of the user's bindings. Undefined for an unknown hash.
+ * The session a token's hash names, whether revoked or expired, with its user, the user's system role, the version of
+ * the user's bindings and the tenant and status of the connection it came through. Undefined for an unknown hash.
  */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
   const [result] = await ctx.var.db
@@ -70,21 +72,32 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
       user: userSelect,
       systemRole: systemRolesTable.role,
       bindingsVersion: actorsTable.bindingsVersion,
+      connectionTenantId: connectionsTable.tenantId,
+      connectionStatus: connectionsTable.status,
     })
     .from(sessionsTable)
     .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
     .innerJoin(actorsTable, eq(actorsTable.id, usersTable.id))
     .leftJoin(systemRolesTable, eq(systemRolesTable.userId, usersTable.id))
+    .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(eq(sessionsTable.secretHash, secretHash))
     .limit(1);
   return result;
 };
 
-/** What decides whether these sessions still back a stream: user, revocation and expiry. */
+/**
+ * What decides whether these sessions still back a stream: user, revocation and expiry, and what admits their
+ * memberships: method, connection and the connection's tenant.
+ */
 export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   ctx.var.db
-    .select(pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt']))
+    .select({
+      ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authStrategy', 'connectionId']),
+      connectionTenantId: connectionsTable.tenantId,
+      connectionStatus: connectionsTable.status,
+    })
     .from(sessionsTable)
+    .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(inArray(sessionsTable.id, ids));
 
 /** The session when it is still live, neither revoked nor expired; undefined otherwise. */
@@ -142,9 +155,10 @@ interface GetStepUpFactsOpts {
 
 /**
  * What a session's step-up state is decided from, in one query: the proof it was stamped with inside the window, whether
- * it signed in inside the window, which second factors its user holds and whether MFA is on. Undefined when the session
- * row is gone. A stamp counts only with the step-up cookie it went out with, so a copy of the session cookie made before
- * the proof stays unproven; a sign-in counts without it, since no copy of a session cookie predates its sign-in.
+ * it signed in inside the window, which second factors its user holds, whether MFA is on and whether the user holds the
+ * `admin` system role. Undefined when the session row is gone. A stamp counts only with the step-up cookie it went out
+ * with: a copy of the session cookie made before the proof stays unproven. A sign-in counts without it, since no copy of
+ * a session cookie predates its sign-in.
  */
 export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
   // The factors are looked up by the session's user id as a parameter: a select field renders its columns without their
@@ -161,6 +175,7 @@ export const getStepUpFacts = async (ctx: DbContext, { sessionId, userId, since,
       hasTotp: held.totp,
       mfaRequired: sql<boolean>`exists (select 1 from ${usersTable} where ${usersTable.id} = ${userId} and ${usersTable.mfaRequired})`,
       hasProvenEmail: sql<boolean>`exists (select 1 from ${emailsTable} where ${emailsTable.userId} = ${userId})`,
+      hasSystemRole: sql<boolean>`exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin')`,
     })
     .from(sessionsTable)
     .where(eq(sessionsTable.id, sessionId));
@@ -188,3 +203,21 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
     .returning({ id: sessionsTable.id });
   return stamped;
 };
+
+/**
+ * The account-level half of system power, as SQL over a user id column in a where clause or a parameter: the `admin`
+ * system role, on an account that holds a factor of a method the app has on. `userGuard` reads the same through
+ * `readStepUp`, and adds the request-level half: an allowed address and, on a write, a factor step-up.
+ */
+export const systemPowerSql = (userId: string | AnyColumn) => {
+  const held = heldFactorsSql(userId);
+  const factorHeld = or(...countingFactorMethods().map((method) => held[method])) ?? sql`false`;
+  return sql`(exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin') and ${factorHeld})`;
+};
+
+/** Which of these users hold system power at the account level ({@link systemPowerSql}). */
+export const findSystemPowerHolders = (ctx: DbContext, { userIds }: { userIds: string[] }) =>
+  ctx.var.db
+    .select({ userId: usersTable.id })
+    .from(usersTable)
+    .where(and(inArray(usersTable.id, userIds), systemPowerSql(usersTable.id)));

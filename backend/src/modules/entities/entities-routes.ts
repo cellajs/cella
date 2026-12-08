@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { accessScopes, appConfig } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, streamConnectLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -6,6 +7,9 @@ import { mockCatchupResponse } from '#/modules/entities/entities-mocks';
 import { channelArchiveBodySchema, checkSlugBodySchema } from '#/modules/entities/entities-schema';
 import { batchResponseSchema, streamCatchupBodySchema, streamCatchupResponseSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
+
+/** A key or token that archives a channel writes some channel type; the engine checks the type of the channel it names. */
+const channelWriteScopes = appConfig.channelEntityTypes.map((type) => accessScopes.required(type, 'update'));
 
 export const entityRoutes = createXRoutes(['entities', 'cella'], {
   checkSlug: xRoute({
@@ -15,7 +19,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Check slug availability',
     description:
-      'Checks whether a given slug is available for the specified entity type. A slug is unique across all tenants. Primarily used to prevent slug collisions before creating or updating an entity.',
+      'Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
     responses: { 204: { description: 'Slug is available' }, 409: { description: 'Slug is taken' } },
   }),
@@ -24,10 +28,11 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     method: 'post',
     path: '/tenants/{tenantId}/organizations/{organizationId}/channels/~archive',
     xGuard: [actorGuard, tenantGuard, orgGuard],
+    xScope: channelWriteScopes,
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Archive channel',
     description:
-      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it keep their own state unless `includeDescendants` archives them too. Requires update permission on the channel. The organization is never archived; its tenant is.',
+      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.',
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
@@ -41,10 +46,11 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     method: 'post',
     path: '/tenants/{tenantId}/organizations/{organizationId}/channels/~unarchive',
     xGuard: [actorGuard, tenantGuard, orgGuard],
+    xScope: channelWriteScopes,
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Unarchive channel',
     description:
-      'Reopens an archived channel below the organization. The channels inside it keep their own state unless `includeDescendants` unarchives them too. Requires update permission on the channel.',
+      'Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.',
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(

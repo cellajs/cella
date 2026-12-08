@@ -1,4 +1,4 @@
-import { integer, jsonb, snakeCase, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, integer, jsonb, snakeCase, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { maxLength } from '#/db/utils/constraints';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 
@@ -44,13 +44,16 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
    * `requested`: somebody asked for it. `lost_slot`: the replication slot was gone, or dropped at the WAL bound.
    * `lost_counters`: `channel_counters` was empty. `wrong_books`: a verify found the differences in `corrections`.
    * `interrupted`: the worker restarted before the stream had passed a rebuild. `bulk_write`: a transaction the worker
-   * discarded, declared by its marker (`error` holds the label, `migrate:<name>` for a migration) or past its size
+   * discarded, declared by its marker row (`error` holds the label, `migrate:<name>` for a migration) or past its size
    * limit (`oversized:<count>`).
    */
   reason: varchar({ enum: ['requested', 'lost_slot', 'lost_counters', 'wrong_books', 'interrupted', 'bulk_write'] }).notNull(),
   /** For a lost slot, the failure the worker read again from: its position (null for a subscription that failed) and its error. */
   positionFrom: varchar({ length: maxLength.field }),
   error: text(),
+  /** For a discarded transaction: its id, and how many tracked changes it had per table. */
+  xid: bigint({ mode: 'number' }),
+  discardedChanges: jsonb().$type<Record<string, number>>(),
   /**
    * The commit times between which changes got no activity: a discarded bulk write's own, or for a lost slot from the
    * newest activity on. Null for a reason that loses counts, not activities.
@@ -59,4 +62,15 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
   unrecordedUntil: isoTimestamp(),
   corrections: jsonb().$type<SyncCorrection[]>().notNull().default([]),
   generation: integer().notNull(),
+});
+
+/**
+ * The marker a bulk transaction writes as its first change: the CDC worker records none of that transaction's changes
+ * and rebuilds its books at the commit. No other login can hide its writes from the history: only the owner writes it.
+ */
+export const syncBulkMarkersTable = snakeCase.table('sync_bulk_markers', {
+  id: uuid().primaryKey().defaultRandom(),
+  /** What the transaction is, `migrate:<name>` for a migration: the incident of its rebuild names it. */
+  label: varchar({ length: maxLength.field }).notNull(),
+  createdAt: isoTimestamp().notNull().defaultNow(),
 });

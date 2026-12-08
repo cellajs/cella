@@ -29,8 +29,7 @@ describe('invitation address handover', async () => {
   it('must not sign in to the accepting account through a magic link to the invited address', async () => {
     const planted = address('planted');
     const organization = await createTestOrganization();
-    const inviter = await createTestUser(address('inviter'));
-    const { rawToken } = await createInvitation({ organization, email: planted, createdBy: inviter.id });
+    const { rawToken } = await createInvitation({ organization, email: planted });
 
     const victim = await createTestUser(address('victim'));
     const victimBrowser = new CookieJar([await createTestSession(victim)]);

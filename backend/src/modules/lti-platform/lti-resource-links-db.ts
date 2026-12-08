@@ -2,7 +2,7 @@ import { boolean, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-o
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { membershipChannelColumns, membershipChannelForeignKeys } from '#/db/utils/channel-relation-columns';
+import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -48,6 +48,7 @@ export const ltiResourceLinksTable = snakeCase.table(
     index('lti_resource_links_installation_id_idx').on(table.installationId),
     organizationForeignKey(table),
     ...membershipChannelForeignKeys(table),
+    membershipChannelIdCheck('lti_resource_links', table),
   ],
 );
 

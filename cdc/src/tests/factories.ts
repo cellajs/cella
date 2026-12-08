@@ -94,7 +94,7 @@ export const pendingEvent = (lsn: string, result: ParseMessageResult): PendingEv
 
 /**
  * A parsed change of one row as the pipeline hands it on; the activity's organization defaults to the row's. A row of
- * an entity names its binding column, null, as the replication stream carries every column.
+ * an entity names its host column, null, as the replication stream carries every column.
  */
 export function changeEvent({
   tableMeta,

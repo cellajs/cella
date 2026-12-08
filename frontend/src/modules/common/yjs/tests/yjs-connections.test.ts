@@ -430,16 +430,19 @@ describe('yjs connection: token refusals', () => {
     await act(async () => provider.dropSocket());
     await editLocally(provider);
 
-    // The token expired while no refetch could reach the API, so every reconnect carries it again: it counts once.
+    // The token expired while no refetch could reach the API: the provider waits for a fresh one, and the same token
+    // refused again counts once.
     for (let i = 0; i < 20; i++) await refuseToken(provider);
+    expect(provider.shouldConnect).toBe(false);
     expect(provider.disconnect).not.toHaveBeenCalled();
     // Each refusal asks for a fresh token.
     expect(invalidateQueries).toHaveBeenCalledTimes(20);
 
-    // A synced connection resets the count, so routine expiry closes never add up.
+    // A fresh token connects the waiting provider. A synced connection resets the count: routine expiry closes never add up.
     for (let i = 2; i < 10; i++) {
       await refuseToken(provider);
       await fetchToken(entityId, `token-v${i}`);
+      expect(provider.shouldConnect).toBe(true);
       await act(async () => provider.emit('sync', true));
     }
     expect(provider.disconnect).not.toHaveBeenCalled();

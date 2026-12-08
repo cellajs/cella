@@ -38,9 +38,7 @@ import type { QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
 const keys = createEntityKeys<Record<string, never>>('bundle');
-registerEntityQueryKeys('bundle', keys, ({ organizationId, tenantId, query, rangeKey }) =>
-  listBundles({ path: { tenantId, organizationId }, query, headers: { 'x-range-key': rangeKey } }),
-);
+registerEntityQueryKeys('bundle', keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
 export const bundleQueryKeys = keys;
 
 const handleError = createResourceError('bundle');

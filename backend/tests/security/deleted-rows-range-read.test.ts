@@ -1,9 +1,9 @@
-import { appConfig, getEntityPolicies, getPolicyPermissions, hierarchy, policyMatrix } from 'shared';
+import { appConfig, buildPolicyIndex, hierarchy, policyMatrix } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
+import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { buildInsertableProduct } from '#/mocks';
 import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders } from '../fixtures';
@@ -110,7 +110,7 @@ describe('Deleted rows in range reads', async () => {
     const request = (url: string, cookie: string) => baseApp.request(url, { headers: { ...defaultHeaders, Cookie: cookie } });
 
     // A product its creator alone reads hands another reader neither row; its creator, the writer, still gets the tombstone.
-    const creatorOnly = getPolicyPermissions(getEntityPolicies(policyMatrix, entityType), 'organization', adminRole)?.read === 'own';
+    const creatorOnly = buildPolicyIndex(policyMatrix, entityType).get(`organization:${adminRole}`)?.read === 'own';
 
     // The writer, who saw the row live, gets the same tombstone: the projection is per row, not per viewer.
     for (const cookie of [reader.sessionCookie, writer.sessionCookie]) {

@@ -6,7 +6,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { resolveEntities } from '#/modules/entities/entities-queries';
-import { assertLtiTabOpens, holdsLtiTabs, linkContext, ltiTabClosure } from '#/modules/lti-platform/helpers/context-channel';
+import { holdsLtiTabs, linkContext, ltiTabClosure, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 import {
@@ -128,7 +128,7 @@ export async function getLtiInstallationTabsOp(
   for (const channelType of new Set(links.map((link) => link.channelType))) {
     const ids = links.filter((link) => link.channelType === channelType).map((link) => link.channelId);
     // Named without a read check: whoever may update the organization sees every place an LTI tool reads people.
-    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids })) names.set(channel.id, channel.name);
+    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids, tenantId })) names.set(channel.id, channel.name);
     for (const id of (await partitionByPermission(ctx, 'update', channelType, ids)).allowedIds) deletable.add(id);
   }
   // A link whose channel went between the two reads is left out: a channel takes its links along.
@@ -155,7 +155,7 @@ interface CreateLtiResourceLinkInput {
  * update the channel. Its own token then reads the people of the channel when it is an LTI context (`ltiToolGuard`). A
  * channel holds one tab of an installation.
  * @throws AppError 404 `not_found` for no LTI installation of the tenant, the closure the tab would have
- *   (`assertLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
+ *   (`requireLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
  *   `getValidChannel` throws.
  */
 export async function createLtiResourceLinkOp(
@@ -167,7 +167,7 @@ export async function createLtiResourceLinkOp(
   const found = await findLtiInstallation(ctx, { id: installationId, tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
-  assertLtiTabOpens({ ...found, link: { enabled: true, channelType, channelId }, archivedChannelIds }, { installationId });
+  requireLtiTabOpens({ ...found, link: { enabled: true, channelType, channelId }, archivedChannelIds }, { installationId });
 
   const link = await insertLtiResourceLink(ctx, {
     values: {
@@ -186,7 +186,7 @@ export async function createLtiResourceLinkOp(
 
 /**
  * Changes whom a resource link's tab opens for or switches it on or off, for a caller who may update its channel.
- * Switching on refuses the closure the tab would have (`assertLtiTabOpens`).
+ * Switching on refuses the closure the tab would have (`requireLtiTabOpens`).
  * @throws AppError 404 `not_found` once its installation is gone, the closure for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
@@ -196,7 +196,7 @@ export async function updateLtiResourceLinkOp(ctx: UserContext, id: string, chan
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   if (changes.enabled && !link.enabled) {
     const archivedChannelIds = ctx.var.archivedChannelIds ?? new Set<string>();
-    assertLtiTabOpens({ ...found, link: { ...link, enabled: true }, archivedChannelIds }, { installationId: link.installationId });
+    requireLtiTabOpens({ ...found, link: { ...link, enabled: true }, archivedChannelIds }, { installationId: link.installationId });
   }
   const updated = await updateLtiResourceLink(ctx, { id: link.id, values: { ...changes, ...updateStamps(ctx.var.actor.id) } });
   if (changes.enabled !== undefined && changes.enabled !== link.enabled)

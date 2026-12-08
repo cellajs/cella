@@ -2,7 +2,6 @@ import { defineBackendModule } from '#/lib/module';
 import { entityHandlers } from '#/modules/entities/entities-handlers';
 import { clearDeletedStorage } from '#/modules/entities/operations/clear-deleted-storage';
 import { runRetention } from '#/modules/entities/operations/run-retention';
-import { publicCascadeHandlers } from '#/permissions/public-cascade';
 
 defineBackendModule({
   name: 'entities',
@@ -19,8 +18,6 @@ defineBackendModule({
     { name: 'retention', cron: '15 3 * * *', run: () => runRetention(), expireInSeconds: 4 * 60 * 60 },
   ],
   routes: [{ path: '/', app: entityHandlers }],
-  // A product with a public read grant follows its home channel's `public`; none in the template, so no handler.
-  onMutation: publicCascadeHandlers(),
   // `channel.deleted` and `channel.updated`: sent by the entities stream listeners to a channel's readers when its row is
   // deleted or updated, an archive included (`versionedSignalsOf`). An organization's own row sends no `channel.deleted`.
   signals: [

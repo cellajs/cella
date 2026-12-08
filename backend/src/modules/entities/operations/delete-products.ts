@@ -5,7 +5,6 @@ import { createServerStx } from '#/core/stx/create-server-stx';
 import { tenantContext } from '#/db/tenant-context';
 import { type TombstoneTable, tombstoneRows } from '#/db/utils/tombstone-rows';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { TrackedModel } from '#/tables';
 import { splitDeleteByPermission } from '#/utils/idempotency';
@@ -57,9 +56,10 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
 }
 
 /**
- * Soft-deletes the products the caller may delete: {@link splitDeleteByPermission}, then {@link tombstoneProducts} and
- * `onDelete` in one transaction. A delete sent again answers as its first attempt did: the rows that attempt removed
- * count as deleted. An app that narrows the ids inside the transaction composes the two parts in its own operation.
+ * Soft-deletes the products the caller may delete: {@link splitDeleteByPermission}, {@link tombstoneProducts} and
+ * `onDelete` in one transaction, under locks on the rows decided on: a row that moves meanwhile is decided where it
+ * lands. A delete sent again answers as its first attempt did: the rows that attempt removed count as deleted. An app
+ * that narrows the ids inside the transaction composes the parts in its own operation.
  * @returns The ids the caller may not delete, as `rejectedIds`, and what `onDelete` returned as `onDeleteResult`:
  * undefined when it did not run, and no part of the route's answer.
  * @throws AppError 403 when the caller may delete none of them.
@@ -68,20 +68,19 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
   { entityType, table, ids, stx = createServerStx(), onDelete }: DeleteProductsInput<T, R>,
 ): Promise<{ results: []; rejectedIds: string[]; onDeleteResult?: R }> {
-  const { allowedIds, rejectedIds } = await splitDeleteByPermission(ctx, table, entityType, ids, stx);
-  if (!allowedIds.length) return { results: [], rejectedIds };
-
-  const onDeleteResult = await tenantContext(
+  const { allowedIds, rejectedIds, onDeleteResult } = await tenantContext(
     ctx,
     async (txCtx) => {
-      await lockBoundHostsOf(txCtx, entityType, allowedIds);
-      const deleted = await tombstoneProducts(txCtx, { entityType, table, ids: allowedIds, stx });
-      return onDelete?.(txCtx, deleted);
+      // The split locks the rows and their bound hosts until the tombstone commits.
+      const split = await splitDeleteByPermission(txCtx, table, entityType, ids, stx, { forUpdate: true });
+      if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
+      const deleted = await tombstoneProducts(txCtx, { entityType, table, ids: split.allowedIds, stx });
+      return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };
     },
     { includeDeleted: true },
   );
 
-  log.info('Products deleted', { entityType, ids: allowedIds });
+  if (allowedIds.length) log.info('Products deleted', { entityType, ids: allowedIds });
 
   return { results: [], rejectedIds, onDeleteResult };
 }

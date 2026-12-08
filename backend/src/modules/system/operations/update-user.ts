@@ -22,10 +22,10 @@ export async function updateUserOp(ctx: UserContext, id: string, input: UpdateUs
   const targetUser = await findUserById(ctx, { id });
   if (!targetUser) throw new AppError(404, 'not_found', 'warn', { entityType: 'user', meta: { user: id } });
 
-  const { bannerUrl, description, givenName, familyName, languageCode, newsletter, thumbnailUrl, slug } = input;
+  const { bannerUrl, description, givenName, familyName, thumbnailUrl, slug } = input;
 
   if (slug && slug !== targetUser.slug) {
-    const slugAvailable = await checkSlugAvailable(ctx, slug, 'user');
+    const slugAvailable = await checkSlugAvailable(ctx, slug, { entityType: 'user' });
     if (!slugAvailable) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'user', meta: { slug } });
   }
 
@@ -34,8 +34,6 @@ export async function updateUserOp(ctx: UserContext, id: string, input: UpdateUs
     description,
     givenName,
     familyName,
-    languageCode,
-    newsletter,
     thumbnailUrl,
     slug,
     name: nameAfterUpdate(targetUser, { givenName, familyName, slug }),

@@ -1,5 +1,4 @@
 import type { z } from '@hono/zod-openapi';
-import { buildSubjectFromEntity } from 'shared';
 import { uploadStorage } from 'shared/upload-visibility';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -14,7 +13,6 @@ import { attachmentContract, type attachmentCreateManyStxBodySchema } from '#/mo
 import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
-import { canCreateEntity } from '#/permissions/can-create';
 import { resolvePlacement } from '#/permissions/product-placement';
 import { checkIdempotency } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
@@ -33,7 +31,7 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
  * uploader's prefix; 400 `missing_object` for a key that names no stored object.
  */
 export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttachmentsInput) {
-  const input = rawInput.map((item) => attachmentContract.normalizeCreateItem(item));
+  const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
 
   const ids = input.map((item) => item.id);
@@ -56,29 +54,24 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
     const placeCtx: OrgContext = { var: { ...ctx.var, db: txCtx.var.db } };
     const attachmentsToInsert: InsertAttachmentModel[] = [];
     for (const [index, { stx, draft, ...att }] of fresh.entries()) {
-      attachmentContract.assertBlockFields(att, organization.id);
+      attachmentContract.requireBlockFields(att, organization.id);
 
-      // The ancestor columns and the public flag come from the home channel's own row, held until the insert commits.
-      const { columns: placement } = await resolvePlacement(placeCtx, 'attachment', att);
-
-      const attachment = {
+      const values = {
         ...att,
         ...storage,
         size: storedSizes[index] ?? att.size,
         convertedContentType: att.convertedContentType || null,
         groupId: att.groupId || null,
-        ...placement,
         tenantId: organization.tenantId,
         organizationId: organization.id,
         createdAt: now,
         createdBy: ctx.var.actor.id,
         publishedAt: draft ? null : now,
         stx: buildStx(stx),
-      } satisfies InsertAttachmentModel;
-
-      // The create-check channel scope comes from the row's hierarchy ancestors.
-      canCreateEntity(ctx, buildSubjectFromEntity('attachment', attachment));
-      attachmentsToInsert.push(attachment);
+      };
+      // The ancestor columns come from the home channel's own row.
+      const { columns: placement } = await resolvePlacement(placeCtx, 'attachment', att, values);
+      attachmentsToInsert.push({ ...values, ...placement } satisfies InsertAttachmentModel);
     }
 
     const rows = await insertWithinTenantQuota(txCtx, 'attachment', () => insertAttachments(txCtx, { attachments: attachmentsToInsert }));

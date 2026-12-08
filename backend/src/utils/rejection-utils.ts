@@ -13,17 +13,17 @@ const rejectMany = (rejectionState: RejectionState, ids: string[], reason: strin
   };
 };
 
-/** Keeps the items `predicate` accepts and rejects the rest under `reason`. */
+/** Keeps the items `accepts` accepts and rejects the rest under `reason`. */
 export const filterWithRejection = <T extends { id: string }>(
   items: T[],
-  predicate: (item: T) => boolean,
+  accepts: (item: T) => boolean,
   reason: string,
   rejectionState: RejectionState = createRejectionState(),
 ): { items: T[]; rejectionState: RejectionState } => {
   const passed: T[] = [];
   const rejectedIds: string[] = [];
   for (const item of items) {
-    if (predicate(item)) passed.push(item);
+    if (accepts(item)) passed.push(item);
     else rejectedIds.push(item.id);
   }
 

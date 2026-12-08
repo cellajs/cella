@@ -21,6 +21,7 @@ export default defineConfig(
     tsconfig: 'tsconfig.json',
     external,
     resolve: { mainFields: ['module', 'main'] },
+    transform: { define: { __BUNDLE_MODE__: JSON.stringify('production') } },
     // An import nothing resolves would stay a bare import that crashes at start, so it fails the build.
     onLog(level, log, handler) {
       if (log.code === 'UNRESOLVED_IMPORT') return handler('error', log);

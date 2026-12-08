@@ -10,7 +10,7 @@ import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
-import { grantRefusal } from '#/modules/oauth-server/grant-policy';
+import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
 import { loadSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
@@ -33,11 +33,11 @@ const maxAssertionLifetime = 5 * 60;
 const authorizationRoutes = new Set(['authorization', 'pushed_authorization_request']);
 
 /**
- * The secret key a service account presented at the token endpoint, per request (null scopes: an unscoped key), with the
- * account's tenant. Client authentication records it; the resource lookup that follows keeps the token in that tenant
- * and caps it at the key's scopes, and the token names the key.
+ * The secret key a service account presented at the token endpoint, per request, with the account's tenant. Client
+ * authentication records it; the resource lookup that follows keeps the token in that tenant and caps it at the key's
+ * scopes, and the token names the key.
  */
-const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[] | null; tenantId: string }>();
+const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; tenantId: string }>();
 
 /**
  * The scopes a token may carry. A key narrows its service account and never widens it, so a service account's token
@@ -51,8 +51,7 @@ function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
   const key = presentedKeys.get(ctx);
   // No recorded key means client authentication did not run for this request: grant nothing.
   if (!key) return [];
-  const held = key.scopes;
-  return accessScopes.offered.filter((scope) => !held || accessScopes.covers(held, scope));
+  return accessScopes.offered.filter((scope) => accessScopes.covers(key.scopes, scope));
 }
 
 /**
@@ -106,7 +105,8 @@ const amrOfStamp = (authStrategy: string | null, proof: string | null) => {
 type GrantSource = { clientId?: string; grantId?: string; resource?: unknown };
 
 /**
- * Whether a code exchange or refresh may go on for this account, by the grant policy for every tenant the token names.
+ * Whether a code exchange or refresh may go on for this account, by the grant policy for every tenant the token names
+ * and the connection the grant was consented through.
  * A refused grant is deleted with every token issued under it, so the client must ask the person again. A code or
  * refresh token that names none of this deployment's resources mints nothing, and its grant stays. The authorization
  * endpoint asks without a token, about its session's account: the user only has to exist.
@@ -119,9 +119,10 @@ async function accountMayUseGrant(sub: string, source: GrantSource | undefined):
   const tenantIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.tenantId : null));
   if (!tenantIds.every((tenantId): tenantId is string => !!tenantId)) return false;
 
+  const { connectionId } = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : { connectionId: null };
   let refusal: string | null = null;
   for (const tenantId of tenantIds) {
-    refusal ??= await grantRefusal({ userId: sub, clientId: source.clientId ?? '', tenantId });
+    refusal ??= await usedGrantRefusal({ userId: sub, clientId: source.clientId ?? '', tenantId }, connectionId);
   }
   if (!refusal) return true;
   if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });
@@ -317,10 +318,10 @@ export async function createProvider(): Promise<Provider> {
     if (clientKindOf(this) === 'service') {
       // Read here, not from the cached client: a disabled account stops minting the moment it is disabled.
       const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash: presented }, actorId: this.clientId });
-      if (!found || apiKeyRefusal(found.apiKey, found.account)) return false;
+      if (!found || apiKeyRefusal(found)) return false;
       const { apiKey, account } = found;
       const ctx = Provider.ctx;
-      if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes ?? null, tenantId: account.tenantId });
+      if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes, tenantId: account.tenantId });
       return true;
     }
     return typeof this.clientSecret === 'string' && safeEqual(this.clientSecret, presented);

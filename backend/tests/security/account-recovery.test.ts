@@ -9,6 +9,7 @@ import {
   enableMFAForUser,
   expectRefusal,
   getUserByEmail,
+  insertPasskey,
   insertTestSession,
   mailsTo,
   sessionsOf,
@@ -16,7 +17,6 @@ import {
 } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase } from '../test-utils';
-import { insertPasskey } from './helpers';
 
 afterEach(async () => await clearDatabase());
 
@@ -76,7 +76,7 @@ describe('account recovery by a system administrator', async () => {
     expect(asMember.response.status).toBe(403);
 
     // A recent sign-in is no factor: the removal of someone's factor needs one of the administrator's own.
-    const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin) };
+    const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin, { authStrategy: 'magic' }) };
     await expectRefusal(await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
 
     await expectRefusal(await call(revokeUserSessions, { path: { userId: admin.id }, headers }), 400, 'invalid_request');

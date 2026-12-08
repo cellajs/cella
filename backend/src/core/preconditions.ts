@@ -6,7 +6,9 @@ import type { MiddlewareHandler } from 'hono';
 import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
+import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { checksAuthoringRules } from '#/core/openapi-validation';
+import { xMiddleware } from '#/core/x-middleware';
 import { maxLength } from '#/db/utils/constraints';
 import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
@@ -91,7 +93,7 @@ const leftUnchecked = ({ evaluated, ifMatch, ifNoneMatch }: WritePreconditions) 
 /**
  * The WHERE condition of a single-entity write to `table`: the row the preconditions were compared with still holds
  * that version, to the millisecond the tag was computed from, and any other row of the table is left to the rest of
- * the condition. Preconditions no read compared match no row, so the write answers 412 (`assertNoWriteBetween`).
+ * the condition. Preconditions no read compared match no row, so the write answers 412 (`requireNoWriteBetween`).
  * Undefined without preconditions or for another entity's table, which `and()` drops.
  */
 export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColumn; updatedAt: PgColumn }): SQL | undefined => {
@@ -110,7 +112,7 @@ export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColum
  * outcome to the caller.
  * @throws AppError 412 `precondition_failed`.
  */
-export const assertNoWriteBetween = (ctx: PreconditionContext, entityType: SingleEntityType, id: string) => {
+export const requireNoWriteBetween = (ctx: PreconditionContext, entityType: SingleEntityType, id: string) => {
   const conditions = ctx.var.preconditions;
   if (!conditions || conditions.entityType !== entityType) return;
   const target = conditions.pinned?.id ?? conditions.id;
@@ -122,7 +124,7 @@ export const assertNoWriteBetween = (ctx: PreconditionContext, entityType: Singl
  * refuses an update that writes.
  * @throws AppError 412 `precondition_failed`.
  */
-export const assertPreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
+export const requirePreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
   const conditions = ctx.var.preconditions;
   if (conditions?.entityType === entityType && leftUnchecked(conditions)) throw preconditionFailed(entityType);
 };
@@ -225,10 +227,11 @@ const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
  * A 200 that is the entity carries its `ETag`, and `no-store`: its body holds counts and membership the tag does not
  * version, so a browser cache revalidating it would serve them stale, across sign-ins too. `no-transform` keeps the
  * compression middleware off it, which would weaken the tag to `W/` and so fail every `If-Match` it is sent back in.
+ * It declares the statuses the contract answers with: the 400 of a header it refuses and the 412 of a precondition
+ * that fails, here or in `checkPreconditions`.
  */
-export const preconditionsMiddleware =
-  ({ entityType, param, write, representation }: PreconditionTarget): MiddlewareHandler<Env> =>
-  async (ctx, next) => {
+export const preconditionsMiddleware = ({ entityType, param, write, representation }: PreconditionTarget): XMiddlewareHandler =>
+  xMiddleware({ functionName: 'preconditionsMiddleware', errors: [400, 412] }, async (ctx, next) => {
     for (const name of unsupportedHeaders) {
       if (ctx.req.header(name) !== undefined) throw invalidHeader(name, `${name} is not supported: send If-Match or If-None-Match.`);
     }
@@ -264,4 +267,4 @@ export const preconditionsMiddleware =
     const headers = { ETag: tag, 'Cache-Control': 'no-store, no-transform' };
     if (!write && ifNoneMatch && weakMatch(ifNoneMatch, tag)) ctx.res = new Response(null, { status: 304, headers });
     else for (const [name, value] of Object.entries(headers)) ctx.header(name, value);
-  };
+  });

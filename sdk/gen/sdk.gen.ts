@@ -327,20 +327,23 @@ import type {
   NotifyBundleData,
   NotifyBundleErrors,
   NotifyBundleResponses,
+  OpenAttachmentShareData,
+  OpenAttachmentShareErrors,
+  OpenAttachmentShareResponses,
   OpenUnsubscribeLinkData,
   OpenUnsubscribeLinkErrors,
+  PresignAttachmentShareUrlsData,
+  PresignAttachmentShareUrlsErrors,
+  PresignAttachmentShareUrlsResponses,
   PresignAttachmentUrlsData,
   PresignAttachmentUrlsErrors,
   PresignAttachmentUrlsResponses,
-  PresignPublicAttachmentUrlsData,
-  PresignPublicAttachmentUrlsErrors,
-  PresignPublicAttachmentUrlsResponses,
-  PreviewChannelLinkData,
-  PreviewChannelLinkErrors,
-  PreviewChannelLinkResponses,
-  PreviewProductLinkData,
-  PreviewProductLinkErrors,
-  PreviewProductLinkResponses,
+  PreviewLabeledShareLinkData,
+  PreviewLabeledShareLinkErrors,
+  PreviewLabeledShareLinkResponses,
+  PreviewShareLinkData,
+  PreviewShareLinkErrors,
+  PreviewShareLinkResponses,
   PublishOrganizationData,
   PublishOrganizationErrors,
   PublishOrganizationResponses,
@@ -404,6 +407,9 @@ import type {
   SendStepUpCodeData,
   SendStepUpCodeErrors,
   SendStepUpCodeResponses,
+  ShareAttachmentData,
+  ShareAttachmentErrors,
+  ShareAttachmentResponses,
   SignInWithPasskeyData,
   SignInWithPasskeyErrors,
   SignInWithPasskeyResponses,
@@ -446,6 +452,9 @@ import type {
   UnarchiveChannelData,
   UnarchiveChannelErrors,
   UnarchiveChannelResponses,
+  UnshareAttachmentData,
+  UnshareAttachmentErrors,
+  UnshareAttachmentResponses,
   UnsubscribeNotificationsData,
   UnsubscribeNotificationsErrors,
   UnsubscribeNotificationsResponses,
@@ -580,8 +589,9 @@ import {
   zMarkNotificationsReadResponse,
   zMarkSeenResponse,
   zNotifyBundleResponse,
+  zOpenAttachmentShareResponse,
+  zPresignAttachmentShareUrlsResponse,
   zPresignAttachmentUrlsResponse,
-  zPresignPublicAttachmentUrlsResponse,
   zPublishOrganizationResponse,
   zPullYjsDocumentResponse,
   zPushYjsUpdateResponse,
@@ -601,6 +611,7 @@ import {
   zSendNewsletterResponse,
   zSendSsoRecoveryLinkResponse,
   zSendStepUpCodeResponse,
+  zShareAttachmentResponse,
   zSignInWithPasskeyResponse,
   zSignInWithTotpResponse,
   zSignOutResponse,
@@ -611,6 +622,7 @@ import {
   zStepUpResponse,
   zToggleMfaResponse,
   zUnarchiveChannelResponse,
+  zUnshareAttachmentResponse,
   zUnsubscribeNotificationsResponse,
   zUpdateAttachmentResponse,
   zUpdateConnectionResponse,
@@ -662,6 +674,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {string=} options.query.afterId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
+ * @param {enum=} options.query.shared - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listAttachments = <ThrowOnError extends boolean = true>(
@@ -863,25 +876,108 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get presigned URLs as a visitor
+ * Share attachment
  *
- * Signs download URLs for up to 50 attachment files of the organization that a reader without a sign-in may read: rows whose public flag is set, on an entity type the app opened with publicRead(). Missing and denied ids come back in one rejectedIds list, and the call succeeds even when every item is rejected; an app without public read on attachments rejects every id.
+ * Answers the link that opens this attachment to whoever holds it, beside the attachment as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.
  *
- * **POST /public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls** ·· [presignPublicAttachmentUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls) ·· _attachments · cella · product_
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share** ·· [shareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share) ·· _attachments · cella · product_
  *
- * @param {presignPublicAttachmentUrlsData} options
+ * @param {shareAttachmentData} options
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.attachmentId - `string`
+ * @param {string | null=} options.body.shareEndsAt - `string | null` (optional)
+ * @param {object=} options.body.stx - `object` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
+ */
+export const shareAttachment = <ThrowOnError extends boolean = true>(
+  options: Options<ShareAttachmentData, ThrowOnError>,
+): RequestResult<ShareAttachmentResponses, ShareAttachmentErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ShareAttachmentResponses, ShareAttachmentErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zShareAttachmentResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Unshare attachment
+ *
+ * Ends the share of this attachment and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
+ *
+ * @param {unshareAttachmentData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.attachmentId - `string`
+ * @param {object=} options.body.stx - `object` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
+ */
+export const unshareAttachment = <ThrowOnError extends boolean = true>(
+  options: Options<UnshareAttachmentData, ThrowOnError>,
+): RequestResult<UnshareAttachmentResponses, UnshareAttachmentErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<UnshareAttachmentResponses, UnshareAttachmentErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zUnshareAttachmentResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Open shared attachment
+ *
+ * Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.
+ *
+ * **POST /public/tenants/{tenantId}/attachments:open-share** ·· [openAttachmentShare](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/public/tenants/{tenantId}/attachments:open-share) ·· _attachments · cella · product_
+ *
+ * @param {openAttachmentShareData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.body.shareCode - `string`
+ * @returns Possible status codes: 200, 400, 404, 413, 415, 429
+ */
+export const openAttachmentShare = <ThrowOnError extends boolean = true>(
+  options: Options<OpenAttachmentShareData, ThrowOnError>,
+): RequestResult<OpenAttachmentShareResponses, OpenAttachmentShareErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<OpenAttachmentShareResponses, OpenAttachmentShareErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zOpenAttachmentShareResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/public/tenants/{tenantId}/attachments:open-share',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get presigned URLs of a shared attachment
+ *
+ * Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.
+ *
+ * **POST /public/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/public/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
+ *
+ * @param {presignAttachmentShareUrlsData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.body.shareCode - `string`
  * @param {object[]} options.body.items - `object[]`
  * @returns Possible status codes: 200, 400, 404, 413, 415, 429
  */
-export const presignPublicAttachmentUrls = <ThrowOnError extends boolean = true>(
-  options: Options<PresignPublicAttachmentUrlsData, ThrowOnError>,
-): RequestResult<PresignPublicAttachmentUrlsResponses, PresignPublicAttachmentUrlsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<PresignPublicAttachmentUrlsResponses, PresignPublicAttachmentUrlsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zPresignPublicAttachmentUrlsResponse.parseAsync(data),
+export const presignAttachmentShareUrls = <ThrowOnError extends boolean = true>(
+  options: Options<PresignAttachmentShareUrlsData, ThrowOnError>,
+): RequestResult<PresignAttachmentShareUrlsResponses, PresignAttachmentShareUrlsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<PresignAttachmentShareUrlsResponses, PresignAttachmentShareUrlsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zPresignAttachmentShareUrlsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls',
+    url: '/public/tenants/{tenantId}/attachments:presign-share-urls',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2009,7 +2105,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI contexts
  *
- * The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels, each with how its last member import ran. Requires permission to update the organization.
+ * The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-contexts** ·· [listLtiContexts](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/lti-contexts) ·· _connections · cella_
  *
@@ -2264,7 +2360,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
 /**
  * Check slug availability
  *
- * Checks whether a given slug is available for the specified entity type. A slug is unique across all tenants. Primarily used to prevent slug collisions before creating or updating an entity.
+ * Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.
  *
  * **POST /tenants/{tenantId}:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}:check-slug) ·· _entities · cella_
  *
@@ -2291,7 +2387,7 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
 /**
  * Archive channel
  *
- * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it keep their own state unless `includeDescendants` archives them too. Requires update permission on the channel. The organization is never archived; its tenant is.
+ * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:archive) ·· _entities · cella_
  *
@@ -2320,7 +2416,7 @@ export const archiveChannel = <ThrowOnError extends boolean = true>(
 /**
  * Unarchive channel
  *
- * Reopens an archived channel below the organization. The channels inside it keep their own state unless `includeDescendants` unarchives them too. Requires update permission on the channel.
+ * Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:unarchive** ·· [unarchiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:unarchive) ·· _entities · cella_
  *
@@ -2394,7 +2490,7 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Resolve a link card
  *
- * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
+ * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the tenant's card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
  *
@@ -2422,7 +2518,7 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
 /**
  * Import an image
  *
- * Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
+ * Copies an image from another site into the organization's folder of the app's public bucket, which goes with the organization, and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image** ·· [importLinkImage](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image) ·· _link-cards · cella_
  *
@@ -2447,41 +2543,41 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Preview channel link
+ * Preview share link
  *
- * Serves the link preview of the channel a code names and sends a browser on to it: the target of its share link.
+ * Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.
  *
- * **GET /links/{code}** ·· [previewChannelLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
+ * **GET /links/{code}** ·· [previewShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}) ·· _links · cella_
  *
- * @param {previewChannelLinkData} options
+ * @param {previewShareLinkData} options
  * @param {string} options.path.code - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
-export const previewChannelLink = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewChannelLinkData, ThrowOnError>,
-): RequestResult<PreviewChannelLinkResponses, PreviewChannelLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<PreviewChannelLinkResponses, PreviewChannelLinkErrors, ThrowOnError, 'data'>({
+export const previewShareLink = <ThrowOnError extends boolean = true>(
+  options: Options<PreviewShareLinkData, ThrowOnError>,
+): RequestResult<PreviewShareLinkResponses, PreviewShareLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<PreviewShareLinkResponses, PreviewShareLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}',
     ...options,
   });
 
 /**
- * Preview product link
+ * Preview labeled share link
  *
- * Serves the link preview of a product named by its number in the channel a code names, such as `t42`, and sends a browser on to it.
+ * Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.
  *
- * **GET /links/{code}/{key}** ·· [previewProductLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
+ * **GET /links/{code}/{key}** ·· [previewLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=links#tag/links/GET/links/{code}/{key}) ·· _links · cella_
  *
- * @param {previewProductLinkData} options
+ * @param {previewLabeledShareLinkData} options
  * @param {string} options.path.code - `string`
  * @param {string} options.path.key - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
-export const previewProductLink = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewProductLinkData, ThrowOnError>,
-): RequestResult<PreviewProductLinkResponses, PreviewProductLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<PreviewProductLinkResponses, PreviewProductLinkErrors, ThrowOnError, 'data'>({
+export const previewLabeledShareLink = <ThrowOnError extends boolean = true>(
+  options: Options<PreviewLabeledShareLinkData, ThrowOnError>,
+): RequestResult<PreviewLabeledShareLinkResponses, PreviewLabeledShareLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<PreviewLabeledShareLinkResponses, PreviewLabeledShareLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}/{key}',
     ...options,
@@ -2976,7 +3072,7 @@ export const updateMe = <ThrowOnError extends boolean = true>(
 /**
  * Get list of invitations
  *
- * Returns the pending invitations of the signed-in user, each with its channel.
+ * Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.
  *
  * **GET /me/invitations** ·· [listMyInvitations](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/invitations) ·· _me · cella_
  *
@@ -3089,7 +3185,7 @@ export const getUploadToken = <ThrowOnError extends boolean = true>(
 /**
  * Get my memberships
  *
- * Returns the memberships of the current user across all channel entities.
+ * Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.
  *
  * **GET /me/memberships** ·· [listMyMemberships](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/memberships) ·· _me · cella_
  *
@@ -3177,7 +3273,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * Invite members
  *
- * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again (a higher role replaces a lower one), an organization member added at once, or a declined invitation or a member left out. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
+ * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
@@ -3328,7 +3424,7 @@ export const listMembers = <ThrowOnError extends boolean = true>(
 /**
  * Get list of invitations
  *
- * Returns the held and pending invitations of a channel entity, identified by ID, to every user who may read it and whose roles read its people: the address each went to, its role and its inviter. A row looks the same whether an account holds the address or not.
+ * Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/invitations** ·· [listInvitations](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/tenants/{tenantId}/organizations/{organizationId}/invitations) ·· _memberships · cella_
  *
@@ -3356,7 +3452,7 @@ export const listInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Resend pending invitation
  *
- * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires update permission on the invited channel; the public auth resend endpoint stays for invitees holding an expired token.
+ * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend** ·· [resendInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend) ·· _memberships · cella_
  *
@@ -3379,7 +3475,7 @@ export const resendInvitation = <ThrowOnError extends boolean = true>(
 /**
  * Withdraw pending invitation
  *
- * Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires update permission on the invited channel.
+ * Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires what sending it requires: update permission on the invited channel and the right to hand out its role.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}** ·· [deleteInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/DELETE/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}) ·· _memberships · cella_
  *
@@ -3642,7 +3738,7 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Get organization
  *
- * Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead.
+ * Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}** ·· [getOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/{tenantId}/organizations/{organizationId}) ·· _organizations · cella · channel_
  *
@@ -4159,7 +4255,7 @@ export const countSystemInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Delete users
  *
- * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user comes back in `rejectedIds`.
+ * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.
  *
  * **POST /users:batch-delete** ·· [batchDeleteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:batch-delete) ·· _system · cella_
  *
@@ -4217,8 +4313,6 @@ export const getUser = <ThrowOnError extends boolean = true>(
  * @param {string | null=} options.body.description - `string | null` (optional)
  * @param {string | null=} options.body.givenName - `string | null` (optional)
  * @param {string | null=} options.body.familyName - `string | null` (optional)
- * @param {enum=} options.body.languageCode - `enum` (optional)
- * @param {boolean=} options.body.newsletter - `boolean` (optional)
  * @param {string | null=} options.body.thumbnailUrl - `string | null` (optional)
  * @param {string=} options.body.slug - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
@@ -4578,7 +4672,7 @@ export const listUsers = <ThrowOnError extends boolean = true>(
 /**
  * Get Yjs token
  *
- * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after five minutes; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires.
+ * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/yjs/token** ·· [getYjsToken](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/GET/tenants/{tenantId}/organizations/{organizationId}/yjs/token) ·· _yjs · cella_
  *

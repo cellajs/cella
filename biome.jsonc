@@ -21,6 +21,8 @@
       "!frontend/src/styling/brand.gen.css",
       "!frontend/src/modules/common/logo-art.gen.tsx",
       "!shared/config/brand.gen.ts",
+      // What `pnpm permissions:write` writes keeps one line per cell
+      "!shared/config/permissions.gen.md",
       "frontend/.storybook/**",
       "frontend/vite/**",
       "frontend/vite.config.ts",
@@ -32,6 +34,7 @@
       "cella/infra/**",
       "cella/tests/**",
       "cella/vitest.config.ts",
+      "cella/check-access-paths.ts",
       "cella/a11y*.ts",
       "cella/screenshots*.ts",
       "cella/pentest*.ts",
@@ -280,12 +283,102 @@
               "options": {
                 "paths": {
                   "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
-                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  }
                 },
                 "patterns": [
                   {
                     "group": ["**/tokens-db"],
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The permissions folder composes the raw read filter into the builders every other read calls.
+      "includes": ["backend/src/permissions/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tokens-db"],
+                    "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // A module opens a tenant by id only where no request input names it: a webhook proven by its token, the internal
+      // listener, a job, a tenant read from a stored row or one just created. Each such file is listed here.
+      "includes": [
+        "backend/src/modules/**",
+        "!**/*.test.ts",
+        "!backend/src/modules/attachment/operations/release-replaced-images.ts",
+        "!backend/src/modules/bundle/operations/notify-bundle.ts",
+        "!backend/src/modules/bundle/operations/settle-bundle-volume.ts",
+        "!backend/src/modules/entities/operations/clear-deleted-storage.ts",
+        "!backend/src/modules/notification/notification-sources.ts",
+        "!backend/src/modules/notification/operations/fan-out.ts",
+        "!backend/src/modules/notification/operations/readable-subjects.ts",
+        "!backend/src/modules/tenants/operations/create-demo.ts",
+        "!backend/src/modules/tenants/operations/remove-due-tenants.ts",
+        "!backend/src/modules/yjs/operations/materialize-description.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  },
+                  "#/db/tenant-context": {
+                    "importNames": ["tenantReadById", "tenantContextById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tokens-db"],
+                    "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
               }
@@ -305,8 +398,23 @@
               "options": {
                 "paths": {
                   "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
-                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
-                }
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  },
+                  "#/db/tenant-context": {
+                    "importNames": ["tenantReadById", "tenantContextById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                  }
+                ]
               }
             }
           }
@@ -330,12 +438,21 @@
                   "#/core/context": {
                     "importNames": ["DbContext", "ActorContext", "OrgContext", "UserContext"],
                     "message": "A module's helpers/ holds database-free code. A function that takes this context reads or writes: make it a query (<module>-queries.ts) or an operation (operations/), or pass the helper the values it needs."
+                  },
+                  "#/db/tenant-context": {
+                    "importNames": ["tenantReadById", "tenantContextById"],
+                    "message": "Request code opens a tenant with tenantRead or tenantContext: the guard's, or one an organizationId selects among those the actor is admitted to. Only a webhook, the internal listener, a job or a tenant read from a stored row passes a tenant id itself: list that file in the modules override of biome.jsonc."
                   }
                 },
                 "patterns": [
                   {
                     "group": ["**/tokens-db"],
                     "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   },
                   {
                     "group": ["**/*-queries", "**/operations/**"],
@@ -359,6 +476,46 @@
               "level": "error",
               "options": {
                 "paths": {
+                  "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "#/db/db": {
+                    "importNames": ["getAdminDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/tokens-db"],
+                    "message": "Only the token lifecycle module (modules/auth/core/tokens/) reads or writes the tokens table: issue, redeem, read and spend tokens through it."
+                  },
+                  {
+                    "group": ["**/permissions/read-grants"],
+                    "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmong|channelGrantsWhere)",
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The owner override: files that reach the table owner outside any request, since getAdminDb throws inside one.
+      // The migrate companion, the retention job and tests. Tests in the token module keep that module's override.
+      "includes": [
+        "backend/src/main.migrate.ts",
+        "backend/src/modules/entities/operations/run-retention.ts",
+        "backend/src/**/*.test.ts",
+        "!backend/src/modules/auth/core/tokens/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "cdc-worker": "Backend cannot import CDC worker code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend."
                 },
                 "patterns": [
@@ -480,6 +637,7 @@
         "shared/src/config-builder/app-config.ts",
         "shared/src/config-builder/dev-port-offset.ts",
         "**/scripts/**",
+        "cella/check-access-paths.ts",
         "cella/skills/**",
         "frontend/.storybook/**",
         "**/*.config.ts",

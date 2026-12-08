@@ -10,14 +10,14 @@ tenant's content. It catches application mistakes but is not the main access-con
 
 ## Security contract
 
-The application keeps tenants apart on its own, and RLS only backs it up. Authorization must stay correct with RLS absent or misconfigured: removing RLS broadens no application query. Every entity lookup compares the row's tenant and organization with the request scope. Every organization-bound product query carries a tenant and organization predicate.
+The application keeps tenants apart on its own, and RLS only backs it up. Authorization must stay correct with RLS absent or misconfigured: removing RLS broadens no application query. Every entity lookup takes its tenant into the query: the guard's, or that of the row that named the id. Every organization-bound product query carries a tenant and organization filter.
 
-Each layer catches the other's failure across tenants, never within one:
+Channel, membership and account tables rely on the application alone. On product and document tables each layer catches the other's failure across tenants, never within one:
 
 | What fails | What happens |
 | --- | --- |
 | RLS is absent, application authorization is correct | Guards, permissions, and query scope still deny |
-| An application read has the wrong tenant scope, RLS is active | RLS hides rows from every other tenant |
+| An application read has the wrong tenant scope, RLS is active | RLS hides every tenant but the one the transaction opened for. A transaction opened for the wrong tenant reads past it |
 | An application write names another tenant or none, RLS is active | RLS refuses the row, or the statement touches no row |
 | A permission bug exposes data within the active tenant | RLS cannot help because the row still matches the tenant |
 | Application scope and RLS both fail | Cross-tenant isolation can fail |
@@ -33,7 +33,9 @@ RLS guards the tables that hold a tenant's content. The RLS migration enables it
 | Memberships | No RLS | Membership operations and permissions |
 | Resources | RLS only when they hold tenant data and the migration lists them | Their module and guards |
 
-Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. Migration `99-verify` refuses a tenant table on neither list, and your app names its own in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
+Any other table with a `tenant_id` column stays outside RLS by name, on a list that gives each one's reason. Migration `99-verify` refuses a tenant table on neither list, and your app names each of its own with its reason in `appTenantTablesOutsideRls` of `backend/src/db/product-tables.app.ts`.
+
+A table with an `organization_id`, or a foreign key to a table with a `tenant_id`, carries a `tenant_id` of its own. Migration `99-verify` refuses one without it, unless a list names it with its reason, such as a user's sign-in that spans tenants. Your app names each of its own with its reason in `appTablesWithoutTenant`.
 
 Every product row has a tenant and a channel it sits directly in: the hierarchy rejects a product without a channel parent.
 
@@ -43,11 +45,11 @@ Product reads and writes run inside a tenant helper from `backend/src/db/tenant-
 
 - `tenantRead` for a request's product reads.
 - `tenantContext` for a request's creates and updates.
-- `tenantReadById` for work with no request behind it, such as notification fan-out.
+- `tenantReadById` for work whose tenant no request input names: a job, a webhook, or a tenant read from a stored row, as notification fan-out does. A module imports it only from a file `biome.jsonc` lists.
 - `tenantContextById`, its read-write sibling, for a scheduled job that works one tenant's rows.
-- `tenantRead` with a `tenantId` for a route without `tenantGuard`, which names the tenant explicitly.
+- `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there or a system admin, and answers 404 otherwise.
 
-Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused.
+Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused, and so is one inside a transaction no tenant helper opened, such as a `writeTransaction`.
 
 ## Tenant policy
 
@@ -62,11 +64,11 @@ The policy works beside guards, foreign keys and triggers:
 | Actor may perform the action | Guards and the permission engine | Every mutation path must call them |
 | Initial tenant and organization | The server derives them from the guarded context, and the policy refuses a row of another tenant | The policy trusts the tenant the transaction names |
 | Update or delete targets | The operation's query uses guarded ids and channel scope, and the policy keeps the statement inside its tenant | Channel scope inside a tenant is the application's |
-| Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. Tenant and organization are 1:1. | Does not authorize the actor |
-| A channel reference stays in its tenant | A composite `(tenant_id, <channel>_id)` foreign key on every column that names a channel below the organization: product ancestors, a channel's own ancestors, and the membership, invitation and LTI channel columns | Host id arrays and polymorphic ids (`channel_id`, `entity_id`) are not covered. A null id is not checked. |
+| Tenant and organization agree | A composite `(tenant_id, organization_id)` foreign key on product and membership tables. A tenant holds one organization, for good: RLS keeps organizations apart only through it, and `99-verify` refuses a database without the unique key on `organizations.tenant_id`. | Does not authorize the actor |
+| A channel reference stays in its tenant | A composite `(tenant_id, <channel>_id)` foreign key on every column that names a channel below the organization: product ancestors, a channel's own ancestors, and the membership, invitation and LTI channel columns. On those four tables a check ties `channel_id` to the id column of its `channel_type`. | Host id arrays and other polymorphic ids (`entity_id`, the `channel_id` of a notification) are not covered. A null id is not checked. |
 | Product identity cannot move | A trigger makes `tenant_id` and `organization_id` immutable after insert, keeps a tombstone once it is written, and keeps the bucket and every stored file key of a row that stores files | Does not validate the insert. An ancestor below the organization may change, inside the tenant. |
 | Sign-in and machine access keep their meaning | Immutability triggers on the columns that say what a row is, whose it is or what it proves: a tenant's kind, a session's account, an identity's provider and subject, a key's hash and scopes, the channel of an LTI context or tab. A revocation is written once, and an expiry only moves earlier. | Does not validate the insert. The runtime role can still delete a row and insert another. |
-| Membership identity, history | Immutability triggers on membership identity columns. A trigger refuses the runtime role on `system_roles`, `activities`, `sync_state` and `sync_incidents`, whatever its grants. | `admin_role` can delete activities. A `TRUNCATE` under a reopened grant fires no row trigger. |
+| Membership identity, history | Immutability triggers on membership identity columns. A trigger admits only the owner, `admin_role`, to write or truncate `system_roles`, `activities`, `sync_state` and `sync_incidents`, whatever another login's grants. | `admin_role` can delete activities. A login with TRUNCATE on a partition of `activities` empties it by name. |
 
 ## Database roles
 
@@ -74,12 +76,13 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 
 | Role | RLS | Used by |
 | --- | --- | --- |
-| `runtime_role` | Enforced | API requests and enabled services using the runtime connection |
-| `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, and CDC replication or stamping |
+| `runtime_role` | Enforced on product and collaborative-document tables | API requests and enabled services using the runtime connection |
+| `yjs_role` | Enforced on product and collaborative-document tables | The Yjs relay: it writes only its documents, their update log and its rate limits, and reads the rows that authorize an editor |
+| `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, the removal of a due tenant, and CDC replication or stamping |
 
 A system admin of the app is not `admin_role`: their requests use the runtime connection and normal request scope.
 
-You can leave the admin connection out of an API that runs no migrations, seeds or retention. Its request handlers then cannot reach an RLS-bypassing connection. Never call `getAdminDb()` from a request handler.
+The admin connection serves no request: `getAdminDb()` throws inside one, and Biome refuses its import in `backend/src` outside the files `biome.jsonc` lists. A public read runs under `publicTenantRead` on the runtime connection. You can leave the admin connection out of an API that runs no migrations, seeds or retention.
 
 ## Tenant kinds
 
@@ -95,7 +98,7 @@ A demo holds one [anonymous account](./ANONYMOUS_SESSIONS.md), admin of the tena
 
 ## Tenant lifecycle
 
-A tenant's status decides whether requests reach it. A tenant is `active`, `suspended` or `deleted`. `tenantGuard` refuses every request to a tenant that is not active or is past its `expiresAt`. The refusal counts at once in the process that changed the status, and within seconds in any other.
+A tenant's status decides whether requests reach it. A tenant is `active`, `suspended` or `deleted`. A tenant that is not active or is past its `expiresAt` serves no one: `tenantGuard` refuses every request to it, its memberships count on no other route, and its connections take no sign-in, launch or member import. The refusal counts at once in the process that changed the status, and within seconds in any other.
 
 Deleting its organization marks a tenant deleted. A system admin also marks one deleted when a contract ends. The organization then leaves every member's memberships and lists. Their open streams end, so their apps drop it.
 
@@ -105,8 +108,8 @@ A system admin restores a tenant by setting it active again, and gives it an end
 
 The migrations set the boundary up and assert it, and the tests inspect and attack it:
 
-- Migration `10-rls`: sets the boundary up.
-- Migration `99-verify`: asserts the state `10-rls` leaves, and a failed assertion rolls the migration back.
+- Migration `10-rls`: sets the boundary up, and every release grants the runtime role and the relay's role again, per table, only the privileges their code uses.
+- Migration `99-verify`: asserts the state `10-rls` leaves and that neither the runtime role nor the relay's role holds an attribute, membership, object or privilege beyond its grants. Every release asserts it again, and a failed assertion fails the release.
 - `rls-security.test.ts` and `schema-verification.test.ts`: inspect the migrated catalog, never repair it.
-- `backend/tests/security/cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
+- `backend/tests/security/read-sweep.test.ts`, `cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
 - `pnpm test:core:runtime`: the runtime-role run.

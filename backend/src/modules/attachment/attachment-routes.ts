@@ -1,7 +1,7 @@
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
-import { rangeKeyParameter, sharedRangeAnswers } from '#/middlewares/range-answers';
+import { sharedRangeAnswers } from '#/middlewares/range-answers';
 import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockBatchAttachmentsResponse,
@@ -28,7 +28,10 @@ import {
 } from '#/modules/attachment/attachment-schema';
 import { batchResponseSchema, idsWithStxBodySchema, productListResponseSchema, tenantOrgParamSchema } from '#/schemas';
 
-export const attachmentRoutes = createXRoutes(['attachments', 'cella', 'product'], {
+/** OpenAPI tags of the attachment operations. */
+export const attachmentTags = ['attachments', 'cella', 'product'];
+
+export const attachmentRoutes = createXRoutes(attachmentTags, {
   listAttachments: xRoute({
     method: 'get',
     path: '/',
@@ -43,7 +46,6 @@ export const attachmentRoutes = createXRoutes(['attachments', 'cella', 'product'
     summary: 'Get attachments',
     description: 'Returns a paginated list of attachments for the organization.',
     request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
-    parameters: [rangeKeyParameter],
     responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockPaginatedAttachmentsResponse()) },
   }),
   batchCreateAttachments: xRoute({
@@ -119,7 +121,7 @@ export const attachmentRoutes = createXRoutes(['attachments', 'cella', 'product'
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     // Linking the stored variants of a file needs read access only.
-    xScope: 'attachment:read',
+    xScope: 'attachment:write',
     xRateLimiter: [singlePointsLimiter],
     summary: 'Link attachment keys',
     description:

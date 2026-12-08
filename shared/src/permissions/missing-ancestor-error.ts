@@ -1,7 +1,7 @@
 import type { ChannelEntityType, EntityType } from '../../types.ts';
 
 /**
- * Raised by `validateAncestorScope` when a required ancestor channel id is `undefined`. Each tier
+ * Raised by `validateAncestorIds` when a required ancestor channel id is `undefined`. Each tier
  * maps it to its own transport error: the backend to `AppError(400, 'missing_ancestor')`, the yjs
  * relay to a WebSocket close (`4400`).
  */

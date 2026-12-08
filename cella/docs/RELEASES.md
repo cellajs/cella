@@ -17,7 +17,7 @@ both. Merging it tags the release for production to deploy. Never set versions o
 
 A broken `main` blocks the release before anything is tagged or deployed. Checks run at three moments, never on a draft release PR:
 
-- **Feature PR:** the quick checks.
+- **Feature PR:** the quick checks, and once ready for review, the suites `pnpm test:registry` runs when it changes a service or `shared`.
 - **Release PR, ready for review:** the quick checks and the slow suites in [ci.yml](../../.github/workflows/ci.yml), again on every merge while it is ready.
 - **Nightly on `main`:** the test suites.
 

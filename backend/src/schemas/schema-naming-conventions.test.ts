@@ -7,7 +7,7 @@ import { entityTables } from '#/tables';
 // The Yjs relay derives physical names without importing backend tables. These assertions
 // keep shared naming conventions aligned with the live Drizzle schema.
 describe('yjs schema-naming conventions match the drizzle schema', () => {
-  // Logical column keys the relay's permission SQL reads (id, ownership, tenant, ancestor scopes).
+  // Logical column keys the relay's permission SQL reads (id, ownership, tenant, ancestor ids).
   const readKeys = ['id', 'createdBy', 'tenantId', ...Object.values(appConfig.entityIdColumnKeys)];
 
   it('memberships table and the columns the engine reads', () => {

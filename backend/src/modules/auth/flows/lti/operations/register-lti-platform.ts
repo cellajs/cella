@@ -20,7 +20,7 @@ import {
 } from '#/modules/auth/flows/lti/lti-schema';
 import { deleteConnection, findLtiConnectionByClient, insertConnection, updateConnection } from '#/modules/connections/connections-queries';
 import type { LtiConnectionConfig } from '#/modules/connections/connections-schema';
-import { assertLtiConnectionRoom } from '#/modules/connections/operations/assert-lti-connection-room';
+import { requireLtiConnectionRoom } from '#/modules/connections/operations/require-lti-connection-room';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
@@ -111,13 +111,13 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
 };
 
 /**
- * The link's tenant, refused while it holds as many LTI connections as its quota allows (`assertLtiConnectionRoom`).
+ * The link's tenant, refused while it holds as many LTI connections as its quota allows (`requireLtiConnectionRoom`).
  * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403 `lti_connection_limit`.
  */
-const assertTenantRoom = async (ctx: DbContext, tenantId: string) => {
+const requireTenantRoom = async (ctx: DbContext, tenantId: string) => {
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });
   if (!tenant) throw new AppError(401, 'lti-registration_not_found', 'warn');
-  await assertLtiConnectionRoom(ctx, tenant);
+  await requireLtiConnectionRoom(ctx, tenant);
 };
 
 /**
@@ -154,7 +154,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
   const kind = 'lti-registration';
   const link = await readHandoffToken({ kind, rawToken: query.link });
   // Read without the quota lock, which the insert takes: this check only spares the link, the insert's decides.
-  await assertTenantRoom(dbCtx, link.tenantId);
+  await requireTenantRoom(dbCtx, link.tenantId);
   const configurationUrl = await vetConfigurationAddress(query.openid_configuration, options);
   await spendHandoffToken({ kind, rawToken: query.link, id: link.id });
 
@@ -178,7 +178,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     const txCtx = { var: { db: tx } };
     await lockTenantQuota(txCtx, { tenantId: link.tenantId, key: 'ltiConnection' });
     // Another registration took the last slot since the first check: the link is spent by now.
-    await assertTenantRoom(txCtx, link.tenantId).catch((err) => {
+    await requireTenantRoom(txCtx, link.tenantId).catch((err) => {
       if (err instanceof AppError && err.type === 'lti_connection_limit')
         throw new AppError(403, 'lti_connection_limit_link_used', 'info', { meta: err.meta });
       throw err;

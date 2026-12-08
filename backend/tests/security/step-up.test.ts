@@ -15,6 +15,7 @@ import {
   createTestUser,
   createTotpUser,
   expectRefusal,
+  insertPasskey,
   sentMails,
   sessionRow,
   tokenRowOf,
@@ -23,7 +24,7 @@ import {
 } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, insertPasskey, issuedChallenge, passkeyChallenge } from './helpers';
+import { clearSecurityTestData, issuedChallenge, passkeyChallenge } from './helpers';
 import { askStepUpCode, asSession, insertStaleSession, keepCookiesOf, type TestSession } from './session-helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'magic'] });

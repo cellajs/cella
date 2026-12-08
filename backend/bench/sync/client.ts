@@ -4,7 +4,6 @@ import { hashSpread } from 'shared/sync/spread-hash';
 import { uuidv7 } from 'uuidv7';
 import type { StreamCatchupResponse, StreamChange, StreamErrorPayload, StreamSignal } from '#/schemas/stream-schemas';
 import { ORG_PATH } from '../bench-user';
-import { SYNC_RANGE_KEY } from '../config';
 import { ORG_ID } from '../seeds/ids';
 import type { BenchProduct } from './product';
 
@@ -86,8 +85,6 @@ export function createSyncClient(options: SyncClientOptions) {
   let announced = 0;
   let generation: number | null = null;
   let spreadWindow: number | null = null;
-  /** The `rangeKey` of the newest frame, which a range read sends so readers of the same rows share one answer. */
-  let rangeKey: string | undefined;
   let lastRangeUrl: string | undefined;
   let reading = false;
   let timer: NodeJS.Timeout | null = null;
@@ -111,7 +108,7 @@ export function createSyncClient(options: SyncClientOptions) {
       while (from < untilSeq) {
         const url = `${listPath}?afterSeq=${from}&untilSeq=${untilSeq}&maxPageSize=${chunkSize}`;
         const res = await client.http.get(url, {
-          headers: SYNC_RANGE_KEY && rangeKey ? { ...headers, 'x-range-key': rangeKey } : headers,
+          headers,
           name: `${listName} (range)`,
         });
         if (res.ok) lastRangeUrl = url;
@@ -172,7 +169,6 @@ export function createSyncClient(options: SyncClientOptions) {
   function onChange(change: StreamChange, at: number): void {
     if (change.productType !== product.type || change.organizationId !== organizationId) return;
     options.onChange?.(change, at);
-    rangeKey = change.rangeKey ?? rangeKey;
     for (const row of change.rows) if (row.seq === null && change.action === 'moveOut') rows.delete(row.subjectId);
     const seqs = change.rows.flatMap(({ seq }) => (seq === null ? [] : [seq]));
     if (change.overflow?.untilSeq != null) seqs.push(change.overflow.untilSeq);
@@ -302,10 +298,7 @@ export function createSyncClient(options: SyncClientOptions) {
     get busy() {
       return reading || timer !== null;
     },
-    /** The key of the newest frame heard, and the URL of the last range read that was answered. */
-    get rangeKey() {
-      return rangeKey;
-    },
+    /** The URL of the last range read that was answered. */
     get lastRangeUrl() {
       return lastRangeUrl;
     },

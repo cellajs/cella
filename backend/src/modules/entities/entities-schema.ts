@@ -15,7 +15,7 @@ export const channelArchiveBodySchema = z.object({
   includeDescendants: z
     .boolean()
     .optional()
-    .openapi({ description: 'Also changes the channels inside it that the caller may update. Off by default.' }),
+    .openapi({ description: 'Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.' }),
 });
 
 /** View count from product counters, present on product reads that join or fetch them. */

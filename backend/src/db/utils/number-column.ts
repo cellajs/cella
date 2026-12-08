@@ -6,7 +6,7 @@ import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 export const numberColumn = { number: integer().notNull().default(0) };
 
 /** The home channel id as the numbering trigger reads it: the COALESCE of the ancestors when the deepest is nullable. */
-export const homeChannelId = (table: object, entityType: ProductEntityType): PgColumn | SQL => {
+const homeChannelId = (table: object, entityType: ProductEntityType): PgColumn | SQL => {
   const columns = table as Record<string, PgColumn>;
   const [deepest, ...outer] = hierarchy.getOrderedAncestors(entityType).map((type) => columns[appConfig.entityIdColumnKeys[type]]);
   return deepest.notNull || !outer.length ? deepest : sql`coalesce(${sql.join([deepest, ...outer], sql`, `)})`;

@@ -184,7 +184,7 @@ The mapping also decides who sets a context up: whoever it gives a role that may
 
 The mapping gets the roles as the platform sent them. Canvas sends the institution role Administrator to anyone who administers one of its accounts, with no context role where they are not enrolled. You may answer such roles yourself.
 
-A person a context admits also becomes a member of the organization, at the organization role their role in the context's channel gives there. When that role may update the organization, as the permission engine decides, they get the highest role below it that may not.
+A person a context admits also becomes a member of the organization, at the organization role their role in the context's channel gives there. When that role administers anything, they get the highest role below it that administers nothing, and so does the membership the channel brings along under the menu ([Federations](./PERMISSIONS.md#the-policy-consulted)).
 
 A launch in a context below the organization opens that context's channel, and no other channel or person of the organization. The backend does not start with the `lti` sign-in method on while the organization role such a channel's roles bring along is elevated or grants anything on people or on the channels below ([What members see](./PERMISSIONS.md#what-members-see)).
 
@@ -247,7 +247,7 @@ The platform decides who is in a context. A person you remove in your app is add
 
 Say a student leaves a course on the platform: the next import ends the membership the course gave them in its channel. The app records the memberships a context gives in its own channel and the seat that comes with them, and which of them a list held.
 
-After a read that names an active member, a person an earlier list held loses such a recorded membership once this list leaves them out or names them Inactive. Their seat in the organization goes too, when LTI gave it, nothing else holds them there and its role may not update the organization. Their account stays, and a later launch or import admits them again.
+After a read that names an active member, a person an earlier list held loses such a recorded membership once this list leaves them out or names them Inactive. Their seat in the organization goes too, when LTI gave it, nothing else holds them there and its role administers nothing. Their account stays, and a later launch or import admits them again.
 
 An import never ends these memberships, which an admin removes:
 
@@ -271,7 +271,7 @@ An account an import made for someone who never launched is deleted after a rete
 
 The import writes as a service account of the connection, which no admin manages. Deleting the connection disables it, and it stays out of the admins' reach: no admin turns it on again or gives it an API key.
 
-Under LTI connections, each connection lists its LTI contexts, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
+Under LTI connections, each connection lists its LTI contexts whose channel you can read, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
 
 - A connection whose key does not decrypt, such as after the app's encryption key changed, which registers again.
 - An address the platform names that the app refuses.
@@ -288,6 +288,8 @@ Under LTI connections, each connection lists its LTI contexts, the channel each 
 A launch ends on a page under `/embed`: the app without its navigation, account menu or links out of the frame. Only the origins your mode lists may frame them, and no page of the app outside a registration or a launch may be framed at all.
 
 The embedded session belongs to the one frame its launch opened. The launch hands that frame a one-use code in its address, and the page trades it at once for the session's token, which it keeps in its memory alone.
+
+The embedded session acts only in the tenant of the connection that launched it, whatever else the account belongs to, and never as a system admin.
 
 The browser keeps a key for the platform's site in a cookie no script reads, set at the first launch there and kept by later ones. A request counts only when its token and that key belong to one session. A token taken out of the browser is worth nothing, and so is the cookie alone, which every frame of the app on the platform's page sends.
 

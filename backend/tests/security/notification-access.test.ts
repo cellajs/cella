@@ -1,18 +1,19 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { batchCreateAttachments, type ListNotificationsResponse, listNotifications } from 'sdk';
-import { publicReadGrants } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import type { ProductActivityEvent } from '#/lib/activity-bus';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { runDigest } from '#/modules/notification/operations/run-digest';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { defaultHeaders, memberRole, overrideConfig } from '../fixtures';
+import { tenantsTable } from '#/modules/tenants/tenants-db';
+import { defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, mailsTo } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
@@ -72,7 +73,7 @@ describe('Notification access', async () => {
 
   /** Fans out the admin's item that mentions both users, then forgets the rows it wrote. */
   const fanOutMention = async () => {
-    onTestFinished(async () => void (await db.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))));
+    onTestFinished(async () => void (await adminDb.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))));
     await fanOutNotifications(createdEvent(attachmentIds.mentioning));
   };
 
@@ -148,7 +149,7 @@ describe('Notification access', async () => {
   });
 
   afterAll(async () => {
-    await db.delete(notificationsTable).where(inArray(notificationsTable.userId, [leaver.id, stayer.id]));
+    await adminDb.delete(notificationsTable).where(inArray(notificationsTable.userId, [leaver.id, stayer.id]));
     await clearSecurityTestData();
   });
 
@@ -170,14 +171,7 @@ describe('Notification access', async () => {
     });
   });
 
-  it("must not mail a left organization's mention via the instant email, even on a row anyone may read", async () => {
-    // A public row reads for any account, so only the organization's membership keeps the leaver out.
-    onTestFinished(overrideConfig(publicReadGrants, { attachment: true }));
-    await adminDb.update(attachmentsTable).set({ public: true }).where(eq(attachmentsTable.id, attachmentIds.mentioning));
-    onTestFinished(
-      async () => void (await adminDb.update(attachmentsTable).set({ public: false }).where(eq(attachmentsTable.id, attachmentIds.mentioning))),
-    );
-
+  it("must not mail a left organization's mention via the instant email", async () => {
     await fanOutMention();
     expect(mailsTo(leaver.email)).toEqual([]);
     const leaverRows = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, leaver.id));
@@ -196,6 +190,24 @@ describe('Notification access', async () => {
     const sectionsHtml = digest && 'sectionsHtml' in digest.recipient ? String(digest.recipient.sectionsHtml) : '';
     expect(sectionsHtml).toContain('Fresh item');
     expect(sectionsHtml).not.toContain('Old item');
+  });
+
+  // Attack: the operator suspends the tenant. Its inbox rows keep its organization's name and thumbnail, and its digest
+  // names its items and channels: none of that may reach a member while the tenant serves no one.
+  it("must not list, count or mail a suspended tenant's notifications", async () => {
+    expect((await inbox(stayer)).unreadCount).toBe(2);
+    const setStatus = async (status: 'active' | 'suspended') => {
+      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenant.tenantId));
+      invalidateCache.tenant(tenant.tenantId);
+    };
+    await setStatus('suspended');
+    onTestFinished(() => setStatus('active'));
+
+    const { results: items, unreadCount } = await inbox(stayer);
+    expect(items).toEqual([]);
+    expect(unreadCount).toBe(0);
+    await runDigest(noon());
+    expect(mailsTo(stayer.email)).toEqual([]);
   });
 
   describe('with a member role that reads only its own attachments', () => {

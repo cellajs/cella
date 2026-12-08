@@ -34,7 +34,7 @@ interface CreateAccountOpts {
  * @throws AppError 409 `email_exists` when the address is taken.
  */
 export const createAccount = async (ctx: DbContext, { newUser, via, id }: CreateAccountOpts): Promise<UserModel> => {
-  const [slug] = await generateUniqueSlugs(ctx, [newUser.slug], 'user');
+  const [slug] = await generateUniqueSlugs(ctx, [newUser.slug], { entityType: 'user' });
 
   try {
     const normalizedEmail = newUser.email.toLowerCase().trim();

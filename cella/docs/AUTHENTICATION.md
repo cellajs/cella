@@ -24,9 +24,9 @@ The sign-in page first asks for the address. A browser that signed in to that ac
 
 A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challenge when the account requires one. A provider or institutional sign-in starts a session of the app's own. Signing out at the provider or the institution ends nothing here.
 
-From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one.
+From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. Without a passkey or authenticator app they act as a plain user, and a system route answers `step_up_required` offering `enroll`.
 
-Run the API behind exactly one proxy that appends the connecting peer's address, as the template's load balancer does. Without such a proxy, a client can choose the address the allowlist and rate limits read.
+The allowlist and rate limits read the address the outermost proxy in front of the API appended. `trustedProxyHops` in the mode's config says how many such proxies there are: one in the template's production and staging, its load balancer. A count above the real one lets a client choose the address, and one below gives every client the same address, which the allowlist never matches.
 
 ## Sign-up
 
@@ -102,7 +102,7 @@ How much proof an action asks depends on what it does:
 
 | Action | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
-| Mint an API key, create or re-enable a service account, consent to an OAuth client | factor | set up a factor | set up a factor |
+| Mint an API key, create or re-enable a service account, consent to an OAuth client, any system admin write | factor | set up a factor | set up a factor |
 | Set up a passkey or authenticator app, connect a provider, end another session, delete the account | factor | passes | emailed code |
 | Delete a passkey or the authenticator app, turn MFA on or off | factor | | |
 
@@ -113,6 +113,8 @@ How much proof an action asks depends on what it does:
 - **Emailed code**: mailed for this session and typed into the same dialog. Any device can read the mail.
 
 An emailed code is no factor: it is only as strong as the mailbox. With MFA off, it may set up a new factor after one is lost: the mailbox signs in anyway. With MFA on, the other factor replaces the lost one.
+
+A system administrator steps up only with their own passkey or TOTP, and an SSO sign-in never counts. While they hold a factor, setting up another asks for it, and so do deleting one and turning MFA off. Their first factor rests on the mailbox: only an emailed code sets it up, never a recent sign-in. A system administrator who loses every factor has no way back through the app. Recovery refuses another system administrator as its target.
 
 On the frontend, wrap the action in `withStepUp(action)`. On a `step_up_required` refusal it opens the "Confirm it's you" dialog and runs the action once more.
 

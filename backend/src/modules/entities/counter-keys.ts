@@ -39,20 +39,20 @@ export const isForwardOnlyCounterKey = (key: string): boolean => key === sequenc
 /**
  * The SQL form of `isPlainCountKey`.
  * @param column - The column or alias that holds the key.
- * @returns A parenthesized predicate.
+ * @returns A parenthesized condition.
  */
 export const plainCountKeySql = (column: string): string => `(${likeAny(column, plainCountPrefixes)})`;
 
 /**
  * The SQL form of `isMaxMergeKey`, which `apply_count_deltas` merges by.
  * @param column - The column or alias that holds the key.
- * @returns A parenthesized predicate.
+ * @returns A parenthesized condition.
  */
 export const maxMergeKeySql = (column: string): string => `(${likeAny(column, maxMergePrefixes)})`;
 
 /**
  * The SQL form of `isForwardOnlyCounterKey`.
  * @param column - The column or alias that holds the key.
- * @returns A parenthesized predicate.
+ * @returns A parenthesized condition.
  */
 export const forwardOnlyCounterKeySql = (column: string): string => `(${column} = '${sequenceKey}' OR ${likeAny(column, [frontierPrefix])})`;

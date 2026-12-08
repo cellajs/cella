@@ -9,6 +9,7 @@ import '~/modules/attachment/query';
 
 const OfflineFilesPreference = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesPreference');
 const OfflineFilesIndicator = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesIndicator');
+const AttachmentVisitorView = lazyNamed(() => import('~/modules/attachment/attachment-visitor-view'), 'AttachmentVisitorView');
 
 defineFrontendModule({
   name: 'attachments',
@@ -17,7 +18,13 @@ defineFrontendModule({
   description: 'UI for managing file attachments, images, PDFs, and documents linked to entities.',
   // Which products get a per-member stat column comes from `appConfig.memberStatProductTypes`; the icon is this module's.
   // `deepLinkParam` is the one this module's `attachmentsRouteSearchParamsSchema` declares, so a notification opens the dialog.
-  product: { entityType: 'attachment', memberStatIcon: PaperclipIcon, deepLinkParam: attachmentDialogParam, bundleSection: attachmentBundleSection },
+  product: {
+    entityType: 'attachment',
+    memberStatIcon: PaperclipIcon,
+    deepLinkParam: attachmentDialogParam,
+    bundleSection: attachmentBundleSection,
+    visitorView: AttachmentVisitorView,
+  },
   tools:
     appConfig.localBlobStorage.enabled && isSwitchOn({ product: 'attachment' })
       ? [

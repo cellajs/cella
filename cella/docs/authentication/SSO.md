@@ -13,7 +13,7 @@ the people it knows through that connection to sign in this way.
 | Concept | Meaning |
 | --- | --- |
 | **Federation** | What institutions sign in through. You declare it in `appConfig.federations` as public metadata, and set this deployment's client there in `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET`. |
-| **Connection** | A tenant's trust in one institution: its federation, domains, identity providers (IdPs), status and `jitProvisioning`, off until an admin turns it on. It stays `pending` until the institution activates the app at the federation. A domain belongs to one connection. |
+| **Connection** | A tenant's trust in one institution: its federation, domains, identity providers (IdPs), status and `jitProvisioning`, off until an admin turns it on. It stays `pending` until the institution activates the app at the federation. A session or an OAuth grant made through it works only while it is active. A domain belongs to one connection. |
 | **Entry** | The link an institution shares, `/auth/sso/:connectionId`, pinned to its IdPs. A start from the federation has no pin. The federation's own picker then lists the connected institutions. |
 | **Callback** | One redirect URI, which you register at every federation. |
 
@@ -25,13 +25,13 @@ At the callback, the institution's assertion becomes a session of the app's own:
 - **Identity.** The identity is the federation and its subject.
 - **New account.** A first sign-in creates the account only with the connection's `jitProvisioning` or an invitation.
 
-The institution proves an address only on the connection's domains or their subdomains. It does so only where the federation vouches for its institutions' mailboxes, since the federation passes any address an identity provider releases. An eduID account, whose address can have any domain, proves none this way.
+The institution proves an address only on one of the connection's domains. A subdomain proves addresses only once it is listed as a domain of its own. It does so only where the federation vouches for its institutions' mailboxes, since the federation passes any address an identity provider releases. An eduID account, whose address can have any domain, proves none this way.
 
-With `jitProvisioning` the account becomes a member of the tenant's organization. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it grants that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
+With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A connect links the institution account to a signed-in user, as a provider connect does. With `jitProvisioning` it grants that membership too. A changed address the institution proves joins the account's addresses, on a connect or a later sign-in.
 
 ## The membership role
 
-You decide the role of a membership an institution sign-in grants, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. As shipped, it gives the organization's default role: its `defaultRole`, else its least privileged role. It is asked once, when the membership is created. Later sign-ins never change a role.
+You decide the role of a membership an institution sign-in grants, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. A role that administers anything gives the highest below it that administers nothing ([Federations](../PERMISSIONS.md#the-policy-consulted)). As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
 
 ## An existing account
 
@@ -55,18 +55,13 @@ SSO shows on the entry page, the authenticate page and the account page. System 
 - **Own connection.** The session records the federation and the connection. A federation counts only through the tenant's own connection.
 - **Access tokens.** An access token carries the method and connection of the session that consented.
 
-Any other request is refused with `sso_required`. Externals without such an identity are untouched. System admins are exempt.
+Any other request is refused with `sso_required`. Externals without such an identity are untouched. System admins are exempt. A change to the policy ends the open streams on the tenant's organization, and each reconnects under the new one.
 
-Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required`, while the menu still offers the way in.
+Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required` with the connection, and the error page offers the institution's sign-in.
 
-On a user-level route the tenant's memberships lend a refused session nothing. Under a refused method the person still reads:
+On a user-level route the tenant's memberships lend a refused session nothing. The menu shows nothing of the tenant, and the person sees none of its people or notifications. The account page still lists the institution their identity came through.
 
-- `GET /organizations` and `/me/memberships`: their organizations and memberships, so the menu offers the way in
-- `GET /notifications`: their own inbox, where a row from the tenant names no actor, channel or item
-
-They see none of the tenant's people.
-
-An address proven through a federation inherits the policy for magic links. While the tenant excludes `magic`:
+An address proven through a federation inherits the policy for magic links. While the tenant serves and excludes `magic`:
 
 - No magic link is sent for that address. The account gets a mail pointing to its institution's sign-in.
 - The request answers 204 as for any address. Only a browser that signed in to that account before gets `sso_required`.

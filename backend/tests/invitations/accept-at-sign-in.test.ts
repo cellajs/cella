@@ -8,8 +8,16 @@ import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
-import { defaultHeaders } from '../fixtures';
-import { authCookie, cookieChange, createTestOrganization, createTestUser, enableMFAForUser, insertTestToken } from '../helpers';
+import { adminRole, defaultHeaders } from '../fixtures';
+import {
+  authCookie,
+  cookieChange,
+  createOrganizationAdminUser,
+  createTestOrganization,
+  createTestUser,
+  enableMFAForUser,
+  insertTestToken,
+} from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { createInvitation } from './helpers';
@@ -29,7 +37,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
   const setup = async () => {
     const organization = await createTestOrganization();
-    const inviter = await createTestUser('inviter@example.com');
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
     return { organization, inviter };
   };
 

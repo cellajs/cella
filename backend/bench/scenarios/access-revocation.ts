@@ -4,7 +4,7 @@ import { REVOCATION_COUNTERS, REVOCATION_HISTOGRAMS, runRevocation } from '../sy
 
 /**
  * `sync/revocation.ts` drives it. The target's refused reads are among the run's few responses, hence the rejected
- * share. `sync.kept_in_tolerance` counts a kept answer the target still took with its range key while the key lived.
+ * share.
  */
 export default defineScenario({
   description: 'a removed member stops hearing and reading the organization while others write',

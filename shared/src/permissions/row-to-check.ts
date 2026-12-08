@@ -1,0 +1,51 @@
+import { hierarchy } from '../../config/hierarchy-config.ts';
+import type { ChannelEntityType, ProductEntityType } from '../../types.ts';
+import { appConfig } from '../config-builder/app-config.ts';
+import { generateId } from '../utils/entity-id.ts';
+import type { AncestorChannelIds, ChannelIdColumns, RowToCheck } from './engine/types.ts';
+import { validateAncestorIds } from './validate-ancestor-ids.ts';
+
+/**
+ * From database-shaped ancestor id columns, ignoring unrelated properties. `null` marks an
+ * unused ancestor. @throws MissingAncestorError when a required ancestor id is `undefined`
+ */
+export const rowToCheckFrom = (
+  entityType: ChannelEntityType | ProductEntityType,
+  ancestorChannelIds: Partial<ChannelIdColumns>,
+  options?: { id?: string; createdBy?: string | null; fields?: Record<string, unknown> },
+): RowToCheck => {
+  const channelIds: AncestorChannelIds = {};
+
+  for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
+    const value = ancestorChannelIds[appConfig.entityIdColumnKeys[ancestor]];
+    if (value !== undefined) channelIds[ancestor] = value;
+  }
+
+  const row: RowToCheck = {
+    entityType,
+    id: options?.id ?? generateId(),
+    channelIds,
+    ...(options?.createdBy !== undefined && { createdBy: options.createdBy }),
+    ...(options?.fields !== undefined && { fields: options.fields }),
+  };
+
+  validateAncestorIds(row);
+
+  return row;
+};
+
+/** Exposes the full row to row-derived rules. */
+export const rowToCheck = (
+  entityType: ChannelEntityType | ProductEntityType,
+  entity: { id: string; createdBy?: string | null } & Partial<ChannelIdColumns> & Record<string, unknown>,
+): RowToCheck => rowToCheckFrom(entityType, entity, { id: entity.id, createdBy: entity.createdBy, fields: entity });
+
+/**
+ * A person as seen through a membership row of `channelType`: the row `read` on `user` decides. `channel` is the
+ * channel row, or a membership row with its `channelId` as `id`; both carry the ancestor id columns.
+ * @throws MissingAncestorError when the channel lacks an ancestor id
+ */
+export const peopleToCheck = (channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>): RowToCheck => {
+  const { channelIds } = rowToCheckFrom(channelType, channel, { id: channel.id });
+  return { entityType: 'user', channelIds: { ...channelIds, [channelType]: channel.id } };
+};

@@ -109,6 +109,7 @@ describe('parseMediaRef', () => {
       const url = `https://assets.example.test/${hash}.webp`;
       expect(parseMediaRef(url, ctx)).toEqual({ kind: 'asset', url });
       expect(kindOf(`https://assets.example.test/${hash}.png`)).toBe('asset');
+      expect(kindOf(`https://assets.example.test/${otherOrganizationId}/link-cards/${hash}.webp`)).toBe('asset');
     });
   });
 
@@ -136,6 +137,10 @@ describe('parseMediaRef', () => {
         `https://assets.example.test/${hash.toUpperCase()}.webp`,
         `https://assets.example.test/other/${hash}.webp`,
         `https://assets.example.test/other/../${hash}.webp`,
+        `https://assets.example.test/${organizationId}/0199a1b2-c3d4-7e5f-8a6b-111111111111/${hash}.webp`,
+        `https://assets.example.test/${organizationId}/link-cards/x/../${hash}.webp`,
+        `https://assets.example.test/${organizationId.toUpperCase()}/link-cards/${hash}.webp`,
+        `https://assets.example.test/link-cards/${hash}.webp`,
         `https://assets.example.test/${hash}.webp?download=1`,
         `https://assets.example.test/${hash}.webp#x`,
         `https://ASSETS.example.test/${hash}.webp`,

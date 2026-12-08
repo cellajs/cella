@@ -1,14 +1,25 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { batchDeleteMembers, createApiKey, createServiceAccount, updateMembership, updateServiceAccount } from 'sdk';
-import { type EntityRole, getEntityPolicies, getPolicyPermissions, type OrganizationRole, policyMatrix } from 'shared';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  acceptInvitation,
+  batchDeleteMembers,
+  createApiKey,
+  createServiceAccount,
+  deleteInvitation,
+  getMe,
+  resendInvitation,
+  updateMembership,
+  updateServiceAccount,
+} from 'sdk';
+import { buildPolicyIndex, type EntityRole, type OrganizationRole, policyMatrix } from 'shared';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, type ErrorResponse, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, type ErrorResponse, expectRefusal } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient, type TestResult } from '../test-client';
@@ -26,6 +37,8 @@ interface Fixture {
   member: User;
   /** A pending invitation at the member role, sent by the admin. */
   invitee: string;
+  /** A pending invitation at the top role, sent by the admin. */
+  topInvitee: string;
   /** A service account at the top role with one key, and a disabled one, both the admin's. */
   account: string;
   apiKey: string;
@@ -48,7 +61,7 @@ interface Row {
  */
 describe('Role grants above the actor', async () => {
   const call = await createAppClient();
-  const memberCell = getPolicyPermissions(getEntityPolicies(policyMatrix, 'organization'), 'organization', memberRole);
+  const memberCell = buildPolicyIndex(policyMatrix, 'organization').get(`organization:${memberRole}`);
   if (!memberCell) throw new Error(`The organization policy has no cell for ${memberRole}`);
   const configured = { ...memberCell };
 
@@ -73,18 +86,21 @@ describe('Role grants above the actor', async () => {
   };
 
   const fixture = async (name: string): Promise<Fixture> => {
-    const label = `${name}-${nanoid(6)}`;
+    // Lowercase, as an invite body stores an address.
+    const label = `${name}-${nanoid(6)}`.toLowerCase();
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
     const otherAdmin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-other-admin`, adminRole);
     const member = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-member`, memberRole);
     const invitee = `${label}-invitee@security-test.com`;
     await createInvitation({ organization: org, email: invitee, createdBy: admin.id });
+    const topInvitee = `${label}-top-invitee@security-test.com`;
+    await createInvitation({ organization: org, email: topInvitee, createdBy: admin.id, role: adminRole });
     const { serviceAccount: account, apiKey } = await serviceAccount(org, admin, adminRole);
     const { serviceAccount: disabled } = await serviceAccount(org, admin, adminRole);
     const path = { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: disabled.id };
     expect((await call(updateServiceAccount, { path, body: { status: 'disabled' }, headers: headers(admin) })).response.status).toBe(200);
-    return { org, admin, otherAdmin, member, invitee, account: account.id, apiKey: apiKey.id, disabledAccount: disabled.id };
+    return { org, admin, otherAdmin, member, invitee, topInvitee, account: account.id, apiKey: apiKey.id, disabledAccount: disabled.id };
   };
 
   const invite = ({ org }: Fixture, actor: User, email: string, role: EntityRole) => inviteToOrganization(org, [email], role, actor.sessionCookie);
@@ -95,6 +111,11 @@ describe('Role grants above the actor', async () => {
       headers: headers(actor),
     });
   const accountPath = ({ org }: Fixture, serviceAccountId: string) => ({ tenantId: org.tenantId, organizationId: org.id, serviceAccountId });
+  const topInvitationPath = async ({ org, topInvitee }: Fixture) => {
+    const [invitation] = await invitationsTo(topInvitee);
+    if (!invitation) throw new Error('The fixture holds no invitation at the top role');
+    return { tenantId: org.tenantId, organizationId: org.id, invitationId: invitation.id };
+  };
 
   /** Every refusal names the rule, so a refusal by the action check before it fails the row. */
   const expectRoleRefusal = async ({ response, error }: TestResult) => {
@@ -140,6 +161,18 @@ describe('Role grants above the actor', async () => {
         unchanged: async ({ org, otherAdmin }) => expect(await orgMembershipOf(otherAdmin.id, org.id)).toBeDefined(),
         okStatus: 200,
       },
+      {
+        act: 'withdraw an invitation at the top role',
+        attempt: async (fixture, actor) => call(deleteInvitation, { path: await topInvitationPath(fixture), headers: headers(actor) }),
+        unchanged: async ({ topInvitee }) => expect(await invitationsTo(topInvitee)).toHaveLength(1),
+        okStatus: 204,
+      },
+      {
+        act: 'resend an invitation at the top role',
+        attempt: async (fixture, actor) => call(resendInvitation, { path: await topInvitationPath(fixture), headers: headers(actor) }),
+        unchanged: async ({ topInvitee }) => expect((await invitationsTo(topInvitee)).map(({ mailedAt }) => mailedAt)).toEqual([null]),
+        okStatus: 204,
+      },
     ];
 
     it.each(rows)('must not $act via a lower role that manages the organization', async ({ attempt, unchanged }) => {
@@ -161,6 +194,220 @@ describe('Role grants above the actor', async () => {
       const sysAdmin = await createSystemAdminUser('grant-sysadmin@security-test.com');
       const asSysAdmin = { ...sysAdmin, sessionCookie: await createTestSession(sysAdmin) };
       expect((await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole)).response.status).toBe(200);
+    });
+
+    it('must not mail an invitation at the top role again by inviting its address at their own role', async () => {
+      const shared = await fixture('again');
+      const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
+      expect(response.status).toBe(200);
+      expect(data).toMatchObject({ outcomes: [], rejectedEmails: [shared.topInvitee] });
+      expect((await invitationsTo(shared.topInvitee)).map(({ role, mailedAt }) => ({ role, mailedAt }))).toEqual([
+        { role: adminRole, mailedAt: null },
+      ]);
+
+      // Rightful control: an invitation at their own role goes out again.
+      const again = await invite(shared, shared.member, shared.invitee, memberRole);
+      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], rejectedEmails: [] });
+    });
+  });
+
+  describe('must not act on a role that changed under the request', () => {
+    type Writer = Pick<typeof db, 'update'>;
+    const demotion = async (user: User, org: Fixture['org']) => {
+      const { id } = await orgMembershipOf(user.id, org.id);
+      return (on: Writer) => on.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
+    };
+
+    /** Runs `write` in a transaction left open; the returned commit waits until a request blocks on its rows. */
+    const inFlight = async (write: (tx: Writer) => Promise<unknown>) => {
+      let end = () => {};
+      const ended = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      let holding: (pid: number) => void = () => {};
+      const held = new Promise<number>((resolve) => {
+        holding = resolve;
+      });
+      const done = db.transaction(async (tx) => {
+        await write(tx);
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        holding(rows[0].pid);
+        await ended;
+      });
+      onTestFinished(async () => {
+        end();
+        await done.catch(() => undefined);
+      });
+      const pid = await held;
+      return async () => {
+        await vi.waitFor(async () => {
+          const { rows } = await db.execute<{ waiting: number }>(
+            sql`select count(*)::int as waiting from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`,
+          );
+          expect(rows[0].waiting).toBe(1);
+        });
+        end();
+        await done;
+      };
+    };
+
+    it("must not promote themselves while this process's cached session still names them at the top role", async () => {
+      const shared = await fixture('stale');
+      const { org, otherAdmin } = shared;
+      // A first request caches the other admin's memberships in this process; another process then demotes them.
+      expect((await call(getMe, { headers: headers(otherAdmin) })).response.status).toBe(200);
+      await (await demotion(otherAdmin, org))(db);
+
+      await expectRoleRefusal(await setRole(shared, otherAdmin, otherAdmin, adminRole));
+      expect((await orgMembershipOf(otherAdmin.id, org.id)).role).toBe(memberRole);
+    });
+
+    it('must not demote a holder of the top role who demotes them at the same moment', async () => {
+      const shared = await fixture('mutual');
+      const { org, admin, otherAdmin } = shared;
+      // A third holder keeps the organization's last admin rule from answering first.
+      await createFactorOrgUser(call, org.tenantId, org.id, `mutual-third-${nanoid(6)}`, adminRole);
+      const commit = await inFlight(await demotion(otherAdmin, org));
+
+      const attempt = setRole(shared, otherAdmin, admin, memberRole);
+      await commit();
+
+      await expectRoleRefusal(await attempt);
+      expect((await orgMembershipOf(admin.id, org.id)).role).toBe(adminRole);
+    });
+
+    it('must not withdraw an invitation raised to the top role while the withdrawal checks it', async () => {
+      const shared = await fixture('raised');
+      const [invitation] = await invitationsTo(shared.invitee);
+      const commit = await inFlight((tx) => tx.update(invitationsTable).set({ role: adminRole }).where(eq(invitationsTable.id, invitation.id)));
+
+      const path = { tenantId: shared.org.tenantId, organizationId: shared.org.id, invitationId: invitation.id };
+      const attempt = call(deleteInvitation, { path, headers: headers(shared.member) });
+      await commit();
+
+      await expectRefusal(await attempt, 409, 'write_conflict');
+      expect((await invitationsTo(shared.invitee)).map(({ role }) => role)).toEqual([adminRole]);
+    });
+
+    it("must not judge an accept on the sender it read before another admin's resend in flight", async () => {
+      const shared = await fixture('resent');
+      const invitee = await createTestUser(`resent-${nanoid(6).toLowerCase()}@security-test.com`);
+      const { inactiveMembership } = await createInvitation({
+        organization: shared.org,
+        email: invitee.email,
+        createdBy: shared.admin.id,
+        role: adminRole,
+        boundTo: invitee.id,
+      });
+      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
+      const commit = await inFlight((tx) =>
+        tx
+          .update(invitationsTable)
+          .set({ updatedBy: shared.otherAdmin.id, updatedAt: new Date().toISOString() })
+          .where(eq(invitationsTable.id, inactiveMembership.id)),
+      );
+
+      const attempt = call(acceptInvitation, {
+        path: { invitationId: inactiveMembership.id },
+        headers: headers({ sessionCookie: await createTestSession(invitee) }),
+      });
+      await commit();
+
+      expect((await attempt).response.status).toBe(200);
+      expect((await orgMembershipOf(invitee.id, shared.org.id)).role).toBe(adminRole);
+    });
+  });
+
+  describe("must not let an invitation outlive its sender's role", () => {
+    it('answers 404 to the accept of an invitation at the top role whose sender was demoted, and deletes it', async () => {
+      const shared = await fixture('lapsed');
+      const invited = async (label: string, sender: User) => {
+        const invitee = await createTestUser(`${label}-${nanoid(6).toLowerCase()}@security-test.com`);
+        const { inactiveMembership } = await createInvitation({
+          organization: shared.org,
+          email: invitee.email,
+          createdBy: sender.id,
+          role: adminRole,
+          boundTo: invitee.id,
+        });
+        const accept = async () =>
+          call(acceptInvitation, {
+            path: { invitationId: inactiveMembership.id },
+            headers: headers({ sessionCookie: await createTestSession(invitee) }),
+          });
+        return { invitee, accept };
+      };
+      const fromDemoted = await invited('lapsed', shared.admin);
+      const fromAdmin = await invited('kept', shared.otherAdmin);
+      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
+
+      await expectRefusal(await fromDemoted.accept(), 404, 'not_found');
+      expect(await orgMembershipOf(fromDemoted.invitee.id, shared.org.id)).toBeUndefined();
+      expect(await invitationsTo(fromDemoted.invitee.email)).toEqual([]);
+
+      // Rightful control: the invitation of a sender who still holds the role is accepted.
+      expect((await fromAdmin.accept()).response.status).toBe(200);
+      expect((await orgMembershipOf(fromAdmin.invitee.id, shared.org.id)).role).toBe(adminRole);
+    });
+
+    it("must not revive a demoted sender's invitation at its role when another admin invites its address at a lower one", async () => {
+      const shared = await fixture('revived');
+      const invitee = await createTestUser(`revived-${nanoid(6).toLowerCase()}@security-test.com`);
+      const { inactiveMembership } = await createInvitation({
+        organization: shared.org,
+        email: invitee.email,
+        createdBy: shared.admin.id,
+        role: adminRole,
+        boundTo: invitee.id,
+      });
+      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
+
+      const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
+      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], rejectedEmails: [] });
+      const accepted = await call(acceptInvitation, {
+        path: { invitationId: inactiveMembership.id },
+        headers: headers({ sessionCookie: await createTestSession(invitee) }),
+      });
+
+      expect(accepted.response.status).toBe(200);
+      expect((await orgMembershipOf(invitee.id, shared.org.id)).role).toBe(memberRole);
+    });
+  });
+
+  describe('a role the configuration no longer declares', () => {
+    // Stored before the configuration dropped it: the column takes any name.
+    const retired = sql`'retired'`;
+
+    it('counts as the least role for a removal and is given to nobody', async () => {
+      const { org, admin, member } = await fixture('retired');
+      await db
+        .update(membershipsTable)
+        .set({ role: retired })
+        .where(eq(membershipsTable.id, (await orgMembershipOf(member.id, org.id)).id));
+
+      const removed = await call(batchDeleteMembers, {
+        path: { tenantId: org.tenantId, organizationId: org.id },
+        query: { channelId: org.id, channelType: 'organization' },
+        body: { ids: [member.id] },
+        headers: headers(admin),
+      });
+      expect(removed.response.status).toBe(200);
+      expect(await orgMembershipOf(member.id, org.id)).toBeUndefined();
+
+      const invitee = await createTestUser(`retired-${nanoid(6).toLowerCase()}@security-test.com`);
+      const { inactiveMembership: invitation } = await createInvitation({
+        organization: org,
+        email: invitee.email,
+        createdBy: admin.id,
+        boundTo: invitee.id,
+      });
+      await db.update(invitationsTable).set({ role: retired }).where(eq(invitationsTable.id, invitation.id));
+      const accepted = await call(acceptInvitation, {
+        path: { invitationId: invitation.id },
+        headers: headers({ sessionCookie: await createTestSession(invitee) }),
+      });
+      await expectRefusal(accepted, 400, 'invalid_role');
+      expect(await orgMembershipOf(invitee.id, org.id)).toBeUndefined();
     });
   });
 
