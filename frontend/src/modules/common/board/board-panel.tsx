@@ -61,10 +61,9 @@ export interface CollapsedSection {
 }
 
 interface CollapsedPanelViewProps {
-  /** The count in the middle */
   mainCount?: number;
   sections?: CollapsedSection[];
-  /** Makes the strip a button that expands the panel. It stays out of the Tab order: the header handle is the panel's stop. */
+  /** Makes the strip an expand button, kept out of the Tab order: the header handle is the panel's stop. */
   expand?: { id: string; label: string; onExpand: (event: MouseEvent<HTMLButtonElement>) => void };
   className?: string;
 }
@@ -98,7 +97,7 @@ export function CollapsedPanelView({ mainCount, sections = emptySections, expand
     'group/strip border-panel-edge group-data-[highlighted=true]/paneldrop:border-primary relative flex flex-1 snap-center flex-col sm:border',
     className,
   );
-  // The main count's own opacity belongs to hintFadeOut. The rest fade sits on an inner span.
+  // The wrapper's opacity belongs to `hintFadeOut`: the `strip-fade` sits on an inner span.
   const mainCountText = mainCount !== undefined && <span className="strip-fade">{formatCount(mainCount)}</span>;
   const content = (
     <>

@@ -1,4 +1,3 @@
-/* The mark pops in on the overshoot curve; then the ring draws, the disc fills and the check draws, one after the other. */
 .success-checkmark {
   animation: checkmark-enter 700ms var(--ease-overshoot);
 }
@@ -14,7 +13,7 @@
   animation: checkmark-stroke 300ms ease-in-out 1.1s forwards;
 }
 
-/* The draws stay under reduced motion: they are the message. The pop and the bounce go. */
+/* The draws stay under reduced motion: they are the message. */
 @media (prefers-reduced-motion: reduce) {
   .success-checkmark,
   .success-checkmark svg {

@@ -17,7 +17,7 @@ interface ToolCardProps {
   children: ReactNode;
 }
 
-/** A settings section; below `sm` it drops the card chrome, as native settings do. */
+/** A settings section; below `sm` it drops the card chrome, like native settings pages. */
 export function ToolCard({ label, resource, description, unsaved, id, className, children }: ToolCardProps) {
   const { t } = useTranslation();
   const title = label && t(label, { resource: resource ? t(resource) : '' });

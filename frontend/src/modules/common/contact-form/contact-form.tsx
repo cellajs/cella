@@ -28,13 +28,12 @@ const ContactFormMap = lazyNamed(() => import('~/modules/common/contact-form/con
 
 export const contactFormDialogId = 'contact-form';
 
-// The request stores an email and a message; a contact request without a message says nothing
+// A contact request without a message says nothing
 const formSchema = zCreateRequestBody.extend({ message: zCreateRequestBody.shape.message.unwrap().trim().min(1) });
 
 type FormValues = z.infer<typeof formSchema>;
 
 interface ContactFormProps {
-  /** In the contact dialog, which a sent message closes. */
   dialog?: boolean;
 }
 
@@ -43,7 +42,7 @@ export function ContactForm({ dialog: isDialog }: ContactFormProps) {
   const user = useUserStore((state) => state.user);
   const isLargeScreen = useBreakpointAbove('lg');
   const hasMapStyle = useUIStore((state) => !!appConfig.mapStyleUrls[state.mode]);
-  // The map's panel shows only where the map renders: a style for the mode and a place to mark
+  // The map's panel shows only when `ContactFormMap` renders: with a style for the mode and coordinates
   const showMap = isLargeScreen && hasMapStyle && !!appConfig.company.address?.coordinates;
 
   const formOptions: UseFormProps<FormValues> = {
@@ -100,7 +99,6 @@ export function ContactForm({ dialog: isDialog }: ContactFormProps) {
     </Form>
   );
 
-  // The map takes the height of the form beside it
   const map = (
     <Suspense>
       <ContactFormMap />
@@ -130,7 +128,6 @@ export function ContactForm({ dialog: isDialog }: ContactFormProps) {
         {contactForm}
         {!isLargeScreen && <ContactMethodRows className="mt-4" />}
       </div>
-      {/* With no map, the contact methods take its column */}
       {isLargeScreen && !showMap && <ContactMethodRows className="m-6 self-start" />}
       {showMap && (
         <div className="bg-accent relative overflow-hidden rounded-r-lg">

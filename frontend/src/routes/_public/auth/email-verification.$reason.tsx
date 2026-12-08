@@ -6,7 +6,7 @@ import { emailVerificationRouteSearchParamsSchema } from '~/modules/auth/search-
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_public/auth/email-verification/$reason')({
-  // The reasons the OAuth callback sends; a hand-edited one reads as a sign-up.
+  // The OAuth callback sends these reasons; a hand-edited reason reads as a sign-up.
   params: { parse: (params) => ({ reason: z.enum(['connect', 'signup']).catch('signup').parse(params.reason) }) },
   validateSearch: emailVerificationRouteSearchParamsSchema,
   head: () => pageHead(i18n.t('c:email_verification')),

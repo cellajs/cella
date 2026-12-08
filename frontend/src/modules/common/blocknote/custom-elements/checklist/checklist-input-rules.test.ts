@@ -6,7 +6,7 @@ import { checkedExtension } from '~/modules/common/blocknote/custom-elements/che
 
 const mounted: { unmount: () => void }[] = [];
 
-/** Mounts an editor holding one paragraph with the cursor at its end; input rules and keymaps need a view. */
+/** Mounts an editor holding one paragraph: input rules and keymaps need a view. */
 const mountWithParagraph = (content: string) => {
   const editor = BlockNoteEditor.create({ schema: customSchema, extensions: [checkedExtension()] });
   mounted.push(editor);

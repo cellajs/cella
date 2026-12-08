@@ -1,9 +1,8 @@
 import { hierarchy } from 'shared';
 
 /**
- * The id columns of the channels an app requires an attachment to live in below the organization, and the home its rows
- * splice into: a create body is parsed before it is sent. None in the template, whose rows live in the organization.
- * Kept out of test-setup.ts: `vi.mock('shared')` factories import that file, and this one imports `shared`.
+ * Channel ids an app requires on an attachment below the organization: a create body is parsed before sending.
+ * Kept out of test-setup.ts: `vi.mock('shared')` factories import that file, and this file imports `shared`.
  */
 export const requiredAttachmentHome = (organizationId: string) => {
   const nullable = hierarchy.getNullableAncestors('attachment');

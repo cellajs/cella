@@ -12,18 +12,15 @@ import { excludingRangeReads, refetchRefusedAfterHold } from '~/query/realtime/f
 import { syncStore } from '~/query/realtime/sync-store';
 import type { PageParam, QueryData } from '~/query/types';
 
-/**
- * Where a canonical list lives: its read is checked against this scope's cursor, and a range read is narrowed to it. Only
- * a home list, or the organization's list that spans homes, passes one: a range row cannot be checked against a server filter.
- */
+/** Passed only for a home list or an org list spanning homes: a range row cannot be checked against a server filter. */
 interface SyncedListScope {
   organizationId: string;
   tenantId: string;
-  /** The home channel the list holds; none for an org-homed list or one that spans homes. */
+  /** Absent for an org-homed list or a list that spans homes. */
   channelId?: string;
 }
 
-/** The query's context as a synced list's read gets it; its `signal` never aborts. */
+/** Query context of a synced list's read; its `signal` never aborts. */
 interface ListReadContext<TKey> {
   client: QueryClient;
   queryKey: TKey;
@@ -47,16 +44,16 @@ type PagedListOptions<T extends { queryKey: QueryKey }> = {
 };
 type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ queryKey: QueryKey }>;
 
-/** The read's signal: query-core cancels a read that took the query's own signal once its last screen leaves. */
+/** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */
 const neverAborted = new AbortController().signal;
 
-/** The newest read of each canonical list, by query hash: an older read's range loop stops once a newer one starts. */
+/** The newest read's token per query hash: an older read's range loop stops once a newer read starts. */
 const newestReads = new Map<string, object>();
 
-/** A canonical read whose overlapped changes could not be read: it fails, so the cache keeps its patched list, marked, and no toast shows. */
+/** Fails a read whose overlapped changes could not be read: the cache keeps its patched list, marked, with no toast. */
 class OverlappedChangesError extends Error {}
 
-/** The rows of the entity type's pending mutations, and of those the ones a delete removes. */
+/** Ids of rows with a pending mutation; `deleted` holds those a pending delete removes. */
 interface PendingRows {
   ids: Set<string>;
   deleted: Set<string>;
@@ -71,16 +68,15 @@ const union = (a: PendingRows, b: PendingRows): PendingRows => ({
   deleted: new Set([...a.deleted, ...b.deleted]),
 });
 
-/** A live range row belongs to a home list when it is homed there, and to a list that spans homes always. */
 function fitsList(entityType: ProductEntityType, queryKey: QueryKey, row: ItemData): boolean {
   const { deletedAt } = asRecord(row);
   if (typeof deletedAt === 'string' && deletedAt.length > 0) return false;
-  // A home key ends with its channel's id (`createEntityKeys`), a key that spans homes with its filters.
+  // A home key ends with its channel's id (`createEntityKeys`); a key that spans homes ends with its filters.
   const [, , , homeChannelId] = queryKey;
   return typeof homeChannelId !== 'string' || hierarchy.resolveDeepestAncestorId(entityType, row) === homeChannelId;
 }
 
-/** The read with a later range applied: a range row replaces its copy or enters where it fits, and leaves where it no longer does. */
+/** Applies a range read after `read`: range rows replace their copies and leave where they no longer fit. */
 function withRange(read: List, rows: ItemData[], fits: (row: ItemData) => boolean): List {
   if (!rows.length) return read;
   const ranged = new Map(rows.map((row) => [row.id, row]));
@@ -94,11 +90,7 @@ function withRange(read: List, rows: ItemData[], fits: (row: ItemData) => boolea
   return { ...read, results: [...entered, ...results], totalSize: read.totalSize + entered.length + results.length - read.results.length };
 }
 
-/**
- * The rows the scope's cursor moved past since `afterSeq`, read a chunk at a time and again from the cursor each time it
- * moved meanwhile, until it stops or `isCurrent` says a newer read or a cancel replaced this one.
- * @throws {OverlappedChangesError} When a range read fails or answers rows outside its range.
- */
+/** Reads the rows the scope's cursor moves past after `afterSeq`, until the cursor stops or `isCurrent` turns false. */
 async function readOverlapped(
   entityType: ProductEntityType,
   scope: SyncedListScope,
@@ -119,7 +111,7 @@ async function readOverlapped(
     if (rowOutsideRange(answer.results, query)) throw new OverlappedChangesError('A range read answered rows outside its range');
     for (const row of answer.results) ranged.set(row.id, row);
 
-    // A canonical read reads on past a full chunk of a list it holds whole: each row change has a position of its own, so it continues after its newest row.
+    // After a full chunk, the next starts after its newest row: each row change has a position of its own.
     const full = answer.results.length >= syncChunkSize;
     const newest = Math.max(fromSeq, ...answer.results.flatMap((row) => seqOf(row) ?? []));
     if (full && newest === fromSeq) throw new OverlappedChangesError('A full range chunk carried no positions');
@@ -130,7 +122,7 @@ async function readOverlapped(
   return [...ranged.values()];
 }
 
-/** Marks a list for a refetch once query-core has cached `list`: a queryFn cannot mark its own result, whose success clears the mark. */
+/** Marks the query once `list` is cached: a success clears any mark the queryFn set on its own result. */
 function markOnceCached(client: QueryClient, queryHash: string, list: List): void {
   // A cache listener runs within the success that caches the read; a microtask from the queryFn runs before it.
   const unsubscribe = client.getQueryCache().subscribe((event) => {
@@ -143,9 +135,8 @@ function markOnceCached(client: QueryClient, queryHash: string, list: List): voi
 }
 
 /**
- * Reads a canonical list and merges the changes the scope's cursor moved past while it ran, whose patches the read's result
- * overwrites. The range starts at the cursor the read started at, 0 before the scope's first catchup.
- * @throws {OverlappedChangesError} When the overlapped changes cannot be read and the list has data, which the failed read keeps.
+ * Reads a canonical list and merges the changes it overlapped: caching the read would overwrite their patches.
+ * @throws {OverlappedChangesError} When those changes cannot be read and the list has data; the cache keeps that data.
  */
 async function readAgainstDeltas(
   client: QueryClient,
@@ -163,7 +154,7 @@ async function readAgainstDeltas(
     const startCursor = syncStore.getState().getScopeSeq(scope.organizationId, scope.channelId, entityType);
     const data = await read();
     if (syncStore.getState().getScopeSeq(scope.organizationId, scope.channelId, entityType) <= startCursor) return data;
-    // The chase holds the scope's range reads: of those, only one already in flight moves the cursor on, and a second pass reads to it.
+    // Holds the scope's other range reads: only one already in flight can move the cursor, and the loop reads on to it.
     const chase = () => readOverlapped(entityType, scope, startCursor, isCurrent);
     const rows = await excludingRangeReads(entityType, scope.organizationId, chase).catch((error) => {
       // A list with no data takes the read and a mark, the engine's answer to a range it cannot read.
@@ -178,10 +169,8 @@ async function readAgainstDeltas(
 }
 
 /**
- * The read with each row a mutation held when the read started or ends as the cache holds it: the cached row, which a
- * settle has replaced with the stored one, and none where a delete removed it. A row the cache lacks for another mutation
- * stays as read. A whole list also takes back every cached row of such a mutation that the read lacks, such as an
- * optimistic create; a page does not, or every page would. A list with no data takes the read.
+ * Each row of a mutation pending at the read's start or end keeps its cached copy; a row a delete removed stays out.
+ * A whole list also takes back cached rows of those mutations the read lacks; a page does not, or every page would.
  */
 function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, wholeList: boolean): List {
   const cached = client.getQueryData(queryKey);
@@ -202,7 +191,7 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
   return { ...read, results: [...takenBack, ...results], totalSize: read.totalSize + takenBack.length - hidden.size };
 }
 
-/** Settles as `read` does. A list on screen the read budget refused reads again once the budget has reads left, as after a refused range read. */
+/** Rethrows; a list on screen that the read budget refused reads again once the budget has reads left. */
 async function rereadWhenRefused(read: () => List | Promise<List>): Promise<List> {
   try {
     return await read();
@@ -212,10 +201,10 @@ async function rereadWhenRefused(read: () => List | Promise<List>): Promise<List
   }
 }
 
-/** A reader that mounts refetches a marked list whatever the global `refetchOnMount`: the mark says the list is incomplete, and `syncStaleTime` keeps a fresh one as it is. */
+/** A marked list is incomplete: it refetches on mount even when the global `refetchOnMount` is false. */
 const refetchOnMount = true;
 
-/** A synced product list's options, as the module builds them, with the sync engine's read rules; a canonical list passes its `scope`. */
+/** Adds the sync engine's read rules to a product list's options; a canonical list passes its `scope`. */
 export function syncedListOptions<T extends ListOptions<T>>(options: T, scope?: SyncedListScope): T;
 export function syncedListOptions<T extends PagedListOptions<T>>(options: T): T;
 export function syncedListOptions(options: AnyListOptions, scope?: SyncedListScope): AnyListOptions {

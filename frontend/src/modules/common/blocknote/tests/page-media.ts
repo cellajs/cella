@@ -49,7 +49,7 @@ const install = () => {
     }
 };
 
-/** Every address matching `matching` that a media element of the page document is given from now on, each a request; empty the list to start over. */
+/** Records each address matching `matching` that a page media element is given; empty the list to start over. */
 export const watchPageMedia = (matching: RegExp): string[] => {
   if (!pattern) install();
   pattern = matching;

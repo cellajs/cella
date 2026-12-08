@@ -21,13 +21,13 @@ interface SeenBatch {
 
 const flushIntervalMs = appConfig.mode === 'development' ? 10 * 1000 : 60 * 1000;
 
-/** Cap on persisted flushed IDs, evicting oldest first (Sets iterate in insertion order). Evicted IDs may be re-sent; markSeen skips duplicates. */
+/** Evicts oldest first; an evicted id may be sent again, and `markSeen` skips duplicates. */
 const flushedIdsMax = 10_000;
 
 const batchKey = (organizationId: string, productType: ProductEntityType) => `${organizationId}:${productType}`;
 
 const pending = new Map<string, SeenBatch>();
-/** Ids of a flush whose request has not answered: in neither `pending` nor `flushedIds`, yet seen here. */
+/** Ids of a flush whose request has not answered: in neither `pending` nor `flushedIds`, yet seen on this client. */
 const inFlight = new Set<string>();
 let flushIntervalId: ReturnType<typeof setInterval> | null = null;
 
@@ -38,11 +38,11 @@ interface SeenStoreState {
   startFlushInterval: () => void;
   stopFlushInterval: () => void;
   flush: () => Promise<void>;
-  /** Reset in-memory state to initial (call on sign-out; persisted data lives in localUserDb). */
+  /** Resets the in-memory state; persisted data lives in `localUserDb`. */
   reset: () => void;
 }
 
-/** Seen entities queued from IntersectionObserver, batch-flushed to `markSeen`; pending IDs stay in memory, confirmed IDs persist. */
+/** Seen entities, flushed to `markSeen` in batches; pending ids stay in memory, and only confirmed ids persist. */
 export const seenStore = createStore<SeenStoreState>()(
   devtools(
     persist(
@@ -148,7 +148,6 @@ export const seenStore = createStore<SeenStoreState>()(
   ),
 );
 
-/** True when this client saw the entity (flushed, in flight or still queued); store internals stay private behind this accessor. */
 export function isSeenLocally(entityId: string): boolean {
   if (seenStore.getState().flushedIds.has(entityId) || inFlight.has(entityId)) return true;
   for (const batch of pending.values()) if (batch.productIds.has(entityId)) return true;

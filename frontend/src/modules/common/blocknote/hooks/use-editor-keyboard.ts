@@ -7,11 +7,11 @@ interface UseEditorKeyboardOptions {
   editor: CustomBlockNoteEditor;
   onEscape?: () => void;
   onCmdEnter?: () => void;
-  /** Commits the current document; the caller decides what that writes, and whether an empty document counts. */
+  /** The caller decides what a commit writes and whether an empty document counts. */
   commit: () => void;
 }
 
-/** Wraps a selection in brackets or quotes; Escape and Cmd/Ctrl+Enter commit, then call their callback; Cmd+Enter does not bubble to a form. */
+/** Wraps a selection in brackets or quotes; Escape and Cmd/Ctrl+Enter commit, and Cmd+Enter never reaches a form. */
 export function useEditorKeyboard({ editor, onEscape, onCmdEnter, commit }: UseEditorKeyboardOptions): KeyboardEventHandler {
   return (event) => {
     const { metaKey, ctrlKey, key } = event;

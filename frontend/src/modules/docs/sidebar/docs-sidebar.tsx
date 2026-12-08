@@ -17,7 +17,6 @@ import { Button } from '~/modules/ui/button';
 import { SidebarContent } from '~/modules/ui/sidebar';
 import { useUserStore } from '~/modules/user/user-store';
 
-/** Sidebar section with the docs pages tree (plus the admin manage-pages shortcut). */
 function PagesSection({ label }: { label: string }) {
   const { t } = useTranslation();
   const isSystemAdmin = useUserStore((state) => state.isSystemAdmin);
@@ -84,7 +83,6 @@ function LinksSection({ label }: { label: string }) {
 
 const sectionComponents = { apiReference: ApiReferenceSection, pages: PagesSection, links: LinksSection };
 
-/** The sections `docsConfig` lists, in their array order; one with `visible: false` is left out. */
 export function DocsSidebar() {
   const { t } = useTranslation();
   const searchTriggerRef = useRef<HTMLButtonElement>(null);

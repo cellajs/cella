@@ -54,7 +54,7 @@ function CreateOrganizationForm({ dialog: isDialog, callback }: CreateOrganizati
     callback?.({ data: createdOrganization, status: 'success' });
   };
 
-  // 1 tenant = 1 organization: the submit mints a fresh tenant, then creates the organization in it.
+  // Each organization lives in a tenant of its own.
   const onSubmit = async (values: FormValues) => {
     let tenantId: string;
     try {
@@ -111,7 +111,6 @@ function CreateOrganizationForm({ dialog: isDialog, callback }: CreateOrganizati
   );
 }
 
-/** Opens the create dialog; `onCreated` receives the saved organization. */
 export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated?: (organization: Organization) => void) {
   const title = i18n.t('c:create_resource', { resource: i18n.t('c:organization') });
   const callback = (args: CallbackArgs<Organization>) => {

@@ -17,8 +17,7 @@ export function renderHeaderCell<R, SR>({ column, sortDirection }: RenderHeaderC
     );
   }
 
-  // Below 6rem the icon takes the name's place; the name moves to the header's tooltip and stays for screen readers.
-  // Only an icon header is a container: its zero intrinsic width would leave a name out of a column's fit-to-content.
+  // Only an icon header is a container: zero intrinsic width would leave the name out of a column's fit-to-content.
   return (
     <div className="@container w-full min-w-0">
       <div className={cn('group flex min-w-0 items-center gap-2', column.sortable && 'cursor-pointer')}>

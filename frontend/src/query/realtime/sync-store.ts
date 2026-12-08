@@ -10,7 +10,7 @@ import { idbKvStorage } from '~/query/idb-kv-storage';
 interface OrgSyncState {
   /** Org-slot cursors by entity type. */
   seqs: Record<string, number>;
-  /** Versions of the organization's versioned signals by type, as the last catchup returned them; absent in a store persisted before them. */
+  /** Versions of the organization's versioned signals by type; absent in a store an older bundle persisted. */
   signals?: Record<string, number>;
   /** Cursors of the channels below the organization, by channel id and then entity type. */
   channels: Record<string, Record<string, number>>;
@@ -23,49 +23,37 @@ interface SyncStoreState {
   generation: number | null;
   /** When this device last processed a catchup, on its own clock in epoch ms; null before the first. */
   caughtUpAt: number | null;
-  /** When this device refetches its synced cache after a start over, on its own clock in epoch ms; null when none waits. */
+  /** When the synced cache refetches after a start over, in epoch ms on this device's clock; null when none is due. */
   refetchDueAt: number | null;
   orgs: Record<string, OrgSyncState>;
 
   /**
-   * Takes the generation a catchup answered with. Another one than the client held means the server corrected or
-   * rebuilt its books: every cursor goes back to 0, so the catchup that follows stores the frontiers as baselines, and the
-   * refetch is due at this client's random share of `spreadWindowMs`, the window the server sized for the audience that
-   * hears of the generation at the same moment. The signal versions go too: books rebuilt from lost counters count them
-   * again from 0, and a stored version the new count reaches would hide its runs, so each runs once now.
+   * A changed generation means corrected or rebuilt books, signal counts included: cursors and signal versions reset.
    * @returns true when the cursors were reset: never for the first generation a client takes.
    */
   adoptGeneration: (generation: number, spreadWindowMs: number) => boolean;
-  /**
-   * Starts over when this device last caught up longer than `awayMs` ago: the server may have removed tombstones it
-   * never read, so every cursor goes back to 0, as for a new generation, and the refetch is due at once.
-   * @returns true when the cursors were reset.
-   */
+  /** Starts over after `awayMs` without a catchup: the server may have removed tombstones this device never read. */
   startOverIfAway: (awayMs: number) => boolean;
   markCaughtUp: () => void;
   markRefetched: () => void;
   /** Creates the org entry the next catchup declares views for. */
   trackOrg: (organizationId: string) => void;
-  /** Drop a stale org from the persisted store; orgs are otherwise never pruned and each one costs entity-type views in every catchup body. */
+  /** Orgs are pruned only here; each stored org costs a view per entity type in every catchup body. */
   removeOrg: (organizationId: string) => void;
   setOrgSeq: (organizationId: string, entityType: ProductEntityType, seq: number) => void;
   getOrgSeq: (organizationId: string, entityType: ProductEntityType) => number;
   setSignalVersion: (organizationId: string, type: string, version: number) => void;
   getSignalVersion: (organizationId: string, type: string) => number;
   /**
-   * Takes the version of a signal whose live handlers ran, so the next catchup does not run it again. Only the next
-   * version is taken: a gap (a frame lost to a stream break, a signal of a channel this tab cannot read, a version a
-   * cascade moved, a frame without a version, a handler that threw) leaves the run to the next catchup. A catchup answer
-   * read before a version taken here sets it back, and the signal runs at most twice more: nothing is lost.
+   * Takes only the next version whose live handlers ran, which the next catchup skips; a gap leaves the run to catchup.
+   * An older catchup answer may set the version back: the signal then runs at most twice more, and is never lost.
    */
   noteHeardSignal: (organizationId: string, type: string, version: number) => void;
   setChannelSeq: (organizationId: string, channelId: string, entityType: ProductEntityType, seq: number) => void;
   getChannelSeq: (organizationId: string, channelId: string, entityType: ProductEntityType) => number;
-  /** How far a scope has read: the further of the organization's cursor, which catchup moves, and its channel's, which the stream's ranges move. */
+  /** The higher of the org cursor, which catchup moves, and the channel cursor, which stream ranges move. */
   getScopeSeq: (organizationId: string, channelId: string | null | undefined, entityType: ProductEntityType) => number;
-  /** Moves the cursor of a scope's channel, or the organization's for a scope without one. */
   setScopeSeq: (organizationId: string, channelId: string | null | undefined, entityType: ProductEntityType, seq: number) => void;
-  /** Build the view-driven catchup body: one org view per (org, entityType). */
   getCatchupViews: (entityTypes: readonly ProductEntityType[]) => CatchupView[];
   reset: () => void;
 }
@@ -77,13 +65,10 @@ const initStore: Pick<SyncStoreState, 'generation' | 'caughtUpAt' | 'refetchDueA
   orgs: {},
 };
 
-/** The server's cap on catchup views (`streamCatchupBodySchema`): a longer body fails the SDK's validation, and with it the whole catchup. */
+/** Matches the cap in `streamCatchupBodySchema`: a longer body fails SDK validation, and with it the whole catchup. */
 const maxCatchupViews = 256;
 
-/**
- * Puts every org and channel cursor back at 0 and records when the synced cache refetches. Signal versions stay: across
- * an absence they only count up, so the next catchup runs only the handlers of signals sent meanwhile.
- */
+/** Signal versions stay: they only count up across an absence, and catchup runs only the signals sent meanwhile. */
 function resetCursors(state: Pick<SyncStoreState, 'orgs' | 'refetchDueAt'>, refetchDueAt: number): void {
   for (const org of Object.values(state.orgs)) {
     for (const entityType of Object.keys(org.seqs)) org.seqs[entityType] = 0;
@@ -97,7 +82,6 @@ function ensureOrg(orgs: Record<string, OrgSyncState>, organizationId: string): 
   return orgs[organizationId];
 }
 
-/** This user's sync cursors, persisted: the org and channel sequences. */
 export const syncStore = createStore<SyncStoreState>()(
   devtools(
     persist(
@@ -162,7 +146,7 @@ export const syncStore = createStore<SyncStoreState>()(
             org.signals[type] = version;
           }),
 
-        // Org-homed channel views arrive with channelId === organizationId live but at org level in catchup; both normalize to the org slot so they share one caught-up cursor.
+        // Org-homed views arrive live with channelId === organizationId: they share the org slot catchup moves.
         setChannelSeq: (organizationId, channelId, entityType, seq) =>
           set((state) => {
             const org = ensureOrg(state.orgs, organizationId);
@@ -189,12 +173,12 @@ export const syncStore = createStore<SyncStoreState>()(
               views.push({
                 organizationId,
                 productType,
-                // Only the org slot proves org-wide ingestion, since child-channel cursors cover their own subtree; 0 means no baseline, so catchup stores the frontier and route loaders supply data.
+                // Only the org slot covers the whole org; 0 means no baseline, and catchup stores the frontier.
                 cursor: org.seqs[productType] ?? 0,
               });
             }
           }
-          // A partial sync beats none: the dropped views do not advance this cycle, and org pruning keeps this unreachable.
+          // A partial sync beats none: the dropped views do not advance, and org pruning keeps this unreachable.
           if (views.length > maxCatchupViews) {
             console.warn(`[SyncStore] Catchup views truncated ${views.length} → ${maxCatchupViews}; sync coverage is partial`);
             return views.slice(0, maxCatchupViews);

@@ -12,25 +12,24 @@ interface RenderExpandToggleProps {
   depth?: number;
   isLastChild?: boolean;
   parentIsLastChild?: boolean;
-  /** Its final level draws thin and hollow */
+  /** Number of levels; rows on the last level draw thin and hollow */
   maxDepth?: number;
   tabIndex?: number;
   label?: string;
   onToggle: () => void;
 }
 
-// Connector geometry. All values are in SVG user units == cell pixels (the SVG has no scaling).
+// Connector geometry in viewBox units, which equal cell pixels on desktop.
 
 /** Column width in px. Must match the column factory's `width`. */
 const col = 36;
 const cx = col / 2;
-/** Horizontal offset of the depth-1 ("solid") and depth-2 ("thin") tracks from center. */
 const trackOffset = 4;
 const solidX = cx - trackOffset;
 const thinX = cx + trackOffset;
 const strokeSolid = 2;
 const strokeThin = 1;
-/** Half-height of the size-5 (20px) chevron button; elbows stop this far from row center so the chevron cannot clip the curve. */
+/** Half the `size-5` chevron's height; elbows stop this far from the row center to clear the chevron. */
 const chevronHalf = 10;
 
 interface ConnectorPath {
@@ -52,15 +51,15 @@ interface ConnectorGeometry {
 /** Draw a vertical-tangent elbow from the previous row's track to the chevron's unclipped top edge. */
 function elbowAbovePath(xStart: number, xEnd: number, rowHeight: number): string {
   const yEnd = rowHeight / 2 - chevronHalf;
-  const yStem = yEnd / 2; // stem from top to half-way to the chevron edge
+  const yStem = yEnd / 2;
   const midY = (yStem + yEnd) / 2;
   return `M ${xStart} 0 V ${yStem} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yEnd}`;
 }
 
-/** Mirror of {@link elbowAbovePath} for the bottom half. */
+/** Mirror of `elbowAbovePath` for the bottom half. */
 function elbowBelowPath(xStart: number, xEnd: number, rowHeight: number): string {
   const yStart = rowHeight / 2 + chevronHalf;
-  const yStem = (yStart + rowHeight) / 2; // curve occupies upper half of remaining lower-half-row
+  const yStem = (yStart + rowHeight) / 2;
   const midY = (yStem + yStart) / 2;
   return `M ${xStart} ${yStart} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yStem} V ${rowHeight}`;
 }
@@ -70,7 +69,6 @@ function buildConnectorPaths(g: ConnectorGeometry): ConnectorPath[] {
   const H = g.rowHeight;
   const yMid = H / 2;
 
-  // Continuous depth-1 trunk through deeper rows so depth-1 siblings stay connected.
   if (g.parentTrunkContinues) paths.push({ d: `M ${solidX} 0 V ${H}`, thin: false });
 
   if (g.showLineAbove) {
@@ -83,7 +81,6 @@ function buildConnectorPaths(g: ConnectorGeometry): ConnectorPath[] {
     paths.push({ d: g.hasChildren ? elbowBelowPath(cx, x, H) : `M ${x} ${yMid} V ${H}`, thin: g.lineBelowIsThin });
   }
 
-  // Lower-half solid trunk on an expanded parent with children on the thin track, keeping the depth-1 line continuous to the next sibling.
   if (g.solidTrunkBelow) paths.push({ d: elbowBelowPath(cx, solidX, H), thin: false });
 
   return paths;
@@ -110,10 +107,10 @@ export function RenderExpandToggle({
 
   const isDeepest = maxDepth !== undefined && depth >= maxDepth - 1;
   const childIsDeepest = maxDepth !== undefined && depth + 1 >= maxDepth - 1;
-  // Thinness matches whatever the below-line joins: children when expanded, otherwise the next sibling.
+  // The line below is as thin as the row it joins: the first child when expanded, else the next sibling.
   const lineBelowIsThin = hasChildren && expanded ? childIsDeepest : isDeepest;
   const lineAboveIsThin = isDeepest;
-  // Keeps the depth-1 trunk continuous through deepest rows while its ancestor still has siblings to come.
+  // Keeps the depth-1 trunk continuous through a deepest row while its parent has siblings below.
   const parentTrunkContinues = isDeepest && !parentIsLastChild;
   // Keeps the centered trunk continuous to the next sibling when children sit on the thin track.
   const solidTrunkBelow = hasChildren && expanded && !isLastChild && childIsDeepest;
@@ -132,7 +129,7 @@ export function RenderExpandToggle({
   return (
     <span className="relative flex size-full items-center justify-center">
       {paths.length > 0 && (
-        // Connectors stretch to the rendered cell for mobile row and rem scaling; the viewBox keeps desktop drawing coordinates.
+        // Stretches to the cell for mobile rows and rem scaling; the viewBox keeps desktop coordinates.
         <svg
           aria-hidden
           className="text-input pointer-events-none absolute inset-0 size-full"
@@ -178,7 +175,7 @@ export function RenderExpandToggle({
           <ChevronRightIcon className={cn('opacity-70 transition-transform', expanded && 'rotate-90')} />
         </Button>
       ) : depth > 0 ? (
-        // Deepest leaf bullets ride the thin track (4px right of center), inner-leaf bullets the solid track (4px left).
+        // Bullet offsets of 4px match `trackOffset`: thin track for the deepest leaves, solid for inner leaves.
         isDeepest ? (
           <span
             aria-hidden

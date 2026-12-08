@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { downloadFile } from '~/lib/export';
 import { toaster } from '~/modules/common/toaster/toaster';
 
-/** Saves a URL as a file, named `file` when unnamed. No URL or a failed fetch shows an error toast. */
 export function useDownloader() {
   const [isInProgress, setIsInProgress] = useState(false);
 

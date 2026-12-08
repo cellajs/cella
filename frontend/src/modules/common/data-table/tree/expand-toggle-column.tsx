@@ -4,7 +4,6 @@ import { useTreeContext } from '~/modules/common/data-table/tree/tree-context';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { cn } from '~/utils/cn';
 
-/** Minimal row contract this column reads; any {@link buildTree} output satisfies it. */
 type AnyTreeRow = TreeRow<{ id: string }>;
 
 /** Separate component so `useTreeContext()` runs inside a React render, not in the renderCell callback. */
@@ -31,7 +30,6 @@ const column: ColumnOrColumnGroup<AnyTreeRow> = {
   width: 36,
   minWidth: 36,
   maxWidth: 36,
-  // Focus ring moves to the toggle button; leaf rows keep the cell outline.
   cellClass: (row) =>
     cn(
       'justify-center p-0',
@@ -41,6 +39,6 @@ const column: ColumnOrColumnGroup<AnyTreeRow> = {
   renderCell: ({ row, tabIndex }) => <ExpandToggleCell row={row} tabIndex={tabIndex} />,
 };
 
-/** Drop-in tree-table column using {@link TreeProvider} handlers and rows from {@link useTreeRows}. */
+/** Needs a `TreeProvider` above it and rows from `useTreeRows`. */
 // biome-ignore lint/suspicious/noExplicitAny: column is structurally compatible with any TreeRow<T>; the cast keeps consumers from needing a factory.
 export const ExpandToggleColumn = column as ColumnOrColumnGroup<any>;

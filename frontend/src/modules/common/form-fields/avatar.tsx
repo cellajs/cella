@@ -13,7 +13,7 @@ interface AvatarFormFieldProps {
   name: string;
   label: string;
   entity: AvatarEntity & { entityType: EntityType };
-  /** Stores a logo under the organization's prefix, so deleting the organization removes it; omitted for a profile picture. */
+  /** Stores a logo under the organization's prefix, removed with the organization. Absent for a profile picture. */
   organizationId?: string;
 }
 

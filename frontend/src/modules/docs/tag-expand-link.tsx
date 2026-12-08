@@ -14,7 +14,7 @@ interface TagExpandLinkProps extends Pick<LinkProps, 'to' | 'search' | 'hash'> {
   onClick?: () => void;
 }
 
-/** The chevron rotates in place when the section toggles, so the turn animates; the spinner takes its place while details load. */
+/** The chevron rotates in place when the section toggles, to animate the turn. */
 export function TagExpandLink({ isOpen, tagName, loading, to, search, hash, onMouseEnter, onClick }: TagExpandLinkProps) {
   const { t } = useTranslation();
   const text = isOpen ? t('c:hide_details') : t('c:show_details');

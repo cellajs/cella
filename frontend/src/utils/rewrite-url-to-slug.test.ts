@@ -5,7 +5,7 @@ import { rewriteUrlToSlug } from '~/utils/rewrite-url-to-slug';
 
 const slugs: Record<string, string> = { 'org-1': 'acme' };
 
-/** A layout that rewrites its own param from an id, with a page below it, as the organization layout sits above a channel's. */
+/** A layout that rewrites its param from an id, like the organization layout above a channel page. */
 function createTestRouter(url: string) {
   const rootRoute = createRootRoute();
   const layoutRoute = createRoute({

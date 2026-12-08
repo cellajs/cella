@@ -1,5 +1,4 @@
-/* The letter slot of ProductRef: the letter at rest, a link icon on hover or keyboard focus, a check drawn in once copied.
-   The letter stays in the text and the number reads as plain code. The icons lie centred over it, a little wider than its cell. */
+/* ProductRef's letter slot: the icons lie centred over the letter, which stays in the text. */
 [data-ref-slot] {
   position: relative;
   display: inline-block;
@@ -27,7 +26,7 @@
   opacity: 0;
 }
 
-/* pathLength 1: the stroke draws from 1 to 0. Leaving, it fades first and resets after, so it never un-draws. */
+/* The path has pathLength 1. Its stroke resets only after the check fades out: it never visibly un-draws. */
 [data-ref-check] path {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
@@ -54,7 +53,7 @@
   }
 }
 
-/* Unlayered, so it outranks the button's hover utility */
+/* Unlayered to outrank the button's hover utility */
 [data-product-ref][data-copied] {
   color: var(--success);
 }

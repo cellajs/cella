@@ -10,7 +10,6 @@ import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import type { IconComponent } from '~/modules/common/icons/types';
 
-/** The backend route that starts an SSO round trip: pinned to an institution's connection, or at a federation at large. */
 export const ssoStartUrl = (
   target: { connectionId: string } | { federation: string },
   { kind = 'auth', redirectPath }: { kind?: 'auth' | 'connect'; redirectPath?: string | null } = {},
@@ -37,7 +36,7 @@ interface SsoAlternatives {
   isLoading: boolean;
 }
 
-/** The institution ways in, none with the strategy off; an invitation in hand resumes on the confirm step: SSO never runs the invite flow. */
+/** An invitation in hand resumes on the confirm step after SSO: SSO never runs the invite flow. */
 export function useSsoAlternatives(connectionId?: string, federations: GetAuthHealthResponse['federations'] = []): SsoAlternatives {
   const { t } = useTranslation();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
@@ -59,7 +58,7 @@ export function useSsoAlternatives(connectionId?: string, federations: GetAuthHe
   return {
     institution,
     isLoading,
-    // The generic entrance of the federation the context already names would lead to the same institution.
+    // The federation of the connection in context would lead to the same institution.
     federations: federations
       .filter((federation) => federation.key !== contextual?.federation.key)
       .map((federation) => {

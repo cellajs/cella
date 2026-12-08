@@ -3,11 +3,11 @@ import { Button, type ButtonProps } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 interface CancelButtonProps extends ButtonProps {
-  /** Shows the button; for a clean form it keeps its place unseen, except in a `FormActions` row, where the submit button takes it. */
+  /** False hides the button but keeps its space; in a `FormActions` row the submit button takes that space. */
   dirty: boolean;
 }
 
-/** A form's cancel button, shown once the form has changes; in a `FormActions` row on a phone it slides in and out. */
+/** Slides in and out in a `FormActions` row on a phone. */
 export function CancelButton({ dirty, className, ...props }: CancelButtonProps) {
   const { t } = useTranslation();
 

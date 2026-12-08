@@ -6,7 +6,7 @@ import { invalidateNotifications } from '~/modules/notification/query';
 import { localUserStorageReady } from '~/query/local-user-storage';
 import { getProductRoute } from '~/utils/channel-route';
 
-/** The link alone names the route, since the notification may be gone (90-day retention); marking read never delays the redirect. */
+/** Routes from the link alone: the notification may be gone. Marking it read never delays the redirect. */
 export async function notificationLinkBeforeLoad(search: NotificationLinkSearch): Promise<never> {
   if (search.nid) {
     void markNotificationsRead({ body: { ids: [search.nid] } })

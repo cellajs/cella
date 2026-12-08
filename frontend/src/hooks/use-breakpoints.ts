@@ -4,8 +4,7 @@ import { appConfig } from 'shared';
 const breakpoints: { [key: string]: string } = appConfig.theme.screenSizes;
 const sortedBreakpoints = Object.keys(breakpoints).sort((a, b) => Number.parseInt(breakpoints[a], 10) - Number.parseInt(breakpoints[b], 10));
 
-// One media query per breakpoint keeps JS in step with the CSS `md:` variants; on mobile `window.innerWidth` can follow the
-// visual viewport (pinch zoom, overflowing content). jsdom has no matchMedia, so tests read innerWidth.
+// Media queries track the CSS variants, which `innerWidth` can miss on mobile; jsdom has no matchMedia
 const mediaQueries = new Map(
   sortedBreakpoints.map((breakpoint) => [breakpoint, window.matchMedia?.(`(min-width: ${breakpoints[breakpoint]})`) ?? null] as const),
 );
@@ -16,7 +15,6 @@ function matchesBreakpoint(breakpoint: string) {
   return window.innerWidth >= Number.parseInt(breakpoints[breakpoint], 10);
 }
 
-// Largest breakpoint whose min-width query matches; below the smallest threshold, the smallest (`xs`).
 function getMatchedBreakpoint() {
   let matched = sortedBreakpoints[0];
 

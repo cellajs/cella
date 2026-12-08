@@ -16,7 +16,7 @@ import { isNetworkError } from '~/query/offline/network-retry';
 import { createStxForCreate } from '~/query/offline/stx-utils';
 import { pause } from '~/utils/wait-for';
 
-/** What an export includes, each level adding to the one before it: only `files` stores the export on the server. */
+/** Each level includes the level before it; only `files` stores the export on the server. */
 export const exportLevels = ['data', 'documents', 'files'] as const;
 
 export type ExportLevel = (typeof exportLevels)[number];
@@ -25,7 +25,6 @@ const startRetryDelaysMs = [1000, 2000, 4000, 8000];
 
 const zipFileName = (definition: ExportDefinition) => `${safeFileName(definition.name)}.zip`;
 
-/** The refusal an API error stands for, or null for a failure of another kind. */
 function serverRefusalOf(error: unknown): ExportRefusal | null {
   if (!(error instanceof ApiError)) return null;
   const refused = (reason: ExportServerRefusal): ExportRefusal => ({ source: 'server', reason });
@@ -33,20 +32,17 @@ function serverRefusalOf(error: unknown): ExportRefusal | null {
   if (error.type === 'bundle_limit_reached') return refused('bundle_limit_reached');
   if (error.type === 'restrict_by_app') return refused('quota');
   if (error.type === 'bundle_state') return refused('bundle_state');
-  // A size the server reckons from the files' own rows, past caps the export's plan passed
+  // The server reckons sizes from the files' own rows: a volume the plan passed can still be too large
   if (error.type === 'invalid_request') {
     return refused(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
   }
   if (error.type === 'bundle_unavailable') return refused(error.reason === 'packer_refused' ? 'packer_unavailable' : 'bundle_unavailable');
-  // A start names no file it refuses: missing and unreadable alike
+  // A refused start names no file, and a missing file maps to `file_unreadable` too
   if (error.status === 404 && error.entityType === 'attachment') return refused('file_unreadable');
   return null;
 }
 
-/**
- * Whether a start may be sent again: another start of the volume holds the claim, or the answer never came, which the
- * server answers with the same upload target. A server without the keys to pack refuses for good.
- */
+/** A resent start gets the same upload target, and `bundle_unavailable` means the server lacks the keys to pack. */
 const isStartRetryable = (error: unknown) => {
   if (isNetworkError(error)) return true;
   if (!(error instanceof ApiError) || error.type === 'bundle_unavailable') return false;
@@ -113,10 +109,7 @@ async function startVolume(
   }
 }
 
-/**
- * Creates the bundle, then per volume, one after the other, starts it and uploads its text entries at once: the packer
- * drops a job whose uploads have not begun within about two minutes. The browser's part ends when the last upload is in.
- */
+/** Uploads right after each start: the packer drops a job whose uploads have not begun within about two minutes. */
 async function handOver(
   definition: ExportDefinition,
   volumes: BundleVolume[],
@@ -143,7 +136,7 @@ async function handOver(
   } catch (error) {
     const refusal = serverRefusalOf(error);
     if (refusal) return { kind: 'refused', refusal };
-    // The server may have stored it before the answer was lost
+    // The server may have stored the bundle before the answer was lost
     void discardBundle(context, bundleId).catch(() => undefined);
     throw error;
   }
@@ -162,12 +155,12 @@ async function handOver(
         signal,
         onUploaded: (done) => onProgress({ phase: 'uploading', volume: number, volumes: volumes.length, done, total }),
       });
-      // The packer holds them now: the memory goes before the next volume's text is read for upload
+      // The packer holds the entries now: emptying the arrays frees their memory before the next volume uploads
       volume.textEntries = [];
       volume.fileEntries = [];
     }
   } catch (error) {
-    // No half-built export stays behind: its delete also cancels the packing jobs that run
+    // No half-built export stays behind: deleting it also cancels its running packing jobs
     void discardBundle(context, bundle.id).catch(() => undefined);
     const refusal = signal.aborted ? null : serverRefusalOf(error);
     if (refusal) return { kind: 'refused', refusal };
@@ -192,28 +185,28 @@ async function plan(
     failedRows: content.sections.reduce((sum, { failedRows = 0 }) => sum + failedRows, 0),
   };
   const file = entries.find(isFileEntry);
-  // Nothing is stored for an export asked without files, even when its source yields one
+  // An export asked without files stores nothing, even when its source yields a file entry
   if (!includeFiles && file) return { kind: 'refused', refusal: { source: 'zip', reason: 'file_entry', path: file.path } };
 
   const finished = finishBundle(entries, content, file ? bundleLimits : browserZipLimits);
   if ('refusal' in finished) return { kind: 'refused', refusal: { source: 'plan', reason: finished.refusal, path: finished.path } };
 
   if (!file) {
-    // A late picker, after the reads: the click's activation has lapsed, and it may fall back to a download from memory
+    // After the reads the click's activation has lapsed: this picker may fall back to a download from memory
     const opened = target ?? (await openZipTarget(zipFileName(definition)));
     if (!opened) return { kind: 'not_saved' };
     return saveInBrowser(finished.volumes[0], opened, gaps, signal, onProgress);
   }
 
-  // The volumes hold every entry now: each lets go of its own once its uploads are in
+  // The volumes hold every entry now: emptying `entries` lets a volume's memory go once its uploads are in
   entries.length = 0;
   return handOver(definition, finished.volumes, gaps, signal, onProgress);
 }
 
 /**
- * Runs an export: without file entries the browser zips the text and nothing reaches the server, with them the server packs a stored export.
- * Called in a click's own task: an export without files opens its save picker before anything else.
- * @throws The signal's reason once it aborts, a `TextUploadError` or another failure, reported first; a stored export it made is deleted.
+ * Without file entries the browser zips the text and nothing reaches the server.
+ * Call in a click's own task: an export without files opens its save picker before anything else.
+ * @throws The signal's reason once it aborts, or the failure, reported first; a stored export it made is deleted.
  */
 export async function runExport(
   definition: ExportDefinition,

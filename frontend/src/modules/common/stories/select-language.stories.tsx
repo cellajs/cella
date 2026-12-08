@@ -10,7 +10,7 @@ const meta = { title: 'common/SelectLanguage', component: SelectLanguage, tags: 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// The app's own languages: with only one, every story shows it
+// The app's languages: an app with only one shows that language in every story
 const languages: Language[] = [...appConfig.languageCodes];
 const [first] = appConfig.languageCodes;
 const last = languages[languages.length - 1];

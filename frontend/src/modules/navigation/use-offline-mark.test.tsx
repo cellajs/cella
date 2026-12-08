@@ -7,7 +7,7 @@ import { useOfflineMark } from '~/modules/navigation/use-offline-mark';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Every value the hook rendered with, so a single stale frame shows up. */
+/** Every value the hook rendered with: a single stale frame shows up. */
 const frames: boolean[] = [];
 
 function Probe() {
@@ -23,7 +23,7 @@ const setVisible = (visible: boolean) =>
 
 let root: Root;
 
-// The blink after resume: no frame shows a mark decided before the tab was visible again, nor one within the resume grace.
+// The blink after resume: no frame shows the mark within the resume grace or from a decision made while hidden.
 describe('useOfflineMark', () => {
   beforeEach(() => {
     vi.useFakeTimers();

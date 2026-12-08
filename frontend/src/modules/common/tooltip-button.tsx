@@ -11,7 +11,6 @@ interface TooltipButtonProps {
   className?: string;
 }
 
-/** Whether a node renders text of its own; an icon-only trigger has none. */
 const hasText = (node: ReactNode): boolean =>
   Children.toArray(node).some(
     (child) =>
@@ -27,7 +26,7 @@ export function TooltipButton({
   className,
   hideWhenDetached,
 }: TooltipButtonProps) {
-  // An icon-only trigger takes its accessible name from the tooltip; visible text stays the name otherwise
+  // An icon-only trigger without an `aria-label` takes its accessible name from the tooltip
   const { 'aria-label': ownLabel, children: triggerContent } = children.props;
   const labelled = ownLabel !== undefined || hasText(triggerContent) ? children : cloneElement(children, { 'aria-label': toolTipContent });
 

@@ -46,7 +46,7 @@ export function PageAside<T extends PageAsideItem>({ tabs, className, autoFocus 
             data-spy-link={id}
             className={cn(
               'w-full justify-start',
-              // The ghost hover swaps the text color, so a destructive row restates its own
+              // The ghost hover swaps the text color: a destructive row restates its own
               destructive
                 ? 'text-destructive hover:text-destructive'
                 : 'text-muted-foreground focus-visible:text-foreground data-spy-active:text-foreground',

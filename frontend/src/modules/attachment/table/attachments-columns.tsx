@@ -119,7 +119,7 @@ export const useColumns = (channel: EnrichedChannel): ColumnOrColumnGroup<Attach
       placeholderValue: '-',
       renderCell: ({ row, isCellEditable }) => <DescriptionCell row={row} editable={isCellEditable} />,
       editable: canUpdate,
-      // The editor is the description sheet: entering edit mode opens it and leaves edit mode again.
+      // The editor is the description sheet: entering edit mode opens the sheet and leaves edit mode again.
       editorOptions: externalEditorOptions,
       renderEditCell: ({ row, onClose }) => <RenderExternalEditor onClose={onClose} open={(cell) => openDescriptionSheetFromCell(row.id, cell)} />,
     },

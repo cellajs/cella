@@ -8,7 +8,6 @@ import type { NavItemId } from '~/modules/navigation/types';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Card-colored; places a nav sheet beside the nav bar on sm+, at the screen edge without one; while keepNavOpen it trades its shadow for a border. */
 const navSheetClassName = cn(
   tw(
     'xs:max-w-nav-sheet sm:w-nav-sheet [--sheet-bg:var(--card)] max-sm:[--sheet-edge-shadow:0_0_2px_5px_rgba(0,0,0,0.1)] sm:z-90 sm:in-[.keep-nav-open]:border-r sm:in-[.keep-nav-open]:shadow-none dark:max-sm:[--sheet-edge-shadow:0_0_2px_5px_rgba(255,255,255,0.05)]',
@@ -18,17 +17,16 @@ const navSheetClassName = cn(
 
 type SheetOrganization = Pick<UserMenuItem, 'id' | 'name'>;
 
-/** Title and content key of a nav sheet. The key names the nav item only: the menu sheet fades between organizations itself. */
+/** The content key omits the organization: the menu sheet fades between organizations itself. */
 const navSheetIdentity = (id: NavItemId, organization?: SheetOrganization) => ({ title: organization?.name ?? i18n.t(`c:${id}`), contentKey: id });
 
 interface OpenNavSheetOptions {
   /** The organization the menu sheet shows alone. */
   organization?: SheetOrganization;
-  /** Opens over the menu sheet, for layouts with no nav bar to open it from: no bar at all, or a floating-nav page. */
+  /** Opens over the menu sheet, for a layout with no nav bar to open this sheet from. */
   stacked?: boolean;
 }
 
-/** Opens the sheet of nav item `id` with `content` and records that item as the one with its sheet open. */
 export function openNavSheet(
   id: NavItemId,
   content: ReactNode,
@@ -51,7 +49,7 @@ export function openNavSheet(
     sheeter.getState().create(content, { ...data, id: `${id}-sheet`, disablePointerDismissal: true });
     return;
   }
-  // The sheeter disables outside-press while pinned; disabling it here suppresses the event in every state.
+  // The sheeter disables outside-press while pinned; `true` here would suppress outside presses in every state.
   sheeter.getState().replace(content, { ...data, id: navSheetId, disablePointerDismissal: false, autoScrollOnDrag: 'vertical' });
 }
 
@@ -61,13 +59,11 @@ export function showMenuOrganization(organization: SheetOrganization) {
   sheeter.getState().update(navSheetId, navSheetIdentity('menu', organization));
 }
 
-/** Closes a sheet stacked over the menu sheet, if one is open. */
 export function closeStackedNavSheet() {
   const { navSheetOpen } = navigationStore.getState();
   if (navSheetOpen) sheeter.getState().remove(`${navSheetOpen}-sheet`);
 }
 
-/** Closes the nav sheet and clears which nav item has it open. */
 export function closeNavSheet() {
   navigationStore.getState().setNavSheetOpen(null);
   sheeter.getState().remove(navSheetId);

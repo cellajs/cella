@@ -11,25 +11,20 @@ interface TableFilterBarProps {
   actions?: ReactNode;
   count?: ReactNode;
   search: ReactNode;
-  /** As "3 tasks found", below the filtered row under `lg`; empty leaves that line out */
+  /** E.g. "3 tasks found", on a line under the filtered row below `lg`; empty leaves the line out. */
   foundCount: string;
-  /** For a view whose search is its main control: the field fills the row and holds the count itself, so leave `count` out. */
+  /** The field fills the row and holds the count itself: leave `count` out. */
   wideSearch?: boolean;
   /** At the row's end */
   controls?: ReactNode;
   isFiltered?: boolean;
   onResetFilters: () => void;
   searchVars?: Record<string, unknown>;
-  /** Slides the closed bar back in on a scroll up, for a long page. */
+  /** Slides the bar back in on a scroll up. */
   sticky?: boolean;
 }
 
-/**
- * The bar above a list: actions and count, search, controls. A search fills the row (`wideSearch`) or keeps one width
- * beside the count. From `lg` up the row keeps every part while the search is in use or filters. Below `lg` a narrow
- * search in use or filtering takes the row, and a filtered row shows what it found and a way to clear it on a line below;
- * on a phone that row pins under the page tabs.
- */
+/** Below `lg` a narrow search in use or filtering takes the row; a phone pins a filtered row under the page tabs. */
 export function TableFilterBar({
   actions,
   count,
@@ -48,7 +43,7 @@ export function TableFilterBar({
   const isPinnedRow = isPhone && !!isFiltered;
   const hasFoundLine = isPinnedRow || (isCompact && !!isFiltered && !wideSearch);
 
-  // Below `lg` what stands before the search steps aside while it is in use; while it filters the line below holds the count
+  // Below `lg` the actions and count hide while the search is in use; the found line holds a filtered count.
   const startClass = 'max-lg:group-has-[[data-in-use]]/table-bar:hidden';
   const start = hasFoundLine ? null : actions ? (
     <div className={cn('flex min-w-0 items-center gap-3', startClass)}>
@@ -56,7 +51,7 @@ export function TableFilterBar({
       {count}
     </div>
   ) : (
-    // No box of its own: `contents` keeps a hidden or empty count out of the row's gap
+    // `contents` keeps a hidden or empty count out of the row's gap
     count && <div className={cn('contents', startClass)}>{count}</div>
   );
 
@@ -81,15 +76,14 @@ export function TableFilterBar({
     <div className="text-muted-foreground flex h-11 items-center gap-1.5 border-b text-sm tabular-nums">
       <span role="status">{foundCount}</span>
       <span aria-hidden>·</span>
-      {/* Its text as far from the dot as the count is: the padding is the hover's room */}
       <Button variant="ghost" size="sm" onClick={onResetFilters} className="-ml-1.5 px-1.5">
         {t('c:clear_all')}
       </Button>
     </div>
   );
 
-  // Not around a phone's row: it pins by itself once filtered, and wrapping it then would remount the search
-  // Above a pinned grid header (z-20), so the field's options stay over it, and below the page tabs (z-80)
+  // No `StickyBox` on a phone, where the row pins itself once filtered: adding a wrapper would remount the search.
+  // `z-30`: above a pinned grid header (z-20) for the field's options, below the page tabs (z-80).
   if (sticky && !isPhone) {
     return (
       <StickyBox hideWhenOutOfView className="bg-background z-30">

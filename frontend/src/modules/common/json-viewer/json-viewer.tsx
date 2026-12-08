@@ -7,7 +7,6 @@ import { MatchScope } from '~/modules/common/match-highlight/match-scope';
 
 const emptyValueTypes: DataType[] = [];
 
-/** "#/components/schemas/UserSchema" becomes ["components", "schemas", "UserSchema"]. */
 function parseRefPath(refPath: string): string[] {
   if (!refPath.startsWith('#/')) return [];
   return refPath.slice(2).split('/');
@@ -30,7 +29,6 @@ function RefButton({ value }: DataTypeProps<string>) {
   );
 }
 
-/** Spec mode: a `$ref` value, a button that expands the path it names. */
 const refDataType: DataType<string> = {
   is: (value, path) => path[path.length - 1] === '$ref' && typeof value === 'string' && value.startsWith('#/'),
   Component: RefButton,
@@ -41,7 +39,6 @@ function ExtendsRef({ value }: DataTypeProps<string>) {
   return renderRef?.(value);
 }
 
-/** Schema mode: an `extendsRef` value, which names the schema this one extends. */
 const extendsRefDataType: DataType<string> = {
   is: (value, path) => path[path.length - 1] === 'extendsRef' && typeof value === 'string',
   Component: ExtendsRef,

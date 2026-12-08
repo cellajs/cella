@@ -25,7 +25,7 @@ describe('reported budgets', () => {
   });
 
   it("must not read one policy's budget as another's via a field with several members", () => {
-    // A window ends `t` seconds from the moment the report comes in, so the clock stands still while it is read back.
+    // A window ends `t` seconds after its report arrives: the clock stands still until the read-back.
     vi.useFakeTimers({ toFake: ['Date'] });
     report('"points";r=0;t=60, "read";r=900;t=60', '"points";q=10;w=3600, "read";q=1000;w=300');
 
@@ -33,7 +33,7 @@ describe('reported budgets', () => {
     expect(msUntilBudget('points', 0.3)).toBe(60_000);
   });
 
-  // Every refused GET booked the read budget: a list its own limiter refused held every range read and refetched in a loop.
+  // Booking every refused GET on the read budget would make the refused list refetch in a loop.
   it('must not hold reads back via a GET that a limiter of its own refused, while the read budget holds them on its own refusal', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     report('"read";r=900;t=60', '"read";q=1000;w=300');

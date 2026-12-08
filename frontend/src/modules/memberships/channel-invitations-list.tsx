@@ -22,7 +22,7 @@ import { queryClient } from '~/query/query-client';
 import { dateRelative } from '~/utils/date-mini';
 import { dateShort } from '~/utils/date-short';
 
-/** Withdraws a pending invitation, such as one sent to a mistyped address; inviting the address again undoes it. */
+/** Inviting the same address again undoes a withdrawal. */
 function WithdrawInvitationButton({ channel, invitationId }: { channel: EnrichedChannel; invitationId: string }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useWithdrawInvitationMutation();
@@ -92,7 +92,7 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
   );
 }
 
-/** A channel's pending invitations as tiles, newest first. */
+/** A channel's pending invitations, newest first. */
 export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }) {
   const { t } = useTranslation();
 

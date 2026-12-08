@@ -41,12 +41,9 @@ interface InPlaceDescriptionDemoProps {
   q?: string;
 }
 
-/**
- * One description shown in place over a sample document, its editor standalone since Storybook has no relay. The app part is
- * what each app writes: it owns `editing`, warms on hover and leaves editing on Escape.
- */
+/** The editor is standalone because Storybook has no relay. */
 function InPlaceDescriptionDemo({ document = sampleDocument, q }: InPlaceDescriptionDemoProps) {
-  // The cache: the editor's commits write it, and the static renders it.
+  // Stands in for the query cache.
   const [description, setDescription] = useState(document);
   const [editing, setEditing] = useState(false);
   const inPlace = useInPlaceDescription({ editing, canEdit: true, description, cursorAtPoint: true });
@@ -107,7 +104,6 @@ type Story = StoryObj<typeof meta>;
 /** The static view; the warm editor behind it renders the same text. */
 const staticView = (canvasElement: HTMLElement) => within(canvasElement.querySelector('#description-static') as HTMLElement);
 
-/** The checkbox the static renders for a checklist item. */
 const staticCheckbox = (canvasElement: HTMLElement, checkboxId: string) =>
   canvasElement.querySelector<HTMLInputElement>(`#description-static input[data-checkbox-id="${checkboxId}"]`);
 
@@ -152,7 +148,7 @@ export const Lifecycle: Story = {
 const staticRoot = (canvasElement: HTMLElement) => canvasElement.querySelector('#description-static') as HTMLElement;
 const editorRoot = (canvasElement: HTMLElement) => canvasElement.querySelector('#description-editor') as HTMLElement;
 
-/** A toggle opened on the static shows open in the editor that was warm before it, and one closed in the editor shows closed after. */
+/** Toggle state passes both ways between the static and an editor that was warm before the toggle opened. */
 export const ToggleHandOff: Story = {
   args: { document: toggleDocument },
   beforeEach: forgetToggles,
@@ -189,7 +185,7 @@ export const ToggleHandOff: Story = {
   },
 };
 
-/** A click into content a search match revealed stores its toggles open: the editor it starts shows that content at the click. */
+/** A click into content a search match revealed stores its toggles open: the editor shows the content at the click. */
 export const EditRevealedContent: Story = {
   args: { document: toggleDocument, q: 'pineapple' },
   beforeEach: forgetToggles,

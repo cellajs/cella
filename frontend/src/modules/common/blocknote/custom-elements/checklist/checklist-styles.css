@@ -6,7 +6,7 @@
   width: 100%;
 }
 
-/* One text line tall, so the box centres on the first line where a paragraph's text sits, and the side menu handle lines up. */
+/* One line tall: the box centres on the first text line, and the side menu handle lines up. */
 .checklist-checkbox-wrapper {
   position: relative;
   display: flex;
@@ -16,14 +16,14 @@
   flex-shrink: 0;
 }
 
-/* The static view toggles on a wrapper click, so this keeps its tap target as tall as the old 1.5rem wrapper. */
+/* The static view toggles on a wrapper click: this pseudo-element makes the wrapper's tap target 1.5rem tall. */
 .checklist-checkbox-wrapper::before {
   content: "";
   position: absolute;
   inset: -0.25rem;
 }
 
-/* Opaque fill: on a hovered card a see-through box takes the card's hover fill and reads as disabled. */
+/* A fully see-through box would take a hovered card's hover fill and read as disabled. */
 .checklist-checkbox {
   --hover-border: color-mix(in oklab, var(--foreground) 50%, transparent);
   appearance: none;
@@ -41,7 +41,7 @@
     border-color 0.15s;
 }
 
-/* Its resting --input is already the raised edge, so the hover steps up to full foreground. */
+/* More contrast already raises the resting `--input` edge: the hover steps up to full foreground. */
 @media (prefers-contrast: more) {
   .checklist-checkbox {
     --hover-border: var(--foreground);
@@ -52,12 +52,12 @@
   --hover-border: var(--foreground);
 }
 
-/* Disabled inputs swallow mouse events, so let clicks fall through to the wrapper. */
+/* A disabled input swallows mouse events: this lets clicks through to the wrapper. */
 .checklist-checkbox:disabled {
   pointer-events: none;
 }
 
-/* A static view's box is always disabled, so a host whose wrapper click toggles it says so with data-checklist-toggle. */
+/* A static view's box is always disabled: a host whose wrapper click toggles the box sets `data-checklist-toggle`. */
 [data-checklist-toggle] .checklist-checkbox-wrapper {
   cursor: pointer;
 }

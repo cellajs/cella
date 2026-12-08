@@ -18,20 +18,19 @@ import { UsersTableBar } from '~/modules/user/table/users-bar';
 import { userStore } from '~/modules/user/user-store';
 import { withApp } from '~/stories/with-app';
 
-// Bars read their count from this cached list; the rows are stand-ins, the bars read only ids and a few fields.
+// Bars read their count from this cached list; the stand-in rows hold only the fields the bars read.
 const listKey = ['story', 'list'];
 const rows = [
   { id: 'r1', name: 'One', email: 'one@example.com', kind: 'waitlist', invited: false, createdBy: null },
   { id: 'r2', name: 'Two', email: 'two@example.com', kind: 'waitlist', invited: true, createdBy: null },
 ];
-// The attachment bar asks the engine per row, as the signed-in user over `memberships`; each row carries every id column of an
-// org-homed attachment, and the host column of an app that binds the type.
+// The attachment bar asks the permission engine per row: rows carry an org-homed attachment's id and host columns.
 const attachmentIds = hierarchy.ancestorIdsHomedAt('attachment', 'organization', { id: 'org-1' });
 const attachmentRows = rows.map((row) => ({ ...row, entityType: 'attachment', ...attachmentIds, ...unboundColumns('attachment') }));
 const memberships = {
   results: [{ channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: hierarchy.getMostPrivilegedRole('organization') }],
 };
-// A stand-in channel with the fields the bars read; the cast skips the rest of the enriched row.
+// Holds only the fields the bars read; the cast skips the rest of the enriched row.
 const channel = {
   id: 'org-1',
   entityType: 'organization',
@@ -70,7 +69,7 @@ function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSea
     clearSelection,
     selected: selected as never[],
   };
-  // A filter over a list of values reads the array its search param always parses to, picked or not.
+  // A list filter's search param always parses to an array, empty when nothing is picked.
   const searchVars = { q, role, kind: [], accounts: [], limit: 20 } as never;
 
   if (bar === 'users') return <UsersTableBar {...common} searchVars={searchVars} />;
@@ -82,13 +81,13 @@ function BarFor({ bar, q, role, selected = [], isSheet, canUpdate = true, setSea
   return <PagesTableBar total={2} searchVars={{ q }} setSearch={setSearch} columns={[]} setColumns={() => {}} />;
 }
 
-/** The bar above each entity table: count, search, reset, actions, the view menu, focus view and the selection bar. */
+/** The bar above each entity table, with its count, search, actions, view menu and selection bar. */
 const meta = {
   title: 'common/data-table/TableBarShell',
   component: Bar,
   decorators: [withApp],
   beforeEach: () => {
-    // Story tests run without the app's translations; the counts read through these two
+    // Story tests run without translations; the counts read these two keys.
     i18n.addResourceBundle(
       'en',
       'c',
@@ -121,7 +120,6 @@ const body = () => within(document.body);
 const searchInput = (canvasElement: HTMLElement, name: string) => canvasElement.querySelector(`input[name="${name}"]`) as HTMLInputElement | null;
 const hasIcon = (element: HTMLElement, icon: string) => !!element.querySelector(`.lucide-${icon}`);
 
-/** Resets through the field's clear button. */
 async function expectReset(canvasElement: HTMLElement, args: BarArgs, reset: Record<string, unknown>) {
   await userEvent.click(within(canvasElement).getByRole('button', { name: 'clear_search' }));
   await expect(args.setSearch).toHaveBeenCalledWith(reset);

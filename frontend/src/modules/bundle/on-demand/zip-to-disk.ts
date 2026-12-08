@@ -3,7 +3,7 @@ import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } fro
 import { bundleLimits } from 'shared/bundle/limits';
 import type { ZipTarget } from '~/modules/bundle/zip-target';
 
-/** Writes entries into `target` one after the other, each awaited so a slow disk holds the writer back. */
+/** Awaits each entry's write: a slow disk holds the writer back. */
 function createZipWriter(target: ZipTarget) {
   let written = Promise.resolve();
   let failure: Error | null = null;
@@ -20,7 +20,7 @@ function createZipWriter(target: ZipTarget) {
   };
 
   return {
-    /** Level 0 keeps the bytes as they are, in deflate's stored blocks: a streamed entry of method 0 has no end a reader in order can find. */
+    /** Level 0 uses deflate's stored blocks: a sequential reader cannot find where a streamed method-0 entry ends. */
     async add(path: string, bytes: Uint8Array, level: 0 | 6) {
       const entry = new ZipDeflate(path, { level });
       zip.add(entry);
@@ -37,7 +37,6 @@ function createZipWriter(target: ZipTarget) {
 
 export type ZipRefusal = 'too_many_entries' | 'too_large' | 'unsafe_path' | 'duplicate_path' | 'file_entry';
 
-/** Why a zip written in the browser refused an entry, and which. */
 export class ZipRefusedError extends Error {
   reason: ZipRefusal;
   path: string;
@@ -50,7 +49,6 @@ export class ZipRefusedError extends Error {
   }
 }
 
-/** Counts a zip's entries and bytes, refusing an entry past `target`'s limits. */
 function createZipTally(target: ZipTarget) {
   // fflate writes no zip64; memory holds far less
   const maxBytes = target.streamsToDisk ? bundleLimits.bytesPerVolume : bundleLimits.browserMemoryBytes;
@@ -70,7 +68,6 @@ function createZipTally(target: ZipTarget) {
   };
 }
 
-/** Writes text entries into a zip in `target`; `onProgress` hears the count of entries written so far. */
 export async function zipToDisk(
   entries: readonly BundleTextEntry[],
   target: ZipTarget,
@@ -89,21 +86,19 @@ export async function zipToDisk(
     signal.throwIfAborted();
     await writer.finish();
   } catch (error) {
-    // The file is dropped whatever ended the write
     await target.abort().catch(() => undefined);
     throw error;
   }
 }
 
-/** A file the browser holds, to write into a zip. */
 export interface ZipFile {
   path: string;
   bytes: Uint8Array;
-  /** False keeps its bytes as they are, for a file compressed already, such as a picture or a PDF. */
+  /** False stores the bytes as they are, for a file compressed already. */
   deflate: boolean;
 }
 
-/** Writes files into `target` in order, refused as `zipToDisk` refuses; how many went in. A zip that holds none is dropped. */
+/** Returns how many files went in; a zip that holds none is dropped. */
 export async function zipFiles(files: Iterable<ZipFile> | AsyncIterable<ZipFile>, target: ZipTarget, signal?: AbortSignal): Promise<number> {
   const writer = createZipWriter(target);
   const tally = createZipTally(target);

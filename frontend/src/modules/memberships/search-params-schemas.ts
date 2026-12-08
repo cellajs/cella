@@ -1,7 +1,6 @@
 import { zListMembersQuery } from 'sdk/zod.gen';
 import { listSearchDefaults, listSearchSchema, userSheetSearchSchema } from '~/modules/common/search-params-schemas';
 
-/** Single source for URL stripping (route search middleware), the table's local search and query fallbacks. */
 export const membersSearchDefaults = listSearchDefaults(zListMembersQuery);
 
 export const membersRouteSearchParamsSchema = listSearchSchema(zListMembersQuery).extend({

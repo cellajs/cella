@@ -8,7 +8,6 @@ import * as Y from 'yjs';
 import type { YDocWriter } from '~/modules/common/yjs/yjs-store';
 import type { UnsaveableYDocRecord } from '~/query/local-user-db';
 
-/** The toasts shown, and the ids closed. */
 const toasts = vi.hoisted(() => ({ shown: [] as { title: string; id: string; timeout?: number; description: ReactNode }[], closed: [] as string[] }));
 const copyBlocksToClipboard = vi.hoisted(() => vi.fn(async (_blocks: string | null) => true));
 
@@ -43,7 +42,6 @@ const db = bindLocalUserDb('user-notices');
 
 const scope = { entityType: 'attachment', entityId: 'att-1', tenantId: 'tenant-1', organizationId: 'org-1' } as const;
 
-/** A collaborative document holding `text` in its one paragraph, as an editor binds it. */
 function documentWith(text: string) {
   // The shared headless editor is typed against a loose schema, so the block is cast.
   return blocksToYDoc(getHeadlessEditor(), [{ type: 'paragraph', content: text }] as never, 'document-store');
@@ -58,7 +56,6 @@ const recordOf = (doc: Y.Doc, extra: Partial<UnsaveableYDocRecord> = {}): Unsave
   ...extra,
 });
 
-/** A writer as the store builds it, parking into the real table and resolving with the row it parked. */
 function fakeWriter(overrides: Partial<YDocWriter> = {}): YDocWriter {
   return {
     append: vi.fn(),
@@ -76,7 +73,6 @@ function fakeWriter(overrides: Partial<YDocWriter> = {}): YDocWriter {
 
 let root: Root | undefined;
 
-/** Renders the last toast's actions. */
 async function renderActions() {
   const toast = toasts.shown.at(-1);
   if (!toast) throw new Error('no toast shown');

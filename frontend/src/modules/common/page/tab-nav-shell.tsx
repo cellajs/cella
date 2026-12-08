@@ -7,24 +7,21 @@ import { StickyBox } from '~/modules/common/sticky-box';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Truncates `text` to `maxLength` chars by dropping the middle and inserting an ellipsis (…). */
 const truncateMiddle = (text: string, maxLength: number) => {
   if (text.length <= maxLength) return text;
   const edgeLength = Math.floor((maxLength - 1) / 2);
   return `${text.slice(0, edgeLength)}…${text.slice(-edgeLength)}`;
 };
 
-/** A tab of either bar: a link in PageTabNav, a button in LocalTabNav. */
 export const tabNavItemClass = tw(
   'focus-effect focus-inset group/tab text-muted-foreground standalone:[-webkit-touch-callout:none] hover:text-foreground focus-visible:text-foreground data-[active=true]:text-foreground relative rounded-sm px-2 py-3 font-medium transition-colors select-none last:mr-4 lg:px-4',
 );
 
-/** A tab's caption: a translation key, or `text` shown as written, such as an entity's name. */
+/** A translation key, or `text` shown as written. */
 export type TabLabel = { label: TKey } | { text: string };
 
 type TabNavLabelProps = TabLabel & { icon?: ReactNode };
 
-/** A tab's label, shortened in the middle past 20 characters. */
 export function TabNavLabel({ icon, ...caption }: TabNavLabelProps) {
   const { t } = useTranslation();
   const text = 'text' in caption ? caption.text : t(caption.label);
@@ -47,7 +44,7 @@ interface TabNavShellProps {
   children: ReactNode;
 }
 
-/** Sticky shell of PageTabNav and LocalTabNav; container queries size the left cell, so it also works inside a sheet. */
+/** Container queries size the left cell: the shell also fits inside a sheet. */
 export function TabNavShell({ title, avatar, className, indicator, end, children }: TabNavShellProps) {
   return (
     <StickyBox
@@ -61,7 +58,7 @@ export function TabNavShell({ title, avatar, className, indicator, end, children
         {avatar && <EntityAvatar className="m-3 mr-2 size-5" entity={avatar} />}
         {title && <div className="hidden max-w-42 truncate text-sm leading-5 font-semibold @4xl:block">{title}</div>}
       </div>
-      {/* Each fade is no wider than the row's padding on its side, so it shows only on a tab cut off by the edge */}
+      {/* Each fade is no wider than the row's padding on its side: it shows only on a tab cut off by the edge */}
       <div className="no-scrollbar col-start-2 min-w-0 overflow-x-auto mask-r-from-[calc(100%-1rem)] mask-l-from-[calc(100%-0.75rem)]">
         <div className="relative flex min-w-max justify-center-safe gap-1 px-1">
           {indicator && <TabIndicatorBar indicator={indicator} />}

@@ -3,7 +3,7 @@ import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
 import { attachmentsDb, type DownloadQueueEntry, type DownloadStatus } from '~/modules/attachment/offline/attachments-db';
 
-/** Writes a row's status, leaving a removed row removed; claiming a pending row counts an attempt, so tabs claiming it together count one. */
+/** Counts an attempt only when the row was `pending`: two tabs that claim it together count one. */
 async function transition(id: string, to: DownloadStatus): Promise<void> {
   try {
     await attachmentsDb.downloadQueue.update(id, (entry) => {
@@ -15,7 +15,7 @@ async function transition(id: string, to: DownloadStatus): Promise<void> {
   }
 }
 
-/** Enqueues attachments once, keeping active and completed entries so the table acts as the dedupe registry; revives failed rows with retries left. */
+/** Adds each attachment once: the table keeps finished rows as the dedupe registry. */
 async function enqueue(attachments: Attachment[], organizationId: string): Promise<void> {
   if (!attachments.length) return;
 
@@ -35,7 +35,6 @@ async function enqueue(attachments: Attachment[], organizationId: string): Promi
       const existing = existingById.get(attachment.id);
 
       if (existing) {
-        // Retry transient fetch failures (offline, 5xx, timeout) while attempts remain.
         if (existing.status === 'failed' && existing.attempts < config.downloadRetryAttempts) revivedIds.push(attachment.id);
         continue;
       }
@@ -61,7 +60,7 @@ async function enqueue(attachments: Attachment[], organizationId: string): Promi
   }
 }
 
-/** Adds rows, tolerating keys an overlapping `enqueue` inserted after our lookup; the existing row is the dedupe outcome we want. */
+/** Tolerates keys an overlapping `enqueue` added after the lookup: the existing row is the dedupe outcome. */
 async function addNew(entries: DownloadQueueEntry[]): Promise<void> {
   try {
     await attachmentsDb.downloadQueue.bulkAdd(entries);
@@ -71,7 +70,6 @@ async function addNew(entries: DownloadQueueEntry[]): Promise<void> {
   }
 }
 
-/** Drop queue entries for deleted attachments. */
 async function remove(ids: string[]): Promise<void> {
   if (!ids.length) return;
   try {
@@ -81,7 +79,7 @@ async function remove(ids: string[]): Promise<void> {
   }
 }
 
-/** Newest first: the offline budget keeps the newest attachments, so they are the ones worth fetching first. */
+/** Newest first: the offline budget keeps the newest attachments. */
 const calculatePriority = (attachment: Attachment): number => -Date.parse(attachment.createdAt);
 
 /** Sends finished entries back to `pending` when the offline tier grows: they lack the variants it adds. */
@@ -93,5 +91,4 @@ async function reviveDownloaded(): Promise<void> {
   }
 }
 
-/** Queue API for background downloading of cloud attachments. */
 export const downloadQueue = { enqueue, transition, remove, reviveDownloaded };

@@ -13,7 +13,6 @@ const alertVariants = cva(
         default: 'bg-card text-card-foreground',
         destructive: 'intent-destructive soft-bg soft-border soft-text',
         success: 'intent-success soft-bg soft-border soft-text',
-        // Info tints the surface and the icon only: its copy reads at body-text contrast, where a status alert tints its copy too.
         info: 'intent-info soft-bg soft-border text-foreground *:data-[slot=alert-description]:text-foreground-soft [&>svg]:text-info',
         plain: 'border-primary/20 bg-background/80 text-primary',
         warning: 'intent-warning soft-bg soft-border soft-text',
@@ -23,7 +22,6 @@ const alertVariants = cva(
   },
 );
 
-/** The alert's `onClose`, so `AlertAction` can place the close button in its row. */
 const AlertCloseContext = createContext<(() => void) | undefined>(undefined);
 
 function AlertClose({ onClose, className }: { onClose: () => void; className?: string }) {
@@ -37,7 +35,7 @@ function AlertClose({ onClose, className }: { onClose: () => void; className?: s
   );
 }
 
-/** From `sm` up, an alert with an `AlertAction` shows its close button in the action's row; elsewhere it sits top right. */
+/** From `sm` up, `AlertAction` holds the close button; otherwise the button sits top right. */
 export function Alert({
   className,
   variant,
@@ -74,14 +72,13 @@ export function AlertDescription({ className, ...props }: ComponentProps<'div'>)
   );
 }
 
-/** The alert's button or link; from `sm` up it also holds the close button, square to the action's height. */
 export function AlertAction({ className, children, ...props }: ComponentProps<'div'>) {
   const onClose = use(AlertCloseContext);
 
   return (
     <div
       data-slot="alert-action"
-      // A grid sizes its columns again once the row height is known, which gives the close button's `aspect-square` its width
+      // A grid gives the close button's `aspect-square` its width, from the row height
       className={cn(
         'col-start-2 mt-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:ml-3 sm:grid sm:grid-flow-col sm:gap-2 sm:self-center',
         className,

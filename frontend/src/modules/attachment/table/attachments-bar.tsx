@@ -30,7 +30,7 @@ export function AttachmentsTableBar({
   queryKey,
 }: AttachmentsTableBarProps) {
   const { t } = useTranslation();
-  // A sub-organization channel homes its uploads on itself; the organization row is the org.
+  // A sub-organization channel homes its uploads on itself; the organization needs no placement.
   const isOrganization = channel.entityType === 'organization';
   const organizationId = channelOrganizationId(channel);
   const placement = isOrganization ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
@@ -43,7 +43,6 @@ export function AttachmentsTableBar({
 
   const barFilters = useTableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '' } });
 
-  // Bulk delete acts only on rows this user may delete; the badge shows that count when it differs from the selection.
   const deletable = selected.filter((row) => can('delete', 'attachment', row));
 
   const confirmDelete = () =>

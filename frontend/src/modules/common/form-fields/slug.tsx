@@ -15,7 +15,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modu
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
 
-// The form a slug is stored in. The input lowers what is typed, as the API does with an upper-case slug.
+// The shape of a stored slug: the input lowercases typing, like the API does with an upper-case slug.
 const slugPattern = /^[a-z0-9]+(-{1,3}[a-z0-9]+)*$/;
 
 type SlugFormFieldProps<TFieldValues extends FieldValues> = Omit<BaseFormFieldProps<TFieldValues>, 'name'> & {
@@ -27,7 +27,7 @@ type SlugFormFieldProps<TFieldValues extends FieldValues> = Omit<BaseFormFieldPr
   prefix?: string;
 };
 
-/** An entity's slug: derived from `nameValue` until edited, checked for availability, required unless `required` is false. */
+/** Derives the slug from `nameValue` until the user edits it, and checks its availability. */
 export function SlugFormField<TFieldValues extends FieldValues>({
   control,
   label,
@@ -46,14 +46,14 @@ export function SlugFormField<TFieldValues extends FieldValues>({
   const name = 'slug';
 
   const [isDeviating, setIsDeviating] = useState(false);
-  // Appended to a derived slug that is too short or taken, so the user never has to fix a field they did not type in
+  // Appended to a derived slug that is too short or taken: the user never fixes a field they did not type in.
   const [suffix] = useState(() => Math.random().toString(36).slice(2, 6));
   const isDerived = !previousSlug && !isDeviating;
   const [availability, setAvailability] = useState<'available' | 'blank' | 'notAvailable'>('blank');
   // Availability responses for a value the user has since replaced are ignored.
   const latestSlugRef = useRef('');
 
-  // Repeated on the group's focus state, whose own ring color would hide the answer while the user types
+  // Repeated for the focus state: the group's focus ring color would hide the answer while the user types.
   const availabilityRingClass = cn(
     availability === 'available' && 'ring-success focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-success ring-2',
     availability === 'notAvailable' && 'ring-destructive focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-destructive ring-2',
@@ -65,7 +65,7 @@ export function SlugFormField<TFieldValues extends FieldValues>({
 
   const { mutate: checkAvailability } = useMutation<CheckSlugResponse, ApiError, NonNullable<CheckSlugData['body']>>({
     mutationKey: [name],
-    // A taken slug shows on the field; the check runs while the user types, so it never toasts.
+    // Never toasts: the check runs while the user types, and the field shows a taken slug.
     meta: { suppressGlobalErrorToast: true },
     mutationFn: async (body) => {
       if (!tenantId) return;
@@ -73,7 +73,7 @@ export function SlugFormField<TFieldValues extends FieldValues>({
     },
     onSuccess: (_, variables) => {
       if (variables.slug !== latestSlugRef.current) return;
-      // Only the manual availability error is ours to clear; resolver errors on the value stay.
+      // Clears only the manual availability error; resolver errors on the value stay.
       if (form.getFieldState(name).error?.type === 'manual') form.clearErrors(name);
       setAvailability('available');
     },
@@ -93,17 +93,16 @@ export function SlugFormField<TFieldValues extends FieldValues>({
     if (value.length < 2 || value === previousSlug) return setAvailability('blank');
     if (!slugPattern.test(value)) return setAvailability('notAvailable');
 
-    // Valid: neutral until a check answers; user slugs are globally unique and checked by the update API.
+    // User slugs are globally unique and checked by the update API.
     setAvailability('blank');
     if (!isOnline || entityType === 'user' || !tenantId) return;
     checkAvailability({ slug: value, entityType });
   }, [slug]);
 
-  // Create forms derive the slug from the name until the user edits it
   useEffect(() => {
     if (!isDerived) return;
     const derived = slugify(nameValue || '', { lower: true, strict: true });
-    // A name of one letter, or of letters slugify cannot spell (Chinese, Arabic), still gets a valid slug
+    // A name of one letter, or of letters slugify cannot spell, still gets a valid slug.
     const fallback = `${derived || slugify(entityType, { lower: true })}-${suffix}`;
     form.setValue(name, derived.length >= 2 || !nameValue?.trim() ? derived : fallback);
   }, [nameValue]);

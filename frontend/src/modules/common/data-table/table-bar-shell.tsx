@@ -24,13 +24,12 @@ interface TableBarFiltersOptions<T extends { q?: string }> {
   reset: Partial<T>;
 }
 
-/** Search and reset handlers of a table bar; a new search clears the selection first, a reset clears it after. */
 export function useTableBarFilters<T extends { q?: string }>(options: TableBarFiltersOptions<T>) {
   const { searchVars, setSearch, clearSelection, reset } = options;
   const isFiltered = Object.entries(reset).some(([key, value]) => {
     const current = searchVars[key as keyof T];
     if (current === undefined) return false;
-    // A filter over a list of values resets to an empty list, and no two empty lists are one object: its length decides.
+    // A list filter resets to an empty array, and no two empty arrays are one object: the length decides.
     if (Array.isArray(current)) return current.length > 0;
     return current !== value;
   });
@@ -50,15 +49,13 @@ export function useTableBarFilters<T extends { q?: string }>(options: TableBarFi
 
 export interface TableBarAction {
   icon: IconComponent;
-  /** Translated, such as "Invite"; a phone row keeps it for screen readers only. */
+  /** Translated text; a phone row keeps it for screen readers only. */
   label: string;
-  /** Names the action for a screen reader where the label is short, such as a bare noun. */
   ariaLabel?: string;
-  /** Receives the button, which a dialog it opens returns focus to. */
+  /** Receives the button's ref, for a dialog to return focus to. */
   onClick: (triggerRef: TriggerRef) => void;
 }
 
-/** A list's main action in its bar row: a phone has room for its icon only. */
 export function TableBarActionButton({ action }: { action: TableBarAction }) {
   const ref = useRef<HTMLButtonElement>(null);
   const { icon: Icon, label, ariaLabel, onClick } = action;
@@ -74,38 +71,35 @@ export function TableBarActionButton({ action }: { action: TableBarAction }) {
 export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType<typeof useTableBarFilters>, 'onSearch'> {
   onSearch: SearchChipsFieldProps['onSearch'];
   searchVars: { q?: string };
-  /** The list's count, of what the search finds while it filters; null while it loads, keeping the count shown; undefined for none. */
+  /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
   /** Count label, pluralized by the total. */
   label: TKey;
-  /** What the list counts, for a bar whose list changes in place: a new one, or a new label, drops the kept count. */
+  /** Identifies what the list counts: a new `countKey` or `label` drops the kept count. */
   countKey?: string;
-  /** Name of the search input. */
   searchName: string;
   allowOfflineSearch?: boolean;
-  /** The field's placeholder and accessible name, such as "Search members"; without it, the generic placeholder. */
+  /** The field's placeholder and accessible name. */
   searchLabel?: string;
-  /** A search on its way, for a list whose reads it knows; else any read under way while the list is filtered. */
+  /** Shows the field's spinner; defaults to any fetch under way while the list is filtered. */
   isSearching?: boolean;
-  /** The search's `onOpen`. */
   onSearchOpen?: () => void;
-  /** The search fills the row and holds the count at its end; the action follows it. */
+  /** Makes the search fill the row, with the count at its end. */
   wideSearch?: boolean;
   /** Columns the view menu lists and an export writes; a grid has none. */
   columns?: ColumnOrColumnGroup<TRow>[];
   setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
   /** Before the count; on a phone a floating button */
   action?: TableBarAction;
-  /** False keeps the action in the row on a phone, as a list in a sheet does */
+  /** False keeps the action in the row on a phone. */
   floatAction?: boolean;
   /** Beside the count; a wide search leaves it out. */
   countExtra?: ReactNode;
-  /** What the list filters on beside its search words, offered in the search's popup. */
   searchFilters?: SearchFilters;
   sort?: ViewMenuSort;
-  /** It notes the bar's count unless it names its own, undefined included. */
+  /** The export takes the bar's count unless the options set `count`, even to undefined. */
   export?: ViewMenuExport<TRow>;
-  /** Rows of the view menu after its own sections, as dropdowner items. */
+  /** Dropdowner items the view menu shows after its own sections. */
   viewMenuRows?: ReactNode;
   /** After the view menu */
   controls?: ReactNode;
@@ -119,10 +113,6 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
 
 const noFilters: SearchFilters = { groups: [], chips: [] };
 
-/**
- * The bar above an entity table: action and count, search, view controls and focus view. A wide search fills the row
- * and holds the count at its end.
- */
 export function TableBarShell<TRow extends object>({
   isFiltered,
   onSearch,
@@ -156,8 +146,7 @@ export function TableBarShell<TRow extends object>({
   const isMobile = useBreakpointBelow('sm');
   const isActionFloating = !!action && floatAction && isMobile;
 
-  // The last count known: a search on its way shows the one before it, while the field's spinner says it is coming. A
-  // count of what the list counts: a new label or `countKey` drops it.
+  // Keeps the last known count while `total` is null; a new `label` or `countKey` drops it.
   const counted = `${label}:${countKey ?? ''}`;
   const [kept, setKept] = useState({ total, counted });
   if (counted !== kept.counted || (total !== null && total !== kept.total)) setKept({ total, counted });

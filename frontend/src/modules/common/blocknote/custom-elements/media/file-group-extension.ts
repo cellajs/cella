@@ -26,7 +26,7 @@ interface FileGroupState {
   hidden: ReadonlySet<string>;
   /** True in an editable editor, where a hidden tile could still be selected. */
   showsAllTiles: boolean;
-  /** Each group's footer element in a mounted editor, by group id. */
+  /** By group id, in a mounted editor only. */
   footers: ReadonlyMap<string, HTMLElement>;
   /** Preview images by block id, for a render that cannot wait for them: the static render passes them in. */
   previews: ReadonlyMap<string, string>;
@@ -63,7 +63,7 @@ const topLevelBlocks = (doc: EditorState['doc'], uploading?: (id: string) => boo
   return blocks;
 };
 
-/** Lays out consecutive file blocks, a lone one included, as tiles without changing the document: node decorations mark the members, a widget after each group holds its footer. */
+/** Lays out consecutive file blocks as tiles through decorations, without changing the document. */
 export const fileGroupExtension = createExtension(({ editor }) => {
   const store = createStore<FileGroupState>({
     groups: [],
@@ -74,7 +74,7 @@ export const fileGroupExtension = createExtension(({ editor }) => {
     previews: new Map(),
     media: {},
   });
-  // The footer UI portals into one element per group. It lasts as long as the group, through edits elsewhere.
+  // One footer element per group for the footer UI's portal; the element lasts as long as the group.
   const footers = new Map<string, HTMLElement>();
 
   const footerOf = (groupId: string) => {
@@ -145,7 +145,7 @@ export const fileGroupExtension = createExtension(({ editor }) => {
   };
 });
 
-/** Shows the drop cursor in a grid as a bar beside a tile, where the default line would cross a row of tiles; the drop lands as it would without it. */
+/** Draws the drop cursor beside a tile where the default line would cross a row; the drop itself is unchanged. */
 export const fileGroupDropPosition = ({ view, defaultPosition }: ComputeDropPositionContext): ComputeDropPositionContext['defaultPosition'] => {
   if (defaultPosition?.orientation !== 'block-horizontal') return defaultPosition;
   const $pos = view.state.doc.resolve(defaultPosition.pos);
@@ -163,17 +163,17 @@ export const fileGroupDropPosition = ({ view, defaultPosition }: ComputeDropPosi
   return defaultPosition;
 };
 
-/** The group's blocks as one selection, which a drag from a handle carries whole; null when they are no longer at the top level. */
+/** One selection a handle's drag carries whole; null when the blocks are no longer at the top level. */
 export const fileGroupSelection = (doc: ProseMirrorNode, { blockIds }: Pick<FileGroup, 'blockIds'>): Selection | null => {
   const blocks = topLevelBlocks(doc);
   const anchor = blocks.find(({ id }) => id === blockIds[0])?.from;
   const head = blocks.find(({ id }) => id === blockIds[blockIds.length - 1])?.to;
   if (anchor === undefined || head === undefined) return null;
-  // BlockNote's MultipleNodeSelection, which it registers under this id but does not export: its drag takes every node it spans
+  // BlockNote's MultipleNodeSelection, registered under this id but not exported, drags every node it spans
   return Selection.fromJSON(doc, { type: 'multiple-node', anchor, head });
 };
 
-/** Runs a synchronous static render of the headless `editor` with `groups` drawn as tiles; the store holds them only while it runs. */
+/** Draws `groups` as tiles in a synchronous static render; the store holds them only during `render`. */
 export const renderWithFileGroups = <T>(
   editor: AnyBlockNoteEditor,
   groups: readonly FileGroup[],

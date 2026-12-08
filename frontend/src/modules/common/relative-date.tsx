@@ -1,6 +1,6 @@
 import { useRelativeDate } from '~/hooks/use-relative-date';
 
-/** How long ago `date` was, such as "2h ago", kept current while it is recent. `compact` counts on as "2d", "3w" or "2y", with no "ago". */
+/** Stays current while `date` is recent. `compact` drops "ago" and shortens the unit, e.g. "2d". */
 export function RelativeDate({ date, compact }: { date: string; compact?: boolean }) {
   return useRelativeDate(date, compact ? { compact } : { ago: true });
 }

@@ -20,10 +20,10 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
-/** Tag kinds whose columns start hidden, to keep the default table narrow; the columns menu shows them. */
+/** Tag kinds whose columns start hidden to keep the default table narrow; the columns menu shows them. */
 const hiddenTagKinds = new Set(['owner', 'entity']);
 
-/** Extensions that decide whether a request gets through: their values read as content, the others as support. */
+/** Extensions that decide whether a request gets through: their cells take the content color, the others stay muted. */
 const prominentExtensions = new Set(['x-guard', 'x-rate-limiter']);
 
 export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: string[] = []) => {
@@ -52,7 +52,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     },
   }));
 
-  // The tool's name is the operation id, so the cell names only that it is one and whether it asks first.
+  // The tool's name is the operation id: the cell shows only whether the operation is a tool and needs approval
   const mcpColumn: ColumnOrColumnGroup<GenOperationSummary> = {
     key: 'mcp',
     name: 'MCP',
@@ -73,7 +73,6 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     },
   };
 
-  // One column per tag kind, e.g. 'module', 'owner'
   const tagKindColumns: ColumnOrColumnGroup<GenOperationSummary>[] = tagKinds.map((kind) => ({
     key: `tag-${kind}`,
     name: upperFirst(kind),

@@ -9,7 +9,7 @@ interface MenuSheetItemsListEditProps {
   items: UserMenuItem[];
   options?: MenuSectionOptions;
   group: MenuGroup;
-  /** Runs before a row of this list is hidden; true when the row has to wait for the hidden list it moves into to open. */
+  /** Runs before a row of this list hides; returns true when the row waits for the Hidden list to open. */
   prepareHide?: () => boolean;
   isSubmenu?: boolean;
 }

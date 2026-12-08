@@ -10,7 +10,6 @@ interface AddFilesButtonProps {
   className?: string;
 }
 
-/** A form's own control for adding files to its editor: it opens the editor's upload dialog. */
 export function AddFilesButton({ apiRef, className }: AddFilesButtonProps) {
   const { t } = useTranslation();
   return (

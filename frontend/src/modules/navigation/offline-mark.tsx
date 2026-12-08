@@ -11,7 +11,6 @@ import { cn } from '~/utils/cn';
 
 const explainerId = 'offline_mode';
 
-/** A cloud-off badge on the menu nav button while the app is offline; each bar passes its position. */
 export function OfflineNavMark({ className }: { className?: string }) {
   const { t } = useTranslation();
   const isShown = useOfflineMark();
@@ -25,7 +24,6 @@ export function OfflineNavMark({ className }: { className?: string }) {
   );
 }
 
-/** The menu's line while the mark shows: where changes go, with a retry. */
 export function OfflineMenuAlert() {
   const { t } = useTranslation();
   const isShown = useOfflineMark();
@@ -51,7 +49,7 @@ export function OfflineMenuAlert() {
   );
 }
 
-/** The first time the mark shows for this user on this device, what offline means; Got it or close keeps it away. */
+/** Explains offline mode the first time the mark shows for this user on this device, until dismissed. */
 export function OfflineExplainer() {
   const { t } = useTranslation();
   const isShown = useOfflineMark();

@@ -19,7 +19,7 @@ type MutableCalculatedColumn<R, SR> = { -readonly [P in keyof CalculatedColumn<R
 
 const defaultColumnWidth = 'auto';
 const defaultColumnMinWidth = 50;
-/** A slim sortable header's icon and sort chevrons side by side (size-4, gap-2) inside the cell's px-2. */
+/** Fits a slim sortable header's icon and sort chevrons side by side (size-4, gap-2) inside the cell's px-2. */
 const sortableIconMinWidth = 56;
 const defaultActiveModes: ActiveModes = { compact: false, mobile: false };
 
@@ -46,7 +46,7 @@ export function useCalculatedColumns<R, SR>({
   const defaultSortable = defaultColumnOptions?.sortable ?? false;
   const defaultResizable = defaultColumnOptions?.resizable ?? false;
 
-  // Disable resizing on mobile breakpoints (xs, sm) since it's not useful on touch devices
+  // Resizing is of no use on touch devices.
   const isMobile = currentBreakpoint === 'xs' || currentBreakpoint === 'sm';
 
   const columns = useMemo(() => {
@@ -60,7 +60,7 @@ export function useCalculatedColumns<R, SR>({
       return true;
     };
 
-    // A merge activates only when its host is visible and not itself merged; invalid rules leave the column visible.
+    // A merge applies only to a visible, unmerged host; a column with an invalid rule stays in the grid.
     const validMerges = new Map<string, ColumnMergeRule>();
     {
       const gridKeys = new Set<string>();
@@ -78,10 +78,9 @@ export function useCalculatedColumns<R, SR>({
     }
 
     for (const rawColumn of rawColumns) {
-      // Reactive hide flag, such as a column-visibility toggle: excluded like a failing breakpoint.
       if (rawColumn.hidden) continue;
 
-      // Merged columns move into their host cell, so they skip the breakpoint visibility check.
+      // Merged columns skip the breakpoint check: they move into their host cell.
       const mergeRule = validMerges.get(rawColumn.key);
       if (mergeRule == null && !isVisibleAtBreakpoint(rawColumn)) continue;
 
@@ -116,7 +115,7 @@ export function useCalculatedColumns<R, SR>({
       column.idx = idx;
     });
 
-    // Grouped by side and sorted by `order`, ties keeping column order; hosts always resolve because invalid rules were dropped above.
+    // Every host is in `columns`: invalid rules were dropped above.
     if (slotColumns.length > 0) {
       const slotsByHost = new Map<string, typeof slotColumns>();
       for (const slot of slotColumns) {
@@ -133,7 +132,7 @@ export function useCalculatedColumns<R, SR>({
         });
         const mergedSlots: Record<TileSide, MergedSlot<R, SR>[]> = { top: [], right: [], bottom: [], left: [] };
         for (const { column, rule } of hostSlots) {
-          // Slot columns share the host's idx so renderCell gets a usable CalculatedColumn and row-change metadata stays in bounds.
+          // Slot columns share the host's idx to keep row-change metadata in bounds.
           column.idx = host.idx;
           mergedSlots[rule.side].push({ column, className: rule.className, width: rule.width });
         }
@@ -160,7 +159,7 @@ export function useCalculatedColumns<R, SR>({
     const templateColumns: string[] = [];
 
     let hasFlexColumn = false;
-    // The last flexible column a resize pinned, and whether any column so far was pinned
+    // The last flexible column a resize pinned
     let lastPinnedIndex = -1;
     let afterPinned = false;
 
@@ -173,7 +172,7 @@ export function useCalculatedColumns<R, SR>({
         if (column.width === 'auto') lastPinnedIndex = i;
         templateColumns.push(`${clampColumnWidth(width, column)}px`);
       } else if (width.endsWith('%')) {
-        // A maxWidth below minWidth is ignored, as in clampColumnWidth.
+        // A `maxWidth` below `minWidth` is ignored, matching `clampColumnWidth`.
         const { minWidth, maxWidth } = column;
         const hasMaxWidth = maxWidth !== undefined && maxWidth >= minWidth;
         templateColumns.push(hasMaxWidth ? `clamp(${minWidth}px, ${width}, ${maxWidth}px)` : `max(${minWidth}px, ${width})`);
@@ -183,17 +182,15 @@ export function useCalculatedColumns<R, SR>({
         templateColumns.push(`minmax(${column.minWidth}px, ${column.minWidth}fr)`);
       }
 
-      // Right of a pinned column a fixed column gives up its width down to its minimum before the grid overflows,
-      // after the flexible columns: CSS grid grows these to their width before it hands out any fr.
+      // Right of a pinned column, a fixed column may shrink to its minimum before the grid overflows.
       if (afterPinned && !isPinned && width !== 'auto') templateColumns[i] = `minmax(${column.minWidth}px, ${templateColumns[i]})`;
       if (isPinned) afterPinned = true;
     }
 
-    // With no flexible column left, the last one a resize pinned fills the grid and keeps its width as a minimum
+    // With no flexible column left, the last pinned flexible column grows from its width to fill the grid.
     if (!hasFlexColumn && lastPinnedIndex !== -1) {
       templateColumns[lastPinnedIndex] = `minmax(${templateColumns[lastPinnedIndex]}, 1fr)`;
     } else if (!hasFlexColumn && templateColumns.length > 0) {
-      // Ensure at least one column can grow to fill remaining space
       const idx = templateColumns.length - 1;
       const col = columns[idx];
       templateColumns[idx] = `minmax(${col.minWidth}px, ${col.minWidth}fr)`;

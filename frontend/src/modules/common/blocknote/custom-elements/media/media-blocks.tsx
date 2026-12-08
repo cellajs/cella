@@ -28,7 +28,7 @@ import { Spinner } from '~/modules/common/spinner';
 import { useCan } from '~/modules/entities/use-can';
 import { focusOnMount } from '~/utils/focus-on-mount';
 
-/** The props the four media blocks share; `showPreview` and `previewWidth` are those of a block that previews its file. */
+/** `showPreview` and `previewWidth` exist only on the blocks that preview their file. */
 interface MediaProps {
   url: string;
   name: string;
@@ -56,11 +56,11 @@ interface MediaRenderProps {
 
 const previews = (block: MediaBlockShape) => block.type !== 'file' && block.props.showPreview !== false;
 
-/** An image's or a video's box, reserved from its stored pixel size: the document does not move when the file loads. */
+/** Reserves the box from the stored pixel size: the document does not move when the file loads. */
 const boxStyle = ({ width, height }: MediaProps): CSSProperties | undefined =>
   width && height ? { aspectRatio: `${width} / ${height}`, width: '100%', maxWidth: '100%', height: 'auto' } : undefined;
 
-/** A reference the static render's second pass has turned into a URL; an attachment id or a storage key loads nothing. */
+/** True for a URL from the static render's second pass; an attachment id or a storage key loads nothing. */
 const isLoadableUrl = (url: string) => /^(https?:|blob:)/.test(url);
 
 const kindOf = (block: MediaBlockShape) => fileKindOf(block.props.mimeType || (block.type === 'file' ? undefined : block.type), block.props.name);
@@ -80,12 +80,12 @@ function MediaElement({ block, src }: { block: MediaBlockShape; src: string | un
 
 interface FileRowProps {
   block: MediaBlockShape;
-  /** Shown in place of the kind's icon, such as a spinner while the file uploads. */
+  /** Shown in place of the kind's icon. */
   state?: ReactNode;
   actions?: ReactNode;
-  /** A line under its kind and size: what became of its upload. */
+  /** The upload's outcome, shown under the kind and size. */
   note?: string;
-  /** In a mounted editor, where a code preview gets its colors. */
+  /** True in a mounted editor, where a code preview gets its colors. */
   live?: boolean;
 }
 
@@ -129,7 +129,7 @@ const kindMarkOf = (name: string) => {
   return extension.length <= 4 ? extension.toUpperCase() : undefined;
 };
 
-// An `image` view is also a video's poster or a document's first page, its source arriving once resolved; `video` shows the first frame.
+// `image` also shows a video's poster or a document's first page; `video` shows the first frame.
 type TileView =
   | { type: 'image'; src?: string }
   | { type: 'video'; src: string }
@@ -142,10 +142,7 @@ const shows = (view: TileView) => view.type === 'image' || view.type === 'video'
 // The box a lone picture or video takes unless resized: a phone screenshot stops at 480 high.
 const ownShapeLimit = { width: 640, height: 480 };
 
-/**
- * A lone picture's or video's box: its own shape within the limit and never past its pixels, or the width it was resized
- * to. A video of unknown shape and a file not showing yet reserve a landscape box; a picture of unknown size takes its own.
- */
+/** With no stored size, a video or a file not yet showing reserves 16:9; a picture keeps its natural size. */
 const ownShapeStyle = (block: MediaBlockShape, view: TileView, resizedWidth?: number): CSSProperties | undefined => {
   const { width, height } = block.props;
   const known = width > 0 && height > 0;
@@ -163,13 +160,12 @@ interface FileTileProps {
   ownShape?: boolean;
   /** In pixels: a lone picture's or video's stored or dragged width. */
   resizedWidth?: number;
-  /** Opens the file from the focused tile: in a mounted editor a tile takes focus. */
+  /** Opens the file from the focused tile; only a mounted editor's tile takes focus. */
   onOpen?: () => void;
   /** A lone video's own play button, which plays it in place. */
   play?: ReactNode;
-  /** The caption's field is open over the tile: a lone picture's caption line steps aside for it. */
+  /** True while the caption field is open: a lone picture hides its caption line. */
   editingCaption?: boolean;
-  /** The file's own actions and fields, over the tile. */
   children?: ReactNode;
 }
 
@@ -179,7 +175,7 @@ function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, e
   const Icon = fileKindView(kind).icon;
   const style = ownShape ? ownShapeStyle(block, view, resizedWidth) : undefined;
   const natural = ownShape && !style?.aspectRatio;
-  // A lone picture keeps its caption under it; a picture in a group shows its caption on a bar, and its name while it cannot show itself
+  // A lone picture puts its caption below it; the bar shows the caption, or the name while no picture shows.
   const captionBelow = ownShape && block.type === 'image';
   const label = (!captionBelow && caption) || (block.type === 'image' && shows(view) ? '' : splitFileName(name).base || name);
   const mark = block.type === 'image' ? undefined : kindMarkOf(name);
@@ -227,7 +223,7 @@ function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, e
           </span>
         )}
       </div>
-      {/* Beside the face, not in it: its controls take their own keys and clicks */}
+      {/* Outside the face: the video's controls take their own keys and clicks */}
       {view.type === 'playing' && (
         // biome-ignore lint/a11y/useMediaCaption: a user's upload carries no caption track
         <video
@@ -255,8 +251,7 @@ function FileTile({ block, view, ownShape = false, resizedWidth, onOpen, play, e
   );
 }
 
-// Focused as it starts, for the keyboard that pressed play. The editor would take a press on it as one on its block and
-// move focus off it: its controls keep their own presses.
+// Focused for the keyboard that pressed play. Mousedown stops here: the editor would move focus off the video.
 const holdPlayingVideo = (video: HTMLVideoElement | null) => {
   if (!video) return;
   video.focus();
@@ -265,7 +260,7 @@ const holdPlayingVideo = (video: HTMLVideoElement | null) => {
   return () => video.removeEventListener('mousedown', keep);
 };
 
-// The static render has no handler of its own: its click handler plays the source the button names (full-html.tsx).
+// In the static render, a click handler in full-html.tsx plays the source in `data-play-src`.
 function PlayButton({ onClick, src }: { onClick?: () => void; src?: string }) {
   return (
     <button type="button" className="bn-file-tile-play" aria-label={i18n.t('c:play')} data-play-src={src} onClick={onClick}>
@@ -281,7 +276,7 @@ const tileView = (block: MediaBlockShape, src: string | undefined, preview: stri
   return { type: 'icon' };
 };
 
-// A lone file's tile has the room to say whose device holds the file; a tile of a group names it to a screen reader only.
+// A lone tile has room to say whose device holds the file; a grouped tile tells only a screen reader.
 const pendingView = (pending: PendingUpload, lone: boolean): TileView => {
   const { key, params } = pendingUploadMessage(pending);
   const message = i18n.t(key, params);
@@ -305,7 +300,7 @@ function StaticTile({ block, layout, preview, hidden }: StaticTileProps) {
   return <FileTile block={block} view={view} ownShape={ownShape} resizedWidth={block.props.previewWidth} play={play} />;
 }
 
-// Resolves again when the row's preview key arrives, as it does after a file uploaded elsewhere.
+// Resolves again when the row's preview key arrives, e.g. after a file uploaded elsewhere.
 function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
   const previewKey = useCachedAttachmentKey(attachmentId, 'preview');
   const [preview, setPreview] = useState<{ attachmentId: string; key: string | null; src: string | null }>();
@@ -328,7 +323,7 @@ function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
 
 interface LiveTileState {
   file: ReturnType<typeof useMediaFile>;
-  /** Set while its file uploads, here or on the device named in its note. */
+  /** Set while the file uploads, here or on the device its `note` names. */
   uploading: { note?: string } | null;
   preview: string | undefined;
   lone: boolean;
@@ -341,7 +336,7 @@ const liveTileView = (block: MediaBlockShape, { file, uploading, preview, lone }
   return tileView(block, file.status === 'ready' ? file.src : undefined, preview);
 };
 
-// A block another client removed meanwhile takes nothing.
+// Another client may have removed the block meanwhile.
 const updateProps = (editor: AnyBlockNoteEditor, blockId: string, props: Partial<MediaProps>) => {
   if (editor.getBlock(blockId)) editor.updateBlock(blockId, { props });
 };
@@ -388,7 +383,7 @@ function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: 
   );
 }
 
-/** A media block outside a mounted editor (the static render): drawn once from its props, the URL already resolved or absent. */
+/** The static render's media block: drawn once from its props, the URL already resolved or absent. */
 function StaticMedia({ block, editor }: MediaRenderProps) {
   const groups = editor.getExtension(fileGroupExtension)?.store.state;
   const layout = groups?.members.get(block.id);
@@ -421,7 +416,6 @@ interface InlineFieldProps {
   onCancel: () => void;
 }
 
-/** One line of text edited in place on the file: its name or its caption. */
 function InlineField({ label, value, onSave, onCancel }: InlineFieldProps) {
   const [draft, setDraft] = useState(value);
   return (
@@ -447,13 +441,13 @@ interface NameFieldProps extends MediaRenderProps {
   onDone: () => void;
 }
 
-/** Renames the file in the document. Its attachment row takes the name too, where one is cached. */
+/** Also renames the file's attachment row when the cache holds it. */
 function NameField({ block, editor, onDone }: NameFieldProps) {
   const row = findAttachmentInCache(attachmentIdOf(block.props) ?? '');
   const { base } = splitFileName(block.props.name);
   const rename = (name: string) => {
     const renamed = !!name && !!editor.getBlock(block.id);
-    // The extension as the name writes it, its dot and case kept
+    // Keeps the extension as written, with its dot and case.
     if (renamed) editor.updateBlock(block.id, { props: { name: `${name}${block.props.name.slice(base.length)}` } });
     onDone();
     return renamed;
@@ -473,13 +467,12 @@ function AttachmentNameField({ row, field, onRename }: AttachmentNameFieldProps)
   const can = useCan();
   const update = useAttachmentUpdateMutation(row.tenantId, row.organizationId);
   const save = (name: string) => {
-    // The document's own name changes whoever edits it; the row only for someone who may update it.
+    // Any editor renames the block; only someone who may update the attachment renames its row.
     if (onRename(name) && name !== row.name && can('update', 'attachment', row)) update.mutate({ id: row.id, ops: { name } });
   };
   return <InlineField {...field} onSave={save} />;
 }
 
-/** The handles that resize an image or a video. The width follows the pointer and is stored in `previewWidth` on release. */
 function ResizeHandles({ block, editor, onDrag }: MediaRenderProps & { onDrag: (width: number | undefined) => void }) {
   const start = (side: 'left' | 'right') => (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -515,7 +508,6 @@ function ResizeHandles({ block, editor, onDrag }: MediaRenderProps & { onDrag: (
   );
 }
 
-/** A media block that holds a file, in the editor: its preview or its row, a caption, and the file's own actions. */
 function FilledMedia({ block, editor }: MediaRenderProps) {
   const file = useMediaFile(editor, block.props.url, block.props.attachmentId);
   const [editing, setEditing] = useState<'name' | 'caption' | null>(null);
@@ -549,7 +541,7 @@ function FilledMedia({ block, editor }: MediaRenderProps) {
   );
 }
 
-/** An empty media block: the button that opens the upload dialog for it, which a reader never sees (styles.css). */
+/** An empty media block's upload button; styles.css hides it from a reader. */
 function AddFile({ block, editor }: MediaRenderProps) {
   const filePanel = useExtension(FilePanelExtension, { editor });
   const Icon = getFileKind(block.type === 'file' ? undefined : block.type).icon;
@@ -574,7 +566,7 @@ function AddFile({ block, editor }: MediaRenderProps) {
   );
 }
 
-// What a reload, a closed tab or an undo then a redo leaves; the read view shows nothing for it
+// Left by a reload, a closed tab, or an undo and a redo; the static render shows nothing for it.
 function UnfinishedUpload({ block, editor }: MediaRenderProps) {
   const filePanel = useExtension(FilePanelExtension, { editor });
   const actions = editor.isEditable && (
@@ -606,12 +598,12 @@ function UnfinishedUpload({ block, editor }: MediaRenderProps) {
   );
 }
 
-// Presence comes late or not at all (a socket joining or reconnecting, HTTP, a relay that stores a write before passing it on)
+// Presence comes late or not at all, e.g. over HTTP or while a socket joins or reconnects.
 const unclaimedGraceMs = 5_000;
 // An upload ends within its 5-minute timeout, which starts after its token request
 const uploadWindowMs = 6 * 60_000;
 
-// An uploader on HTTP or reconnecting claims nothing this editor sees: a block never claimed here waits until its upload could have ended
+// An uploader on HTTP claims nothing this editor sees: a block never claimed waits until its upload could have ended.
 const unclaimedWaitMs = (blockId: string, claimedBefore: boolean) => {
   const startedAt = claimedBefore ? null : uploadStartOf(blockId);
   if (startedAt === null) return unclaimedGraceMs;
@@ -643,9 +635,9 @@ function LiveMedia({ block, editor }: MediaRenderProps) {
   const claimsTell = useExtensionState(mediaUploadsExtension, { editor, selector: (state) => state.presenceLive && state.claimsComplete });
   const tile = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.has(block.id) });
   const { url, name, size } = block.props;
-  // Any member can put any id in their presence: only a block without its file waits on it
+  // Any member can put any id in their presence: only a block without a file waits on that uploader.
   const elsewhere = !url && !uploading ? uploader : undefined;
-  // Every upload names its block's file and its size; a picture whose outside address was blanked keeps only its alt text
+  // An upload always sets a name and a size; a picture whose outside address was blanked keeps only its alt text.
   const fromUpload = !!name && size > 0;
   const unfinished = useUnclaimedFor(!url && !uploading && !elsewhere && fromUpload && claimsTell, block.id, claimedBefore);
   if (tile) {
@@ -662,7 +654,7 @@ function LiveMedia({ block, editor }: MediaRenderProps) {
   if (url) return <FilledMedia block={block} editor={editor} />;
   if (!fromUpload) return <AddFile block={block} editor={editor} />;
   if (unfinished) return <UnfinishedUpload block={block} editor={editor} />;
-  // Nobody can tell yet whether an upload still runs for it: no action that would end one
+  // Whether an upload still runs is unknown yet: show no action that would end it.
   return (
     <div className="bn-file-block-content-wrapper">
       <FileRow block={block} />
@@ -674,13 +666,13 @@ function MediaBlock({ block, editor }: MediaRenderProps) {
   return editor.headless ? <StaticMedia block={block} editor={editor} /> : <LiveMedia block={block} editor={editor} />;
 }
 
-/** A media block as portable HTML, for the clipboard and for a document sent as HTML; media from another host as a link to it. */
+/** Portable HTML for the clipboard and for a document sent as HTML; media from another host becomes a link. */
 function ExternalMedia({ block }: MediaRenderProps) {
   const { url, name, caption, width, height, previewWidth } = block.props;
   if (!url) return <p>{name}</p>;
 
-  // The export is built in the page, where media fetches its address: its host would learn who copied or dragged the block.
-  // By the address's form, not the media grammar: a headless export knows no organization, where a newsletter's keys would read as refused.
+  // A media tag fetches in the page: another host would learn who copied or dragged the block.
+  // Judged by origin, not media grammar: a headless export knows no organization and would refuse a newsletter's keys.
   const host = otherHost(url, mediaStorageOrigins());
   let media = <a href={url}>{name || host || url}</a>;
   if (previews(block) && !host) {
@@ -702,7 +694,7 @@ function ExternalMedia({ block }: MediaRenderProps) {
 
 const extensions = [mediaUploadsExtension(), fileGroupExtension()];
 
-/** The four file-carrying blocks, drawn by the app: BlockNote's node names, props (shared with the Yjs relay), parse rules and class names. */
+/** BlockNote's four file blocks, drawn by the app; their props are shared with the Yjs relay. */
 export const mediaBlocks = {
   audio: createReactBlockSpec(
     mediaBlockConfigs.audio,

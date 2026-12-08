@@ -12,15 +12,14 @@ import { tw } from '~/utils/tw';
 interface SidebarHashItemProps {
   link: ReturnType<typeof operationLinkOptions> | ReturnType<typeof schemaLinkOptions>;
   isActive: boolean;
-  /** The page's search hides this section: the link clears the search, and the queued scroll finds it once it renders. */
+  /** The page's search hides this section: the link clears the search, and the queued scroll waits for the section. */
   isHidden?: boolean;
   children: ReactNode;
 }
 
-/** Class of a leaf row in the sidebar, under a tag or a parent page: it starts right of the parent's rail, so its fill never covers it. */
+/** A leaf row starts right of its parent's rail: the row's fill never covers the rail. */
 export const sidebarLeafClass = tw('no-focus-ring:h-9 data-[active=true]:text-foreground ml-4 flex w-auto gap-2 pl-2 data-[active=true]:font-medium');
 
-/** Sidebar row for a section of an API reference page: scrolls to it and closes the mobile sidebar sheet. */
 export function SidebarHashItem({ link, isActive, isHidden, children }: SidebarHashItemProps) {
   return (
     <Button

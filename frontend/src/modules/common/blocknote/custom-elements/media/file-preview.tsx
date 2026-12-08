@@ -13,7 +13,7 @@ const tablePreview = { rows: 4, columns: 8 };
 const isHighlightedLanguage = (language: string): language is HighlightedLanguage =>
   language !== 'text' && Object.hasOwn(codeBlockConfig.supportedLanguages, language);
 
-// Anyone who may upload wrote the excerpt and every reader sees it: no element that loads, links, runs or styles itself, no attribute.
+// Any uploader wrote the excerpt every reader sees: no tag that loads, links, runs or styles itself, and no attribute.
 const markdownPreviewConfig = {
   ALLOWED_TAGS: [
     'p',
@@ -49,10 +49,10 @@ const markdownPreviewConfig = {
   ALLOW_ARIA_ATTR: false,
 };
 
-/** A Markdown excerpt as sanitized HTML, synchronous: the static render's first pass draws it too. */
+/** Synchronous: the static render's first pass draws the preview too. */
 const markdownPreviewHtml = (text: string) => DOMPurify.sanitize(markdownToHTML(text), markdownPreviewConfig);
 
-// A blank line holds the object replacement character, which keeps it through a parse and shows as a box
+// A blank line holds the object replacement character to survive a parse; the character shows as a box
 const formattedPreviewHtml = (text: string) => DOMPurify.sanitize(text.replaceAll('\uFFFC', ''), markdownPreviewConfig);
 
 function TablePreview({ text, truncated }: { text: string; truncated: boolean }) {
@@ -160,12 +160,12 @@ interface FilePreviewProps {
   live: boolean;
 }
 
-/** A text file's first lines as its kind shows them (a table, formatted Markdown or formatted text, code, else plain text), the kind "Put in" uses. */
+/** Shows a text file's first lines in the form "Put in" inserts them. */
 export function FilePreview({ name, mimeType, excerpt, size, live }: FilePreviewProps) {
   const format = textFormatOf(name, mimeType, excerpt);
-  // A file of formatted text keeps its header before the excerpt proper, which it does not count
+  // A formatted text excerpt starts with its header, which the length checks below leave out
   const body = format?.type === 'formatted' ? excerpt.slice(formattedTextHeader.length).replace(/^\n/, '') : excerpt;
-  // Any client may store an excerpt: past its length it is cut, as a long file's is
+  // Any client may store an excerpt: it is cut at `excerptLength`, like a long file's
   const kept = body.slice(0, excerptLength);
   if (!format || format.type === 'text') return <pre className="bn-file-row-excerpt">{kept}</pre>;
 

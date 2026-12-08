@@ -17,14 +17,10 @@ import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 import { tw } from '~/utils/tw';
 
-/**
- * Collaborative description editor for one attachment, read-only without update permission. The mention audience comes
- * from the row's home channel (its deepest ancestor), so an app that re-homes attachments needs no change here. The
- * relay saves a collaborative session; with Yjs off, the update mutation saves.
- */
+/** Mention candidates come from the row's home channel, its deepest ancestor; with Yjs off, the mutation saves. */
 function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Attachment }) {
   const { tenantId, organizationId } = openedRow;
-  // The sheet content is built once, so the row is read live: the editor and the save compare with the stored text.
+  // Read live: the sheet content is built once, and the editor and the save compare with the stored text.
   const { data: liveRow } = useQuery({
     ...attachmentsCanonicalOptions({ tenantId, organizationId }),
     select: ({ results }) => results.find((item) => item.id === openedRow.id),
@@ -49,7 +45,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
   const { mutate } = useAttachmentUpdateMutation(tenantId, organizationId);
   const updateData = createDescriptionUpdater('attachment', attachment, (ops) => mutate({ id: attachment.id, ops }));
 
-  // The stored text wherever no live editor is: faded and inert while the relay syncs, at the editor's height so the swap does not reflow.
+  // The stored text until the editor is live; `min-h-40` matches the editor to avoid a reflow on the swap.
   const waitingFallback = (
     <div className={cn('min-h-40', canEdit && 'pointer-events-none opacity-50 select-none')}>
       {attachment.description && (
@@ -65,7 +61,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
     </div>
   );
 
-  // The stored description also covers the editor's code loading, so opening the sheet shows one fallback, not two.
+  // The same fallback covers the editor's code loading: opening the sheet shows one fallback, not two.
   return (
     <Suspense fallback={waitingFallback}>
       <LazyCollaborativeBlockNote
@@ -81,7 +77,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
   );
 }
 
-/** Opens the description editor in a sheet; the form reads the row live, so a cached copy is enough to pass. */
+/** The form reads the row live: a cached copy is enough to pass. */
 export function openAttachmentDescriptionSheet(attachment: Attachment, triggerRef: TriggerRef) {
   sheeter.getState().create(
     <div className="container sm:pl-8">

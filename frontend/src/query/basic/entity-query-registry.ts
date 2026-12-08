@@ -3,7 +3,6 @@ import { pageSizeCap } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import type { ItemData } from '~/query/basic/types';
 
-/** Minimal query keys interface needed by stream handlers. */
 export interface EntityQueryKeys {
   list: {
     base: readonly unknown[];
@@ -24,7 +23,7 @@ export function seqOf(row: ItemData): number | undefined {
   return typeof seq === 'number' ? seq : undefined;
 }
 
-/** The first row a range read answered outside its range: a server that ignored the range answers an ordinary page, with no tombstones. */
+/** A row outside the range shows the server ignored the range and answered an ordinary page, without tombstones. */
 export function rowOutsideRange(rows: ItemData[], { afterSeq, untilSeq, afterId }: SeqRange): ItemData | undefined {
   return rows.find((row) => {
     const seq = seqOf(row);
@@ -35,10 +34,7 @@ export function rowOutsideRange(rows: ItemData[], { afterSeq, untilSeq, afterId 
   });
 }
 
-/**
- * Fetches one sequence range for catchup, optionally narrowed to a subtree. `query` holds the range and the chunk size,
- * ready to spread whole into the product's list request: a reader of every row also sends `afterId` in it.
- */
+/** Spread `query` whole into the list request: a reader of every row also sends its `afterId`. */
 type RangeFetch = (request: {
   organizationId: string;
   tenantId: string;
@@ -46,7 +42,7 @@ type RangeFetch = (request: {
   query: SeqRange & { maxPageSize: number };
 }) => Promise<{ results: ItemData[]; totalSize: number }>;
 
-/** Registry decoupling entity modules from stream handlers: modules register keys at load time, stream/cache code looks them up by entityType. */
+/** Lets stream and cache code look up keys by entity type without importing the entity modules. */
 const entityQueryKeysRegistry = new Map<EntityType, EntityQueryKeys>();
 const rangeFetchRegistry = new Map<EntityType, RangeFetch>();
 const equalityFilterKeysRegistry = new Map<EntityType, readonly string[]>();
@@ -55,7 +51,7 @@ const sentinelOrg = '__org__';
 const sentinelHome = '__home__';
 const sentinelId = '__id__';
 
-/** Validates key builders against the list and detail shapes live routing requires, so a malformed custom key fails at startup and not during sync. */
+/** A malformed custom key fails at startup, not during sync. */
 function validateKeyContract(entityType: EntityType, keys: EntityQueryKeys): void {
   const carries = (key: readonly unknown[], id: string) =>
     key.some((segment) => segment === id || (segment != null && typeof segment === 'object' && Object.values(segment).includes(id)));
@@ -78,21 +74,21 @@ function validateKeyContract(entityType: EntityType, keys: EntityQueryKeys): voi
   if (!carries(detail, sentinelId)) fail('detail.byId(...)', 'carry the entity id');
 }
 
-/** Canonical list data must use home keys, because live sync placement and channel observation derive from that shape; hand-written keys fail validation. */
+/** Canonical list data must use home keys: sync placement and channel observation read that shape. */
 export function registerEntityQueryKeys(entityType: EntityType, keys: EntityQueryKeys, rangeFetch?: RangeFetch): void {
   validateKeyContract(entityType, keys);
   entityQueryKeysRegistry.set(entityType, keys);
   if (rangeFetch) rangeFetchRegistry.set(entityType, rangeFetch);
 }
 
-/** Throws if the entity type was not registered. All types must register before stream/cache code runs. */
+/** Every type must register before stream or cache code runs. */
 export function getEntityQueryKeys(entityType: EntityType): EntityQueryKeys {
   const keys = entityQueryKeysRegistry.get(entityType);
   if (!keys) throw new Error(`No query keys registered for entity type: ${entityType}`);
   return keys;
 }
 
-/** The one guard for an entity type read back from a cache key or a stored record: true when a module registered its keys. */
+/** The one guard for an entity type read back from a cache key or a stored record. */
 export function hasEntityQueryKeys(entityType: unknown): entityType is EntityType {
   const registered: ReadonlyMap<unknown, EntityQueryKeys> = entityQueryKeysRegistry;
   return registered.has(entityType);
@@ -105,10 +101,7 @@ export const getRegisteredProductEntityTypes = (): ProductEntityType[] => getReg
 /** Undefined when the entity type does not support range fetching. */
 export const getEntityRangeFetch = (entityType: ProductEntityType): RangeFetch | undefined => rangeFetchRegistry.get(entityType);
 
-/**
- * Declares list filter keys a row matches only when its field of the same name equals the filter value, as `itemId` on a `{ itemId }`
- * list: a new row skips a filtered list that sets one of them to another value, and a list that sets none still refetches.
- */
+/** Filter keys a row matches by an equal same-named field: a new row skips only a list that sets another value. */
 export function registerEqualityFilterKeys(entityType: EntityType, filterKeys: readonly string[]): void {
   equalityFilterKeysRegistry.set(entityType, filterKeys);
 }

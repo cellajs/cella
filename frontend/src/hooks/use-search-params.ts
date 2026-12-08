@@ -10,25 +10,20 @@ type RoutesById = keyof typeof router.routesById;
 
 interface UseSearchParamsOptions<T> {
   from?: RoutesById;
-  /** Reads and writes the state in the URL; default true. Without it the state stays local. */
+  /** Reads and writes the state in the URL; false keeps it local. */
   saveDataInSearch?: boolean;
-  /** What an absent key reads as, so a list shows the sort its query sends in local state too; a route's schema fills its own. */
+  /** Values for absent keys: they let a list in local state show the sort its query sends. */
   defaults?: Partial<T>;
 }
 
-/**
- * Keys owned by URL-driven overlays: the user sheet, each product's registered `deepLinkParam` (its sheet or dialog),
- * the attachment dialog's `groupId` and the app's own in `appOverlaySearchKeys`. The hook's state leaves them out: an
- * overlay's write neither re-renders the table behind it nor scrolls its table bar back up, and setSearch never writes
- * back a stale overlay value.
- */
+/** URL-driven overlay keys, left out of the state: an overlay's write must not re-render the table behind it. */
 const isOverlaySearchKey = (key: string) =>
   key === 'userSheetId' ||
   key === 'groupId' ||
   appOverlaySearchKeys.includes(key) ||
   appConfig.productEntityTypes.some((entityType) => getProductDeepLink(entityType).param === key);
 
-/** Sorted keys and dropped undefined values, so equal search content always serializes to the same string. */
+/** Sorts keys, so equal search content always serializes to the same string. */
 const serializeSearch = (search: Record<string, unknown>) => {
   const withoutOverlays: Record<string, unknown> = {};
   for (const key of Object.keys(search).sort()) {
@@ -37,7 +32,7 @@ const serializeSearch = (search: Record<string, unknown>) => {
   return JSON.stringify(withoutOverlays);
 };
 
-/** Query param state of a table or list. Routes own stripping. */
+/** Search state of a table or list; stripping default values from the URL is up to the route. */
 export function useSearchParams<T extends Record<string, string | string[] | boolean | undefined>>({
   from,
   saveDataInSearch = true,
@@ -46,7 +41,7 @@ export function useSearchParams<T extends Record<string, string | string[] | boo
   const navigate = useNavigate();
   const params = useParams(from ? { from, strict: true } : { strict: false });
 
-  // A string select re-renders only when the hook's own keys change, not on every URL write.
+  // A string select re-renders only when a key outside the overlays changes, not on every URL write
   const select = (search: Record<string, unknown>) => (saveDataInSearch ? serializeSearch(search) : '{}');
   const searchKey = useSearch(from ? { from, strict: true, select } : { strict: false, select });
 
@@ -79,7 +74,7 @@ export function useSearchParams<T extends Record<string, string | string[] | boo
     }
   };
 
-  // The URL write from setSearch reaches this check too; only a change made elsewhere (back, link, defaults) needs new state.
+  // A URL write by `setSearch` also reaches this check; only a change from elsewhere needs new state
   const [readSearchKey, setReadSearchKey] = useState(searchKey);
   if (readSearchKey !== searchKey) {
     setReadSearchKey(searchKey);

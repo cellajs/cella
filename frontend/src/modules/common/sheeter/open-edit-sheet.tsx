@@ -9,26 +9,20 @@ import { tw } from '~/utils/tw';
 
 interface OpenEditSheetOptions {
   id: string;
-  /** The edited resource, such as `c:user`. */
   resource: TKey;
-  /** Names the edited item under the title, usually a `NamedText`. */
+  /** Names the edited item under the title. */
   description?: ReactNode;
-  /** An id people quote, such as to support: a chip after the title that copies it. */
+  /** An id people quote; a chip after the title copies it. */
   identifier?: string;
   triggerRef: TriggerRef;
-  /** The edit form, rendered in the first card. */
   children: ReactNode;
-  /**
-   * Titles the first card as a section, such as `c:general`, for a sheet with more sections below. The card then
-   * carries its own unsaved badge, toggled by a form whose `formContainerId` is `section.id`.
-   */
+  /** Titles the form card; its unsaved badge tracks the form whose `formContainerId` is `section.id`. */
   section?: { label: TKey; id: string };
-  /** Cards rendered below the form card. */
   after?: ReactNode;
   className?: string;
 }
 
-/** Opens a right-side sheet that edits one resource: the form in a card, the title (or the section card) with an unsaved badge. */
+/** Opens a right-side sheet that edits one resource, with an unsaved badge on the title or the section card. */
 export function openEditSheet({
   id,
   resource,
@@ -57,7 +51,7 @@ export function openEditSheet({
       title,
       titleAside: identifier && <CopyChip value={identifier} />,
       description,
-      // A sectioned sheet shows the badge per section, on the card the form marks.
+      // A sectioned sheet shows the badge on the section card
       titleContent: section ? undefined : <UnsavedBadge title={title} />,
     },
   );

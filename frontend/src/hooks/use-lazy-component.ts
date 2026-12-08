@@ -1,7 +1,7 @@
 import { type ComponentType, type LazyExoticComponent, useEffect, useEffectEvent, useState } from 'react';
 import { lazyNamed } from '~/utils/lazy-named';
 
-/** Lazily loads `exportName` from a dynamic import `delay` ms after mount, through the latest render's `loader`; null until then. */
+/** Null until `delay` ms after mount, when `exportName` starts loading. */
 export function useLazyComponent<
   // biome-ignore lint/suspicious/noExplicitAny: the constraint only, as `lazyNamed` writes it.
   TModule extends Record<TKey, ComponentType<any>>,

@@ -18,19 +18,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the input field. */
 export const Default: Story = {};
 
-/**
- * Use the `disabled` prop to make the input non-interactive and appears faded,
- * indicating that input is not currently accepted.
- */
+/** The `disabled` prop makes the input non-interactive and faded. */
 export const Disabled: Story = { args: { disabled: true } };
 
-/**
- * Use the `Label` component to includes a clear, descriptive label above or
- * alongside the input area to guide users.
- */
+/** Use `Label` for a descriptive label above or beside the input. */
 export const WithLabel: Story = {
   render: (args) => (
     <div className="grid items-center gap-1.5">
@@ -40,10 +33,7 @@ export const WithLabel: Story = {
   ),
 };
 
-/**
- * Use a text element below the input field to provide additional instructions
- * or information to users.
- */
+/** A text element below the input gives users extra instructions. */
 export const WithHelperText: Story = {
   render: (args) => (
     <div className="grid items-center gap-1.5">
@@ -54,10 +44,7 @@ export const WithHelperText: Story = {
   ),
 };
 
-/**
- * Use the `Button` component to indicate that the input field can be submitted
- * or can trigger an action.
- */
+/** A `Button` shows that the input can be submitted. */
 export const WithButton: Story = {
   render: (args) => (
     <div className="flex items-center gap-2">

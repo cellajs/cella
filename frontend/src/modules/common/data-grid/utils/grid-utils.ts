@@ -16,7 +16,6 @@ export const { min, max, floor, sign } = Math;
 export function clampColumnWidth<R, SR>(width: number, { minWidth, maxWidth }: CalculatedColumn<R, SR>): number {
   const clampedWidth = max(width, minWidth);
 
-  // ignore maxWidth if it less than minWidth
   if (typeof maxWidth === 'number' && maxWidth >= minWidth) return min(clampedWidth, maxWidth);
 
   return clampedWidth;

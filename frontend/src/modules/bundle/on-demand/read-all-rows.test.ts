@@ -24,13 +24,13 @@ const id = (n: number) => `019a0000-0000-7000-8000-${String(n).padStart(12, '0')
 const live = (n: number, seq: number): Row => ({ id: id(n), seq, deletedAt: null });
 const nextSeq = () => Math.max(0, ...server.rows.map((row) => row.seq)) + 1;
 
-/** A write as the API commits it and CDC stamps it: the row moves to the end of the range. */
+/** A write that the API commits and CDC stamps: the row moves to the end of the range. */
 const touch = (row: Row, deleted = false) => {
   if (deleted) row.deletedAt = '2026-12-01T00:00:00.000Z';
   row.seq = nextSeq();
 };
 
-// The server's range read as `seqRangeRead` serves it: after (afterSeq, afterId) in (seq, id) order, or after every row at afterSeq without an id
+// Mirrors `seqRangeRead`: rows after (`afterSeq`, `afterId`) in (seq, id) order, or past `afterSeq` without an id
 registerEntityQueryKeys('attachment', createEntityKeys('attachment'), async ({ query: { afterSeq, afterId, untilSeq, maxPageSize } }) => {
   server.beforeChunk(server.chunksServed++);
   const results = server.rows
@@ -45,7 +45,7 @@ const scope = { tenantId: 't', organizationId: 'o' };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
 const liveIds = () => ids(server.rows.filter((row) => row.deletedAt === null));
 
-// An export must hold every row the board shows: CDC stamps `seq` after the commit, and a row it has not stamped yet holds 0.
+// An export holds every row the board shows, also a row CDC has not stamped yet, whose `seq` is 0.
 describe('readAllRows and rows CDC has not stamped', () => {
   it('reads a row whose seq is 0 through the range read', async () => {
     reset([live(1, 0), live(2, 0), live(3, 7)]);

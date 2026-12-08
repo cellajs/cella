@@ -24,7 +24,7 @@ function TocPage() {
   return <SpyPage ids={headingIds} aside={<TocAside headings={headings} />} />;
 }
 
-/** One row per heading, deeper headings indented; the active row carries the bar, and a click scrolls there. */
+/** One row per heading, deeper ones indented; the active row carries the bar, and a click scrolls to its heading. */
 export const Toc: Story = {
   render: () => <TocPage />,
   play: async ({ canvasElement }) => {

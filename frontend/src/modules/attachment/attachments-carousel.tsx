@@ -38,20 +38,20 @@ export type CarouselItemData = {
   url: string;
   name?: string;
   filename?: string;
-  /** Renderer choice: a BlockNote block type ('image', 'video') or a MIME type, matched by substring. */
+  /** A BlockNote block type or a MIME type; the renderer matches it by substring. */
   contentType?: string;
   convertedContentType?: string | null;
-  /** URL is a local blob object URL, which fails the CDN check the toolbar buttons rely on. */
+  /** `url` is a blob object URL, which fails the toolbar's CDN check. */
   isLocal?: boolean;
-  /** Stored description blocks; the dialog shows its text as a caption. */
+  /** Stored description blocks. */
   description?: string | null;
-  /** The file is still only on its uploader's device: the slide shows whose, with no url. */
+  /** The file is only on its uploader's device: the slide names the uploader, and `url` is empty. */
   pendingUpload?: PendingUpload;
-  /** The file as uploaded, which Download saves: a stored reference and where it is signed. Without it, Download saves `url`. */
+  /** The file as uploaded, which Download saves; without it, Download saves `url`. */
   original?: { url: string; attachmentId?: string; context: RefContext };
 };
 
-/** The viewer header's icon buttons: `-my-1` keeps the header at the stage's 3rem inset, `shrink-0` keeps a long title from squeezing them. */
+/** `-my-1` keeps the viewer header at the stage's 3rem inset. */
 export const headerButtonClass = tw('-my-1 shrink-0');
 
 type AttachmentsCarouselProps = {
@@ -69,15 +69,15 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
-  // The slide Embla shows, kept by id so a change in the item set keeps it.
+  // Kept by id: the shown slide stays selected when the item set changes.
   const [selectedId, setSelectedId] = useState<string | undefined>(items[itemIndex]?.id);
   const selectedIndex = items.findIndex((item) => item.id === selectedId);
   const currentItemIndex = selectedIndex === -1 ? itemIndex : selectedIndex;
   const currentItem = items[currentItemIndex] ?? null;
-  // Editing lives in the attachments table; the dialog only shows the text, so the toggle needs something to show.
+  // The dialog only shows the text, and editing lives in the attachments table: without text, the toggle hides.
   const descriptionText = textFromDocument(currentItem?.description);
 
-  // Embla restarts on `startIndex` whenever its options change, so it moves only with the item count.
+  // Embla restarts on `startIndex` whenever its options change: `start` moves only when the item count changes.
   const [start, setStart] = useState({ index: currentItemIndex, count: items.length });
   if (start.count !== items.length) setStart({ index: currentItemIndex, count: items.length });
 
@@ -104,14 +104,14 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
     else autoplay?.play();
   };
 
-  // The carousel calls setApi once per Embla instance, so the listeners read the latest items and handler.
+  // The carousel calls `setApi` once per Embla instance: the listeners must read the latest items and handler.
   const itemsRef = useLatestRef(items);
   const handleSelect = useLatestCallback(selectSlide);
   const handleSetApi = (api: CarouselApi) => {
     if (!api) return;
     api.on('select', () => handleSelect(itemsRef.current[api.selectedScrollSnap()]));
 
-    // The plugin emits before it flips its own flag, so the event names the new state and `isPlaying()` only seeds it.
+    // The plugin emits before it flips its flag: the event names the new state, `isPlaying()` only the initial one.
     apiRef.current = api;
     api.on('autoplay:play', () => setAutoplaying(true)).on('autoplay:stop', () => setAutoplaying(false));
     setAutoplaying(api.plugins().autoplay?.isPlaying() ?? false);
@@ -145,7 +145,6 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
       {isDialog && (
         <div className="bg-background/60 absolute top-0 left-0 z-20 w-full touch-none p-3 backdrop-blur-xs">
           <div className="flex gap-2">
-            {/* The visible name is the dialog's accessible name; with no name, a screen-reader-only title labels it. */}
             {currentItem.name ? (
               <DialogTitle className="ml-1 flex h-6 min-w-0 items-center gap-2 truncate text-base leading-6 tracking-tight max-sm:text-sm">
                 {currentItem.contentType && <FilePlaceholder contentType={currentItem.contentType} className="size-4 shrink-0" strokeWidth={2} />}
@@ -183,7 +182,7 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
               </Button>
             )}
 
-            {/* Download also handles blob URLs; open-in-new-tab stays CDN-only since top-level blob navigation is browser-dependent. */}
+            {/* Download also takes blob URLs; Open does not: browsers differ on top-level blob navigation. */}
             {(isCDNUrl(currentItem.url) || currentItem.isLocal || (!!currentItem.original && !!currentItem.url)) && (
               <Button
                 variant="ghost"
@@ -222,7 +221,7 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
             <AttachmentRender
               containerClassName={cn(
                 'relative flex h-full items-center justify-center overflow-hidden',
-                // A fitted image clears the 3rem header and, from sm up, the zoom controls; zoomed content still slides under the chrome, since overflow clips at the padding edge
+                // A fitted image clears the 3rem header and, from sm up, the zoom controls.
                 isDialog && 'pt-12 sm:pb-14',
                 containerClassName,
               )}
@@ -241,7 +240,7 @@ export function AttachmentsCarousel({ items, isDialog = false, itemIndex = 0, sa
       {items.length > 1 && (
         <>
           <CarouselPrevious className="shadow-floating left-4 size-11 opacity-0 transition-opacity group-hover/carousel:opacity-100 focus-visible:opacity-100 lg:left-8 [&_svg]:size-5" />
-          {/* `--carousel-hidden-end`: the share of the slide a parent pushes past the window edge, which the arrow keeps clear of */}
+          {/* `--carousel-hidden-end` is the slide share a parent pushes off screen; the arrow keeps clear of it. */}
           <CarouselNext
             ref={nextButtonRef}
             className="shadow-floating right-[calc(1rem+var(--carousel-hidden-end,0%))] size-11 opacity-0 transition-opacity group-hover/carousel:opacity-100 focus-visible:opacity-100 lg:right-[calc(2rem+var(--carousel-hidden-end,0%))] [&_svg]:size-5"

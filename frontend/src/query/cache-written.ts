@@ -4,15 +4,13 @@ let noted = 0;
 let stored = 0;
 let waits: { upTo: number; settle: () => void }[] = [];
 
-/** The persister notes a cache change that waits for its write. */
 export function noteCacheChange(): void {
   noted++;
 }
 
 /**
- * The persister runs each cache write through this, one at a time. `write` takes the cache as it stands before its
- * first await and resolves true once the store holds it; a change noted while it runs, or held by a write that failed or
- * was skipped, waits for the next write that stores the cache.
+ * The persister runs each cache write through this, one at a time.
+ * `write` reads the cache before its first await and resolves true once the store holds it.
  */
 export async function trackCacheWrite(write: () => Promise<boolean>): Promise<void> {
   const upTo = noted;
@@ -25,7 +23,7 @@ export async function trackCacheWrite(write: () => Promise<boolean>): Promise<vo
   });
 }
 
-/** Settles once a write stored the cache as it stands, at once when the store holds it; never while every write fails. */
+/** Settles once a write stored the cache as it stands now; never while every write fails. */
 export function whenCacheWritten(): Promise<void> {
   if (stored >= noted) return Promise.resolve();
   const upTo = noted;

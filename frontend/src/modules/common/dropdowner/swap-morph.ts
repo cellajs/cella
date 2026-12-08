@@ -16,7 +16,7 @@ interface Inset {
   width: number;
 }
 
-/** The swapped-out content as it was painted: the box size, where the content sat in it, and a copy of it. */
+/** The swapped-out content as painted; `width` and `height` are the box's. */
 interface SwapSnapshot {
   width: number;
   height: number;
@@ -48,7 +48,7 @@ function snapshot(container: HTMLElement, content: HTMLElement): SwapSnapshot {
 
 const pinnedProperties = ['position', 'top', 'right', 'bottom', 'left', 'width', 'translate'];
 
-/** Lays `element` out at its final place in the box, so the box can resize around it without reflowing it. */
+/** Places `element` absolutely at its final spot, letting the box resize around it without a reflow. */
 function pin(element: HTMLElement, inset: Inset, anchor: MorphAnchor) {
   const { style } = element;
   style.position = 'absolute';
@@ -68,11 +68,7 @@ function pin(element: HTMLElement, inset: Inset, anchor: MorphAnchor) {
   }
 }
 
-/**
- * A popup's positioner is placed by Floating UI a frame after its size changes, so while the popup grows its anchored
- * corner would trail. The positioner takes the end size at once and is offset by the growth until Floating UI places
- * it; the popup resizes inside it, pinned to the corner at the trigger.
- */
+/** Floating UI places the positioner a frame after a resize; an offset holds the anchored corner meanwhile. */
 function holdPositioner(positioner: HTMLElement, popup: HTMLElement, from: SwapSnapshot, to: { width: number; height: number }, anchor: MorphAnchor) {
   const { style } = positioner;
   style.width = `${to.width}px`;
@@ -98,7 +94,7 @@ function holdPositioner(positioner: HTMLElement, popup: HTMLElement, from: SwapS
   };
 }
 
-/** Resizes the box from the old content's size to the new one's while a copy of the old fades out over the new. Returns a stop. */
+/** Resizes the box from the old size to the new while a copy of the old content fades out over the new. */
 function morph(container: HTMLElement, content: HTMLElement, from: SwapSnapshot, anchor: MorphAnchor, timing: MorphTiming, positioner?: HTMLElement) {
   const to = { width: container.offsetWidth, height: container.offsetHeight, inset: insetIn(container, content) };
   const { copy } = from;
@@ -148,34 +144,29 @@ export interface MorphTiming {
   ease: 'out' | 'drawer';
 }
 
-/** The curve `--ease-<name>` holds in the theme, as the Web Animations API takes it. */
+/** Reads the theme's `--ease-<name>` curve for the Web Animations API. */
 const themeEase = (name: MorphTiming['ease']) => getComputedStyle(document.documentElement).getPropertyValue(`--ease-${name}`).trim() || 'ease';
 
 interface SwapMorphOptions {
   dropdownKey: number;
   content: ReactNode;
-  /** The box that resizes: the menu popup, or the drawer's content area. */
+  /** The box that resizes. */
   containerRef: RefObject<HTMLElement | null>;
-  /** The element that holds the dropdown's content inside the box. */
   contentRef: RefObject<HTMLElement | null>;
-  /** Read at swap time, so a popup that flipped above its trigger grows upward. */
+  /** Read at swap time: a popup that flipped above its trigger grows upward. */
   anchor: () => MorphAnchor;
   timing: MorphTiming;
-  /** The box is a popup that Floating UI places through this parent. */
+  /** The box is a popup whose parent is Floating UI's positioner. */
   positioned?: boolean;
 }
 
-/**
- * When the open dropdown swaps its content (`push`, `back`), its box resizes from the old content to the new while the
- * two cross-fade, and focus moves into the new content: to its `[data-autofocus]` option after `push`, back to the item
- * that pushed after `back`.
- */
+/** On `push` or `back`, cross-fades the content while the box resizes, and moves focus into the new content. */
 export function useSwapMorph({ dropdownKey, content, containerRef, contentRef, anchor, timing, positioned }: SwapMorphOptions) {
   const swapRef = useRef<{ from: SwapSnapshot | null; back: boolean } | null>(null);
-  // Per push, the index of the item that had focus, so `back` can return to it
+  // Per push, the index of the item that had focus, for `back` to return to
   const focusTrailRef = useRef<number[]>([]);
 
-  // The store changes before React commits, so the listener still sees the content that is being swapped out
+  // The store changes before React commits: the listener still sees the content being swapped out
   useEffect(
     () =>
       dropdowner.subscribe((state, prev) => {

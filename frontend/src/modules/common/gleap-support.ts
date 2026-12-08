@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-/** Starts Gleap with its own button hidden: the app's support buttons open the widget. */
+/** Hides Gleap's own button: the app's support buttons open the widget. */
 function initGleap() {
   Gleap.initialize(appConfig.gleapToken);
   Gleap.showFeedbackButton(false);
@@ -28,10 +28,7 @@ function setGleapUser(user: User) {
   else window.Gleap.identify(user.id, { ...contact, createdAt: new Date(user.createdAt) });
 }
 
-/**
- * Connects the application session to the Gleap support widget, which runs while this is mounted and the device is
- * online. `Root` mounts it on no route whose address holds a secret: a reconnect there starts nothing.
- */
+/** `Root` leaves this component out on any route whose address holds a secret. */
 export function GleapSupport() {
   const isOnline = useOnlineManager();
 

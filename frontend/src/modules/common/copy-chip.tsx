@@ -6,7 +6,6 @@ import { announce } from '~/modules/common/announce';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { Button } from '~/modules/ui/button';
 
-/** A short value such as an id, in mono, that copies itself on a click. */
 export function CopyChip({ value }: { value: string }) {
   const { t } = useTranslation();
   const { copied, copyToClipboard } = useCopyToClipboard();

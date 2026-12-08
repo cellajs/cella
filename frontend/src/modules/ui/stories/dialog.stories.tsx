@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '~/modules/ui/dialog';
 
-/**
- * A window overlaid on either the primary window or another dialog window,
- * rendering the content underneath inert.
- */
+/** A window overlaid on the primary window or another dialog; the content underneath turns inert. */
 const meta = {
   title: 'ui/Dialog',
   component: Dialog,
@@ -35,7 +32,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the dialog. */
 export const Default: Story = {};
 
 export const ShouldOpenCloseWithContinue: Story = {

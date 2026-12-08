@@ -40,7 +40,6 @@ export function getNextSelectedCellPosition<R, SR>({
   let { idx: nextIdx, rowIdx: nextRowIdx } = nextPosition;
   const columnsCount = columns.length;
 
-  // Skip non-focusable columns when navigating horizontally
   if (nextIdx >= 0 && nextIdx < columnsCount && nextRowIdx >= 0) {
     const column = columns[nextIdx];
     if (column.focusable === false) {

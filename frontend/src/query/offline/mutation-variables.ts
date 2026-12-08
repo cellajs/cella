@@ -3,7 +3,7 @@ import type { StxBase } from 'sdk';
 import { isRecord } from 'shared/utils/as-record';
 import type { QueryOrgContext } from '~/query/types';
 
-/** A create of one or more rows, each under the id the client gave it. With the update and delete shapes, it lets the offline helpers read any product's queue. */
+/** A create of one or more rows, each under the id the client gave it. */
 export type CreateVariables<TRow> = QueryOrgContext & { data: TRow[]; stx: StxBase };
 
 /** An update of one row: `ops` holds the changed fields, `stx` their stamps. */
@@ -16,14 +16,14 @@ type Row = Record<string, unknown>;
 
 const rowsIn = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
-/** The rows of a queued create as the live objects of its variables, which an edit folds into. */
+/** The live row objects of a queued create's variables: an edit folds into them. */
 export const createRowsOf = (variables: unknown): Row[] => (isRecord(variables) ? rowsIn(variables.data) : []);
 
 type QueuedUpdate = Partial<QueryOrgContext> & { id: string; ops: Row; stx: Row; fieldTimestamps: Record<string, string> };
 
 const stringOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
-/** What a queued update holds, or null for variables that are no update of one row. */
+/** Null for variables that are not an update of one row. */
 export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
   if (!isRecord(variables) || typeof variables.id !== 'string') return null;
   const stx = isRecord(variables.stx) ? variables.stx : {};
@@ -41,13 +41,11 @@ export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
 
 const idsIn = (rows: Row[]): string[] => rows.flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
 
-/** The ids of the rows a queued mutation creates, changes or deletes. */
 export function entityIdsOf(variables: unknown): string[] {
   if (!isRecord(variables)) return [];
   return idsIn([variables, ...rowsIn(variables.data), ...rowsIn(variables.rows)]);
 }
 
-/** The ids of the rows a queued delete removes: the `rows` of {@link DeleteVariables}. */
 export const deletedIdsOf = (variables: unknown): string[] => (isRecord(variables) ? idsIn(rowsIn(variables.rows)) : []);
 
 /** Rewrites variables an older release queued into the shape the mutation reads now; null when it cannot. */
@@ -56,13 +54,7 @@ type VariablesUpgrade = (variables: unknown, fromVersion: number) => unknown;
 const versions = new Map<string, { version: number; upgrade: VariablesUpgrade }>();
 const versionKey = (mutationKey: unknown) => JSON.stringify(mutationKey);
 
-/**
- * Declares a new shape of a mutation's variables and how one queued offline in an older shape moves to it: the persister stamps each
- * queued mutation with its version and passes an older one through `upgrade` on restore. Register next to the mutation defaults, in a
- * module that loads with the entry: like the defaults, a version registered after a restore misses the mutations it brought back.
- * @param mutationKey - The key the mutation defaults are set under.
- * @param version - The current version; a key without a registration is at 1.
- */
+/** Call it beside the mutation defaults, before the restore: a later call misses the mutations already restored. */
 export function registerVariablesVersion(mutationKey: readonly unknown[], version: number, upgrade: VariablesUpgrade): void {
   versions.set(versionKey(mutationKey), { version, upgrade });
 }
@@ -81,10 +73,10 @@ const stamped = (mutation: StoredMutation, variablesVersion: number): StoredMuta
 export const withVariablesVersion = (mutation: StoredMutation): StoredMutation =>
   mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
 
-/** Whether variables carry an stx: their mutation is a sync write, which the server arbitrates when it is sent again. */
+/** An stx marks a sync write: the server arbitrates the write when it is sent again. */
 export const hasStx = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx);
 
-/** Whether queued variables carry the `replayed` stx flag a pause sets: what their mutation sends is a replay. */
+/** Reads the `replayed` stx flag, which the query client sets when the mutation pauses. */
 export const isReplayed = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx) && variables.stx.replayed === true;
 
 /**

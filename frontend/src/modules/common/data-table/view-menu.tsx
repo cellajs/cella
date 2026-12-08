@@ -30,18 +30,18 @@ export interface ViewMenuSort {
 
 interface ViewMenuExportRows<TRow> {
   selectedRows?: TRow[];
-  /** What the list counts under its filters, the note of the item that exports every row; none while it loads. */
+  /** The filtered list's count, shown on the item that exports every row; absent while the list loads. */
   count?: ResultCount;
 }
 
-/** A CSV of the rows the columns show, saved at once. */
+/** A CSV of the rows as the columns show them, downloaded right away. */
 interface ViewMenuCsvExport<TRow> extends ViewMenuExportRows<TRow> {
   /** Without extension. */
   filename: string;
   fetchRows: (page: PageRequest) => Promise<QueryData<TRow>>;
 }
 
-/** An app's own export, such as a zip through the export dialog: `format` names it, and `onExport` receives the selection, or null for every row. */
+/** An app's own export: `format` labels it, and `onExport` receives the selected rows, or null for every row. */
 interface ViewMenuOwnExport<TRow> extends ViewMenuExportRows<TRow> {
   format: string;
   onExport: (selectedRows: TRow[] | null) => void;
@@ -53,24 +53,21 @@ interface ViewMenuProps<TRow extends object> {
   sort?: ViewMenuSort;
   columns?: ColumnOrColumnGroup<TRow>[];
   setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
-  /** Needs `columns`, which name what an export writes. */
+  /** A CSV export shows only with `columns`, which name what it writes. */
   export?: ViewMenuExport<TRow>;
   className?: string;
-  /** App rows after the built-in sections, as dropdowner items such as `DropdownToggleItem`. */
+  /** App rows after the built-in sections, made of dropdowner items like `DropdownToggleItem`. */
   children?: ReactNode;
 }
 
-/** Whether the grid shows `column` at breakpoint index `bp`; a column it hides there has nothing to toggle. */
+/** A column the grid hides at breakpoint index `bp` has nothing to toggle. */
 function isShownAt<TRow>(column: ColumnOrColumnGroup<TRow>, bp: number) {
   if ('minBreakpoint' in column && column.minBreakpoint && bp < breakpointOrder[column.minBreakpoint]) return false;
   if ('maxBreakpoint' in column && column.maxBreakpoint && bp > breakpointOrder[column.maxBreakpoint]) return false;
   return true;
 }
 
-/**
- * How a list looks: sort, the columns this width shows, export, and rows an app adds. One dropdowner menu, so a popup
- * from `sm` up and a drawer below; without anything to show it renders nothing.
- */
+/** One dropdowner menu: a popup from `sm` up and a drawer below. */
 export function ViewMenu<TRow extends object>({ sort, columns, setColumns, export: exportOptions, className, children }: ViewMenuProps<TRow>) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
@@ -85,7 +82,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
   const columnsShown = setColumns && toggleable.length > 1;
   const hasHidden = columnsShown && toggleable.some((column) => column.hidden);
 
-  // One export at a time: while one reads its pages the export items wait, and a second press does nothing
+  // One export at a time: while an export reads its pages, the export items wait and a second press does nothing
   const [isExporting, setIsExporting] = useState(false);
   const exportingRef = useRef(false);
 
@@ -111,8 +108,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
     return rows ? download(rows) : downloadAll();
   };
 
-  // Offline the items stay in view: a CSV of the selection is written from rows in memory, every other export reads from
-  // the server or opens the dialog that does
+  // Offline only a CSV of the selection stays enabled: its rows are in memory, other exports read from the server
   const selectedRows = exportOptions?.selectedRows ?? [];
   const exportRows = [
     { note: exportOptions?.count ? countText(t, exportOptions.count) : null, rows: null, disabled: !isOnline || exportOptions?.count?.count === 0 },

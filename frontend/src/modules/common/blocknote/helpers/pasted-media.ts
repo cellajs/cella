@@ -7,17 +7,17 @@ import { otherHost } from 'shared/utils/url-origin';
 import { fileBaseName } from '~/modules/common/blocknote/helpers/pasted-text';
 import type { InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
-/** Where pasted media goes: the document's organization decides which references are its own. */
+/** The document's organization decides which media references are its own. */
 export interface PastedMediaOptions extends MediaRefContext {
-  /** Takes a picture whose bytes the paste holds and answers the blocks at its place, or undefined to write it as not copied. */
+  /** Brings in a picture whose bytes the paste holds; undefined writes it as not copied. */
   bringIn?: (block: InsertedBlock) => InsertedBlocks | undefined;
   /** Hears each line written in a media block's place, by its id. */
   written?: (line: InsertedBlock & { id: string }) => void;
-  /** The cached attachment of the document's organization an address shows, which the block then names. */
+  /** Id of the cached attachment of the document's organization that `url` shows, for the block to name. */
   attachmentAt?: (url: string) => string | undefined;
 }
 
-// As a parse gives them: a line written here reads back from Markdown as the same block. Its id lets a paste find it again.
+// The props a parse gives: the line reads back from Markdown as the same block. Its id lets a paste find it again.
 const lineProps = { backgroundColor: 'default', textColor: 'default', textAlignment: 'left' };
 const textOf = (text: string) => ({ type: 'text' as const, text, styles: {} });
 const line = (content: Extract<InsertedBlock['content'], unknown[]>) => ({
@@ -41,7 +41,7 @@ const notCopied = (block: InsertedBlock, name: string) => {
   return name ? i18n.t('c:file_not_copied_named', { name }) : i18n.t('c:file_not_copied');
 };
 
-/** The line a media block leaves where its file cannot come in: a link to its address on the web, named by it or else by its host, otherwise its name as not copied. */
+/** The line left for a media block whose file cannot come in: a link to its web address, else a not-copied note. */
 export const mediaLine = (block: InsertedBlock) => {
   const { url, name } = propsOf(block);
   // The app's storage is no other site: its address carries a signature that any reader of the line could use
@@ -51,7 +51,7 @@ export const mediaLine = (block: InsertedBlock) => {
   return line([{ type: 'link', href: url, content: [textOf(name || i18n.t(fromHost[type], { host }))] }]);
 };
 
-/** Blocks entering a document, each media block the media grammar refuses in them replaced by what `bringIn` answers, else by `mediaLine`. */
+/** Replaces each media block the media grammar refuses with what `bringIn` answers, else with `mediaLine`. */
 export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions): InsertedBlocks =>
   blocks.flatMap((block) => {
     const { bringIn, written, attachmentAt, ...ctx } = options;
@@ -65,11 +65,11 @@ export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions
     const brought = /^(data|blob):/i.test(url) ? bringIn?.(block) : undefined;
     const lines = [...(brought ? [] : [mediaLine(block)]), ...(caption ? [line([textOf(caption)])] : [])];
     for (const made of lines) written?.(made);
-    // Its nested blocks follow it a level up, as a file put in leaves them
+    // The nested blocks follow a level up, like a file put in leaves them
     return [...(brought ?? []), ...lines, ...children];
   });
 
-// Types a picture may come as, by the extension its file takes; any other is no picture to upload
+// Picture types with the extension their file takes; any other type is no picture to upload
 const pictureExtensions: Record<string, string> = {
   'image/png': 'png',
   'image/x-png': 'png',
@@ -88,7 +88,7 @@ const pictureExtensions: Record<string, string> = {
   'image/heif': 'heif',
 };
 
-// Smaller is a page's placeholder for a picture it loads later, which holds nothing of it
+// A smaller image is a lazy-loading page's placeholder and holds nothing of the picture
 const minPictureBytes = 100;
 
 const pictureFile = (blob: Blob | undefined, name: string): File | undefined => {
@@ -137,20 +137,20 @@ const readBlob = (url: string): Promise<Blob | undefined> =>
 
 const blobSources = /\bsrc\s*=\s*["']?\s*(blob:[^"'\s>]+)/gi;
 
-/** The `blob:` pictures pasted HTML names, read; undefined at once where it names none. */
+/** Reads the `blob:` pictures pasted HTML names; undefined, with no promise, when it names none. */
 export const readPastedBlobs = (html: string): Promise<ReadonlyMap<string, Blob | undefined>> | undefined => {
   const addresses = [...new Set([...html.matchAll(blobSources)].map((match) => match[1]))];
   if (addresses.length === 0) return undefined;
   return Promise.all(addresses.map(async (address) => [address, await readBlob(address)] as const)).then((read) => new Map(read));
 };
 
-/** A picture of a paste whose bytes it holds: the base of its file's name, and the file, still to read where it is a `blob:` address. */
+/** A pasted picture: `name` is its file's base name, `file` a promise while a `blob:` address is read. */
 export interface TakenPicture {
   name: string;
   file: File | Promise<File | undefined>;
 }
 
-/** Takes at most `max` pictures of one paste whose bytes it holds, a `data:` one decoded, a `blob:` one read (`read` holds those read ahead). */
+/** Takes at most `max` pictures of one paste whose bytes it holds; `read` holds `blob:` pictures read ahead. */
 export const pictureTaker = (max: number, read?: ReadonlyMap<string, Blob | undefined>) => {
   let taken = 0;
   return (block: InsertedBlock): TakenPicture | undefined => {

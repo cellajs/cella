@@ -10,7 +10,7 @@ const toggleSlot = '.bn-toggle-slot > .bn-block-group';
 export const toggleButtonSelector = `${toggleFrame} > ${toggleArrow}`;
 const toggleChildrenSelector = `${toggleFrame} > ${toggleSlot}`;
 
-/** The id of the toggle block an arrow belongs to; none for a block stored without one, which the static render writes as `null`. */
+/** Undefined for a block stored without an id, which the static render writes as `null`. */
 export const toggleBlockId = (button: Element): string | undefined => {
   const id = button.parentElement?.closest<HTMLElement>('[data-id]')?.dataset.id;
   return id && id !== 'null' ? id : undefined;
@@ -18,17 +18,17 @@ export const toggleBlockId = (button: Element): string | undefined => {
 
 const listeners = new Set<() => void>();
 
-/** Whether a toggle block is stored open: BlockNote's own per-browser state, which its editor reads when it draws the toggle. */
+/** Whether a toggle block is stored open, in BlockNote's per-browser state that its editor reads. */
 export const isToggleStoredOpen = (blockId: string): boolean => {
   try {
     return defaultToggledState.get({ id: blockId });
   } catch {
-    // Storage can refuse a read or write (blocked site data, a full quota); a toggle then shows closed, which no render fails over.
+    // Storage can refuse access (blocked site data, a full quota): the toggle shows closed and no render fails
     return false;
   }
 };
 
-/** Stores a toggle block open or closed as the editor's own arrow does, and tells the static renders in this tab. */
+/** Stores a toggle's state like the editor's arrow does, and tells the static renders in this tab. */
 export const storeToggleOpen = (blockId: string, open: boolean) => {
   try {
     defaultToggledState.set({ id: blockId }, open);
@@ -41,7 +41,7 @@ export const notifyToggleStates = () => {
   for (const listener of listeners) listener();
 };
 
-/** Calls `listener` when a stored toggle state may have changed, in this tab or another. Returns the unsubscribe. */
+/** Calls `listener` when a stored toggle state may have changed, in this tab or another. */
 export const subscribeToggleStates = (listener: () => void) => {
   listeners.add(listener);
   window.addEventListener('storage', listener);
@@ -51,14 +51,13 @@ export const subscribeToggleStates = (listener: () => void) => {
   };
 };
 
-/** Whether a toggle's children hold a match for the terms: closed, it would hide one. */
 const hidesMatch = (button: Element, terms: string[]) => {
   if (!terms.length) return false;
   const children = button.parentElement?.querySelector(`:scope > ${toggleSlot}`);
   return !!children && findMatchRanges(children.textContent ?? '', terms).length > 0;
 };
 
-/** Shows each toggle of a static render open when stored open, or when it hides a match the reader has not closed (`dismissed`). */
+/** Opens a static render's toggles that are stored open or hide a match the reader has not closed (`dismissed`). */
 export const showToggles = (container: Element, { terms, dismissed }: { terms: string[]; dismissed: Set<string> }) => {
   for (const button of container.querySelectorAll(toggleButtonSelector)) {
     const blockId = toggleBlockId(button);
@@ -68,7 +67,7 @@ export const showToggles = (container: Element, { terms, dismissed }: { terms: s
   }
 };
 
-/** The toggles around a target that show open for a match alone, stored closed. */
+/** Ids of the toggles around `target` that show open only for a match while stored closed. */
 export const openedByMatch = (target: Element): string[] => {
   const ids: string[] = [];
   for (let group = target.closest(toggleChildrenSelector); group; group = group.parentElement?.closest(toggleChildrenSelector) ?? null) {

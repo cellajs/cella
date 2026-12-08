@@ -17,12 +17,11 @@ export interface AccessValue {
   isGuard?: boolean;
 }
 
-/** The dotted underline that marks a value with an explanation behind it. */
 export const explainedUnderline = 'underline decoration-foreground/40 decoration-dotted underline-offset-3 hover:decoration-foreground';
 
 const triggerClass = 'focus-effect cursor-pointer rounded-xs pointer-coarse:py-1.5';
 
-/** Hover opens it, as do a tap and Enter; the delay lets the pointer cross the gap to the card and stay. */
+/** The close delay lets the pointer cross the gap to the card. */
 const openBehavior = { openOnHover: true, closeDelay: 150 };
 
 const cardProps = {
@@ -82,7 +81,7 @@ export function ExplainedValue({ item, enabled = true, className, children }: Ex
 
 const cellHandle = createPopoverHandle<{ label: string; items: AccessValue[] }>();
 
-/** Past this length a cell shows its first value and a count, since the card lists them all. */
+/** Past this length a cell shows its first value and a count: the card lists them all. */
 const maxCellText = 28;
 
 interface AccessCellProps {
@@ -93,7 +92,7 @@ interface AccessCellProps {
   className?: string;
 }
 
-/** A grid cell's values behind one trigger. The one popup they share lives in `AccessCellPopover`, so a hover never renders the grid. */
+/** The popup lives in `AccessCellPopover`, shared by every cell: a hover never renders the grid. */
 export function AccessCell({ label, items, tabIndex, className }: AccessCellProps) {
   const text = items.map(({ name }) => name).join(', ');
   if (!items.some(({ description }) => description)) return <div className={cn('text-muted-foreground truncate text-xs', className)}>{text}</div>;
@@ -120,7 +119,7 @@ export function AccessCell({ label, items, tabIndex, className }: AccessCellProp
 
 /** The popup every `AccessCell` of a table opens. */
 export function AccessCellPopover() {
-  // A row scrolled out of the virtualized grid takes its trigger along, which would drop the card in the window's corner
+  // A row scrolled out of the virtualized grid takes the trigger along: the card would drop to the window's corner
   useEventListener('scroll', () => cellHandle.close(), { capture: true, passive: true });
 
   return (

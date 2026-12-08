@@ -13,8 +13,7 @@ export interface ReorderPosition {
   total: number;
 }
 
-// The item whose handle takes focus back when a move re-renders its row: React re-inserts a row it moves down, and a
-// node taken out of the document drops focus. Focus going to another element, a pointer press or an unmount ends it.
+// The item whose handle regains focus after a move: a row React re-inserts on a move down loses focus.
 let followedId: string | null = null;
 let isListening = false;
 
@@ -22,7 +21,7 @@ const stopFollowing = (id: string | null) => {
   if (id === null || followedId === id) followedId = null;
 };
 
-/** Keeps focus with the handle of `id` through the render that moving it causes, as after a pointer drop. */
+/** Keeps focus on the handle of `id` through the render its move causes, e.g. after a pointer drop. */
 export function followReorderFocus(id: string) {
   followedId = id;
   if (isListening) return;
@@ -37,19 +36,17 @@ const stepKeys: Record<'vertical' | 'horizontal', Partial<Record<string, Step>>>
 const shiftKeys: Partial<Record<string, Step>> = { ArrowLeft: -1, ArrowRight: 1 };
 
 interface ReorderHandleProps {
-  /** Stable across renders, so focus follows the item to its new place. */
+  /** Must stay stable across renders for focus to follow the item to its new place. */
   id: string;
-  /** Announced with its place: "Name, 2 of 5". */
   name: string;
   /** 0-based place among the items the arrow keys step through. */
   index: number;
   total: number;
-  /** `horizontal` steps with ←/→. */
   orientation?: 'vertical' | 'horizontal';
   onMove: (step: Step) => void;
   /** An arrow press past either end, never a held key; the caller announces the result. */
   onMovePastEnd?: (step: Step) => void;
-  /** ←/→ of a tree item: outdent (-1) or indent (1); returns the new place, or null when the item cannot go there. */
+  /** ←/→ of a tree item: outdent (-1) or indent (1); returns the new place, or null when it cannot go there. */
   onShift?: (direction: Step) => ReorderPosition | null;
   /** A click while the move menu is off. */
   onClick?: () => void;
@@ -57,21 +54,14 @@ interface ReorderHandleProps {
   menuItems?: ReactNode;
   /** What a screen reader hears the arrow keys do. */
   description?: string;
-  /** A grid cell's tab index, so the grid keeps one tab stop. */
+  /** Set to a grid cell's tab index to keep one tab stop in the grid. */
   tabIndex?: number;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 
-/**
- * The grip that reorders an item, the same in every list, table and board:
- * - a pointer drags it (the caller registers the drag), and a click focuses it, also in Safari;
- * - while it has focus it is the only receiver of the arrow keys that move it, one place per press, and focus stays
- *   with the item through the render; a polite live region announces the new place;
- * - Tab moves on, and inside a grid Escape hands focus back to the cell, so the arrows navigate the grid again;
- * - with increased contrast a click opens a menu of single moves, the path for a pointer that cannot drag (WCAG 2.5.7).
- */
+/** The caller registers the pointer drag; with increased contrast, a click opens a menu of moves (WCAG 2.5.7). */
 export function ReorderHandle({
   id,
   name,
@@ -93,7 +83,7 @@ export function ReorderHandle({
   const moreContrast = useMoreContrast();
   const descriptionId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
-  // A press that turns into a drag must leave the menu shut, so a mouse opens it on the click and a drag eats that click
+  // A press that turns into a drag must leave the menu shut: a mouse opens it on the click, which a drag eats
   const isDraggingRef = useRef(false);
 
   const gripRef = useRef<HTMLButtonElement | null>(null);
@@ -114,7 +104,7 @@ export function ReorderHandle({
     if (!document.activeElement || document.activeElement === document.body) grip.focus({ preventScroll: true });
     if (hasMoved) grip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
-  // After the commit: an item crossing to another list remounts within it, and its new handle takes focus first
+  // Deferred past the commit: an item that crosses lists remounts, and its new handle must take focus first
   useLayoutEffect(() => () => queueMicrotask(() => stopFollowing(id)), [id]);
 
   const announcePlace = (place: ReorderPosition) => {
@@ -146,7 +136,7 @@ export function ReorderHandle({
     if (!cell) return;
     event.preventDefault();
     event.stopPropagation();
-    // A cell that takes focus passes it on to a tab stop inside it, so the grip leaves the tab order for that moment
+    // A focused cell passes focus to a tab stop inside it: the grip leaves the tab order while the cell takes focus
     const ownTabIndex = grip.tabIndex;
     grip.tabIndex = -1;
     cell.focus();
@@ -228,7 +218,7 @@ export function ReorderHandle({
       <DropdownMenu
         open={menuOpen}
         onOpenChange={(open, details) => {
-          // A mouse press may turn into a drag, so there the click decides; a key press and every close apply at once
+          // A mouse press may become a drag: the click decides. A key press and every close apply at once.
           if (details.reason === 'trigger-press' && details.event.type === 'mousedown') return;
           setMenuOpen(open);
         }}

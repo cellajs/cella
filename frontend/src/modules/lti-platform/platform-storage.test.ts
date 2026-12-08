@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { answerStorageMessage, type PlatformStorage, storageCapacity } from '~/modules/lti-platform/platform-storage';
 
-// The frame host answers messages from a page another site serves: the storage draft's required behaviours, and the
-// attacks on it.
+// The draft's required behaviours, and attacks from the page another site serves in the frame.
 describe('answerStorageMessage', () => {
-  // Message sources by identity alone: a port stands in for each window.
+  // Sources compare by identity alone: a port stands in for each window.
   const frame = new MessageChannel().port1;
   const otherWindow = new MessageChannel().port1;
   const toolOrigin = 'https://peer-review.example.com';

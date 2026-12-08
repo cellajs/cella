@@ -22,7 +22,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the hover card. */
 export const Default: Story = {};
 
 export const ShouldShowOnHover: Story = {

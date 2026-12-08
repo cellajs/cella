@@ -14,7 +14,7 @@ const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
 
-// The host of a pasted picture learns of every paste that builds it in the page
+// A pasted picture's host learns of every paste that puts the picture in the page
 const fetched = watchPageMedia(/outside\.test/);
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
@@ -27,7 +27,7 @@ const { repairTables } = await import('~/modules/common/blocknote/helpers/table-
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 
-/** A mounted editor whose pastes past `maxLines` lines become files; pictures of other sites come in as lines, as in the app's editor. */
+/** An editor that turns pastes past `maxLines` into files and other sites' pictures into lines, like the app's. */
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
@@ -50,7 +50,7 @@ const cellLabel = (cell: Cell) => {
   return [textOf(cell.content).trim(), colspan > 1 || rowspan > 1 ? `${colspan}x${rowspan}` : ''].filter(Boolean).join(' ');
 };
 
-/** A document as a person reads it: each table its rows of cells, a merged cell with its columns by rows, every other block its text. */
+/** A document as a person reads it, a merged cell labelled with its columns by rows. */
 const shown = (blocks: { type: string; content?: unknown }[]) =>
   blocks
     .map((block) =>
@@ -73,7 +73,7 @@ const mailchimp = (picture: string) =>
   `<table border="0" cellpadding="0" cellspacing="0" width="100%" id="bodyTable"><tr><td align="center" valign="top" id="bodyCell"><table border="0" cellpadding="0" cellspacing="0" width="100%" class="mcnTextBlock"><tbody class="mcnTextBlockOuter"><tr><td valign="top" class="mcnTextBlockInner"><table align="left" border="0" cellpadding="0" cellspacing="0" width="100%" class="mcnTextContentContainer"><tbody><tr><td valign="top" class="mcnTextContent"><h1>Hello</h1><p>First paragraph with a <a href="https://example.test/x">link</a>.</p></td></tr></tbody></table></td></tr></tbody></table>${picture && `<table border="0" cellpadding="0" cellspacing="0" width="100%" class="mcnImageBlock"><tbody><tr><td class="mcnImageContent">${picture}</td></tr></tbody></table>`}</td></tr></table>`;
 type Shown = (string | string[][])[];
 
-// Each as its source writes the clipboard; what it shows is the browser's own layout of the copied HTML
+// Each clipboard as its source writes it; the expected result is how the browser lays out the copied HTML
 // biome-ignore format: one case a line reads as a table
 const shapes: [string, Shape, Shown][] = [
   ['the last rows of a web table, the last starting a merge of 3 (Wikipedia)', { text: '2022\tLyon\t3\n2023\tParis\t2', html: wiki(tr(td('2022'), td('Lyon'), td('3')) + tr(td('2023', 'rowspan="3"'), td('Paris'), td('2'))) }, [[['2022', 'Lyon', '3'], ['2023', 'Paris', '2']]]],
@@ -114,16 +114,14 @@ describe('a pasted table the editor cannot build as it was written, built as the
   });
   const pasteFailures = () => vi.mocked(console.error).mock.calls.filter(([message]) => String(message).startsWith('Paste failed'));
 
-  // BlockNote threw while it converted these, out of the paste listener: nothing went in and nothing said so. The others
-  // went in one cell holding the email's words run together, a caption as a row, a short row filled at its start, or
-  // filled out cell by cell to a span's width.
+  // BlockNote threw on some of these out of the paste listener and built the others wrong
   it.each(shapes)('inline: %s', (_name, shape, expected) => {
     const editor = createPastingEditor(40);
     const uncaught = paste(editor, shape.text, shape.html);
     expect([shown(editor.document), uncaught, pasteFailures()]).toEqual([expected, [], []]);
   });
 
-  // Its stored document held nothing for the file while it uploaded, and a failed upload left nothing of the paste
+  // The stored document held nothing for the file during its upload, and a failed upload left nothing of the paste
   it.each(shapes)('past the line limit, in the stored document and after a failed upload: %s', async (_name, shape, expected) => {
     const refusals: (() => void)[] = [];
     uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => refusals.push(() => reject(new Error('refused')))));
@@ -154,8 +152,7 @@ describe('a pasted table the editor cannot build as it was written, built as the
     expect([shown(editor.document), pasteFailures()]).toEqual([['From Markdown', 'end'], []]);
   });
 
-  // 24 KB of a row of 1,001 cells each spanning 1,000 columns passed the layout's budget and came back as pasted: the editor
-  // filled it to 1,001,000 columns
+  // A row of 1,001 cells spanning 1,000 columns each came back with its spans: the editor made 1,001,000 columns
   it('must not hand the editor a table past the layout budget with its spans: its cells go in as listed', () => {
     const repaired = new DOMParser().parseFromString(
       repairTables(`<table>${tr(td('x', 'colspan="1000"').repeat(1001))}${tr(td('y'))}</table>`),

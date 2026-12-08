@@ -5,7 +5,7 @@ import type { uploadTemplates } from 'shared/transloadit-config';
 
 type UppyBody = Record<string, unknown>;
 
-/** `attachmentId` is the id of the row the file becomes, round-tripped through Transloadit; `offlineUploaded` is true without cloud upload. */
+/** `attachmentId` is the id of the row the file becomes; `offlineUploaded` is true without cloud upload. */
 type UppyMeta = { offlineUploaded: boolean; attachmentId?: string };
 
 type TemplateStepKeys<T extends UploadTemplateId> = (typeof uploadTemplates)[T]['use'][number];
@@ -18,7 +18,7 @@ export type Plugins = ('webcam' | 'image-editor' | 'audio' | 'screen-capture' | 
 
 export type UploadResults<T extends UploadTemplateId, K = UserMeta> = { [key in TemplateStepKeys<T>]: UploadedFile<K>[] };
 
-/** An assembly's results, typed by the steps of the template that ran it: Transloadit types them as files of any step. */
+/** Types an assembly's results by its template's steps; Transloadit types them as files of any step. */
 export const uploadResultsOf = <T extends UploadTemplateId>(assembly: AssemblyResponse) => assembly.results as UploadResults<T>;
 
 type UserMeta = { [K in keyof UppyMeta]: string } & {

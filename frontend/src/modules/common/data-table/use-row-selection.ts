@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-/** Selected rows as the objects they were picked from, so bars read their fields even after the list refetches. */
+/** Keeps the selected row objects: bars read their fields even after the list refetches. */
 export function useRowSelection<TRow extends { id: string }>(rows: TRow[] | undefined) {
   const [selected, setSelected] = useState<TRow[]>([]);
 

@@ -6,25 +6,21 @@ import { fallbackContentRef } from '~/utils/fallback-content-ref';
 type UrlSheetOptions = Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;
 
 interface UseUrlSheetConfig {
-  /** The search param key to watch (e.g., 'userSheetId') */
   searchParamKey: string;
-  /** Render overlay content. Receives the search param value and org ID from URL context. */
+  /** Receives the search param value and, inside an organization route, its organization id. */
   renderContent: (id: string, organizationId: string | undefined) => ReactNode;
-  /** Called after close (not during cleanup). Receives the search param value. */
+  /** Called on close, not when an effect cleanup removes the sheet. */
   onAfterClose?: (id: string) => void;
-  /** Read once, as the sheet opens; a function receives the search param value. */
+  /** Read once, when the sheet opens; a function receives the search param value. */
   options: UrlSheetOptions | ((id: string) => UrlSheetOptions);
 }
 
-/** @public The value of the search param `searchParamKey`, null while it is absent. */
+/** @public The value of the search param `searchParamKey`, or null while the param is absent. */
 export const useUrlSheetValue = (searchParamKey: string) =>
-  // Primitive selects, so writes to other search keys don't re-render the host.
+  // Selects a primitive: a write to another search key does not re-render the host.
   useSearch({ strict: false, select: (search) => (search as Record<string, string | undefined>)[searchParamKey] ?? null });
 
-/**
- * Opens a sheet while the search param `searchParamKey` is present and closes it when the param goes. Returns the
- * param's value, null while the sheet is closed.
- */
+/** Opens a sheet while the search param `searchParamKey` is present, and returns the param's value or null. */
 export function useUrlSheet(config: UseUrlSheetConfig) {
   const { searchParamKey, renderContent, onAfterClose, options } = config;
 

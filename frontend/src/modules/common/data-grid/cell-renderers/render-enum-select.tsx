@@ -6,7 +6,7 @@ import { Combobox, ComboboxItem, ComboboxItemIndicator, ComboboxList } from '~/m
 import { Popover, PopoverContent } from '~/modules/ui/popover';
 import type { RenderEditCellProps } from '../types';
 
-/** Enum-editor defaults: no double commit from the portaled popover, and cell content stays visible. */
+/** No outside-click commit: a click in the portaled popover would commit the edit twice. */
 export const enumSelectEditorOptions = { editorType: 'select', commitOnOutsideClick: false, displayCellContent: true } as const;
 
 type Props<TRow, TValue extends string> = Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> & {
@@ -23,7 +23,7 @@ type Props<TRow, TValue extends string> = Pick<RenderEditCellProps<TRow>, 'colum
   setValue?: (row: TRow, value: TValue) => TRow;
 };
 
-/** `EditCell` owns the Base UI lifecycle; pair the column with `enumSelectEditorOptions`. A row's `name` heads the mobile drawer. */
+/** Pair the column with `enumSelectEditorOptions`. */
 export function RenderEnumSelect<TRow extends { id: string; name?: string | null }, TValue extends string>({
   row,
   column,
@@ -52,7 +52,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
     return setValue(row, value);
   };
 
-  // EditCell handles flushSync and focus restoration to the cell on commit.
+  // `EditCell` passes the commit to the grid, which flushes it and restores focus to the cell.
   const handleSelect = (value: TValue) => onRowChange(buildNextRow(value), true);
 
   // ESC, outside click, drawer swipe → exit edit mode without committing.
@@ -93,7 +93,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
           align="start"
           positionerClassName="z-301"
           className="p-0"
-          // Skip restoration to the replaced anchor cell; EditCell focuses its new cell instance.
+          // Skips focus return to the replaced anchor cell; the grid focuses the new cell instance.
           finalFocus={false}
           style={{ width }}
         >

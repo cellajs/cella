@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAlertStore } from '~/modules/common/alerter/alert-store';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 
-/** The server's down alert; one the user dismissed stays hidden until that outage ends. */
+/** A dismissed down alert stays hidden until the outage ends. */
 export function DownAlert() {
   const { t } = useTranslation();
   const isServerDown = useAlertStore((state) => state.downAlert);

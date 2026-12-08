@@ -6,7 +6,6 @@ vi.mock('@tanstack/react-query', () => ({ onlineManager: { isOnline: () => true 
 
 const { getPresignedUrlBatched, PresignRejectedError, resetPresignBatch } = await import('~/modules/attachment/presign-batch');
 
-/** Echo-sign every requested pair, as the server's happy path does. */
 function signAllRequested() {
   presignAttachmentUrls.mockImplementation(async ({ body }: { body: { items: { attachmentId: string; variant: string }[] } }) => ({
     results: body.items.map((item) => ({ ...item, url: `https://signed.example/${item.attachmentId}/${item.variant}` })),

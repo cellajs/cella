@@ -8,15 +8,14 @@ import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 
 export type Mode = 'light' | 'dark';
 
-/** Mirrors the user's `contrast` column, so the two never drift. `system` leaves it to `prefers-contrast`. */
+/** `system` follows the browser's `prefers-contrast`. */
 export type Contrast = User['contrast'];
 
 interface UIStoreState {
-  /** Defaults to the browser's `prefers-color-scheme`. */
   mode: Mode;
   setMode: (mode: Mode) => void;
 
-  /** `'none'` is the default theme. */
+  /** `'none'` keeps the default theme. */
   theme: Theme;
   setTheme: (theme: Theme) => void;
 
@@ -28,7 +27,6 @@ interface UIStoreState {
   publicAlertsSeen: string[];
   setPublicAlertSeen: (alertId: string) => void;
 
-  /** One-time UI hint IDs already shown (e.g. floating nav menu label). */
   hintsSeen: string[];
   setHintSeen: (hintId: string) => void;
 
@@ -36,7 +34,7 @@ interface UIStoreState {
   focusView: boolean;
   setFocusView: (focusView: boolean) => void;
 
-  /** Overlay kinds open now, such as `'sheeter'`; pull-to-refresh pauses while any is held. */
+  /** Kinds of open overlays; pull-to-refresh pauses while this list is not empty. */
   uiLocks: string[];
   lockUI: (source: string) => void;
   unlockUI: (source: string) => void;
@@ -55,7 +53,7 @@ const initStore: Pick<UIStoreState, 'mode' | 'theme' | 'contrast' | 'publicAlert
   uiLocks: [],
 };
 
-/** UI store for non-user-identifiable state: theme, mode, contrast. */
+/** UI store for state that identifies no user. */
 export const useUIStore = create<UIStoreState>()(
   devtools(
     persist(

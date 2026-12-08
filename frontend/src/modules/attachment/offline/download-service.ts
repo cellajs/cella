@@ -26,7 +26,7 @@ import { onChangeEvent, onSyncedRows } from '~/query/realtime/sync-events';
 const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
   pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? mimeType.startsWith(pattern.slice(0, -1)) : mimeType === pattern);
 
-/** Whether a device keeps the file itself by the size cap and content-type filters of `localBlobStorage`; previews are kept either way. */
+/** Whether the `localBlobStorage` limits let a device keep the file itself; previews are kept either way. */
 const keepsFile = ({ size, contentType }: Attachment): boolean => {
   const { maxFileSize, excludedContentTypes, allowedContentTypes } = appConfig.localBlobStorage;
   if (maxFileSize && size > maxFileSize) return false;
@@ -35,7 +35,7 @@ const keepsFile = ({ size, contentType }: Attachment): boolean => {
   return !allowedContentTypes.length || allowedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern));
 };
 
-/** The variants a tier fetches, previews first: the file once, as the viewer shows it (converted, else original). */
+/** Previews first, then the one file variant the viewer shows. */
 const wantedVariants = (attachment: Attachment, { previews, files }: OfflineFilesRules): CloudFileVariant[] => [
   ...(previews ? (['thumbnail', 'preview'] as const) : []),
   ...(files && keepsFile(attachment) ? [getVariantKey(attachment, 'converted') ? ('converted' as const) : ('original' as const)] : []),
@@ -87,8 +87,7 @@ class AttachmentDownloadService {
       this.purge(entityIdsOf(event.mutation.state.variables));
     });
 
-    // A delete by anyone else arrives through sync: a tombstone row in a fetched range, or the announcement of a hard
-    // delete or of a move that took the row out of this reader's reach.
+    // Deletes made elsewhere arrive through sync: tombstone rows, hard deletes and moves out of this reader's reach.
     this.syncUnsubscribes = [
       onSyncedRows(({ productType, rows }) => {
         if (productType === 'attachment') this.purge(rows.filter((row) => row.deletedAt).map((row) => row.id));
@@ -107,7 +106,7 @@ class AttachmentDownloadService {
     console.debug('[DownloadService] Started');
   }
 
-  /** Replaces the pending-queue subscription for the current database, scanning the small queue since status is only in a compound index. */
+  /** Scans the queue with `filter`: `status` is only in a compound index, and the queue is small. */
   private subscribeQueue(): void {
     this.queueSubscription?.unsubscribe();
     this.queueSubscription = liveQuery(() =>
@@ -120,7 +119,7 @@ class AttachmentDownloadService {
     });
   }
 
-  /** Drops a deleted attachment's blobs and queue row: it is never re-downloaded, and its row would grow the dedupe registry. */
+  /** Drops a deleted attachment's blobs and queue row: a kept row would only grow the dedupe registry. */
   private purge(ids: string[]): void {
     if (!ids.length || !getLocalUserDb()) return;
     attachmentStorage.deleteBlobs(ids).catch((error) => console.error('[DownloadService] Failed to delete local blobs:', error));
@@ -128,10 +127,7 @@ class AttachmentDownloadService {
     void downloadQueue.remove(ids);
   }
 
-  /**
-   * Trims stored blobs to the current tier. A larger tier also sends finished entries back for the variants it adds;
-   * otherwise a finished entry stays finished, so a file the budget dropped is not fetched again.
-   */
+  /** Revives finished entries only for a grown tier: reviving them always would refetch files the budget dropped. */
   private async applyTier(grew: boolean): Promise<void> {
     if (!getLocalUserDb()) return;
     try {
@@ -161,7 +157,6 @@ class AttachmentDownloadService {
     console.debug('[DownloadService] Stopped');
   }
 
-  /** Schedules a queue run on the next microtask, deduped by `wakeScheduled`; processQueue guards re-entry. */
   private processQueueSoon(): void {
     if (this.wakeScheduled) return;
     this.wakeScheduled = true;
@@ -188,7 +183,7 @@ class AttachmentDownloadService {
     if (!appConfig.localBlobStorage.enabled) return;
     if (this.processing) return;
     if (!onlineManager.isOnline()) return;
-    if (!getLocalUserDb()) return; // Signed out, no per-user queue to process.
+    if (!getLocalUserDb()) return;
 
     const rules = offlineFilesRules(currentOfflineFilesTier());
     if (!rules.previews) return;
@@ -200,11 +195,11 @@ class AttachmentDownloadService {
       const pending = await attachmentsDb.downloadQueue.filter((entry) => entry.status === 'pending').toArray();
       if (pending.length === 0) return;
 
-      // A full budget still takes attachments newer than the oldest one stored: the trim below drops that one.
+      // A full budget still takes attachments newer than the oldest stored: the trim below drops the oldest.
       const { bytes, oldestRank } = await attachmentStorage.offlineUsage();
       const candidates = pending.filter((entry) => bytes < rules.budget || -entry.priority > oldestRank).sort((a, b) => a.priority - b.priority);
 
-      // A row whose attachment this tab's cache lacks stays pending, unclaimed, for whichever of the user's tabs holds it.
+      // A row whose attachment this tab's cache lacks stays pending for a tab that holds the attachment.
       const batch: { attachment: Attachment; organizationId: string }[] = [];
       for (const { id, organizationId } of candidates) {
         if (batch.length >= appConfig.localBlobStorage.downloadConcurrency) break;
@@ -220,12 +215,11 @@ class AttachmentDownloadService {
       console.error('[DownloadService] Queue processing failed:', error);
     } finally {
       this.processing = false;
-      // The next batch; a row whose attachment this tab's cache lacks waits for the next wake.
+      // Runs the next batch; a row whose attachment this tab's cache lacks waits for the next wake.
       if (claimedAny) this.processQueueSoon();
     }
   }
 
-  /** Claims the row, downloads the variants the tier wants, then evicts the raw upload blob once the file is stored. */
   private async downloadAttachment(attachment: Attachment, organizationId: string, rules: OfflineFilesRules): Promise<void> {
     const attachmentId = attachment.id;
     await downloadQueue.transition(attachmentId, 'downloading');
@@ -240,7 +234,7 @@ class AttachmentDownloadService {
         if (result === 'stored' && (variant === 'converted' || variant === 'original')) await attachmentStorage.evictRawBlob(attachmentId);
       }
 
-      // Nothing to fetch (stored before, or no key for what the tier wants) counts as done, a revived entry included.
+      // Nothing to fetch counts as done, also for a revived entry.
       const failed = results.some((result) => result === 'failed-auth' || result === 'failed-other');
       const stored = results.includes('stored');
       await downloadQueue.transition(attachmentId, failed && !stored ? 'failed' : 'downloaded');
@@ -298,5 +292,4 @@ class AttachmentDownloadService {
   }
 }
 
-/** Background service that downloads cloud attachments for offline viewing. */
 export const downloadService = new AttachmentDownloadService();

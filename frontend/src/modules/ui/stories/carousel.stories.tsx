@@ -31,10 +31,9 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the carousel. */
 export const Default: Story = {};
 
-/** Use the `basis` utility class to change the size of the carousel. */
+/** A `basis` class on each `CarouselItem` sets the size of its slide. */
 export const Size: Story = {
   render: (args) => (
     <Carousel {...args} className="mx-12 w-full max-w-xs">
@@ -76,4 +75,3 @@ export const ShouldNavigate: Story = {
     });
   },
 };
-//

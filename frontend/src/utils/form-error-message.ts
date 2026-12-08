@@ -7,7 +7,7 @@ type Issue = z.core.$ZodRawIssue;
 const isBlank = (input: unknown) =>
   input === undefined || input === null || (typeof input === 'string' && input.trim() === '') || (Array.isArray(input) && input.length === 0);
 
-/** The characters of `input` that a pattern made of one character class (`/^[...]+$/`) refuses, so the message can name them. */
+/** The characters of `input` that a pattern of one character class (`/^[...]+$/`) refuses. */
 const refusedChars = (pattern: string | undefined, input: unknown) => {
   const match = pattern && /^\/\^\[(.+)\][+*]\$\/([a-z]*)$/.exec(pattern);
   if (!match || typeof input !== 'string') return [];
@@ -42,10 +42,7 @@ const sizeMessage = (issue: Extract<Issue, { code: 'too_small' | 'too_big' }>) =
   return t('error:form.not_accepted');
 };
 
-/**
- * The text of a validation issue in plain, translated words that say what to do. Registered as zod's `customError`,
- * so it covers every schema without a message of its own, the generated SDK schemas included.
- */
+/** Zod's `customError`: it words the issues of every schema without a message of its own, the SDK's included. */
 export const formErrorMessage = (issue: Issue): string => {
   switch (issue.code) {
     case 'invalid_type':

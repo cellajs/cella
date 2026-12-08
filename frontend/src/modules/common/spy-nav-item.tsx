@@ -13,10 +13,9 @@ interface IndicatorBarProps {
   style?: CSSProperties;
 }
 
-// The bar springs from row to row and settles without a bounce
+// Settles without a bounce
 const barSpring = { type: 'spring', stiffness: 300, damping: 30, mass: 0.8 } as const;
 
-/** Bar that marks the active row of a section list. */
 export function IndicatorBar({ layoutId, animate = true, className, style }: IndicatorBarProps) {
   const barClassName = cn('bg-indicator absolute left-2 ml-px w-[0.20rem] rounded-full', className);
   if (!animate) return <span className={barClassName} style={style} />;
@@ -31,7 +30,6 @@ const groupClassNames = {
 };
 
 interface SpyNavItemProps {
-  /** Section id. */
   id: string;
   isActive: boolean;
   layoutId: string;
@@ -41,7 +39,7 @@ interface SpyNavItemProps {
   children: ReactNode;
 }
 
-/** Row of a scroll-spy aside: the scroll spy marks it through data-spy-link, and a click scrolls to its section. */
+/** The scroll spy marks this row active through its `data-spy-link`. */
 export function SpyNavItem({ id, isActive, layoutId, group, staticIndicator, className, children }: SpyNavItemProps) {
   const groupClassName = groupClassNames[group];
 

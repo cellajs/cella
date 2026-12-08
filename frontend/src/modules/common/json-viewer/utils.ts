@@ -7,7 +7,7 @@ export type JsonPath = (string | number)[];
 
 const contains = (value: unknown, folded: string) => foldText(String(value)).includes(folded);
 
-/** Paths of the rows that show `searchText`, in render order; a row is one node, matched on its key or its primitive value. */
+/** Paths of the rows that show `searchText`, in render order: a row matches on its key or its primitive value. */
 export const matchRowPaths = (value: unknown, searchText: string): JsonPath[] => {
   if (!searchText) return [];
   const folded = foldText(searchText);
@@ -36,7 +36,7 @@ export const matchRowPaths = (value: unknown, searchText: string): JsonPath[] =>
   return paths;
 };
 
-// Schema keywords that render as labels or inline constraints, so their own entries are hidden
+// Schema keywords that render as labels or inline constraints: their own entries are hidden
 const labelKeys = new Set<string | number>([
   'required',
   'maxLength',
@@ -54,24 +54,23 @@ interface NodeDescription {
   entries: [string | number, unknown][];
   /** The children a reader sees, for the collapsed preview. */
   schemaPropertiesCount: number;
-  /** Schema mode: an object is expandable only if it has nested object (not array) children; arrays are always expandable. */
+  /** In schema mode, an object is expandable only when a child is an object, not an array; an array always is. */
   isExpandable: boolean;
   /** A schema-mode array of primitives, rendered inline. */
   isPrimitiveArray: boolean;
 }
 
-/** A description keyword. Always a string, so a parameter or property named `description`, which holds a schema, never matches. */
+/** Only a string matches: a parameter or property named `description` holds a schema. */
 export const isDescriptionKeyword = (key: string | number, value: unknown): value is string =>
   (key === 'description' || key === 'refDescription') && typeof value === 'string';
 
-/** Whether a schema holds a description keyword at any depth. */
 export function hasDescriptionKeyword(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(hasDescriptionKeyword);
   if (!isRecord(value)) return false;
   return Object.entries(value).some(([key, child]) => isDescriptionKeyword(key, child) || hasDescriptionKeyword(child));
 }
 
-/** What an object or array node renders. In schema mode its keywords become labels and an array schema's item properties are hoisted. */
+/** In schema mode, keywords become labels and an array schema's item properties are hoisted. */
 export function describeNode(
   value: Record<string, unknown> | unknown[],
   openapiMode: JsonViewerProps['openapiMode'],
@@ -81,10 +80,10 @@ export function describeNode(
   const isArray = Array.isArray(value);
   const schemaRecord = openapiMode === 'schema' && isRecord(value) ? value : null;
 
-  // A 'properties' node's keys are property names, so none of them is read or hidden as a schema keyword.
+  // A 'properties' node's keys are property names: none of them is read or hidden as a schema keyword.
   const keywords = isPropertiesNode ? null : schemaRecord;
 
-  // 'type' renders as a label: a string, or an array such as ["string", "null"] for nullable.
+  // A nullable's 'type' is an array, such as ["string", "null"].
   const typeValue = (() => {
     const typeField = keywords?.type;
     if (typeof typeField === 'string') return typeField;
@@ -92,19 +91,15 @@ export function describeNode(
     return null;
   })();
 
-  // anyOf/oneOf render as a type label.
   const hasAnyOf = Array.isArray(keywords?.anyOf);
   const hasOneOf = Array.isArray(keywords?.oneOf);
 
-  // 'ref' renders as a label.
   const refField = keywords?.ref;
   const refValue = typeof refField === 'string' ? refField : null;
 
-  // Rendered as a label and filtered out of the entries below.
   const contentTypeField = keywords?.contentType;
   const contentTypeValue = typeof contentTypeField === 'string' ? contentTypeField : null;
 
-  // Rendered inline and filtered out of the entries below.
   const constraints = (() => {
     if (!schemaRecord) return null;
     const found: SchemaConstraints = {};
@@ -115,7 +110,6 @@ export function describeNode(
     return Object.keys(found).length > 0 ? found : null;
   })();
 
-  // Rendered as a synthetic [key] entry.
   const additionalProperties = keywords?.additionalProperties;
   const additionalPropertiesSchema = additionalProperties && typeof additionalProperties === 'object' ? additionalProperties : null;
 
@@ -123,7 +117,6 @@ export function describeNode(
 
   const rawEntries: [string | number, unknown][] = isArray ? value.map((item, index) => [index, item]) : Object.entries(value);
 
-  // Hide schema keys promoted into labels and hoist array-item properties.
   const filteredEntries =
     openapiMode === 'schema' && !isArray
       ? rawEntries.filter(
@@ -137,7 +130,6 @@ export function describeNode(
   const items = schemaRecord?.items;
   const hoistedItemsEntries = isArraySchema && isRecord(items) && isRecord(items.properties) ? Object.entries(items.properties) : [];
 
-  // Primitives sort before objects and arrays.
   const entries =
     openapiMode === 'schema' && !isArray
       ? [...filteredEntries, ...hoistedItemsEntries].sort(([, a], [, b]) => {

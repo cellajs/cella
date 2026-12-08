@@ -7,7 +7,6 @@ import { resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
 import { fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { type CustomBlockNoteEditor, isMediaBlock } from '~/modules/common/blocknote/types';
 
-/** Opens the carousel at the item of block `blockId`, else at the first. */
 export const openMediaCarousel = (attachments: CarouselItemData[], blockId?: string, triggerRef?: RefObject<HTMLDivElement | null>) => {
   const attachmentIndex = Math.max(
     0,
@@ -25,7 +24,7 @@ export const openAttachment = async (editor: CustomBlockNoteEditor, blockId?: st
     if (!isMediaBlock(block) || !block.props.url) return true;
 
     const { id, type, props } = block;
-    // The file's own content type picks the viewer; a block from before that prop has only its block type.
+    // `mimeType` picks the viewer; a block stored before that prop existed has only its block type.
     slides.push({
       id,
       url: props.url,
@@ -41,7 +40,7 @@ export const openAttachment = async (editor: CustomBlockNoteEditor, blockId?: st
 
   if (slides.length === 0) return;
 
-  // Inline blocks may reference a thumbnail, so resolve the converted variant by attachment id and fall back to the stored ref.
+  // An inline block may reference a thumbnail: resolve the converted variant by attachment id, else the stored ref.
   const resolved = await Promise.all(
     slides.map(async ({ attachmentId, ...slide }): Promise<CarouselItemData> => {
       try {

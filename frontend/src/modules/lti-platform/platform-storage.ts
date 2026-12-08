@@ -1,7 +1,6 @@
-/** Values the framed LTI tool put, by the origin that put them and then by key; it lives as long as the frame. */
+/** Values the framed LTI tool put, by origin and then by key; they last as long as the frame. */
 export type PlatformStorage = Map<string, Map<string, string>>;
 
-/** What a storage message is checked against: the frame the host rendered, and the values its pages put. */
 interface StorageMessageScope {
   frame: MessageEventSource | null;
   storage: PlatformStorage;
@@ -15,10 +14,7 @@ interface StorageReply {
 
 const supportedSubjects = ['lti.capabilities', 'lti.put_data', 'lti.get_data'];
 
-/**
- * What one origin may keep, above the draft's minimum of 500 keys and 4096 bytes per LTI tool, measured as the sum of
- * each key's and value's length; a length here counts UTF-8 bytes.
- */
+/** Limits per origin, never below the draft's 500 keys and 4096 bytes; a byte count sums keys and values in UTF-8. */
 export const storageCapacity = { keys: 500, bytes: 64 * 1024, origins: 10 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -28,11 +24,8 @@ const byteLength = (text: string) => encoder.encode(text).length;
 const storedBytes = (values: Map<string, string>) => [...values].reduce((sum, [key, value]) => sum + byteLength(key) + byteLength(value), 0);
 
 /**
- * The frame host's answer to a message from the framed LTI tool, per the 1EdTech LTI Client Side postMessages and its
- * platform storage profile (drafts 0.1): `lti.capabilities`, `lti.put_data` and `lti.get_data`, each answered by its
- * `.response`. Only a message from the frame counts, from whatever origin its page has: each origin reads and writes
- * its own values alone. A message from any other window, without an `lti.` subject or from an opaque (`null`) origin,
- * which no reply can address, gets no reply.
+ * Answers the framed LTI tool per the 1EdTech LTI Client Side postMessages platform storage profile (drafts 0.1).
+ * Only the frame's messages count, from any origin but `null`; each origin reads and writes its own values alone.
  */
 export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin' | 'source'>, scope: StorageMessageScope): StorageReply | null {
   const { data, origin, source } = event;
@@ -59,7 +52,6 @@ export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin'
     return stored === undefined ? refuse('key_not_found', 'There is no value stored for this key') : reply({ key, value: stored });
   }
 
-  // An omitted or empty value clears the key.
   if (value === undefined || value === null || value === '') {
     values.delete(key);
     return reply({ key });

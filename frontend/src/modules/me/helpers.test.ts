@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** What the server answers on `/me`: whoever this browser's cookies say it is. */
+/** What `/me` answers: the user this browser's cookies name. */
 const server = vi.hoisted(() => ({ me: null as unknown }));
 const endSession = vi.hoisted(() => vi.fn(async () => {}));
 

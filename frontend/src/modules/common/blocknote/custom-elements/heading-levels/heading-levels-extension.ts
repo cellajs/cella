@@ -16,7 +16,7 @@ const nearestLevel = (levels: number[], level: number) =>
     return distance < 0 || (distance === 0 && next > best) ? next : best;
   });
 
-/** Headings outside `levels`, keyed by block id and level. Inline content is not walked. */
+/** Headings outside `levels`, keyed by block id and level. */
 const headingsOutside = (doc: PMNode, levels: number[]) => {
   const found: { pos: number; key: string; level: number }[] = [];
   doc.descendants((node, pos, parent) => {
@@ -28,11 +28,7 @@ const headingsOutside = (doc: PMNode, levels: number[]) => {
   return found;
 };
 
-/**
- * Holds headings to the editor's levels, whichever way one is made: paste, drop, the `#` shortcut, a key binding.
- * The schema keeps every level, as it is shared with the Yjs relay and title documents, so this moves a heading a local
- * change makes to the nearest allowed level. A heading already outside them stays until its level changes.
- */
+/** Moves a heading a local edit makes to the nearest allowed level; the shared schema keeps every level. */
 export const headingLevelsExtension = createExtension(({ options }: ExtensionOptions<HeadingLevelsOptions>) => ({
   key: 'headingLevels' as const,
   prosemirrorPlugins: [

@@ -24,14 +24,11 @@ import { cn } from '~/utils/cn';
 import { fallbackContentRef } from '~/utils/fallback-content-ref';
 import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
-/** The app runs installed, in its own window without browser controls. */
 const isInstalledApp = () => window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true);
 
-/** An upload button shows when the cover area is hovered or the button has keyboard focus; a phone or a touch screen, with no hover, always shows it. */
 const revealOnCoverHover =
   'opacity-0 transition-opacity duration-300 pointer-coarse:opacity-100 max-sm:opacity-100 focus-visible:opacity-100 group-hover/cover:opacity-100';
 
-/** Frosted fill of an upload button, the same as the bar behind the name. */
 const frostedButton = 'bg-background/50 backdrop-blur-xs hover:bg-background/75 dark:bg-background/75';
 
 export function AccountSheet() {
@@ -49,26 +46,26 @@ export function AccountSheet() {
   const frameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Signing out from here shows its page at once, on a slow connection too
+    // Preloading lets the sign-out page show at once, also on a slow connection
     void router.preloadRoute({ to: '/auth/sign-out' }).catch(() => {});
     if (isMobile) return;
     const firstRow = frameRef.current?.querySelector<HTMLElement>('#btn-profile, #btn-account');
     firstRow?.focus();
   }, []);
 
-  // Unless keepNavOpen, every sheet closes, a menu sheet under this one too; the profile sheet then returns focus to the nav button
+  // Unless `keepNavOpen`, every sheet closes; the profile sheet returns focus to the nav button
   const openProfile = () => {
     if (!navigationStore.getState().keepNavOpen) {
       const navTrigger = sheeter.getState().get(navSheetId)?.triggerRef.current;
       if (navTrigger instanceof HTMLButtonElement) fallbackContentRef.current = navTrigger;
-      // Blurred, so the profile sheet does not stash this sheet's button as its trigger
+      // Without the blur, the profile sheet stashes this sheet's button as its trigger
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       sheeter.getState().remove();
     }
     navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: user.id }), resetScroll: false });
   };
 
-  // What pull to refresh does, as a button: the installed app has no browser reload to fall back on
+  // Pull to refresh as a button: the installed app has no browser reload
   const refresh = () => {
     if (!isOnline) return toastOffline();
     if (!navigationStore.getState().keepNavOpen) sheeter.getState().remove();
@@ -99,10 +96,10 @@ export function AccountSheet() {
         ) : (
           <div aria-hidden className={coverClass} style={coverStyle} />
         )}
-        {/* Cover and bar line up with a page header without an uploaded cover */}
+        {/* Cover and bar line up with a page header that has no uploaded cover */}
         <div className="bg-background/50 dark:bg-background/75 pointer-events-none absolute inset-x-0 bottom-0 h-16 px-3 pt-7 text-center backdrop-blur-xs">
           <div className="absolute -top-15 left-1/2 -translate-x-1/2">
-            {/* Pops in once the sheet has landed */}
+            {/* Pops in once the sheet is open */}
             <div className="transition-[opacity,scale] delay-200 duration-300 ease-out starting:opacity-0 motion-safe:starting:scale-80">
               <EntityAvatar className="size-20 ring-4 ring-black/10" entity={user} />
             </div>

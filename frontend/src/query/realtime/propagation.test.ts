@@ -3,8 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemData } from '~/query/basic/types';
 
-// Synthetic app: 'label' is a product embedded on the 'task' product, both homed at 'project'.
-// Base cella configures no embeddings, so the relationship only exists in this file's mock.
+// Synthetic app with an embedding: the template configures none.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -34,7 +33,7 @@ const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { propagateEmbeddedProduct } = await import('~/query/realtime/propagation');
 
-// The synthetic 'label' and 'task' types exist only in this file's shared mock, hence the casts.
+// The synthetic 'label' and 'task' types exist only in this file's mock of `shared`, hence the casts.
 const labelType = 'label' as ProductEntityType;
 const org = 'org-1';
 const project = 'project-1';
@@ -65,7 +64,7 @@ describe('propagateEmbeddedProduct', () => {
 
     propagateEmbeddedProduct(labelType, ['l1', 'l2'], 'update');
 
-    // A copy as new as the fresh row may carry a concurrent edit, so it stays.
+    // A copy as new as the fresh row stays: it may carry a concurrent edit.
     const after = queryClient.getQueryData<{ pages: { results: ItemData[] }[] }>(infiniteKey);
     expect(after?.pages[0].results[0]).toEqual({ id: 't1', labels: [label('l1', 'new', '2026-02-01'), label('l2', 'local edit', '2026-01-01')] });
   });

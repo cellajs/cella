@@ -1,7 +1,4 @@
-/**
- * Search middleware that drops the named params of another route, such as a sibling docs page's tag: TanStack's
- * `stripSearchParams` strips only the route's own optional params.
- */
+/** Drops another route's params: TanStack's `stripSearchParams` strips only optional params the route declares. */
 export const stripForeignParams = (...keys: string[]) => {
   return ({ search, next }: { search: Record<string, unknown>; next: (search: Record<string, unknown>) => Record<string, unknown> }) => {
     const filtered = { ...search };

@@ -3,22 +3,18 @@ import { isChannel, isProduct, type ProductEntityType } from 'shared';
 import { type LensEntityType, migrateCachedEntity, migrateQueuedMutation } from 'shared/schema-evolution';
 import { isRecord } from 'shared/utils/as-record';
 
-/** The first item of a query or mutation key, which names the entity type of an entity key. */
 const keyHead = (key: unknown): string | undefined => (Array.isArray(key) && typeof key[0] === 'string' ? key[0] : undefined);
 
-/** The product entity type a query or mutation key starts with, or undefined. */
 export function productTypeOf(key: unknown): ProductEntityType | undefined {
   const head = keyHead(key);
   return isProduct(head) ? head : undefined;
 }
 
-/** The lens entity type (product or channel) a query or mutation key starts with, or null. */
 export function entityTypeOf(key: unknown): LensEntityType | null {
   const head = keyHead(key);
   return isProduct(head) || isChannel(head) ? head : null;
 }
 
-/** Walks single entity, array, `{ results }`, `{ data }`, and infinite `{ pages }` shapes, migrating each entity-like leaf. */
 async function migrateData(entityType: LensEntityType, data: unknown, fromVersion: number): Promise<unknown> {
   const migrateAll = (items: unknown[]) => Promise.all(items.map((item) => migrateData(entityType, item, fromVersion)));
   if (Array.isArray(data)) return migrateAll(data);

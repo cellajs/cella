@@ -26,10 +26,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the collapsible. */
 export const Default: Story = {};
 
-/** Use the `disabled` prop to disable the interaction. */
 export const Disabled: Story = { args: { disabled: true } };
 
 export const ShouldOpenClose: Story = {

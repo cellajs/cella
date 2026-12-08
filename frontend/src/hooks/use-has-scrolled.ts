@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 
 interface UseHasScrolledOptions {
-  /** Delay in ms before the hook starts listening for scroll events. Default: 2000 */
+  /** Delay in ms before listening starts. */
   delay?: number;
-  /** If true, starts listening immediately without delay. Default: false */
   immediate?: boolean;
 }
 
 const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-/** True once the user scrolls with wheel, touch or keyboard, and stays true. Waits `delay` before listening. */
 export const useHasScrolled = ({ delay = 2000, immediate }: UseHasScrolledOptions = {}) => {
   const [hasScrolled, setHasScrolled] = useState(false);
 

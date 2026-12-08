@@ -11,10 +11,7 @@ import { AddLtiTab } from '~/modules/lti-platform/add-lti-tab';
 import { useLtiTabs } from '~/modules/lti-platform/lti-tabs';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 
-/**
- * The grants a channel's tabs gate on: `update` (settings), which an archived channel keeps for unarchiving, and
- * `people` (members). `can` answers without the archive rule.
- */
+/** `can` answers without the archive rule: an archived channel keeps `update` for unarchiving. */
 export const channelTabGrants = (
   can: (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean,
   channel: CanRow,
@@ -23,19 +20,15 @@ export const channelTabGrants = (
   ...(can('read', 'user', channel) ? (['people'] as const) : []),
 ];
 
-/** {@link channelTabGrants} before a route loads, by the memberships it reads; undefined where they cannot be read. */
+/** `channelTabGrants` before a route loads; undefined where the memberships cannot be read. */
 export async function loadChannelTabGrants(channel: CanRow): Promise<PlacementGrant[] | undefined> {
   const access = await currentAccess();
   return access ? channelTabGrants((action, entityType, row) => canAccess(access, action, entityType, row), channel) : undefined;
 }
 
-/** A channel as its tabs gate on it; a list row may come without its writer or its stored arrangement. */
+/** A list row may come without its writer or its stored arrangement. */
 type TabsChannel = EnrichedChannel & ArrangedChannel & { createdBy?: ActorRef | null };
 
-/**
- * What a channel's page tabs resolve with, on its page bar and in the menu alike: its grants, the context roles held over
- * it, its stored arrangement and the tabs of the LTI tools placed in it. The page bar also ends in the control that adds one.
- */
 export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
   const can = useCan({ ignoreArchive: true });
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());

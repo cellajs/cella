@@ -1,4 +1,3 @@
-/** Minimal row contract for tree building. */
 export interface TreeItem {
   id: string;
   parentId: string | null;
@@ -8,20 +7,19 @@ export interface TreeItem {
 export type TreeRow<T> = T & {
   _depth: number;
   _hasChildren: boolean;
-  /** Number of direct children. Stable across expand/collapse. */
+  /** Direct children, also while collapsed. */
   _childCount: number;
   _isExpanded: boolean;
-  /** True when this row is the last child of its parent, or the last root row. */
+  /** Also true for the last root row. */
   _isLastChild: boolean;
-  /** True when the immediate parent was the last child of its own parent; always false at depth 0. */
+  /** Always false at depth 0. */
   _parentIsLastChild: boolean;
-  /** Deepest descendant offset (leaf = 0), computed from all items so collapsed descendants still count. */
+  /** Levels below this row (leaf = 0), collapsed descendants included. */
   _subtreeHeight: number;
 };
 
 interface BuildTreeOptions {
   toggledIds: ReadonlySet<string>;
-  /** Baseline expansion state. `true` = all expanded by default. */
   defaultExpanded?: boolean;
 }
 
@@ -36,7 +34,6 @@ export function buildTree<T extends TreeItem>(items: T[], { toggledIds, defaultE
 
   for (const siblings of childrenMap.values()) siblings.sort((a, b) => a.displayOrder - b.displayOrder);
 
-  // Walks the full tree, so heights stay valid while descendants are collapsed.
   const subtreeHeightCache = new Map<string, number>();
   function computeSubtreeHeight(itemId: string): number {
     const cached = subtreeHeightCache.get(itemId);

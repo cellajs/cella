@@ -29,7 +29,6 @@ import { getSkipPageEnter } from '~/utils/nav-transition';
 // Both render null until something opens them, so each loads with that interaction.
 const AttachmentDialogHandler = lazyNamed(() => import('~/modules/attachment/dialog/attachment-dialog-handler'), 'AttachmentDialogHandler');
 const Uploader = lazyNamed(() => import('~/modules/common/uploader/uploader'), 'Uploader');
-// The debug menu's crash under each boundary of this layout, outside production.
 const DebugCrash = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devtools/debug-crash'), 'DebugCrash') : () => null;
 
 /** Composite key for the route's deepest channel, undefined outside channels. Stable across tab changes. */
@@ -44,7 +43,7 @@ const usePageChannelKey = (): string | undefined => {
 };
 
 function AppContent() {
-  // The curtain masks the scroll-to-header travel of an entity navigation; a same-base forward nav (org to org) has none
+  // The curtain masks the scroll-to-header travel of an entity navigation; a same-base forward nav skips it
   const channelKey = usePageChannelKey();
   const showCurtain = !!channelKey && !getSkipPageEnter();
 
@@ -74,7 +73,7 @@ function AppContent() {
 }
 
 export function AppLayout() {
-  // A session that ends leaves the page blank until its load: every page below reads the user.
+  // Blank once the session ends, until the next page loads: every page below reads the user.
   const signedIn = useUserStore((state) => state.user !== null);
   if (!signedIn) return null;
   if (memoryBoot) return <MemoryBootLayout />;
@@ -114,14 +113,11 @@ export function AppLayout() {
   );
 }
 
-/**
- * The layout of a boot that keeps nothing: the navigation, the content and the overlays its pages open, under the app's
- * header. No stream, tab election, seen tracking or uploads.
- */
+/** The layout of a boot that keeps nothing: no stream, tab election, seen tracking or uploads. */
 function MemoryBootLayout() {
   return (
     <div className="max-sm:not-in-[.floating-nav]:mb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
-      {/* Outside the boundary: what the header tells its page holds when the layout fails */}
+      {/* Outside the boundary: the header still shows when the layout fails */}
       <MemoryBootHeader />
       <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
         <SidebarWrapper>

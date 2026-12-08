@@ -9,19 +9,14 @@ type OwnedProps = 'disabled' | 'hideClear' | 'edgeless' | 'compactOnPhone' | 'is
 
 interface TableBarSearchProps extends Omit<SearchChipsFieldProps, OwnedProps> {
   isFiltered: boolean;
-  /** Keeps the search open offline, for a list filtered in the client. */
   allowOfflineSearch?: boolean;
-  /** Fills the bar's row and holds the count at its end, each filter's heading beside its values. */
+  /** Fills the bar's row and holds the count at its end. */
   wide?: boolean;
-  /** The field took focus or a press: a list the page does not show can start its read for the field's options. */
+  /** Called on a focus or press in the field, e.g. to start reading the field's options. */
   onOpen?: () => void;
 }
 
-/**
- * The search of a bar that keeps its count beside the action: framed by the bar, as wide as the row's free room up to
- * one width. Below `lg` it rests small and takes the row in use or filtering, the line under the bar clears it, and the
- * typed word's row carries the count. A `wide` field fills the row at every width and holds the count itself.
- */
+/** Below `lg` the field takes the row while in use or filtering, and the line under the bar offers the clear. */
 export function TableBarSearch({
   isFiltered,
   allowOfflineSearch,
@@ -38,11 +33,11 @@ export function TableBarSearch({
   const isFetching = useIsFetching() > 0;
 
   return (
-    // A wrapper without a box: a focus or a press anywhere in the field, also the phone's closed one, opens it
+    // No box of its own: a focus or press anywhere in the field, closed on a phone too, calls `onOpen`.
     <div className="contents" onFocusCapture={onOpen} onPointerDownCapture={onOpen}>
       <SearchChipsField
         {...props}
-        // From `lg` up the count beside the action stays in view; a wide field holds it at its end
+        // From `lg` up the count shows beside the action; a wide field holds the count at its end.
         resultCount={wide || isCompact ? resultCount : undefined}
         isCountInField={wide}
         headingsBeside={headingsBeside ?? wide}

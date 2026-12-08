@@ -21,7 +21,7 @@ import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/modules/ui/select';
 import { Textarea } from '~/modules/ui/textarea';
 
-/** A collection of field components for building forms with consistent layout and behavior. */
+/** Field components that give forms a consistent layout and behavior. */
 const meta = {
   title: 'ui/Fields',
   component: FieldLayout,
@@ -58,7 +58,7 @@ export const Horizontal: Story = {
   ),
 };
 
-/** Field with responsive orientation that switches from vertical to horizontal on medium screens. */
+/** Switches from vertical to horizontal on medium screens. */
 export const Responsive: Story = {
   render: () => (
     <FieldLayout orientation="responsive">
@@ -70,7 +70,6 @@ export const Responsive: Story = {
   ),
 };
 
-/** Field with description text to provide additional context. */
 export const WithDescription: Story = {
   render: () => (
     <FieldLayout>
@@ -83,7 +82,6 @@ export const WithDescription: Story = {
   ),
 };
 
-/** Field with error message display. */
 export const WithError: Story = {
   render: () => (
     <FieldLayout>
@@ -96,7 +94,6 @@ export const WithError: Story = {
   ),
 };
 
-/** Field with multiple error messages. */
 export const WithMultipleErrors: Story = {
   render: function Render() {
     const errors = [{ message: 'Password is too short' }, { message: 'Must include uppercase letter' }, { message: 'Must include a number' }];
@@ -113,7 +110,7 @@ export const WithMultipleErrors: Story = {
   },
 };
 
-/** Field with icon in the label for better visual communication. */
+/** Field with an icon in its label. */
 export const WithIcon: Story = {
   render: () => (
     <FieldLayout>
@@ -177,7 +174,6 @@ export const FieldSetExample: Story = {
   ),
 };
 
-/** Field with separator to divide sections. */
 export const WithSeparator: Story = {
   render: () => (
     <FieldGroup>
@@ -219,7 +215,6 @@ export const SeparatorWithContent: Story = {
   ),
 };
 
-/** Field with checkbox group integration. */
 export const CheckboxGroup: Story = {
   render: () => (
     <FieldGroup data-slot="checkbox-group">
@@ -246,7 +241,6 @@ export const CheckboxGroup: Story = {
   ),
 };
 
-/** Field with radio group integration. */
 export const RadioGroupExample: Story = {
   render: () => (
     <FieldGroup data-slot="radio-group">
@@ -271,10 +265,7 @@ export const RadioGroupExample: Story = {
   ),
 };
 
-/**
- * Radio options as tiles: a `card` FieldLabel wraps a FieldLayout, and the selected one takes `border-primary` from
- * `has-data-checked`. Stacked by default, one row from `lg` up.
- */
+/** Radio options as tiles: the selected tile takes `border-primary` from `has-data-checked`. */
 export const RadioCards: Story = {
   render: () => (
     <RadioGroup defaultValue="daily" className="lg:grid-cols-3" aria-label="Email digest">
@@ -292,7 +283,6 @@ export const RadioCards: Story = {
   ),
 };
 
-/** Complex form example using multiple field components. */
 export const ComplexForm: Story = {
   render: function Render() {
     const [selectedPlan, setSelectedPlan] = useState('basic');
@@ -354,7 +344,6 @@ export const ComplexForm: Story = {
   },
 };
 
-/** Disabled field example. */
 export const Disabled: Story = {
   render: () => (
     <FieldLayout data-disabled="true">

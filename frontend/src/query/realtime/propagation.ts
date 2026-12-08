@@ -8,7 +8,7 @@ import { forEachListQuery, mapListItems } from '~/query/basic/mutate-query';
 import type { ItemData } from '~/query/basic/types';
 import { queryClient } from '~/query/query-client';
 
-/** Patch stale embedded-product references across every host column productEmbeddings declares for the changed product. */
+/** Patches stale embedded references in every host column that `productEmbeddings` declares for this product. */
 export function propagateEmbeddings(hint: NonNullable<StreamChange['propagation']>): void {
   const { embeddedProductType, update, remove } = hint;
   if (update.length === 0 && remove.length === 0) return;
@@ -29,7 +29,6 @@ export function propagateEmbeddings(hint: NonNullable<StreamChange['propagation'
   }
 }
 
-/** Patch one host product's cached lists and details for a single embedded column. */
 function patchHostCaches(
   hostProductType: ProductEntityType,
   hostColumn: string,
@@ -53,15 +52,12 @@ function patchHostCaches(
   }
 }
 
-/** Optimistic propagation for mutation hooks, so the actor's cache updates without waiting on the stream. For updates the fresh embedded copy must already be cached. */
+/** Optimistic propagation, ahead of the stream: an update needs the fresh embedded copy cached first. */
 export function propagateEmbeddedProduct(embeddedProductType: ProductEntityType, ids: string[], kind: 'update' | 'remove'): void {
   propagateEmbeddings({ embeddedProductType, update: kind === 'update' ? ids : [], remove: kind === 'remove' ? ids : [] });
 }
 
-/**
- * Rollback path for optimistic removals: propagation can strip an embedded copy but cannot re-insert one, so a failed delete recovers host data through a refetch.
- * @public
- */
+/** @public Refetches hosts after a failed optimistic removal: propagation cannot re-insert a stripped copy. */
 export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType, organizationId: string): void {
   for (const embedding of appConfig.productEmbeddings) {
     if (embedding.embeddedProductType !== embeddedProductType) continue;
@@ -71,7 +67,6 @@ export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType,
   }
 }
 
-/** Patch an array of host items, returning the same reference if no changes. */
 function patchItems(
   items: ItemData[],
   hostColumn: string,
@@ -88,13 +83,13 @@ function patchItems(
   return mutated ? result : items;
 }
 
-/** A fresh embedded copy replaces a cached one without a stamp or with an older one. Same age or older keeps the cached copy, so a concurrent edit is not undone. */
+/** A cached copy of the same age stays: replacing it could undo a concurrent edit. */
 function isFresher(cached: { updatedAt?: string }, fresh: ItemData): boolean {
   const freshUpdatedAt = asRecord(fresh).updatedAt;
   return !cached.updatedAt || (!!freshUpdatedAt && freshUpdatedAt > cached.updatedAt);
 }
 
-/** Patch a single host product's embedded column. Returns same reference if unchanged. */
+/** Returns `host` itself when nothing changes. */
 function patchSingleHost(
   host: ItemData,
   hostColumn: string,
@@ -105,7 +100,7 @@ function patchSingleHost(
   const record = asRecord(host);
   const embedded = record[hostColumn];
 
-  // Plain id-array column: only removals are patchable, updates carry no embedded copy to refresh.
+  // An id-array column holds no copy to refresh: only a removal patches it.
   if (Array.isArray(embedded) && embedded.every((item) => typeof item === 'string')) {
     const ids: string[] = embedded;
     if (!ids.some((id) => removeSet.has(id))) return host;
@@ -126,7 +121,7 @@ function patchSingleHost(
         return fresh;
       });
 
-    // Every copy kept returns the host itself: a rewrite would mark its query fresh with unchanged data
+    // With nothing changed, the host itself returns: a rewrite would mark its query fresh with unchanged data.
     if (!replaced && patched.length === embedded.length) return host;
     return { ...host, [hostColumn]: patched };
   }

@@ -15,12 +15,11 @@ interface BoardUIState {
   boardLayouts: Record<string, Record<string, number>>;
   updateBoardLayout: (boardId: string, layout: Record<string, number>) => void;
 
-  /** Local displayOrder of panels the server does not own, fractional like membership.displayOrder so one comparator sorts both. */
+  /** Order of panels the server does not own, fractional like `membership.displayOrder`: one comparator sorts both. */
   boardPanelOrders: Record<string, Record<string, number>>;
   setPanelOrder: (boardId: string, panelId: string, displayOrder: number) => void;
   prunePanelOrders: (boardId: string, knownPanelIds: string[]) => void;
 
-  /** Restores the initial state; called on sign-out. */
   reset: () => void;
 }
 

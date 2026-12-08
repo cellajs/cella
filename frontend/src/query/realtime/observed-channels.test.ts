@@ -3,8 +3,7 @@ import type { EntityType } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// Synthetic sub-org hierarchy (real builder instance) because base cella has no sub-org
-// channels. Task is a product homed at the `project` channel under `organization`.
+// Synthetic sub-org hierarchy: the template's hierarchy has no sub-org channels.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -24,7 +23,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// Sub-org channels are absent from the route context, so viewing detection uses the query cache.
+// Sub-org channels are absent from the route context: viewing detection reads the query cache.
 let routeMatches: { context?: Record<string, unknown> }[] = [];
 vi.mock('~/routes/-router-instance', () => ({
   getRouter: () => ({ state: { matches: routeMatches } }),
@@ -38,12 +37,12 @@ const { queryClient } = await import('~/query/query-client');
 const { isObservedChannel } = await import('~/query/realtime/observed-channels');
 const { isViewingChannel } = await import('~/query/realtime/sync-priority');
 
-// The synthetic 'task' type exists only in this file's shared mock, hence the casts.
+// The synthetic 'task' type exists only in this file's mock of `shared`, hence the cast.
 const task = 'task' as EntityType;
 const taskKeys = createEntityKeys(task);
 registerEntityQueryKeys(task, taskKeys);
 
-/** Mount a headless observer matching the signal produced by a component rendering this query. */
+/** Stands in for a component that renders this query. */
 function observe(queryKey: readonly unknown[]): () => void {
   const observer = new QueryObserver(queryClient, { queryKey: [...queryKey], queryFn: async () => [] });
   return observer.subscribe(() => {});

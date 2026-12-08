@@ -4,5 +4,5 @@ import type { attachmentsRouteSearchParamsSchema } from '~/modules/attachment/se
 
 export type AttachmentsRouteSearchParams = z.infer<typeof attachmentsRouteSearchParamsSchema>;
 
-/** Optimistic rows carry `_optimistic: true` and must not be queued for cloud ops (presigned URLs, downloads). */
+/** An optimistic row must not be queued for cloud ops (presigned URLs, downloads). */
 export const isPersisted = (attachment: Attachment): boolean => !('_optimistic' in attachment);

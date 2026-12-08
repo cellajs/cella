@@ -35,7 +35,6 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
   const [expanded, setExpanded] = useState<LegalSubject | null>(currentSubject);
   const [prevSubject, setPrevSubject] = useState(currentSubject);
 
-  // State update during render: expands the newly selected subject.
   if (prevSubject !== currentSubject) {
     setExpanded(currentSubject);
     setPrevSubject(currentSubject);
@@ -54,7 +53,7 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
         const isActive = id === currentSubject;
         const isExpanded = expanded === id;
         const subjectSections = sections.filter((section) => section.label);
-        // Collapsing is a re-click at the subject's overview. Further down, the link scrolls back up and the subject stays open.
+        // At the overview a click collapses the open subject; further down, a click scrolls back to the overview.
         const isAtSubject = isActive && currentSection === legalOverviewId;
         const toggle = () => toggleExpanded(id);
 
@@ -81,7 +80,7 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
                     'focus-inset group-data-[active=true]/subject:bg-accent w-full justify-start pr-9 pl-5 text-left font-medium group-data-[active=true]/subject:font-semibold',
                   )}
                 >
-                  {/* Caps the guideline: same color, on its center line */}
+                  {/* Caps the guideline, on its center line */}
                   {isActive && isExpanded && <div className="bg-muted-foreground/30 absolute left-[0.53rem] size-1 rounded-full" />}
                   <span className="truncate">{t(label)}</span>
                 </Link>

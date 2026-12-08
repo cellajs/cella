@@ -6,7 +6,7 @@ import { useCan } from '~/modules/entities/use-can';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 
-/** Band an app places under the page header of an archived channel, the flat sibling of the hatched draft band; a viewer who may update the channel unarchives it here, without the channels inside it. */
+/** Band under the page header of an archived channel. */
 export function ArchivedBanner({ channel }: { channel: EnrichedChannel }) {
   const { t } = useTranslation();
   const can = useCan({ ignoreArchive: true });

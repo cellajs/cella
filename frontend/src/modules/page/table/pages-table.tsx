@@ -20,7 +20,7 @@ import { useColumns } from '~/modules/page/table/pages-columns';
 import type { PagesRouteSearchParams } from '~/modules/page/types';
 import { canEditDocs, type DocEditOps, editDocPage } from '~/modules/page/utils/edit-doc-page';
 
-// Module scope keeps these prop identities stable, which DataGrid's memoized rows depend on.
+// Module scope keeps this prop's identity stable: DataGrid's memoized rows depend on it.
 const renderRowDragPreview = (row: PageTreeRow) => <RowDragPreview name={row.name} />;
 
 interface PagesTableBarProps {
@@ -37,7 +37,7 @@ export function PagesTableBar({ total, searchVars, setSearch, columns, setColumn
   return <TableBarShell {...barFilters} {...{ searchVars, total, columns, setColumns }} label="c:page" searchName="pageSearch" />;
 }
 
-/** Renders the build-time MDX index; development edits persist to frontmatter, and bundled production content is read-only. */
+/** Edits persist to frontmatter in development; production content is read-only. */
 export function PagesTable() {
   const { t } = useTranslation();
   const { search, setSearch } = useSearchParams<PagesRouteSearchParams>();
@@ -46,20 +46,20 @@ export function PagesTable() {
 
   const indexPages = useDocPages();
   const [pages, setPages] = useState<DocPage[]>(indexPages);
-  // The dev server swaps the index after each write, so the table adopts it in place of its optimistic copy
+  // The dev server swaps the index after each write: the new index replaces the table's optimistic copy
   const [prevIndexPages, setPrevIndexPages] = useState(indexPages);
   if (prevIndexPages !== indexPages) {
     setPrevIndexPages(indexPages);
     setPages(indexPages);
   }
 
-  // Optimistic update; a failed write reverts to the current index and `editDocPage` raises the toast.
+  // A failed write reverts to the current index; `editDocPage` raises the toast.
   const applyEdit = (id: string, patch: Partial<DocPage>, ops: DocEditOps) => {
     setPages((prev) => prev.map((page) => (page.id === id ? { ...page, ...patch } : page)));
     editDocPage(id, ops).catch(() => setPages(getDocPages()));
   };
 
-  // A `parentId` change moves files on disk (vite/docs-editor.ts); `displayOrder` rewrites the `order` frontmatter field.
+  // A `parentId` change moves files on disk (vite/docs-editor.ts); `displayOrder` rewrites the `order` field.
   const treeMutate = (id: string, ops: { displayOrder?: number; parentId?: string | null }) => {
     const patch: Partial<DocPage> = {};
     if (ops.displayOrder !== undefined) patch.displayOrder = ops.displayOrder;
@@ -78,7 +78,7 @@ export function PagesTable() {
         ),
       )
     : pages;
-  // `rows` omits collapsed descendants, so the header count uses `filtered.length` to stay the true total.
+  // `rows` omits collapsed descendants: the header count reads `filtered.length`.
   const rows = tree.buildRows(filtered);
 
   const [columns, setColumns] = useColumns(

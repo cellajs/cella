@@ -23,10 +23,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the checkbox. */
 export const Default: Story = {};
 
-/** Use the `disabled` prop to disable the checkbox. */
 export const Disabled: Story = { args: { id: 'disabled-terms', disabled: true } };
 
 export const ShouldToggleCheck: Story = {

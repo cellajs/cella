@@ -6,7 +6,6 @@ import type { Member } from '~/modules/memberships/types';
 
 type MentionMenuItem = DefaultReactSuggestionItem & { id: string };
 
-/** The members whose name holds the typed query. */
 const getMentionMenuItems = (members: Member[], editor: CustomBlockNoteEditor, query: string): MentionMenuItem[] => {
   const typed = query.toLowerCase();
   return members

@@ -1,6 +1,5 @@
 import { Skeleton } from '~/modules/ui/skeleton';
 
-/** Three result rows with size-8 avatars, while a search has no results to show yet. */
 export function SearchResultsSkeleton() {
   return (
     <div className="flex flex-col p-1">

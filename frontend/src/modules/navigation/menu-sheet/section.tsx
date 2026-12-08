@@ -30,28 +30,24 @@ import { tw } from '~/utils/tw';
 export type MenuSectionOptions = {
   label: TKey;
   entityType: ChannelEntityType;
-  /** Opens the create flow; `organizationId` is set when it starts from one organization's menu sheet. */
+  /** `organizationId` is set when the create flow starts from one organization's menu sheet. */
   createAction?: (ref: RefObject<HTMLButtonElement | null>, organizationId?: string) => void;
   icon?: IconComponent;
-  /** Rows at sub-row size, for a section that lists rows of a type another section nests: its rows then rank with that section's sub-rows. */
+  /** Rows at sub-row size, for a section listing a type that another section nests as sub-rows. */
   compact?: true;
   /** False keeps the section open with a plain label for its header, even beside other sections. */
   collapsible?: false;
-  /** A badge rendered as the sibling of a row's avatar, with the words it adds to the row's accessible name; a compact row's avatar is smaller. */
+  /** A badge rendered as a sibling of the row's avatar; `label` adds to the row's accessible name. */
   rowMark?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
 };
 
-/**
- * Whether the person may use a section's create action from one organization's menu, or from the menu of all when
- * `organizationId` is absent. Only a channel whose parent is the organization has a home known here: the grants there decide.
- */
+/** Checks grants only for a channel whose parent is the organization, the one parent known here. */
 export const mayCreateIn = (can: ReturnType<typeof useCan>, entityType: ChannelEntityType, organizationId?: string) =>
   !organizationId ||
   hierarchy.getParent(entityType) !== 'organization' ||
   can('create', entityType, { id: organizationId, entityType: 'organization' });
 
-// The icon buttons beside a section toggle: a closed section folds them to nothing, and a toggle widens them to the
-// icon button's size-10. Their focus ring sits inside, as the clip would cut one outside.
+// Widens to the icon button's size-10. The clip would cut an outside focus ring: the buttons use `focus-inset`.
 const widenClass = tw(
   'flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin-left,opacity] duration-200 ease-out motion-reduce:transition-opacity',
 );
@@ -69,7 +65,7 @@ interface MenuSheetSectionButtonProps {
   onCreate?: (ref: RefObject<HTMLButtonElement | null>) => void;
 }
 
-/** The section's toggle row; it reads the unseen count itself, so a count change re-renders this row alone. */
+/** Reads the unseen count itself: a count change re-renders this row alone. */
 function MenuSheetSectionButton({
   items,
   channelIds,
@@ -87,7 +83,7 @@ function MenuSheetSectionButton({
   // Cumulative over the section's non-hidden, non-muted items and their subitems.
   const sectionUnseenCount = useUnseenCount(channelIds);
   const showsBadge = sectionUnseenCount > 0 && !isSectionVisible;
-  // The rows the section lists: neither hidden nor archived, subitems left out
+  // Rows neither hidden nor archived, subitems left out
   const activeCount = items.filter((item) => menuGroup(item) === 'active').length;
 
   const createButtonRef = useRef<HTMLButtonElement>(null);
@@ -101,7 +97,7 @@ function MenuSheetSectionButton({
           onClick={() => setSectionOpen(options.entityType, !isSectionVisible)}
           aria-expanded={isSectionVisible}
           aria-label={isSectionVisible ? undefined : foldedToggleLabel(t, t(options.label), activeCount, sectionUnseenCount)}
-          // Open, it keeps its resting look; its ring sits inside, as the next sticky header covers one outside
+          // Inset focus ring: the next sticky header would cover one outside
           className="group/chevron-host group-label focus-inset aria-expanded:text-muted-foreground aria-expanded:hover:bg-hover aria-expanded:hover:text-foreground min-w-0 flex-1 gap-0 border-0 aria-expanded:bg-transparent"
           variant="ghost"
         >
@@ -123,7 +119,7 @@ function MenuSheetSectionButton({
           />
         </Button>
       ) : (
-        // The label sits where a collapsible section's toggle shows it; on a page it is the heading
+        // Sized to sit where a collapsible section's toggle shows its label
         <Label className="group-label group-data-[surface=page]/menu-section:text-foreground flex h-10 min-w-0 flex-1 items-center px-3 whitespace-nowrap group-data-[surface=page]/menu-section:text-lg group-data-[surface=page]/menu-section:font-semibold">
           {t(options.label)}
         </Label>
@@ -154,13 +150,11 @@ interface MenuSheetSectionProps {
   options: MenuSectionOptions;
   /** False for a lone section: collapsing it would hide the whole sheet. */
   isCollapsible: boolean;
-  /** Handed to the create action. */
   organizationId?: string;
-  /** A page of its own, such as the organizations page: its label is the page heading, with no sticky card header over the page. */
+  /** On a page of its own, the label is the page heading and the header does not stick. */
   surface?: 'sheet' | 'page';
-  /** Shown in place of the list while the section has no items, where the menu's placeholder says too little. */
   emptyState?: ReactNode;
-  /** Unseen counts by row id, for rows that count nothing themselves: organizations on their page show what their rail buttons do. */
+  /** Unseen counts by row id, for rows that count nothing themselves. */
   rowCounts?: Map<string, number>;
 }
 
@@ -176,7 +170,7 @@ export function MenuSheetSection({ items, options, isCollapsible, organizationId
   const isHiddenVisible = useNavigationStore((state) => state.activeSections?.[hiddenSectionKey] ?? true);
   const archivedSectionKey = `${options.entityType}-archived`;
   const isArchivedVisible = useNavigationStore((state) => state.activeSections?.[archivedSectionKey] ?? false);
-  // Beside other sections the organization one starts collapsed: users seldom navigate there
+  // Beside other sections the organization section starts collapsed: users seldom use it to navigate
   const isOpenByDefault = options.entityType !== 'organization';
   const canCollapse = isCollapsible && options.collapsible !== false;
   const isSectionVisible = useNavigationStore((state) => !canCollapse || (state.activeSections?.[options.entityType] ?? isOpenByDefault));

@@ -68,7 +68,7 @@ function OperationDetail({ operation, detail: detailProp, className }: Operation
   const { data: tagDetails } = useSuspenseQuery(tagDetailsQueryOptions(operation.tags[0] ?? ''));
   const detail = detailProp ?? tagDetails.find((entry) => entry.operationId === operation.id);
   const { href } = useRouter().buildLocation(operationLinkOptions(operation));
-  // Every OpenAPI tag by kind, as a bare value such as `product` says little alone. The owner comes last: most operations share it.
+  // The owner kind sorts last: most operations share it
   const kinds = Object.entries(operation.tagsByKind).toSorted(([a], [b]) => Number(a === 'owner') - Number(b === 'owner'));
 
   return (
@@ -130,7 +130,7 @@ function OperationDetail({ operation, detail: detailProp, className }: Operation
   );
 }
 
-/** Fetches tag details once (not per-child) and registers all operation hashes with the scroll spy. */
+/** Passes each operation its details from this tag's query; each `OperationDetail` still queries its own first tag. */
 export function TagOperationsList({ operations, tagName }: { operations: GenOperationSummary[]; tagName: string }) {
   const sectionIds = operations.map((op) => op.hash);
   useScrollSpy(sectionIds);

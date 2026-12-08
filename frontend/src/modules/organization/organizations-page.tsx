@@ -7,7 +7,7 @@ import { MenuSheetSection } from '~/modules/navigation/menu-sheet/section';
 import { NoOrganizationAlert } from '~/modules/organization/no-organization-alert';
 import { useCurrentUser } from '~/modules/user/user-store';
 
-/** The menu's organizations section on a page of its own, in the home page's column: the rail's last button opens it, as the rail has no room to create, hide or reorder them. */
+/** The menu's organizations section as a page: the rail has no room to create, hide or reorder organizations. */
 export function OrganizationsPage() {
   const user = useCurrentUser();
   const { menu, isLoading } = useMenu(user.id);
