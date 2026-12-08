@@ -12,12 +12,12 @@ tenant's content. It catches application mistakes but is not the main access-con
 
 The application keeps tenants apart on its own, and RLS only backs it up. Authorization must stay correct with RLS absent or misconfigured: removing RLS broadens no application query. Every entity lookup takes its tenant into the query: the guard's, or that of the row that named the id. Every organization-bound product query carries a tenant and organization predicate.
 
-Each layer catches the other's failure across tenants, never within one:
+Channel, membership and account tables rely on the application alone. On product and document tables each layer catches the other's failure across tenants, never within one:
 
 | What fails | What happens |
 | --- | --- |
 | RLS is absent, application authorization is correct | Guards, permissions, and query scope still deny |
-| An application read has the wrong tenant scope, RLS is active | RLS hides rows from every other tenant |
+| An application read has the wrong tenant scope, RLS is active | RLS hides every tenant but the one the transaction opened for. A transaction opened for the wrong tenant reads past it |
 | An application write names another tenant or none, RLS is active | RLS refuses the row, or the statement touches no row |
 | A permission bug exposes data within the active tenant | RLS cannot help because the row still matches the tenant |
 | Application scope and RLS both fail | Cross-tenant isolation can fail |
@@ -76,7 +76,7 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 
 | Role | RLS | Used by |
 | --- | --- | --- |
-| `runtime_role` | Enforced | API requests and enabled services using the runtime connection |
+| `runtime_role` | Enforced on product and collaborative-document tables | API requests and enabled services using the runtime connection |
 | `yjs_role` | Enforced | The Yjs relay: it writes only its documents, their update log and its rate limits, and reads the rows that authorize an editor |
 | `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, the removal of a due tenant, and CDC replication or stamping |
 
