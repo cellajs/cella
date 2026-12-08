@@ -47,7 +47,7 @@ describe('attachment mutation hooks', () => {
     callHook(() => useAttachmentCreateMutation(ctx.tenantId, ctx.organizationId)).mutate([attachment(att1)] as never);
     await vi.waitFor(() => expect(mutationsOf('attachment', 'create').filter(({ state }) => state.isPaused)).toHaveLength(1));
 
-    // An open detail holds the optimistic row; the edit waits behind the create as an update of its own and writes it there.
+    // An open detail holds the optimistic row, and the edit waits behind the create as an update of its own.
     queryClient.setQueryData(attachmentQueryKeys.detail.byId(att1), homeList()[0]);
     callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId)).mutate({ id: att1, ops: { name: 'Renamed' } });
     await vi.waitFor(() => expect(detail(att1)).toMatchObject({ name: 'Renamed', _optimistic: true }));

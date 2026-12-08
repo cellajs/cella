@@ -59,10 +59,7 @@ const initStore: Pick<SyncStoreState, 'generation' | 'caughtUpAt' | 'refetchDueA
 };
 
 const numbersByName = z.record(z.string(), z.number());
-/**
- * What version 1 stored, less its cursor per channel. Version 1 moved an organization's cursors by the rules this
- * version moves them by: the next catchup reads on from them.
- */
+/** Version 1's stored shape, less its per-channel cursors: its organization cursors moved by this version's rules. */
 const versionOneSchema = z.object({
   generation: z.number().nullable(),
   caughtUpAt: z.number().nullable(),

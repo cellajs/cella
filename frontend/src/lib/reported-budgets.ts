@@ -51,10 +51,7 @@ export const msUntilBudget = (policy: string, share: number) => {
 let reportHeld: (heldMs: number) => void = () => {};
 /** The end of the hold that was reported; 0 while reads go. */
 let reportedUntil = 0;
-/**
- * How long held reads wait before one of them asks the API again, in ms. The record that holds them may be another
- * reader's, as after a sign-in, or of a count the API lost in a restart, and a held read brings no answer to correct it.
- */
+/** Held reads wait this long before one of them asks the API again: the record that holds them can be wrong. */
 const askAgainMs = 15_000;
 let askAgainAt = 0;
 let wake = () => {};
@@ -73,8 +70,7 @@ export const onReadsHeld = (listener: (heldMs: number) => void) => {
 };
 
 /**
- * Waits while the read budget is spent, until its window ends or an answer reports reads left; nothing while it has
- * reads. Every read waits here, so no caller handles the budget's refusal.
+ * Waits while the read budget is spent, until its window ends or an answer reports reads left.
  * @returns true for the one held read that asks again ahead of the window's end, false for a read free to go.
  * @throws the signal's reason once it aborts.
  */

@@ -10,7 +10,6 @@ export type QueryMeta = {
   variablesVersion?: number;
 };
 
-// Makes ApiError or NetworkError the default error type of every TanStack Query hook, and QueryMeta the type of every `meta`.
 declare module '@tanstack/react-query' {
   interface Register {
     defaultError: ApiError | NetworkError;

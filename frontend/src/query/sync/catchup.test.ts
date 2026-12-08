@@ -521,7 +521,7 @@ describe('catchup processor: a new generation', () => {
   });
 });
 
-// A range read names only the rows that changed: the rows of a channel joined while away never reached a cached list that spans homes.
+// A range read misses the rows of a channel joined while away: it names only the rows that changed.
 describe('catchup after a membership was gained while away', () => {
   afterEach(() => {
     queryClient.clear();

@@ -14,9 +14,7 @@ export function invalidateMemberships(): void {
 
 /**
  * Refetches the user's memberships where shown, else marks them.
- * @returns The organizations where a role then differs from the cached one, a gained and a lost membership included.
- *   One read may bring the changes of several signals: every membership is compared, not the signal's alone. Without
- *   a fresh read, as offline, the roles are unknown and `organizationId` alone is answered.
+ * @returns The organizations with a gained, lost or changed role; only `organizationId` without a fresh read.
  */
 export async function refetchMembershipRoles(organizationId: string): Promise<Set<string>> {
   const roles = () => new Map((getCachedMemberships() ?? []).map((membership) => [membership.id, membership]));

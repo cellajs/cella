@@ -5,11 +5,7 @@ import { removeQueuedUpdates } from '~/query/writes/mutation-queue';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient({ defaultOptions: { mutations: { retry: false } } }) }));
 
-/**
- * removeQueuedUpdates must not evict an ACTIVE (in-flight) update: eviction drops it from the
- * scope queue (without cancelling its request), letting a same-scope delete start alongside it.
- * Only QUEUED (offline) updates are removed.
- */
+/** Evicting an in-flight update would let a delete of its scope start alongside it: only queued updates go. */
 describe('removeQueuedUpdates: preserves active updates for scope serialization', () => {
   const updateKey = ['attachment', 'update'] as const;
   const cleanups: (() => void)[] = [];

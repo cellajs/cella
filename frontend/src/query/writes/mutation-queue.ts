@@ -6,21 +6,18 @@ import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 /** Avoids depending on the generic `Mutation` type. */
 type MutationLike = { state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number } };
 
-/** Queued offline awaiting reconnect. A queued mutation whose attempt failed may have committed before its response was lost. */
+/** Paused until reconnect; a queued mutation whose attempt failed may already have committed. */
 export const isQueued = (mutation: MutationLike): boolean => mutation.state.status === 'pending' && mutation.state.isPaused;
 
-/**
- * Queued before its first attempt: its request never left the device, and it is the only create a delete may cancel.
- * Under `offlineFirst` the first attempt runs even offline: this is a mutation waiting behind another of its scope.
- */
+/** An unsent create is the only create a delete may cancel: its request never left the device. */
 export const isUnsent = (mutation: MutationLike): boolean => isQueued(mutation) && mutation.state.failureCount === 0;
 
-/** Started at or after `since` (epoch ms) and succeeded: a list read that began at `since` may predate the row this write stored. */
+/** A list read that began at `since` (epoch ms) may predate the row such a write stored. */
 export const succeededSince = (mutation: MutationLike, since: number): boolean =>
   mutation.state.status === 'success' && mutation.state.submittedAt >= since;
 
 /**
- * The ids of the rows held by the entity type's mutations, under any key they start, that match `filters`, such as `{ status: 'pending' }`.
+ * The ids of the rows held by the entity type's mutations, under any key they start, that match `filters`.
  * @param idsOf - Reads a mutation's rows from its variables; `deletedIdsOf` keeps a delete's only.
  */
 export function rowIdsOfMutations(
@@ -37,7 +34,7 @@ export function rowIdsOfMutations(
 export const hasMutationOfRow = (client: QueryClient, entityType: ProductEntityType, entityId: string, filters: MutationFilters): boolean =>
   rowIdsOfMutations(client, entityType, filters).has(entityId);
 
-/** Removes the queued updates of rows a delete removes: they cannot replay after it. An update in flight stays, and the delete runs behind it. */
+/** Queued updates of deleted rows cannot replay after the delete; an update in flight stays and runs first. */
 export function removeQueuedUpdates(updateKey: QueryKey, ids: string[]): void {
   const idSet = new Set(ids);
   const mutationCache = queryClient.getMutationCache();

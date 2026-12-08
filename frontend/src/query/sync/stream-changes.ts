@@ -87,9 +87,7 @@ function handleProductChange(change: StreamChange): void {
   });
   if (rows.length === 0) return;
 
-  // A row in its table goes to the lazy path as the range of its seq, a soft delete's tombstone too: the cursor
-  // advances once its flush settles, and unseen-sync counts the fetched rows. A hard delete, an unpublish or a move-out
-  // leaves no row to fetch.
+  // A soft delete's tombstone is fetched too: a hard delete, an unpublish or a move-out leaves no row to fetch.
   const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isTombstone(action, row));
   const seqs = fetched.flatMap(({ seq }) => (seq === null ? [] : [seq]));
   if (seqs.length > 0) enqueueAnnouncedRange(change, { afterSeq: Math.min(...seqs) - 1, untilSeq: Math.max(...seqs) });

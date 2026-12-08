@@ -1,6 +1,6 @@
 import type { ProductEntityType } from 'shared';
 
-/** Rows that are gone for this reader: a delete or a move out of reach the stream announced, or the rows below a deleted channel. */
+/** Rows gone for this reader: deleted, moved out of reach, or below a deleted channel. */
 export interface RemovedRows {
   productType: ProductEntityType;
   organizationId: string;
@@ -18,7 +18,7 @@ export interface SyncedRows {
   rows: { id: string; [key: string]: unknown }[];
 }
 
-/** Product types whose rows changed with no synced range and no removal to name them: a range that missed a create, a reconnect, a deleted channel. */
+/** Product types whose rows changed with no synced range and no removal to name them. */
 export interface MissedRows {
   productTypes: ProductEntityType[];
 }
@@ -61,6 +61,6 @@ export const publishRowsRemoved = rowsRemoved.publish;
 export const onRowsMissed = rowsMissed.subscribe;
 export const publishRowsMissed = rowsMissed.publish;
 
-/** Subscribe to fetched rows to derive state from them: the fetch prioritizer publishes the rows of each range it fetched. */
+/** Subscribe to the rows of each fetched range to derive state from them. */
 export const onSyncedRows = syncedRows.subscribe;
 export const publishSyncedRows = syncedRows.publish;

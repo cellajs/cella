@@ -48,7 +48,7 @@ onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
 });
 
-/** Times a read the read budget refused goes again, each after the budget's window: other tabs and devices spend the budget too. */
+/** Most resends of a read the read budget refused: other tabs and devices spend the budget too. */
 const maxReadResends = 2;
 
 /**
@@ -91,17 +91,13 @@ const send = async (request: Request): Promise<Response> => {
   }
   // A gateway status does not prove the API is reachable; the connectivity probe reads it the same way.
   if (!gatewayStatuses.has(response.status)) reportReachable();
-  // Below 500 the API itself answered: the service is back. A 5xx leaves a raised alert as it is.
+  // Below 500 the API itself answered: the service is back.
   if (response.status < 500) alertStore.getState().setDownAlert(false);
   recordReportedBudgets(response);
   return response;
 };
 
-/**
- * The one way to the API: reports what each answer says about the service, whichever call made the request, and throws a
- * failed response as an {@link ApiError}. A GET waits while the read budget is spent, and one the budget refuses goes
- * again once it has reads left: no reader sees that refusal.
- */
+/** A GET the read budget refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });

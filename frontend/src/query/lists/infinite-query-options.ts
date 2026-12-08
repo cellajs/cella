@@ -30,10 +30,8 @@ const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => 
 type TokenPageContext = { pageParam: PageParam; signal: AbortSignal; client: QueryClient; queryKey: QueryKey };
 
 /**
- * Token paging over a list endpoint, `limit` rows a page: the queryFn reads the page the page param's token names, and the
- * first page sends no token. A token the server no longer opens (`invalid_page_token`: the list's params changed shape, or
- * the key that seals tokens rotated, as for a list restored from the persisted cache) starts the list over from its first
- * page, without the global toast. A call site that sets `meta` of its own spreads this `meta` into it.
+ * A token the server cannot open (`invalid_page_token`) starts the list over from its first page, without a toast.
+ * A call site that sets its own `meta` must spread this `meta` into it.
  */
 export const tokenPaging = <TPage extends ListPage<unknown>>(
   limit: number,

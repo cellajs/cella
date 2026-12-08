@@ -29,9 +29,7 @@ interface ProductDeleteConfig<TVars, TAnswer> {
 }
 
 /**
- * Cancels each unsent create whose every row is deleted, offline only. Its request never left the device: the rows end
- * here. A create that holds a row to keep, one that was attempted, and any create online is sent, and the delete
- * follows it.
+ * Offline, cancels an unsent create whose every row is deleted; any other create is sent and the delete follows.
  * @returns The ids of the rows whose create was cancelled.
  */
 function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[]): string[] {
@@ -49,10 +47,7 @@ function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[
   return cancelled;
 }
 
-/**
- * Takes deleted rows out of the organization's lists and their details, cancels their queued updates, and strips their embedded copies.
- * @public
- */
+/** @public */
 export function removeDeletedRows(entityType: ProductEntityType, organizationId: string, rows: RowBase[]): void {
   if (rows.length === 0) return;
   const keys = getEntityQueryKeys(entityType);
@@ -64,7 +59,7 @@ export function removeDeletedRows(entityType: ProductEntityType, organizationId:
 }
 
 /**
- * Puts back rows a delete took out. Propagation cannot put an embedded copy back: the hosts read again.
+ * Propagation cannot put an embedded copy back: the hosts read again.
  * @public
  */
 export function restoreDeletedRows(entityType: ProductEntityType, organizationId: string, rows: ProductRow[], spanningList?: QueryKey): void {
@@ -119,8 +114,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
 }
 
 /**
- * A product delete's variables, built as the delete is made. A row whose create never left the device
- * (`cancelUnsentCreates`) leaves the cache here with that create and its queued updates, and no request goes for it.
+ * A row whose create never left the device leaves the cache here with that create, and no request goes for it.
  * @returns Null when no row is left to delete on the server.
  */
 export function productDeleteVariables<TRow extends ProductRow>(

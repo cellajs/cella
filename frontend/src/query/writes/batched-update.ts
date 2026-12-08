@@ -23,10 +23,10 @@ const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
 /** Updates of a request that failed for a reason no row names: each is sent on its own. */
 const sendAlone = new WeakSet<object>();
 
-/** The fields of a queued update that a later update folded into its request names too, keyed on the earlier one's variables. */
+/** Per queued update's variables, the fields a later update folded into the same request also names. */
 const overwritten = new WeakMap<object, Set<string>>();
 
-/** Whether a later edit of the same request named this field of a queued update: the answer then holds that edit's outcome. */
+/** Whether a later edit in the same request named this field: the answer holds that edit's outcome. */
 export const isOverwrittenInFold = (variables: unknown, field: string): boolean =>
   isRecord(variables) && (overwritten.get(variables)?.has(field) ?? false);
 
@@ -38,13 +38,7 @@ export interface UpdateSenders<TOps, TRow> {
   batchable?: (ops: Row) => boolean;
 }
 
-/**
- * The updates of one key queued in the scope of `variables`, from `variables` on, of one organization, as one entry
- * for each row. Another row joins while every entry has batchable ops. A later update of a row folds into its entry
- * when both are replays, which the stamps they carry decide as the two sent in turn, and the folded ops still fit a
- * request. The first pending mutation of the scope that does not fit ends the run: a run never passes a queued create
- * or delete.
- */
+/** A run ends at the first pending mutation that does not fit: a run never passes a queued create or delete. */
 function collectRun<TOps>(
   variables: UpdateVariables<TOps>,
   { client, mutationKey }: MutationFunctionContext,
@@ -94,15 +88,11 @@ function collectRun<TOps>(
 
 const refusal = () => new ApiError({ status: 403, type: 'forbidden' });
 
-/** No answer from the API, or one that asks to wait: the update retries as its options say and collects its run again. */
+/** The API gave no answer or asked to wait: the update retries and collects its run again. */
 const mayRetry = (error: unknown): boolean =>
   isNetworkError(error) || isRateLimited(error) || (error instanceof ApiError && gatewayStatuses.has(error.status));
 
-/**
- * A product update's `mutationFn` body: sends the update with those queued behind it in its scope as one request, a
- * row's replayed edits folded into one, and answers each of those from that request when its turn comes. Each update
- * settles through its own callbacks with its own row; one the server refused gets a 403.
- */
+/** Sends the updates queued behind this update in one request; each settles in its turn through its own callbacks. */
 export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   variables: UpdateVariables<TOps>,
   context: MutationFunctionContext,

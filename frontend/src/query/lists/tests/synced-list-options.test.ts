@@ -63,9 +63,9 @@ afterEach(() => {
   rangeRows = [];
 });
 
-// A full read that changes overlapped overwrote them, and the cursor had moved past: a rename showed the old name and a deleted row came back.
+// A full read overwrote the changes it overlapped: a rename showed the old name and a deleted row came back.
 describe('a canonical list read that changes overlapped', () => {
-  /** Reads the home list from `startCursor` while the stream's range, a rename, a delete and a create, moves the cursor past them. */
+  /** Reads the home list while a rename, a delete and a create move the cursor past `startCursor`. */
   async function readOverlapping(startCursor: number, cached = list(row('a', 'old'), row('b', 'b'))) {
     queryClient.setQueryData(homeKey, cached);
     syncStore.getState().moveCursor(home.organizationId, 'attachment', startCursor);
@@ -182,7 +182,7 @@ let tokensIssued = 0;
 /** The row a page token names; like a sealed token, each read issues a token of its own. */
 const rowOfToken = (pageToken: string) => pageToken.split('#')[0];
 
-/** Two of the server's rows after the row `pageToken` names, with a fresh token naming the last one while more follow. */
+/** Two of the server's rows after the row `pageToken` names, with a fresh token naming the last while more follow. */
 const pageOf = (server: string[], pageToken: string): ListPage<Row> => {
   const start = pageToken ? server.indexOf(rowOfToken(pageToken)) + 1 : 0;
   const results = server.slice(start, start + 2).map((id) => row(id, id));
@@ -190,7 +190,7 @@ const pageOf = (server: string[], pageToken: string): ListPage<Row> => {
   return { results, totalSize: server.length, ...(more && { nextPageToken: `${results[results.length - 1].id}#${++tokensIssued}` }) };
 };
 
-/** A paged list of the key over `readPage`, read to its second page; `pages` lists each page as `id:name` rows and its total. */
+/** A paged list over `readPage`, read to its second page; `pages` lists each page as `id:name` rows and its total. */
 async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => Promise<ListPage<Row>>) {
   const table = new InfiniteQueryObserver(
     queryClient,
@@ -206,7 +206,7 @@ async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => 
   return { table, leave, pages };
 }
 
-// A page read in flight dropped the optimistic row of a create made meanwhile. Each optimistic write cancelled list reads to keep it.
+// A page read in flight dropped the optimistic row of a create made meanwhile.
 describe('a paged list read that started before an optimistic create', () => {
   it('keeps the created row at the head of the first page, where the cache holds it', async () => {
     const server = ['a', 'b', 'c', 'd'];

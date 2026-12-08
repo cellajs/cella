@@ -50,13 +50,13 @@ function patchHostCaches(
   }
 }
 
-/** Optimistic propagation for the write steps: the actor's cache updates without waiting on the stream. An update's fresh row must already be cached. */
+/** Patches the writer's cache ahead of the stream; an update's fresh row must already be cached. */
 export function patchEmbeddingHostsOf(embeddedProductType: ProductEntityType, ids: string[], kind: 'update' | 'remove'): void {
   patchEmbeddingHosts({ embeddedProductType, update: kind === 'update' ? ids : [], remove: kind === 'remove' ? ids : [] });
 }
 
 /**
- * The hosts of an embedded product read again: propagation cannot put back a copy it stripped, nor replace a copy with an older row.
+ * The hosts of an embedded product read again: propagation cannot put back a stripped copy or apply an older row.
  * @public
  */
 export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType, organizationId: string): void {

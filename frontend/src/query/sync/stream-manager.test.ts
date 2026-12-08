@@ -125,11 +125,7 @@ const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.
 
 let current: { disconnect: () => void } | undefined;
 
-/**
- * The stream manager of a fresh page, whose module holds the one manager. It records
- * the start and the end of each catchup request and each change it applies; a request waits for `resolveCatchup`
- * unless `catchup` answers it.
- */
+/** A fresh page's stream manager; each catchup request waits for `resolveCatchup` unless `catchup` answers it. */
 async function createHarness(catchup?: () => Promise<CatchUpMyStreamResponse>) {
   vi.resetModules();
   const { streamManager: manager } = await import('~/query/sync/stream-manager');

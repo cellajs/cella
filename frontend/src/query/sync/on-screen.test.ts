@@ -3,8 +3,7 @@ import type { EntityType } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// Synthetic sub-org hierarchy (real builder instance) because base cella has no sub-org
-// channels. Task is a product homed at the `team` channel, two channels below `course`.
+// A synthetic hierarchy from the real builder: the template has no sub-org channels.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);

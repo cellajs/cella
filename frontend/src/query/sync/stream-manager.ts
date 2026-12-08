@@ -39,7 +39,7 @@ const streamUrl = () =>
 const initialBackoffMs = 5_000;
 const maxBackoffMs = 60_000;
 const backoffFactor = 2;
-/** Each reconnect delay adds a random share of this or of a fifth of the delay, whichever is larger: streams that dropped together drift apart. */
+/** Least jitter range added to each reconnect delay: streams that dropped together drift apart. */
 const reconnectJitterMs = 2_000;
 /** Uptime after which a failure resets the backoff: a flapping connection keeps backing off. */
 const minUptimeMs = 10_000;
@@ -82,12 +82,9 @@ class StreamManager {
   private eventSource: EventSource | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private abortController: AbortController | null = null;
-  /** Whether a catchup failure was reported since the stream was last live: a run of failures reports its first, not one per reconnect. */
+  /** Set once a catchup failure is reported, until the stream is live: a run of failures reports only its first. */
   private catchupFailureReported = false;
-  /**
-   * Set by a refused session: no reconnect follows, also not back online. A tab that becomes visible or a forced
-   * reconnect (`reconnect`) looks again.
-   */
+  /** Set by a refused session: no reconnect follows, not even back online, until the tab shows or `reconnect` runs. */
   private sessionRefused = false;
   private currentBackoff = initialBackoffMs;
   private connectedAt: number | null = null;
@@ -97,10 +94,7 @@ class StreamManager {
   private silenceTimeout: ReturnType<typeof setTimeout> | null = null;
   /** Time of the last frame of any kind on the open EventSource. */
   private lastFrameAt = 0;
-  /**
-   * What this tab's own stream last said of CDC; while the tab follows, the sync health holds the leader's word. A
-   * stream that is down says nothing new, and the first ping of the next one does.
-   */
+  /** What this tab's own stream last said of CDC, kept while the stream is down until the next stream's first ping. */
   private cdcAway = false;
 
   /**
@@ -224,7 +218,7 @@ class StreamManager {
     throw new Error(`Catchup took longer than ${catchupTimeoutMs / 1000}s`);
   }
 
-  /** The one failure path of a catchup or a tab election: a refused session ends the stream, any other failure reconnects after the backoff. */
+  /** The one failure path of a catchup or a tab election; only a refused session ends the stream. */
   private handleCatchupFailure(error: unknown) {
     console.error(`[${streamName}] Catchup failed:`, error);
     if (!this.catchupFailureReported) reportCriticalError('realtime.catchup_failed', error, { stream: streamName });
@@ -342,7 +336,7 @@ class StreamManager {
     this.watchForSilence(eventSource, streamSilenceMs);
   }
 
-  /** One path for a stream that failed, by a transport error or by silence: close it, then reconnect after the backoff. */
+  /** The one path for a stream that failed by a transport error or by silence. */
   private handleStreamFailure(reason: string) {
     console.debug(`[${streamName}] ${reason}`);
 
@@ -494,7 +488,7 @@ class StreamManager {
     this.connect();
   }
 
-  /** Takes the health of live delivery from this tab's own stream and tells the follower tabs when it changed. Of the stream only the `error` status counts: each reconnect runs a catchup. */
+  /** Only the `error` status counts against the stream's health: each reconnect runs a catchup. */
   private publishSyncHealth(): void {
     if (!isLeader()) return;
     const health = { streamHealthy: this.store.getState().status !== 'error', cdcAway: this.cdcAway };

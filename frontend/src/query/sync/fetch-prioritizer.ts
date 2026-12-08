@@ -23,7 +23,7 @@ interface DirtyEntry {
   productType: ProductEntityType;
   organizationId: string;
   tenantId: string | null;
-  /** The product paths of the frames merged into the entry, organization first: the entry reads live while one is on screen. */
+  /** Product paths of the merged frames, organization first: the entry reads live while any path is on screen. */
   paths: Set<string>;
   afterSeq: number;
   untilSeq: number;
@@ -102,7 +102,7 @@ export function enqueueRange(input: EnqueueInput): void {
   armTimer();
 }
 
-/** Attach a catchup propagation hint to the pending org range of the hint's embedded product: it runs after the fetch that ingests the fresh embedded rows. False when nothing is pending for that view; the caller then propagates at once. */
+/** Holds the hint until the pending range of its embedded product is fetched; false when no range is pending. */
 export function attachPendingPropagation(
   productType: ProductEntityType,
   organizationId: string,
@@ -121,8 +121,8 @@ export function flushAllNow(): Promise<void> {
 }
 
 /**
- * Flush one foreground catchup view; a single failed attempt invalidates and advances. It reads beside a running read of
- * its group, and leaves the view queued while the read budget is spent: a read held that long outlasts the catchup.
+ * Reads in a single attempt, beside a running read of its group.
+ * A spent read budget leaves the view queued: a read held that long outlasts the catchup.
  */
 export async function flushViewNow(productType: ProductEntityType, organizationId: string): Promise<'ok' | 'fallback' | 'requeued' | 'none'> {
   const key = groupOf({ productType, organizationId });
@@ -189,7 +189,7 @@ async function flushDue(): Promise<void> {
   armTimer();
 }
 
-/** Reads one pending range of the whole organization, rows routing to their home lists during patching, and settles it. */
+/** Reads one pending range of the whole organization and settles it; patching routes each row to its home list. */
 async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'requeued'> {
   const { productType, organizationId, tenantId, untilSeq } = pending;
 
@@ -208,7 +208,7 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
     return 'requeued';
   }
 
-  // The cursor moves to the range's end, also past a range not delivered whole: its refetch mark recovers it, and no later catchup fetches it again.
+  // A range not delivered whole moves the cursor too: the refetch mark recovers its rows, not a later catchup.
   syncStore.getState().moveCursor(organizationId, productType, untilSeq);
 
   // The org id is the fallback home for rows without ancestor ids.
@@ -224,10 +224,7 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
   return undelivered ? 'fallback' : 'ok';
 }
 
-/**
- * Rows of a view the client cannot fetch one by one: the refetch mark recovers its lists, at once on screen, else when
- * opened or read by the background fill. With `hasCreates`, a create may be among them and what counts synced rows recounts.
- */
+/** For rows the client cannot fetch one by one: the refetch mark recovers their lists, at once when on screen. */
 export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, paths: Iterable<string>, hasCreates: boolean): void {
   const anyOnScreen = [...paths].some((path) => isPathOnScreen(organizationId, path));
   cacheOps.invalidateEntityListForOrg(getEntityQueryKeys(productType), organizationId, anyOnScreen ? 'active' : 'none');
@@ -280,7 +277,7 @@ function installListeners(): void {
     if (online) armTimer();
   });
 
-  // A mounting list puts its pending view on the live tier; this also covers panels opened without navigation and changes that arrive just before mount.
+  // A mounting list promotes its view: route loads miss panels opened without navigation and changes just before mount.
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === 'observerAdded' && dirty.size > 0) promoteOnScreen();
   });

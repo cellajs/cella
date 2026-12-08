@@ -42,7 +42,7 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   };
 }
 
-/** A channel's update: the answer replaces the row in the lists and in its detail. Its `channel.updated` signal refetches the rest, in the writer's tab too. */
+/** The `channel.updated` signal refetches the row's other caches, in the writer's tab too. */
 export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<TRow>,

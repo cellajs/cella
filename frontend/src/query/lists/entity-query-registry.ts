@@ -26,10 +26,7 @@ export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq, afterId }
   });
 }
 
-/**
- * Fetches one sequence range of the organization. `query` holds the range and the chunk size, ready to spread whole into
- * the product's list request: a reader of every row also sends `afterId` in it.
- */
+/** Fetches one sequence range of the organization: spread `query` whole into the list request, `afterId` included. */
 type RangeFetch = (request: {
   organizationId: string;
   tenantId: string;
@@ -71,7 +68,7 @@ function validateKeyContract(keys: EntityKeys): void {
   if (!carries(detail, sentinelId)) fail('detail.byId(...)', 'carry the entity id');
 }
 
-/** Registers keys under the entity type in `keys.all`. Canonical list data must use home keys, because live sync placement and channel observation derive from that shape; hand-written keys fail validation. */
+/** Canonical list data must use home keys: live sync placement and channel observation derive from their shape. */
 export function registerEntityQueryKeys(keys: EntityKeys, rangeFetch?: RangeFetch): void {
   validateKeyContract(keys);
   const [entityType] = keys.all;

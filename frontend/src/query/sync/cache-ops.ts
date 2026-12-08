@@ -23,7 +23,7 @@ import { hasMutationOfRow } from '~/query/writes/mutation-queue';
 const hasPendingMutationOfRow = (entityType: ProductEntityType, entityId: string): boolean =>
   hasMutationOfRow(queryClient, entityType, entityId, { status: 'pending' });
 
-/** Removes one row from detail and list caches without triggering a refetch; an organizationId narrows the list scan to that org. */
+/** Removes a row from detail and list caches without a refetch; `organizationId` narrows the list scan. */
 export function removeRow(entityType: ProductEntityType, entityId: string, organizationId?: string): void {
   if (!hasEntityQueryKeys(entityType)) return;
   const keys = getEntityQueryKeys(entityType);
@@ -120,10 +120,7 @@ function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organiz
   return live.filter((row) => !seen.has(row.id));
 }
 
-/**
- * `overflow` and `unsupported` deliver no row and `error` may retry; the caller marks the lists of a range that came back
- * short or not at all.
- */
+/** The caller marks the lists of a range that came back short or not `ok`; only `error` may retry. */
 interface RangeFetchResult {
   status: 'ok' | 'overflow' | 'unsupported' | 'error';
   items: RowBase[];

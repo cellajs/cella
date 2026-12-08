@@ -26,7 +26,6 @@ interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   derivedKeys?: AnswerFields['derivedKeys'];
 }
 
-/** The row with an update's ops written into it: a scalar replaces the field, a set delta changes the array it holds. */
 function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
   const fields = asRecord(row);
   const written = Object.entries(ops).map(([key, value]) => {
@@ -36,10 +35,7 @@ function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
   return { ...row, ...Object.fromEntries(written) };
 }
 
-/**
- * A row the server answered, with the edits of its queued updates written back into it: a create that settles puts
- * the stored row in the cache while the person's later edits of it still wait behind it.
- */
+/** Writes queued edits back into an answered row: a settling create's later edits still wait behind the create. */
 export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknown[], row: TRow): TRow {
   const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
   return queued.reduce((edited, mutation) => {
@@ -48,7 +44,6 @@ export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknow
   }, row);
 }
 
-/** Writes an edit's ops into the cached row and its embedded copies, stamped now; returns the row as it was, if cached. */
 export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType, id: string, ops: object): TRow | undefined {
   const previous = findInCache<TRow>(entityType, id);
   if (!previous) return previous;
@@ -66,7 +61,7 @@ export function restoreRow(previous: ProductRow): boolean {
   return true;
 }
 
-/** Writes the row a write answered over the cached one (`mergeAnsweredRow`) and its embedded copies; an uncached row stays out. */
+/** Merges the answered row over the cached one and its embedded copies; an uncached row stays out of the cache. */
 export function writeAnsweredRow<TRow extends ProductRow>(answered: TRow, fields: AnswerFields): void {
   const cached = findInCache<TRow>(answered.entityType, answered.id);
   if (!cached) return;

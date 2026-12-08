@@ -81,10 +81,7 @@ export function spliceRowsIntoLists(
   return result;
 }
 
-/**
- * Writes rows over the copies the organization's lists and a cached detail hold. A row enters no list here: an edit
- * leaves it where the lists hold it, also when it names another parent.
- */
+/** Enters no row in a list: an edit leaves a row where the lists hold it, also when it names another parent. */
 export function overwriteRows(rows: OrgRow[]): void {
   for (const row of rows) {
     const keys = getEntityQueryKeys(row.entityType);
@@ -103,9 +100,8 @@ function enterList(listKey: QueryKey, rows: RowBase[]): void {
 }
 
 /**
- * Writes rows a mutation stored or made optimistic: a row any list holds updates in place, and a new row enters its home
- * list and `spanningList`, the organization's list across homes where one exists. The row replaces a cached detail whole:
- * a stored row drops the marks of the optimistic one.
+ * A row any list holds updates in place, and a new row enters its home list and `spanningList`.
+ * The row replaces a cached detail whole: a stored row drops the marks of the optimistic one.
  */
 export function writeRows(rows: OrgRow[], spanningList?: QueryKey): void {
   for (const row of rows) {

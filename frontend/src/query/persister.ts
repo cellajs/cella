@@ -113,7 +113,7 @@ const tabMutationKey = `${mutationRecordPrefix}${tabSessionId}`;
 /** queryHash to the last persisted `versionOf`. */
 const lastPersistedVersion = new Map<string, string>();
 let lastMutationsSnapshot = '';
-/** The client the store is written from, with its cache subscriptions: from a completed restore until `resetPersister`. */
+/** The client the store is written from, set from a completed restore until `resetPersister`. */
 let source: { queryClient: QueryClient; unsubscribe: () => void } | null = null;
 /** Whether a change waits for a write; a failed write leaves it set for the next one. */
 let writeOwed = false;
@@ -155,10 +155,7 @@ async function bustQueriesKeepMutations(db: LocalUserDatabase) {
   resetTracker();
 }
 
-/**
- * Migrate cached rows and mutation variables in chunks. The lenses are idempotent: a pass cut short runs again
- * safely. The schema pointer advances only in the final metadata write.
- */
+/** The lenses are idempotent: a pass cut short runs again safely. */
 async function migrateCacheToCurrent(db: LocalUserDatabase, fromVersion: number) {
   const records = await db.queries.toArray();
   for (const chunk of chunks(records, migrationChunkSize)) {
@@ -172,7 +169,7 @@ async function migrateCacheToCurrent(db: LocalUserDatabase, fromVersion: number)
     if (rewritten.length > 0) await db.queries.bulkPut(rewritten);
   }
 
-  // Each tab's queue migrates too, after the variables upgrade: the lenses then find the rows under the keys this release reads.
+  // The variables upgrade runs before the lenses, which find the rows under the keys this release reads.
   const mutationRecords = await db.meta.where('key').startsWith(mutationRecordPrefix).toArray();
   for (const record of mutationRecords) {
     await db.meta.put({ ...record, mutations: migrateMutations(inCurrentShape(record.mutations ?? []), fromVersion) });
@@ -281,7 +278,6 @@ function requestFlush(): Promise<void> {
   return flight;
 }
 
-/** Notes that a write is owed and arms its timer: a mutation cache change's for the next task, any other within the throttle. */
 function oweWrite(queue: boolean): void {
   if (!source) return;
   writeOwed = true;
@@ -313,7 +309,7 @@ function startWriting(queryClient: QueryClient): void {
   oweWrite(false);
 }
 
-/** The stored cache, migrated, with this tab's queue and those of closed tabs; null when this release must not write the store. */
+/** The migrated cache with the queues of this tab and closed tabs; null when this release must not write the store. */
 async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null> {
   try {
     let meta = await db.meta.get(cacheKey);
@@ -345,7 +341,7 @@ async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null>
 
     // Takes over closed tabs' queues, found by lock or by age when locks cannot be read; a live tab keeps its queue.
     const live = await liveTabSessionIds();
-    // An orphaned queue moves under this tab's key in the transaction that deletes it: a tab closed before its first write loses none.
+    // One transaction moves orphaned queues to this tab's key: none is lost if this tab closes before its first write.
     const tabMutations = await db.transaction('rw', db.meta, async () => {
       const records = await db.meta.where('key').startsWith(mutationRecordPrefix).toArray();
       const own = records.find((record) => record.key === tabMutationKey)?.mutations ?? [];
@@ -368,11 +364,7 @@ async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null>
   }
 }
 
-/**
- * Fills a client from the bound per-user database and writes its changes back from then on, until `resetPersister`: one
- * record per query, diffed by version, and one queue record per tab. A cache that fails to hydrate is discarded and its
- * queues kept; a store that could not be read, or that a newer version wrote, is never written.
- */
+/** Fills a client from the bound per-user database and writes its changes back until `resetPersister`. */
 export async function restorePersistedCache(queryClient: QueryClient): Promise<void> {
   const db = getLocalUserDb();
   if (!db) return;

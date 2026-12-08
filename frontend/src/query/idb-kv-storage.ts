@@ -38,10 +38,7 @@ async function readValue(key: string, pending: PendingWrite | null | undefined):
   return getLocalUserDb() === db ? (row?.value ?? null) : null;
 }
 
-/**
- * Per-user Zustand storage over the live app database: writes are trailing-debounced per store, signed-out operations
- * no-op, and every operation re-resolves the bound database.
- */
+/** Per-user Zustand storage: every call resolves the bound database anew and does nothing while signed out. */
 export function idbKvStorage(key: string): StateStorage {
   let pending: PendingWrite | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -74,10 +71,7 @@ export function idbKvStorage(key: string): StateStorage {
   };
 }
 
-/**
- * Per-user Zustand storage for a store whose record describes cached rows: the persister stores a value set in its next
- * cache write, beside the rows of the same moment.
- */
+/** Storage for a store that describes cached rows: the persister writes its value with the rows of the same moment. */
 export function cacheWriteKvStorage(key: string): StateStorage {
   return {
     getItem: () => readValue(key, cacheWriteRecords.get(key)),

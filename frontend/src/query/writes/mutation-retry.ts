@@ -9,12 +9,8 @@ const maxNetworkRetries = 3;
 export const mutationRetry = (failureCount: number, error: unknown): boolean => isNetworkError(error) && failureCount < maxNetworkRetries;
 
 /**
- * {@link mutationRetry} for one mutation, whose variables it reads at each failure. A sync write retries a network failure
- * with no count: the server applies it once by its ids, and the failure may have lost the answer to a write it applied,
- * which settling would report as failed. A replay a gateway answers, as during a deploy, retries with no count too and
- * starts the probe, which pauses it offline while the API is unreachable. A replay the rate limiter refuses retries with
- * no count after the wait the server names: settling would roll back an edit made offline. Each waits on
- * {@link mutationRetryDelay}, stored as it runs; a server error of any other kind settles the mutation.
+ * A sync write retries a network failure with no count: the lost answer may belong to a write the server applied.
+ * A replay a gateway or the rate limiter refuses retries with no count: settling would roll back an offline edit.
  */
 export function replayRetry(variablesOf: () => unknown) {
   return (failureCount: number, error: unknown): boolean => {

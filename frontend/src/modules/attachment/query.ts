@@ -162,7 +162,7 @@ export const useGroupAttachments = (tenantId: string | undefined, organizationId
 type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 
-/** Shared by the live hook and the offline-replay defaults: callbacks derive the org key from durable variables, since onMutate does not re-run on replay. */
+/** Callbacks read the organization from the variables: `onMutate` does not run again on an offline replay. */
 export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRow[] }> = {
   mutationKey: keys.create,
   scope: { id: 'attachment' },
@@ -261,7 +261,7 @@ export const useSharedAttachmentUrls = (
     refetchOnWindowFocus: true,
   });
 
-/** A row whose create never left the device leaves the cache without a request (`productDeleteVariables`), and its stored file with it. */
+/** A row whose create never left the device leaves the cache without a request, its stored file with it. */
 export const prepareAttachmentDelete = (context: QueryOrgContext, attachments: Attachment[]): DeleteAttachmentVars | null => {
   const variables = productDeleteVariables(context, attachments);
   const sentIds = new Set(variables?.rows.map(({ id }) => id));

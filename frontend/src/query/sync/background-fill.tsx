@@ -79,12 +79,7 @@ async function fillWithinBudget(item: UserMenuItem, signal: AbortSignal): Promis
 /** True for a members list (`['member', 'list', …]`) or an invitations list, the same key behind `'invites'`. */
 const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
 
-/**
- * Seeds the offline cache for one menu item. A product list reads on its own stale time: it fetches when it is cold or
- * marked for a refetch, and a fresh one is left to catchup. Any other query, and a product list of an opaque view,
- * reads with `staleTime: 'static'`, which fetches only a cold entry: a list that goes stale by time, such as the members
- * list, or one every catchup marks would otherwise fetch again on every stream-live event.
- */
+/** `'static'` fetches only a cold entry: a stale list would otherwise refetch on every stream-live event. */
 async function fillMenuItem(item: UserMenuItem): Promise<void> {
   if (item.membership.hidden) return;
 

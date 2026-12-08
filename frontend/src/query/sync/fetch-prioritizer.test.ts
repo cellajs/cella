@@ -82,7 +82,7 @@ describe('fetch-prioritizer', () => {
     expect(invalidateEntityListForOrg).toHaveBeenCalledOnce();
   });
 
-  // A live read of a row homed below the organization moved only its channel's cursor: every reconnect read the changes since the previous catchup again.
+  // A live read of a row homed in a channel moved only its channel's cursor: reconnects read the changes again.
   it('moves the cursor catchup sends with a live range read of a row homed below the organization', async () => {
     syncStore.getState().moveCursor('org-1', 'attachment', 5);
 

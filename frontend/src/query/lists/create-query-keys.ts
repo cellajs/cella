@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import type { EntityType, ProductEntityType } from 'shared';
 
-/** The query keys of one entity type. The default type takes the keys of `createEntityKeys` and of `createProductKeys`, whose filtered list builders differ. */
+/** The default `TFiltered` fits both `createEntityKeys` and `createProductKeys`, whose filtered builders differ. */
 export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> = {
   all: [EntityType];
   list: {
@@ -42,7 +42,7 @@ export const createEntityKeys = <TFilters extends object>(
   delete: [entityType, 'delete'],
 });
 
-/** A product's keys: its filtered lists sit below `list.org`, where the organization's writes and invalidations reach them. */
+/** A product's filtered lists sit below `list.org`, where the organization's writes and invalidations reach them. */
 export const createProductKeys = <TFilters extends object>(
   productType: ProductEntityType,
 ): EntityKeys<(organizationId: string, filters: TFilters) => [ProductEntityType, 'list', string, TFilters]> & { all: [ProductEntityType] } => {

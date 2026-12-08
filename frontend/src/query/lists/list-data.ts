@@ -10,11 +10,7 @@ export const isListPage = <TItem>(data: unknown): data is ListPage<TItem> =>
 export const isPagedList = <TItem>(data: unknown): data is PagedList<TItem> =>
   typeof data === 'object' && data !== null && 'pages' in data && 'pageParams' in data;
 
-/**
- * The rows of flat (`{ results, totalSize }`) or paged (`{ pages }`) list data; anything else, undefined included, has
- * none. A row a later page repeats shows once, where the earlier page has it: a row that entered the list before a
- * page's position moves the next page back by one.
- */
+/** A row a later page repeats shows once, on the earlier page: a row entering ahead of a page shifts later pages. */
 export function listRows<TItem>(data: ListPage<TItem> | { pages: ListPage<TItem>[] }): TItem[];
 export function listRows<TItem>(data: unknown): TItem[];
 export function listRows(data: unknown): unknown[] {

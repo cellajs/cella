@@ -6,11 +6,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { isOverwrittenInFold } from '~/query/writes/batched-update';
 import { isReplayed, queuedUpdateOf } from '~/query/writes/mutation-variables';
 
-/**
- * The scalar fields a replayed update sent that the stored row holds from another writer: stamped by another source,
- * with another value. A field a later edit of the same request named is that edit's to judge: set back to the stored
- * value, it writes nothing and the row keeps the stamp it had.
- */
+/** A field a later edit in the same request named is that edit's to judge: set back, it keeps the stored stamp. */
 function replacedFieldsOf(variables: unknown, data: unknown): string[] {
   const queued = isReplayed(variables) ? queuedUpdateOf(variables) : null;
   if (!queued || !isRecord(data) || !isRecord(data.stx) || !isRecord(data.stx.fieldTimestamps)) return [];
@@ -25,7 +21,7 @@ function replacedFieldsOf(variables: unknown, data: unknown): string[] {
     .map(([field]) => field);
 }
 
-/** Tells the person when another writer replaced a field a replayed update sent; the toaster shows a repeated sentence once. */
+/** Tells the person another writer replaced a field a replayed update sent; the toaster shows a repeat once. */
 export function reportReplacedFields(mutation: Mutation<unknown, unknown, unknown>, data: unknown): void {
   if (replacedFieldsOf(mutation.state.variables, data).length > 0) toaster.info(i18n.t('c:offline_edits_replaced.text'));
 }

@@ -12,10 +12,7 @@ import type { ListPage, PagedList, PageParam } from '~/query/types';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { createRowsOf, deletedIdsOf } from '~/query/writes/mutation-variables';
 
-/**
- * The organization of a canonical list, whose cursor its read is checked against. Only a home list, or the organization's
- * list that spans homes, passes one: a range row cannot be checked against a server filter.
- */
+/** Only a canonical list passes its home: a range row cannot be checked against a server filter. */
 interface ListHome {
   organizationId: string;
   tenantId: string;
@@ -54,7 +51,7 @@ const newestReads = new Map<string, object>();
 /** Fails a read whose overlapped changes could not be read: the cache keeps its patched list, marked, with no toast. */
 class OverlappedChangesError extends Error {}
 
-/** The rows of the entity type's mutations a list read must not undo, and of those the ones a delete removes and the ones a create adds. */
+/** The rows of the entity type's mutations that a list read must not undo. */
 interface PendingRows {
   ids: Set<string>;
   deleted: Set<string>;
@@ -63,7 +60,7 @@ interface PendingRows {
 
 const createdIdsOf = (variables: unknown): string[] => createRowsOf(variables).flatMap(({ id }) => (typeof id === 'string' ? [id] : []));
 
-/** The rows of the pending mutations, and at a read's end (`readStartedAt`, epoch ms) also of those that started and succeeded while it ran. */
+/** The rows of pending mutations, and with `readStartedAt` (epoch ms) of those that started and succeeded since. */
 function pendingRows(client: QueryClient, entityType: ProductEntityType, readStartedAt = Number.POSITIVE_INFINITY): PendingRows {
   const rowIds = (idsOf?: (variables: unknown) => string[]) =>
     rowIdsOfMutations(
@@ -122,7 +119,7 @@ async function readOverlapped(entityType: ProductEntityType, home: ListHome, aft
     if (rowOutsideRange(answer.results, query)) throw new OverlappedChangesError('A range read answered rows outside its range');
     for (const row of answer.results) ranged.set(row.id, row);
 
-    // A canonical read of a list it holds whole reads on after a full chunk's newest row: each row change has a position of its own.
+    // A full chunk reads on after its newest row: each row change has a position of its own.
     const full = answer.results.length >= rangeChunkSize;
     const newest = Math.max(fromSeq, ...answer.results.flatMap((row) => seqOf(row) ?? []));
     if (full && newest === fromSeq) throw new OverlappedChangesError('A full range chunk carried no positions');
@@ -147,11 +144,9 @@ function markOnceCached(client: QueryClient, queryHash: string, list: List): voi
 }
 
 /**
- * Reads a canonical list and merges the changes the organization's cursor moved past while it ran, whose patches the
- * read's result overwrites. A read that started before the first cursor has no position to read on from: once a cursor
- * appeared during it, the list takes the read and a refetch mark.
+ * Merges the changes the cursor moved past during the read: the read's result overwrites their patches.
  * @param finish - Turns the merged read into what the query caches, the list the mark waits for.
- * @throws {OverlappedChangesError} When the overlapped changes cannot be read and the list has data, which the failed read keeps.
+ * @throws {OverlappedChangesError} When the overlapped changes cannot be read and the list has data, which stays.
  */
 async function readAgainstDeltas(
   client: QueryClient,
@@ -171,7 +166,7 @@ async function readAgainstDeltas(
     const data = await read();
     if (syncStore.getState().getCursor(home.organizationId, entityType) <= startCursor) return finish(data);
     let unreadChanges = startCursor === 0;
-    // The chase holds the organization's range reads: of those, only one already in flight moves the cursor on, and a second pass reads to it.
+    // The chase holds other range reads; a second pass reads to where a read already in flight moved the cursor.
     const chase = () => readOverlapped(entityType, home, startCursor, isCurrent);
     const rows = unreadChanges
       ? []
@@ -189,10 +184,7 @@ async function readAgainstDeltas(
   }
 }
 
-/**
- * The page with each row of `ids` its cached copy holds and it lacks, after the row it follows there, or first when no row
- * of the page precedes it there.
- */
+/** Adds each row of `ids` the cached page holds and `results` lacks, after the row it follows in the cached page. */
 function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<string>): RowBase[] {
   const resultIds = new Set(results.map(({ id }) => id));
   const following = new Map<string | undefined, RowBase[]>();
@@ -204,20 +196,13 @@ function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<stri
   return [...(following.get(undefined) ?? []), ...results.flatMap((row) => [row, ...(following.get(row.id) ?? [])])];
 }
 
-/**
- * The cached copy of a page: the page read under `pageParam`. A refetch reads each later page under the token its fresh
- * previous page names, which a sealed token never repeats: such a page has no copy.
- */
+/** A later page of a refetch has no copy: a sealed token never repeats. */
 const cachedCopyOf = (cached: PagedList<RowBase>, pageParam: PageParam): RowBase[] =>
   cached.pages.find((_, index) => cached.pageParams[index] === pageParam)?.results ?? [];
 
 /**
- * The read with each row a mutation held when the read started, holds as it ends or stored while it ran as the cache
- * holds it: the cached row, which a settle has replaced with the stored one, and none where a delete removed it. A row the
- * cache lacks for another mutation stays as read. A whole list also takes back every cached row of such a mutation that
- * the read lacks, such as an optimistic create. A page, read under `pageParam`, takes back only a create's rows, where its
- * cached copy holds them: a created row on a page without a copy shows again once its create settles. A pending update's
- * row it lacks shows on the page that holds it now. A list with no data takes the read.
+ * A row a mutation held during the read shows as the cache holds it, or not at all when a delete removed it.
+ * A page takes back only a create's rows its cached copy holds; other created rows show once their create settles.
  */
 function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
   const cached = client.getQueryData(queryKey);
@@ -244,11 +229,7 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
 /** A marked list is incomplete: it refetches on mount even when the global `refetchOnMount` is false. */
 const refetchOnMount = true;
 
-/**
- * A synced product list's options, as the module builds them, with the sync engine's read rules. A canonical list passes
- * its `home`, and is fresh for as long as sync is (`syncStaleTime`) unless it names a `staleTime`. Any other list names
- * its own: sync keeps no list fresh whose rows bring no change frame, as those of a bound row.
- */
+/** Only a canonical list passes `home` and stays fresh with sync; any other list names its own `staleTime`. */
 export function syncedListOptions<T extends ListOptions<T>>(options: T, home?: ListHome): T;
 export function syncedListOptions<T extends PagedListOptions<T>>(options: T): T;
 export function syncedListOptions(options: AnyListOptions, home?: ListHome): AnyListOptions {

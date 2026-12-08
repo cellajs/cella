@@ -37,7 +37,7 @@ function flagReplays(client: QueryClient): void {
   });
 }
 
-/** Gives each mutation on the default retry one that reads its variables, which query-core hands no `retry`: a sync write outlasts a lost answer, a replay a gateway's outage or a rate limit. */
+/** Swaps the default retry for `replayRetry`, which reads the variables query-core never passes to `retry`. */
 function retryReplays(client: QueryClient): void {
   client.getMutationCache().subscribe((event) => {
     if (event.type !== 'added' || event.mutation.options.retry !== mutationRetry) return;

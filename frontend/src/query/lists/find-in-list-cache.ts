@@ -28,10 +28,7 @@ export function findInCache<T extends { id: string }>(entityType: EntityType, ma
   return findCachedEntry(entityType, matcher)?.item;
 }
 
-/**
- * Seeds a detail query from the cache, as old as the query that holds the row: a seed without its age counts as fresh
- * from the moment it mounts. Spread it into the detail's options.
- */
+/** Seeds a detail query as old as the query holding the row: a seed without its age counts as fresh when it mounts. */
 export function detailSeed<T extends { id: string }>(entityType: EntityType, id: string) {
   return {
     initialData: () => findCachedEntry<T>(entityType, id)?.item,

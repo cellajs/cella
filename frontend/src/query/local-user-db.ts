@@ -21,7 +21,7 @@ export interface PersistedQueryRecord extends DehydratedQuery {
 
 /** A React Query meta row: the cache's version stamps, or one tab's paused mutations. */
 export interface PersistedMetaRecord {
-  /** The cache's row: `rq`, with no mutations. A tab's row: `rq:mut:<tabSessionId>`. */
+  /** `rq` for the cache's row, which holds no mutations, or `rq:mut:<tabSessionId>` for a tab's row. */
   key: string;
   timestamp: number;
   /** The `appConfig.clientCacheVersion` of the release that wrote the cache; a string predates numbered versions. */

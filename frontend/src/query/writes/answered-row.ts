@@ -14,14 +14,7 @@ export interface AnswerFields {
   skipKeys?: string[];
 }
 
-/**
- * The cached row once a mutation of it settled. With no other mutation of the row queued, every field the stored row
- * carries replaces the cached one. A remote edit kept from the cache while the mutation was pending arrives that way: the
- * server arbitrated the write by its stx. A Yjs-owned field stays as cached unless the server wrote it. With another
- * mutation of the row queued, only this mutation's fields and the stamps come from the response, so that mutation's
- * optimistic values survive until it settles in turn.
- * Returns the answered row when nothing is cached.
- */
+/** Another queued mutation of the row keeps its optimistic values: the answer brings only this mutation's fields. */
 export function mergeAnsweredRow<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(
   options: AnswerFields & { cached?: T; answered: T },
 ): T {

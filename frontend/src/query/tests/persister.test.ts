@@ -78,7 +78,7 @@ const queueWrite = (client: QueryClient, mutationKey: unknown[], variables: unkn
 /** Writes the changes the persister noted without waiting out the write throttle. */
 const save = () => flushPersister();
 
-/** A tab that opens: a client restored as the bind of its database restores it, which the store is written from from then on. */
+/** Opens a tab: restores a client the way a database bind does, and the store is written from that client. */
 const reload = async (client = new QueryClient()) => {
   resetPersister();
   await restorePersistedCache(client);
@@ -236,7 +236,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     ).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
   });
 
-  // The mark never reached disk: a list marked for a refetch came back from a reload as fresh, a product list and any other alike.
+  // The mark never reached disk: a list marked for a refetch, product or other, came back from a reload as fresh.
   it('restores a query marked for a refetch as marked', async () => {
     const client = await reload();
     const keys = [productKey('org-1'), ['organization', 'list']];

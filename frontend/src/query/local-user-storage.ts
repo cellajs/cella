@@ -46,11 +46,7 @@ function warnMutationsWithoutDefaults(): void {
   console.warn('[QueryPersister] Restored mutations without a mutationFn; import their query.ts from the <name>-module.ts file', keys);
 }
 
-/**
- * Restores the query cache from the database just bound, at boot or when the same user signs in again after a lost
- * session, and resumes the writes queued in it: the server arbitrates each by its stx, whatever the cache has read since.
- * A failed restore resumes what it hydrated before failing.
- */
+/** Resumes the queued writes whatever the cache has read since: the server arbitrates each by its stx. */
 async function restoreQueryCache(): Promise<void> {
   await restorePersistedCache(queryClient);
   warnMutationsWithoutDefaults();

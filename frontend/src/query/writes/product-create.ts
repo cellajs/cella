@@ -15,16 +15,13 @@ interface CreatedRows {
   spanningList?: QueryKey;
 }
 
-/** A failed create's rollback: its optimistic rows leave the organization's lists, and the hosts that may name them read again. */
+/** A failed create's rollback: the hosts that may name its optimistic rows read again. */
 export function removeCreatedRows(entityType: ProductEntityType, organizationId: string, optimistic: RowBase[] = []): void {
   if (optimistic.length) cacheRemove(getEntityQueryKeys(entityType).list.org(organizationId), optimistic);
   invalidateEmbeddingHosts(entityType, organizationId);
 }
 
-/**
- * A create's answer in the cache: its optimistic rows leave, and the stored rows enter with the edits queued behind the
- * create written back (`withQueuedEdits`). An optimistic row the answer lacks was refused, and the hosts read again.
- */
+/** Stored rows enter with the edits queued behind the create; an optimistic row the answer lacks was refused. */
 export function writeCreatedRows(
   entityType: ProductEntityType,
   organizationId: string,

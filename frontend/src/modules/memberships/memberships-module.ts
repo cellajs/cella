@@ -28,8 +28,7 @@ defineFrontendModule({
       // With a subject, the membership is the user's own: their channel lists, memberships and permissions refresh.
       for (const channelType of appConfig.channelEntityTypes) invalidateChannelList(channelType);
       if (!organizationId) return invalidateMemberships();
-      // An order, a mute or an archive leaves the rows this user reads as they are. A role widens or narrows them, and a
-      // feed that spans homes holds the rows of the reach it was read with.
+      // Only a role change alters the rows this user reads: an order, a mute or an archive keeps them as they are.
       void refetchMembershipRoles(organizationId).then((organizationIds) => {
         for (const changedOrganizationId of organizationIds) {
           for (const productType of getRegisteredProductEntityTypes()) {

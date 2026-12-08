@@ -70,7 +70,7 @@ describe('sendQueuedUpdates', () => {
 type FoldOps = { name?: string; note?: string; labels?: { add: string[]; remove: string[] } };
 type FoldRow = { id: string } & Record<string, unknown>;
 
-/** An update that paused offline: the query client flags it `replayed`, and its stamps decide each field on the server. */
+/** An update that paused offline: the client flags it `replayed`, and its stamps decide each field on the server. */
 const replay = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldOps> => ({
   tenantId: 'ten-1',
   organizationId: 'org-1',
@@ -84,7 +84,7 @@ const replay = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldO
   },
 });
 
-/** Queues `updates` behind a first update that is held under way, then lets the queue run; answers what each settled with. */
+/** Queues `updates` behind a first update held in flight, then lets the queue run; answers what each settled with. */
 async function runQueue(
   updates: UpdateVariables<FoldOps>[],
   many: (run: { items: QueuedUpdateItem[] }) => Promise<{ results: FoldRow[]; rejectedIds: string[] }>,

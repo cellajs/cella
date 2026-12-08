@@ -28,7 +28,7 @@ interface ErrorNoticeProps {
   homePath?: string;
 }
 
-/** A route chunk the browser could not load, as offline: Chrome and Firefox name a dynamically imported module, Safari a module script. */
+/** A failed route chunk: Chrome and Firefox name a dynamically imported module, Safari a module script. */
 const isChunkLoadFailure = (error: unknown): error is TypeError =>
   error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
 

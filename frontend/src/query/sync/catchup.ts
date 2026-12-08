@@ -47,10 +47,10 @@ async function refetchSyncedCache(): Promise<void> {
   }
 }
 
-/** The `${organizationId}:${entityType}` views the last catchup answered `opaque`: every connection marks their lists again. */
+/** Views the last catchup answered `opaque`: every connection marks their lists again. */
 const opaqueViews = new Set<string>();
 
-/** Whether the last catchup answered this view `opaque`: the background fill then leaves its marked lists to be read when opened. */
+/** True when the last catchup answered this view `opaque`: the background fill leaves its marked lists until opened. */
 export const isOpaqueView = (organizationId: string, entityType: ProductEntityType): boolean => opaqueViews.has(`${organizationId}:${entityType}`);
 
 /** Matches the stored orgs to the cached memberships: catchup declares one view per stored org and entity type. */
@@ -64,7 +64,7 @@ export function declareViewsFromMemberships(): void {
   for (const organizationId of Object.keys(syncStore.getState().orgs)) {
     if (!memberOrganizationIds.has(organizationId)) store.removeOrg(organizationId);
   }
-  // An organization the store has not seen gets its entry here: the catchup that follows declares its views and stores their baselines.
+  // A new organization's entry lets the next catchup declare its views and store their baselines.
   for (const organizationId of memberOrganizationIds) if (!syncStore.getState().orgs[organizationId]) store.trackOrg(organizationId);
 }
 
@@ -129,14 +129,14 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
 
     const tenantId = getTenantIdForOrg(organizationId);
 
-    // A connection waits for the bound database's restore: no list of this view is on disk either, and the next read fetches it whole.
+    // Connections wait for the restore: this view has no list on disk either, and a later read fetches the list whole.
     if (!hasAnyCachedList(keys, organizationId)) {
       syncState.moveCursor(organizationId, productType, frontier);
       console.debug(`[Catchup] View ${viewKey}: no cached list → skip range fetch`);
       continue;
     }
 
-    // Every gap goes through the fetch prioritizer; the viewing org flushes now and is awaited, and the buffered changes then drain into a reconciled cache.
+    // Awaiting the viewed organization's flush lets the buffered changes drain into a reconciled cache.
     enqueueRange({
       productType,
       organizationId,
@@ -200,7 +200,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
       queryClient.removeQueries({ queryKey: getEntityQueryKeys(entityType).list.org(organizationId) });
     }
   }
-  // A gained membership widens what this user reads there, and the range read named only the rows that changed: the cached lists refetch.
+  // A gained membership widens what this user reads beyond the rows the range read named: the cached lists refetch.
   for (const organizationId of orgsWithGainedChannel) {
     if (orgsWithLostChannel.has(organizationId)) continue;
     for (const entityType of getRegisteredProductEntityTypes()) {
@@ -213,9 +213,8 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
 }
 
 /**
- * An opaque view's embedding hint, which gets no frontier: the cursor moves to the highest position the hint read, and
- * the next hint names only newer rows. Nothing fetched the updated rows: the host lists refetch and the updated rows'
- * own cached details are marked. The hint's removals still propagate.
+ * An opaque view gets no frontier: moving the cursor to the hint's end makes the next hint name only newer rows.
+ * The hint's removals still propagate.
  */
 function settleOpaqueHint(organizationId: string, { embeddedProductType, update, untilSeq }: PropagationHint, keys: EntityKeys): void {
   const syncState = syncStore.getState();
