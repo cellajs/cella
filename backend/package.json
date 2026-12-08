@@ -28,6 +28,7 @@
     "s3:cors": "tsx scripts/set-bucket-cors.ts",
     "session:mint": "tsx scripts/mint-session.ts",
     "auth:export": "tsx scripts/auth-export.ts",
+    "admin-factors:export": "tsx scripts/admin-factors-export.ts",
     "yjs:public-key": "tsx scripts/yjs-public-key.ts",
     "seed:assets": "tsx scripts/upload-seed-assets.ts",
     "compose": "tsx scripts/docker-compose.ts"

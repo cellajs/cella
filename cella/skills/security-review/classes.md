@@ -684,6 +684,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Vitest runs in CI and dev without `--ui` or `api`.
   - The internal listener refuses public peers before any route reads its secret.
   - The mint-session script refuses outside development and test. The seeded admin has no password.
+  - The `factors` seed writes factors only in development and test, and `DEV_ADMIN_PASSKEYS` holds public keys alone. A passkey answers only for the host it was registered on, never a deployed domain.
 - **Asks:** what `pnpm dev`, `pnpm story` and `pnpm studio` bind to (loopback or every interface) and what a malicious page in the developer's browser reaches; one rule; the version minimums. These are the bulk of live advisories over time, so the rule matters more than any single bump.
 - **Not this class:** the supply chain of installing these packages, the lockfile, `minimumReleaseAge` and third-party scripts belong to F1. The `/dev/emails` preview route, request handling on the API listener and internal-route secrets belong to the A and C classes (A6 for the address check, B5 for the relay). Vite and Storybook build output shipped to production belongs to F1 and D1.
 
