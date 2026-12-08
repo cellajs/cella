@@ -288,6 +288,34 @@ describe('Role grants above the actor', async () => {
       await expectRefusal(await attempt, 409, 'write_conflict');
       expect((await invitationsTo(shared.invitee)).map(({ role }) => role)).toEqual([adminRole]);
     });
+
+    it("must not judge an accept on the sender it read before another admin's resend in flight", async () => {
+      const shared = await fixture('resent');
+      const invitee = await createTestUser(`resent-${nanoid(6).toLowerCase()}@security-test.com`);
+      const { inactiveMembership } = await createInvitation({
+        organization: shared.org,
+        email: invitee.email,
+        createdBy: shared.admin.id,
+        role: adminRole,
+        boundTo: invitee.id,
+      });
+      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
+      const commit = await inFlight((tx) =>
+        tx
+          .update(invitationsTable)
+          .set({ updatedBy: shared.otherAdmin.id, updatedAt: new Date().toISOString() })
+          .where(eq(invitationsTable.id, inactiveMembership.id)),
+      );
+
+      const attempt = call(acceptInvitation, {
+        path: { invitationId: inactiveMembership.id },
+        headers: headers({ sessionCookie: await createTestSession(invitee) }),
+      });
+      await commit();
+
+      expect((await attempt).response.status).toBe(200);
+      expect((await orgMembershipOf(invitee.id, shared.org.id)).role).toBe(adminRole);
+    });
   });
 
   describe("must not let an invitation outlive its sender's role", () => {

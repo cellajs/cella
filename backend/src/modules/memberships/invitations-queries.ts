@@ -185,18 +185,17 @@ export const findInvitationInOrg = async (ctx: OrgContext, { id }: { id: string 
   return invitation;
 };
 
-interface FindInvitationForUserOpts {
-  id: string;
+interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
   userId: string;
 }
 
 /** Id path: a pending invitation bound to this user; a held one waits for its publish, a declined one is answered. */
-export const findPendingInvitationForUser = async (ctx: DbContext, { id, userId }: FindInvitationForUserOpts) => {
-  const [invitation] = await ctx.var.db
+export const findPendingInvitationForUser = async (ctx: DbContext, { id, userId, forUpdate = false }: FindInvitationForUserOpts) => {
+  const query = ctx.var.db
     .select()
     .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.userId, userId), eq(invitationsTable.status, 'pending')))
-    .limit(1);
+    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.userId, userId), eq(invitationsTable.status, 'pending')));
+  const [invitation] = forUpdate ? await query.for('update') : await query;
   return invitation;
 };
 
@@ -209,12 +208,12 @@ const claimableBy = (userId: string) =>
   and(ne(invitationsTable.status, 'declined'), or(isNull(invitationsTable.userId), eq(invitationsTable.userId, userId)));
 
 /** Token path: the invitation is answerable by this user while it is pending and {@link claimableBy} holds. */
-export const findClaimableInvitation = async (ctx: DbContext, { id, userId }: FindInvitationForUserOpts) => {
-  const [invitation] = await ctx.var.db
+export const findClaimableInvitation = async (ctx: DbContext, { id, userId, forUpdate = false }: FindInvitationForUserOpts) => {
+  const query = ctx.var.db
     .select()
     .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), claimableBy(userId)))
-    .limit(1);
+    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), claimableBy(userId)));
+  const [invitation] = forUpdate ? await query.for('update') : await query;
   return invitation;
 };
 

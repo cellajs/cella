@@ -781,7 +781,7 @@
         "what": "Pending invitations",
         "period": "invitationDays",
         "days": 120,
-        "anchor": "creation",
+        "anchor": "lastChange",
         "job": "retention"
       },
       {

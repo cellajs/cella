@@ -21,8 +21,14 @@ system power (`findSystemPowerHolders`). A bind, the resend from the link and a 
 and `updatedAt` alone. An invite that names an invited address again gives its invitation that invite's role and
 status, checked as a fresh invite of it, and makes the inviter its sender: a demoted admin's invitation no longer comes
 back at its old role. The invitee's list of invitations and the resend from its link delete a lapsed invitation as
-the accept does. The sweep ages a pending invitation from `status_changed_at`, and `deleteMembershipsByIds` deletes a
-removed member's open invitations in that channel and below. The retention anchor `lastMail` is gone.
+the accept does. `deleteMembershipsByIds` deletes a removed member's open invitations in that channel and below. The
+retention anchor `lastMail` is gone.
+
+The sweep ages a pending invitation from `greatest(status_changed_at, updated_at)`: the later of its release, or its
+creation, and its sender's last send. A manager's resend or invite of its address extends it; the resend from its
+link does not. Its first run after the upgrade deletes every pending invitation that neither went pending nor had
+`updated_at` moved within `invitationDays`. Before the upgrade a bind and the resend from the link moved `updated_at`
+too: such a write within the period keeps an invitation for one more period.
 
 ## Blast radius
 
@@ -38,8 +44,8 @@ No script: manual.
 
 ## Manual steps
 
-1. Run `pnpm generate`: the side-effects migration's sweep of pending invitations reads `status_changed_at`.
-2. Run `pnpm generate --custom --name invitation-sender` and put the statement of `data.sql` in that migration.
+1. Run `pnpm generate`: the side-effects migration's sweep of pending invitations reads `status_changed_at` and `updated_at`.
+2. Run `pnpm generate --custom --name invitation-sender` and put the statement of `data.sql` in that migration. Where a second manager resent an invitation before a bind overwrote `updated_by`, it names the creator: such an invitation is judged on its creator, and a manager resends it if the creator lost standing.
 3. In app tests that accept an invitation, give it a sender who may invite at its role: `createInvitation` without `createdBy` makes an organization admin for it.
 4. An app write to `invitationsTable` by the invitee or by a publish, such as a bind or a release, leaves `updatedBy` and `updatedAt` alone.
 5. Drop `by` from app calls of `mailHeldInvitations` and `releaseHeldInvitations`. An app call of `raiseInvitations` becomes `reissueInvitations`, which takes the `status` a fresh invite at its role would get.
