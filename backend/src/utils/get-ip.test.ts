@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { getIp } from '#/utils/get-ip';
 
@@ -22,10 +23,12 @@ const cases: { hops: number; xff?: string; socket?: string; expected: string | n
 
 describe('getIp', () => {
   it.each(cases)('takes $expected behind $hops proxies from $xff', ({ hops, xff, socket, expected }) => {
-    expect(getIp(makeCtx(xff === undefined ? {} : { 'x-forwarded-for': xff }, socket), hops)).toBe(expected);
+    appConfig.trustedProxyHops = hops;
+    expect(getIp(makeCtx(xff === undefined ? {} : { 'x-forwarded-for': xff }, socket))).toBe(expected);
   });
 
   it('does not trust X-Real-IP', () => {
-    expect(getIp(makeCtx({ 'x-real-ip': '7.7.7.7' }, '10.0.0.1'), 1)).toBeNull();
+    appConfig.trustedProxyHops = 1;
+    expect(getIp(makeCtx({ 'x-real-ip': '7.7.7.7' }, '10.0.0.1'))).toBeNull();
   });
 });

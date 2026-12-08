@@ -22,7 +22,7 @@ export const stepUpGuard = stepUpTierGuard(
   `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code.`,
 );
 
-/** For actions that hand out lasting access (minting an API key, creating or re-enabling a service account) and for every system admin write. */
+/** For actions that hand out lasting access: minting an API key, creating or re-enabling a service account. */
 export const stepUpFactorGuard = stepUpTierGuard(
   'factor',
   'stepUpFactorGuard',

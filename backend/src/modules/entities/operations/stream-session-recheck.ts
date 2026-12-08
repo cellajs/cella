@@ -26,8 +26,6 @@ function staleSessionReason(subscriber: StreamSubscriber, session: SessionState 
   // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
   const refusal = sessionRefusal(session);
   if (refusal) return session.revocationReason ?? refusal;
-  // A session through a connection acts while the connection is active, as `resolveSession` decides a request.
-  if (session.connectionId && session.connectionStatus !== 'active') return 'connection_inactive';
   // The stream reads as system admin while the user holds system power and it connected from an allowed address.
   if (subscriber.isSystemAdmin !== (subscriber.systemAccessAllowed && systemAdmins.has(subscriber.userId))) {
     return subscriber.isSystemAdmin ? 'system_role_removed' : 'system_role_granted';

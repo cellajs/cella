@@ -1,5 +1,4 @@
 import {
-  buildPolicyIndex,
   type ChannelEntityType,
   type EntityHierarchy,
   type EntityType,
@@ -23,7 +22,7 @@ import { insertMemberships } from '#/modules/memberships/operations/insert-membe
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findIdentityBySubject, lockIdentityKey, updateIdentity } from '#/modules/user/identities-queries';
-import { capFederationRole } from '#/permissions/federation-roles';
+import { capFederationRole, roleCells } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 /**
@@ -48,11 +47,7 @@ export const assertBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierar
             'Map every role below the organization to an organization role that is not elevated and grants nothing on user or on the channels below it.',
         );
       if (resolved.elevatedGrants.has(`organization:${organizationRole}`)) throw refusal('is elevated');
-      const grants = judged.flatMap((type) =>
-        Object.entries(buildPolicyIndex(policies, type).get(`organization:${organizationRole}`) ?? {})
-          .filter(([, cell]) => cell !== 0)
-          .map(([action, cell]) => `${type}.${action} = ${cell}`),
-      );
+      const grants = roleCells(policies, `organization:${organizationRole}`, judged);
       if (grants.length) throw refusal(`grants ${grants.join(', ')} at the organization`);
     }
   }

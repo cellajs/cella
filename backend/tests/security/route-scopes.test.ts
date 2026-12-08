@@ -20,18 +20,12 @@ describe('Route scopes', async () => {
     return { organization, admin, headers: keys.map(({ clientSecret }) => bearerHeaders(clientSecret)) };
   };
 
-  it('must not store an attachment’s keys via a key that only reads attachments', async () => {
-    const { organization, headers } = await keysIn(['attachment:read'], ['attachment:write']);
+  // The route-guards sweep refuses a key on every route its scopes leave out; this shows a covering key gets through.
+  it('passes a key whose scope covers the route, which then meets the missing row (positive control)', async () => {
+    const { organization, headers } = await keysIn(['attachment:write']);
     const path = { tenantId: organization.tenantId, organizationId: organization.id, attachmentId: generateId() };
-    const link = (keyHeaders: Record<string, string>) => call(linkAttachmentKeys, { path, body: { keys: { original: 'x' } }, headers: keyHeaders });
-
-    const read = await link(headers[0]);
-    expect({ status: read.response.status, error: read.error }).toMatchObject({
-      status: 403,
-      error: { type: 'forbidden', reason: 'insufficient_scope' },
-    });
-    // Positive control: a write key passes the route's scope and meets the missing row.
-    expect((await link(headers[1])).response.status).toBe(404);
+    const { response } = await call(linkAttachmentKeys, { path, body: { keys: { original: 'x' } }, headers: headers[0] });
+    expect(response.status).toBe(404);
   });
 
   it('must not serve a scoped key the counts of members or of types its scopes leave out', async () => {

@@ -5,10 +5,8 @@ import { baseDb } from '#/db/db';
 import { sessionMemberships, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { getAuthCookie, readStepUp, resolveSession, type StepUpMethod } from '#/modules/auth/core';
+import { countingFactorMethods, getAuthCookie, readStepUp, resolveSession, type StepUpMethod } from '#/modules/auth/core';
 import { isSystemAccessAllowed } from '#/utils/system-access';
-
-const factorMethods: readonly StepUpMethod[] = ['passkey', 'totp'];
 
 /**
  * What withholds the system role from this request: an account that holds no second factor has no system power, and a
@@ -17,7 +15,7 @@ const factorMethods: readonly StepUpMethod[] = ['passkey', 'totp'];
  */
 const withheldSystemRole = async (ctx: Context<Env>): Promise<StepUpMethod[] | null> => {
   const { steppedUp, methods } = await readStepUp(ctx, 'factor');
-  if (!methods.some((method) => factorMethods.includes(method))) return methods.filter((method) => method === 'enroll');
+  if (!countingFactorMethods().some((factor) => methods.includes(factor))) return methods.filter((method) => method === 'enroll');
   return ctx.req.method === 'GET' || steppedUp ? null : methods;
 };
 

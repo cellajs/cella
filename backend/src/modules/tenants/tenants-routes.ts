@@ -1,5 +1,5 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { publicGuard, stepUpFactorGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
+import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { isNoBot } from '#/middlewares/is-no-bot';
 import { demoLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockPaginatedTenantsResponse, mockTenantResponse } from '#/modules/tenants/tenants-mocks';
@@ -33,7 +33,7 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
   updateTenant: xRoute({
     method: 'patch',
     path: '/{tenantId}',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update a tenant',
     description: 'Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.',

@@ -19,8 +19,8 @@ import { TimeSpan } from '#/utils/time-span';
  */
 export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string, input: CreateApiKeyInput) {
   const { tenantId } = ctx.var;
-  const account = await getManagedServiceAccount(ctx, serviceAccountId);
-  await assertKeyIssuer(ctx, organizationRole(account));
+  const { account, organization } = await getManagedServiceAccount(ctx, serviceAccountId);
+  assertKeyIssuer(ctx, organization, organizationRole(account));
   assertTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
 
   // The predecessor is checked before the new key exists, and both writes commit or neither does: a bad `rollFrom`
@@ -33,7 +33,7 @@ export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string,
     const rolled = await scheduleApiKeyExpiry(txCtx, { actorId: account.id, id: input.rollFrom, expiresAt: overlapEnd });
     if (!rolled) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'apiKey' } });
     log.info('ApiKey rolled', { from: input.rollFrom, overlapEnd });
-    const key: ApiKeyInput = { name: input.name, scopes: rolled.scopes ?? 'all', expiresAt: rolled.expiresAt ?? undefined };
+    const key: ApiKeyInput = { name: input.name, scopes: rolled.scopes, expiresAt: rolled.expiresAt ?? undefined };
     return issueApiKey(txCtx, { account, createdBy: ctx.var.actor.id, key });
   });
   invalidateCache.serviceAccount(account);

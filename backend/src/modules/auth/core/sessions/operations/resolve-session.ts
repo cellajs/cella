@@ -29,12 +29,12 @@ export interface ResolvedSession {
 }
 
 /** Why a session row no longer backs a request or a stream; null while it is live. */
-export const sessionRefusal = ({
-  revokedAt,
-  expiresAt,
-}: Pick<SessionModel, 'revokedAt' | 'expiresAt'>): 'session_revoked' | 'session_expired' | null => {
-  if (revokedAt) return 'session_revoked';
-  if (isExpiredDate(expiresAt)) return 'session_expired';
+export const sessionRefusal = (
+  row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
+): 'session_revoked' | 'session_expired' | 'connection_inactive' | null => {
+  if (row.revokedAt) return 'session_revoked';
+  if (isExpiredDate(row.expiresAt)) return 'session_expired';
+  if (row.connectionId && row.connectionStatus !== 'active') return 'connection_inactive';
   return null;
 };
 
@@ -54,10 +54,9 @@ export const readSession = async (sessionToken: string): Promise<ResolvedSession
     const result = await findSessionBySecret(dbCtx, { secretHash });
 
     if (!result) throw new AppError(401, 'no_session', 'warn');
-    const refusal = sessionRefusal({ revokedAt: result.revokedAt, expiresAt: result.session.expiresAt });
+    const refusal = sessionRefusal({ ...result.session, revokedAt: result.revokedAt, connectionStatus: result.connectionStatus });
+    if (refusal === 'connection_inactive') throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: refusal } });
     if (refusal) throw new AppError(401, refusal, 'warn');
-    if (result.session.connectionId && result.connectionStatus !== 'active')
-      throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'connection_inactive' } });
 
     const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionTenantId } = result;
     return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionTenantId };

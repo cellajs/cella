@@ -1,15 +1,17 @@
-import { buildPolicyIndex, type EntityHierarchy, hierarchy, type PolicyMatrix, policyMatrix, resolveHierarchy } from 'shared';
+import { buildPolicyIndex, type EntityHierarchy, type EntityType, hierarchy, type PolicyMatrix, policyMatrix, resolveHierarchy } from 'shared';
+
+/** The non-zero cells a `channelType:role` grant key holds on `types`, of `actions` or every action, as `type.action = cell`. */
+export const roleCells = (policies: PolicyMatrix, grantKey: string, types: readonly EntityType[], actions?: readonly string[]) =>
+  types.flatMap((type) =>
+    Object.entries(buildPolicyIndex(policies, type).get(grantKey) ?? {})
+      .filter(([action, cell]) => cell !== 0 && (!actions || actions.includes(action)))
+      .map(([action, cell]) => `${type}.${action} = ${cell}`),
+  );
 
 /** What a membership at `role` in a channel of `channelType` administers: `elevated`, and each non-zero `update` or `delete` cell it holds on a channel type. */
 const administeredBy = (channelType: string, role: string, entityHierarchy: EntityHierarchy, policies: PolicyMatrix) => {
   const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy({ hierarchy: entityHierarchy });
-  const cells = channelEntityTypes.flatMap((type) => {
-    const permissions = buildPolicyIndex(policies, type).get(`${channelType}:${role}`);
-    if (!permissions) return [];
-    return (['update', 'delete'] as const)
-      .filter((action) => permissions[action] !== 0)
-      .map((action) => `${type}.${action} = ${permissions[action]}`);
-  });
+  const cells = roleCells(policies, `${channelType}:${role}`, channelEntityTypes, ['update', 'delete']);
   return resolved.elevatedGrants.has(`${channelType}:${role}`) ? ['elevated', ...cells] : cells;
 };
 

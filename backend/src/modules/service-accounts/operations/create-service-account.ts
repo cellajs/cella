@@ -20,7 +20,7 @@ export async function createServiceAccountOp(ctx: UserContext, input: CreateServ
 
   const { entity } = await getValidChannel(ctx, organizationId, 'organization', 'update');
   assertRoleGrant(ctx, { subject: buildSubjectFromEntity('organization', entity), role: input.role, action: 'update' });
-  if (input.apiKey) await assertKeyIssuer(ctx, input.role);
+  if (input.apiKey) assertKeyIssuer(ctx, entity, input.role);
 
   assertTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(ctx, { tenantId }));
 
