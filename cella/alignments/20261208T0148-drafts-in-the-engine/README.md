@@ -26,7 +26,7 @@ No script: manual.
 1. In `shared/config/hierarchy-config.ts`, add `drafts: true` to each product whose table spreads `publishedColumn`. The backend names each missing one at start.
 2. Delete each `draftVisibleTo(row, actorId)` and `draftChannelVisibleTo(...)` call beside a permission check: the check decides the draft now.
 3. A query that reads the author's own drafts beside a list ORs `ownDraftsWhere(ctx, table)` with `readableRowsWhere(ctx, table).where`, as `mark-seen.ts` does.
-4. Each select whose row reaches `buildSubjectFromEntity` or `buildSubject(..., { row })` for a type with drafts includes `publishedAt`; a test fixture of such a row spreads `unboundColumns(type)`, which sets it.
+4. Each select whose row reaches `buildSubjectFromEntity` or `buildSubject(..., { row })` for a type with drafts includes `publishedAt`; a test fixture of such a row spreads `unboundColumns(type)`, which sets it. The client's `useCan` is exempt: it marks its subject `served`, and a cached row without `publishedAt` reads as published.
 5. raak: declare `drafts: true` on `task`; `list-tasks.ts`'s own-drafts mode (`draftsOf`) reads `ownDraftsWhere(ctx, tasksTable)` in place of `task/helpers/drafts.ts`, and the `publishedRowsPredicate` copies in `task-queries.ts` and `get-unseen-task-ids.ts` go where the query reads through `readableRowsWhere`.
 
 ## Verify

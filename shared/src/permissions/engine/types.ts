@@ -28,6 +28,11 @@ export type SubjectForPermission = {
    * @see row-conditions.ts
    */
   row?: Record<string, unknown>;
+  /**
+   * Set by a client for a row the server answered with: a shape without `publishedAt` then reads as published, since
+   * the server serves a draft only to whoever reads it. Absent on the server, where such a row throws.
+   */
+  served?: true;
 };
 
 export interface PermissionDecision<T extends AccessMembership = AccessMembership> {

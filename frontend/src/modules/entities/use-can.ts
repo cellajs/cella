@@ -43,7 +43,10 @@ const newRowId = 'new';
 export const canSubject = (entityType: EntityType, row: CanRow): SubjectForPermission | null => {
   const columns = asRecord(row);
   if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? buildPeopleSubject(row.entityType, { ...columns, id: row.id }) : null;
-  if (row.entityType === entityType) return buildSubjectFromEntity(entityType, { ...columns, id: row.id, createdBy: row.createdBy?.id ?? null });
+  // A base shape and an optimistic row carry no `publishedAt`, which `served` reads as published.
+  if (row.entityType === entityType) {
+    return { ...buildSubjectFromEntity(entityType, { ...columns, id: row.id, createdBy: row.createdBy?.id ?? null }), served: true };
+  }
 
   const ancestorIds = hierarchy.ancestorIdsHomedAt(entityType, row.entityType, columns);
   return ancestorIds && buildSubject(entityType, ancestorIds, { id: newRowId });

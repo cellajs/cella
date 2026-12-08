@@ -58,12 +58,14 @@ export const getSubjectChannelId = (subject: SubjectForPermission, channelType: 
 /**
  * Whether the subject is a draft row: false for a subject without a row (a create, or a place a question names) and for
  * a type that declares no drafts.
- * @throws Error when the type declares drafts and the row lacks `publishedAt`: a narrowed select must not read as published.
+ * @throws Error when the type declares drafts and a row the server read lacks `publishedAt`: a narrowed select must not
+ * read as published. A `served` subject without it reads as published.
  */
 export const isDraftRow = (subject: SubjectForPermission, hierarchy: EntityHierarchy): boolean => {
   if (!subject.row || !hierarchy.canDraft(subject.entityType)) return false;
   const { publishedAt } = subject.row;
   if (publishedAt === undefined) {
+    if (subject.served) return false;
     throw new Error(`[Permission] A ${subject.entityType} row without publishedAt: its type declares drafts, so every check selects it.`);
   }
   return publishedAt === null;
