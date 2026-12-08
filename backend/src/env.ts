@@ -116,6 +116,17 @@ const envSchema = z
 
     ADMIN_EMAIL: z.email().optional(),
 
+    // The seeded admin's factors in development, as `pnpm --filter backend admin-factors:export` prints them: the
+    // passkeys as comma-separated `<credential id>:<public key>` pairs, both base64url, and the authenticator app's secret.
+    DEV_ADMIN_PASSKEYS: z
+      .string()
+      .regex(/^[\w-]+:[\w-]+(,[\w-]+:[\w-]+)*$/, 'Must be comma-separated <credential id>:<public key> pairs')
+      .optional(),
+    DEV_ADMIN_TOTP_SECRET: z
+      .string()
+      .regex(/^[A-Z2-7]+=*$/, 'Must be a Base32 secret')
+      .optional(),
+
     TUNNEL_AUTH_TOKEN: z.string().optional(),
 
     SEND_ALL_TO_EMAIL: z.string().optional(),
