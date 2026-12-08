@@ -1,4 +1,4 @@
-import { getYjsToken } from 'sdk';
+import { getYjsToken, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAdminDb } from '#/db/db';
 import { defineBackendModule } from '#/lib/module';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
+import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -17,11 +18,11 @@ import { paragraph, seedAttachment } from './yjs-helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-const TOKEN_TTL_MS = 5 * 60 * 1000;
+const TOKEN_TTL_MS = 60 * 1000;
 
 /**
  * The relay trusts every claim of a Yjs token without asking the backend: a token names one entity the caller may
- * update, with the tenant and organization of its row, and lives five minutes. The route is tenant- and
+ * update, with the tenant and organization of its row, and lives a minute. The route is tenant- and
  * organization-guarded and checks update on the row itself.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', async () => {
@@ -66,7 +67,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     await clearSecurityTestData();
   });
 
-  it("signs the caller, the entity and its row's scope, for five minutes (positive control)", async () => {
+  it("signs the caller, the entity and its row's scope, for a minute (positive control)", async () => {
     const before = Date.now();
     const { data, response } = await tokenFor(owner.sessionCookie, ownScope(), ownersAttachment.id);
     expect(response.status).toBe(200);
@@ -104,6 +105,26 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     } finally {
       closedId = undefined;
     }
+  });
+
+  it('must not write the description of a row its module closes to collaborative editing through the API either', async () => {
+    const write = (ops: { name?: string; description?: string }) =>
+      call(updateAttachment, {
+        path: { ...ownScope(), attachmentId: ownersAttachment.id },
+        body: { ops, stx: mockStxFor(...Object.keys(ops)) },
+        headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
+      });
+    const stored = (await ownersAttachment.read())?.description;
+    closedId = ownersAttachment.id;
+    try {
+      const { error, response } = await write({ description: paragraph('past the deadline') });
+      await expectRefusal({ response, error }, 403, 'forbidden');
+      // Positive control: a write that leaves the description alone passes.
+      expect((await write({ name: 'renamed' })).response.status).toBe(200);
+    } finally {
+      closedId = undefined;
+    }
+    expect((await ownersAttachment.read())?.description).toBe(stored);
   });
 
   it("must not sign a token for another tenant's entity", async () => {

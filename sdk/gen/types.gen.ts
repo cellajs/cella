@@ -875,6 +875,7 @@ export type MembershipBase = {
   role: 'admin' | 'member';
   hidden: boolean;
   muted: boolean;
+  broughtAlong: boolean;
   displayOrder: number;
   organizationId: string;
 };
@@ -903,6 +904,7 @@ export type Membership = {
   channelId: string;
   userId: string;
   role: 'admin' | 'member';
+  broughtAlong: boolean;
   organizationId: string;
   createdAt: string;
   createdBy:
@@ -5367,7 +5369,7 @@ export type ArchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also changes the channels inside it that the caller may update. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -5440,7 +5442,7 @@ export type UnarchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also changes the channels inside it that the caller may update. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -7702,6 +7704,7 @@ export type InviteMembersResponses = {
       channelId: string;
       userId: string;
       role: 'admin' | 'member';
+      broughtAlong: boolean;
       organizationId: string;
       hidden?: boolean;
       muted?: boolean;
@@ -8017,6 +8020,7 @@ export type ListMembersResponses = {
           channelId: string;
           userId: string;
           role: 'admin' | 'member';
+          broughtAlong: boolean;
           organizationId: string;
           hidden?: boolean;
           muted?: boolean;

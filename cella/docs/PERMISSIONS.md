@@ -76,7 +76,26 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 - **API key or access token:** every decision narrows to its scopes.
 - **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
-A membership change reaches every check within seconds. Managing members counts it at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write.
+A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write, and an accept reads its sender's.
+
+| What a removed or revoked holder keeps | At most | Ended by |
+| --- | --- | --- |
+| REST after a membership, session or user change | At the commit in the writing process, at the CDC report in the API process, 10 s in another | `invalidateCache.user`, `revokeSessions` |
+| System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `withheldSystemRole` |
+| REST after a tenant's status or sign-in policy change | At the write in its process, 10 s in another | `invalidateCache.tenant` |
+| REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
+| An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
+| An API key | At the revoke in its process, 10 s in another | `invalidateCache.serviceAccount` |
+| An access token, a JWT of an hour | The grant is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
+| A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
+| A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
+| A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
+| A Yjs socket | 60 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
+| A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
+| A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
+| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareLive` |
+| A bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
+| An upload signature | 15 min | `signedUploadParams` |
 
 ## The policy consulted
 
@@ -135,13 +154,16 @@ A channel has no home: a grant above it counts in full for it.
 
 Say your app makes projects the parent of attachments. An organization member then opens a project's attachments only through a role in that project, and an elevated organization admin opens them all.
 
-A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one. An organization membership at a role `organizationRoles` names ends after the commit that ends its holder's last membership below the organization, a channel's delete included (`memberships-listeners.ts`); one at the organization's most privileged role stays.
+A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one.
+
+Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership that brings it along, a channel's delete included: for the organization's, any below it; for a menu parent's, one of its menu children under it. A membership given directly never ends this way, whatever its role, and a role change or an accepted invitation to its channel makes a marked one direct.
 
 You declare a channel's roles from most to least privileged, the elevated ones first. The configuration refuses to load when its cells contradict that order: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The order decides who may grant what:
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, since the accept has no inviter to ask. Refused when the accept brings a membership above the channel, at a role above the inviter's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again.
+- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent, raised or released it. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again.
+- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles and their account's system power, lapses: its accept answers as for a missing one and deletes it. Removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** a system admin, or an elevated role above the channel.
@@ -227,12 +249,12 @@ The app keeps four rules. `checkAccess` refuses a row that breaks one of the fir
 
 Archiving closes a channel below the organization to writes and keeps it readable. The organization itself is never archived, only its tenant.
 
-- **No writes.** It refuses every write to itself, every create inside it and every change to a product homed in it, system admins included.
+- **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below, system admins included.
 - **Still readable.** It reads and streams as before. A list shows it when asked.
 - **Nobody stuck.** A member can still be removed or leave, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
-- **Nested channels keep their state.** The archive action offers to include them, with a default each app sets.
+- **Nested channels close with it.** Each keeps its own flag, which lists read and an unarchive of the parent leaves as it is. The archive action offers to set theirs too, with a default each app sets.
 
 ## In the interface
 
@@ -257,7 +279,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 **The system-admin bypass applies to collection reads too**. **Any grant the single-row path honours must appear in lists and over SSE**.
 
-When an actor loses access during a Yjs session, the socket closes as its short-lived token expires, and a reconnect is authorized again.
+When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within a minute, and a reconnect is authorized again.
 
 A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. The per-member stats of a members list follow the same rule. Counters hold every live, published row bound to no host.
 

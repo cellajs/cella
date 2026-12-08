@@ -721,8 +721,7 @@ describe('OAuth Authentication', async () => {
     /** An invitation to `email` whose link this browser opened, and an invite round trip started here. */
     const openedInvitation = async (email: string, provider: 'github' | 'google' = 'github') => {
       const organization = await createTestOrganization();
-      const inviter = await createTestUser('inviter@example.com');
-      const invitation = await createInvitation({ organization, email, createdBy: inviter.id, token: 'invoked' });
+      const invitation = await createInvitation({ organization, email, token: 'invoked' });
       // The cookie mock keeps plain values: this browser's single-use cookie for the opened link.
       mockCookieStore.set('invitation', invitation.rawSingleUseToken);
       mockCookieStore.set('oauth-state', JSON.stringify({ state, provider, kind: 'invite', codeVerifier: 'verifier' }));

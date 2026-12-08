@@ -85,6 +85,7 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     displayOrder: faker.number.int({ min: 1, max: 100 }),
     muted: false,
     hidden: false,
+    broughtAlong: false,
   } as MembershipBase;
 };
 

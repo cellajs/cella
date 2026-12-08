@@ -54,7 +54,8 @@ export const resolveChannelInScope = async <T extends ChannelEntityType>(
  * the archive route, which must reach an archived channel to reopen it, and for withdrawing an invitation, which
  * removes a row as removing a member does.
  * @throws AppError 404 when the channel is not found or the caller may not read it.
- * @throws AppError 403 `channel_archived` when the channel is archived and `action` is no read or delete.
+ * @throws AppError 403 `channel_archived` when a channel above it is archived and `action` is no read, or it is
+ * archived itself and `action` is no read or delete.
  * @throws AppError 403 `forbidden` when the caller reads the channel but may not perform `action`.
  */
 export const getValidChannel = async <T extends ChannelEntityType>(

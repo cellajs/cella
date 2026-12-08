@@ -958,7 +958,6 @@
   "retention_anchor.end": "Revocation or expiry",
   "retention_anchor.expiry": "Expiry",
   "retention_anchor.last_change": "Last change",
-  "retention_anchor.last_mail": "Last mail",
   "retention_anchor.last_seen": "Last seen",
   "retention_anchor.last_sign_in": "Last sign-in",
   "retention_anchor.refusal": "Refusal",

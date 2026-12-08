@@ -16,7 +16,16 @@ export const yjsMessageTypes = {
    * changes, and right after the `Generation` of each handshake answer.
    */
   Refusal: 6,
+  /**
+   * From the client, one varString: a fresh token for the socket's document, fetched from the token route. The relay
+   * moves the socket's deadline to its expiry, and closes the socket with `TokenInvalid` for a token that does not
+   * verify or names another user or document.
+   */
+  Renewal: 7,
 } as const;
+
+/** How long a token the backend signs lives: the relay closes a socket at its token's expiry unless the client renewed it. */
+export const yjsTokenTtlMs = 60 * 1000;
 
 /** Why the entity refuses the document as it stands; `None` once a later window was written. */
 export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;

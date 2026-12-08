@@ -168,9 +168,10 @@ describe('apply_retention() row rules', () => {
     const invitations = {
       declinedPastHold: await invitation('declined', { at: outside(retention.declinedInvitationHoldDays) }),
       declinedInHold: await invitation('declined', { at: inside(retention.declinedInvitationHoldDays) }),
-      mailedLongAgo: await invitation('pending', { mailedAt: outside(retention.invitationDays) }),
-      mailedRecently: await invitation('pending', { mailedAt: inside(retention.invitationDays) }),
-      // Its mail was held back by the day limit or failed: it ages from its creation.
+      // A resend extends nothing: it ages from going pending.
+      resentRecently: await invitation('pending', { at: outside(retention.invitationDays), mailedAt: inside(retention.invitationDays) }),
+      // Made long ago in a draft, released by its publish lately.
+      releasedRecently: await invitation('pending', { at: inside(retention.invitationDays) }),
       neverMailed: await invitation('pending'),
       held: await invitation('held'),
     };
@@ -180,8 +181,8 @@ describe('apply_retention() row rules', () => {
         (await db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.organizationId, organization.id))).map(
           (row) => row.id,
         ),
-      kept: [invitations.declinedInHold, invitations.mailedRecently, invitations.held],
-      removed: [invitations.declinedPastHold, invitations.mailedLongAgo, invitations.neverMailed],
+      kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.held],
+      removed: [invitations.declinedPastHold, invitations.resentRecently, invitations.neverMailed],
     });
 
     // `newest` holds the organization's latest position and goes all the same: a rebuild that regresses the counter moves the generation.

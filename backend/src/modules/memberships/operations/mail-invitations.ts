@@ -26,7 +26,7 @@ interface MailInvitationsOpts {
   ids: string[];
   /** Whose default language an address without an account reads, and whose name a mail about a channel below it gives. */
   organization: { defaultLanguageCode: string; name: string };
-  /** Whose request sends the mails, stamped as the rows' writer; without one, an invitee's own resend, each inviter. */
+  /** The manager whose request sends the mails, stamped as the rows' sender; none for an invitee's own resend. */
   by?: UserId;
 }
 
@@ -71,7 +71,7 @@ async function mailInvitations(ctx: DbContext, { ids, organization, by }: MailIn
     });
     if (!sent) continue;
 
-    await stampInvitationsMailed(ctx, { ids: group.map(({ id }) => id), by: by ?? createdBy });
+    await stampInvitationsMailed(ctx, { ids: group.map(({ id }) => id), by });
     await Promise.all(group.map(({ email }) => stampWaitlistRequestMailed(ctx, { email })));
     mailed.push(...group);
   }

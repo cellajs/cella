@@ -221,7 +221,7 @@ export interface RetentionConfig {
   oidcPayloadDaysAfterUse: number;
   /** Requests of every kind: contact messages, waitlist entries and info requests. */
   requestDays: number;
-  /** A pending invitation, from its last mail or, with none, its creation; a held one goes with its draft channel. */
+  /** A pending invitation, from its creation or the publish that released it; a held one goes with its draft channel. */
   invitationDays: number;
   /** A declined invitation, from the decline: until the sweep removes it, no invite mails its address. */
   declinedInvitationHoldDays: number;

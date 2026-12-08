@@ -772,7 +772,7 @@
         "what": "Pending invitations",
         "period": "invitationDays",
         "days": 120,
-        "anchor": "lastMail",
+        "anchor": "creation",
         "job": "retention"
       },
       {
@@ -3922,6 +3922,9 @@
           "muted": {
             "type": "boolean"
           },
+          "broughtAlong": {
+            "type": "boolean"
+          },
           "displayOrder": {
             "type": "number",
             "minimum": -140737488355328,
@@ -3932,7 +3935,19 @@
             "format": "uuid"
           }
         },
-        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "hidden", "muted", "displayOrder", "organizationId"],
+        "required": [
+          "id",
+          "tenantId",
+          "channelType",
+          "channelId",
+          "userId",
+          "role",
+          "hidden",
+          "muted",
+          "broughtAlong",
+          "displayOrder",
+          "organizationId"
+        ],
         "description": "A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
         "example": {
           "id": "ee163b99-3dce-4900-a23a-1256a303215e",
@@ -3944,7 +3959,8 @@
           "role": "admin",
           "displayOrder": 38,
           "muted": false,
-          "hidden": false
+          "hidden": false,
+          "broughtAlong": false
         },
         "x-tags": ["embedded", "memberships", "cella"]
       },
@@ -4008,6 +4024,9 @@
           "role": {
             "type": "string",
             "enum": ["admin", "member"]
+          },
+          "broughtAlong": {
+            "type": "boolean"
           },
           "organizationId": {
             "type": "string",
@@ -4140,6 +4159,7 @@
           "channelId",
           "userId",
           "role",
+          "broughtAlong",
           "organizationId",
           "createdAt",
           "createdBy",
@@ -4158,6 +4178,7 @@
           "displayOrder": 93,
           "muted": false,
           "hidden": false,
+          "broughtAlong": false,
           "createdAt": "2024-10-28T10:38:59.996Z",
           "createdBy": {
             "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
@@ -4665,7 +4686,8 @@
               "role": "member",
               "displayOrder": 18,
               "muted": false,
-              "hidden": false
+              "hidden": false,
+              "broughtAlong": false
             },
             "counts": {
               "membership": {
@@ -13143,7 +13165,7 @@
         "operationId": "archiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Archive channel",
-        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it keep their own state unless `includeDescendants` archives them too. Requires update permission on the channel. The organization is never archived; its tenant is.",
+        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -13183,7 +13205,7 @@
                   },
                   "includeDescendants": {
                     "type": "boolean",
-                    "description": "Also changes the channels inside it that the caller may update. Off by default."
+                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default."
                   }
                 },
                 "required": ["channelType", "channelId"]
@@ -13267,7 +13289,7 @@
         "operationId": "unarchiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Unarchive channel",
-        "description": "Reopens an archived channel below the organization. The channels inside it keep their own state unless `includeDescendants` unarchives them too. Requires update permission on the channel.",
+        "description": "Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -13307,7 +13329,7 @@
                   },
                   "includeDescendants": {
                     "type": "boolean",
-                    "description": "Also changes the channels inside it that the caller may update. Off by default."
+                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default."
                   }
                 },
                 "required": ["channelType", "channelId"]
@@ -17404,6 +17426,9 @@
                             "type": "string",
                             "enum": ["admin", "member"]
                           },
+                          "broughtAlong": {
+                            "type": "boolean"
+                          },
                           "organizationId": {
                             "type": "string",
                             "format": "uuid"
@@ -17420,7 +17445,7 @@
                             "maximum": 140737488355327
                           }
                         },
-                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "broughtAlong", "organizationId"]
                       }
                     },
                     "outcomes": {
@@ -17854,6 +17879,7 @@
                   "displayOrder": 93,
                   "muted": false,
                   "hidden": false,
+                  "broughtAlong": false,
                   "createdAt": "2024-10-28T10:38:59.996Z",
                   "createdBy": {
                     "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
@@ -18089,7 +18115,8 @@
                         "role": "admin",
                         "displayOrder": 10,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       }
                     },
                     {
@@ -18114,7 +18141,8 @@
                         "role": "admin",
                         "displayOrder": 6,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       }
                     }
                   ],
@@ -18163,6 +18191,9 @@
                                     "type": "string",
                                     "enum": ["admin", "member"]
                                   },
+                                  "broughtAlong": {
+                                    "type": "boolean"
+                                  },
                                   "organizationId": {
                                     "type": "string",
                                     "format": "uuid"
@@ -18179,7 +18210,7 @@
                                     "maximum": 140737488355327
                                   }
                                 },
-                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "broughtAlong", "organizationId"]
                               },
                               "counts": {
                                 "type": "object",
@@ -19501,7 +19532,8 @@
                           "role": "admin",
                           "displayOrder": 32,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19570,7 +19602,8 @@
                           "role": "admin",
                           "displayOrder": 94,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19756,7 +19789,8 @@
                           "role": "admin",
                           "displayOrder": 45,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19825,7 +19859,8 @@
                           "role": "admin",
                           "displayOrder": 44,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -20004,7 +20039,8 @@
                               "role": "member",
                               "displayOrder": 18,
                               "muted": false,
-                              "hidden": false
+                              "hidden": false,
+                              "broughtAlong": false
                             },
                             "counts": {
                               "membership": {
@@ -20707,7 +20743,8 @@
                         "role": "member",
                         "displayOrder": 18,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       },
                       "counts": {
                         "membership": {
@@ -25008,7 +25045,7 @@
         "operationId": "getYjsToken",
         "tags": ["yjs", "cella"],
         "summary": "Get Yjs token",
-        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after five minutes; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires.",
+        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after a minute; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within a minute.",
         "x-enabled-by": {
           "service": "yjs"
         },

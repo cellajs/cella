@@ -30,12 +30,16 @@ export const visibleUserFilter = (ctx: DbContext, { access, userId }: { access: 
   return inArray(usersTable.id, sql`(${readable} union select ${userId}::uuid)`);
 };
 
+/** Whether the access reads the membership rows of a channel. */
+export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) =>
+  checkAccess(access, 'read', buildPeopleSubject(channelType, channel)).allowed;
+
 /**
  * Refuses what lists or invites a channel's people (members, invitations) to a caller whose roles do not read the
  * membership rows of that channel. The caller reads the channel, so the answer is a 403.
  * @throws AppError 403 `forbidden` with `entityType: 'user'`
  */
 export const assertReadsPeople = (ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) => {
-  if (checkAccess(accessFrom(ctx), 'read', buildPeopleSubject(channelType, channel)).allowed) return;
+  if (readsPeople(accessFrom(ctx), channelType, channel)) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
 };

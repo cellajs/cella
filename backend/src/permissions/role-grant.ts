@@ -1,12 +1,23 @@
-import { buildSubjectFromEntity, type ChannelEntityType, checkRoleGrant, hierarchy, type RoleGrant } from 'shared';
-import type { OrgContext, TenantDbContext } from '#/core/context';
+import {
+  type Access,
+  buildSubject,
+  buildSubjectFromEntity,
+  type ChannelEntityType,
+  checkAccess,
+  checkRoleGrant,
+  hierarchy,
+  type RoleGrant,
+} from 'shared';
+import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { PreconditionContext } from '#/core/preconditions';
+import type { MembershipEntity } from '#/lib/module';
+import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ArchiveContext } from '#/permissions/archive';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { assertReadsPeople, readsPeople } from '#/permissions/visible-people';
 
 /**
  * Refuses a role grant, or the removal of a member, whose role outranks the actor's own on the channel; the rule and
@@ -72,4 +83,19 @@ export const assertManagesMember = async <T extends ChannelEntityType>(
   const subject = buildSubjectFromEntity(channelType, entity);
   for (const role of roles) assertRoleGrant(ctx, { subject, role, action });
   return entity;
+};
+
+/**
+ * Whether the access may invite at `role` into a channel: update it, read its people, and hand out the role and each
+ * role above the channel that its accept brings along. The send asks it of the inviter, and the accept asks it again
+ * of the invitation's sender.
+ */
+export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEntityType, entity: MembershipEntity, role: string): boolean => {
+  const subject = buildSubjectFromEntity(channelType, entity);
+  if (!checkAccess(access, 'update', subject).allowed || !readsPeople(access, channelType, entity)) return false;
+  const along = membershipsBroughtAlong(entity, role, findMenuParent(channelType)).map((membership) => ({
+    subject: buildSubject(membership.channelType, channelIdColumnsOf(entity), { id: membership.channelId }),
+    role: membership.role,
+  }));
+  return [{ subject, role }, ...along].every((grant) => checkRoleGrant(access, { ...grant, action: 'update' }));
 };

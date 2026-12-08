@@ -43,7 +43,7 @@ describe('publicationRowFilter', () => {
   });
 });
 
-// The SQL twin of shared `draftVisibleTo`: a draft is its author's alone, system admins included.
+// The SQL twin of the engine's product draft rule: a draft is its author's alone, system admins included.
 describe('draftVisibleRowsPredicate', () => {
   it("matches published rows and the actor's own drafts", () => {
     const { sql, params } = compile(draftVisibleRowsPredicate(authoredDraftProduct, 'author-1'));

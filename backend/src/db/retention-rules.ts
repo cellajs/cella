@@ -118,14 +118,14 @@ export const sweepRules: SweepRule[] = [
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,
   },
-  // A pending invitation ages from its last mail, or from its creation when none went out. A declined one goes when
-  // its hold ends. A held one never ages: it goes with its draft channel.
+  // A pending invitation ages from its creation, or from the publish that released it from hold: no resend extends it.
+  // A declined one goes when its hold ends. A held one never ages: it goes with its draft channel.
   {
     table: 'invitations',
     what: 'Pending invitations',
     period: 'invitationDays',
-    anchor: 'lastMail',
-    aged: ({ after }) => `status = 'pending' AND coalesce(mailed_at, created_at) < now() - ${after}`,
+    anchor: 'creation',
+    aged: ({ after }) => `status = 'pending' AND status_changed_at < now() - ${after}`,
   },
   {
     table: 'invitations',

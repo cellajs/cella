@@ -77,8 +77,8 @@ export const insertMemberships = async <T extends MembershipEntity>(
     return { channelIdColumns, baseMembership, entity, extraFields, capBroughtAlong };
   });
 
-  // The memberships each new one brings along, inserted when missing. A parent row keeps the target's id columns other
-  // than the target's own; the organization row only the organization's.
+  // The memberships each new one brings along, inserted marked when missing: a row the member holds already keeps its
+  // mark. A parent row keeps the target's id columns other than the target's own; the organization row only the organization's.
   const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, capBroughtAlong }) => {
     const { [appConfig.entityIdColumnKeys[entity.entityType]]: _, ...parentIdColumns } = channelIdColumns;
     return membershipsBroughtAlong(entity, baseMembership.role, findMenuParent(entity.entityType)).map(
@@ -90,6 +90,7 @@ export const insertMemberships = async <T extends MembershipEntity>(
         role: capBroughtAlong ? capBroughtAlong(channelType, role) : role,
         channelType,
         channelId,
+        broughtAlong: true,
       }),
     );
   });

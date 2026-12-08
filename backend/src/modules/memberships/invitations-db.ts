@@ -39,7 +39,11 @@ export const invitationsTable = snakeCase.table(
     declinedAt: isoTimestamp(),
     /** When the last mail went out; null until the first. */
     mailedAt: isoTimestamp(),
-    /** The inviter who made the row, credited in its mails and its membership; `updatedBy` records who raised it. */
+    /**
+     * The inviter who made the row, credited in its mails and its membership. The sender an accept asks again is
+     * `updatedBy`, the last manager whose request mailed, raised or released it, and this inviter until then: an
+     * invitee's bind and resend from its link leave it.
+     */
     createdBy: uuid()
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' })

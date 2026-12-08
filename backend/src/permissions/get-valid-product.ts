@@ -25,7 +25,7 @@ export interface ValidProductResult<K extends ProductEntityType> {
  * the other is about to replace, and the later write drops what the earlier one merged. `ignoreArchive` skips the
  * archive check: for ending a share, which an archive must not keep open.
  * @throws AppError 404 when the product is not found or the caller may not read it.
- * @throws AppError 403 `channel_archived` when its home channel is archived and `action` is no read.
+ * @throws AppError 403 `channel_archived` when its home channel, or one above it, is archived and `action` is no read.
  * @throws AppError 403 `forbidden` when the caller reads it but may not perform `action`.
  */
 export const getValidProduct = async <K extends ProductEntityType>(

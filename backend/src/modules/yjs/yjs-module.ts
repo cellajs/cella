@@ -3,6 +3,7 @@ import { type BackendModule, defineBackendModule } from '#/lib/module';
 import type { MutationHandler } from '#/lib/mutation-bus';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { assertMaterializeWindow } from '#/modules/yjs/operations/assert-materialize-window';
+import { assertYjsEditable } from '#/modules/yjs/operations/authorize-yjs-editor';
 import { recordYjsOutsideWrite } from '#/modules/yjs/operations/record-outside-write';
 import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-documents';
 import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
@@ -10,10 +11,11 @@ import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
 /**
  * A description written by anything but the relay (a REST update, an MCP tool, an import) becomes an update of the
- * collaborative document of each row whose description the write wrote, in the writing transaction. The relay's own
- * write is the row of the materialize window's entity: it records nothing, and is refused (409) when its merge lacks
- * an outside write. Another row written inside the window (a sibling the materializer moves) is an outside write.
- * Only entity types with a materializer hold documents.
+ * collaborative document of each row whose description the write wrote, in the writing transaction, and is refused
+ * (403) for a row its module's `yjsEditable` closes to the writer. The relay's own write is the row of the materialize
+ * window's entity: it records nothing, and is refused (409) when its merge lacks an outside write. Another row written
+ * inside the window (a sibling the materializer moves) is an outside write. Only entity types with a materializer hold
+ * documents.
  */
 const recordOnUpdate =
   (entityType: ProductEntityType): MutationHandler<`${ProductEntityType}.updated`> =>
@@ -24,6 +26,11 @@ const recordOnUpdate =
     const relayEntityId = yjsMaterializeWindow.getStore()?.entityId;
     // The write's own field list says whether it wrote the description.
     const written = after.filter((row, index) => row.id !== relayEntityId && changedFields[index]?.includes('description'));
+    await assertYjsEditable(
+      ctx,
+      entityType,
+      written.map(({ id }) => id),
+    );
     await recordYjsOutsideWrite(ctx, { entityType, rows: written });
   };
 

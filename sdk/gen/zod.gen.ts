@@ -683,6 +683,7 @@ export const zMembershipBase = z.object({
   role: z.enum(['admin', 'member']),
   hidden: z.boolean(),
   muted: z.boolean(),
+  broughtAlong: z.boolean(),
   displayOrder: z.number().gte(-140737488355328).lte(140737488355327),
   organizationId: z.uuid(),
 });
@@ -708,6 +709,7 @@ export const zMembership = z.object({
   channelId: z.uuid(),
   userId: z.uuid(),
   role: z.enum(['admin', 'member']),
+  broughtAlong: z.boolean(),
   organizationId: z.uuid(),
   createdAt: z.string(),
   createdBy: z
@@ -3044,6 +3046,7 @@ export const zInviteMembersResponse = z.object({
       channelId: z.uuid(),
       userId: z.uuid(),
       role: z.enum(['admin', 'member']),
+      broughtAlong: z.boolean(),
       organizationId: z.uuid(),
       hidden: z.boolean().optional(),
       muted: z.boolean().optional(),
@@ -3177,6 +3180,7 @@ export const zListMembersResponse = z.object({
           channelId: z.uuid(),
           userId: z.uuid(),
           role: z.enum(['admin', 'member']),
+          broughtAlong: z.boolean(),
           organizationId: z.uuid(),
           hidden: z.boolean().optional(),
           muted: z.boolean().optional(),

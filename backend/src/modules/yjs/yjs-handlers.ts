@@ -14,7 +14,7 @@ const toBase64url = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteO
 
 app.openapi(yjsRoutes.getYjsToken, async (ctx) => {
   const data = await getYjsTokenOp(ctx, ctx.req.valid('query'));
-  // A token opens the document for minutes: no cache keeps it.
+  // A token opens the document until it expires: no cache keeps it.
   return ctx.json(data, 200, { 'Cache-Control': 'no-store' });
 });
 

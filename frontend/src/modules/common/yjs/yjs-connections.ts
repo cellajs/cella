@@ -1,6 +1,7 @@
 import { hashKey, onlineManager, type QueryState } from '@tanstack/react-query';
 import i18n from 'i18next';
 import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appConfig, type YjsDocScope } from 'shared';
 import {
@@ -281,6 +282,13 @@ function pauseTransports(conn: YjsConnection) {
   conn.http?.leave();
   setTransport(conn, 'none');
 }
+
+/** The relay's `Renewal` frame: a fresh token for the socket's document. */
+const renewalFrame = (token: string) =>
+  encoding.encode((encoder) => {
+    encoding.writeVarUint(encoder, yjsMessageTypes.Renewal);
+    encoding.writeVarString(encoder, token);
+  });
 
 /** The sync subtype of a frame y-websocket sends; null for any other message. */
 function syncSubtype(data: unknown): number | null {
@@ -654,11 +662,13 @@ function bindProvider(conn: YjsConnection) {
     const state: QueryState<string> = event.query.state;
     const next = tokenOf(state);
     if (next) {
-      // A document opened without a token, from storage, connects once one arrives.
       const held = token;
       token = next;
       provider.params.token = next;
+      // A document opened without a token, from storage, connects once one arrives.
       if (!held) connectIfReady(conn);
+      // The open socket takes the fresh token, or the relay closes it at the expiry of the one it holds.
+      else if (next !== held && provider.ws?.readyState === WebSocket.OPEN) provider.ws.send(renewalFrame(next));
       return;
     }
     // Withdrawn, also while offline: the token route refused it, 404 for a deleted entity as the relay's 4410 says, 403

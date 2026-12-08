@@ -81,13 +81,13 @@ describe('Rejected invitations', async () => {
   it('accepts a pending invitation by id and by token (positive control)', async () => {
     const organization = await createTestOrganization();
     const byId = await createTestUser('pending-by-id@security-test.com');
-    const byIdInvitation = await createInvitation({ organization, email: byId.email, createdBy: byId.id, boundTo: byId.id });
+    const byIdInvitation = await createInvitation({ organization, email: byId.email, boundTo: byId.id });
     const accepted = await respond(byIdInvitation.inactiveMembership.id, 'accept', await createTestSession(byId));
     expect(accepted.response.status).toBe(200);
     expect(await membershipsIn(byId.id, organization.id)).toHaveLength(1);
 
     const byToken = await createTestUser('pending-by-token@security-test.com');
-    const { invitationCookie } = await createInvitation({ organization, email: byToken.email, createdBy: byToken.id, token: 'invoked' });
+    const { invitationCookie } = await createInvitation({ organization, email: byToken.email, token: 'invoked' });
     const viaToken = await call(acceptInvitationToken, {
       headers: { ...defaultHeaders, Cookie: [await createTestSession(byToken), invitationCookie].join('; ') },
     });

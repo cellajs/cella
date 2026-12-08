@@ -32,7 +32,31 @@ describe('archiveVeto', () => {
       name: 'an update of a live channel inside an archived one',
       action: 'update',
       target: subject('courseSection', archivedCourse, { archived: false }),
+      vetoed: true,
+    },
+    {
+      name: 'an update of a live channel inside a live one',
+      action: 'update',
+      target: subject('courseSection', liveCourse, { archived: false }),
       vetoed: false,
+    },
+    {
+      name: 'a delete of a live channel inside an archived one',
+      action: 'delete',
+      target: subject('courseSection', archivedCourse, { archived: false }),
+      vetoed: true,
+    },
+    {
+      name: 'a delete of an archived channel inside a live one',
+      action: 'delete',
+      target: subject('courseSection', liveCourse, { archived: true }),
+      vetoed: false,
+    },
+    {
+      name: 'an update of a live channel two levels inside an archived one',
+      action: 'update',
+      target: subject('project', { ...archivedCourse, courseSection: 'section-live' }, { archived: false }),
+      vetoed: true,
     },
     { name: 'a create of a sub-channel in an archived channel', action: 'create', target: subject('courseSection', archivedCourse), vetoed: true },
     { name: 'a create of a sub-channel in a live channel', action: 'create', target: subject('courseSection', liveCourse), vetoed: false },
@@ -40,7 +64,7 @@ describe('archiveVeto', () => {
       name: 'a create of a sub-channel in a live channel inside an archived one',
       action: 'create',
       target: subject('project', { ...archivedCourse, courseSection: 'section-live' }),
-      vetoed: false,
+      vetoed: true,
     },
     {
       name: 'a create of a product in an archived channel',
@@ -84,7 +108,13 @@ describe('archiveVeto', () => {
       name: 'an update of a product homed live under an archived ancestor',
       action: 'update',
       target: subject('item', itemIn('section-archived', 'project-live', 'course-archived')),
-      vetoed: false,
+      vetoed: true,
+    },
+    {
+      name: 'a create of a product homed live under an archived course alone',
+      action: 'create',
+      target: subject('item', itemIn('section-live', 'project-live', 'course-archived')),
+      vetoed: true,
     },
   ])('$name: vetoed $vetoed', ({ action, target, vetoed }) => {
     expect(archiveVeto(action, target, archivedIds, deepOverrides)).toBe(vetoed);
