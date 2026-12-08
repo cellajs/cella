@@ -1,8 +1,9 @@
-import { hierarchy } from 'shared';
+import { buildSubjectFromEntity, hierarchy } from 'shared';
 import type { DbContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { MembershipEntity } from '#/lib/module';
+import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteInvitationTokens, findSystemPowerHolders } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -20,6 +21,7 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
 import { accessFrom } from '#/permissions/access';
+import { assertNotArchived } from '#/permissions/archive';
 import { mayInvite } from '#/permissions/role-grant';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
@@ -56,9 +58,9 @@ const senderMayInvite = async (ctx: DbContext, invitation: InvitationModel, enti
  * Answers an invitation for the signed-in user. Accepting makes them a member of its channel, or spends it when they
  * are one already; declining marks it declined. Either way its links go, and the answer is its organization as `ChannelBase`.
  * @throws AppError 404 `not_found` for a missing, held, declined or another user's invitation alike, and for one whose
- * sender may no longer send it (`senderMayInvite`), which the accept deletes, 409 `user_mismatch` when
- * a token accept loses the bind to another account, 403 `channel_archived` for an accept into an archived channel, 403
- * `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, 400
+ * sender may no longer send it (`senderMayInvite`), which the accept deletes, 409 `user_mismatch` when a token accept
+ * loses the bind to another account, 403 `channel_archived` for an accept into a channel archived or below an archived
+ * one, 403 `anonymous_account` for an accept by an account without a proven address, which binds nothing lasting to itself, 400
  * `invalid_role` for an accept of a role its channel no longer declares, and the 403 of a tenant that refuses the user
  * now (`tenantRefusalError`): an accept into it seats no one.
  */
@@ -104,8 +106,9 @@ export async function handleMembershipInvitationOp(
         tenantId: invitation.tenantId,
       });
       if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: invitation.channelType });
-      // Joining is a create inside the channel, which an archive refuses; the invitation waits for the unarchive.
-      if (entity.archived) throw new AppError(403, 'channel_archived', 'warn', { entityType: invitation.channelType });
+      // Joining is a write to the channel, which its archive or one above it refuses; the invitation waits for the unarchive.
+      const archivedChannelIds = await loadArchivedChannelIds(txCtx, { tenantId: invitation.tenantId, organizationId: invitation.organizationId });
+      assertNotArchived({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(invitation.channelType, entity));
 
       if (!(await senderMayInvite(txCtx, invitation, entity))) {
         await deleteInvitations(txCtx, { ids: [invitation.id] });

@@ -50,16 +50,17 @@ export const canSubject = (entityType: EntityType, row: CanRow): SubjectForPermi
 };
 
 /**
- * The archived channels a write on `row` acts in, as far as the cache knows: the row itself when it is an archived
- * channel, else the home channel of a product row when its cached row is archived. A home channel not in the cache
- * counts as live, and the server decides.
+ * The archived channels a write on `row` acts in or below, as far as the cache knows: the row itself when it is an
+ * archived channel, and each channel above it whose cached row is archived. One not in the cache counts as live, and
+ * the server decides.
  */
 export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
-  if (hierarchy.isChannel(row.entityType)) return new Set(row.archived ? [row.id] : []);
-
-  const home = hierarchy.resolveNonNullAncestors(row.entityType, asRecord(row))[0];
-  const cached = home && home.type !== 'organization' ? findInCache<CanRow>(home.type, home.id) : undefined;
-  return new Set(cached?.archived ? [cached.id] : []);
+  const own = hierarchy.isChannel(row.entityType) && row.archived ? [row.id] : [];
+  const above = hierarchy
+    .resolveNonNullAncestors(row.entityType, asRecord(row))
+    .filter(({ type, id }) => type !== 'organization' && findInCache<CanRow>(type, id)?.archived)
+    .map(({ id }) => id);
+  return new Set([...own, ...above]);
 };
 
 /**

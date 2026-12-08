@@ -5369,7 +5369,7 @@ export type ArchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also changes the channels inside it that the caller may update. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -5442,7 +5442,7 @@ export type UnarchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also changes the channels inside it that the caller may update. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
      */
     includeDescendants?: boolean;
   };

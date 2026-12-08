@@ -249,12 +249,12 @@ The app keeps four rules. `checkAccess` refuses a row that breaks one of the fir
 
 Archiving closes a channel below the organization to writes and keeps it readable. The organization itself is never archived, only its tenant.
 
-- **No writes.** It refuses every write to itself, every create inside it and every change to a product homed in it, system admins included.
+- **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below, system admins included.
 - **Still readable.** It reads and streams as before. A list shows it when asked.
 - **Nobody stuck.** A member can still be removed or leave, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
-- **Nested channels keep their state.** The archive action offers to include them, with a default each app sets.
+- **Nested channels close with it.** Each keeps its own flag, which lists read and an unarchive of the parent leaves as it is. The archive action offers to set theirs too, with a default each app sets.
 
 ## In the interface
 

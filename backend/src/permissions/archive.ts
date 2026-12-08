@@ -8,7 +8,7 @@ export interface ArchiveContext {
 }
 
 /**
- * The archived ids of a context without `orgGuard`. `archiveVeto` asks them only for a write homed below the
+ * The archived ids of a context without `orgGuard`. `archiveVeto` asks them only for a write with an ancestor below the
  * organization, and such a write on that context means a route was defined without its guard: a server error, as
  * `requestScope` answers.
  */
@@ -19,16 +19,16 @@ const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
 })();
 
 /**
- * Whether the archive of the channel `subject` acts in refuses `action`: the bulk split's form of {@link assertNotArchived}.
- * @throws AppError 500 for a write homed below the organization on a context without `orgGuard`.
+ * Whether an archived channel `subject` acts in or below refuses `action`: the bulk split's form of {@link assertNotArchived}.
+ * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
 export const isArchivedFor = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): boolean =>
   archiveVeto(action, subject, ctx.var.archivedChannelIds ?? unguardedArchive);
 
 /**
- * Refuses a write in an archived channel, ahead of the engine and to system admins too.
- * @throws AppError 403 `channel_archived` when the channel `subject` acts in is archived (`archiveVeto`).
- * @throws AppError 500 for a write homed below the organization on a context without `orgGuard`.
+ * Refuses a write in or below an archived channel, ahead of the engine and to system admins too.
+ * @throws AppError 403 `channel_archived` when a channel `subject` acts in or below is archived (`archiveVeto`).
+ * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
 export const assertNotArchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
   if (isArchivedFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });
