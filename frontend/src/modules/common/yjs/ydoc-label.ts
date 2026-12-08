@@ -5,7 +5,6 @@ import * as Y from 'yjs';
 import { getRegisteredProductEntityTypes } from '~/query/basic/entity-query-registry';
 import { findInCache } from '~/query/basic/find-in-list-cache';
 
-/** How much of a first line a label quotes. */
 const maxLineLength = 60;
 
 /** The first line of text in a document's fragment, depth first; null when it holds no text. */
@@ -37,7 +36,7 @@ export function firstLineOfUpdates(updates: Uint8Array[]): string | null {
   }
 }
 
-/** An entity's name as the query cache holds it. Without a type, each registered product type is tried: ids are unique. */
+/** Without a type, tries each registered product type: ids are unique across types. */
 export function cachedEntityName(entityId: string, entityType?: ProductEntityType): string | null {
   for (const type of entityType ? [entityType] : getRegisteredProductEntityTypes()) {
     const name = findInCache<{ id: string; name?: unknown }>(type, entityId)?.name;
@@ -46,7 +45,6 @@ export function cachedEntityName(entityId: string, entityType?: ProductEntityTyp
   return null;
 }
 
-/** How a notice or a list names a document: the entity's cached name, else its first line quoted, else its type. */
 export function yDocLabel({ entityId, entityType, firstLine }: { entityId: string; entityType?: ProductEntityType; firstLine?: string | null }) {
   const name = cachedEntityName(entityId, entityType);
   if (name) return name;

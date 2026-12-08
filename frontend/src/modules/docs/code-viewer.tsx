@@ -8,11 +8,7 @@ interface CodeViewerProps {
   code: string;
 }
 
-/**
- * One grammar, imported by path so the build emits only its chunk.
- * The grammar comes precompiled, for the raw JavaScript engine: the app CSP allows no WebAssembly, which shiki's Oniguruma engine needs.
- * Imported on first use: shiki and its grammars load when a code view opens, not with the docs route.
- */
+/** Uses shiki's raw JavaScript engine: the app CSP blocks WebAssembly, which its Oniguruma engine needs. */
 let highlighterPromise: Promise<HighlighterCore> | null = null;
 const getHighlighter = () => {
   highlighterPromise ??= Promise.all([import('@shikijs/core'), import('@shikijs/engine-javascript/raw')]).then(
@@ -30,7 +26,7 @@ const getHighlighter = () => {
 const italicBit = 1;
 
 export function CodeViewer({ code }: CodeViewerProps) {
-  // Undefined while highlighting or after it failed: plain text takes the highlighted code's height, so the panel keeps its size
+  // Undefined while highlighting or after a failure: the plain text keeps the highlighted code's height
   const [highlighted, setHighlighted] = useState<{ code: string; lines: ThemedToken[][] }>();
   const lines = highlighted?.code === code ? highlighted.lines : undefined;
 
@@ -54,7 +50,7 @@ export function CodeViewer({ code }: CodeViewerProps) {
   }, [code]);
 
   return (
-    // The viewer's panel scrolls and pads every view alike, so a switch between them keeps the text in place
+    // The viewer's panel scrolls and pads every view alike: switching views keeps the text in place
     <CodeBlockContent className="overflow-visible p-0">
       <code>
         {lines

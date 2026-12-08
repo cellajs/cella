@@ -5,15 +5,11 @@ import { ConfirmForm, type ConfirmFormProps } from '~/modules/common/confirm-for
 
 interface DeleteFormProps extends Pick<ConfirmFormProps, 'onCancel' | 'pending' | 'icon' | 'cancelLabel' | 'allowOffline'> {
   onDelete: () => void;
-  /** E.g. `c:organization`: the act reads "Delete organization". */
   resource?: TKey;
-  /** For the plural of `resource`. */
   count?: number;
-  /** Interpolated with `resource`. */
   label?: TKey;
 }
 
-/** A delete confirmation whose act names what goes: "Delete organization". */
 export function DeleteForm({
   onDelete,
   resource,

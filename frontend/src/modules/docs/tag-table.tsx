@@ -13,7 +13,7 @@ interface TagHashLinkProps extends Pick<ComponentProps<'a'>, 'title' | 'dir' | '
   tabIndex: number;
 }
 
-/** Cell-filling row link to a section of the tag list: enqueues the scroll (the store retries until laid out), then navigates. */
+/** Queues the scroll before navigating: the scroll store retries until the section is laid out. */
 export function TagHashLink({ tagParam, tagName, hash, tabIndex, title, dir, children }: TagHashLinkProps) {
   const navigate = useNavigate();
   const search = (prev: Record<string, unknown>) => ({ ...prev, [tagParam]: tagName });
@@ -53,7 +53,7 @@ interface TagTableProps<T> {
   onPrerender?: () => void;
 }
 
-/** Static read-only table of one tag's operations or schemas, short enough that its header scrolls away with it. */
+/** One tag's operations or schemas: short enough that the header scrolls away with the table. */
 export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader, onPrerender }: TagTableProps<T>) {
   return (
     <div onMouseEnter={onPrerender} onFocus={onPrerender}>
@@ -82,7 +82,7 @@ export function TagBadges({ kind, values }: { kind: string; values: string[] }) 
   );
 }
 
-/** Distinct tag kinds across the items, in first-seen order, without the excluded ones. */
+/** Distinct tag kinds in first-seen order. */
 export function collectTagKinds(items: { tagsByKind: Record<string, string[]> }[], exclude: string[] = []) {
   const kinds = new Set<string>();
   for (const item of items) {

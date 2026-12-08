@@ -3,19 +3,17 @@ import { ApiError } from '~/lib/api';
 import { getQueryItems, isInfiniteQueryData } from '~/query/basic/mutate-query';
 import type { PageParam, QueryData } from '~/query/types';
 
-/** Pages a list by the `nextPageToken` each page names, until one names none. staleTime is omitted so it inherits the global default from query-client.ts. */
+/** Sets no `staleTime`: lists inherit the global default from `query-client.ts`. */
 const baseInfiniteQueryOptions = {
   initialPageParam: '',
   getNextPageParam: (lastPage: QueryData<unknown>): PageParam | undefined => lastPage.nextPageToken,
 };
 
-/** The paging params of one page read; the first page sends no token. */
 export const pageQuery = (maxPageSize: number, pageToken: PageParam) => (pageToken ? { maxPageSize, pageToken } : { maxPageSize });
 
-/** A list starts over once a minute at most: a token of a fresh first page that dies too is a server fault, which toasts. */
+/** A list starts over at most once a minute: a failing token from a fresh first page is a server fault and toasts. */
 const restartInterval = 60_000;
 
-/** When each list last started over, by query hash. */
 const restartedAt = new Map<string, number>();
 
 /** Errors that started their list over, which the global handler shows no toast for. */
@@ -33,10 +31,8 @@ const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => 
 type TokenPageContext = { pageParam: PageParam; signal: AbortSignal; client: QueryClient; queryKey: QueryKey };
 
 /**
- * Token paging over a list endpoint: the queryFn reads the page the page param's token names. A token the server no
- * longer opens (`invalid_page_token`: the list's params changed shape, or the key that seals tokens rotated, as for a
- * list restored from the persisted cache) starts the list over from its first page, without the global toast. A
- * call site that sets `meta` of its own spreads this `meta` into it.
+ * A page token the server refuses after a params change or key rotation starts the list over without a toast.
+ * A call site with a `meta` of its own spreads this `meta` into it.
  */
 export const tokenPaging = <TPage extends QueryData<unknown>>(fetchPage: (pageToken: PageParam, signal: AbortSignal) => Promise<TPage>) => ({
   queryFn: async ({ pageParam, signal, client, queryKey }: TokenPageContext) => {
@@ -53,7 +49,7 @@ export const tokenPaging = <TPage extends QueryData<unknown>>(fetchPage: (pageTo
 
 type Live<T> = Exclude<T, { deletedAt: string }>;
 
-/** A product list page outside a range read, which returns no tombstones: the filter drops none and narrows the row type. */
+/** For a page outside a range read, which holds no tombstones: the filter only narrows the row type. */
 export const liveItems = <T extends { deletedAt: string | null }>({ results, ...page }: QueryData<T>): QueryData<Live<T>> => ({
   ...page,
   results: results.filter((item): item is Live<T> => item.deletedAt === null),
@@ -62,11 +58,7 @@ export const liveItems = <T extends { deletedAt: string | null }>({ results, ...
 /** Parts whose absence on a row means the list was fetched without asking for them. */
 const listIncludes = ['counts', 'members'] as const;
 
-/**
- * `refetchOnMount` for a list whose cache entry it shares with lists fetched with fewer `include` parts: when
- * this one asks for counts or member previews and the cached rows lack them, it refetches while the entry is fresh.
- * A part sits under the row's `included`, or on the row itself for a member.
- */
+/** Refetches a fresh entry whose rows lack a wanted part: lists with fewer `include` parts share the cache entry. */
 export function refetchOnMountForIncluded(include: string | undefined) {
   const wanted = listIncludes.filter((part) => include?.split(',').includes(part));
   if (!wanted.length) return true;

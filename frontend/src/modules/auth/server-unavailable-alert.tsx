@@ -2,7 +2,6 @@ import { ServerOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 
-/** Says in place that the server gave no usable answer, on an auth page that cannot go on without one. */
 export function ServerUnavailableAlert() {
   const { t } = useTranslation();
 

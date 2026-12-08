@@ -10,7 +10,7 @@ import { cn } from '~/utils/cn';
 // The library panels open through their own toggle buttons, which tailwind.css hides
 const clickHidden = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
 
-/** Clears this app's `localStorage` but the user hint, then signs out, which forgets the user with every database once the server ended the session. */
+/** Sign-out forgets the user with every database once the server has ended the session. */
 const resetLocal = () => {
   for (const key of Object.keys(localStorage)) if (key.startsWith(`${appConfig.slug}-`) && key !== userStorageKey) localStorage.removeItem(key);
   window.location.assign('/auth/sign-out?redirect=/about');
@@ -24,7 +24,7 @@ const debugOptions = [
   { id: 'react-scan', icon: '⏱️', onSelect: toggleReactScan },
   { id: 'sync-devtools', icon: '⚡', onSelect: toggleSyncDevtools },
   { id: 'reset-local', icon: '🧹', onSelect: resetLocal },
-  // An error under a React boundary, as the monitoring SDK reports a user's
+  // Throws under a React error boundary, which the monitoring SDK reports like a user's error
   { id: 'crash-content', icon: '💥', onSelect: () => crashAt('content') },
   { id: 'crash-layout', icon: '🧨', onSelect: () => crashAt('layout') },
 ];

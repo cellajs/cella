@@ -39,7 +39,7 @@ export const Warning: Story = {
   args: { id: 'story-warning', variant: 'warning', icon: TriangleAlertIcon, title: 'Warning' as TKey, children: 'This action cannot be undone.' },
 };
 
-/** The action sits beside the text from `sm` up and wraps under it on a phone; the close button centers on it. */
+/** The action sits beside the text from `sm` up and below it on a phone; the close button centers on the action. */
 export const WithAction: Story = {
   args: {
     id: 'story-action',

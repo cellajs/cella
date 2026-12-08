@@ -28,7 +28,6 @@ function ReadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** A shared file as its visitor reads it: its name and size, a download of the original, and the file itself. */
 export function AttachmentVisitorView(share: VisitorViewProps) {
   const opened = useSharedAttachment(share);
 
@@ -41,9 +40,9 @@ export function AttachmentVisitorView(share: VisitorViewProps) {
 function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share: VisitorViewProps }) {
   const { t } = useTranslation();
   const { download, isInProgress } = useDownloader();
-  // The URL the renderer shows, kept while newer signings arrive: a new URL restarts a video, an audio or a PDF.
+  // Kept while newer signings arrive: a new URL restarts a video, an audio or a PDF.
   const [heldUrl, setHeldUrl] = useState<string>();
-  // Set by a retry until its URL loads: a file whose retried URL fails too stays as it is, never signed in a loop.
+  // Blocks another retry until a URL loads: a file whose URL keeps failing is never signed in a loop.
   const [retried, setRetried] = useState(false);
 
   const shown = file.variants.includes('converted') ? 'converted' : 'original';
@@ -53,7 +52,7 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
   if (!heldUrl && newestUrl && !signed.isError) setHeldUrl(newestUrl);
 
   if (signed.error?.status === 404) return <ShareOpensNothing />;
-  // The share opened and its file is not served: an upload that has not reached the server, or storage outside its organization.
+  // The share opened but serves no file: an upload not yet on the server, or storage outside its organization.
   const unserved = Boolean(signed.data) && !newestUrl && !heldUrl;
   if (!heldUrl && signed.isError) {
     return (
@@ -66,7 +65,7 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
     );
   }
 
-  // A URL that fails to load, as one that expired while the device slept, gives way to the newest, signed again when stale.
+  // A URL can expire while the device sleeps: on a load failure, switch to the newest URL, signed again when stale.
   const retry = async () => {
     if (retried) return;
     setRetried(true);

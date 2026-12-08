@@ -1,8 +1,8 @@
 import { isReachable } from '~/query/offline/connectivity';
 
-// A hard reload follows when the waiting worker has not taken control by then
+// Milliseconds the waiting worker gets to take control before the takeover gives up.
 const activateTimeout = 5000;
-// One check per 30s: a failing page refuses many responses at once, and the frontend can roll out after its API
+// A failing page refuses many responses at once, and the frontend can roll out after its API.
 const updateCheckThrottle = 30 * 1000;
 let lastUpdateCheck = 0;
 
@@ -10,22 +10,15 @@ const getRegistration = async () => ('serviceWorker' in navigator ? navigator.se
 
 const takeoverProbeMs = 2000;
 
-/**
- * Whether a waiting release may take over now. A release that raised `clientCacheVersion` drops the stored queries on its
- * first boot, and offline nothing fills them again: the reload stays on this release until the API answers.
- */
+/** A release that raised `clientCacheVersion` drops the stored queries, and offline nothing fills them again. */
 const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverProbeMs));
 
-/** Reloads the page, handing control to a waiting service worker first: a plain reload stays on the old worker's release. */
+/** Lets a waiting service worker take over first: a plain reload stays on the old worker's release. */
 export async function reloadApp() {
   if (!(await takeOverAndReload())) window.location.reload();
 }
 
-/**
- * Hands control to a waiting service worker, which takes over on SKIP_WAITING (lib/sw.ts), and reloads the page once
- * the worker controls this tab.
- * @returns False, with no reload, when no worker waits, it may not take over now or it took no control in time.
- */
+/** Returns false, without a reload, when no worker takes over. `lib/sw.ts` handles `SKIP_WAITING`. */
 export async function takeOverAndReload() {
   const waiting = (await getRegistration())?.waiting;
   if (!waiting || !(await mayTakeOver())) return false;
@@ -39,15 +32,15 @@ export async function takeOverAndReload() {
   return tookOver;
 }
 
-/** At boot of a reloaded tab, moves on to a waiting service worker's release. Resolves true when the page is reloading and should not render. */
+/** Resolves true when the page is reloading onto the waiting worker's release and should not render. */
 export async function reloadOntoWaitingWorker() {
   const [navigation] = performance.getEntriesByType('navigation');
   if (!(navigation instanceof PerformanceNavigationTiming) || navigation.type !== 'reload') return false;
-  // No reload without the takeover: a worker that stays waiting would otherwise repeat this on every boot.
+  // No plain reload when the takeover fails: with the worker still waiting, every boot would reload again.
   return takeOverAndReload();
 }
 
-/** Asks the browser for a newer service worker, at most once per throttle window; one it finds installs and waits, which raises the reload prompt. */
+/** A newer worker the browser finds installs and waits, which raises the reload prompt. */
 export async function checkForUpdate() {
   if (Date.now() - lastUpdateCheck < updateCheckThrottle) return;
   lastUpdateCheck = Date.now();

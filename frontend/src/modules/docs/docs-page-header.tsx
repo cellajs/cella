@@ -1,6 +1,6 @@
 import { cn } from '~/utils/cn';
 
-/** The `prose` wrapper sizes the h1; it is scoped to the heading so the cards and tables below keep their styles. */
+/** `prose` wraps only the heading: the cards and tables below keep their own styles. */
 export function DocsPageHeader({ title, className }: { title: string; className?: string }) {
   return (
     <div className={cn('prose dark:prose-invert max-w-none', className)}>

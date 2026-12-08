@@ -59,9 +59,6 @@ export class TransactionBuffer {
   /** What the suppressed deletes take off the row counts, per channel key. */
   private cascadeCounts: CounterDeltas = new Map();
 
-  /** Per channel below the organization: its organization and the users of its suppressed membership deletes. */
-  private formerMembers = new Map<string, { organizationId: string; userIds: Set<string> }>();
-
   /** Set while the current transaction is discarded. */
   private discarded: DiscardedTransaction | null = null;
 
@@ -105,7 +102,6 @@ export class TransactionBuffer {
 
     if (this.isCascadedDelete(result)) {
       this.countCascadedDelete(result);
-      this.recordFormerMember(result);
       this.suppressedCount++;
       return;
     }
@@ -131,7 +127,6 @@ export class TransactionBuffer {
     this.pendingEvents = [];
     this.deletedChannelIds.clear();
     this.cascadeCounts = new Map();
-    this.formerMembers.clear();
   }
 
   /** The last context wins: a nested write sends the same body again. */
@@ -165,17 +160,14 @@ export class TransactionBuffer {
     // Children that preceded their parent delete in WAL order; the parent-first case is already gone.
     const kept: PendingEvent[] = [];
     for (const event of this.pendingEvents) {
-      if (this.isCascadedDelete(event.result)) {
-        this.countCascadedDelete(event.result);
-        this.recordFormerMember(event.result);
-      } else kept.push({ ...event, commitEndLsn });
+      if (this.isCascadedDelete(event.result)) this.countCascadedDelete(event.result);
+      else kept.push({ ...event, commitEndLsn });
     }
     const suppressedCount = this.suppressedCount + this.pendingEvents.length - kept.length;
     if (suppressedCount > 0) {
       log.info('Suppressed cascaded delete events', { suppressedCount, processedCount: kept.length, deletedChannelIds: [...this.deletedChannelIds] });
     }
     this.attachCascadeCounts(kept);
-    this.attachFormerMembers(kept);
     const context = this.transaction?.context;
     if (context) for (const { result } of kept) applyContext(result.activity, context);
     this.reset();
@@ -196,7 +188,6 @@ export class TransactionBuffer {
     this.suppressedCount = 0;
     this.tableCounts.clear();
     this.cascadeCounts = new Map();
-    this.formerMembers.clear();
     this.discarded = null;
   }
 
@@ -214,25 +205,6 @@ export class TransactionBuffer {
     if (this.cascadeCounts.size === 0) return;
     const carrier = kept.find(({ result: { activity } }) => activity.action === 'delete' && activity.entityType && isChannel(activity.entityType));
     if (carrier) carrier.cascadeCounts = this.cascadeCounts;
-  }
-
-  private recordFormerMember({ tableMeta, rowData }: ParseMessageResult): void {
-    if (tableMeta.kind !== 'resource' || tableMeta.type !== 'membership') return;
-    const { channelType, channelId, organizationId, userId } = rowData;
-    if (channelType === 'organization' || typeof channelId !== 'string' || typeof organizationId !== 'string' || typeof userId !== 'string') return;
-    const former = this.formerMembers.get(channelId) ?? { organizationId, userIds: new Set<string>() };
-    former.userIds.add(userId);
-    this.formerMembers.set(channelId, former);
-  }
-
-  /** Hands each kept channel delete its former members, unless its organization was deleted too. */
-  private attachFormerMembers(kept: PendingEvent[]): void {
-    if (this.formerMembers.size === 0) return;
-    for (const event of kept) {
-      const { action, subjectId } = event.result.activity;
-      const former = action === 'delete' && subjectId ? this.formerMembers.get(subjectId) : undefined;
-      if (former && !this.deletedChannelIds.has(former.organizationId)) event.formerMemberIds = [...former.userIds];
-    }
   }
 
   /** Whether a change deletes a row under a channel this transaction deleted. */

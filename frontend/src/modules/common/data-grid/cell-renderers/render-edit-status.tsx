@@ -7,7 +7,7 @@ import { Spinner } from '~/modules/ui/spinner';
 import { cn } from '~/utils/cn';
 import type { CalculatedColumn, RowsChangeData } from '../types';
 
-/** `pending` while the save of an edit runs, `saved` for a moment after it succeeds. */
+/** `pending` while an edit saves, `saved` for `savedShowMs` after the save succeeds. */
 type EditStatus = 'pending' | 'saved';
 
 type Edit<R> = { row: R; columnKey: string; status: EditStatus };
@@ -17,11 +17,7 @@ const savedShowMs = 1200;
 /** The status of the edit in a row's column, looked up by the row object a cell renders. */
 export const EditStatusContext = createContext<(row: unknown, columnKey: string) => EditStatus | undefined>(() => undefined);
 
-/**
- * Tracks the edits whose `onRowsChange` returns a promise: until it settles the grid shows the edited row, then the
- * stored row with a check, or the stored row alone when it rejects. The promise resolves once the stored row holds the
- * change (a mutation's `onSuccess` updated the cache); a rejection only restores the row, the caller reports the error.
- */
+/** The `onRowsChange` promise must resolve after the cache holds the change; the caller reports a rejection's error. */
 export function useEditStatus<R>(rows: R[], rowKeyGetter: (row: R) => string, onRowsChange?: (rows: R[], data: RowsChangeData<R>) => unknown) {
   const [edits, setEdits] = useState<ReadonlyMap<string, Edit<R>>>(() => new Map());
 
@@ -84,7 +80,6 @@ interface RenderEditStatusProps<R> {
   children?: ReactNode;
 }
 
-/** A cell value that shows its edit being saved: muted, with a spinner once the save takes 300 ms, then a check. */
 export function RenderEditStatus<R>({ row, column, children }: RenderEditStatusProps<R>) {
   const { t } = useTranslation();
   const status = useContext(EditStatusContext)(row, column.key);

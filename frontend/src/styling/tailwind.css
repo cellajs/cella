@@ -1,7 +1,6 @@
-/* The template's stylesheet. The app's own, tailwind.app.css, imports this file and is the one main.tsx loads. */
+/* tailwind.app.css imports this file and is the stylesheet main.tsx loads. */
 @import "tailwindcss";
-/* The brand, which `pnpm cella brand` writes from brand/: the font stacks, `--brand`, the logo's ink and the gradients.
-   tailwind.app.css comes later and still has the last word. */
+/* Written by `pnpm cella brand` from brand/; tailwind.app.css comes later and overrides it. */
 @import "./brand.gen.css";
 
 /* Breakpoints and typography: the parts that need JS. */
@@ -10,24 +9,21 @@
 /* `:is` keeps the specificity of the `.dark` ancestor; v4's documented `:where` form would drop it. */
 @custom-variant dark (&:is(.dark *));
 
-/* Where focus draws a ring: from `sm` up, and at any width with a fine pointer. A narrow touch screen draws none, like a
-   native app; a desktop zoomed to 400% is a 320px viewport and still has to show keyboard focus. */
+/* Like a native app, a narrow touch screen draws no ring; a desktop zoomed to 400% (320px wide) still draws it. */
 @custom-variant focus-ring {
   @media (width >= --theme(--breakpoint-sm)), (pointer: fine) {
     @slot;
   }
 }
 
-/* That narrow touch screen. No ring needs room between rows there: a dense list trades its gaps for taller tap targets. */
+/* A narrow touch screen draws no ring: a dense list there can trade its gaps for taller tap targets. */
 @custom-variant no-focus-ring {
   @media (width < --theme(--breakpoint-sm)) and (pointer: coarse) {
     @slot;
   }
 }
 
-/* Increased contrast: asked for by the OS, which needs no script, or stored on the user, which Themer writes as
-   `data-contrast`. The tokens carry almost all of it, through this variant; as a class it is for the few places that draw
-   no edge at all by default. */
+/* Themer writes the user's setting as `data-contrast`; a class uses this variant only where nothing draws an edge. */
 @custom-variant more-contrast {
   @media (prefers-contrast: more) {
     @slot;
@@ -37,30 +33,28 @@
   }
 }
 
-/* Vite scans frontend/ on its own. shared/ also carries classes (the avatar placeholder colors); its scripts only feed junk candidates. */
+/* shared/ carries classes too (the avatar placeholder colors); its scripts only feed junk candidates. */
 @source "../../../shared";
 @source not "../../../shared/scripts";
 
 @theme {
-  /* Where running text breaks, read by `max-w-measure`: one right edge across descriptions, help text and long values. */
+  /* Running text breaks at `max-w-measure`: descriptions, help text and long values share one right edge. */
   --container-measure: 48rem;
-  /* The page column, gutters included: `container` stops here. A page splits it into an aside and content (AsideLayout). */
+  /* The page column, gutters included, where `container` stops; AsideLayout splits it into an aside and content. */
   --container-page: 87.5rem;
   --container-aside: 20rem;
-  /* The content beside an aside at full page width, less two 1rem gutters and the 1rem gap. A page without an aside
-     centers its content at this width. It resolves on :root: an app overrides page or aside there, never on one page. */
+  /* The content beside an aside, less two 1rem gutters and the gap; a page without an aside centers at this width.
+     It resolves on :root: an app overrides page or aside there, never on one page. */
   --container-content: calc(var(--container-page) - var(--container-aside) - 3rem);
-  /* The nav bar: wide with its labels (`theme.navigation.sidebarTextLabels`), narrow with icons alone. A nav sheet opens
-     beside the narrow bar. An app sets other widths in its own stylesheet. */
+  /* The nav bar: wide with labels (`sidebarTextLabels`), narrow with icons; a nav sheet opens beside the narrow bar. */
   --container-sidebar: 16rem;
   --container-sidebar-collapsed: 4rem;
   --container-nav-sheet: 20rem;
   /* At least 16px at the 19px mobile root: iOS zooms into a focused field below 16px. */
   --text-md: 0.889rem;
-  /* Badge and counter text. */
   --text-2xs: 0.6rem;
 
-  /* Steps down from --radius, which the token blocks below define; upstream shadcn classes also read --radius-md. */
+  /* --radius is set in the token blocks below; ported shadcn classes also read --radius-md. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -73,11 +67,9 @@
   --animate-status-pulse: status-pulse 1.6s ease-out infinite;
   --animate-progress-indeterminate: progress-indeterminate 1.6s ease-in-out infinite;
   --animate-ring-cut: ring-cut 240ms ease-out;
-  /* Something landing in a tile: a disc in its status dot's color spreads 12px past the dot and fades, twice */
   --animate-dot-landed: dot-landed 1.2s ease-out 2;
-  /* The curtain over a page while navigation scrolls or restores its position: it holds, then reveals the placed page */
+  /* A curtain over the page while navigation scrolls or restores its position. */
   --animate-page-enter-curtain: page-enter-curtain 220ms ease-out both;
-  /* A placeholder: it fades in from its first frame, then pulses */
   --animate-skeleton: skeleton-in 300ms ease-out, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 300ms infinite;
 
   @keyframes page-enter-curtain {
@@ -166,8 +158,8 @@
   }
 }
 
-/* The two curves beside Tailwind's `ease-in`, `ease-out` and `ease-in-out`, which every transition and keyframe takes from
-   ([Motion](../../README.md#ui-styling)). Static: plain CSS files read them with `var()`, which the emit tracking does not see. */
+/* Every transition and keyframe takes Tailwind's three eases or these two ([Motion](../../README.md#ui-styling)).
+   Static: plain CSS files read them with `var()`, which the emit tracking does not see. */
 @theme static {
   /* A sheet, drawer or toast travelling: fast off its edge, long settle (Vaul's curve). */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -175,7 +167,7 @@
   --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Inline: utilities read the token itself, so a nested .dark scope recolors them. */
+/* Inline: utilities read the token itself, which a nested .dark scope can recolor. */
 @theme inline {
   --color-border: var(--border);
   --color-input: var(--input);
@@ -184,7 +176,6 @@
   /* Glass's edges mix the foreground of the element they sit on until increased contrast sets the token. */
   --color-glass-edge: var(--glass-edge, color-mix(in oklab, var(--foreground) 15%, transparent));
   --color-glass-edge-hover: var(--glass-edge-hover, color-mix(in oklab, var(--foreground) 30%, transparent));
-  /* Glass's fill at rest, a mix of the background unless a stylesheet sets the token. */
   --color-glass: var(--glass, color-mix(in oklab, var(--background) 45%, transparent));
   --color-ring: var(--ring);
   --color-background: var(--background);
@@ -202,12 +193,10 @@
   --color-code-type: var(--code-type);
   --color-code-number: var(--code-number);
   --color-code-boolean: var(--code-boolean);
-  /* An app's identity color for special buttons and for the marks of what waits (a dot, a count): each mode's primary
-     unless brand/ sets one apart. */
+  /* For special buttons and a dot or count of what waits; each mode's primary unless brand/ sets it. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
-  /* The mark of the current item: a tab's line, the menu's current line, the scroll spy's bar, a table's current row.
-     Each mode's primary, until an app's stylesheet sets `--indicator`. */
+  /* The mark of the current item; each mode's primary until an app's stylesheet sets `--indicator`. */
   --color-indicator: var(--indicator);
   /* The ink `currentColor` takes in the logo's drawings. */
   --color-logo-ink: var(--logo-ink);
@@ -243,9 +232,7 @@
   --shadow-floating: 0 0 0 4px color-mix(in oklab, var(--foreground) var(--edge-floating), transparent);
 }
 
-/* Inter and Roboto Mono, one variable file per script set (self-hosted, OFL: public/static/ui/OFL.txt), named by brand/.
-   Roboto Mono gives every platform one mono, with a slashed zero. Only Latin is precached and only Inter's Latin
-   preloaded; Latin Extended loads when a page uses its glyphs, and other scripts render in the fallback stack. */
+/* Self-hosted variable fonts (license: public/static/ui/OFL.txt) named by brand/; only Latin is precached. */
 @layer base {
   @font-face {
     font-family: "Inter Variable";
@@ -289,8 +276,7 @@
       U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
   }
 
-  /* Until Inter arrives, a local sans scaled to its metrics, so the swap barely moves text. Arial and its metric twins
-     (Liberation Sans, Arimo) carry these values; Roboto on Android is within 0.6%. Safari applies size-adjust only. */
+  /* Arial scaled to Inter's metrics, which keeps the font swap from moving text; Safari applies only size-adjust. */
   @font-face {
     font-family: "Inter Fallback";
     src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo"), local("Roboto"), local("Roboto-Regular");
@@ -301,18 +287,15 @@
   }
 }
 
-/* Sets the color the soft-* utilities mix from: intent-success, intent-destructive, any theme color. */
+/* Sets the color the soft-* utilities mix from. */
 @utility intent-* {
   --intent-color: --value(--color-*);
 }
 
-/* Opaque soft intent colors using color-mix (no transparency) */
 @utility soft-bg {
   background-color: color-mix(in srgb, var(--intent-color) 10%, var(--background));
 }
 
-/* Subtle depth ramp over soft-bg: brightest at top-right, deepest at bottom-left. One utility
-   covers every status because the stops derive from the same --intent-color map. */
 @utility soft-gradient {
   background-image: linear-gradient(
     to bottom left,
@@ -321,18 +304,14 @@
   );
 }
 
-/* Intent-colored text for soft variants. The `:root &` bump outranks sibling one-class text
-   utilities like Card's `text-card-foreground`. The status tokens are text-safe on their own
-   tinted fill in both modes, so the copy takes the token as it is. */
+/* The `:root &` bump outranks a sibling one-class text utility such as Card's `text-card-foreground`. */
 @utility soft-text {
   :root & {
     color: var(--intent-color);
   }
 }
 
-/* Stronger steps for interactive elements sitting ON a soft surface, where flat soft-bg blends
-   into the surface's own tint. Text darkens with the fill in light mode; dark mode lifts toward
-   white, harder on hover, to keep contrast. */
+/* For interactive elements on a soft surface, where plain soft-bg blends into the surface's own tint. */
 @utility soft-bg-strong {
   background-color: color-mix(in srgb, var(--intent-color) 18%, var(--background));
 }
@@ -360,20 +339,19 @@
   border-color: color-mix(in srgb, var(--intent-color) 20%, var(--background));
 }
 
-/* Full-contrast frame: the border takes the exact color soft-text gives the copy, so the outline
-   reads as strongly as the words inside it. */
+/* The border takes soft-text's color: the outline reads as strongly as the words inside it. */
 @utility soft-border-strong {
   border-color: var(--intent-color);
 }
 
-/* Button-weight frame: 40% of the full-contrast one at rest; hover steps up to soft-border-strong. */
+/* A button's frame at rest; its hover steps up to soft-border-strong. */
 @utility soft-border-medium {
   border-color: color-mix(in srgb, var(--intent-color) 40%, var(--background));
 }
 
-/* An avatar's color names who or what it is, which a dense list seldom needs: at rest it is grey. A photo turns grayscale.
-   An app applies it through a variant that lifts it on hover and focus, such as `pointer-fine:group-[:not(:hover,:focus-visible)]:`,
-   with a `pointer-coarse:` twin that leaves out :hover, which a tap would leave on. */
+/* A dense list seldom needs an avatar's color: at rest the fallback is grey and a photo grayscale.
+   An app applies this utility under a variant that lifts it on hover and focus,
+   with a `pointer-coarse:` twin that leaves out :hover, which a tap leaves on. */
 @utility resting-avatar {
   & [data-slot="avatar-fallback"] {
     background-color: var(--avatar-rest);
@@ -386,14 +364,12 @@
   }
 }
 
-/* A label that heads content: a grid column, a table head, a tile list, a menu or select group, a nav panel, the key of a
-   key/value pair. A field label names an input and stays at the content step. A one-property utility next to it wins. */
+/* Heads content (a column, group or key), never a field label; a one-property utility beside it wins. */
 @utility group-label {
   @apply font-medium text-muted-foreground text-sm;
 }
 
-/* A field framed by what it sits in, such as a filter bar, draws no edge of its own: its edge token turns transparent.
-   Increased contrast brings the edge back at its raised value. */
+/* For a field whose container already draws the frame, e.g. a filter bar. */
 @utility edgeless {
   --input: transparent;
 
@@ -402,8 +378,7 @@
   }
 }
 
-/* From shadcn's tailwind.css so ported upstream classes work: Base UI sets `data-orientation`, never `data-horizontal`.
-   Its other state variants stay native, as Base UI's boolean attributes match them (shadcn's `data-selected` is cmdk's). */
+/* Ported from shadcn's tailwind.css: Base UI sets `data-orientation`, never shadcn's `data-horizontal`. */
 @custom-variant data-horizontal {
   &:where([data-orientation="horizontal"]) {
     @slot;
@@ -416,7 +391,7 @@
   }
 }
 
-/* Active while a FocusViewContainer is in focus view, and on paper: `focus-view:hidden` for chrome outside a `.focus-view-scope`. */
+/* Applies in focus view and in print: `focus-view:hidden` hides chrome outside a `.focus-view-scope`. */
 @custom-variant focus-view {
   &:where(.focus-view *) {
     @slot;
@@ -426,15 +401,14 @@
   }
 }
 
-/* Fixed bottom chrome steps aside: the body carries these classes while the selection action bar, the on-screen keyboard or a text editor is up. */
+/* The body carries these classes while the selection action bar, the on-screen keyboard or a text editor is up. */
 @custom-variant chrome-hidden (&:is(.selection-active *, .keyboard-open *, .text-editing *));
 
 /* Pinned UI stops pinning while a touch device edits text (text-editing-observer.ts). */
 @custom-variant text-editing (&:is(.text-editing *));
 
-/* A checkbox or radio under the pointer, or whose label is: Base UI renders no element a label is for, so a hovered
-   label never reaches it natively. :where holds one-class specificity, so an invalid or checked edge still wins. Never a
-   label: a choice card is one, so its sibling cards would light up; it takes plain hover. */
+/* A checkbox or radio, or its label, under the pointer: Base UI renders no input a hovered label could reach.
+   Never a label itself: a choice card is one, and its sibling cards would light up. */
 @custom-variant field-hover {
   @media (hover: hover) {
     &:where(:hover, label:hover *, :has(~ label:hover), label:hover ~ *):where(:not(label, [data-disabled], [data-readonly])) {
@@ -443,9 +417,7 @@
   }
 }
 
-/* Press feedback through a state variant (`active:press`, `group-active/name:press`). A mouse nudges the element down:
-   `transform` stacks on the `translate` of translate utilities, so a centered `-translate-y-1/2` stays centered; an
-   inline transform wins. Under a touch it dims, as native controls do. */
+/* Apply under a state variant; `transform` stacks on translate utilities and keeps `-translate-y-1/2` centered. */
 @utility press {
   transform: translateY(0.05rem);
 
@@ -455,9 +427,8 @@
   }
 }
 
-/* In a FormActions row on a phone, the two wrappers of a button that slides in from the row's edge and pushes the submit
-   button narrower. The fr track animates to the button's own width; closed, the margin takes back the row's gap. The
-   inner wrapper clips, its 4px of padding keeps the focus ring inside the clip, and matching margins keep it out of the layout. */
+/* Wraps a button that slides in at a phone's FormActions row edge; closed, the margin takes back the row's gap.
+   The inner wrapper's 4px padding keeps the focus ring inside its clip; matching margins cancel it in the layout. */
 @utility form-actions-reveal {
   &,
   & > * {
@@ -505,13 +476,10 @@
   }
 }
 
-/* An installed app (home screen, PWA window). Its chrome links skip the long-press preview, which a browser tab keeps
-   for "Open in New Tab". */
+/* An installed app (PWA): chrome links skip the long-press preview a browser tab keeps for "Open in New Tab". */
 @custom-variant standalone (@media (display-mode: standalone));
 
-/* A link whose place says "link" (table cell, tile, nav list) reveals its underline: `link-decoration` sets offset and
-   faded color at rest, so a color transition has nothing to fade from when `hover:underline` (or `group-hover/name:`)
-   draws the line; `active:link-decoration-strong` darkens it while held. The tiers are the --link-decoration tokens. */
+/* Offset and faded color at rest leave a color transition nothing to fade when `hover:underline` draws the line. */
 @utility link-decoration {
   text-underline-offset: 3px;
   text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration), transparent);
@@ -521,8 +489,7 @@
   text-decoration-color: color-mix(in oklch, currentColor var(--link-decoration-strong), transparent);
 }
 
-/* The three above on a link that reveals its own underline. A link revealed by a named group's hover writes them out with
-   that group's variants, since a utility takes no group name. */
+/* A link revealed by a named group's hover spells out this utility's parts: a utility takes no group name. */
 @utility link-reveal {
   @apply link-decoration;
 
@@ -537,8 +504,7 @@
   }
 }
 
-/* A link in running text, where only the underline tells it from the copy around it: always underlined, one tier up
-   the scale per state. Keyboard focus takes the hover tier, the one focus cue left where the focus ring is off. */
+/* Always underlined in running text; focus takes the hover tier, the only focus cue where the focus ring is off. */
 @utility link-inline {
   @apply link-decoration;
   text-decoration-line: underline;
@@ -573,19 +539,18 @@
   }
 }
 
-/* The ring and its offset draw under `focus-ring` only: a narrow touch screen shows nothing on focus, on purpose.
-   outline-hidden keeps the forced-colors outline. */
+/* A narrow touch screen shows no focus on purpose; `outline-hidden` keeps the forced-colors outline. */
 @layer components {
   .focus-effect {
     @apply focus-visible:outline-hidden focus-ring:focus-visible:ring-2 focus-visible:ring-ring focus-visible:shadow-none focus-ring:focus-visible:ring-offset-2 focus-ring:focus-visible:ring-offset-background;
   }
 
-  /* The same ring for an element whose focus lands on a descendant: a slider thumb's hidden input, an editor's contenteditable. */
+  /* The same ring when focus is on a descendant, e.g. a slider thumb's hidden input. */
   .focus-within-effect {
     @apply has-focus-visible:outline-hidden focus-ring:has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:shadow-none focus-ring:has-focus-visible:ring-offset-2 focus-ring:has-focus-visible:ring-offset-background;
   }
 
-  /* A mention, in the editor and in rendered bodies: the id marks it, so stored HTML sanitized of classes keeps the look. */
+  /* Keyed on the id: the sanitizer strips classes from stored HTML, and a mention must keep its look. */
   [data-mention-id] {
     @apply inline-flex rounded bg-muted px-1.5 py-0.5 font-semibold text-[0.875em] text-foreground;
   }
@@ -596,7 +561,7 @@
   }
 }
 
-/* Draws the focus-effect ring inside the element, for rows in clipping containers such as collapsible nav lists. */
+/* Draws the focus-effect ring inside the element, for rows in a clipping container. */
 @utility focus-inset {
   @apply focus-visible:ring-inset focus-visible:ring-offset-0;
 }
@@ -623,8 +588,7 @@
   }
 }
 
-/* Content that takes the place of nothing or of a placeholder fades in as it mounts: a table, a receipt, a badge.
-   `duration-*` lengthens it from the shortest tier; a fade stays under reduced motion. */
+/* Fades content in as it mounts; `duration-*` lengthens it, and the fade stays under reduced motion. */
 @utility mount-fade {
   transition-property: opacity;
   transition-duration: var(--tw-duration, 150ms);
@@ -635,7 +599,6 @@
   }
 }
 
-/* A page's content arriving as one: a fade with a short rise, the fade alone under reduced motion. */
 @utility page-enter {
   transition-property: opacity, translate;
   transition-duration: 200ms;
@@ -651,9 +614,7 @@
   }
 }
 
-/* Enter and exit of a popup Base UI positions (popover, menu, tooltip, select, combobox, preview card): a fade with a slight
-   scale from its anchor and an 8px slide from the side it opens on. A transition, so a close during the enter reverses from
-   where the popup is; under reduced motion the fade alone remains. */
+/* For popups Base UI positions; a transition lets a close mid-enter reverse from where the popup is. */
 @utility popup-motion {
   transform-origin: var(--transform-origin);
   transition-property: opacity, translate, scale;
@@ -683,12 +644,12 @@
   }
 }
 
-/* A collapsed board strip's counts and fills: half strength at rest, which keeps a row of strips quiet; full while the strip is hovered or focused. */
+/* A collapsed board strip's counts and fills: half strength at rest keeps a row of strips quiet. */
 @utility strip-fade {
   @apply opacity-50 transition-opacity group-hover/strip:opacity-100 group-focus-visible/strip:opacity-100;
 }
 
-/* The hairline under a sticky header bar, shown while content scrolls beneath it (`useStuck` sets `data-stuck`). */
+/* `useStuck` sets `data-stuck` while content scrolls beneath the sticky bar. */
 @utility stuck-edge {
   &::after {
     content: "";
@@ -709,7 +670,7 @@
   }
 }
 
-/* A set of alternatives: once one control is busy, the others fade and stop taking the pointer. A fast answer shows no fade.
+/* Once one control of the set is busy, the others fade and stop taking the pointer.
    A keyboard still reaches them: a control whose second action would do harm also takes `disabled`. */
 @utility choice-set {
   &:has([aria-busy="true"]) :is([data-slot="button"], [data-slot="input"]):not([aria-busy="true"], :disabled, .link-inline) {
@@ -719,29 +680,26 @@
   }
 }
 
-/* Spotlight lift for virtualized rows (spotlighter/use-spotlighter.ts): virtua's row wrappers have
-   `contain: layout style`, so escaping the z-110 overlay needs the z-index on the wrapper itself;
-   the row marks itself and this rule climbs one level (pairs with `spotlightLift`, relative z-111). */
+/* virtua's row wrappers have `contain: layout style`: the lift over the z-110 overlay goes on the wrapper itself.
+   z-111 matches `spotlightLift` in spotlighter/use-spotlighter.ts. */
 :has(> .spotlight-lift-row) {
   position: relative;
   z-index: 111;
 }
 
-/* Mobile prose stays at text-md (about 17px), a step below the 19px root. Unlayered rules outrank typography utilities,
-   prose-invert's body color included: the token already turns with the theme. */
+/* Unlayered to outrank typography and prose-invert's body color: the token already turns with the theme. */
 .prose {
   @apply max-sm:text-md;
   --tw-prose-body: var(--foreground-soft);
 }
 
-/* Inter descenders reach 0.22em, past the bottom of typography's 1.11 h1 line box; 1.3 contains them. Typography asks
-   for 800, which the variable font renders for real: 700 keeps docs headings at their weight. */
+/* Inter's descenders overflow typography's 1.11 line box, and typography's 800 renders truly heavy in Inter. */
 .prose h1:not(:where(.not-prose, .not-prose *)) {
   line-height: 1.3;
   font-weight: 700;
 }
 
-/* Prose links are links in running text. Unlayered, so it outranks the typography theme. */
+/* Unlayered to outrank the typography theme. */
 .prose a:not(:where(.not-prose, .not-prose *)) {
   @apply link-inline;
 }
@@ -751,9 +709,8 @@
   margin-block: 0.25em;
 }
 
-/* A docs intro is a scope sentence, then `### TL;DR` and one paragraph up to the first h2. Markdown stays plain, so the
-   rules key on the heading's slug. A margin inside the block would break the line, and `--border` is too faint to read
-   as a line in dark mode. */
+/* A docs intro: a scope sentence, then `### TL;DR` and one paragraph up to the first h2, keyed on the heading's slug.
+   A margin inside the block breaks its line, and `--border` is too faint for that line in dark mode. */
 .prose > p:has(+ #spy-tldr) {
   color: var(--muted-foreground);
 }
@@ -779,7 +736,6 @@
 
 /* Keep docs code unlayered so it outranks typography's utilities-layer theme. */
 
-/* Inline `code` pills: drop the prose backtick pseudo-elements, add a filled chip. */
 .prose code:not(pre code)::before,
 .prose code:not(pre code)::after {
   content: none;
@@ -796,8 +752,7 @@
   box-decoration-break: clone;
 }
 
-/* A fence without a language holds a diagram, a tree or output, read like the prose around it. Shiki leaves its tokens
-   unstyled under the theme's support step on the pre. */
+/* A fence without a language holds a diagram or output, read like prose: Shiki leaves its text at the support step. */
 .prose pre code.language-text {
   color: var(--foreground-soft);
 }
@@ -814,7 +769,7 @@
     --muted-foreground: oklch(0.4571 0.0112 285.63);
     /* Hint: placeholders, empty states, counts, separators, the required star. */
     --faint-foreground: oklch(0.52 0.014 285.8);
-    /* Text on a neutral surface (card, popover, secondary, accent, sidebar) is content text; the names stay for shadcn ports. */
+    /* Text on a neutral surface is content text; the *-foreground names stay for shadcn ports. */
     --card: oklch(0.987 0.0013 285.76);
     --card-foreground: var(--foreground);
     --popover: oklch(1 0 0);
@@ -828,37 +783,31 @@
     --secondary-foreground: var(--foreground);
     /* Subtle surfaces, and the open fill of what a person presses (ghost, outline, toggle). */
     --muted: oklch(0.9575 0.0044 285.76);
-    /* The one hover fill: a tint of the foreground, so it is the same step on any surface or fill. An opaque fill under
-       the pointer takes its own -hover color, the fill with the tint mixed in sRGB, as the browser lays a tint over a
-       fill; --muted-hover serves secondary and accent too. */
+    /* The one hover fill, a foreground tint: the same step on any surface or fill.
+       An opaque fill takes its -hover mix, in sRGB to match a tint's blend; secondary and accent use --muted-hover. */
     --hover: color-mix(in oklab, var(--foreground) 5%, transparent);
     --background-hover: color-mix(in srgb, var(--background), var(--foreground) 5%);
     --muted-hover: color-mix(in srgb, var(--muted), var(--foreground) 5%);
-    /* The highlighted item among navigable items (menu, select and search options) and the current item of a nav list. */
+    /* The highlighted option of a menu, select or search, and the current item of a nav list. */
     --accent: oklch(0.9575 0.0044 285.76);
     --accent-foreground: var(--foreground);
     --destructive: oklch(0.5137 0.2082 29.23);
     --destructive-foreground: oklch(0.9851 0 0);
     --border: oklch(0.92 0.004 285.75);
-    /* --input edges what a person acts on (a field, button, link tile, toggle); --border frames or divides content.
-       One resting edge: a field is outlined no more strongly than an outline button. Increased contrast raises both. */
+    /* --input edges what a person acts on, fields and outline buttons alike; --border frames or divides content. */
     --input: oklch(0.83 0.005 285.75);
     /* The frame of a board panel, a step over --border so a panel holds its shape beside its neighbours. */
     --panel-edge: oklch(0.88 0.005 285.75);
     /* An avatar at rest (resting-avatar). */
     --avatar-rest: oklch(0.92 0.004 286.32);
     --avatar-rest-foreground: oklch(0.442 0.017 285.786);
-    /* What --border, --input, --sidebar-border and --edge-overlay become under increased contrast, and what --input-hover
-       is otherwise. Never used by a class: those tokens are what components read, this only holds the raised value. */
+    /* The edge tokens' value under increased contrast; a class never reads it, only the tokens do. */
     --edge-raised: oklch(0.64 0.005 285.75);
-    /* A checkbox's, radio's or choice card's edge under the pointer; increased contrast takes it to the foreground. */
+    /* A checkbox's, radio's or choice card's edge under the pointer. */
     --input-hover: var(--edge-raised);
-    /* An edge drawn on top of media, such as a tile's cover: translucent, so it shades a colored cover in its own hue
-       and still shows on a white one. On a plain card it lands close to --border. */
+    /* An edge drawn over media: translucent to shade a colored cover in its own hue and still show on a white one. */
     --edge-overlay: oklch(0 0 0 / 0.1);
-    /* Edge of a surface floating over the page (toast, selection bar, FAB, search dialog), as a share of the foreground
-       read by shadow-floating: a flat translucent ring with no blur, so it separates from whatever scrolls under it in
-       both themes. */
+    /* Share of the foreground in shadow-floating, the flat ring around a surface floating over the page. */
     --edge-floating: 12%;
     /* Link underline strength as a share of the text color, read by link-decoration and link-inline. */
     --link-decoration: 30%;
@@ -876,7 +825,7 @@
     --code-type: oklch(0.558 0.288 302.321);
     --code-number: oklch(0.555 0.163 48.998);
     --code-boolean: oklch(0.514 0.222 16.935);
-    /* The scrim behind every dialog, sheet and drawer, never blurred, so the page stays readable under it. */
+    /* The scrim behind every dialog, sheet and drawer, never blurred: the page stays readable under it. */
     --overlay: oklch(0 0 0 / 0.5);
     /* Chart series: shadcn's neutral ramp on cella's zinc hue (zinc-300/500/600/700/800), shared by both modes. */
     --chart-1: oklch(0.871 0.006 286.286);
@@ -893,8 +842,7 @@
     --sidebar-ring: var(--ring);
   }
 
-  /* A token that reads another is declared again here: a custom property resolves where it is declared, and a .dark
-     scope inside a light page needs its own. */
+  /* A token that reads another repeats here: it resolves where declared, and a nested .dark scope needs its own. */
   .dark {
     --background: oklch(0.1963 0.0092 285.53);
     --foreground: oklch(0.9627 0 0);
@@ -938,7 +886,7 @@
     --code-type: oklch(0.714 0.203 305.504);
     --code-number: oklch(0.828 0.189 84.429);
     --code-boolean: oklch(0.712 0.194 13.428);
-    /* Black over a near-black page separates less, so the dark scrim dims further. */
+    /* Black over a near-black page separates less: the dark scrim dims further. */
     --overlay: oklch(0 0 0 / 0.7);
 
     --sidebar: oklch(0.3138 0.0102 285.63);
@@ -949,9 +897,8 @@
     --sidebar-ring: var(--ring);
   }
 
-  /* Increased contrast (WCAG 1.4.11): every edge steps up together, since raising only the fields made them read as a
-     different family. Link underlines step up one tier, soft text reads at full strength and hints at the support step;
-     status and the other text tokens never move. On .dark too: a dark scope in a light page declares its own edges. */
+  /* Increased contrast (WCAG 1.4.11) raises every edge at once: raised fields alone read as a different family.
+     On .dark too: a dark scope in a light page declares its own edges. */
   :root,
   .dark {
     @variant more-contrast {
@@ -974,29 +921,25 @@
 }
 
 @layer base {
-  /* Bottom inset for fixed-to-bottom UI: the device safe area (home indicator, requires viewport-fit=cover). Under an
-     on-screen keyboard that UI hides (keyboard-open, see viewport-observer.ts). */
+  /* For fixed-to-bottom UI: the device safe area, which requires viewport-fit=cover. */
   :root {
     --bottom-inset: env(safe-area-inset-bottom, 0px);
   }
 
-  /* Small screens enlarge everything through the rem root: 118.75% is 19px at the default size and follows the user's setting.
-     overflow-x-clip (on html and body, iOS needs both) keeps stray wide content from widening the layout
-     viewport, which on phones reads as the page zooming out and flipping to desktop breakpoints. */
+  /* Small screens enlarge through the rem root: 118.75% is 19px by default and follows the user's setting.
+     Stray wide content would flip a phone to desktop breakpoints: html and body clip it, as iOS needs both. */
   html {
     @apply font-sans overflow-x-clip max-sm:text-[118.75%];
-    /* No overscroll bounce anywhere, body as well: it moved sticky bars with the content. In Chrome a root none also stops
-       every nested scroller from bouncing; Safari needs none on each scroller. It also keeps the browser's pull-to-refresh
-       off for the app's own. */
+    /* No overscroll bounce: it moves sticky bars with the content, and the app has its own pull-to-refresh.
+       Safari needs `overscroll-none` on each nested scroller; in Chrome the root's covers them. */
     @apply overscroll-none;
 
-    /* Native scrollbars and form controls follow the theme. A macOS overlay scrollbar takes its thumb color from the
-       scroller's color-scheme, so a transparent scroller such as the PDF viewer needs it to show a light thumb in dark mode. */
+    /* Native controls follow the theme; a macOS overlay scrollbar picks its thumb color from color-scheme. */
     color-scheme: light;
-    /* No grey tap flash: controls and rows draw their own pressed state (the press utility, active fills). */
+    /* No grey tap flash: controls and rows draw their own pressed state. */
     -webkit-tap-highlight-color: transparent;
 
-    /* Inter's regular reads heavy on phone screens, where font smoothing does not apply: text weighs a little less there. */
+    /* Inter's regular reads heavy on phone screens, where font smoothing does not apply. */
     @variant max-sm {
       --font-weight-normal: 380;
     }
@@ -1006,20 +949,18 @@
     }
   }
 
-  /* Lucide icons default to 1rem, which scales with the mobile root font size; its px `size` prop never applies.
-     Size icons with size-* classes: :where keeps zero specificity so they and container rules win. */
+  /* 1rem scales with the mobile root, and Lucide's px `size` prop never applies: size icons with `size-*` classes. */
   :where(svg.lucide) {
     width: 1rem;
     height: 1rem;
   }
 
-  /* A check reports success or an on state, so it is drawn heavier than the theme stroke, as the dropdowner's done check.
-     CSS outranks the stroke-width attribute, so a strokeWidth prop on CheckIcon has no effect. */
+  /* A check reports success or an on state and draws heavier; a `strokeWidth` prop on CheckIcon has no effect. */
   :where(svg.lucide-check) {
     stroke-width: 2.5;
   }
 
-  /* Where a scroll-spy section comes to rest below its scroller's top, by a link (scroll-spy-store.ts) or a hash on load */
+  /* Where a scroll-spy section comes to rest below its scroller's top (scroll-spy-store.ts). */
   :where([id^="spy-"]) {
     @apply scroll-mt-4;
   }
@@ -1042,12 +983,10 @@
     @apply text-wrap;
   }
 
-  /* In focus view, a scope (app or docs main) shows only the focus-view-container and its ancestors */
   .focus-view .focus-view-scope *:not(.focus-view-container, .focus-view-container *, :has(.focus-view-container)) {
     display: none !important;
   }
 
-  /* Hide devtools */
   .tsqd-open-btn-container,
   .TanStackRouterDevtools > button {
     display: none !important;

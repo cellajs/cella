@@ -1,6 +1,6 @@
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 
-/** Prose from the OpenAPI spec: a backtick span renders as code, as on the docs pages, and every part keeps the search highlights. */
+/** Renders backtick spans of OpenAPI prose as code; every part keeps the search highlights. */
 export function SpecText({ text }: { text: string }) {
   const parts = text.split('`');
   // An unpaired backtick leaves the text as written

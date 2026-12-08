@@ -5,9 +5,9 @@ import { createContext, type ReactNode, useContext, useState } from 'react';
 import { queryClient } from '~/query/query-client';
 import { setRouter } from '~/routes/-router-instance';
 
-/** `parameters.app` of a story rendered through {@link withApp}. */
+/** `parameters.app` of a story rendered through `withApp`. */
 export interface AppStoryParameters {
-  /** Initial URL of the in-memory router, search params included. Defaults to `/`. */
+  /** Initial URL of the in-memory router, search params included. */
   url?: string;
   /** Query cache entries written before the story renders. */
   queryData?: [QueryKey, unknown][];
@@ -15,7 +15,7 @@ export interface AppStoryParameters {
 
 const StoryContext = createContext<ReactNode>(null);
 
-// The route renders whatever story the decorator currently passes, so args changes re-render without a new router.
+// The route reads the story from `StoryContext`: an args change re-renders it without a new router.
 const rootRoute = createRootRoute({ component: () => useContext(StoryContext) });
 
 function AppHarness({ url, queryData, children }: Required<AppStoryParameters> & { children: ReactNode }) {
@@ -38,12 +38,7 @@ function AppHarness({ url, queryData, children }: Required<AppStoryParameters> &
   );
 }
 
-/**
- * Renders a story inside an in-memory router and the app query client, for components that read the URL,
- * run queries, or open overlays through the dialoger, sheeter or dropdowner. Opt in per story file with
- * `decorators: [withApp]` and configure through `parameters.app` ({@link AppStoryParameters}). Components
- * that read one route's search params with a strict `from` need `strict: false` to render here.
- */
+/** A component that reads search params with a strict `from` needs `strict: false` to render in this decorator. */
 export const withApp: Decorator = (Story, { parameters }) => {
   const { url = '/', queryData = [] } = (parameters.app ?? {}) as AppStoryParameters;
   return (

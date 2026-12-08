@@ -31,7 +31,7 @@ interface FileRef {
   props: { url: string; name: string; attachmentId: string; mimeType: string; size: number; excerpt: string };
 }
 
-// One undo brings the file back. The download stops at the byte limit whatever size the block claims.
+// One undo brings the file back. The download stops at the byte limit even when the block claims a smaller size.
 const putIn = async (editor: AnyBlockNoteEditor, { id, props }: FileRef, format: TextFormat, media: RefContext) => {
   const url = await resolveOriginalFileUrl(props, media);
   const response = url ? await fetch(url).catch(() => null) : null;
@@ -54,17 +54,11 @@ interface MediaActionsProps {
   block: FileRef;
   editor: AnyBlockNoteEditor;
   onEdit: (field: 'name' | 'caption') => void;
-  /**
-   * On a tile: a download button beside the menu, which hover or focus shows and a touch screen leaves to the menu. In a
-   * group it is no Tab stop of its own: the menu holds Download too, and a long group would take three stops a file.
-   */
+  /** On a tile: adds a download button, out of the Tab order when `grouped` (the menu holds Download too). */
   tile?: 'grouped' | 'lone';
 }
 
-/**
- * A file's own actions, on the file: the selection toolbar is off in some editors and absent on a phone. A text file
- * also offers to go into the document as blocks, the way back for pasted content the editor made a file of.
- */
+/** Actions on the file itself: the selection toolbar is off in some editors and absent on a phone. */
 export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps) {
   const { t } = useTranslation();
   const { download } = useDownloader();
@@ -110,7 +104,7 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
         kind: 'menu',
         lead: [name, size > 0 && formatBytes(size)].filter(Boolean).join(' · '),
         popupClassName: 'min-w-44',
-        // The menu hands focus back to its trigger as it closes; a field mounted before that would lose its focus and save at once
+        // The menu returns focus to its trigger on close: a field mounted earlier would blur and save at once.
         onClose: () => {
           if (edit) requestAnimationFrame(() => requestAnimationFrame(() => edit && onEdit(edit)));
         },
@@ -119,12 +113,10 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
   };
 
   return (
-    // A text file keeps its actions in view.
     <div className="bn-file-actions" data-pinned={!!format || undefined} contentEditable={false}>
       {format && putInAction && (
         <button type="button" className="bn-file-action" aria-label={t(putInAction.label)} onClick={() => void putIn(editor, block, format, media)}>
           <putInAction.icon className="size-4" />
-          {/* A narrow row shows the short word, the kind's icon beside it: the file's name keeps the room */}
           <span className="bn-file-action-label" data-length="long">
             {t(putInAction.label)}
           </span>

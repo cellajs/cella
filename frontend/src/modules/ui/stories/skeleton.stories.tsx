@@ -10,7 +10,6 @@ export default meta;
 
 type Story = StoryObj<typeof Skeleton>;
 
-/** The default form of the skeleton. */
 export const Default: Story = {
   render: (args) => (
     <div className="flex items-center gap-4">

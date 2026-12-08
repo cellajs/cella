@@ -2,7 +2,7 @@ import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 import { cn } from '~/utils/cn';
 
 interface SliderProps extends SliderPrimitive.Root.Props {
-  /** Spread on every thumb, the element assistive technology reads: its label and spoken value. */
+  /** Spread on every thumb: assistive technology reads the label and spoken value from the thumb. */
   thumbProps?: SliderPrimitive.Thumb.Props;
 }
 

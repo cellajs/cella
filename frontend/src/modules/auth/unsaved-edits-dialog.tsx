@@ -10,7 +10,7 @@ import { Button } from '~/modules/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
 import { getLocalUserDb, type UnsaveableReason } from '~/query/local-user-db';
 
-/** A document whose edits no server holds, as the sign-out confirm lists it. */
+/** A document whose edits no server holds. */
 export interface UnsavedEdit {
   /** Stable per entry: one document can be listed stored and parked at once. */
   key: string;
@@ -38,7 +38,7 @@ function combine(stored: UnsavedYDoc[], unstored: UnstoredYDoc[]): UnsavedEdit[]
   return [...listed, ...inMemory];
 }
 
-/** The edits sign-out would discard, live from the store and the connections still saving, so the list shrinks; undefined until both answer. */
+/** The edits sign-out would discard, kept live while saves complete; undefined until both watchers answer. */
 function useUnsavedEdits(): UnsavedEdit[] | undefined {
   const [stored, setStored] = useState<UnsavedYDoc[]>();
   const [unstored, setUnstored] = useState<UnstoredYDoc[]>();
@@ -46,11 +46,10 @@ function useUnsavedEdits(): UnsavedEdit[] | undefined {
   useEffect(() => watchUnsavedYDocs(setStored), []);
   useEffect(() => watchUnstoredYDocs(setUnstored), []);
 
-  // Memoized by hand: the gate hands the list on in an effect, where a new array per render (an uncompiled run) loops.
+  // Memoized by hand: without the compiler, a new array per render would loop the gate's `onChange` effect.
   return useMemo(() => (stored && unstored ? combine(stored, unstored) : undefined), [stored, unstored]);
 }
 
-/** The first line of an unsaved document, from memory, its parked row or its stored rows. */
 async function readFirstLine({ entityId, entityType, parked, yDoc }: Omit<UnsavedEdit, 'key'>): Promise<string | null> {
   if (yDoc) return firstLineOf(yDoc.getXmlFragment(yjsFragmentName));
   if (!entityType) return null;
@@ -97,11 +96,7 @@ interface UnsavedEditsGateProps {
   onCancel: () => void;
 }
 
-/**
- * Watches the edits sign-out would discard and, while `open`, asks in a dialog that lists them; closing it keeps
- * editing. The sign-out page loads it lazily: it reaches the Yjs connections and the editor chunk, which the auth
- * pages otherwise never load.
- */
+/** Loaded lazily by the sign-out page: it pulls in the Yjs connections and editor chunk the auth pages never load. */
 export function UnsavedEditsGate({ onChange, open, onConfirm, onCancel }: UnsavedEditsGateProps) {
   const { t } = useTranslation();
   const edits = useUnsavedEdits();
@@ -112,7 +107,7 @@ export function UnsavedEditsGate({ onChange, open, onConfirm, onCancel }: Unsave
   return (
     <Dialog open onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
       <DialogContent className="sm:max-w-md">
-        {/* Keep editing is the way out, so the dialog adds no close button */}
+        {/* Keep editing is the way out: the dialog has no close button */}
         <DialogHeader closeButton={false}>
           <DialogTitle>{t('c:confirm.sign_out_unsaved')}</DialogTitle>
         </DialogHeader>

@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-/** Invisible component that boots seen-tracking (flush interval, flush on hide, PWA badge sync). Mount once in the app layout. */
+/** Runs the seen flush interval, the flush on hide and the PWA badge; mount it once. */
 export function SeenTracker() {
   useEffect(() => {
     const { startFlushInterval, stopFlushInterval, flush } = seenStore.getState();
@@ -37,7 +37,7 @@ export function SeenTracker() {
   return null;
 }
 
-/** The PWA badge shows unread notifications: unseen counts rarely reach zero in an active channel, so a badge lit by them gets ignored. */
+/** The PWA badge counts unread notifications: a badge lit by unseen counts, which rarely reach zero, gets ignored. */
 function useAppBadge() {
   const { data } = useQuery(notificationsQueryOptions());
   const unreadCount = data?.unreadCount ?? 0;

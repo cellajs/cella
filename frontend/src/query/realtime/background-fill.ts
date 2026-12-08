@@ -17,11 +17,9 @@ type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, Q
 
 const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is SyncInfiniteCall => 'getNextPageParam' in options;
 
-/** Seeds offline caches once the stream is live: the current organization first, then the rest. `signal` cancels on unmount or retrigger. */
+/** Seeds offline caches once the stream is live, the current organization first. */
 export async function runBackgroundFill(signal: AbortSignal): Promise<void> {
-  // Starts a second after the stream went live, behind the requests of the page itself. After a start over it waits for
-  // the refetch's moment, this client's slot in the audience's window, and for the tab to be visible: a hidden tab's
-  // fill reads nothing until the tab is shown.
+  // The fill waits a second for the page's own requests, and after a start over for this client's refetch slot.
   const { refetchDueAt } = syncStore.getState();
   await waitFor(Math.max(1000, (refetchDueAt ?? 0) - Date.now()));
   await whenVisible();
@@ -55,11 +53,7 @@ export async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   console.debug(`[BackgroundFill] Complete: ${highPriority.length} high-priority, ${lowPriority.length} low-priority`);
 }
 
-/**
- * Syncs one item while the read budget leaves the user their share, else once its window ends. A read refused all the
- * same, as other tabs and devices spend the budget too, books the budget as spent until its `Retry-After`, and the item
- * is tried once more after that.
- */
+/** Other tabs and devices spend the same budget: a read refused anyway is tried once more after its `Retry-After`. */
 async function syncWithinBudget(item: UserMenuItem, signal: AbortSignal): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const wait = msUntilBudget('read', userReadShare);
@@ -70,14 +64,11 @@ async function syncWithinBudget(item: UserMenuItem, signal: AbortSignal): Promis
   }
 }
 
-/** A members list (`['member', 'list', …]`) or an invitations list (the same behind `'invites'`): a channel's people. */
+/** True for a members list (`['member', 'list', …]`) or an invitations list, the same key behind `'invites'`. */
 const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
 
 /**
- * Seeds the offline cache for one menu item. A product list reads on its own stale time: it fetches when it is cold or
- * marked for a refetch, and a fresh one is left to catchup. Any other query, and a product list of an `opaque` scope,
- * reads with `staleTime: 'static'`, which fetches only a cold entry: a list that goes stale by time, such as the members
- * list, or one every catchup marks would otherwise fetch again on every stream-live event.
+ * A query without `ownFreshness` reads as `'static'`: it would otherwise fetch again on every stream-live event.
  * @returns Whether a rate limit refused a read.
  */
 async function syncMenuItem(item: UserMenuItem): Promise<boolean> {
@@ -96,7 +87,7 @@ async function syncMenuItem(item: UserMenuItem): Promise<boolean> {
 
   const results = await Promise.allSettled(
     queries.map(async (source) => {
-      // The queries differ in key and data types, which no single options type holds: one cast to the call shapes, the `in` check picks the call.
+      // Cast: the queries differ in key and data types, which no single options type holds.
       const productType = productTypeOf(source.queryKey);
       const ownFreshness = productType && !isOpaqueScope(organizationId, productType);
       const options = (ownFreshness ? source : { ...source, staleTime: 'static' }) as SyncInfiniteCall | SyncSingleCall;

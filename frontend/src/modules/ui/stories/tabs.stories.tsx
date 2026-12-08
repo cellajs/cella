@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/modules/ui/tabs';
 
-/**
- * A set of layered sections of content, known as tab panels, that are displayed
- * one at a time.
- */
+/** Layered sections of content, called tab panels, shown one at a time. */
 const meta = {
   title: 'ui/Tabs',
   component: Tabs,
@@ -32,7 +29,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the tabs list. */
 export const Default: Story = {};
 
 export const ShouldChangeTabs: Story = {

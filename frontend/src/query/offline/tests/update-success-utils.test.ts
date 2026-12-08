@@ -50,7 +50,7 @@ describe('mergeServerResponse', () => {
   afterEach(() => queryClient.getMutationCache().clear());
 
   it('takes every field of the stored row once no other edit of the row is queued, but the skipped keys and a description the server did not write', () => {
-    // `labels` is skipped, as raak's task skips the stubbed relations of its lite response.
+    // `labels` is skipped like the stubbed relations of a lite response.
     expect(merge()).toEqual({ ...serverEntity, labels: ['mine'] });
 
     // A response that carries the cached copy's description stamp did not write it: a collaborative patch survives.

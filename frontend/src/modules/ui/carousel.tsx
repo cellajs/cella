@@ -31,7 +31,7 @@ type CarouselContextProps = {
 
 const CarouselContext = React.createContext<CarouselContextProps | null>(null);
 
-/** Slide content marked `data-carousel-hold`, such as a zoomed image, keeps the drags and arrow keys that otherwise page the carousel. */
+/** Slide content marked `data-carousel-hold` keeps the drags and arrow keys that otherwise page the carousel. */
 const holdSelector = '[data-carousel-hold]';
 
 const dragOutsideHold = (_api: unknown, event: MouseEvent | TouchEvent) => !(event.target instanceof Element && event.target.closest(holdSelector));
@@ -66,7 +66,7 @@ export function Carousel({
 
   const scrollNext = () => api?.scrollNext();
 
-  // Once per api: a setApi registers listeners on it, and an inline prop changes every render.
+  // Once per api: `setApi` registers listeners on the api, and an inline `setApi` changes every render.
   const notifyApi = React.useEffectEvent((api: CarouselApi) => setApi?.(api));
   React.useEffect(() => {
     if (api) notifyApi(api);
@@ -88,7 +88,6 @@ export function Carousel({
     };
   }, [api]);
 
-  // Arrow keys page the carousel in a dialog, or while the pointer or focus is inside it; text fields and a held slide keep their arrows.
   const [pointerInside, setPointerInside] = React.useState(false);
   const [focusInside, setFocusInside] = React.useState(false);
   const arrowKeysActive = !!api && (isDialog || pointerInside || focusInside);
@@ -239,7 +238,7 @@ export function CarouselDots({ className, size, gap, ...props }: CarouselDotsPro
   }, [api]);
 
   return (
-    // ::before widens the hover zone (z-10 lifts it over a device bezel); the positioned buttons still paint above it
+    // ::before widens the hover zone, which `z-10` lifts over a device bezel; positioned buttons paint above ::before
     <div
       role="tablist"
       className={cn(

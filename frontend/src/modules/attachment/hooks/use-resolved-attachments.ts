@@ -6,7 +6,7 @@ import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/
 import { PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { findAttachmentInCache } from '~/modules/attachment/query';
 
-/** A carousel item that carries all of its attachment metadata (group and single items do) or none. */
+/** A carousel item with all of its attachment metadata or none. */
 export type ResolvableItem = Partial<CarouselItemData> & { id: string } & (AttachmentMeta | { keys?: never });
 
 /** Transient failures (blob mid-download, cache mid-sync) get a few retries before "not found". */
@@ -35,7 +35,6 @@ function buildItemData(item: ResolvableItem, url: string, isLocal: boolean): Car
   };
 }
 
-/** Resolves carousel item URLs offline-first. */
 export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachmentsResult {
   const [resolvedItems, setResolvedItems] = useState<CarouselItemData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,7 +43,7 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
   const [resolvedKey, setResolvedKey] = useState<string | null>(null);
   const blobUrlsRef = useRef<Map<string, string>>(new Map());
 
-  // The original key counts: a fetched row bringing the keys an id-only item lacked resolves again.
+  // `keys.original` is part of the key: an id-only item resolves again once a fetched row brings its keys.
   const itemsKey = items.map((item) => `${item.id}:${item.url ?? ''}:${item.keys?.original ?? ''}`).join(',');
   // Bumped to re-run resolution after a transient failure; the count restarts when the item set changes.
   const [retrySignal, setRetrySignal] = useState(0);
@@ -92,7 +91,7 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
               if (result.isLocal) newBlobUrls.set(item.id, result.url);
               return { data: buildItemData(item, result.url, result.isLocal) };
             }
-            // cachedMeta/itemKey separate a cache miss (both false) from a resource with no cloud key whose local blob is gone.
+            // The logged flags tell a cache miss (both false) from a row with no cloud key whose local blob is gone.
             console.warn(
               `[useResolvedAttachments] Unresolvable attachment ${item.id} (no local blob and no cloud URL, ` +
                 `cachedMeta=${!!cachedMeta}, itemKey=${!!itemWithKey})`,
@@ -121,7 +120,6 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
       setIsLoading(false);
       setResolvedKey(itemsKey);
 
-      // Retries are bounded per item set: a transient failure means the blob is still downloading or the cache is mid-sync.
       if (hasTransientErrors && retryRef.current.count < resolveRetryLimit) {
         retryRef.current.count += 1;
         retryTimer = setTimeout(() => setRetrySignal((signal) => signal + 1), resolveRetryDelayMs);
@@ -142,7 +140,7 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
     };
   }, []);
 
-  // Name and description follow the input items as they change; the items key covers only what resolves a URL.
+  // Name and description follow the input items live: the items key covers only what resolves a URL.
   const liveItems = resolvedItems.map((resolved) => {
     const item = items.find(({ id }) => id === resolved.id);
     return { ...resolved, name: item?.name ?? resolved.name, description: item?.description ?? resolved.description };

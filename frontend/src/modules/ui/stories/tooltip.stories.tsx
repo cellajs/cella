@@ -3,10 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/modules/ui/tooltip';
 
-/**
- * A popup that displays information related to an element when the element
- * receives keyboard focus or the mouse hovers over it.
- */
+/** A popup with information about an element, shown on keyboard focus or mouse hover. */
 const meta: Meta<typeof TooltipContent> = {
   title: 'ui/Tooltip',
   component: TooltipContent,
@@ -34,16 +31,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the tooltip. */
 export const Default: Story = {};
 
-/** Use the `bottom` side to display the tooltip below the element. */
 export const Bottom: Story = { args: { side: 'bottom' } };
 
-/** Use the `left` side to display the tooltip to the left of the element. */
 export const Left: Story = { args: { side: 'left' } };
 
-/** Use the `right` side to display the tooltip to the right of the element. */
 export const Right: Story = { args: { side: 'right' } };
 
 export const ShouldShowOnHover: Story = {
@@ -55,7 +48,6 @@ export const ShouldShowOnHover: Story = {
 
     await step('hover over trigger', async () => {
       await userEvent.hover(triggerBtn);
-      // Wait for tooltip to appear and be visible
       await waitFor(
         () => {
           const tooltip = canvasElement.ownerDocument.body.querySelector('[data-slot="tooltip-content"]');

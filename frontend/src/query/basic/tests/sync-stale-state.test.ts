@@ -16,7 +16,7 @@ describe('syncStaleTime freshness contract', () => {
     restoreHealthy();
     expect(syncStaleTime()).toBe(Number.POSITIVE_INFINITY);
 
-    // A worker that is away leaves the stream open and healthy, and brings nothing.
+    // With CDC away, the stream stays open and healthy but brings nothing.
     for (const fail of [() => setSyncStreamHealthy(false), () => setSyncWorkerAway(true)]) {
       fail();
       expect(syncStaleTime()).toBe(fiveMinutes);

@@ -57,7 +57,6 @@ const splitList = (value: string, separator: RegExp) =>
 /** The link an institution shares with its members: the entry page of its connection. */
 const entryLink = (connection: Connection) => `${appConfig.frontendUrl}/auth/sso/${connection.id}`;
 
-/** A tenant's SSO connection for system admins, and the form that adds one while the tenant has none. */
 export function ConnectionsCard({ tenant, className }: { tenant: Tenant; className?: string }) {
   const { t } = useTranslation();
   const { data: connections, isPending } = useQuery(connectionsQueryOptions(tenant.id));
@@ -79,7 +78,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
       {
         path: { tenantId: tenant.id },
         body: {
-          // The select offers only appConfig.federations keys; the form keeps the value a string so its default can be empty.
+          // The select offers only `appConfig.federations` keys; the value stays a string for an empty default.
           federation: values.federation as CreateConnectionData['body']['federation'],
           name: values.name,
           claimValues: splitList(values.claimValues, /[,\s]+/),
@@ -94,7 +93,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
       },
     );
 
-  // A deleted connection ends its institution's sign-in, so the click asks first.
+  // Deleting a connection ends its institution's sign-in: the click asks first.
   const openDeleteConfirm = (connection: Connection, event: MouseEvent<HTMLButtonElement>) =>
     openConfirm(event.currentTarget, {
       id: `delete-connection-${connection.id}`,

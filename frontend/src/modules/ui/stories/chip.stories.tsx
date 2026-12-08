@@ -26,10 +26,7 @@ export const LongValue: Story = {
   ],
 };
 
-/**
- * A picker field that shows its chips: its trigger lies behind the chip row, which ignores the pointer, so a click on a
- * chip opens the picker while a remove button still takes its own click. No button sits inside another.
- */
+/** The trigger lies behind a chip row that ignores the pointer: no button sits inside another. */
 function PickerField() {
   const [labels, setLabels] = useState(['design', 'backend', 'docs']);
   const [opened, setOpened] = useState(0);

@@ -5,15 +5,15 @@ export type MagicLinkMode = 'signin' | 'signup' | 'neutral';
 
 interface AuthStoreState {
   step: AuthStep;
-  /** The address the step is for; empty until the visitor gives one. */
+  /** Empty until the visitor gives an address. */
   email: string;
-  /** The neutral sign-in step, for an address this browser is not recognized for where magic links are off; `useRestrictedMode` adds the limited-IP case from health. */
+  /** Neutral step for an unrecognized address without magic links; `useRestrictedMode` adds the limited-IP case. */
   restrictedMode: boolean;
   /** Set by an in-page sign-in: the auth pages show a spinner until the route changes. */
   signedIn: boolean;
-  /** The flow that sent the link, for the wording of the link-sent step; `neutral` when the page cannot tell an account from none. */
+  /** The flow that sent the link; `neutral` when the page cannot tell whether the address has an account. */
   magicLinkMode: MagicLinkMode;
-  /** An invitation in hand, which the visitor answers with another account than the invited address. */
+  /** True when the visitor answers the invitation with an account other than the invited address. */
   inviteOtherAccount: boolean;
 }
 

@@ -1,6 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-/** Short public URL for the accessibility statement, which lives on the legal page. */
 export const Route = createFileRoute('/_public/accessibility')({
   beforeLoad: () => {
     throw redirect({ to: '/legal/$subject', params: { subject: 'accessibility' } });

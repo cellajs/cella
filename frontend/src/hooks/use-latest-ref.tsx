@@ -11,7 +11,7 @@ export function useLatestRef<T>(value: T) {
 // biome-ignore lint/suspicious/noExplicitAny: generic function type for useLatestCallback
 type AnyFunction = (...args: any[]) => any;
 
-/** Stable callback identity that always calls the latest `fn`; a nullish `fn` is returned unchanged. */
+/** Stable identity that calls the latest `fn`; a nullish `fn` comes back unchanged. */
 export function useLatestCallback<T extends AnyFunction | undefined | null>(fn: T): T {
   const ref = useRef(fn);
 

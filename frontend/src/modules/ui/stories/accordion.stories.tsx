@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/modules/ui/accordion';
 
-/**
- * A vertically stacked set of interactive headings that each reveal a section
- * of content.
- */
+/** A vertically stacked set of interactive headings that each reveal a section of content. */
 const meta = {
   title: 'ui/Accordion',
   component: Accordion,
@@ -36,7 +33,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default behavior of the accordion allows only one item to be open. */
+/** Only one item is open at a time. */
 export const Default: Story = {};
 
 export const ShouldOnlyOpenOne: Story = {
@@ -47,7 +44,7 @@ export const ShouldOnlyOpenOne: Story = {
     const canvas = within(canvasElement);
     const accordions = await canvas.getAllByRole('button');
 
-    // Open the tabs one at a time. base-ui keeps panels mounted; assert via [data-open].
+    // Base UI keeps closed panels mounted: only `[data-open]` marks an open panel
     for (const trigger of accordions) {
       await userEvent.click(trigger);
       await waitFor(() => {
@@ -56,7 +53,6 @@ export const ShouldOnlyOpenOne: Story = {
       });
     }
 
-    // Close the last opened tab
     await userEvent.click(accordions[accordions.length - 1]);
     await waitFor(() => {
       const open = canvasElement.querySelectorAll('[role="region"][data-open]');
@@ -73,7 +69,6 @@ export const ShouldOpenAll: Story = {
     const canvas = within(canvasElement);
     const accordions = await canvas.getAllByRole('button');
 
-    // Open all tabs one at a time. base-ui keeps panels mounted; assert via [data-open].
     for (let i = 0; i < accordions.length; i++) {
       await userEvent.click(accordions[i]);
       await waitFor(() => {
@@ -82,7 +77,6 @@ export const ShouldOpenAll: Story = {
       });
     }
 
-    // Close all tabs one at a time
     for (let i = accordions.length - 1; i > 0; i--) {
       await userEvent.click(accordions[i]);
       await waitFor(() => {
@@ -91,7 +85,6 @@ export const ShouldOpenAll: Story = {
       });
     }
 
-    // Close the last opened tab
     await userEvent.click(accordions[0]);
     await waitFor(() => {
       const open = canvasElement.querySelectorAll('[role="region"][data-open]');

@@ -13,10 +13,7 @@ interface LegalFieldCellProps extends ComponentProps<typeof TableCell> {
   label: string;
 }
 
-/**
- * A cell that stacks under its row's name on a phone, where it names itself because the column header is out of view.
- * A legal table states its roles because `display: block` can strip them.
- */
+/** Labels itself on a phone, where the header row is hidden. Tables set roles: `display: block` can strip them. */
 function LegalFieldCell({ label, className, children, ...props }: LegalFieldCellProps) {
   return (
     <TableCell role="cell" className={cn('whitespace-normal max-sm:mt-1 max-sm:block max-sm:p-0', className)} {...props}>
@@ -103,7 +100,6 @@ export function ProcessedDataTypes() {
 /** A summary sentence's subject, which its translation wraps in `<strong>`. */
 const subject = { strong: <strong /> };
 
-/** The periods a person asks about, a sentence each. A sentence shows only while the schedule holds its periods. */
 export function RetentionSummary() {
   const { t } = useTranslation();
   const [tenantHold, productHold] = (['tenant', 'product'] as const).map((kind) => entitiesOfKind(kind)[0]?.hold);
@@ -163,7 +159,6 @@ interface RetentionRow {
   notes: string[];
 }
 
-/** The whole retention schedule, closed until asked for: a row per entity kind and per record or group of records, in whole days. */
 export function RetentionSchedule() {
   const { t } = useTranslation();
   const anchor = (from: RetentionAnchor) => t(retentionAnchorLabels[from]);
@@ -205,7 +200,7 @@ export function RetentionSchedule() {
     });
   }
   const [tenant, product] = held;
-  // An organization and its content share a row while they go after the same period.
+  // An organization and its content share a row while both are removed after the same period.
   if (tenant && product && tenant.removed[0] === product.removed[0]) {
     rows.push({ key: 'deleted', data: t('c:retention.deleted'), removed: tenant.removed, notes: [...tenant.notes, ...product.notes] });
   } else {
@@ -248,7 +243,7 @@ export function RetentionSchedule() {
       continue;
     }
     const previous = rows.at(-1);
-    // A cap names itself and limits the rows of the record before it: it is a line of that record's row.
+    // A cap limits the rows of the previous record on its table: it adds a line to that record's row.
     if (record.cap && previous?.key.startsWith(`${record.table}:`)) {
       previous.removed.push(removed(record));
       continue;
@@ -269,7 +264,6 @@ export function RetentionSchedule() {
           </Button>
         }
       />
-      {/* Found by the browser's page search while closed, which opens it */}
       <CollapsibleContent hiddenUntilFound>
         <Table role="table" className="mt-2 max-sm:block">
           <TableHeader role="rowgroup" className="max-sm:sr-only">

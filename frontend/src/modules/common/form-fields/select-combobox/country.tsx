@@ -13,7 +13,6 @@ type CountryFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProp
   onSelect?: (code: string) => void;
 };
 
-/** Suggests the device's country first, then `appConfig.commonRegionCodes`. */
 export function CountryFormField<TFieldValues extends FieldValues>(props: CountryFormFieldProps<TFieldValues>) {
   const { t, i18n } = useTranslation();
 

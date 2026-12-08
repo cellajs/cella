@@ -71,7 +71,6 @@ export const startSyncSpan = (name: string, attributes: CleanSpanAttributes = {}
   return span;
 };
 
-/** Records a swallowed critical failure as an error span for the devtools and reports it as a handled error. */
 export const reportCriticalError = (name: string, error: unknown, attributes: CleanSpanAttributes = {}): void => {
   const span = tracer.startSpan(`client.${name}`);
   applyAttributes(span, attributes);
@@ -80,13 +79,12 @@ export const reportCriticalError = (name: string, error: unknown, attributes: Cl
   reportHandledError(name, error, attributes);
 };
 
-/** Logs a step that did not answer in time and records it as an error span naming the step. */
 export const reportUnanswered = (step: string, ms: number): void => {
   console.warn(`[${step}] No answer within ${ms} ms`);
   reportCriticalError('unanswered', new Error(`${step} did not answer within ${ms} ms`), { step });
 };
 
-/** Waits for a step at most `ms` and never rejects: resolves whether it succeeded by then. A failure is logged, a wait that ran out reported. */
+/** Never rejects: resolves true only when the step succeeds within `ms`. */
 export const settleOrReport = async (step: string, ms: number, promise: Promise<unknown>): Promise<boolean> => {
   const succeeded = promise.then(
     () => true,

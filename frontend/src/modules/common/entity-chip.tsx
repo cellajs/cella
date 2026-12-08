@@ -14,7 +14,6 @@ type EntityChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   end?: ReactNode;
 } & Removable;
 
-/** An entity as a chip that starts with its avatar. */
 export function EntityChip({ entity, icon, size, className, children, ...props }: EntityChipProps) {
   const isUser = entity.entityType === 'user';
 

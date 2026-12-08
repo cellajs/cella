@@ -8,17 +8,14 @@ import { type InternalSheet, navSheetId, sheeter, useSheeter } from '~/modules/c
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import { getRouter } from '~/routes/-router-instance';
 
-/**
- * Keeps sheets that leave the store rendered with `open: false` until Base UI reports their exit done, so every
- * close (dismiss, route change, store remove) animates out. A sheet created again with the same id takes over.
- */
+/** Keeps a removed sheet rendered with `open: false` until Base UI reports its exit done: every close animates out. */
 function useExitingSheets(sheets: InternalSheet[], mode: string) {
   const [previous, setPrevious] = useState({ sheets, mode });
   const [exiting, setExiting] = useState<InternalSheet[]>([]);
-  // keepMounted sheets that closed in place and are still sliding out: one unmounted now finishes its exit first
+  // `keepMounted` sheets closed in place and still sliding out: a removal now still lets the exit finish
   const [slidingIds, setSlidingIds] = useState<string[]>([]);
 
-  // Derived during render: in an effect the removed sheet would unmount first and remount closed, with nothing to animate.
+  // In an effect, a removed sheet would unmount first and remount closed, with nothing to animate
   if (previous.sheets !== sheets || previous.mode !== mode) {
     setPrevious({ sheets, mode });
     const isLive = (sheet: InternalSheet) => sheets.some(({ id }) => id === sheet.id);
@@ -47,14 +44,13 @@ function useExitingSheets(sheets: InternalSheet[], mode: string) {
   return { exiting, onExited };
 }
 
-/** Renders drawers on mobile, sheets on desktop. */
 export function Sheeter() {
   const isMobile = useBreakpointBelow('sm');
   const sheets = useSheeter((state) => state.sheets);
   // Part of the element keys, so crossing the breakpoint remounts the overlay
   const mode = isMobile ? 'drawer' : 'sheet';
   const { exiting, onExited } = useExitingSheets(sheets, mode);
-  // A sheet sliding out no longer blocks the page (pull-to-refresh, dialog stacking)
+  // A sheet sliding out no longer blocks the page
   const hasOpenSheet = sheets.some((sheet) => sheet.open !== false);
 
   useOverlayLock('sheeter', hasOpenSheet);

@@ -9,10 +9,7 @@ import { Input } from '~/modules/ui/input';
 import { Label } from '~/modules/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 
-/**
- * A window overlaid on either the primary window or another dialog window,
- * rendering the content underneath inert.
- */
+/** The calendar in a popover, for picking a date. */
 const meta = { title: 'ui/DatePicker', component: Calendar, tags: ['autodocs'], argTypes: {}, parameters: { layout: 'centered' } } satisfies Meta<
   typeof Calendar
 >;
@@ -21,7 +18,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Combination of the calendar and a button that opens a popover. */
+/** A button opens the calendar in a popover. */
 export const WithPopover: Story = {
   args: { captionLayout: 'dropdown' },
 
@@ -81,7 +78,7 @@ function isValidDate(date: Date | undefined) {
   return date ? !Number.isNaN(date.getTime()) : false;
 }
 
-/** Combination of the calendar and an input field that allows typing a date. */
+/** An input field also takes a typed date. */
 export const WithInput: Story = {
   args: { captionLayout: 'dropdown' },
 
@@ -167,7 +164,7 @@ export const ShouldEnterTextDate: Story = {
   },
 };
 
-/** Combination of the calendar and an input field that allows changing the time. */
+/** A time input sets the time of the picked date. */
 export const WithDateTime: Story = {
   args: { captionLayout: 'dropdown' },
 

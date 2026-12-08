@@ -1,6 +1,6 @@
 # Architecture
 
-This document explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest): its services, entity hierarchy, trust boundaries, data lifecycle and scaling.
+This document explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
 
 ### TL;DR
 

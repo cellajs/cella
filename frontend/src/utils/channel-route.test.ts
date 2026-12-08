@@ -15,7 +15,7 @@ vi.mock('~/routes-config.app', () => ({
     project: { path: '/$tenantId/$organizationSlug/project/$slug', paramName: 'slug' },
   },
 }));
-// The hierarchy those routes belong to: the ancestor walk reads the same channels in every app.
+// A fixed hierarchy for the mocked routes: the ancestor walk must read the same channels in every app.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -37,7 +37,7 @@ vi.mock('shared', async (importOriginal) => {
 vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelProductRoute, getProductPageRoute }));
 vi.mock('~/query/basic/find-in-list-cache', () => ({ findInCache }));
 
-/** The test's channel types are the app's, not cella's. */
+/** `ChannelEntityType` follows the app's hierarchy, which may lack the test's channel types. */
 const channelType = (type: string) => type as ChannelEntityType;
 
 const location = {
@@ -68,7 +68,6 @@ describe('getProductRoute', () => {
     findInCache.mockReturnValue(undefined);
   });
 
-  // A product rendered inside a host (a comment in its item): the host's param, at the context id.
   it('opens the host at the context id', () => {
     getProductDeepLink.mockReturnValue({ hostParam: 'itemId' });
     expect(getProductRoute(location)?.search).toEqual({ itemId: 'host-1' });
@@ -97,7 +96,6 @@ describe('getProductRoute', () => {
     expect(getChannelProductRoute).toHaveBeenCalledWith('project');
   });
 
-  // A notification about a stored export opens its settings card, whatever page its channel names
   it("opens the product's own page before its channel's, with the section its hash names", () => {
     const ownPage = {
       to: '/$tenantId/$organizationSlug/organization/settings',

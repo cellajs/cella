@@ -44,10 +44,10 @@ const otherOrganizationId = '0199a1b2-c3d4-7e5f-8a6b-000000000000';
 const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 const cdn = appConfig.s3.publicCDNUrl;
 const ownKey = `${organizationId}/user-1/photo.webp`;
-// Media from another site or another organization, which a test empties before its render
+// Requests for media from another site or organization; a test empties the list before its render
 const outsideMedia = watchPageMedia(new RegExp(`evil\\.example|imgur|${otherOrganizationId}`));
 
-// With the file's own type and size, as an upload writes them: the block's element still names the block type.
+// With the file's type and size the way an upload writes them; the block's element still names the block type.
 const image = (url: string, id: string) => ({
   id,
   type: 'image',
@@ -88,7 +88,7 @@ describe('BlockNoteFullHtml media', () => {
     const imageBlockCount = () => container.querySelectorAll('[data-content-type="image"]').length;
 
     await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} tenantId="tenant-1" organizationId={organizationId} />));
-    // First pass: the unresolved blocks, painted while the presign is pending. Their boxes hold no source: an id or a key is no URL.
+    // The first pass paints while the presign is pending, and an id or a key is no URL: no box holds a source.
     await vi.waitFor(() => expect(container.textContent).toContain('text survives'));
     expect(sourcesNow()).toEqual([null, null]);
     expect(imageBlockCount()).toBe(2);
@@ -103,7 +103,7 @@ describe('BlockNoteFullHtml media', () => {
     expect(outsideMedia).toEqual([]);
   });
 
-  // What a client writes through Yjs reaches every open editor before the relay blanks it; each render reads the card through the same check.
+  // A client's Yjs write reaches every open editor before the relay blanks it: every render checks the card.
   it('must not load an image from another site, or link to a script, via a link card', async () => {
     const asset = `${appConfig.mediaAssetOrigin}/${'b'.repeat(64)}.png`;
     const card = (id: string, props: Record<string, unknown>) => ({
@@ -182,7 +182,7 @@ describe('BlockNoteFullHtml media', () => {
   });
 });
 
-// A text file as an upload writes it: the block keeps the file's first lines as its excerpt.
+// A text file block the way an upload writes it: the file's first lines are its excerpt.
 const textFile = (id: string, name: string, excerpt: string, size: number) => ({
   id,
   type: 'file',
@@ -197,7 +197,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
   beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c'], defaultNS: 'c' }));
   afterEach(() => act(() => root.render(null)));
 
-  /** Commits a document whose first pass is computed ahead, as a list warms its rows: the first commit is the first pass. */
+  /** Computes the first pass ahead, the way a list warms its rows: the first commit is the first pass. */
   const renderFirstPass = (document: string) => {
     precomputeDocumentHtml(document, organizationId);
     act(() => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} tenantId="tenant-1" organizationId={organizationId} />));
@@ -237,7 +237,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
           props: { url: attachmentId, name: file.name, mimeType: file.type, size: 2048, excerpt: 'first line\n' },
           children: [],
         })),
-        // A language by any of its extensions
+        // Every extension of a language names it
         textFile('yml', 'compose.yml', 'services:\n', 2048),
         textFile('yaml', 'compose.yaml', 'services:\n', 2048),
       ]),
@@ -254,7 +254,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
     expect([sizeLine('yml'), sizeLine('yaml')]).toEqual(['YAML · 2 KB', 'YAML · 2 KB']);
   });
 
-  // The header a paste writes on a file of formatted text: files stored with it read as such for as long as they exist
+  // A paste writes this header on a file of formatted text: a stored file with it reads as formatted text for good
   const formattedHeader = '<!doctype html><meta charset="utf-8"><meta name="generator" content="BlockNote">';
 
   it('must not show a file of formatted text a paste made as HTML code: it says "Formatted text" and shows its lines formatted', () => {
@@ -274,7 +274,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
       sizeLine('formatted'),
       container.querySelector('[data-id="formatted"] .bn-file-preview h2')?.textContent,
       container.querySelector('[data-id="formatted"] .bn-file-preview strong')?.textContent,
-      // A blank line Google Docs pastes holds the object replacement character, a box where it shows
+      // A blank line Google Docs pastes holds the object replacement character, which shows as a box
       container.querySelector('[data-id="formatted"] .bn-file-preview')?.textContent?.includes('\uFFFC'),
       sizeLine('code'),
       !!container.querySelector('[data-id="code"] pre.bn-file-preview-code'),

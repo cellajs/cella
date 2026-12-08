@@ -12,7 +12,7 @@ import { SidebarGroupContent } from '~/modules/ui/sidebar';
 import { queryClient } from '~/query/query-client';
 import { cn } from '~/utils/cn';
 
-/** A group is open on its own route; its chevron, or its label on that route, overrides that per group until the pathname changes. */
+/** A group opens on its own route; a toggle overrides the default per group until the pathname changes. */
 export function ApiReferenceSection({ label }: { label: string }) {
   const { t } = useTranslation();
 
@@ -28,7 +28,6 @@ export function ApiReferenceSection({ label }: { label: string }) {
   const isOperationsTableRoute = pathname === '/docs/operations/table';
   const isSchemasRoute = pathname === '/docs/schemas';
 
-  // Start collapsed when landing directly via URL without search params
   const [overrides, setOverrides] = useState<Partial<Record<'operations' | 'schemas', boolean>>>(() => {
     if (isOperationsRoute && !activeOperationTag && !hasQuery) return { operations: false };
     if (isSchemasRoute && !activeSchemaTag) return { schemas: false };
@@ -80,18 +79,16 @@ export function ApiReferenceSection({ label }: { label: string }) {
 interface ApiReferenceGroupProps {
   to: '/docs/operations' | '/docs/schemas';
   label: string;
-  /** Shown while the group is closed. */
   count: number;
   isActive: boolean;
   isOpen: boolean;
-  /** The group's own route is open: its label toggles it there, elsewhere it navigates. */
+  /** On the group's own route the label toggles the group; elsewhere the label navigates. */
   isRoute: boolean;
   onToggle: () => void;
   onPrefetch?: () => void;
   children: ReactNode;
 }
 
-/** A tier-1 row of the API reference, with its tag list below. */
 function ApiReferenceGroup({ to, label, count, isActive, isOpen, isRoute, onToggle, onPrefetch, children }: ApiReferenceGroupProps) {
   return (
     <Collapsible open={isOpen}>

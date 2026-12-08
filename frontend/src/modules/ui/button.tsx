@@ -5,19 +5,13 @@ import type * as React from 'react';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** The glass variant's surface, for fields and groups beside glass buttons. */
 export const glassClass = tw('border-glass-edge bg-glass backdrop-blur-md');
 
 export const buttonVariants = cva(
   'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-default aria-busy:opacity-50',
   {
     variants: {
-      // default, secondary, outline, ghost and the solid hover follow shadcn's base-vega; the neutral hovers take the one
-      // hover tint, which an opaque fill takes premixed, and ghost and quiet keep it while open. Outline keeps the input
-      // edge, rests flat and keeps its opaque page fill in dark mode: an edgeless scope, an open state and media behind it
-      // leave it intact. Link stays underlined.
-      // The intents, `soft`, quiet (a ghost in the muted color of a group label until hovered or focused), glass (over
-      // media), cell, input, row and nav are additions.
+      // The intents, `soft`, quiet, glass, cell, input, row and nav are additions to shadcn's base-vega variants.
       variant: {
         default: 'intent-primary',
         brand: 'intent-brand',
@@ -34,13 +28,13 @@ export const buttonVariants = cva(
         glass: [glassClass, 'hover:border-glass-edge-hover hover:bg-background/60 aria-busy:opacity-100'],
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',
-        // A list row in a DrawerRowGroup, as in the menu sheet
+        // A list row in a `DrawerRowGroup`
         row: 'text-md active:bg-accent relative w-full justify-start gap-3 font-normal',
-        // A row of a navigation list or aside, under its group's label; each list marks its active row its own way
+        // A row of a navigation list or aside; each list marks its active row its own way
         nav: 'focus-inset text-muted-foreground hover:bg-hover hover:text-foreground justify-start font-normal',
       },
       soft: { true: '', false: '' },
-      // Feedback while held (the press utility); input-styled buttons stay put like the fields they sit among, rows show a fill
+      // Feedback while held; off for `input`, like the fields it sits among, and for `row`, which shows a fill
       press: { true: 'active:press', false: '' },
       size: {
         default: 'h-10 px-3 py-2',
@@ -59,10 +53,9 @@ export const buttonVariants = cva(
         auto: 'h-auto',
       },
     },
-    // Solid intent fills are gated on `soft: false`: `.soft-text` sorts before `.text-*` in the compiled
-    // sheet, so a variant that also emitted `text-<intent>-foreground` would wash out its soft form.
+    // Solid fills apply only with `soft: false`: `.text-*` sorts after `.soft-text` and would win in the soft form.
     compoundVariants: [
-      // Only intent variants have a soft form; surface-colored ones (`secondary`) would paint `soft-text` near-invisible.
+      // Only intents have a soft form: `soft-text` is near-invisible on a surface-colored variant like `secondary`.
       {
         variant: ['default', 'brand', 'destructive', 'success', 'info', 'warning'],
         soft: true,
@@ -77,7 +70,7 @@ export const buttonVariants = cva(
       { variant: 'warning', soft: false, className: 'bg-warning text-warning-foreground hover:bg-warning/80' },
       // A row's height and inset outrank the size variant, sized like a native action sheet row
       { variant: 'row', className: 'h-11 px-4' },
-      // A disabled solid fill is a flat tint, so it can't read as a live secondary button; a busy one keeps its fill under the spinner.
+      // A flat tint stops a disabled solid fill reading as a live secondary button; a busy button keeps its fill.
       {
         variant: ['default', 'brand', 'destructive', 'success', 'info', 'warning'],
         soft: false,
@@ -95,10 +88,7 @@ export interface ButtonProps extends React.ComponentProps<'button'>, VariantProp
 
 const preventActivation = (event: React.MouseEvent) => event.preventDefault();
 
-/**
- * `loading` overlays a spinner and refuses activation, keeping the button's width, name and focus as Base UI's
- * `focusableWhenDisabled` does; native buttons default to `type="button"`.
- */
+/** A `loading` button refuses activation but keeps its width, name and focus, like `focusableWhenDisabled`. */
 export function Button({ className, variant, soft, size, press, render, loading, disabled, onClick, children, ...props }: ButtonProps) {
   const content = loading ? (
     <span className="relative inline-flex items-center justify-center gap-[inherit]">
@@ -113,7 +103,7 @@ export function Button({ className, variant, soft, size, press, render, loading,
     defaultTagName: 'button',
     render,
     props: {
-      // A `render` element such as a Link keeps its own semantics, so only the native button gets a type; a link styled as a button never drags.
+      // Only a native button takes a `type`: a `render` element keeps its own semantics.
       ...(render ? { draggable: false } : { type: 'button' }),
       'data-slot': 'button',
       className: cn(buttonVariants({ variant, soft, size, press: press ?? (variant !== 'input' && variant !== 'row'), className })),

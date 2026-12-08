@@ -6,7 +6,6 @@ import { cn } from '~/utils/cn';
 /** Link class of a row with a chevron: the hover fill follows the whole `group/expand-row`, chevron included. */
 export const expandRowLinkClass = cn(buttonVariants({ variant: null }), 'group-hover/expand-row:bg-hover group-hover/expand-row:text-foreground');
 
-/** ArrowRight opens and ArrowLeft closes the row from its focused link, without navigating. */
 export function handleExpandKeys(event: KeyboardEvent, isExpanded: boolean, onToggle: () => void) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.key !== (isExpanded ? 'ArrowLeft' : 'ArrowRight')) return;
@@ -14,10 +13,7 @@ export function handleExpandKeys(event: KeyboardEvent, isExpanded: boolean, onTo
   onToggle();
 }
 
-/**
- * The chevron at the end of a positioned `group/expand-row` whose label is a link: a click only opens or closes the row.
- * It stays out of the Tab order and the accessibility tree; the link carries `aria-expanded` and `handleExpandKeys`.
- */
+/** Needs a positioned `group/expand-row` whose link carries `aria-expanded` and `handleExpandKeys`. */
 export function RowExpandToggle({ isExpanded, onToggle }: { isExpanded: boolean; onToggle: () => void }) {
   return (
     <button

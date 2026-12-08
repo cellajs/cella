@@ -1,6 +1,6 @@
 import { collapseMotion } from '~/modules/common/motion-presets';
 
-/** `collapseMotion` for a menu list a hide or show moves rows into: it clips only while it opens or closes, so arriving rows stay visible. */
+/** Clips only while the list opens or closes: rows that a hide or show moves in stay visible. */
 export const menuListMotion = {
   ...collapseMotion,
   initial: { ...collapseMotion.initial, overflow: 'hidden' },
@@ -8,8 +8,8 @@ export const menuListMotion = {
   exit: { ...collapseMotion.exit, overflow: 'hidden' },
 };
 
-/** When a row a hide or show moves has nearly landed: motion's default layout transition is 0.45 s and ends slowly. */
+/** Motion's default layout transition is 0.45 s and ends slowly: a moved row is nearly in place at 0.3 s. */
 export const menuRowLandSeconds = 0.3;
 
-/** How long a row hidden into a closed menu list waits for it to open: its duration, plus the frames before it starts. */
+/** Wait for a closed list to open before a row hides into it; the 50 ms covers the frames before the open starts. */
 export const menuListOpenMs = collapseMotion.transition.duration * 1000 + 50;

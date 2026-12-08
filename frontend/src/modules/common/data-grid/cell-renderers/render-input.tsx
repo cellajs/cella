@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { cn } from '~/utils/cn';
 
-/** Drops the default focus ring and shadow: the grid cell draws focus, and the input stays flush with it. */
+/** Draws no focus ring or shadow: the grid cell draws focus. */
 export function EditCellInput({ className, type, ...props }: React.ComponentProps<'input'>) {
   return (
     <input

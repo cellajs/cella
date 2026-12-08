@@ -5,7 +5,7 @@ import { hasUntrustedMediaUrls } from 'shared/documents/validate-block-media-url
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
-/** Warns once per run of media the grammar refuses, which renders nothing: a collaborative save drops its address, any other save is refused. A clean document re-arms the warning. */
+/** Warns once while a document holds media the grammar refuses; a clean document re-arms the warning. */
 export function useUntrustedMediaWarning(ctx: MediaRefContext, collaborative: boolean) {
   const hasWarnedRef = useRef(false);
 

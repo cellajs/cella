@@ -4,15 +4,11 @@ import type { InviteOutcome } from 'sdk';
 import type { InviteForm } from '~/modules/user/invite-submit';
 import { isInviteEmail, parseInviteText } from '~/modules/user/invite-text';
 
-/**
- * Someone picked by name, so their chip shows the person, a restored draft too. The outcome is what the search's check
- * answered, which places them until the list's own check answers.
- */
+/** Someone picked by name; `outcome` from the search's check places them until the list's own check answers. */
 export type InvitePerson = { id: string; name: string; email: string; entityType: 'user'; thumbnailUrl?: string | null; outcome?: InviteOutcome };
 
 const shouldDirty = { shouldDirty: true };
 
-/** The addresses an invite holds, what was last added to them, and the text on its way in. */
 export function useInviteList(form: InviteForm) {
   const emails = useWatch({ control: form.control, name: 'emails' }) ?? [];
   const unparsed = useWatch({ control: form.control, name: 'unparsed' }) ?? [];
@@ -23,7 +19,7 @@ export function useInviteList(form: InviteForm) {
 
   const [last, setLast] = useState<{ address: string; repeat: boolean } | null>(null);
   const [typedInvalid, setTypedInvalid] = useState(false);
-  // Moves with each addition, which is when the open tile is worked out again.
+  // Bumps on each addition; the open tile is worked out again on each bump.
   const [revision, setRevision] = useState(0);
 
   const merge = (text: string, without?: string) => {
@@ -38,14 +34,14 @@ export function useInviteList(form: InviteForm) {
     return { parsed, newEmails };
   };
 
-  /** Adds any text. One address is reported on the line under the field; a list speaks through its tiles. */
+  /** Adds any text; only a single address sets `last`, which the line under the field reports. */
   const add = (text: string) => {
     const { parsed, newEmails } = merge(text);
     const single = parsed.emails.length === 1 && !parsed.unparsed.length;
     setLast(single ? { address: parsed.emails[0], repeat: !newEmails.length } : null);
   };
 
-  /** Moves a whole address out of the field and into the list. Answers false for a partial one, which stays and is marked. */
+  /** Moves a whole address from the field into the list; false for a partial address, which stays marked. */
   const commitTyped = (text?: string) => {
     const value = (text ?? form.getValues('typed') ?? '').trim();
     if (!value) return true;
@@ -58,7 +54,7 @@ export function useInviteList(form: InviteForm) {
     return true;
   };
 
-  /** Moves the paste box's text into the list. Answers false when it held any, so the list is checked before a send. */
+  /** Moves the paste box's text into the list; false when there was text: the list is checked before a send. */
   const commitPasted = () => {
     const text = form.getValues('pasted') ?? '';
     if (!text.trim()) return true;
@@ -67,7 +63,6 @@ export function useInviteList(form: InviteForm) {
     return false;
   };
 
-  /** A switch of mode adds a whole address and drops a partial one. Text in the paste box joins the list. */
   const leaveField = () => {
     commitTyped();
     commitPasted();
@@ -110,7 +105,6 @@ export function useInviteList(form: InviteForm) {
       form.setValue('people', others, shouldDirty);
       setLast(null);
     },
-    /** Replaces a near-miss with the corrected text. */
     fix: (address: string, text: string) => {
       if (text === address) return;
       merge(text, address);
@@ -122,7 +116,7 @@ export function useInviteList(form: InviteForm) {
       setTypedInvalid(false);
       setRevision((current) => current + 1);
     },
-    /** Empties the list but for these addresses, which a send could not send. */
+    /** Empties the list except for `addresses`, which a send could not send. */
     keep: (addresses: string[]) => {
       const people = (form.getValues('people') ?? []).filter(({ email }) => addresses.includes(email.toLowerCase()));
       form.setValue('emails', addresses, shouldDirty);

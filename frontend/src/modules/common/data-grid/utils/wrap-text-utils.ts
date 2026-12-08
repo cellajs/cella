@@ -1,15 +1,13 @@
 import type { CalculatedColumn, Column, Maybe } from '../types';
 
-/** Default line height in pixels for wrap-text row height calculation */
 const wrapTextLineHeight = 20;
 
-/** Default vertical padding per cell in pixels */
+/** Vertical cell padding in pixels. */
 const wrapTextPadding = 12;
 
 /** Approximate average glyph advance (px) for the grid body font at text-sm. */
 const avgCharWidth = 7;
 
-/** Horizontal inset (px) subtracted from a column's rendered width before wrapping. */
 const wrapTextHorizontalPadding = 8;
 
 const defaultMaxLines = 10;
@@ -17,17 +15,14 @@ const defaultMaxLines = 10;
 /** Quantize wrapped-row heights to improve grid-track compression and bound scroll jitter. */
 const heightTiers = [1, 2, 3, 4] as const;
 
-/** Resolve a wrapText value to a concrete max-lines number (0 = no wrapping). */
+/** Max wrapped lines; 0 means no wrapping. */
 export function resolveWrapTextLines(wrapText: Maybe<number | boolean>): number {
   if (wrapText === true) return defaultMaxLines;
   if (typeof wrapText === 'number' && wrapText >= 1) return Math.max(1, Math.floor(wrapText));
   return 0;
 }
 
-/**
- * Estimates wrapped lines from text length and rendered column width, so the budget follows resizing.
- * @public
- */
+/** @public Estimates wrapped lines from text length and rendered width: the estimate follows a resize. */
 export function estimateWrappedLines(
   textLength: number,
   width: number,
@@ -41,7 +36,6 @@ export function estimateWrappedLines(
   return Math.max(1, Math.ceil(textLength / charsPerLine));
 }
 
-/** Estimates content lines from explicit `\n` breaks, minimum 1. */
 function estimateTextLines(value: unknown): number {
   if (value == null) return 1;
   const str = String(value);
@@ -53,7 +47,6 @@ function estimateTextLines(value: unknown): number {
   return count;
 }
 
-/** Smallest height tier that is at least the given line count. */
 function snapToTier(lines: number): number {
   for (const tier of heightTiers) {
     if (lines <= tier) return tier;

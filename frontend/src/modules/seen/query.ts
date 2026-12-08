@@ -10,7 +10,7 @@ export function invalidateUnseenCounts(entityType: string): void {
   queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
 }
 
-/** Exact unseen counts per channel for menu badges; each response replaces all local deltas (`noteUnseenReconciled`). */
+/** Exact unseen counts per channel; each response replaces all local deltas. */
 export const unseenCountsQueryOptions = () =>
   queryOptions({
     queryKey: seenKeys.unseenCounts,
@@ -20,7 +20,7 @@ export const unseenCountsQueryOptions = () =>
       return counts;
     },
     staleTime: 60 * 1000,
-    // A badge that mounts keeps the counts it has: the app loader, catchup and window focus recount, and each recount can drop a delta that lands mid-read.
+    // A badge mount reads the cache: each recount can drop a delta that arrives during the read.
     refetchOnMount: false,
     refetchOnWindowFocus: true,
   });

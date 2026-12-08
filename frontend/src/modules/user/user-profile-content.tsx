@@ -10,7 +10,6 @@ interface UserProfileContentProps {
   isSheet?: boolean;
 }
 
-/** Hosts the `user.profile` slot. */
 export function UserProfileContent({ user, organizationId, isSheet = false }: UserProfileContentProps) {
   const tools = resolvePlacementList(slot, getTools(slot));
 

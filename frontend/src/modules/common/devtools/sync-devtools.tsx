@@ -105,17 +105,15 @@ function StatsView({ spans }: { spans: SpanData[] }) {
 
 const tabs = ['spans', 'stats'] as const;
 
-/** Dev-only floating panel for the sync flow: recent spans and their stats. */
 export function SyncDevtools({ onClose }: { onClose: () => void }) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>('spans');
   const [filter, setFilter] = useState('');
-  // Seeded from the buffer, so the first render is not empty before the subscription replays it
+  // Seeded from the buffer: the subscription replays the spans only after the first render
   const [spans, setSpans] = useState<SpanData[]>(getSpans);
 
   useEffect(() => subscribeToSpans(setSpans), []);
 
   return (
-    // A dark scope: the panel reads the dark tokens over either theme
     <div className="dark bg-background text-foreground fixed right-4 bottom-4 z-[99999] flex max-h-125 w-105 flex-col overflow-hidden rounded-lg border font-mono text-xs shadow-2xl">
       <div className="bg-card flex items-center justify-between border-b p-3">
         <div className="text-sm font-semibold">⚡ Sync devtools</div>

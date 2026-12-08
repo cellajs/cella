@@ -35,10 +35,7 @@ const subjects = [
   },
 ];
 
-/**
- * The current subject is expanded; its rows are active by section, falling back to 'overview' while the spy
- * has none, and rows of another subject never are.
- */
+/** The current subject is open and only its rows turn active; `overview` is active while the spy holds no section. */
 export const Legal: Story = {
   render: () => (
     <SpyPage ids={['overview', 'introduction', 'cookies']} aside={<LegalAside subjects={subjects} currentSubject={'terms' as LegalSubject} />} />
@@ -78,7 +75,7 @@ function LegalSpyPage() {
   return <SpyPage ids={legalIds} aside={<LegalAside subjects={subjects} currentSubject={'terms' as LegalSubject} />} />;
 }
 
-/** Away from its overview a subject click scrolls back there and keeps the subject open; at the overview it collapses. The chevron toggles without navigating. */
+/** A subject click scrolls up to the overview, and at the overview collapses the subject. The chevron only toggles. */
 export const LegalSubjectReclick: Story = {
   render: () => <LegalSpyPage />,
   play: async ({ canvasElement }) => {

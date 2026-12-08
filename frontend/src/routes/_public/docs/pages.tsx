@@ -7,7 +7,7 @@ import { PagesTable } from '~/modules/page/table/pages-table';
 import { pageHead } from '~/utils/app-title';
 import { stripForeignParams } from '~/utils/strip-foreign-params';
 
-/** The pages table is for signed-in editors: the one page under the public layout that needs a session. */
+/** The pages table is for signed-in editors: the only page under the public layout that needs a session. */
 export const Route = createFileRoute('/_public/docs/pages')({
   validateSearch: pagesRouteSearchParamsSchema,
   search: { middlewares: [stripForeignParams('operationTag', 'schemaTag', 'filter', 'orderBy')] },

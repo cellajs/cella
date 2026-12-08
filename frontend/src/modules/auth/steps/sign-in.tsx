@@ -79,7 +79,7 @@ export function SignInStep({ invitation }: { invitation?: TokenInvitation }) {
 
   const { mutate: sendLink, isPending: isSending } = useSendMagicLinkMutation();
 
-  // Without magic links a passkey signs in: the one the browser offers names the account.
+  // Without magic links a passkey signs in: the passkey the browser offers names the account.
   const onSubmit = () => {
     if (magicLinkEnabled) return sendLink({ email: form.getValues('email'), mode: restrictedMode ? 'neutral' : 'signin' });
     startMediation();
@@ -114,7 +114,7 @@ export function SignInStep({ invitation }: { invitation?: TokenInvitation }) {
 
       {restrictedMode && appConfig.has.selfRegistration && <LegalNotice mode="continue" />}
 
-      {/* Built at submit time: a handler that reads a ref, handed over during render, keeps the compiler off this step */}
+      {/* Built at submit time: a ref-reading handler passed during render opts this step out of the compiler */}
       {(passkeyEnabled || magicLinkEnabled) && (
         <form noValidate onSubmit={(event) => form.handleSubmit(onSubmit, defaultOnInvalid)(event)} className="flex flex-col gap-4">
           <EmailField control={form.control} hidden={!restrictedMode} />

@@ -7,25 +7,18 @@ import type { ItemData } from '~/query/basic/types';
 import { hasMutationOfRow, isQueued } from '~/query/offline/mutation-queue';
 
 /**
- * The cached row once a mutation of it settled. With no other mutation of the row queued, every field the stored row
- * carries replaces the cached one, so a remote edit kept from the cache while the mutation was pending arrives: the
- * server arbitrated the write by its stx. A Yjs-owned field stays as cached unless the server wrote it. With another
- * mutation of the row queued, only this mutation's fields and the stamps come from the response, so that mutation's
- * optimistic values survive until it settles in turn.
- * Returns the server entity when nothing is cached.
+ * With no other mutation of the row queued, the stored row wins, except a Yjs-owned field the server did not write.
+ * Otherwise only this mutation's fields and stamps are taken: a queued edit keeps its optimistic values.
  */
 export function mergeServerResponse<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(options: {
   queryClient: QueryClient;
   cached?: T;
   serverEntity: T;
   mutatedKeys: string[];
-  /**
-   * Per mutated key, the columns the server stamps when it stores the change (a flag's actor): taken from the response
-   * with it. A description brings its registered columns (`registerDescriptionColumns`).
-   */
+  /** Per mutated key, the columns the server stamps with that key, taken from the response along with it. */
   // A description entry is never read: the registered description columns decide what a description write derives.
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
-  /** Keys left as cached: fields the response does not carry, such as the stubbed relations of a lite response. A remote change of one arrives with the next read of the list. */
+  /** Fields the response lacks, left as cached: a remote change to them arrives with the next list read. */
   skipKeys?: string[];
 }): T {
   const { queryClient, cached, serverEntity, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;

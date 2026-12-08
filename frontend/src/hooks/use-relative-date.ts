@@ -14,7 +14,7 @@ const getDelay = (date: string, compact?: boolean) => {
 const describe = (date: string, options: DateMiniOptions) => ({ text: dateMini(date, options), kind: dateMiniKind(date, options) });
 
 /**
- * `useRelativeDate` with what the text is ("now", a count or a date), for a sentence that reads each its own way.
+ * `useRelativeDate` plus the text's `kind` ("now", a count or a date), for a sentence worded per kind.
  * @public
  */
 export const useRelativeTime = (date: string, { ago, compact }: DateMiniOptions = {}) => {
@@ -40,5 +40,4 @@ export const useRelativeTime = (date: string, { ago, compact }: DateMiniOptions 
   return time;
 };
 
-/** Relative date string that refreshes at 10s, 30s or 1h intervals, stops after a day unless compact, and follows the active language. */
 export const useRelativeDate = (date: string, options?: DateMiniOptions) => useRelativeTime(date, options).text;

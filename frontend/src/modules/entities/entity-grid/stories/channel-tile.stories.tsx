@@ -21,15 +21,14 @@ import { meKeys } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
 import { withApp } from '~/stories/with-app';
 
-/** The app's organization roles: previews show the most privileged, the stats count the default one, which most members hold. */
+/** Previews show the most privileged organization role; most members hold the default one. */
 const mostPrivileged = hierarchy.getMostPrivilegedRole('organization');
 const defaultRole = hierarchy.getDefaultRole('organization');
-// The tile counts the app's member-stat products, so the stories post what the app counts
 const postType = appConfig.memberStatProductTypes[0];
 
 const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, index) => ({ id: `user-${index}`, name, thumbnailUrl: null }));
 
-/** A row as a list answers it with `include=counts,members`: the counts and the previews of the most privileged role. */
+/** A row as a list answers it with `include=counts,members`. */
 const organization: ChannelTileEntity = {
   id: 'org-1',
   entityType: 'organization',
@@ -52,12 +51,11 @@ const organization: ChannelTileEntity = {
   },
 };
 
-/** The viewer's own memberships and invitations, as the me queries hold them. */
 const joined = { app: { queryData: [[meKeys.memberships, { results: [{ channelId: 'org-1', role: mostPrivileged } as MembershipBase] }]] } };
 const invited = { app: { queryData: [[meKeys.invites, { results: [{ entity: { id: 'org-1' } }] }]] } };
 const parent = { ...organization, id: 'org-parent', slug: 'contoso', name: 'Contoso' };
 
-/** The channel grid tile. Each part reads the row from `ChannelTileCard`; a module composes its own tile from them or renders the default. */
+/** Each part reads the row from `ChannelTileCard`; a module composes its own tile from the parts. */
 const meta = {
   title: 'entities/ChannelTile',
   component: ChannelTile,
@@ -117,7 +115,7 @@ export const Draft: Story = {
   },
 };
 
-/** Counts from a thousand up are compact, as in the table count columns, the +N bubble on the banner included. */
+/** Counts from a thousand up are compact, the +N bubble on the banner included. */
 export const LargeCounts: Story = {
   args: {
     entity: {
@@ -173,7 +171,7 @@ export const Composed: Story = {
   },
 };
 
-/** A banner-less row whose avatar and meta line come from the module, such as a container listing its child channels. */
+/** A banner-less row whose avatar and meta line come from the module. */
 export const Compact: Story = {
   render: ({ entity }) => (
     <ChannelTileCard entity={entity}>

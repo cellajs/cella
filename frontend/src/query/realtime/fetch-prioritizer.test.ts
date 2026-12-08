@@ -7,7 +7,6 @@ import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { syncStore } from '~/query/realtime/sync-store';
 
-// Mock the boundaries: fetch/invalidate, tiers, propagation, unseen recount, router.
 const fetchRangeAndPatch = vi.fn();
 const invalidateEntityListForOrg = vi.fn();
 vi.mock('~/query/realtime/cache-ops', () => ({
@@ -25,7 +24,7 @@ vi.mock('~/modules/seen/query', () => ({ invalidateUnseenCounts: (...a: unknown[
 vi.mock('~/query/offline/hlc', () => ({ sourceId: 'test-client' }));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
-// Node test env has no document: stubbed before query-client loads, installListeners wires the promote-on-observe path.
+// The node environment has no document: the stub lets `installListeners` add the promote-on-observe path.
 const documentListeners = new Map<string, () => void>();
 vi.stubGlobal('document', { addEventListener: (type: string, listener: () => void) => documentListeners.set(type, listener), hidden: false });
 
@@ -41,7 +40,7 @@ const onOpen = { min: Number.POSITIVE_INFINITY, max: Number.POSITIVE_INFINITY };
 const base = { productType: 'attachment' as const, organizationId: 'org-1', tenantId: 'tenant-1', channelId: null, path: 'org-1', hasCreates: false };
 const cursor = () => syncStore.getState().getOrgSeq('org-1', 'attachment');
 
-/** What the API client books when the read budget refuses a GET: the refusal names it with nothing left. */
+/** Books what the API client records for a 429 of the read budget, which reports no reads left. */
 const refuseReads = (seconds: number) =>
   recordReportedBudgets(
     new Response(null, {
@@ -55,7 +54,7 @@ describe('fetch-prioritizer', () => {
     vi.useFakeTimers();
     registerEntityQueryKeys('attachment', createEntityKeys('attachment'));
     syncStore.getState().reset();
-    // reachedSeq Infinity = full delivery (reaches any untilSeq) unless a test overrides it.
+    // A `reachedSeq` of Infinity delivers every range in full, unless a test overrides it.
     fetchRangeAndPatch.mockResolvedValue({ status: 'ok', items: [], reachedSeq: Number.POSITIVE_INFINITY });
     getSyncTier.mockReturnValue(background);
   });
@@ -71,10 +70,10 @@ describe('fetch-prioritizer', () => {
   it('reads a range from the cursor catchup keeps and settles one that came back short as one it could not fetch: rows patched, lists marked, cursor moved on', async () => {
     const syncedRows = vi.fn();
     const off = onSyncedRows(syncedRows);
-    // Catchup left the organization's cursor at 3; an org-homed row's notification names the organization as its channel.
+    // Catchup left the organization's cursor at 3; an org-homed row's change names the organization as its channel.
     syncStore.getState().setOrgSeq('org-1', 'attachment', 3);
 
-    // Seqs 4 and 5 were never notified, and the fetch delivers only up to 5 of the promised 7: the row at 7 changed again since.
+    // Seqs 4 and 5 were never announced, and the fetch reaches only 5 of the promised 7: the row at 7 changed again.
     const items = [{ id: 'a5' }];
     fetchRangeAndPatch.mockResolvedValue({ status: 'ok', items, reachedSeq: 5 });
     enqueueRange({ ...base, channelId: 'org-1', afterSeq: 5, untilSeq: 7 });
@@ -272,7 +271,7 @@ describe('fetch-prioritizer', () => {
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 8 }); // background tier: waits for the spread slot
     expect(fetchRangeAndPatch).not.toHaveBeenCalled();
 
-    // The channel view's view mounts: its list query gains an observer and the tier turns live.
+    // The channel view mounts: its list query gains an observer and the tier turns live.
     getSyncTier.mockReturnValue(viewing);
     const observer = new QueryObserver(queryClient, { queryKey: ['attachment', 'list', 'org-1'], queryFn: async () => [] });
     const unsubscribe = observer.subscribe(() => {});

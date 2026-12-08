@@ -14,7 +14,7 @@ const contentRoot = '/src/content/docs/';
 export const docRenderModes = ['default', 'overview', 'nodeOnly'] as const;
 export type DocRenderMode = (typeof docRenderModes)[number];
 
-/** Page layouts: `default` a reading column with the heading aside, `wide` the full frame and no aside, for a table appendix. */
+/** `default` is a reading column with the heading aside; `wide` fills the frame without an aside. */
 const docLayouts = ['default', 'wide'] as const;
 type DocLayout = (typeof docLayouts)[number];
 
@@ -41,7 +41,7 @@ const docsSectionIds = ['apiReference', 'pages', 'links'] as const;
 
 const docsSectionSchema = z.object({ id: z.enum(docsSectionIds), label: z.string().min(1), visible: z.boolean().default(true) });
 
-/** Global docs config, authored as the content root `index.mdx` frontmatter; tiles and sections render in array order. */
+/** Authored as the frontmatter of the content root's `index.mdx`; tiles and sections render in array order. */
 const docsConfigSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
@@ -56,7 +56,6 @@ const docsConfigSchema = z.object({
 type DocsConfig = z.infer<typeof docsConfigSchema>;
 export type DocsTile = z.infer<typeof docsTileSchema>;
 
-// Fallback for a content root without an index.mdx: warn and keep docs rendering with default section labels.
 const defaultDocsConfig: DocsConfig = {
   title: 'Docs',
   description: undefined,
@@ -69,7 +68,7 @@ const defaultDocsConfig: DocsConfig = {
   ],
 };
 
-/** Field names (`id`, `parentId`, `name`, `displayOrder`) match the page entity shape the sidebar and tree helpers expect. */
+/** `id`, `parentId`, `name` and `displayOrder` match the page entity shape the sidebar and tree helpers expect. */
 export type DocPage = {
   id: string;
   parentId: string | null;
@@ -87,10 +86,9 @@ export type DocPage = {
   headings: DocHeading[];
 };
 
-/** The page's own spy section, current until the first heading; heading slugs hold no slash, so this id never clashes with one. */
+/** The page's own spy section, current until the first heading. The slash keeps this id apart from heading slugs. */
 export const pageSectionId = 'page/intro';
 
-/** File path to slug: `architecture/index.md` becomes `architecture`. */
 export function pathToSlug(path: string): string {
   const slug = path
     .slice(contentRoot.length)
@@ -106,7 +104,7 @@ function parseIndex(index: DocsIndex): { pages: DocPage[]; config: DocsConfig | 
   const parsed: { slug: string; path: string; meta: z.infer<typeof frontmatterSchema>; headings: DocHeading[] }[] = [];
   let config: DocsConfig | null = null;
 
-  // Frontmatter and headings come from a build-time index (vite/docs-frontmatter.ts); importing page modules for it would pull every page body into this chunk.
+  // Reads a build-time index: importing the page modules would pull every page body into this chunk.
   for (const [path, entry] of Object.entries(index)) {
     const slug = pathToSlug(path);
     if (!slug) {
@@ -145,23 +143,21 @@ if (!initial.config) console.warn('Docs content: no root index.mdx found; using 
 
 export const docsConfig: DocsConfig = initial.config ?? defaultDocsConfig;
 
-/** The page index; in development the dev server's `docs:index` event swaps it in place after a page edit. */
 const useDocsIndexStore = create(() => indexState(initial.pages));
 
 let loaders = loadersFrom(docComponentModules);
 
 if (import.meta.hot) {
   import.meta.hot.on('docs:index', (index: DocsIndex) => useDocsIndexStore.setState(indexState(parseIndex(index).pages)));
-  // Adding, moving or removing a page changes the glob; accepting the update here keeps it from reloading the app
+  // A page added, moved or removed changes the glob: accepting the update here avoids a full reload
   import.meta.hot.accept('~/modules/page/doc-components', (module) => {
     if (module) loaders = loadersFrom(module.docComponentModules);
   });
 }
 
-/** All docs pages, sorted by display order, drafts and hidden pages included. */
+/** Drafts and hidden pages included. */
 export const useDocPages = () => useDocsIndexStore((state) => state.pages);
 
-/** The pages the sidebar, the search and the child page lists show: no drafts, no hidden pages. */
 export const useVisibleDocPages = () => useDocsIndexStore((state) => state.visiblePages);
 
 export const useDocPage = (slug: string) => useDocsIndexStore((state) => state.pages.find((page) => page.id === slug));
@@ -169,14 +165,14 @@ export const useDocPage = (slug: string) => useDocsIndexStore((state) => state.p
 export const useChildDocPages = (slug: string) =>
   useDocsIndexStore(useShallow((state) => state.visiblePages.filter((page) => page.parentId === slug)));
 
-/** The current pages outside React; a component reads them through the hooks above to follow an edit. */
+/** For code outside React: a component uses the hooks above to follow an edit. */
 export const getDocPages = () => useDocsIndexStore.getState().pages;
 
 export const getVisibleDocPages = () => useDocsIndexStore.getState().visiblePages;
 
 export const getDocPage = (slug: string): DocPage | undefined => getDocPages().find((page) => page.id === slug);
 
-// Resolved ahead of render (docs route loader) so the body renders synchronously: a fresh Suspense boundary commits its fallback for a frame even on a cached chunk.
+// Resolved ahead of render: a fresh Suspense boundary commits its fallback for a frame, even on a cached chunk.
 const resolvedComponents = new Map<string, ComponentType>();
 const lazyComponents = new Map<string, ComponentType>();
 
@@ -190,7 +186,7 @@ export async function ensureDocPageComponent(slug: string): Promise<ComponentTyp
   return component;
 }
 
-/** The page body: the one a docs route loader resolved, else a lazy import kept per slug so its identity holds across renders. */
+/** Without a resolved body, makes a lazy import, kept per slug so its identity holds across renders. */
 export function getDocPageComponent(slug: string): ComponentType | null {
   const component = lazyComponents.get(slug) ?? resolvedComponents.get(slug);
   if (component) return component;

@@ -10,7 +10,6 @@ import { useUIStore } from '~/modules/ui/ui-store';
 
 const slot = 'account.preferences';
 
-/** Light and dark as one choice; the moon fills while dark is picked. */
 function ModeControl() {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);
@@ -36,7 +35,6 @@ function ModeControl() {
   );
 }
 
-/** The appearance controls, then a group per tool of the `account.preferences` slot. */
 export function PreferencesContent() {
   const { t } = useTranslation();
 
@@ -49,7 +47,7 @@ export function PreferencesContent() {
   const { mutate: updateSelf } = useUpdateSelfMutation();
   const tools = resolvePlacementList(slot, getTools(slot));
 
-  // Applied before the round trip, so the page answers the switch at once; the column is what makes it follow the user.
+  // Set locally first: the page answers at once. The `contrast` column makes the choice follow the user.
   const handleContrastChange = (checked: boolean) => {
     const next = checked ? 'more' : 'system';
     setContrast(next);
@@ -85,7 +83,6 @@ export function PreferencesContent() {
   );
 }
 
-/** The indicators of the `account.preferences` slot's tools, for the closed panel's toggle. */
 export function PreferencesIndicators() {
   return resolvePlacementList(slot, getTools(slot)).map(
     (tool) =>

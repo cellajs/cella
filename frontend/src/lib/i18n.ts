@@ -8,7 +8,7 @@ import { env } from '~/env';
 import { lazyLocaleBackend, locales } from '~/lib/i18n-locales';
 import { formErrorMessage } from '~/utils/form-error-message';
 
-/** i18n options: bundled preload for the default language, lazy hashed chunks for the rest. */
+/** Bundles the default language; the others load as lazy hashed chunks. */
 const initOptions: InitOptions = {
   resources: locales,
   debug: env.VITE_DEBUG_I18N,
@@ -27,7 +27,7 @@ const initOptions: InitOptions = {
     transDefaultProps: { tOptions: { interpolation: { escapeValue: true } } },
   },
   defaultNS: 'c',
-  // Locale files are flat, and a dot belongs to the key (`docs` and `docs.openapi_specification` are both keys)
+  // Locale files are flat: a dot is part of the key
   keySeparator: false,
 };
 
@@ -41,5 +41,5 @@ i18n.on('languageChanged', (language) => {
 i18n.init(initOptions);
 addI18nFormatters(i18n.services.formatter);
 
-// Every validation message in the user's language and in plain words; a message set on a schema still wins.
+// A message set on a schema still wins.
 z.config({ customError: formErrorMessage });

@@ -9,54 +9,53 @@ export type DropdownData = {
   triggerId: string;
   triggerRef: TriggerRef;
   align?: 'start' | 'center' | 'end';
-  /** 'menu': Base UI's Menu (roving focus, arrow keys, typeahead); 'panel' (default): a Popover with a focus trap for arbitrary content. */
+  /** 'menu' is Base UI's Menu with arrow keys and typeahead; 'panel' (default) is a Popover with a focus trap. */
   kind?: DropdownKind;
   /** Bypass the 300ms "reopen with same triggerId" guard, for openers with no click to debounce. */
   programmatic?: boolean;
-  /** Extra classes merged onto a 'menu' popup, e.g. to widen its default min-width. */
+  /** Merged onto a 'menu' popup only. */
   popupClassName?: string;
-  /** Names what the dropdown acts on above its rows in the mobile drawer; the desktop popup opens beside its trigger and shows none. */
+  /** Names what the dropdown acts on, above its rows in the mobile drawer; the desktop popup shows none. */
   lead?: ReactNode;
-  /** Runs once when this dropdown leaves the screen: dismissed, toggled closed by its trigger, or replaced by another. */
+  /** Runs once when the dropdown closes, also when another dropdown replaces it. */
   onClose?: () => void;
 };
 
 export type InternalDropdown = DropdownData & {
   key: number;
   content: ReactNode;
-  /** The contents `push` stepped away from, newest last; `back` returns to it. */
+  /** Contents `push` replaced, newest last; `back` returns to the newest. */
   history: ReactNode[];
-  /** The trigger's accessible name at open time; names the mobile drawer that stands in for the dropdown. */
+  /** The trigger's accessible name, read at open time. */
   triggerLabel?: string;
   align: 'start' | 'center' | 'end';
   kind: DropdownKind;
 };
 
-/** How long (ms) a trigger shows that the action picked from its dropdown worked. */
+/** How long a trigger shows its done mark, in ms. */
 const doneDuration = 1400;
 
 interface DropdownStoreState {
   dropdown: InternalDropdown | null;
   lastRemovedTriggerId: string | null;
   lastRemovedAt: number;
-  /** The trigger of a dropdown closed by an action that worked, e.g. a copy, and what to confirm there. */
+  /** The trigger and confirmation label of a dropdown action that worked, e.g. a copy. */
   done: { trigger: HTMLElement; label: string; open: boolean; key: number } | null;
 
   create: (content: ReactNode, data: DropdownData) => string | number;
   update: (updates: Partial<InternalDropdown>) => void;
-  /** Shows `content` in the open dropdown, e.g. a confirmation in place of its menu; `back` returns to what it replaced. */
+  /** Shows `content` in the open dropdown; `back` returns to the content it replaced. */
   push: (content: ReactNode) => void;
-  /** Returns to what the last `push` replaced, or closes the dropdown when nothing was. */
   back: () => void;
   remove: () => void;
-  /** Closes the dropdown after the action picked from it worked: its trigger shows a check and a `label` tip for a moment. */
+  /** Closes the dropdown after its action worked; the trigger shows a check and a `label` tip for a moment. */
   complete: (label: string) => void;
   get: () => InternalDropdown | null;
 }
 
 let doneTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Keeps the mark with `open: false`, so the tip can animate out from its trigger. */
+/** Keeps `done` with `open: false`: the tip animates out from its trigger. */
 function endDone() {
   clearTimeout(doneTimer);
   const { done } = useDropdowner.getState();
@@ -84,7 +83,6 @@ export const useDropdowner = create<DropdownStoreState>((set, get) => ({
     endDone();
     current?.triggerRef.current?.removeAttribute('data-dropdowner-active');
 
-    // The same trigger toggles the dropdown closed
     if (current?.triggerId === data.triggerId) {
       get().remove();
       return data.id;
@@ -150,17 +148,15 @@ export const useDropdowner = create<DropdownStoreState>((set, get) => ({
   get: () => get().dropdown,
 }));
 
-/** Closes the dropdown unless it was already swapped for another (e.g. a menu item opening a confirmation panel). */
 export function removeIfCurrent(key: number) {
   if (useDropdowner.getState().dropdown?.key === key) useDropdowner.getState().remove();
 }
 
-/** Steps back in the dropdown unless it was already swapped for another. */
 export function backIfCurrent(key: number) {
   if (useDropdowner.getState().dropdown?.key === key) useDropdowner.getState().back();
 }
 
-/** Whether a dropdown is open: an overlay under it then ignores outside presses, which belong to the dropdown. */
+/** While a dropdown is open, an overlay under it ignores outside presses: they belong to the dropdown. */
 export const isDropdownOpen = () => !!useDropdowner.getState().dropdown;
 
 export { useDropdowner as dropdowner };

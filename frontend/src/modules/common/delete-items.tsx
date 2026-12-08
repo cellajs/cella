@@ -11,17 +11,16 @@ export interface DeleteItemsProps<TItem, TVariables> {
   mutation: { mutate: (variables: TVariables, options?: { onSuccess: () => void }) => void; isPending: boolean };
   toVariables: (items: TItem[]) => TVariables;
   callback?: (args: CallbackArgs<TItem[]>) => void;
-  /** E.g. `c:project`: names the act ("Delete projects") and, unless `optimistic`, the success toast. */
+  /** Names the act and, unless `optimistic`, the success toast. */
   resource?: TKey;
   /** Interpolated with `resource`, e.g. `c:remove_resource`. */
   label?: TKey;
   /** The default steps back and leaves `callback` unreported, so a selection survives. */
   onCancel?: () => void;
-  /** For a delete that queues offline: finish right after `mutate`, and allow the press offline. Without it, an offline press is refused. */
+  /** For a delete that queues offline: finishes right after `mutate` and allows the press offline. */
   optimistic?: boolean;
 }
 
-/** Delete confirmation for a list of items: on success it closes its dropdown or dialog and reports the items to `callback`. */
 export function DeleteItems<TItem, TVariables>(props: DeleteItemsProps<TItem, TVariables>) {
   const { items, callback, mutation, resource, label, onCancel } = props;
   const { t } = useTranslation();

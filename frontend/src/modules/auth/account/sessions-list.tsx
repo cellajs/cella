@@ -23,7 +23,7 @@ export function SessionsList() {
   const rank = (session: Session) => (session.current ? 0 : isCurrentDevice(session) ? 1 : 2);
   const sessions = liveSessions.sort((a, b) => rank(a) - rank(b));
 
-  // Revoked and expired sessions of the last 30 days, the most recently ended first.
+  // Revoked and expired sessions of the last 30 days.
   const endedAt = (session: Session) => new Date(sessionEndedAt(session)).getTime();
   const history = allSessions.filter((session) => !isLiveSession(session)).sort((a, b) => endedAt(b) - endedAt(a));
 

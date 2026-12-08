@@ -29,7 +29,7 @@ const singleSeriesConfig = {
   other: { label: 'Other', color: 'var(--chart-5)' },
 } satisfies ChartConfig;
 
-/** Beautiful charts. Built using Recharts. Copy and paste into your apps. */
+/** Charts built on Recharts. */
 const meta = {
   title: 'ui/Chart',
   component: ChartContainer,
@@ -83,7 +83,7 @@ export const StackedBarChart: Story = {
   ),
 };
 
-/** Combine multiple Line components to create a single line chart. */
+/** Combine multiple Line components in one line chart. */
 export const MultiLineChart: Story = {
   args: { config: multiSeriesConfig },
   render: (args) => (

@@ -31,7 +31,7 @@ describe('useResolvedAttachments', () => {
   });
 
   it('reads as loading, not as not found, when a fetched row brings the keys an id-only item lacked', async () => {
-    // Only a row with storage keys has a cloud URL: an id alone resolves to nothing, as on a cold dialog open.
+    // Only a row with storage keys has a cloud URL: an id alone resolves to nothing.
     resolveAttachmentUrl.mockImplementation(async (_id: string, meta: unknown) => (meta ? { url: 'https://cdn.test/a', isLocal: false } : null));
     root = createRoot(document.createElement('div'));
 

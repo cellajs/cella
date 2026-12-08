@@ -6,12 +6,12 @@ import { isFilterSegment } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { defaultStaleTime, queryClient } from '~/query/query-client';
 
-/** Memberships the caller's own requests answered with, each until the time its echo on the stream stops counting. */
+/** Membership ids the caller's own requests returned, each with the time its stream echo stops counting. */
 const ownWrites = new Map<string, number>();
 // An echo arrives within a second or two; a later signal may be someone else's change to the same membership
 const ownWriteMs = 10_000;
 
-/** Notes a membership the caller's own request answered with and put in the cache: its echo on the stream refetches nothing. */
+/** The stream echo of a membership the caller's own request put in the cache refetches nothing. */
 export function noteOwnMembershipWrite(id: string): void {
   const now = Date.now();
   for (const [noted, until] of ownWrites) {
@@ -27,21 +27,19 @@ export function isOwnMembershipEcho(id: string): boolean {
   return until !== undefined && until > Date.now();
 }
 
-/** Marks every cached channel detail, to be read again when next shown. */
 export function markChannelDetailsStale(): void {
   for (const channelType of appConfig.channelEntityTypes) {
     queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === channelType && query.queryKey[1] === 'detail', refetchType: 'none' });
   }
 }
 
-/** Refetches where shown, else marks, every list of `channelType`; nothing for a type without registered query keys. */
 export function invalidateChannelList(channelType: ChannelEntityType): void {
   if (!hasEntityQueryKeys(channelType)) return;
   // The `list` prefix covers every filtered list variant for this channel type.
   queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(channelType).list.base, refetchType: 'active' });
 }
 
-/** Member lists and pending invitation lists, of one organization or, without one, of all. */
+/** Member and pending invitation lists of one organization, or of all when `organizationId` is null. */
 export function invalidateMemberQueries(organizationId: string | null): void {
   for (const queryKey of [memberQueryKeys.list.base, ['invites', ...memberQueryKeys.list.base]]) {
     queryClient.invalidateQueries({
@@ -60,7 +58,7 @@ const isInOrganization = (data: unknown, organizationId: string) =>
   'id' in data &&
   (data.id === organizationId || ('organizationId' in data && data.organizationId === organizationId));
 
-/** Channel details of one organization or, without one, of all, whose membership counts CDC writes after the REST answer. */
+/** Null `organizationId` means all; CDC writes a detail's membership counts after the REST answer. */
 export function invalidateChannelDetails(organizationId: string | null): void {
   for (const channelType of appConfig.channelEntityTypes) {
     if (!hasEntityQueryKeys(channelType)) continue;
@@ -72,12 +70,7 @@ export function invalidateChannelDetails(organizationId: string | null): void {
   }
 }
 
-/**
- * Refetches where shown, else marks, the lists of the channel types below the organization, and the details of the
- * named channels and of the channels inside them, after a change that reaches into them, such as an archive or an
- * arrangement of their pages. Each list and detail once, however many channels are named. A named organization's
- * detail is among them, and its lists are the caller's to refresh.
- */
+/** Refreshes each list and detail once, however many channels are named; organization lists are the caller's. */
 export function invalidateChannelsInside(...channelIds: string[]): void {
   for (const channelType of hierarchy.channelTypes) {
     if (channelType !== 'organization') invalidateChannelList(channelType);
@@ -90,12 +83,11 @@ export function invalidateChannelsInside(...channelIds: string[]): void {
   }
 }
 
-/** useMenu rebuilds on this. */
 export function invalidateMemberships(): void {
   queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
 }
 
-/** `query` deduplicates against an in-flight listMyMemberships, which invalidateQueries would not, avoiding a redundant fetch on app init. */
+/** `query` joins an in-flight `listMyMemberships` read, unlike `invalidateQueries`: no second fetch on app init. */
 export function fetchMemberships(): Promise<unknown> {
   // A catchup within the stale time of the route loader's read fetches nothing.
   return queryClient.query({ ...myMembershipsQueryOptions(), staleTime: defaultStaleTime });

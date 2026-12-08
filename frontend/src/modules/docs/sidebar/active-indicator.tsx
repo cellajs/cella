@@ -1,6 +1,6 @@
 import { IndicatorBar } from '~/modules/common/spy-nav-item';
 
-// A CSS variable, so the bar follows the row height `sidebarLeafClass` sets for each screen; rem scales with the root font size
+// Mirrors the row height `sidebarLeafClass` sets per screen; rem scales with the root font size
 const rowHeightClass = '[--leaf-row:2rem] no-focus-ring:[--leaf-row:2.25rem]';
 const height = '1rem';
 // Centred on a row, below the list's `py-1`
@@ -19,7 +19,7 @@ interface ActiveIndicatorProps {
 export function ActiveIndicator({ activeIndex, layoutId, isMobile }: ActiveIndicatorProps) {
   if (activeIndex < 0) return null;
   const rowOffset = `${activeIndex} * var(--leaf-row)`;
-  // A transform transition stays on the compositor, where a `top` transition relayouts every frame
+  // A transform transition runs on the compositor; a `top` transition relayouts every frame
   const style = isMobile ? { top: barTop, height, transform: `translateY(calc(${rowOffset}))` } : { top: `calc(${barTop} + ${rowOffset})`, height };
 
   return (

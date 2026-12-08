@@ -5,7 +5,7 @@ import type { TKey } from '~/lib/i18n-locales';
 
 export type SheetTab = { id: string; label: TKey; element: ReactNode };
 
-// The underline glides to the pressed tab once that tab's content has started to render
+// The underline glides after the pressed tab's content starts to render
 const glideTransition = { type: 'spring', duration: 0.4, bounce: 0, delay: 0.1 } as const;
 
 export function SheetTabs({ tabs }: { tabs: SheetTab[] }) {
@@ -13,7 +13,7 @@ export function SheetTabs({ tabs }: { tabs: SheetTab[] }) {
   const layoutId = useId();
   const { t } = useTranslation();
 
-  // The id, so a sheet update that passes new tabs shows their element
+  // Stores the id: when a sheet update passes new tabs, the current tab shows the new element
   const [currentId, setCurrentId] = useState(tabs[0].id);
   const currentTab = tabs.find((tab) => tab.id === currentId) ?? tabs[0];
 

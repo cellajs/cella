@@ -1,6 +1,6 @@
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
-/** A measured height within this of the height already assumed is subpixel noise (zoom, rounding), not a resize. */
+/** A height change below this many pixels is subpixel noise (zoom, rounding), not a resize. */
 const heightTolerance = 0.5;
 
 /** aria-rowindex of the first row: 1-based, after the header row. */
@@ -25,10 +25,7 @@ interface HeightCache {
 
 const sameKeys = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((key, index) => Object.is(key, b[index]));
 
-/**
- * Measures rendered rows, so a row that grew past its estimate keeps that height once it leaves the render window.
- * Otherwise its track falls back to the estimate and every row below it jumps while scrolling.
- */
+/** Keeps a row's measured height after it leaves the render window: the estimate would make rows below it jump. */
 export function useMeasuredRowHeights<R>({ gridRef, rows, rowHeight, enabled, getRowKey, resetKeys }: MeasuredRowHeightsArgs<R>) {
   const [cache, setCache] = useState<HeightCache>(() => ({ resetKeys, heights: new Map() }));
   const heights = sameKeys(cache.resetKeys, resetKeys) ? cache.heights : null;
@@ -83,7 +80,7 @@ export function useMeasuredRowHeights<R>({ gridRef, rows, rowHeight, enabled, ge
     };
   }, [enabled]);
 
-  // Rendered rows change on every scroll step, so this syncs the observed set after each commit
+  // Runs after every commit: rendered rows change on every scroll step.
   useLayoutEffect(() => {
     const grid = gridRef.current;
     const observer = observerRef.current;

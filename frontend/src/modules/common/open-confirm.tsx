@@ -57,7 +57,6 @@ export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
     triggerRef: { current: trigger },
     align: options.align ?? 'end',
     kind: 'menu',
-    // A wide trigger, such as a tile's full-width button, gets a confirmation as wide as itself
     popupClassName: 'min-w-(--anchor-width)',
   });
 }
@@ -72,11 +71,11 @@ interface DeleteDialogOptions {
   content: ReactNode;
   /** Replaces "Delete 3 projects". */
   title?: ReactNode;
-  /** Replaces the counted question, e.g. a `NamedText` that lists the items. */
+  /** Replaces the counted question. */
   description?: ReactNode;
 }
 
-/** Opens a dialog that confirms deleting `count` items: "Delete 3 projects". From a selection bar it docks in the bar's place. */
+/** From a selection bar, the dialog docks in the bar's place. */
 export function openDeleteDialog({ id, triggerRef, resource, count, content, title, description }: DeleteDialogOptions) {
   const resourceName = i18n.t(resource, { count });
   const dock = triggerRef.current?.closest('[data-selection-bar]') ? 'bottom' : undefined;

@@ -5,18 +5,17 @@ import { ensureDocPageComponent, getDocPage } from '~/modules/page/content';
 import { RouteNotFoundComponent } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
-/** The splat param is the page slug and may contain slashes (e.g. architecture/sync-engine). */
+/** The splat param is the page slug, which may contain slashes. */
 export const Route = createFileRoute('/_public/docs/page/$')({
   // Resolve code-split MDX before mount to avoid a fallback flash.
   loader: async ({ params }) => {
     await ensureDocPageComponent(params._splat ?? '');
   },
-  // Title/description resolve synchronously from the docs metadata index (frontmatter)
   head: ({ params }) => {
     const page = getDocPage(params._splat ?? '');
     return pageHead(page?.name ?? i18n.t('c:docs'), page?.description);
   },
-  // The page throws `notFound()` for a slug the index has no page for; declared here, it renders inside the docs layout
+  // The page throws `notFound()` for an unknown slug; declared here, the notice renders inside the docs layout
   notFoundComponent: RouteNotFoundComponent,
   component: DocsPageComponent,
 });

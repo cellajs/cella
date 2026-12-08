@@ -5,7 +5,7 @@ interface ExternalArrowProps {
   className?: string;
 }
 
-/** The arrow after an external link's text; it brightens while its `group/external-link` ancestor is hovered. */
+/** Brightens on hover only inside a `group/external-link` ancestor. */
 export function ExternalArrow({ className }: ExternalArrowProps) {
   return <ArrowUpRightIcon className={cn('text-primary -mt-2 ml-1 inline-block opacity-50 group-hover/external-link:opacity-100', className)} />;
 }

@@ -40,8 +40,6 @@ export interface PendingEvent {
   xid: number;
   /** On a channel delete: per channel key, the counts its cascaded rows take off; their own deletes are not kept. */
   cascadeCounts?: CounterDeltas;
-  /** On the delete of a channel below the organization: the users whose memberships of that channel cascaded. */
-  formerMemberIds?: string[];
   /** The row's `seq` after its flush, read back on redelivery; absent for a hard delete or a row deleted meanwhile. */
   seq?: number;
   result: ParseMessageResult;

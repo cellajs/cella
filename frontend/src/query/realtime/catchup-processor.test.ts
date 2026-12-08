@@ -4,7 +4,6 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// Real builder and resolvers over a synthetic sub-org hierarchy; only the app-bound config and hierarchy singletons are replaced.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -32,7 +31,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// Real propagation, observed: the deferral tests assert when it runs relative to the delta fetch.
+// The deferral tests assert when propagation runs relative to the delta fetch.
 const propagateEmbeddingsSpy = vi.fn();
 vi.mock('~/query/realtime/propagation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/query/realtime/propagation')>();
@@ -57,7 +56,7 @@ vi.mock('~/query/basic/org-tenant-ids', () => ({
 }));
 
 vi.mock('~/query/realtime/sync-priority', () => ({
-  // Viewing tier by default, so catchup flushes inline through the fetch prioritizer.
+  // Viewing tier by default: catchup flushes inline.
   getSyncTier: vi.fn(() => ({ min: 0, max: 0 })),
   isViewingChannel: () => true,
 }));
@@ -88,12 +87,11 @@ defineFrontendModule({
   signals: { 'channel.deleted': channelDeleted },
 });
 
-// The real fetch prioritizer holds module state (dirty map, timer), cleared between tests.
+// The fetch prioritizer holds module state, cleared between tests.
 afterEach(() => resetFetchPrioritizer());
 // A device that caught up before, unless a case starts from a fresh store.
 beforeEach(() => syncStore.getState().markCaughtUp());
 
-/** The org-wide range fetch request for org-1 the catchup should make. */
 const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   organizationId: 'org-1',
   tenantId: 'tenant-1',
@@ -101,14 +99,12 @@ const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   query: { afterSeq, untilSeq, maxPageSize: syncChunkSize },
 });
 
-/** Views-contract response with one org view answer for attachment. */
 const okViewResponse = (frontier: number): CatchUpMyStreamResponse => ({
   organizations: {},
   views: [{ organizationId: 'org-1', productType: 'attachment', status: 'ok', frontier }],
   generation: 1,
 });
 
-/** The org-1 list mounted, as on screen, counting the list requests it sends. */
 const observeList = (queryKey: readonly unknown[]) => {
   const listFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
   const unsubscribe = new QueryObserver(queryClient, { queryKey, queryFn: listFetch, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
@@ -148,7 +144,7 @@ describe('catchup processor (view-driven)', () => {
     expect(queryClient.getQueryData(keys.list.org('org-1'))).toMatchObject({ results: [{ id: 'attachment-1', name: 'fresh' }] });
   });
 
-  // A cascaded delete stamps no seq, so a read of the range never reaches a frontier row that left with its channel.
+  // A cascaded delete stamps no seq: a range read never reaches a frontier row that left with its channel.
   it('must not hold the cursor at a frontier no fetch can deliver: the next catchup fetches nothing', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-6', organizationId: 'org-1', seq: 6 }], totalSize: 1 }));
@@ -168,7 +164,7 @@ describe('catchup processor (view-driven)', () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'renamed', seq: 43 }], totalSize: 1 }));
     registerEntityQueryKeys('attachment', keys, rangeFetch);
-    // A fresh profile. The route loader was first: its rows are from before the subscription, so the frontier cannot vouch for them.
+    // A fresh profile whose route loader read before the subscription: the frontier cannot vouch for its rows.
     syncStore.getState().reset();
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'loaded' }], totalSize: 1 });
 
@@ -209,14 +205,14 @@ describe('catchup processor (view-driven)', () => {
   });
 
   it("moves an opaque view's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it names", async () => {
-    // The config embeds labels in attachments; a label view the server answers opaque. Labels exist only in that config, hence the cast.
+    // Labels exist only in the mocked config's embeddings, hence the cast.
     const label = 'label' as ProductEntityType;
     const labelKeys = createEntityKeys<Record<string, never>>(label);
     const attachmentKeys = createEntityKeys<Record<string, never>>('attachment');
     registerEntityQueryKeys(label, labelKeys, vi.fn());
     registerEntityQueryKeys('attachment', attachmentKeys, vi.fn());
     syncStore.getState().setOrgSeq('org-1', label, 4);
-    // What the cache held before: the host's copy of the label and the label's detail, both from before the rename.
+    // The host's copy of the label and the label's detail, both from before the rename.
     queryClient.setQueryData(attachmentKeys.list.org('org-1'), {
       results: [{ id: 'att-1', organizationId: 'org-1', labels: [{ id: 'label-1', name: 'old' }] }],
       totalSize: 1,
@@ -230,7 +226,7 @@ describe('catchup processor (view-driven)', () => {
     });
 
     expect(syncStore.getState().getOrgSeq('org-1', label)).toBe(9);
-    // Nothing fetched the renamed label: past the moved cursor no later read would name it, so its copies are marked here.
+    // Nothing fetched the renamed label and no read past the moved cursor names it: its copies are marked here.
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(labelKeys.detail.byId('label-1'))?.isInvalidated).toBe(true);
   });
@@ -245,7 +241,6 @@ describe('catchup after the server rebuilt its sync books', () => {
     vi.clearAllMocks();
   });
 
-  /** A store of generation 1 whose cursor of the old books is 40, with the list on screen and a detail cached. */
   const startOnOldBooks = () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
@@ -253,7 +248,7 @@ describe('catchup after the server rebuilt its sync books', () => {
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys('attachment', keys, rangeFetch);
     syncStore.getState().adoptGeneration(1, 0);
-    // Sequence values were handed out again after the rebuild: 40 says nothing about the books the frontier 12 belongs to.
+    // Sequence values restart after a rebuild: 40 says nothing about the books the frontier 12 belongs to.
     syncStore.getState().setOrgSeq('org-1', 'attachment', 40);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 });
     queryClient.setQueryData(keys.detail.byId('attachment-1'), { id: 'attachment-1', organizationId: 'org-1', name: 'stale' });
@@ -302,7 +297,7 @@ describe('catchup after the device was away longer than the activity window', ()
     vi.clearAllMocks();
   });
 
-  // The server removes tombstones older than the deleted-items period, so a range from a cursor that old can miss deletes.
+  // The server removes tombstones past the deleted-items period: a range from a cursor that old can miss deletes.
   it('must not fetch a range from its old cursor: it refetches what is cached once, at once, and takes the frontier as its baseline', async () => {
     vi.useFakeTimers();
     const keys = createEntityKeys<Record<string, never>>('attachment');
@@ -387,7 +382,6 @@ describe('a versioned signal heard live', () => {
     vi.clearAllMocks();
   });
 
-  /** A catchup answer that holds only the organization's version of `channel.deleted`. */
   const signalsAnswer = (version: number): CatchUpMyStreamResponse => ({
     organizations: { 'org-1': { signals: { 'channel.deleted': version } } },
     views: [],
@@ -445,7 +439,7 @@ describe('a versioned signal heard live', () => {
 });
 
 describe('catchup processor: a new generation', () => {
-  /** A tab's visibility, as `document.hidden` reports it; the node environment has no document, so one is stood in. */
+  /** The node environment has no document: a stand-in reports the tab's `document.hidden`. */
   const tab = (() => {
     const listeners = new Set<() => void>();
     const doc = {
@@ -476,7 +470,6 @@ describe('catchup processor: a new generation', () => {
     syncStore.getState().reset();
   });
 
-  /** A catchup answer that names another generation than the client holds, with the window the API sized. */
   const generationAnswer = (generation: number, spreadWindow: number): CatchUpMyStreamResponse => ({
     organizations: { 'org-1': { signals: {}, spreadWindow }, 'org-2': { signals: {}, spreadWindow } },
     views: [],

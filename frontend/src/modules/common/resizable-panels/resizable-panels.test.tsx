@@ -37,7 +37,7 @@ async function renderSeparator(node: ReactNode) {
   return separator;
 }
 
-// No template page renders the board, so the accessibility audit never visits this control.
+// The accessibility audit never visits this control: no template page renders the board.
 describe('ResizableSeparator', () => {
   it('is a focusable, named, upright separator that keeps the forced-colors outline', async () => {
     const separator = await renderSeparator(<ResizableSeparator index={0} className="w-1.5" />);

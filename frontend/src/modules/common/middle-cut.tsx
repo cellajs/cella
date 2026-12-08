@@ -2,8 +2,7 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { useMatchRanges } from '~/modules/common/match-highlight/match-scope';
 import { cn } from '~/utils/cn';
 
-// A cut text keeps its end whole: the last 12 characters (a file extension, the domain of an address), from the
-// start of their first word or the @ of an address while that keeps at most 20 (a surname, a longer domain)
+// The kept end: 12 characters for an extension or domain, up to 20 to start at a word or an `@`.
 const keptEndLength = 12;
 const maxKeptEndLength = 20;
 
@@ -13,13 +12,12 @@ interface MiddleCutProps {
   className?: string;
 }
 
-/** Text on one line: when it overflows, its middle gives way to an ellipsis, so its start and end stay readable. */
 export function MiddleCut({ text, className }: MiddleCutProps) {
   const [matchStart] = useMatchRanges(text)[0] ?? [];
   const endStart = Math.max(text.length - keptEndLength, Math.ceil(text.length / 2));
   const boundary = Math.max(text.lastIndexOf(' ', endStart) + 1, text.lastIndexOf('@', endStart));
   const naturalSplit = boundary > 0 && text.length - boundary <= maxKeptEndLength ? boundary : endStart;
-  // A search match the cut could hide starts the kept end, while that end stays within twice its usual length
+  // A match the ellipsis could hide starts the kept end if the kept end stays within twice `maxKeptEndLength`.
   const splitAt =
     matchStart !== undefined && matchStart < naturalSplit && text.length - matchStart <= 2 * maxKeptEndLength ? matchStart : naturalSplit;
 

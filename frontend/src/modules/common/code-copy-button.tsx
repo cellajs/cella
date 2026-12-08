@@ -13,7 +13,6 @@ interface CodeCopyButtonProps extends Pick<ButtonProps, 'tabIndex' | 'className'
   variant?: Extract<ButtonProps['variant'], 'outline' | 'ghost'>;
 }
 
-/** Copies code and reads the result out to a screen reader. */
 export function CodeCopyButton({ value, variant = 'outline', tabIndex, className }: CodeCopyButtonProps) {
   const { t } = useTranslation();
   const { copied, copyToClipboard } = useCopyToClipboard();

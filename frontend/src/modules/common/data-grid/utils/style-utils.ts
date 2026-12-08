@@ -12,16 +12,16 @@ export function getCellStyle<R, SR>(column: CalculatedColumn<R, SR>): React.CSSP
   };
 }
 
-/** A body cell rings while focus is in it, clicked or not: arrow keys continue from there. */
+/** A body cell rings while it holds focus, also after a click: arrow keys continue from that cell. */
 export const bodyCellFocusRing = 'focus-ring:focus-within:outline-2 focus-ring:focus-within:outline-solid';
 
-/** A header click sorts and moves no cell, so only the keyboard rings a header. */
+/** Only the keyboard rings a header: a header click sorts and moves no cell. */
 export const headerCellFocusRing =
   'focus-ring:focus-visible:outline-2 focus-ring:focus-visible:outline-solid focus-ring:has-focus-visible:outline-2 focus-ring:has-focus-visible:outline-solid';
 
 export function getCellClassname<R, SR>(column: CalculatedColumn<R, SR>, ...extraClasses: Parameters<typeof cn>): string {
   const wrapLines = resolveWrapTextLines(column.wrapText);
-  // Hosts with merged slots clamp only the main-content wrapper: display:-webkit-box on a slot wrapper breaks its flex layout.
+  // A host clamps only its main-content wrapper: `display: -webkit-box` on a slot wrapper breaks its flex layout.
   const hasMergedSlots = column.mergedSlots != null;
   const textOverflow =
     wrapLines === 0

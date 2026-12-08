@@ -1,4 +1,4 @@
-/* The frame of a media block: its file actions sit in its top right corner. */
+/* The file actions sit in the top right corner of this frame. */
 .bn-file-block-content-wrapper {
   position: relative;
 }
@@ -28,7 +28,7 @@
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
 }
-/* As tall as the file's actions in it: the static render has none and lays out alike. */
+/* As tall as the file actions: the static render, which has none, keeps the same layout. */
 .bn-file-row-main {
   display: flex;
   align-items: center;
@@ -249,7 +249,7 @@
   }
 }
 
-/* A press on an icon would reach the editor, which selects the block: Tiptap keeps only a button's own presses from it. */
+/* Tiptap keeps only a button's own presses from the editor: a press on an icon inside would select the block. */
 .bn-file-action svg,
 .bn-file-tile-play svg {
   pointer-events: none;
@@ -292,14 +292,11 @@
   top: calc(50% - 15px);
 }
 
-/*
- * A file group (file-groups.ts): a tile is an inline block as wide as its span of columns, and the gap is its right margin.
- * The last tile of a row takes the rest of the line as its margin: the next row starts on a line of its own.
- */
+/* File-group tiles (file-groups.ts) are inline blocks; a row's last tile fills the rest of the line with its margin. */
 :is(.bn-editor, .bn-static-editor) > .bn-block-group:has(> .bn-block-outer[data-file-group]) {
   container: bn-file-tiles / inline-size;
 }
-/* BlockNote animates a block's margin: a tile's gap is one, and would hold tiles on their old rows for its 0.2s. */
+/* A tile's gap is its margin, and BlockNote's 0.2s margin transition would hold tiles on their old rows. */
 .bn-block-outer[data-file-group] {
   transition: none;
 }
@@ -363,13 +360,13 @@
 .bn-block-outer[data-span-2] .bn-file-tile {
   height: min(240px, 1.25 * var(--tile-column));
 }
-/* A tile's handle, moved from beside it into the tile's own top left corner. */
+/* Moves a tile's handle into the tile's top left corner. */
 .bn-side-menu [data-inside-tile] {
   transform: translate(1.75rem, 0.5rem);
   border-radius: var(--radius-md);
   background-color: var(--background);
 }
-/* Out of the flow: the side menu stays one handle wide beside the hovered tile. Its transform takes it beside the first. */
+/* Out of the flow: the side menu stays one handle wide, and a transform places this handle beside the first tile. */
 .bn-side-menu [data-group-handle] {
   position: absolute;
   top: 0;
@@ -419,11 +416,8 @@
   }
 }
 
-/*
- * A file as a tile. Unselectable as BlockNote's file block is: Chrome moves a selection in a tile's text to the document's
- * start, and the editor follows it there. Its parts stack in document order with no z-index: the editor's selected tint
- * covers them all.
- */
+/* Unselectable: Chrome moves a selection in a tile's text to the document's start, and the editor follows it there.
+   A tile's parts take no z-index: the editor's selected tint must cover them all. */
 .bn-file-tile {
   position: relative;
   width: 100%;
@@ -483,7 +477,7 @@
   line-height: var(--text-sm--line-height);
 }
 
-/* A lone picture or video in its own shape; one of unknown size takes its picture's, within `ownShapeLimit` (media-blocks.tsx). */
+/* A lone picture or video keeps its own shape, within `ownShapeLimit` (media-blocks.tsx). */
 .bn-file-tile[data-own-shape],
 .bn-file-own-shape {
   max-width: 100%;
@@ -538,7 +532,7 @@ button.bn-file-tile-play {
   }
 }
 
-/* The name bar keeps room for two lines whatever the name's length: bars and names line up across a row. */
+/* The name bar is two lines tall for any name: bars and names line up across a row. */
 .bn-file-tile-label {
   position: absolute;
   inset: auto 0 0;
@@ -572,7 +566,7 @@ button.bn-file-tile-play {
   line-clamp: 2;
   overflow-wrap: anywhere;
 }
-/* The kind of a file on its preview's bottom left, just above the bar whatever the bar's height; its size joins it on hover or focus. */
+/* The file-kind mark sits just above the name bar, at any bar height. */
 .bn-file-tile-mark {
   position: absolute;
   bottom: calc(100% + 0.375rem);
@@ -652,7 +646,7 @@ button.bn-file-tile-play {
   .bn-file-tile:is([data-type="file"], [data-type="image"])[data-view="image"] .bn-file-action[data-menu] {
     background-color: rgb(255 255 255 / 0.86);
   }
-  /* A 45px touch target, grown into the tile: the tile clips whatever passes its edge. */
+  /* A 45px touch target grows into the tile: the tile clips anything past its edge. */
   .bn-file-tile .bn-file-action[data-menu]::after {
     content: "";
     position: absolute;
@@ -670,7 +664,7 @@ button.bn-file-tile-play {
   margin: 0;
 }
 
-/* The static render's footer is as tall before its content renders. */
+/* The static render's footer keeps its height before its content renders. */
 .bn-file-group-footer {
   display: flex;
   align-items: center;

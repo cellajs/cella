@@ -11,7 +11,6 @@ interface UseAttachmentUrlResult {
   error: Error | null;
 }
 
-/** Resolves an attachment URL local-first, falling back to a cloud URL. */
 export function useAttachmentUrl(
   attachment: (AttachmentMeta & Pick<Attachment, 'id'>) | null | undefined,
   { preferredVariant }: ResolveOptions = {},

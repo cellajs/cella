@@ -12,13 +12,13 @@ const cellsOf = (table: HTMLTableElement) => [...table.rows].flatMap((row) => [.
 
 const captionsOf = (table: HTMLTableElement) => [...table.children].filter((child) => child instanceof HTMLTableCaptionElement);
 
-// A cell's own elements: what a table nested in it holds is that table's
+// Skips elements inside a table nested in the cell
 const ownElements = (cell: HTMLTableCellElement, selector: string) =>
   [...cell.querySelectorAll(selector)].filter((element) => element.closest('td, th') === cell);
 
 const inOwnCell = (table: HTMLTableElement, element: Element) => element.closest('td, th')?.closest('table') === table;
 
-// What a data cell holds at most is one paragraph of text
+// A data cell holds at most one paragraph of text
 const holdsBlocks = (table: HTMLTableElement) => {
   const blocks = table.querySelectorAll(`h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, ${mediaTags}`);
   if ([...blocks].some((element) => inOwnCell(table, element))) return true;
@@ -36,15 +36,11 @@ const holdsBlocks = (table: HTMLTableElement) => {
 const oneColumn = (table: HTMLTableElement) =>
   [...table.rows].every((row) => row.cells.length <= 1) && !!tableSlots(table)?.slots.every((row) => row.length <= 1);
 
-// A data table holds a small table among the cells of its row; a layout table gives a table a row of its own, or a table to each cell of a row
+// A layout table puts a table in every cell of a row; a data table puts a small table among other cells
 const tablesFillARow = (table: HTMLTableElement) =>
   [...table.rows].some((row) => row.cells.length > 0 && [...row.cells].every((cell) => ownElements(cell, 'table').length > 0));
 
-/**
- * A table that lays a page out (an email, an old site): one marked as presentation, or one column wide holding blocks
- * (`holdsBlocks`); where it holds a table or lies in such a table, one column wide, holding blocks, or giving its tables
- * a row of their own.
- */
+/** True for a table that lays out a page, e.g. in an email or an old site. */
 export const isLayoutTable = (table: HTMLTableElement, insideLayout = false) => {
   if (/^(presentation|none)$/i.test(table.getAttribute('role')?.trim() ?? '')) return true;
   const holdsTable = !!table.querySelector('table');
@@ -66,7 +62,7 @@ const unwrap = (table: HTMLTableElement) => {
 
 const lineOf = (element: Element) => (element.textContent ?? '').replace(invisible, '').replace(/\s+/g, ' ').trim();
 
-// A cell of the editor holds no table: one in a data table's cell becomes its captions and rows, a line each
+// The editor's cells hold no table: a table nested in a data cell becomes a line per caption and row
 const intoLines = (table: HTMLTableElement) => {
   const doc = table.ownerDocument;
   const lines = [
@@ -95,7 +91,7 @@ const captionsAbove = (table: HTMLTableElement) => {
 
 const headerRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
 
-// Past the layout's budget the cells go in as listed, without spans: spans that large are what the editor fills out cell by cell
+// Past `maxSlots`, cells go in as listed without spans: the editor would fill spans that large cell by cell
 const listedCells = (table: HTMLTableElement) => {
   const rows = [...table.rows];
   const width = rows.reduce((widest, row) => Math.max(widest, row.cells.length), 0);
@@ -107,7 +103,6 @@ const listedCells = (table: HTMLTableElement) => {
   return true;
 };
 
-// A span as it should read; false where it already does
 const setSpan = (cell: HTMLTableCellElement, name: 'colspan' | 'rowspan', span: number) => {
   const value = cell.getAttribute(name);
   if (value === String(span) || (span === 1 && value === null)) return false;
@@ -123,7 +118,7 @@ const treeOrder = (table: HTMLTableElement) =>
     child instanceof HTMLTableRowElement ? [child] : child instanceof HTMLTableSectionElement ? [...child.rows] : [],
   );
 
-// Each cell a rectangle of the slots it covers, every slot covered once, a row group where CSS draws it; false where the table already is so
+// Makes each cell a rectangle of slots, covers every slot once and puts row groups where CSS draws them
 const repairTable = (table: HTMLTableElement) => {
   const layout = tableSlots(table);
   if (!layout) return listedCells(table);
@@ -142,7 +137,7 @@ const repairTable = (table: HTMLTableElement) => {
       if (inRectangle[y][x]) continue;
       const cell = slots[y][x];
       if (!cell || placed.has(cell)) {
-        // A slot no cell covers, or one a cell covers past its rectangle, is drawn empty
+        // An empty cell fills a slot no cell covers, or a slot outside the rectangle of the cell covering it
         cells.push(table.ownerDocument.createElement(tag));
         changed = true;
         continue;
@@ -173,7 +168,7 @@ const repairTable = (table: HTMLTableElement) => {
   return true;
 };
 
-/** Pasted HTML with each table written as a browser lays it out, for BlockNote to build what was shown, layout tables (`isLayoutTable`) as their cells' content; the same string where nothing needs it. */
+/** Rewrites pasted tables as the browser lays them out, and unwraps layout tables into their cells' content. */
 export const repairTables = (html: string) => {
   if (!/<table[\s>]/i.test(html)) return html;
   const { body } = new DOMParser().parseFromString(html, 'text/html');

@@ -9,17 +9,16 @@ export type DownloadStatus = 'pending' | 'downloading' | 'downloaded' | 'failed'
 /** Transloadit blob stages: raw upload, processed original, conversion, mid-size preview, tiny grid-cell thumbnail. */
 export type BlobVariant = 'raw' | 'original' | 'converted' | 'preview' | 'thumbnail';
 
-/** Composite blob key, formatted `${attachmentId}:${variant}`. */
 export const makeBlobKey = (attachmentId: string, variant: BlobVariant): string => `${attachmentId}:${variant}`;
 
-/** Upload context stored with a blob, used when the upload service re-uploads it; the template decides the bucket. */
+/** Kept with a blob for a re-upload: `templateId` decides the bucket. */
 export interface UploadContext {
   templateId: UploadTemplateId;
 }
 
-/** Blob storage: one table for locally created uploads and blobs fetched from the cloud for offline viewing. */
+/** One table holds local uploads and blobs fetched for offline viewing. */
 export interface AttachmentBlob {
-  /** Composite key: `${attachmentId}:${variant}`. Use makeBlobKey() to create. */
+  /** `${attachmentId}:${variant}`, from `makeBlobKey`. */
   id: string;
 
   attachmentId: string;
@@ -27,53 +26,50 @@ export interface AttachmentBlob {
   organizationId: string;
   blob: Blob;
 
-  /** Original filename (used by the upload service during re-upload) */
   filename?: string;
 
   uploadContext?: UploadContext;
 
-  /** File size in bytes (denormalized for filtering) */
+  /** In bytes, denormalized for filtering. */
   size: number;
 
   /** MIME type (denormalized for filtering) */
   contentType: string;
 
-  /** How this blob was created: 'upload' (local, may need uploading) or 'download' (from cloud). */
   source: 'upload' | 'download';
 
-  /** Upload status: 'uploaded' means "exists in cloud" (downloads included), 'local-only' means no cloud is configured, the rest apply to source='upload'. */
+  /** `uploaded` means the file is in the cloud, downloads included; `local-only` means no cloud is configured. */
   uploadStatus: UploadStatus;
 
-  /** Upload retry count (source='upload' only) */
+  /** Only when `source` is `upload`. */
   uploadAttempts?: number;
 
-  /** Next retry timestamp for exponential backoff (source='upload' only) */
+  /** Next retry under exponential backoff, only when `source` is `upload`. */
   nextRetryAt?: Date | null;
 
-  /** Last error message (source='upload' only) */
+  /** Only when `source` is `upload`. */
   lastError?: string | null;
 
-  /** Keys a deferred upload stored, kept until the attachment row has them (source='upload' only). */
+  /** Keys of a deferred upload, kept until the attachment row has them. */
   cloudKeys?: Attachment['keys'];
   cloudConvertedContentType?: string | null;
-  /** Set once the row holds `cloudKeys`; until then the upload service retries linking them. */
+  /** Set once the attachment row holds `cloudKeys`; the upload service retries the link while unset. */
   keysLinkedAt?: Date | null;
   linkAttempts?: number;
 
   storedAt: Date;
 
-  /** The attachment's `createdAt` in ms, on downloaded blobs: the offline budget keeps the newest. Uploads rank by `storedAt`. */
+  /** In ms, set on downloaded blobs: the offline budget keeps the newest and ranks uploads by `storedAt`. */
   attachmentCreatedAt?: number;
 }
 
-/** Queue of attachments to cache locally for offline viewing, kept separate from blob storage. */
 export interface DownloadQueueEntry {
   /** Matches Attachment.id */
   id: string;
 
   organizationId: string;
 
-  /** Download priority, lower runs first: the attachment's negated `createdAt` in ms, so the newest goes first. */
+  /** Lower runs first: the attachment's `createdAt` in ms, negated. */
   priority: number;
 
   status: DownloadStatus;
@@ -87,7 +83,7 @@ function boundDb() {
   return db;
 }
 
-/** Blob and download-queue tables of the active per-user localUserDb; accessors throw while signed out, so guard with `getLocalUserDb()`. */
+/** The accessors throw while signed out: check `getLocalUserDb()` first. */
 export const attachmentsDb = {
   get blobs(): Dexie.Table<AttachmentBlob, string> {
     return boundDb().blobs;

@@ -10,7 +10,7 @@ vi.mock('~/query/query-client', async () => {
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 
-/** What a Y.Doc round trip reads of each ProseMirror node: its attributes with their defaults, its content and its group. */
+/** The parts of each ProseMirror node that a Y.Doc round trip reads. */
 const nodeShapes = (schema: BlockNoteSchema<any, any, any>) =>
   Object.fromEntries(
     Object.entries(BlockNoteEditor.create({ schema, _headless: true }).pmSchema.nodes).map(([name, { spec }]) => [

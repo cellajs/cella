@@ -17,10 +17,10 @@ export interface ConfirmFormProps {
   /** Translated. */
   label: string;
   onConfirm: () => void;
-  /** Defaults to stepping back: to the menu it replaced, or closing its overlay. */
+  /** Defaults to going back to the menu this form replaced, else closing the overlay. */
   onCancel?: () => void;
   pending: boolean;
-  /** Lets the press through offline, for a write that queues; by default an offline press is refused with a toast. */
+  /** For a write that queues offline; by default an offline press is refused with a toast. */
   allowOffline?: boolean;
   /** `destructive` also starts focus on Cancel. */
   variant?: 'default' | 'destructive';
@@ -31,7 +31,6 @@ export interface ConfirmFormProps {
 // A press this soon after the confirmation appeared was aimed at the menu item it replaced
 const armDelay = 300;
 
-/** A confirmed choice and its way out: two menu items in a dropdown, action-sheet rows in a phone's drawer, two buttons elsewhere. */
 export function ConfirmForm({
   label,
   onConfirm,

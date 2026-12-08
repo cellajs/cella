@@ -12,10 +12,7 @@ const detailKey = (id: string) => ['organization', 'detail', id] as const;
 const listRow: Channel = { id: 'org-1', slug: 'acme' };
 const stored: Channel = { ...listRow, included: { counts: { membership: { pending: 3 } } } };
 
-/**
- * Resolves `acme` with the row found in a list cache and a detail fetch that answers `stored`: as a route does on entry,
- * or with `revalidateIfStale: false` as on a param change within the route (`stay`).
- */
+/** Resolves `acme` as a route does on entry; `revalidateIfStale: false` acts as a param change within the route. */
 const resolveOnEnter = (fetchDetail: () => Promise<Channel>, revalidateIfStale = true, findInCache: () => Channel | undefined = () => listRow) =>
   resolveChannelBySlug({
     idOrSlug: 'acme',
@@ -45,7 +42,7 @@ describe('resolveChannelBySlug', () => {
   });
 
   it('asks the server before it rewrites the URL when the list row that matched it and the cached detail name two slugs', async () => {
-    // Another session renamed the channel: the list holds the new slug, which the URL names, and the detail the old one.
+    // Another session renamed the channel: the list and the URL hold the new slug, and the detail holds the old one.
     queryClient.setQueryData(detailKey('org-1'), { ...stored, slug: 'acme-before-rename' });
     const fetchDetail = vi.fn(async () => stored);
 

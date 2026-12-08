@@ -20,19 +20,18 @@ import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 interface FileGroupFooterProps {
   group: FileGroup;
-  /** Scopes the group's run to its document; without one the run belongs to this footer alone. */
+  /** Scopes the group's run to its document; absent, the run belongs to this footer alone. */
   documentKey?: string;
   onDownload: (run: Pick<GroupDownloadOptions, 'signal' | 'onProgress'>) => Promise<void>;
   /** Opens the upload dialog for files after the group; without it nothing can be added. */
   onAdd?: () => void;
 }
 
-/** Below a file group, a lone file's too: how many files it holds and their size, and its actions beside them. */
 export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileGroupFooterProps) {
   const { t } = useTranslation();
   const mountKey = useId();
   const count = group.blockIds.length;
-  // A group's id is its first block's, which documents share: a new collaborative document starts with the same block id
+  // A group's id is its first block's, which documents share: new collaborative documents start with the same block id
   const runKey = `${documentKey ?? mountKey}:${group.id}`;
   const run = useGroupDownloadStore((state) => state.runs[runKey]);
   const downloadAll = () => {
@@ -74,11 +73,9 @@ interface FileGroupFootersProps {
   canAdd: boolean;
   /** What a group's zip is called, without `.zip`. */
   zipName?: string;
-  /** The document the groups belong to, which keys their runs. */
   documentKey?: string;
 }
 
-/** Each file group's footer in a mounted editor, rendered into the element its decoration put after the group. */
 export function FileGroupFooters({ editor, canAdd, zipName, documentKey }: FileGroupFootersProps) {
   const groups = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.groups });
   const footers = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.footers });

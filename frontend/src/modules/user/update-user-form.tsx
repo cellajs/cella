@@ -26,7 +26,6 @@ const formSchema = zUpdateMeBody.pick({ thumbnailUrl: true, givenName: true, fam
 
 type FormValues = z.infer<typeof formSchema>;
 
-/** Accepts both User (self-update) and BaseUser (admin table). Only `id` is required; other fields pre-fill the form. */
 type FormUser = Pick<User, 'id'> & Partial<FormValues>;
 
 interface UpdateUserFormProps {

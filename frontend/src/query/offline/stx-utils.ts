@@ -6,9 +6,8 @@ import { createFieldTimestamps, sourceId } from '~/query/offline/hlc';
 export const createStxForCreate = (): StxBase => ({ mutationId: uuidv7(), sourceId, fieldTimestamps: {} });
 
 /**
- * HLC timestamps per changed scalar field; AWSet fields are commutative and need none. Build it when the edit is made, into the
- * variables: an update that pauses offline is flagged `replayed` by the query client and arbitrated by these timestamps, while a live
- * edit is ordered by server arrival, so a skewed device clock cannot lose it.
+ * Build it when the edit is made: an update that pauses offline is arbitrated by its per-field HLC timestamps.
+ * A live edit is ordered by server arrival: a skewed device clock cannot lose it.
  */
 export function createStxForUpdate(scalarFieldNames: string[] = []): StxBase {
   return { mutationId: uuidv7(), sourceId, fieldTimestamps: createFieldTimestamps(scalarFieldNames) };

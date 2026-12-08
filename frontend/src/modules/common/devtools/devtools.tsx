@@ -16,7 +16,6 @@ const runScan = async (enabled: boolean) => {
   scan({ showToolbar: enabled, enabled });
 };
 
-/** Turns react-scan on or off; the choice holds across reloads. */
 export function toggleReactScan() {
   const enable = localStorage.getItem(reactScanKey) !== 'true';
   localStorage.setItem(reactScanKey, String(enable));
@@ -27,10 +26,7 @@ export function toggleSyncDevtools() {
   useSyncDevtoolsStore.setState((state) => ({ open: !state.open }));
 }
 
-/**
- * Devtools panels, mounted once at the root, not next to the `DebugDropdown` that toggles them: inside a sheet, the
- * drawer's transform would contain their fixed-position panels and add blank scroll to it.
- */
+/** Mounted at the root: inside a sheet, the drawer's transform would contain the fixed-position panels. */
 export function Devtools() {
   const syncDevtoolsOpen = useSyncDevtoolsStore((state) => state.open);
 

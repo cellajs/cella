@@ -10,7 +10,6 @@ interface PreferencesGroupProps {
   children: ReactNode;
 }
 
-/** A group of preferences in a nav sheet panel; a hairline sets it apart from the group before it. */
 export function PreferencesGroup({ title, children }: PreferencesGroupProps) {
   return (
     <div className="group/preferences flex flex-col gap-4">
@@ -21,7 +20,7 @@ export function PreferencesGroup({ title, children }: PreferencesGroupProps) {
   );
 }
 
-/** A tool's group while its code or data loads, at the offline files group's heights: the panel keeps its height when the tool lands. */
+/** Matches the offline files group's heights: the panel keeps its height when the tool loads. */
 export function PreferencesGroupSkeleton() {
   return (
     <div className="group/preferences flex flex-col gap-4">

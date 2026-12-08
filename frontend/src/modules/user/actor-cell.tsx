@@ -14,7 +14,6 @@ interface ActorCellProps {
   className?: string;
 }
 
-/** A writer of a row: a user opens the user sheet like any user cell; a service account shows as a name with a badge. */
 export function ActorCell({ actor, tabIndex, compactable, className }: ActorCellProps) {
   const { t } = useTranslation();
 

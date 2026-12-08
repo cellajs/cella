@@ -17,11 +17,10 @@ import { useOpenUserSheet } from '~/modules/user/use-open-user-sheet';
 import type { QueryOrgContext } from '~/query/types';
 import { dateShort } from '~/utils/date-short';
 
-/** A key that no longer authenticates: revoked, or past its expiry. */
 export const isEndedKey = (apiKey: ApiKey) =>
   apiKey.revokedAt !== null || (apiKey.expiresAt !== null && new Date(apiKey.expiresAt).getTime() <= Date.now());
 
-/** When the key stopped authenticating, or will: its revocation, else its expiry; null for a key without expiry. */
+/** When the key stopped or will stop authenticating; null when it has neither a revocation nor an expiry. */
 export const keyEndedAt = (apiKey: ApiKey) => apiKey.revokedAt ?? apiKey.expiresAt;
 
 const statusTones = { new: 'success', active: 'info', disabled: 'muted', expired: 'warning', revoked: 'destructive' } as const satisfies Record<
@@ -42,22 +41,20 @@ interface ApiKeyTileProps {
   path: QueryOrgContext;
   /** The plaintext, for a key created in this visit. */
   secret?: string;
-  /** Shows the account's last use, which the account records: on its newest live key only. */
+  /** Shows the account's last use, recorded per account; true only on the account's newest live key. */
   showActivity?: boolean;
 }
 
-/** One API key; a key created in this visit opens with its secret to copy. */
 export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiKeyTileProps) {
   const { t } = useTranslation();
   const { mutate: revoke, isPending } = useRevokeApiKeyMutation();
-  // A revoked key cannot be restored and whatever uses it stops working, so the panel asks first
+  // A revoke cannot be undone and stops everything that uses the key: the panel asks first.
   const [confirming, setConfirming] = useState(false);
 
   const status = keyStatus(apiKey, account, !!secret);
   const isLive = status === 'new' || status === 'active' || status === 'disabled';
   const maskedKey = `${apiKey.prefix}…${apiKey.last4}`;
 
-  // An ended key shows when it ended, the account's newest key its last use, any other key itself
   let meta: ReactNode = <span className="font-mono text-xs">{maskedKey}</span>;
   if (!isLive) meta = dateShort(keyEndedAt(apiKey));
   else if (showActivity && status !== 'new') {
@@ -90,7 +87,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
           <ExpandableTileDetail label={t('c:api_key')}>
             <span className="font-mono text-xs">{maskedKey}</span>
           </ExpandableTileDetail>
-          {/* One-step create names the account after its key; an account named otherwise shows here */}
+          {/* One-step create names the account after its key: the account's name shows only when it differs */}
           {account.name !== apiKey.name && <ExpandableTileDetail label={t('c:service_account')}>{account.name}</ExpandableTileDetail>}
           <ExpandableTileDetail label={t('c:role')}>{t(`c:${account.role}`)}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:access')}>
@@ -133,7 +130,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
   );
 }
 
-/** A service account without a live key: it stays listed, so an account nothing uses does not dangle unseen. */
+/** A service account without a live key, listed to keep an unused account in view. */
 export function KeylessAccountTile({ account }: { account: ServiceAccount }) {
   const { t } = useTranslation();
 
@@ -166,7 +163,6 @@ export function KeylessAccountTile({ account }: { account: ServiceAccount }) {
   );
 }
 
-/** Who created a key or an account, as their avatar and name, which open their profile where the app has profiles. */
 function CreatedBy({ actor }: { actor: NonNullable<ApiKey['createdBy']> }) {
   const openProfile = useOpenUserSheet();
 

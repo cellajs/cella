@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// The generated SDK is mocked so the test can read the request a replayed mutation sends.
 const { updateAttachment } = vi.hoisted(() => ({ updateAttachment: vi.fn(async (_req: unknown) => ({ id: 'att-1' })) }));
 vi.mock('sdk', () => ({
   batchCreateAttachments: vi.fn(),

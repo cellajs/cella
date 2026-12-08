@@ -19,10 +19,6 @@ const refusalLabels: Record<NonNullable<ConsentDetails['refusal']>, TKey> = {
   app_not_installed: 'c:oauth_refusal.app_not_installed',
 };
 
-/**
- * The consent screen of the authorization server (D12): the provider redirects here with the interaction uid, the
- * page reads the details with the session cookie, and posts the decision back, then follows the provider's redirect.
- */
 export function OAuthConsentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -31,7 +27,6 @@ export function OAuthConsentPage() {
   const { data, error, isPending } = useQuery(consentDetailsQueryOptions(uid));
   const { mutate: decide, isPending: deciding, variables: accepting } = useDecideConsentMutation(uid);
 
-  // No session: sign in and come back to this very interaction.
   const unauthenticated = error?.status === 401;
   useEffect(() => {
     if (!unauthenticated) return;

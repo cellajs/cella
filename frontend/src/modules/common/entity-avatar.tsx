@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage, type AvatarProps } from '~/modules
 import { cn } from '~/utils/cn';
 import { placeholderColorClass } from '~/utils/placeholder-color-class';
 
-/** The fields of an entity row that its avatar draws; a row passes whole. */
+/** The fields an avatar draws; a whole entity row passes. */
 export type AvatarEntity = { id?: string; entityType?: EntityType; name?: string | null; thumbnailUrl?: string | null };
 
 export interface EntityAvatarProps extends AvatarProps {
@@ -35,10 +35,10 @@ export const EntityAvatar = memo(function EntityAvatar({ entity = {}, icon: Icon
   return (
     <Avatar {...props} data-type={entityType} className={cn('rounded-md data-[type=user]:rounded-full', className)}>
       {thumbnailUrl && <AvatarImage src={thumbnailUrl} alt={name ?? ''} draggable={false} className="transition-[filter]" />}
-      {/* The fallback is the container, so the letters scale with the avatar; a user's two letters at every size, bolder below size-6 and a step smaller above it */}
+      {/* The `@container` lets the letters scale with the avatar */}
       <AvatarFallback className={cn('@container transition-colors', avatarBackground)}>
         <span className="sr-only">{name}</span>
-        {/* Trimmed to cap height and baseline, so the fallback centers the letters: Inter's line box sits them about 1px high */}
+        {/* Inter's line box sits letters about 1px high; trimming to cap height and baseline centers them */}
         <span
           aria-hidden
           className={cn(

@@ -1,7 +1,7 @@
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { cn } from '~/utils/cn';
 
-/** A bar of `value` percent; a null `value` is a run no count measures yet, shown as a segment that moves along the track. */
+/** `value` is a percentage; a null `value` shows a moving segment for a run nothing measures yet. */
 export function Progress({ className, value, ...props }: ProgressPrimitive.Root.Props & { value?: number | null }) {
   return (
     <ProgressPrimitive.Root

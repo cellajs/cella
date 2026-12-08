@@ -19,7 +19,7 @@ const RenderPDF = lazyNamed(() => import('~/modules/attachment/render/pdf'), 'Re
 const RenderText = lazyNamed(() => import('~/modules/attachment/render/text'), 'RenderText');
 const RenderVideo = lazyNamed(() => import('~/modules/attachment/render/video'), 'RenderVideo');
 
-/** The renderers, matched by substring of the content type in this order; a text file reads as text, and any other type gets the download placeholder. */
+/** Matched by substring of the content type, in this order. */
 const renderKinds = ['image', 'audio', 'video', 'pdf'] as const;
 
 export interface MediaPlayerProps {
@@ -31,7 +31,6 @@ interface AttachmentRenderProps extends Pick<CarouselItemData, 'original'> {
   type: string;
   url: string;
   pendingUpload?: PendingUpload;
-  /** Save name for the download placeholder. */
   filename?: string;
   alt?: string;
   imagePanZoom?: boolean;
@@ -80,7 +79,7 @@ export function AttachmentRender({
     : undefined;
 
   const downloadPlaceholder = (
-    // A click beside it in a dialog reaches the backdrop, as one beside an image does.
+    // With `size-auto`, a click beside the placeholder in a dialog reaches the backdrop, like a click beside an image.
     <ContentPlaceholder icon={getFileIcon(type)} title="c:download_to_view" className={onBackdropClick ? 'size-auto' : undefined}>
       <Button
         variant="secondary"
@@ -97,7 +96,7 @@ export function AttachmentRender({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: backdrop dismiss is a mouse affordance; ESC closes the dialog for keyboard users
     <div className={containerClassName} onClick={handleBackdropClick}>
-      {/* A renderer that cannot load its file throws during render (react-pdf loads through Suspense); this keeps the failure inside the viewer. */}
+      {/* A renderer that cannot load its file throws during render: this boundary keeps the failure in the viewer. */}
       <ErrorBoundary fallback={downloadPlaceholder} resetKeys={[url]}>
         <Suspense fallback={<Spinner size="lg" />}>
           {kind === 'image' &&

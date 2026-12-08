@@ -48,7 +48,7 @@ function RowActions() {
   );
 }
 
-/** A table row's "…" menu: Delete turns the same menu into a confirmation that starts on Cancel, and Cancel steps back. */
+/** A row's "…" menu, where Delete opens a confirmation in place: focus starts on Cancel, which steps back. */
 const meta = {
   title: 'common/data-table/TableEllipsis',
   component: RowActions,

@@ -82,7 +82,7 @@ export function FieldLabel({
   card,
   ...props
 }: React.ComponentProps<typeof Label> & {
-  /** Draws the label as a choice tile around a nested FieldLayout, with the checked option's edge in the primary color. */
+  /** Turns the label into a choice tile around a nested `FieldLayout`. */
   card?: boolean;
 }) {
   return (
@@ -92,7 +92,7 @@ export function FieldLabel({
         'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50',
         card && [
           'border-input hover:border-input-hover w-full cursor-pointer flex-col rounded-md border *:data-[slot=field]:p-4',
-          // The tile's padding is room for a description; an option without one stays no taller than a button
+          // The padding is room for a description: an option without a description is no taller than a button
           '[&:not(:has([data-slot=field-description]))>[data-slot=field]]:py-2',
           'has-data-checked:border-primary has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10',
           'has-data-disabled:hover:border-input has-data-disabled:cursor-not-allowed',
@@ -178,7 +178,6 @@ interface FieldStateContextValue {
 
 const FieldStateContext = React.createContext<FieldStateContextValue>({ invalid: false, isDirty: false, isTouched: false });
 
-/** Read RHF field state from within a FormField render prop tree. */
 const useFieldState = () => React.useContext(FieldStateContext);
 
 type FormProps<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues extends FieldValues = TFieldValues> = FormProviderProps<
@@ -241,7 +240,6 @@ export function FormItem({ className, name, ...props }: Omit<React.ComponentProp
   );
 }
 
-/** The star after a required field's label or legend. */
 export function RequiredMark() {
   return <span className="text-faint-foreground ml-1">*</span>;
 }
@@ -256,7 +254,6 @@ export function FormLabel({
 }: React.ComponentProps<'label'> & {
   nativeLabel?: boolean;
   help?: React.ReactNode;
-  /** Puts a star after the label. */
   required?: boolean;
 }) {
   const [helpOpen, setHelpOpen] = React.useState(false);
@@ -265,7 +262,7 @@ export function FormLabel({
     <Field.Label
       data-slot="form-label"
       nativeLabel={nativeLabel}
-      // A group control, such as a radio group, is named by a non-native label, which Base UI expects to be no <label>
+      // Base UI expects a non-native label, which names a group control, to be no `<label>`
       render={nativeLabel ? undefined : <div />}
       className={cn('data-invalid:text-destructive w-fit text-sm/4.5 font-medium select-none', className)}
       {...props}
@@ -290,12 +287,12 @@ export function FormLabel({
   );
 }
 
-/** Injects native field and accessibility props into one child; value-callback selectors must bind directly inside `FormItem`. */
+/** Passes field and accessibility props to one child; value-callback selectors must bind directly inside `FormItem`. */
 export function FormControl({ children }: { children: React.ReactElement }) {
   return <Field.Control render={children} />;
 }
 
-/** `messages` gives plain words per error type, for a rule whose own message is technical (a pattern, for instance). */
+/** `messages` gives plain words per error type, for a rule whose own message is technical. */
 export function FormMessage({ className, children, messages, ...props }: React.ComponentProps<'p'> & { messages?: Record<string, string> }) {
   const { t } = useTranslation();
   const { error } = useFieldState();

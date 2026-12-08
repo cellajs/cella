@@ -11,7 +11,6 @@ interface MemberAvatarProps {
   className?: string;
 }
 
-/** A user's avatar as a button that opens their user sheet, with the name as tooltip; without profiles the avatar alone. */
 function MemberAvatar({ member, className }: MemberAvatarProps) {
   const openUserSheet = useOpenUserSheet();
 
@@ -48,14 +47,13 @@ function MemberAvatar({ member, className }: MemberAvatarProps) {
 
 interface MemberAvatarGroupProps {
   members: MemberAvatarProps['member'][];
-  /** Members in all: those past the shown ones fold into a +N bubble. */
+  /** Count of all members; those beyond `members` fold into a +N bubble. */
   total: number;
   /** Sizes each avatar and the bubble alike. */
   itemClassName: string;
   className?: string;
 }
 
-/** Overlapping member avatars, ringed in the background color, with a +N bubble for the members not shown. */
 export function MemberAvatarGroup({ members, total, itemClassName, className }: MemberAvatarGroupProps) {
   const overflow = total - members.length;
 

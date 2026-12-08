@@ -6,11 +6,7 @@ import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
 import { menuEntityTypes, menuItemsFromList } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
 import { useChannelListQueries } from '~/query/basic/use-channel-list-queries';
 
-/**
- * The menu, rebuilt whenever one of its entity lists or the user's memberships change. It is built from the query
- * results themselves, never from a cache read keyed on their update times: the React Compiler drops a value that only
- * sits in a dependency array, and the menu then stays as it was after a mute, a hide or a reorder.
- */
+/** Built from the query results: the React Compiler drops update times that sit only in a dependency array. */
 export function useMenu(userId: string | undefined) {
   const lists = useChannelListQueries(menuEntityTypes, { memberUserId: userId ?? '' }, !!userId);
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());

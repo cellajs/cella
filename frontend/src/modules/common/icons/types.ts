@@ -1,5 +1,5 @@
 import type { LucideProps } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-/** Icon-component props omit Lucide pixel size because global CSS owns sizing. */
+/** Omits Lucide's pixel `size`: global CSS sizes icons. */
 export type IconComponent = ComponentType<Omit<LucideProps, 'size'>>;

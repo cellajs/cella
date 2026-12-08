@@ -15,7 +15,7 @@ interface MfaConfirmationProps {
   mfaRequired: boolean;
 }
 
-/** Confirms turning MFA on or off; a session that is not stepped up first proves the user's second factor. */
+/** A session that is not stepped up first proves the user's second factor. */
 function MfaConfirmation({ mfaRequired }: MfaConfirmationProps) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();

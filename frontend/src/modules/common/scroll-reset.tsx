@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useContext, useRef } from 'react';
 
 const ScrollResetContext = createContext<(() => void) | null>(null);
 
-/** Zero-height sentinel in document flow that descendants scroll back to with `useScrollReset()`; an inner `ScrollReset` overrides the outer one. */
+/** A sentinel that descendants scroll back to with `useScrollReset()`. */
 export function ScrollReset({ children }: { children: ReactNode }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -23,21 +23,15 @@ export function ScrollReset({ children }: { children: ReactNode }) {
   );
 }
 
-/** Returns `scrollToReset` from the nearest `ScrollReset` ancestor, or a no-op. */
 export const useScrollReset = () => useContext(ScrollResetContext) ?? (() => {});
 
-/**
- * Click handler for a link that navigates with `resetScroll={false}`, such as a tab: scrolls back to the sentinel once
- * the route the click leads to has rendered. Never at the click itself: the router records the scroll position of the
- * page being left when the load starts, and history back returns to what it recorded.
- */
+/** Scrolls to the sentinel after the new route renders: the router saves the old page's scroll at load start. */
 export function useScrollResetOnNavigate() {
   const scrollToReset = useScrollReset();
   const router = useRouter();
 
   return () => {
-    // The link navigates within this click, so a load that starts before the click ends is its own. A click that
-    // does not navigate (modifier key held) leaves nothing subscribed.
+    // The link navigates within this click: a load that starts before the click ends is its own
     let key: string | undefined;
     const stopWatching = router.subscribe('onBeforeLoad', ({ toLocation }) => {
       key = toLocation.state.__TSR_key;
@@ -47,7 +41,7 @@ export function useScrollResetOnNavigate() {
       if (!key) return;
       const stopWaiting = router.subscribe('onRendered', ({ toLocation }) => {
         stopWaiting();
-        // Another navigation can overtake this one; a history back among them restores its own position.
+        // Skips a navigation that overtook this one: a history back restores its own scroll position
         if (toLocation.state.__TSR_key === key) scrollToReset();
       });
     });

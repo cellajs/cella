@@ -2,10 +2,10 @@ import type { StreamSignal } from 'sdk';
 import { onFrontendModuleRegister } from '~/lib/module';
 import { syncStore } from '~/query/realtime/sync-store';
 
-/** `missed` is true when catchup found a version this client had not seen: there is no frame, only its type and organization. */
+/** `missed` is true when catchup found an unseen version: the signal holds only its type and organization. */
 export type StreamSignalHandler = (signal: StreamSignal, context: { missed: boolean }) => void;
 
-/** Handlers by signal type, filled through `onFrontendModuleRegister`, which replays modules registered earlier. */
+/** `onFrontendModuleRegister` also replays modules registered earlier. */
 const handlers = new Map<string, StreamSignalHandler[]>();
 
 onFrontendModuleRegister((module) => {

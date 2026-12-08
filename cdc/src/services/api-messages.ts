@@ -67,16 +67,11 @@ export function sendMessageToApi(
   activity: RecordedActivity,
   rowData: CdcRowData,
   traceContext: TraceContext,
-  {
-    movedFrom,
-    signalVersions,
-    formerMemberIds,
-  }: { movedFrom?: PermissionRowData | null; signalVersions?: Record<string, number>; formerMemberIds?: string[] } = {},
+  { movedFrom, signalVersions }: { movedFrom?: PermissionRowData | null; signalVersions?: Record<string, number> } = {},
 ): void {
   const message: CdcRowMessage = { activity: toSentActivity(activity), rowData, _trace: traceContext };
   if (movedFrom) message.movedFrom = movedFrom;
   if (signalVersions) message.signalVersions = signalVersions;
-  if (formerMemberIds) message.formerMemberIds = formerMemberIds;
   wsClient.send(message);
 }
 

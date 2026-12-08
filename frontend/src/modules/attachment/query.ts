@@ -77,11 +77,11 @@ export const attachmentQueryKeys = keys;
 
 const handleError = createResourceError('attachment');
 
-/** Marks the organization's lists for a refetch; the active ones refetch now unless another attachment mutation is pending. */
+/** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (queryClient: QueryClient, organizationId: string) =>
   invalidateIfLastMutation(queryClient, keys.all, keys.list.org(organizationId));
 
-/** Writes the row a write answered into the org lists and the detail, over the cached row: the write's own echo fetches nothing. */
+/** Writes the answered row over the cached row: the write's own echo fetches nothing. */
 const writeAnsweredAttachment = (queryClient: QueryClient, organizationId: string, answered: Attachment, mutatedKeys: string[]) => {
   const merged = mergeServerResponse({ queryClient, cached: findAttachmentInCache(answered.id), serverEntity: answered, mutatedKeys });
   writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(answered.id), queryClient });
@@ -113,10 +113,7 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   );
 };
 
-/**
- * Where attachments live below the organization, a row enters its channel's home list, so the org-wide list spans homes:
- * it takes a filtered key, which live sync invalidates and refetches (`create-query-keys.ts`).
- */
+/** When attachments can home below the organization, the org-wide list takes a filtered key that sync refetches. */
 const orgListSpansHomes = hierarchy.possibleHomeChannels('attachment').some((type) => type !== 'organization');
 
 export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { organizationId: string; tenantId: string }) =>
@@ -146,14 +143,12 @@ const subscribeToAttachments = (onChange: () => void) =>
     if (event.query.queryKey[0] === 'attachment') onChange();
   });
 
-/** The stored key of a cached attachment's file variant, current as its row reaches or changes in the cache. */
 export const useCachedAttachmentKey = (attachmentId: string | undefined, variant: keyof Attachment['keys']) =>
   useSyncExternalStore(subscribeToAttachments, () => (attachmentId ? (findAttachmentInCache(attachmentId)?.keys[variant] ?? null) : null));
 
-/** A cached attachment, current as it changes in the cache; undefined while none is cached. */
 export const useCachedAttachment = (attachmentId: string) => useSyncExternalStore(subscribeToAttachments, () => findAttachmentInCache(attachmentId));
 
-/** An attachment by id from the cache, else from the permission-checked endpoint; null when it is gone or denied. */
+/** Reads the cache first; null when the attachment is gone or denied. */
 export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>
   queryClient
     .query({
@@ -181,7 +176,7 @@ type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 type DeleteData = Awaited<ReturnType<typeof deleteAttachmentsMutationFn>>;
 
-/** Shared by the live hook and the offline-replay defaults: callbacks take the QueryClient and derive the org key from durable variables, since onMutate does not re-run on replay. */
+/** Callbacks derive the org key from the variables because `onMutate` does not run again on an offline replay. */
 export const attachmentCreateOptions = (
   queryClient: QueryClient,
 ): UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRoutableItemData[] }> => ({
@@ -244,7 +239,7 @@ export const attachmentDeleteOptions = (
   onSuccess: (result, variables) => {
     const rejectedIds = result?.rejectedIds ?? [];
     const rejectedSet = new Set(rejectedIds);
-    // A replayed create or a list read may have put a row back while the delete waited, and its own echo fetches nothing.
+    // A replayed create or a list read may restore a row while the delete waits; the delete's echo fetches nothing.
     const deleted = variables.rows.filter((row) => !rejectedSet.has(row.id));
     cacheRemove(keys.list.org(variables.organizationId), deleted);
     removeDetailQueriesById(
@@ -258,7 +253,7 @@ export const attachmentDeleteOptions = (
     toaster.info(i18n.t('c:resources_delete_denied', { count: rejectedIds.length, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
-    // A row put back is as the delete held it: remote changes were kept from the cache while it was pending.
+    // A restored row is as the delete held it: remote changes did not reach the cache while the delete was pending.
     if (error || data?.rejectedIds?.length) invalidateOrgLists(queryClient, variables.organizationId);
   },
 });
@@ -285,11 +280,7 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
 };
 
-/**
- * `~share` and `~unshare` need the server: they never pause, queue or replay, and take no mutation defaults.
- * `gcTime: 0` drops a share from the mutation cache, its link with it, once its control unmounts. A refused end shows
- * in the control as an ended share.
- */
+/** Shares need the server and never queue; `gcTime: 0` drops a share's link once its control unmounts. */
 const shareMutationOptions = {
   networkMode: 'always',
   retry: false,
@@ -297,7 +288,7 @@ const shareMutationOptions = {
   meta: { suppressGlobalErrorToast: isPassedEndRefusal },
 } as const;
 
-/** Shares an attachment; the answer's link is the caller's to keep. */
+/** The answer's link is the caller's to keep. */
 export const useAttachmentShareMutation = () => {
   const queryClient = useQueryClient();
   return useMutation<ShareData, ApiError, ShareAttachmentVars>({
@@ -316,7 +307,6 @@ export const useAttachmentUnshareMutation = () => {
   });
 };
 
-/** A visitor's read of the file a share code opens, through the share's own route alone. */
 export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>
   useQuery({
     ...useVisitorQueryOptions('attachment'),
@@ -324,10 +314,9 @@ export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** Signs again before a URL signed under a share expires, which it does after 15 minutes at most: the newest waits for a download and for a renderer whose URL fails. */
+/** A URL signed under a share expires after 15 minutes at most. */
 const shareResignMs = 10 * 60 * 1000;
 
-/** URLs of a shared file's variants, signed by the share's own route alone, again while the page is visible and on its return to view. */
 export const useSharedAttachmentUrls = (
   { tenantId, shareCode }: VisitorViewProps,
   attachmentId: string,
@@ -346,7 +335,7 @@ export const useSharedAttachmentUrls = (
     refetchOnWindowFocus: true,
   });
 
-/** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
+/** A row whose create never left the device leaves the cache without a request. */
 export const prepareAttachmentDelete = (
   queryClient: QueryClient,
   { tenantId, organizationId }: { tenantId: string; organizationId: string },
@@ -366,7 +355,7 @@ export const useAttachmentDeleteMutation = (tenantId: string, organizationId: st
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
 };
 
-// Mutation defaults (offline persistence): set when the module loads, before the cache restore hydrates a queued mutation.
+// Set when the module loads, before the cache restore hydrates a queued mutation.
 queryClient.setQueryDefaults(keys.detail.base, {
   queryFn: ({ queryKey }) => {
     const id = queryKey[2] as string;
@@ -389,7 +378,7 @@ registerVariablesVersion(keys.create, 2, (variables) => {
   return { ...variables, data };
 });
 
-// A placeholder turns into its file once a row with stored keys reaches the cache: from sync, a create or a key link.
+// A placeholder turns into its file once a row with stored keys reaches the cache.
 queryClient.getQueryCache().subscribe((event) => {
   if (event.type !== 'updated' || event.query.queryKey[0] !== 'attachment' || !hasPendingUploads()) return;
   clearStoredUploads((id) => {

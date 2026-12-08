@@ -17,7 +17,6 @@ export const openDocsSearch = (triggerRef: TriggerRef = hotkeyTriggerRef) =>
     searchLayout: true,
   });
 
-/** Hotkey handler: ⌘K/Ctrl-K toggles the dialog. */
 export function toggleDocsSearch() {
   if (dialoger.getState().get(docsSearchDialogId)) dialoger.getState().remove(docsSearchDialogId);
   else openDocsSearch();

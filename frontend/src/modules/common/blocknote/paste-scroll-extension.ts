@@ -13,9 +13,9 @@ interface ScrollView {
 }
 
 interface PasteScrollOptions {
-  /** The element whose start a paste keeps in view, found from the editor's element. Default, and where it finds none: the editor. */
+  /** Finds the element whose start a paste keeps in view; the editor when absent or when it finds none. */
   anchor?: (editorElement: HTMLElement) => Element | null;
-  /** Where an element `anchor` found shows, below any pinned bar: a tall paste then follows the caret until the anchor's start reaches the view's top, else the start keeps its place. */
+  /** The band below pinned bars where `anchor` shows; a tall paste may scroll the anchor's start to the band's top. */
   view?: (anchor: Element) => ScrollView;
 }
 
@@ -25,11 +25,11 @@ interface PendingPaste {
   anchor: Element;
   /** The anchor's top before the paste, in client coordinates. */
   anchorTop: number;
-  /** The anchor's height before the paste, to tell how much the paste added. */
+  /** The anchor's height before the paste. */
   anchorHeight: number;
   viewOf?: (anchor: Element) => ScrollView;
   startInView: boolean;
-  /** The caret line's top before the paste, while it showed. */
+  /** The caret line's top before the paste; undefined when the caret was out of view. */
   caretTop?: number;
   observer: ResizeObserver;
 }
@@ -41,7 +41,7 @@ const scrollerOf = (element: Element): Element | null => {
   return null;
 };
 
-// Bars pinned over the box are not in it: a sticky dialog header covers more than its own box with its shadow
+// Bars pinned over the scroller are not subtracted: a sticky dialog header's shadow covers more than its own box
 const scrollerView = (anchor: Element): ScrollView => {
   const scroller = scrollerOf(anchor);
   if (!scroller) return { top: 0, bottom: window.innerHeight };
@@ -60,12 +60,7 @@ const revealDistance = (editorView: EditorView, caret: ScrollView, view: ScrollV
   return 0;
 };
 
-/**
- * Where a paste leaves the view. A caret that still shows moves nothing. With the anchor's start and the caret in view,
- * a paste shorter than the view reveals the caret and a taller one keeps that start in view; with the start above the
- * view, the caret line keeps its place on screen. A caret out of view is revealed; a paste below the view keeps
- * ProseMirror's scroll.
- */
+/** Reveals the caret after a paste and keeps the anchor's start in view; a start above the view pins the caret line. */
 export const pasteScrollExtension = createExtension(({ editor, options }: ExtensionOptions<PasteScrollOptions | undefined>) => {
   let pending: PendingPaste | undefined;
 
@@ -87,7 +82,7 @@ export const pasteScrollExtension = createExtension(({ editor, options }: Extens
     // The default view knows no sticky bar: a start it counts as shown may be covered, and then nothing would show
     const keepsStart = startInView && caretTop !== undefined && height - anchorHeight >= view.bottom - view.top;
     const keepsCaretLine = !startInView && caretTop !== undefined;
-    // Truncated: a subpixel start past its limit counts as at it
+    // Truncated: a start a subpixel past the limit counts as at the limit
     const room = Math.trunc(top - (viewOf ? view.top : anchorTop));
     const distance = keepsCaretLine ? caret.top - caretTop : keepsStart ? Math.min(reveal, room) : reveal;
     if (Math.round(distance)) (scrollerOf(anchor) ?? window).scrollBy({ top: distance, behavior: 'instant' });
@@ -105,7 +100,7 @@ export const pasteScrollExtension = createExtension(({ editor, options }: Extens
     if (anchorTop >= view.bottom) return;
 
     const caret = editorView.coordsAtPos(editorView.state.selection.head);
-    // Its first report comes once the paste is laid out
+    // The observer first reports once the paste is laid out
     const observer = new ResizeObserver(settle);
     observer.observe(anchor);
 
@@ -138,7 +133,7 @@ export const pasteScrollExtension = createExtension(({ editor, options }: Extens
         pending = undefined;
       };
     },
-    // Held back during a paste: ProseMirror's scroll would put the anchor's start above the view, and a virtualized list would shift its rows by the growth on top.
+    // Held back during a paste: ProseMirror's scroll would hide the anchor's start and shift a virtualized list's rows
     prosemirrorPlugins: [new Plugin({ key: pluginKey, props: { handleScrollToSelection: () => !!pending } })],
   };
 });

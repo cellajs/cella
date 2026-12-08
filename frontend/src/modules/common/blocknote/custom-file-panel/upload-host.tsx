@@ -7,13 +7,12 @@ import { type UploadingMedia, type UploadTarget, UppyFilePanel } from '~/modules
 import { focusEditor } from '~/modules/common/blocknote/helpers/focus-editor';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
-/** Live editor handle the bridge keeps current, so the host targets the latest editor after a remount. */
+/** The bridge keeps this current: after a remount the host targets the latest editor. */
 interface EditorHandle {
   editor: CustomBlockNoteEditor;
   closeFilePanel: () => void;
 }
 
-/** Bridge → host channel: the editor reports what opened its upload dialog and which editor is live. */
 interface UploadHostApi {
   openFor: (target: UploadTarget) => void;
   registerEditor: (handle: EditorHandle | null) => void;
@@ -23,7 +22,7 @@ const UploadHostContext = createContext<UploadHostApi | null>(null);
 
 export const useUploadHost = () => useContext(UploadHostContext);
 
-/** Reports what opened the upload dialog, a block's file panel or an "Add files" press, and the live editor up to `UploadHostProvider`; closing is host-driven. */
+/** Reports the dialog's target and the live editor to `UploadHostProvider`, which handles closing. */
 export function FilePanelBridge({ host }: { host: UploadHostApi }) {
   const editor = useBlockNoteEditor(customSchema);
   const filePanel = useExtension(FilePanelExtension);
@@ -50,12 +49,12 @@ export function FilePanelBridge({ host }: { host: UploadHostApi }) {
   return null;
 }
 
-/** Owns the Uppy dialog outside the editor subtree, where a mid-upload remount cannot tear it down; a `FilePanelBridge` reports the target and editor. */
+/** Holds the Uppy dialog outside the editor subtree, where a remount mid-upload cannot tear it down. */
 export function UploadHostProvider({ media, children }: { media: UploadingMedia; children: ReactNode }) {
   const [target, setTarget] = useState<UploadTarget | null>(null);
   const [handle, setHandle] = useState<EditorHandle | null>(null);
 
-  // Stable API object: the setters are referentially stable, so the bridge's effects never re-run on it.
+  // Stable across renders: the bridge's effects depend on it and must not re-run.
   const [api] = useState<UploadHostApi>(() => ({ openFor: setTarget, registerEditor: setHandle }));
 
   const close = () => {

@@ -1,12 +1,11 @@
 /* Row-level rules that need compound selectors or pseudo-elements */
 
-/* Rows are one-track subgrids; cells and the indicator pseudo-element pin to that track so nothing auto-places into an implicit one. */
+/* Rows are one-track subgrids: without row 1, cells and pseudo-elements auto-place into an implicit track. */
 .rdg-row > .rdg-cell {
   grid-row: 1;
 }
 
-/* A cell scrolled into view (arrow keys, focus) lands below what pins over the list: the sticky stack (page tabs, a
-   phone's open search) and the grid's own header. */
+/* A cell scrolled into view stops below the sticky stack and the grid's own header. */
 .rdg-cell {
   scroll-margin-top: calc(
     max(var(--sticky-stack-top, 0px), var(--sticky-stack-nav, 0px)) +
@@ -15,9 +14,6 @@
   );
 }
 
-/* DataTable overrides: drag-and-drop indicators */
-
-/* One attribute per row drives a pseudo-element spanning the row subgrid above its cells. */
 .rdg-row[data-drop-edge]::after {
   content: "";
   grid-column: 1 / -1;
@@ -39,12 +35,12 @@
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-/* A grid row whose content shows beside the table, as in an open sheet, takes the accent fill. */
+/* `aria-current` marks the row whose content shows beside the table, e.g. in an open sheet. */
 .rdg-row[aria-current="true"] {
   background-color: var(--accent);
 }
 
-/* The current row keeps a mark on its start edge, which shows through the scrim of the sheet it opened. */
+/* The start-edge mark shows through the scrim of the sheet the current row opened. */
 .rdg-row[aria-current="true"]::before {
   content: "";
   grid-column: 1 / -1;
@@ -54,8 +50,8 @@
   border-inline-start: 2px solid var(--indicator);
 }
 
-/* Rows that take the place of the pending rows, or of nothing, fade in with the grid's variable. A row that a scroll or a
-   next page mounts later finds the variable at rest. */
+/* Rows that replace the pending rows, or nothing, fade in together.
+   A row that a scroll or next page mounts later shows at once. */
 @property --rdg-rows-opacity {
   syntax: "<number>";
   inherits: true;

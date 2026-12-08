@@ -3,16 +3,16 @@ import { cn } from '~/utils/cn';
 
 /** Props the positioned popups add to Base UI's; the select and the tooltip take `container` only. */
 export interface PositionedContentProps {
-  /** Part of @blocknote/shadcn's component contract: BlockNote portals the popup into the element usePortalElement() returns. */
+  /** Part of @blocknote/shadcn's contract: BlockNote portals popups into the element `usePortalElement()` returns. */
   container?: PopoverPrimitive.Portal.Props['container'];
   /** Classes for the positioner, which owns the stacking layer: put z-index overrides here. */
   positionerClassName?: string;
 }
 
-/** Gap in px between a control and its popover, combobox, menu or select popup: the focus ring takes 4 (2 offset plus 2 ring), leaving 4 clear. */
+/** Gap in px between a control and its popup: the focus ring takes 4 (2 offset plus 2 ring), leaving 4 clear. */
 export const popupSideOffset = 8;
 
-/** Lets many triggers share one popover: pass it to the root and to each trigger, which hands its `payload` to the root. */
+/** Lets many triggers share one popover: pass the handle to the root and to each trigger. */
 export const createPopoverHandle = PopoverPrimitive.createHandle;
 
 export function Popover<Payload = unknown>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {

@@ -12,7 +12,6 @@ import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-gro
 import { MenuSheetItem } from '~/modules/navigation/menu-sheet/item';
 import { getChannelRoute } from '~/utils/channel-route';
 
-/** A channel's page tabs under its menu row while its pages are open. */
 function OpenChannelTabs({ channel }: { channel: UserMenuItem }) {
   const matchRoute = useMatchRoute();
   const { to, params } = getChannelRoute(channel);
@@ -27,7 +26,7 @@ interface SubmenuGroupProps {
   group: Exclude<MenuGroup, 'active'>;
 }
 
-/** The hidden or the archived sub-rows of a row behind a toggle, for a row that has any. Their unseen count stays on the toggle. */
+/** A row's hidden or archived sub-rows behind a toggle, which carries their unseen count. */
 function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
   const [isOpen, setIsOpen] = useSubmenuGroupOpen(itemId, group);
   const groupItems = submenu.filter((sub) => menuGroup(sub) === group);
@@ -48,7 +47,6 @@ function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
   );
 }
 
-/** The placeholder a section shows while it has no items. */
 export function MenuSheetNoItems({ entityType }: { entityType: ChannelEntityType }) {
   const { t } = useTranslation();
 
@@ -63,7 +61,6 @@ interface MenuSheetItemsListProps {
   items: UserMenuItem[];
   entityType: ChannelEntityType;
   group: MenuGroup;
-  /** It lists a row's submenu, so its rows render as sub-rows. */
   isSubmenu?: boolean;
   /** Unseen counts by row id, for rows that count nothing themselves. */
   rowCounts?: Map<string, number>;

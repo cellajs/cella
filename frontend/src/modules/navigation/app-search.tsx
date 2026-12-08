@@ -49,7 +49,6 @@ interface SearchResultBlockProps {
   hideSeparator?: boolean;
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  /** Gives each row a remove button in place of the viewer's role. */
   onRemove?: (item: SearchResult) => void;
 }
 
@@ -146,13 +145,12 @@ export function AppSearch() {
   const firstTypeWithResults = searchableEntityTypes.find((entityType) => (resultsByType[entityType] ?? []).length > 0);
   // The debounce gap counts as loading, so the skeleton shows in place of the empty state.
   const isDebouncePending = searchValue.length > 0 && searchValue !== debouncedSearchValue;
-  // Counts only with a query: an empty q shares its cache key with the default list pages, whose refetches would hold the spinner.
+  // An empty q shares its cache key with the default list pages, whose refetches would hold the spinner.
   const isQueryFetching = hasQuery && queries.some((query) => query.isFetching);
   const isFetching = isDebouncePending || isQueryFetching;
   const isLoading = searchValue.length > 0 && (isDebouncePending || queries.some((query) => query.isLoading));
-  // Null while memberships load: every cached entry then shows, and none is pruned
+  // Null while memberships load: every cached recent selection shows and none is pruned
   const memberships = getCachedMemberships();
-  // Only what the query cache still holds, and a channel only while the viewer is a member of it
   const resolveRecent = ({ entityType, id }: RecentSelection) => {
     const item = findInCache<EnrichedChannel | UserBase>(entityType, id);
     if (item && isChannel(entityType) && memberships && !findMembership(memberships, id)) return undefined;
@@ -191,7 +189,7 @@ export function AppSearch() {
       // On touch the keyboard's Search key would open a highlighted first result the user never chose.
       autoHighlight={!isTouchInteraction()}
     >
-      {/* The results lead with size-8 avatars. The field's size-5 icon takes their center, and its text the text after them */}
+      {/* 2rem is the results' avatar size: the field's icon aligns with the avatars and its text with the names */}
       <div className="flex min-h-0 flex-col [--search-icon-size:2rem] max-sm:flex-1 sm:rounded-lg sm:shadow-2xl">
         <SearchDialogBar hasSearch={!!searchValue} onClear={() => setSearchValue('')}>
           <ComboboxSearchInput

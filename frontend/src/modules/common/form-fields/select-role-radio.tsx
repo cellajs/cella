@@ -8,13 +8,13 @@ import { cn } from '~/utils/cn';
 interface SelectRoleRadioProps extends RoleGroupProps {
   onChange: (value?: EntityRole) => void;
   value?: EntityRole;
-  /** The channel entity whose roles are offered; every role without one. */
+  /** The channel entity whose roles are offered; absent offers every role. */
   entityType?: ChannelEntityType;
-  /** The roles offered, overriding `entityType`'s: those the user may give. */
+  /** Roles the user may give, offered in place of `entityType`'s. */
   options?: readonly EntityRole[];
 }
 
-/** Inside a form Field a control would take the field's label, so each segment names itself. */
+/** Each segment names itself: inside a form `Field`, a control would take the field's label. */
 function RoleSegment({ role }: { role: EntityRole }) {
   const { t } = useTranslation();
   const labelId = useId();
@@ -26,7 +26,6 @@ function RoleSegment({ role }: { role: EntityRole }) {
   );
 }
 
-/** One role of a few, as a segmented control. */
 export function SelectRoleRadio({ onChange, value, entityType, options, label, className }: SelectRoleRadioProps) {
   const id = useId();
   const roleOptions = options ?? (entityType ? hierarchy.getRoles(entityType) : roles.all);
@@ -40,9 +39,9 @@ export function SelectRoleRadio({ onChange, value, entityType, options, label, c
       )}
       <SegmentedControl
         size="sm"
-        // Without a label of its own the group takes its form field's label, which an explicit undefined would override
+        // Spread: an explicit undefined would override the label the group takes from its form field.
         {...(label && { 'aria-labelledby': id })}
-        // Null selects no role and keeps the group controlled: an undefined value would make it uncontrolled until a role is picked.
+        // Null selects no role and keeps the group controlled: `undefined` would leave the group uncontrolled.
         value={value ?? null}
         onValueChange={(role) => onChange(roleOptions.find((option) => option === role))}
       >

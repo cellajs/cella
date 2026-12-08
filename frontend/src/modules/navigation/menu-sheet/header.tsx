@@ -16,10 +16,10 @@ import { useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 
 const { navBar, menu } = appConfig.navigation;
-// A desktop nav bar of organization buttons leads with the app icon going home, so the logo here would repeat it
+// A desktop nav bar of organization buttons leads with the app icon going home: the logo here would repeat that link
 const hasHomeOnNavBar = navBar && menu === 'perOrganization';
 
-/** The logo home link, wherever no nav bar has a home button, and the notifications and account buttons where no nav bar holds them. */
+/** Holds the home link, notifications and account buttons wherever no nav bar shows them. */
 export function MenuSheetHeader() {
   const { t } = useTranslation();
   const user = useUserStore((state) => state.user);

@@ -15,11 +15,11 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 const { attachmentQueryKeys, useAttachmentCreateMutation, useAttachmentUpdateMutation } = await import('~/modules/attachment/query');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
-// The rows carry the channel ids the app requires, so they splice into the home list of the deepest: the organization's in the template.
+// The rows carry the channel ids the app requires and splice into the home list of the deepest channel.
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
 
-/** A stored attachment of the organization; the fields the mutation callbacks read and those a create body requires, since the body is parsed before it is sent. */
+/** The fields the mutation callbacks read, plus those a parsed create body requires. */
 const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
   ({
     id,
@@ -44,7 +44,7 @@ describe('attachment mutation hooks', () => {
   it('puts the stored row over the copy an edit left in the detail cache while its create was queued', async () => {
     queryClient.setQueryData(homeKey, { results: [], totalSize: 0 });
     goOffline(batchCreateAttachments);
-    // The first create runs and parks; the second waits behind it in the scope, unsent, so an edit may fold into it.
+    // The first create runs and parks; an edit can fold into the second, which waits unsent in the scope.
     for (const id of [att0, att1]) callHook(() => useAttachmentCreateMutation(ctx.tenantId, ctx.organizationId)).mutate([attachment(id)] as never);
     await vi.waitFor(() => expect(mutationsOf('attachment', 'create').filter(({ state }) => state.isPaused)).toHaveLength(2));
 

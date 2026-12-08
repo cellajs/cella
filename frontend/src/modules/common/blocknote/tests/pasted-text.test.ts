@@ -173,7 +173,7 @@ describe('a pasted table with merged cells, as its file and "Put in as table" ho
 });
 
 describe('classifyPaste on hostile clipboards', () => {
-  // Each took seconds before the scanner and the line rules were made linear (2.5 s, 10.7 s, 11.8 s, 3 s)
+  // Each case took seconds before the scanner and the line rules were made linear
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['an unterminated string of escaped quotes, 40 KB', `{"${'\\"'.repeat(20_000)}}`],

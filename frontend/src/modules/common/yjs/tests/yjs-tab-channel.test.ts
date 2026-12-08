@@ -7,14 +7,12 @@ const { bindLocalUserDb, closeLocalUserDb, notifyLocalUserChange } = await impor
 const { onTabMessage, postTabMessage, yDocKeyString } = await import('~/modules/common/yjs/yjs-tab-channel');
 type TabMessage = Parameters<Parameters<typeof onTabMessage>[0]>[0];
 
-/** Binds `owner`'s database as sign-in does, and tells the local user listeners, as local-user-storage does once bound. */
 function signIn(owner: string | null) {
   if (owner) bindLocalUserDb(owner);
   else closeLocalUserDb();
   notifyLocalUserChange(owner);
 }
 
-/** Another tab of `owner`: a channel of its own on that user's name. */
 function otherTab(owner: string) {
   const received: TabMessage[] = [];
   const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:1`);

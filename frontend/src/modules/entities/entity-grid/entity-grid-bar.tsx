@@ -13,17 +13,17 @@ import { useListQueryTotal } from '~/query/basic/use-list-query-total';
 
 type EntityGridBarSearch<TOrderBy extends string> = { q?: string; orderBy: TOrderBy; role?: string };
 
-/** One entry of a grid's sort menu: the list query's `orderBy` it writes. */
+/** One entry of a grid's sort menu; `value` is the list query's `orderBy`. */
 export type GridSortOption<TOrderBy extends string = string> = { name: TKey; icon: IconComponent; value: TOrderBy };
 
-/** The sorts a grid can offer; `displayOrder` is the caller's menu order, so only a grid of their own offers it. */
+/** `displayOrder` is the caller's menu order: only a grid of the caller's own channels offers it. */
 export const gridSortOptions = {
   displayOrder: { name: 'c:menu_order', icon: MenuIcon, value: 'displayOrder asc' },
   name: { name: 'c:alphabetical', icon: ArrowDownAZIcon, value: 'name asc' },
   createdAt: { name: 'c:created_at', icon: CalendarIcon, value: 'createdAt desc' },
 } as const satisfies Record<string, GridSortOption>;
 
-/** A grid opens on its first sort option, so its default is always one the menu shows. */
+/** A grid opens on its first sort option: its default is always one the menu shows. */
 export const gridSortDefaults = <TOrderBy extends string>([first]: readonly [GridSortOption<TOrderBy>, ...GridSortOption<TOrderBy>[]]) => ({
   orderBy: first.value,
 });
@@ -38,13 +38,11 @@ interface EntityGridBarProps<TOrderBy extends string> {
   /** The first is the default (`gridSortDefaults`). */
   sortOptions: readonly GridSortOption<TOrderBy>[];
   focusView?: boolean;
-  /** A floating button on a phone; from `sm` up it stays while the bar hides. */
+  /** A floating button on a phone. */
   action?: TableBarAction;
-  /** Hides with the bar. */
   viewToggle?: ReactNode;
   /** A discovery grid passes false: a role narrows the backend scope to member rows. */
   roleFilter?: boolean;
-  /** Shows the bar at or below gridPreviewLimit while unfiltered. */
   alwaysShow?: boolean;
 }
 
