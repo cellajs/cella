@@ -1,11 +1,11 @@
 ---
 name: security-review
-description: Review the app one vector class at a time (who acts, what they may do, what goes in, what comes out, abuse and failure, platform) with a cheap scout, one attack-and-judge agent and a fix commit per class, all of a run in one PR. Use it when a new advisory names a vector no brief covers, to read every OWASP cheat sheet and every advisory of the listed peer projects into the classes, for a periodic pass over the classes that changed most, or to run an app's own entities through the access classes.
+description: Review the app one vector class at a time (who acts, what they may do, what goes in, what comes out, abuse and failure, platform, the database below the app, the app built on it) with a cheap scout, one attack-and-judge agent and a fix commit per class, all of a run in one PR. Use it when a new advisory names a vector no brief covers, to read every OWASP cheat sheet and every advisory of the listed peer projects into the classes, for a periodic pass over the classes that changed most, or to run an app's own entities through the access classes.
 ---
 
 # Security review by vector class
 
-The unit of a review is a **vector class**, never an advisory or a file: every advisory, OWASP item and spec rule that names the same shape of attack joins one iteration, and the iteration ends in a version minimum, a rule in AGENTS.md where the shape repeats, and a test in `backend/tests/security/` that reproduces the attack. [classes.md](./classes.md) holds the 28 classes with their files, holding tests and questions; [roles.md](./roles.md) the prompts, file formats and final-message contracts of the three agents; [intake.md](./intake.md) the three lists that feed the classes. The template ran every class once in October 2026 (cella#1604, 32 PRs); this skill is the distilled method, sized so a class costs about a third less than that run did.
+The unit of a review is a **vector class**, never an advisory or a file: every advisory, OWASP item and spec rule that names the same shape of attack joins one iteration, and the iteration ends in a version minimum, a rule in AGENTS.md where the shape repeats, and a test in `backend/tests/security/` that reproduces the attack. [classes.md](./classes.md) holds the 33 classes with their files, holding tests and questions; [roles.md](./roles.md) the prompts, file formats and final-message contracts of the three agents; [intake.md](./intake.md) the three lists that feed the classes. The template ran every class once in October 2026 (cella#1604, 32 PRs); this skill is the distilled method, sized so a class costs about a third less than that run did.
 
 **One run, one PR.** Every class a run fixes becomes one commit on the run's branch, and the run opens a single PR. A reviewer who wants a class on its own cherry-picks that commit onto a branch of its own before the merge. The first run opened 24 PRs for 28 classes, each with its own body, size table and full check, and then combined them into one; a run that builds toward one branch skips the 24 bodies and runs the full suite once.
 
@@ -14,7 +14,7 @@ The unit of a review is a **vector class**, never an advisory or a file: every a
 - **A new advisory.** The [classifier rules](./classes.md#classifier-rules) file it into a class. Rerun that class only when the advisory names a sub-vector the class's last brief lacks; otherwise the version minimum and the existing test cover it.
 - **An intake.** [intake.md](./intake.md) gives every OWASP cheat sheet and every advisory of the listed peer projects one row: `n/a`, `holds` or `lead`. The classes with the most `lead` rows run first.
 - **A periodic pass.** Rank classes by commits since their last reviewed commit touched their files (`git log --since` over each class's file list) and run the top batch.
-- **An app after a new entity or module.** Run B1, B2, B3 and E2 over the app's own entities: the briefs are the template's, the attacks are against the app's hierarchy and roles.
+- **An app after a new entity or module.** Run B1, B2, B3, E2 and H1 over the app's own entities, and G1 and G2 over the tables and grants it adds: the briefs are the template's, the attacks are against the app's hierarchy, roles and registrations.
 - **A new boundary.** Code that parses, signs, fetches, renders or stores for the first time gets its class before it ships.
 - **Before a release.** `pnpm cella pentest` runs the cross-tenant access probe, Nuclei and ZAP against a throwaway testbed of the app, and `pnpm cella pentest report --json` hands the last run's findings to a scout ([CLI README](https://github.com/cellajs/cella-cli#pentest)). A probe finding is a B1 lead; a scanner finding files into its class by the same rules as an advisory, by its CWE.
 
@@ -29,7 +29,7 @@ Each class goes through up to three agents, each writing one file into the untra
 | 3 | Builder | by size (below) | the report's fix brief | one commit on a class branch |
 | 4 | Combiner | strongest, once per run | the builders' final messages | the run's branch and its one PR |
 
-**Two shapes.** A *reasoning class* (the scout found leads) runs all three steps. An *inventory class* (C1, C3, B3, C8, D1, E1, F1, F2, or any class whose scout found no lead) skips the attack file: the judge attacks the scout's table row by row and writes the report. A class whose brief has more than eight leads (C1 in the first run) keeps two agents, an attacker and a defender, or splits into two halves that share no file: a judge refuting its own twelfth attack drops rigor.
+**Two shapes.** A *reasoning class* (the scout found leads) runs all three steps. An *inventory class* (C1, C3, B3, C8, D1, E1, F1, F2, H2, or any class whose scout found no lead) skips the attack file: the judge attacks the scout's table row by row and writes the report. A class whose brief has more than eight leads (C1 in the first run) keeps two agents, an attacker and a defender, or splits into two halves that share no file: a judge refuting its own twelfth attack drops rigor.
 
 **One agent attacks and judges.** The first run paid an attacker and a defender per class; the defender refuted whole attacker rows in about a quarter of the 22 paired classes and otherwise narrowed details and designed the fix. The three classes that ran as one attack-and-judge agent (C2, D2, E3) found three, three and zero confirmed gaps with four, six and one refutations of their own rows, at 58 percent of the pair's output tokens and 47 percent of its context reads. The separation that matters is the written attack before the verdict, so the agent writes the attack file first and may not edit it while judging.
 
@@ -95,7 +95,7 @@ A class ran at about 465k output tokens with the pair and a large build; the sha
 ```
 cella/skills/security-review/
   SKILL.md                 this file: when, the pipeline, the batch steps, the rules
-  classes.md               the 28 classes: gain, merges, advisories, files, holds, asks
+  classes.md               the 33 classes: gain, merges, advisories, sheets, files, holds, asks
   roles.md                 prompt templates, file formats and final messages per agent, the combiner included
   intake.md                the three lists, the row and its three verdicts, the peers
 .todos/security-review/    untracked: briefs/, reports/, intake/, ledger.md
