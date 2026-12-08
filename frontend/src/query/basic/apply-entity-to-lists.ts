@@ -1,4 +1,3 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { appConfig, type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { type ListChanges, writeKeepingMark, writeListChanges } from '~/query/basic/cache-mutations';
@@ -6,6 +5,7 @@ import { isFilterSegment } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/basic/mutate-query';
 import type { ItemData, OrgRoutableItemData } from '~/query/basic/types';
+import { queryClient } from '~/query/query-client';
 
 /** Excludes filtered keys, whose server filters cannot be reproduced locally. */
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
@@ -38,7 +38,6 @@ interface SpliceResult {
  * `rowFor` builds each list's row from its cached copy.
  */
 export function spliceEntitiesIntoListCaches(
-  queryClient: QueryClient,
   entityType: EntityType,
   organizationId: string,
   entities: ItemData[],
@@ -84,9 +83,9 @@ export function spliceEntitiesIntoListCaches(
  * Mutation-path counterpart of the realtime splice: creates enter only the canonical home list live sync owns, never a filtered or search list, and a row present anywhere updates in place.
  * That includes a cached detail: an edit issued while the row's create is out writes one from the optimistic row, which the stored row replaces here.
  */
-export function insertEntitiesIntoHome(queryClient: QueryClient, entities: OrgRoutableItemData[]): void {
+export function insertEntitiesIntoHome(entities: OrgRoutableItemData[]): void {
   for (const entity of entities) {
-    spliceEntitiesIntoListCaches(queryClient, entity.entityType, entity.organizationId, [entity]);
-    writeKeepingMark<ItemData>(queryClient, getEntityQueryKeys(entity.entityType).detail.byId(entity.id), (cached) => cached && entity);
+    spliceEntitiesIntoListCaches(entity.entityType, entity.organizationId, [entity]);
+    writeKeepingMark<ItemData>(getEntityQueryKeys(entity.entityType).detail.byId(entity.id), (cached) => cached && entity);
   }
 }

@@ -1,9 +1,10 @@
-import { onlineManager, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { onlineManager, type QueryKey } from '@tanstack/react-query';
 import { cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import type { ProductKeys } from '~/query/basic/create-query-keys';
 import { removePendingMutations } from '~/query/basic/invalidation-helpers';
 import { isUnsent } from '~/query/offline/mutation-queue';
 import { createRowsOf } from '~/query/offline/mutation-variables';
+import { queryClient } from '~/query/query-client';
 
 /**
  * Cancels each unsent create whose every row is deleted, offline only: its request never left the device, so the
@@ -11,7 +12,7 @@ import { createRowsOf } from '~/query/offline/mutation-variables';
  * delete follows it.
  * @returns The ids of the rows whose create was cancelled.
  */
-function cancelUnsentCreates(queryClient: QueryClient, createMutationKey: readonly unknown[], ids: string[]): string[] {
+function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[]): string[] {
   if (onlineManager.isOnline()) return [];
 
   const deleted = new Set(ids);
@@ -33,21 +34,20 @@ function cancelUnsentCreates(queryClient: QueryClient, createMutationKey: readon
  * @returns Null when no row is left to delete on the server.
  */
 export function prepareProductDelete<TRow extends { id: string }, TVars>(
-  queryClient: QueryClient,
   keys: ProductKeys,
   listKey: QueryKey,
   rows: TRow[],
   toVariables: (rows: TRow[]) => TVars,
 ): TVars | null {
   const rowIds = rows.map(({ id }) => id);
-  const cancelled = new Set(cancelUnsentCreates(queryClient, keys.create, rowIds));
+  const cancelled = new Set(cancelUnsentCreates(keys.create, rowIds));
 
   if (cancelled.size > 0) {
     const localOnly = rows.filter((row) => cancelled.has(row.id));
     const localOnlyIds = localOnly.map(({ id }) => id);
-    removePendingMutations(queryClient, keys.update, localOnlyIds);
+    removePendingMutations(keys.update, localOnlyIds);
     cacheRemove(listKey, localOnly);
-    removeDetailQueriesById(queryClient, keys.detail.base, localOnlyIds);
+    removeDetailQueriesById(keys.detail.base, localOnlyIds);
   }
 
   const remaining = rows.filter((row) => !cancelled.has(row.id));

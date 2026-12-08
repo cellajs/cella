@@ -85,21 +85,13 @@ export const organizationsListQueryOptions = ({ include, limit = appConfig.pageS
   });
 };
 
-export const useOrganizationCreateMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation(
-    channelCreateOptions(queryClient, 'organization', ({ path, body }: MutationData<BatchCreateOrganizationsData>) =>
-      batchCreateOrganizations({ path, body }),
-    ),
+export const useOrganizationCreateMutation = () =>
+  useMutation(
+    channelCreateOptions('organization', ({ path, body }: MutationData<BatchCreateOrganizationsData>) => batchCreateOrganizations({ path, body })),
   );
-};
 
-export const useOrganizationUpdateMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation(
-    channelUpdateOptions(queryClient, 'organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })),
-  );
-};
+export const useOrganizationUpdateMutation = () =>
+  useMutation(channelUpdateOptions('organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })));
 
 /** Publishes a draft organization; the response also says how many held invitations went out. */
 export const useOrganizationPublishMutation = () => {
@@ -113,7 +105,7 @@ export const useOrganizationPublishMutation = () => {
       cacheUpdate(listKey, [organization]);
       queryClient.setQueryData(keys.detail.byId(organization.id), organization);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
 };
 

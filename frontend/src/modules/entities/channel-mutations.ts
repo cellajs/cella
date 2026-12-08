@@ -1,4 +1,4 @@
-import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
+import type { UseMutationOptions } from '@tanstack/react-query';
 import type { MembershipBase } from 'sdk';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { ApiError } from '~/lib/api';
@@ -23,7 +23,6 @@ export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: Creat
 
 /** One channel's create: the creator's membership and the row enter the cache, and the lists read again after the last create. */
 export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
-  queryClient: QueryClient,
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<CreateAnswer<TRow>>,
 ): UseMutationOptions<TRow, ApiError, TVariables> {
@@ -39,13 +38,12 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
       if (membership) addMyMembershipCache(membership);
       cacheCreate(keys.list.base, [created]);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, keys.list.base),
+    onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   };
 }
 
 /** A channel's update: the answer replaces the row in the lists and in its detail. Its `channel.updated` signal refetches the rest, in the writer's tab too. */
 export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
-  queryClient: QueryClient,
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<TRow>,
 ): UseMutationOptions<TRow, ApiError, TVariables> {
@@ -54,31 +52,30 @@ export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
   return {
     mutationKey: keys.update,
     mutationFn: send,
-    onSuccess: (updated) => {
+    onSuccess: (updated, _variables, _onMutateResult, context) => {
       cacheUpdate(keys.list.base, [updated]);
       // Directly update detail cache so beforeLoad doesn't use stale slug for URL rewrite
-      queryClient.setQueryData(keys.detail.byId(updated.id), updated);
+      context.client.setQueryData(keys.detail.byId(updated.id), updated);
     },
   };
 }
 
 /** @public A join by the viewer's own hand: the membership enters the cache at once, and the channel's detail, its lists and its product lists read again. */
 export function channelJoinOptions<TVariables>(
-  queryClient: QueryClient,
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<MembershipBase>,
 ): UseMutationOptions<MembershipBase, ApiError, TVariables> {
   return {
     mutationKey: [entityType, 'join'],
     mutationFn: send,
-    onSuccess: (membership) => {
+    onSuccess: (membership, _variables, _onMutateResult, context) => {
       const { channelType, channelId, organizationId } = membership;
       upsertMyMembershipCache(membership);
-      invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+      invalidateOnMembershipChange(channelType, channelId, organizationId);
       // A list of the channel's products read before the join holds none of their rows
       for (const type of hierarchy.getChildren(channelType)) {
         if (hierarchy.isProduct(type) && hasEntityQueryKeys(type)) {
-          queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(type).list.home(organizationId, channelId) });
+          context.client.invalidateQueries({ queryKey: getEntityQueryKeys(type).list.home(organizationId, channelId) });
         }
       }
     },

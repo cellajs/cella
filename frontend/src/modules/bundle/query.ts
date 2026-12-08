@@ -1,5 +1,5 @@
-import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { UseMutationOptions } from '@tanstack/react-query';
+import { queryOptions, useMutation } from '@tanstack/react-query';
 import i18n from 'i18next';
 import {
   type Bundle,
@@ -69,7 +69,7 @@ export function mayCreateBundleIn(organizationId: string): boolean {
   return canAccess(userAccess(user, isSystemAdmin, memberships), 'create', 'bundle', { id: organizationId, entityType: 'organization' });
 }
 
-const writeBundleToCache = (bundle: Bundle) => insertEntitiesIntoHome(queryClient, [bundle]);
+const writeBundleToCache = (bundle: Bundle) => insertEntitiesIntoHome([bundle]);
 
 /** Creates a bundle for the export that goes on to start its volumes, and writes it into the cache: no replay could start them. */
 export async function createBundleOf(context: QueryOrgContext, body: CreateBundleData['body']) {
@@ -116,46 +116,42 @@ const deleteBundlesMutationFn = ({ tenantId, organizationId, rows, stx }: Delete
 
 type DeleteData = Awaited<ReturnType<typeof deleteBundlesMutationFn>>;
 
-const bundleDeleteOptions = (queryClient: QueryClient): UseMutationOptions<DeleteData, ApiError, DeleteBundleVars, { deleted: Bundle[] }> => ({
+const bundleDeleteOptions: UseMutationOptions<DeleteData, ApiError, DeleteBundleVars, { deleted: Bundle[] }> = {
   mutationKey: keys.delete,
   scope: { id: 'bundle' },
   mutationFn: deleteBundlesMutationFn,
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ organizationId, rows }) => {
     const ids = rows.map((row) => row.id);
-    removePendingMutations(queryClient, keys.update, ids);
+    removePendingMutations(keys.update, ids);
     cacheRemove(keys.list.org(organizationId), rows);
-    removeDetailQueriesById(queryClient, keys.detail.base, ids);
+    removeDetailQueriesById(keys.detail.base, ids);
     return { deleted: rows };
   },
   onError: (error, variables, context) => {
     if (variables.quiet) return;
     handleError('delete', error);
-    if (context?.deleted) insertEntitiesIntoHome(queryClient, context.deleted);
+    if (context?.deleted) insertEntitiesIntoHome(context.deleted);
   },
   onSuccess: (result, variables) => {
     const rejected = new Set(variables.quiet ? [] : (result?.rejectedIds ?? []));
     const deleted = variables.rows.filter((row) => !rejected.has(row.id));
     cacheRemove(keys.list.org(variables.organizationId), deleted);
     removeDetailQueriesById(
-      queryClient,
       keys.detail.base,
       deleted.map(({ id }) => id),
     );
     if (rejected.size === 0) return;
-    insertEntitiesIntoHome(
-      queryClient,
-      variables.rows.filter((row) => rejected.has(row.id)),
-    );
+    insertEntitiesIntoHome(variables.rows.filter((row) => rejected.has(row.id)));
     toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
-    if (error || data?.rejectedIds?.length) invalidateIfLastMutation(queryClient, keys.all, keys.list.org(variables.organizationId));
+    if (error || data?.rejectedIds?.length) invalidateIfLastMutation(keys.all, keys.list.org(variables.organizationId));
   },
-});
+};
 
 const prepareDelete = ({ tenantId, organizationId }: QueryOrgContext, bundles: Bundle[], quiet?: boolean): DeleteBundleVars | null =>
-  prepareProductDelete(queryClient, keys, keys.list.org(organizationId), bundles, (rows) => ({
+  prepareProductDelete(keys, keys.list.org(organizationId), bundles, (rows) => ({
     tenantId,
     organizationId,
     rows,
@@ -164,8 +160,7 @@ const prepareDelete = ({ tenantId, organizationId }: QueryOrgContext, bundles: B
   }));
 
 export const useBundleDeleteMutation = (context: QueryOrgContext) => {
-  const queryClient = useQueryClient();
-  const mutation = useMutation(bundleDeleteOptions(queryClient));
+  const mutation = useMutation(bundleDeleteOptions);
   return withVariablesFrom(mutation, (bundles: Bundle[]) => prepareDelete(context, bundles));
 };
 
@@ -182,4 +177,4 @@ export function discardBundle(context: QueryOrgContext, bundleId: string): Promi
     .then(() => undefined);
 }
 
-queryClient.setMutationDefaults(keys.delete, bundleDeleteOptions(queryClient));
+queryClient.setMutationDefaults(keys.delete, bundleDeleteOptions);

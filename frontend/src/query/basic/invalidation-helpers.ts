@@ -1,11 +1,12 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import type { ChannelEntityType } from 'shared';
 import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { isQueued } from '~/query/offline/mutation-queue';
 import { queuedUpdateOf } from '~/query/offline/mutation-variables';
+import { queryClient } from '~/query/query-client';
 
 /** Removes parked updates before deletion so they cannot replay afterward; active updates stay queued so the delete remains serialized behind them. */
-export function removePendingMutations(queryClient: QueryClient, updateKey: QueryKey, ids: string[]): void {
+export function removePendingMutations(updateKey: QueryKey, ids: string[]): void {
   const idSet = new Set(ids);
   const mutationCache = queryClient.getMutationCache();
   for (const mutation of mutationCache.findAll({ mutationKey: updateKey, predicate: isQueued })) {
@@ -20,7 +21,7 @@ export function removePendingMutations(queryClient: QueryClient, updateKey: Quer
  * rows, and a sibling that settles without a refetch leaves the mark for the next open or background fill.
  * @see https://tkdodo.eu/blog/concurrent-optimistic-updates-in-react-query
  */
-export function invalidateIfLastMutation(queryClient: QueryClient, mutationKey: QueryKey, queryKey: QueryKey): void {
+export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryKey): void {
   const mutationCache = queryClient.getMutationCache();
   // onSettled still counts the settling mutation, so a second pending one is a sibling.
   const [settling, sibling] = mutationCache.findAll({ mutationKey, status: 'pending' });
@@ -41,12 +42,7 @@ export function invalidateIfLastMutation(queryClient: QueryClient, mutationKey: 
 }
 
 /** Invalidate an entity's detail + list (and parent-org detail if nested) after a membership change, to resync counts. */
-export function invalidateOnMembershipChange(
-  queryClient: QueryClient,
-  entityType: ChannelEntityType,
-  entityId: string,
-  organizationId?: string,
-): void {
+export function invalidateOnMembershipChange(entityType: ChannelEntityType, entityId: string, organizationId?: string): void {
   const keys = getEntityQueryKeys(entityType);
   queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId) });
   queryClient.invalidateQueries({ queryKey: keys.list.base });

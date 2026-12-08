@@ -31,7 +31,7 @@ describe('a list marked for a refetch stays marked', () => {
     const refetch = queryClient.query({ queryKey: key, queryFn: () => new Promise(() => {}) });
     const renamed = { id: 'a', name: 'renamed' };
     changeListData(key, [renamed], 'update');
-    await cancelKeepingMark(queryClient, ['task', 'list', 'org-1']);
+    await cancelKeepingMark(['task', 'list', 'org-1']);
     await refetch;
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, fetchStatus: 'idle' });
   });
@@ -46,7 +46,7 @@ describe('an optimistic write during a first read', () => {
     const read = queryClient.query({ queryKey: key, queryFn: () => new Promise((resolve) => (answer = resolve)) });
     await vi.waitFor(() => expect(answer).toBeDefined());
 
-    await cancelKeepingMark(queryClient, ['task', 'list', 'org-2']);
+    await cancelKeepingMark(['task', 'list', 'org-2']);
     answer?.({ results: [{ id: 'a' }], totalSize: 1 });
     await read.catch(() => {});
     expect(queryClient.getQueryState(key)).toMatchObject({ status: 'success', data: { results: [{ id: 'a' }] } });
@@ -55,18 +55,19 @@ describe('an optimistic write during a first read', () => {
 
 describe('removeDetailQueriesOnceUnobserved', () => {
   it('leaves a detail a page still shows until the page lets go of it, so the deleted row is not fetched again', () => {
-    const client = new QueryClient();
     const key = ['organization', 'detail', 'org-1'];
     const fetchDetail = vi.fn(async () => 'fetched again');
-    client.setQueryData(key, 'detail');
+    queryClient.setQueryData(key, 'detail');
     // The settings page of the organization it just deleted: still mounted while the delete settles.
-    const leavePage = new QueryObserver(client, { queryKey: key, queryFn: fetchDetail, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
+    const leavePage = new QueryObserver(queryClient, { queryKey: key, queryFn: fetchDetail, staleTime: Number.POSITIVE_INFINITY }).subscribe(
+      () => {},
+    );
 
-    removeDetailQueriesOnceUnobserved(client, ['organization', 'detail'], ['org-1']);
-    expect(client.getQueryData(key)).toBe('detail');
+    removeDetailQueriesOnceUnobserved(['organization', 'detail'], ['org-1']);
+    expect(queryClient.getQueryData(key)).toBe('detail');
 
     leavePage();
-    expect(client.getQueryData(key)).toBeUndefined();
+    expect(queryClient.getQueryData(key)).toBeUndefined();
     expect(fetchDetail).not.toHaveBeenCalled();
   });
 });

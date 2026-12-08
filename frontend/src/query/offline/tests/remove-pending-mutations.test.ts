@@ -1,6 +1,9 @@
 import { MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { removePendingMutations } from '~/query/basic/invalidation-helpers';
+import { queryClient } from '~/query/query-client';
+
+vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient({ defaultOptions: { mutations: { retry: false } } }) }));
 
 /**
  * removePendingMutations must not evict an ACTIVE (in-flight) update: eviction drops it from the
@@ -8,13 +11,8 @@ import { removePendingMutations } from '~/query/basic/invalidation-helpers';
  * Only QUEUED (offline-parked) updates are removed.
  */
 describe('removePendingMutations: preserves active updates for scope serialization', () => {
-  let queryClient: QueryClient;
   const updateKey = ['attachment', 'update'] as const;
   const cleanups: (() => void)[] = [];
-
-  beforeEach(() => {
-    queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  });
 
   afterEach(() => {
     for (const fn of cleanups) fn();
@@ -43,7 +41,7 @@ describe('removePendingMutations: preserves active updates for scope serializati
       expect(cache.getAll().some((m) => m.state.isPaused)).toBe(true);
     });
 
-    removePendingMutations(queryClient, updateKey, ['active-1', 'queued-1']);
+    removePendingMutations(updateKey, ['active-1', 'queued-1']);
 
     const pending = cache.findAll({ mutationKey: updateKey });
     expect(pending.some((m) => (m.state.variables as { id?: string })?.id === 'active-1')).toBe(true);

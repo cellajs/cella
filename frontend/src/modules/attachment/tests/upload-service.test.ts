@@ -96,7 +96,7 @@ describe('uploadService: files uploaded after their row was created', () => {
       path: { tenantId: 'tenant-1', organizationId: 'org-1', attachmentId },
       body: { keys: { original: storedKey }, convertedContentType: null },
     });
-    expect(insertEntitiesIntoHome).toHaveBeenCalledWith({}, [{ id: attachmentId }]);
+    expect(insertEntitiesIntoHome).toHaveBeenCalledWith([{ id: attachmentId }]);
     expect(await blob()).toMatchObject({ uploadStatus: 'uploaded', cloudKeys: { original: storedKey }, keysLinkedAt: expect.any(Date) });
   });
 

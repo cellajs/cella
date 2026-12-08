@@ -31,7 +31,7 @@ function removeAtOrInside(entityType: EntityType, channelId: string): ItemData[]
   if (found.size === 0) return [];
 
   cacheRemove(keys.list.base, [...found.values()]);
-  removeDetailQueriesOnceUnobserved(queryClient, keys.detail.base, found.keys());
+  removeDetailQueriesOnceUnobserved(keys.detail.base, found.keys());
   return [...found.values()];
 }
 

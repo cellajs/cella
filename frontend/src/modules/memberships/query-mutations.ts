@@ -89,7 +89,7 @@ const invalidateInvites = ({ id: channelId, entityType: channelType, organizatio
   const entityPendingTableQueries = getSimilarQueries(memberQueryKeys.list.similarPending({ channelId, channelType }));
   for (const [queryKey] of entityPendingTableQueries) queryClient.invalidateQueries({ queryKey, refetchType: 'all' });
   queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
-  invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+  invalidateOnMembershipChange(channelType, channelId, organizationId);
 };
 
 export const useInviteMemberMutation = () =>
@@ -157,7 +157,7 @@ export const useMemberUpdateMutation = () =>
       updateMyMembershipCache(membershipInfo);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await cancelKeepingMark(queryClient, similarKey);
+      await cancelKeepingMark(similarKey);
       context.previousLists = patchMemberLists(similarKey, (members) => updateMembers(members, membershipInfo));
 
       return context;
@@ -182,7 +182,7 @@ export const useMemberUpdateMutation = () =>
         });
       }
 
-      invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+      invalidateOnMembershipChange(channelType, channelId, organizationId);
 
       toaster.success(toastMessage);
     },
@@ -208,12 +208,12 @@ export const useMembershipsDeleteMutation = () =>
       const ids = members.map(({ id }) => id);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await cancelKeepingMark(queryClient, similarKey);
+      await cancelKeepingMark(similarKey);
 
       return patchMemberLists(similarKey, (members) => members.filter(({ id }) => !ids.includes(id)));
     },
     onSuccess: (_, { query: { channelId, channelType }, path: { organizationId } }) => {
-      invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
+      invalidateOnMembershipChange(channelType, channelId, organizationId);
       toaster.success(t('c:success.remove_members'));
     },
     onError: (_, __, previousLists) => restoreMemberLists(previousLists),

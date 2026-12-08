@@ -43,13 +43,13 @@ function patchHostCaches(
 
   forEachListQuery(keys.list.base, (queryKey, data) => {
     const patched = mapListItems(data, (items) => patchItems(items, hostColumn, updateSet, removeSet, freshEmbedded));
-    writeKeepingMark(queryClient, queryKey, () => patched);
+    writeKeepingMark(queryKey, () => patched);
   });
 
   for (const [queryKey, host] of queryClient.getQueriesData<ItemData>({ queryKey: keys.detail.base })) {
     if (!host) continue;
     const patched = patchSingleHost(host, hostColumn, updateSet, removeSet, freshEmbedded);
-    writeKeepingMark(queryClient, queryKey, () => patched);
+    writeKeepingMark(queryKey, () => patched);
   }
 }
 

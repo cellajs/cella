@@ -1,5 +1,5 @@
-import type { QueryCacheNotifyEvent, QueryClient, UseMutationOptions } from '@tanstack/react-query';
-import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { QueryCacheNotifyEvent, UseMutationOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, useMutation, useQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { useSyncExternalStore } from 'react';
 import {
@@ -77,13 +77,12 @@ export const attachmentQueryKeys = keys;
 const handleError = createResourceError('attachment');
 
 /** Marks the organization's lists for a refetch; the active ones refetch now unless another attachment mutation is pending. */
-const invalidateOrgLists = (queryClient: QueryClient, organizationId: string) =>
-  invalidateIfLastMutation(queryClient, keys.all, keys.list.org(organizationId));
+const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
 /** Writes the row a write answered into the org lists and the detail, over the cached row: the write's own echo fetches nothing. */
-const writeAnsweredAttachment = (queryClient: QueryClient, organizationId: string, answered: Attachment, mutatedKeys: string[]) => {
-  const merged = mergeServerResponse({ queryClient, cached: findAttachmentInCache(answered.id), serverEntity: answered, mutatedKeys });
-  writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(answered.id), queryClient });
+const writeAnsweredAttachment = (organizationId: string, answered: Attachment, mutatedKeys: string[]) => {
+  const merged = mergeServerResponse({ cached: findAttachmentInCache(answered.id), serverEntity: answered, mutatedKeys });
+  writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(answered.id) });
 };
 
 type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
@@ -122,8 +121,8 @@ const canonicalListKey = (organizationId: string) =>
   orgListSpansHomes ? keys.list.filtered(organizationId, { channelId: organizationId }) : keys.list.home(organizationId);
 
 /** Puts rows into their home lists and, where it spans homes, into the organization's list, which a home insert does not reach. */
-const insertIntoLists = (queryClient: QueryClient, organizationId: string, rows: OrgRoutableItemData[]) => {
-  insertEntitiesIntoHome(queryClient, rows);
+const insertIntoLists = (organizationId: string, rows: OrgRoutableItemData[]) => {
+  insertEntitiesIntoHome(rows);
   if (orgListSpansHomes) cacheCreate(canonicalListKey(organizationId), rows);
 };
 
@@ -193,17 +192,20 @@ type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 type DeleteData = Awaited<ReturnType<typeof deleteAttachmentsMutationFn>>;
 
-/** Shared by the live hook and the offline-replay defaults: callbacks take the QueryClient and derive the org key from durable variables, since onMutate does not re-run on replay. */
-export const attachmentCreateOptions = (
-  queryClient: QueryClient,
-): UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRoutableItemData[] }> => ({
+/** Shared by the live hook and the offline-replay defaults: callbacks derive the org key from durable variables, since onMutate does not re-run on replay. */
+export const attachmentCreateOptions: UseMutationOptions<
+  CreateData,
+  ApiError,
+  CreateAttachmentVars,
+  { optimisticAttachments: OrgRoutableItemData[] }
+> = {
   mutationKey: keys.create,
   scope: { id: 'attachment' },
   mutationFn: createAttachmentsMutationFn,
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ tenantId, organizationId, data }) => {
     const optimisticAttachments = data.map((attachment) => createOptimisticEntity(zAttachment, { ...attachment, tenantId, organizationId }));
-    insertIntoLists(queryClient, organizationId, optimisticAttachments);
+    insertIntoLists(organizationId, optimisticAttachments);
     return { optimisticAttachments };
   },
   onError: (error, variables, context) => {
@@ -213,40 +215,37 @@ export const attachmentCreateOptions = (
   onSuccess: (result, variables, context) => {
     const orgKey = keys.list.org(variables.organizationId);
     if (context?.optimisticAttachments) cacheRemove(orgKey, context.optimisticAttachments);
-    const stored = result.results.map((row) => withQueuedEdits(queryClient, keys.update, row));
-    insertIntoLists(queryClient, variables.organizationId, stored);
+    const stored = result.results.map((row) => withQueuedEdits(keys.update, row));
+    insertIntoLists(variables.organizationId, stored);
   },
   onSettled: (_data, error, variables) => {
-    if (error) invalidateOrgLists(queryClient, variables.organizationId);
+    if (error) invalidateOrgLists(variables.organizationId);
   },
+};
+
+const attachmentUpdateOptions = productUpdateOptions({
+  entityType: 'attachment',
+  keys,
+  single: updateAttachmentMutationFn,
+  many: batchUpdateAttachmentsMutationFn,
+  batchable: (ops) => !('description' in ops),
 });
 
-const attachmentUpdateOptions = (queryClient: QueryClient) =>
-  productUpdateOptions(queryClient, {
-    entityType: 'attachment',
-    keys,
-    single: updateAttachmentMutationFn,
-    many: batchUpdateAttachmentsMutationFn,
-    batchable: (ops) => !('description' in ops),
-  });
-
-export const attachmentDeleteOptions = (
-  queryClient: QueryClient,
-): UseMutationOptions<DeleteData, ApiError, DeleteAttachmentVars, { deletedAttachments: Attachment[] }> => ({
+export const attachmentDeleteOptions: UseMutationOptions<DeleteData, ApiError, DeleteAttachmentVars, { deletedAttachments: Attachment[] }> = {
   mutationKey: keys.delete,
   scope: { id: 'attachment' },
   mutationFn: deleteAttachmentsMutationFn,
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ organizationId, rows }) => {
     const attachmentIds = rows.map((row) => row.id);
-    removePendingMutations(queryClient, keys.update, attachmentIds);
+    removePendingMutations(keys.update, attachmentIds);
     cacheRemove(keys.list.org(organizationId), rows);
-    removeDetailQueriesById(queryClient, keys.detail.base, attachmentIds);
+    removeDetailQueriesById(keys.detail.base, attachmentIds);
     return { deletedAttachments: rows };
   },
   onError: (error, variables, context) => {
     handleError('delete', error);
-    if (context?.deletedAttachments) insertIntoLists(queryClient, variables.organizationId, context.deletedAttachments);
+    if (context?.deletedAttachments) insertIntoLists(variables.organizationId, context.deletedAttachments);
   },
   onSuccess: (result, variables) => {
     const rejectedIds = result?.rejectedIds ?? [];
@@ -255,32 +254,29 @@ export const attachmentDeleteOptions = (
     const deleted = variables.rows.filter((row) => !rejectedSet.has(row.id));
     cacheRemove(keys.list.org(variables.organizationId), deleted);
     removeDetailQueriesById(
-      queryClient,
       keys.detail.base,
       deleted.map(({ id }) => id),
     );
     if (rejectedIds.length === 0) return;
     const rejectedAttachments = variables.rows.filter((row) => rejectedSet.has(row.id));
-    insertIntoLists(queryClient, variables.organizationId, rejectedAttachments);
+    insertIntoLists(variables.organizationId, rejectedAttachments);
     toaster.info(i18n.t('c:resources_delete_denied', { count: rejectedIds.length, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
     // A row put back is as the delete held it: remote changes were kept from the cache while it was pending.
-    if (error || data?.rejectedIds?.length) invalidateOrgLists(queryClient, variables.organizationId);
+    if (error || data?.rejectedIds?.length) invalidateOrgLists(variables.organizationId);
   },
-});
+};
 
 export const useAttachmentCreateMutation = (tenantId: string, organizationId: string) => {
-  const queryClient = useQueryClient();
-  const mutation = useMutation(attachmentCreateOptions(queryClient));
+  const mutation = useMutation(attachmentCreateOptions);
 
   const toVariables = (data: CreateAttachmentInput): CreateAttachmentVars => ({ tenantId, organizationId, data, stx: createStxForCreate() });
   return withVariablesFrom(mutation, toVariables);
 };
 
 export const useAttachmentUpdateMutation = (tenantId: string, organizationId: string) => {
-  const queryClient = useQueryClient();
-  const mutation = useMutation(attachmentUpdateOptions(queryClient));
+  const mutation = useMutation(attachmentUpdateOptions);
 
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ tenantId, organizationId }, id, ops));
 };
@@ -298,23 +294,19 @@ const shareMutationOptions = {
 } as const;
 
 /** Shares an attachment; the answer's link is the caller's to keep. */
-export const useAttachmentShareMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation<ShareData, ApiError, ShareAttachmentVars>({
+export const useAttachmentShareMutation = () =>
+  useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: shareAttachmentMutationFn,
-    onSuccess: ({ attachment }, { organizationId }) => writeAnsweredAttachment(queryClient, organizationId, attachment, shareMarkKeys),
+    onSuccess: ({ attachment }, { organizationId }) => writeAnsweredAttachment(organizationId, attachment, shareMarkKeys),
   });
-};
 
-export const useAttachmentUnshareMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation<Attachment, ApiError, ShareAttachmentVars>({
+export const useAttachmentUnshareMutation = () =>
+  useMutation<Attachment, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
-    onSuccess: (attachment, { organizationId }) => writeAnsweredAttachment(queryClient, organizationId, attachment, shareMarkKeys),
+    onSuccess: (attachment, { organizationId }) => writeAnsweredAttachment(organizationId, attachment, shareMarkKeys),
   });
-};
 
 /** A visitor's read of the file a share code opens, through the share's own route alone. */
 export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>
@@ -348,11 +340,10 @@ export const useSharedAttachmentUrls = (
 
 /** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`), and its stored file with it. */
 export const prepareAttachmentDelete = (
-  queryClient: QueryClient,
   { tenantId, organizationId }: { tenantId: string; organizationId: string },
   attachments: Attachment[],
 ): DeleteAttachmentVars | null => {
-  const variables = prepareProductDelete(queryClient, keys, keys.list.org(organizationId), attachments, (rows) => ({
+  const variables = prepareProductDelete(keys, keys.list.org(organizationId), attachments, (rows) => ({
     tenantId,
     organizationId,
     rows,
@@ -364,9 +355,8 @@ export const prepareAttachmentDelete = (
 };
 
 export const useAttachmentDeleteMutation = (tenantId: string, organizationId: string) => {
-  const queryClient = useQueryClient();
-  const mutation = useMutation(attachmentDeleteOptions(queryClient));
-  return withVariablesFrom(mutation, (attachments: Attachment[]) => prepareAttachmentDelete(queryClient, { tenantId, organizationId }, attachments));
+  const mutation = useMutation(attachmentDeleteOptions);
+  return withVariablesFrom(mutation, (attachments: Attachment[]) => prepareAttachmentDelete({ tenantId, organizationId }, attachments));
 };
 
 // Mutation defaults (offline persistence): set when the module loads, before the cache restore hydrates a queued mutation.
@@ -379,9 +369,9 @@ queryClient.setQueryDefaults(keys.detail.base, {
   },
 });
 
-queryClient.setMutationDefaults(keys.create, attachmentCreateOptions(queryClient));
-queryClient.setMutationDefaults(keys.update, attachmentUpdateOptions(queryClient));
-queryClient.setMutationDefaults(keys.delete, attachmentDeleteOptions(queryClient));
+queryClient.setMutationDefaults(keys.create, attachmentCreateOptions);
+queryClient.setMutationDefaults(keys.update, attachmentUpdateOptions);
+queryClient.setMutationDefaults(keys.delete, attachmentDeleteOptions);
 
 // Version 2 of a create sends each row's `size` as a byte count; a bundle of version 1 queued it as a string.
 registerVariablesVersion(keys.create, 2, (variables) => {

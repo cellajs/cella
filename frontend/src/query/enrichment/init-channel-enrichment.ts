@@ -47,7 +47,7 @@ function buildSlugMap(entityType: ChannelEntityType): Map<string, string> {
 function setCacheData(queryKey: Query['queryKey'], data: unknown) {
   isEnriching = true;
   try {
-    writeKeepingMark(queryClient, queryKey, () => data);
+    writeKeepingMark(queryKey, () => data);
   } finally {
     isEnriching = false;
   }

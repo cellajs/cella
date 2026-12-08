@@ -17,7 +17,6 @@ import { uploadResultsOf } from '~/modules/common/uploader/types';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
 import { getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { getLocalUserDb } from '~/query/local-user-db';
-import { queryClient } from '~/query/query-client';
 
 /** Attempts to link an uploaded blob's keys to its row; a 404 waits for a create still queued offline. */
 const linkAttemptLimit = 10;
@@ -173,7 +172,7 @@ class AttachmentUploadService {
         body: { keys: blob.cloudKeys, convertedContentType: blob.cloudConvertedContentType ?? null },
       });
       await attachmentStorage.markKeysLinked(blob.id);
-      insertEntitiesIntoHome(queryClient, [attachment]);
+      insertEntitiesIntoHome([attachment]);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : null;
       // The row already holds a stored file, which other devices can fetch.

@@ -69,7 +69,7 @@ const useUserUpdateMutation = () => {
       cacheUpdate(listKey, [updatedUser]);
       queryClient.invalidateQueries({ queryKey: keys.detail.base });
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
     gcTime: 1000 * 10,
   });
 };
@@ -91,7 +91,6 @@ export const useUpdateUser = (userId: string) => {
 };
 
 export const useUserDeleteMutation = () => {
-  const queryClient = useQueryClient();
   const listKey = keys.list.base;
 
   return useMutation<void, ApiError, BaseUser[]>({
@@ -103,8 +102,8 @@ export const useUserDeleteMutation = () => {
     onSuccess: (_, users) => {
       cacheRemove(listKey, users);
       const ids = users.map(({ id }) => id);
-      removeDetailQueriesById(queryClient, keys.detail.base, ids);
+      removeDetailQueriesById(keys.detail.base, ids);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
 };

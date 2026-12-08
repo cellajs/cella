@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import type { ChannelEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import type { TKey } from '~/lib/i18n-locales';
@@ -20,7 +20,6 @@ interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsP
 
 /** Delete confirmation for channels of one type: they leave every list, and their details go once nothing reads them. */
 export function DeleteChannels<TRow extends ChannelRow>({ channels, send, ...props }: DeleteChannelsProps<TRow>) {
-  const queryClient = useQueryClient();
   const keys = createEntityKeys(channels[0].entityType);
 
   const mutation = useMutation<unknown, ApiError, TRow[]>({
@@ -29,12 +28,11 @@ export function DeleteChannels<TRow extends ChannelRow>({ channels, send, ...pro
     onSuccess: (_, rows) => {
       cacheRemove(keys.list.base, rows);
       removeDetailQueriesOnceUnobserved(
-        queryClient,
         keys.detail.base,
         rows.map(({ id }) => id),
       );
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, keys.list.base),
+    onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   });
 
   return <DeleteItems items={channels} mutation={mutation} toVariables={(rows) => rows} {...props} />;

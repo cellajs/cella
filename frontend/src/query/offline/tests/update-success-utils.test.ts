@@ -39,7 +39,6 @@ describe('mergeServerResponse', () => {
   };
   const merge = (server = serverEntity) =>
     mergeServerResponse({
-      queryClient,
       cached,
       serverEntity: server,
       mutatedKeys: ['description', 'labels'],

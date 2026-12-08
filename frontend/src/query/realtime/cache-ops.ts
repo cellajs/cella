@@ -48,7 +48,7 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
   const below = queryClient
     .getQueriesData<ItemData>({ queryKey: keys.detail.base })
     .flatMap(([, row]) => (row && columns.some((column) => asRecord(row)[column] === channelId) ? [row.id] : []));
-  removeDetailQueriesOnceUnobserved(queryClient, keys.detail.base, below);
+  removeDetailQueriesOnceUnobserved(keys.detail.base, below);
 }
 
 /** Matches on the org tier of the key hierarchy as a direct prefix. */
@@ -111,11 +111,11 @@ function applyServerRows(entityType: ProductEntityType, rows: ItemData[], keys: 
   for (const { id } of tombstones) queryClient.removeQueries({ queryKey: keys.detail.byId(id) });
   for (const row of live) {
     const guarded = guardYjsOwnedFields(entityType, row, references.get(row.id));
-    writeKeepingMark<ItemData>(queryClient, keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
+    writeKeepingMark<ItemData>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
   }
 
   // Shared canonical-home policy: cached rows update in place, new rows insert only into the canonical home list, a row whose parent channel changed is removed.
-  const { seen, spliced, sawFilteredList } = spliceEntitiesIntoListCaches(queryClient, entityType, organizationId, [...tombstones, ...live], {
+  const { seen, spliced, sawFilteredList } = spliceEntitiesIntoListCaches(entityType, organizationId, [...tombstones, ...live], {
     isRemoved: isSoftDeleted,
     removeOnParentChannelChange: true,
     rowFor: (entity, cachedItem) => guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),

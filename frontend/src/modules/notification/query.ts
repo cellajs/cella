@@ -37,7 +37,7 @@ export const useMarkNotificationsReadMutation = () =>
   useMutation({
     mutationFn: (body: MarkNotificationsReadData['body']) => markNotificationsRead({ body }),
     onMutate: async (body) => {
-      await cancelKeepingMark(queryClient, notificationKeys.list);
+      await cancelKeepingMark(notificationKeys.list);
       const previous = queryClient.getQueryData(notificationsQueryOptions().queryKey);
       if (!previous) return;
 

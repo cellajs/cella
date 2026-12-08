@@ -23,7 +23,7 @@ export function persistAttachments(
 ): Promise<void> {
   if (!attachments.length) return Promise.resolve();
   const data = attachments.map((attachment) => ({ ...attachment, ...placement, draft }));
-  const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions(queryClient));
+  const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions);
   const created = mutation.execute({ tenantId, organizationId, data, stx: createStxForCreate() }).then(() => {});
   // The mutation's onError already reports a failed create.
   created.catch(() => {});
@@ -33,8 +33,8 @@ export function persistAttachments(
 
 /** Deletes rows no document took through the queued delete. */
 export function discardAttachments(attachments: Attachment[], { tenantId, organizationId }: { tenantId: string; organizationId: string }) {
-  const variables = prepareAttachmentDelete(queryClient, { tenantId, organizationId }, attachments);
+  const variables = prepareAttachmentDelete({ tenantId, organizationId }, attachments);
   if (!variables) return;
-  const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions(queryClient));
+  const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions);
   mutation.execute(variables).catch(() => {});
 }

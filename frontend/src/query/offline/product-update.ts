@@ -1,4 +1,4 @@
-import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
+import type { UseMutationOptions } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
@@ -12,6 +12,7 @@ import { sendQueuedUpdates, type UpdateSenders } from '~/query/offline/batched-u
 import { queuedUpdateOf, type UpdateVariables } from '~/query/offline/mutation-variables';
 import { createStxForUpdate } from '~/query/offline/stx-utils';
 import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
+import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
@@ -38,7 +39,7 @@ function withOps<TRow extends ItemData>(row: TRow, ops: object): TRow {
  * A row the server answered, with the edits of its queued updates written back into it: a create that settles puts
  * the stored row in the cache while the person's later edits of it still wait behind it.
  */
-export function withQueuedEdits<TRow extends ItemData>(queryClient: QueryClient, updateKey: readonly unknown[], row: TRow): TRow {
+export function withQueuedEdits<TRow extends ItemData>(updateKey: readonly unknown[], row: TRow): TRow {
   const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
   return queued.reduce((edited, mutation) => {
     const update = queuedUpdateOf(mutation.state.variables);
@@ -47,17 +48,21 @@ export function withQueuedEdits<TRow extends ItemData>(queryClient: QueryClient,
 }
 
 /** Writes an edit into the cached row of the org lists and the detail. */
-const patchCachedRow = (queryClient: QueryClient, keys: ProductKeys, organizationId: string, row: ItemData, ops: object) => {
+const patchCachedRow = (keys: ProductKeys, organizationId: string, row: ItemData, ops: object) => {
   const patched = { ...withOps(row, ops), updatedAt: new Date().toISOString() };
   cacheUpdate(keys.list.org(organizationId), [patched]);
-  writeKeepingMark(queryClient, keys.detail.byId(row.id), () => patched);
+  writeKeepingMark(keys.detail.byId(row.id), () => patched);
 };
 
 /** A product's update mutation, for its live hook and its offline-replay defaults: the edit shows at once, an error rolls it back unless the row was deleted meanwhile, and the stored row comes back through `mergeServerResponse`. */
-export function productUpdateOptions<TRow extends ProductRow, TOps extends object>(
-  queryClient: QueryClient,
-  { entityType, keys, derivedKeys, single, many, batchable }: ProductUpdateConfig<TOps, TRow>,
-): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: TRow | undefined }> {
+export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
+  entityType,
+  keys,
+  derivedKeys,
+  single,
+  many,
+  batchable,
+}: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: TRow | undefined }> {
   const findRow = (id: string) => findInCache<TRow>(entityType, id);
   const handleError = createResourceError(entityType);
 
@@ -69,10 +74,10 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ organizationId, id, ops }) => {
       // A list read under way keeps the rows of pending mutations as cached; a detail read would replace the edit.
-      await cancelKeepingMark(queryClient, keys.detail.byId(id));
+      await cancelKeepingMark(keys.detail.byId(id));
 
       const previous = findRow(id);
-      if (previous) patchCachedRow(queryClient, keys, organizationId, previous, ops);
+      if (previous) patchCachedRow(keys, organizationId, previous, ops);
       return { previous };
     },
     onError: (error, { organizationId }, context) => {
@@ -81,15 +86,15 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
       handleError('update', error);
       if (!context?.previous) return;
       cacheUpdate(keys.list.org(organizationId), [context.previous]);
-      writeKeepingMark(queryClient, keys.detail.byId(context.previous.id), () => context.previous);
+      writeKeepingMark(keys.detail.byId(context.previous.id), () => context.previous);
     },
     onSuccess: (updated, { organizationId, ops }) => {
       const mutatedKeys = ops ? Object.keys(ops) : [];
-      const merged = mergeServerResponse({ queryClient, cached: findRow(updated.id), serverEntity: updated, mutatedKeys, derivedKeys });
-      writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(updated.id), queryClient });
+      const merged = mergeServerResponse({ cached: findRow(updated.id), serverEntity: updated, mutatedKeys, derivedKeys });
+      writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(updated.id) });
     },
     onSettled: (_data, error, { organizationId }) => {
-      if (error) invalidateIfLastMutation(queryClient, keys.all, keys.list.org(organizationId));
+      if (error) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },
   };
 }

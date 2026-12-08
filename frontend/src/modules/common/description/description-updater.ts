@@ -4,7 +4,6 @@ import { cacheUpdate, writeKeepingMark } from '~/query/basic/cache-mutations';
 import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { findInCache } from '~/query/basic/find-in-list-cache';
 import type { ItemData } from '~/query/basic/types';
-import { queryClient } from '~/query/query-client';
 
 type DescribedEntity = { id: string; organizationId: string; description: string | null };
 
@@ -24,7 +23,7 @@ export function patchCollaborativeDescription(
 ): void {
   const keys = getEntityQueryKeys(entityType);
   const patch = { description, ...deriveDescriptionFields(entityType, description), ...extra, updatedAt: new Date().toISOString() };
-  writeKeepingMark<ItemData>(queryClient, keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
+  writeKeepingMark<ItemData>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
   const cached = findInCache<ItemData>(entityType, entity.id);
   if (cached) cacheUpdate(keys.list.org(entity.organizationId), [{ ...cached, ...patch }]);
 }

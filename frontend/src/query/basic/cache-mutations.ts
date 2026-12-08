@@ -1,4 +1,4 @@
-import type { QueryClient, QueryFilters, QueryKey, SetDataOptions } from '@tanstack/react-query';
+import type { QueryFilters, QueryKey, SetDataOptions } from '@tanstack/react-query';
 import { isFilterSegment } from '~/query/basic/create-query-keys';
 import { forEachListQuery, getQueryItems, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
 import type { ItemData } from '~/query/basic/types';
@@ -13,15 +13,10 @@ type QueryDataAction = 'create' | 'update' | 'remove';
  * here (`pnpm cella style`).
  * @param update - Returns the next data; the same data or undefined writes nothing, and leaves the timestamp as it was.
  */
-export function writeKeepingMark<T>(
-  client: QueryClient,
-  queryKey: QueryKey,
-  update: (data: T | undefined) => T | undefined,
-  options?: SetDataOptions,
-): void {
-  const query = client.getQueryCache().get(client.defaultQueryOptions({ queryKey }).queryHash);
+export function writeKeepingMark<T>(queryKey: QueryKey, update: (data: T | undefined) => T | undefined, options?: SetDataOptions): void {
+  const query = queryClient.getQueryCache().get(queryClient.defaultQueryOptions({ queryKey }).queryHash);
   const marked = query?.state.isInvalidated ?? false;
-  const written = client.setQueryData<T>(
+  const written = queryClient.setQueryData<T>(
     queryKey,
     (data) => {
       const next = update(data);
@@ -38,13 +33,13 @@ export function writeKeepingMark<T>(
  * again: a read that was cancelled wanted fresh data. A first read runs on: a list without data takes no optimistic row,
  * and nothing would start a cancelled first read again.
  */
-export async function cancelKeepingMark(client: QueryClient, queryKey: QueryKey): Promise<void> {
+export async function cancelKeepingMark(queryKey: QueryKey): Promise<void> {
   const filters: QueryFilters = { queryKey, predicate: ({ state }) => state.data !== undefined };
-  const owed = client
+  const owed = queryClient
     .getQueryCache()
     .findAll(filters)
     .filter(({ state }) => state.isInvalidated || state.fetchStatus !== 'idle');
-  await client.cancelQueries(filters);
+  await queryClient.cancelQueries(filters);
   for (const query of owed) query.invalidate();
 }
 
@@ -96,7 +91,6 @@ function changeListItems(data: BaseQueryItem<ItemData>, items: ItemData[], actio
 /** A paged list takes new rows in the createdAt order its key names, newest first by default; a flat list prepends them. */
 export function changeListData(queryKey: QueryKey, items: ItemData[], action: QueryDataAction): void {
   writeKeepingMark<BaseQueryItem<ItemData>>(
-    queryClient,
     queryKey,
     (data) => data && changeListItems(data, items, action, isInfiniteQueryData(data) ? getQueryKeySortOrder(queryKey) : undefined),
   );
@@ -114,7 +108,7 @@ export interface ListChanges {
  * enter in turn, so where they are prepended the last one leads.
  */
 export function writeListChanges(queryKey: QueryKey, { remove, update, create }: ListChanges): void {
-  writeKeepingMark<BaseQueryItem<ItemData>>(queryClient, queryKey, (data) => {
+  writeKeepingMark<BaseQueryItem<ItemData>>(queryKey, (data) => {
     if (!data) return data;
     const insertOrder = isInfiniteQueryData(data) ? getQueryKeySortOrder(queryKey) : undefined;
     const kept = changeListItems(changeListItems(data, remove, 'remove'), update, 'update');
@@ -149,9 +143,9 @@ function detailsById(detailBase: QueryKey, ids: Iterable<string>): QueryFilters 
   return { queryKey: detailBase, predicate: ({ queryKey }) => idSet.has(queryKey[idIndex]) };
 }
 
-export function removeDetailQueriesById(client: QueryClient, detailBase: QueryKey, ids: Iterable<string>) {
+export function removeDetailQueriesById(detailBase: QueryKey, ids: Iterable<string>) {
   const filters = detailsById(detailBase, ids);
-  if (filters) client.removeQueries(filters);
+  if (filters) queryClient.removeQueries(filters);
 }
 
 /**
@@ -159,11 +153,11 @@ export function removeDetailQueriesById(client: QueryClient, detailBase: QueryKe
  * lets go of it, since its observer would fetch it again at once. An optimistic delete uses the immediate form: its callbacks
  * read a missing detail as deleted.
  */
-export function removeDetailQueriesOnceUnobserved(client: QueryClient, detailBase: QueryKey, ids: Iterable<string>) {
+export function removeDetailQueriesOnceUnobserved(detailBase: QueryKey, ids: Iterable<string>) {
   const filters = detailsById(detailBase, ids);
   if (!filters) return;
 
-  const cache = client.getQueryCache();
+  const cache = queryClient.getQueryCache();
   for (const query of cache.findAll(filters)) {
     if (query.getObserversCount() === 0) {
       cache.remove(query);

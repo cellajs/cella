@@ -1,10 +1,11 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { getYjsOwnedFields, guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
 import { cacheUpdate, writeKeepingMark } from '~/query/basic/cache-mutations';
 import type { ItemData } from '~/query/basic/types';
 import { hasMutationOfRow, isQueued } from '~/query/offline/mutation-queue';
+import { queryClient } from '~/query/query-client';
 
 /**
  * The cached row once a mutation of it settled. With no other mutation of the row queued, every field the stored row
@@ -15,7 +16,6 @@ import { hasMutationOfRow, isQueued } from '~/query/offline/mutation-queue';
  * Returns the server entity when nothing is cached.
  */
 export function mergeServerResponse<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(options: {
-  queryClient: QueryClient;
   cached?: T;
   serverEntity: T;
   mutatedKeys: string[];
@@ -28,7 +28,7 @@ export function mergeServerResponse<T extends { id: string; entityType: ProductE
   /** Keys left as cached: fields the response does not carry, such as the stubbed relations of a lite response. A remote change of one arrives with the next read of the list. */
   skipKeys?: string[];
 }): T {
-  const { queryClient, cached, serverEntity, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;
+  const { cached, serverEntity, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;
   if (!cached) return serverEntity;
 
   const serverRow = asRecord(serverEntity);
@@ -52,8 +52,8 @@ export function mergeServerResponse<T extends { id: string; entityType: ProductE
   };
 }
 
-export function writeEntityToCache<T extends ItemData>(options: { entity: T; listKey: QueryKey; detailKey: QueryKey; queryClient: QueryClient }) {
-  const { entity, listKey, detailKey, queryClient } = options;
+export function writeEntityToCache<T extends ItemData>(options: { entity: T; listKey: QueryKey; detailKey: QueryKey }) {
+  const { entity, listKey, detailKey } = options;
   cacheUpdate(listKey, [entity]);
-  writeKeepingMark<T>(queryClient, detailKey, (old) => old && { ...old, ...entity });
+  writeKeepingMark<T>(detailKey, (old) => old && { ...old, ...entity });
 }
