@@ -36,6 +36,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   let otherTenantAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   /** The row the probe module closes to collaborative editing, as a deadline closes a submission. */
   let closedId: string | undefined;
+  /** A row of this name is closed too: a field a write may change together with the description. */
+  const closedName = 'Closed';
 
   const tokenFor = (cookie: string, scope: { tenantId: string; organizationId: string }, entityId: string) =>
     call(getYjsToken, { path: scope, query: { entityType: 'attachment', entityId }, headers: { ...defaultHeaders, Cookie: cookie } });
@@ -58,7 +60,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
       scope: ['backend'],
       description: 'Closes one attachment to collaborative editing',
       productEntity: 'attachment',
-      yjsEditable: (_ctx, entity) => entity.id !== closedId,
+      yjsEditable: (_ctx, entity) => entity.id !== closedId && entity.name !== closedName,
     });
   });
 
@@ -125,6 +127,29 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
       closedId = undefined;
     }
     expect((await ownersAttachment.read())?.description).toBe(stored);
+  });
+
+  it('must judge a description write on the row as stored, not on the fields the same write sets', async () => {
+    const attachment = await seedAttachment(owner, { createdBy: owner.user.id, description: paragraph('original') });
+    const write = (ops: { name: string; description: string }) =>
+      call(updateAttachment, {
+        path: { ...ownScope(), attachmentId: attachment.id },
+        body: { ops, stx: mockStxFor('name', 'description') },
+        headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
+      });
+    const lastWords = paragraph('last words');
+    try {
+      // Open as stored: the write that closes it takes its description too.
+      expect((await write({ name: closedName, description: lastWords })).response.status).toBe(200);
+      expect((await attachment.read())?.description).toBe(lastWords);
+
+      // Closed as stored: a write that reopens it in the same request is refused whole.
+      const { error, response } = await write({ name: 'Reopened', description: paragraph('too late') });
+      await expectRefusal({ response, error }, 403, 'forbidden');
+      expect((await attachment.read())?.description).toBe(lastWords);
+    } finally {
+      await attachment.remove();
+    }
   });
 
   it("must not sign a token for another tenant's entity", async () => {
