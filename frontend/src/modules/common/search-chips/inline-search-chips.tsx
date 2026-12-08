@@ -31,6 +31,7 @@ interface PickedOption {
  */
 const canAddFilter = (groups: SearchOptionGroup[], picked?: PickedOption) =>
   groups.some((group) => {
+    if (!group.options.length) return false;
     const isPicked = (option: SearchOption) => picked?.group.key === group.key && picked.option.value === option.value;
     const isChosen = (option: SearchOption) =>
       isPicked(option) ? !option.isSelected : option.isSelected && !(picked?.group.key === group.key && picked.released === option.value);
@@ -86,7 +87,7 @@ export function InlineSearchChips({
   // A chip can go from under its edit, such as by a reset, a recent search or the back button
   if (wordEdit && !words.includes(wordEdit.word)) setWordEdit(null);
 
-  const hasOptions = groups.length > 0 || recents.length > 0;
+  const hasOptions = groups.some((group) => group.options.length > 0) || recents.length > 0;
   const isConnected = isOpen && hasOptions;
   const hasChips = chips.length > 0 || words.length > 0;
   const hasSearch = hasChips || !!typingWord;

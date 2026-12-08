@@ -43,5 +43,5 @@ export const isAlmostFull = (bytes: number, budget: number) => budget > 0 && byt
 /** How full a budget is, as a whole percentage of at least 1% once anything is stored. */
 export const percentFull = (bytes: number, budget: number) => {
   const ratio = bytes > 0 ? Math.min(1, Math.max(0.01, bytes / budget)) : 0;
-  return new Intl.NumberFormat(i18n.resolvedLanguage, { style: 'percent', maximumFractionDigits: 0 }).format(ratio);
+  return new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(ratio);
 };

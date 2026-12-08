@@ -26,7 +26,7 @@ const severityNumbers: Record<number, number> = { 10: 1, 20: 5, 30: 9, 40: 13, 5
  * The `exception.*` attributes of a line's serialized `err` or `error`; none without one. The type follows a span's
  * `recordException` (the error's `code`, else its `name`): one exception has one name on both signals.
  */
-function exceptionAttributes(line: Record<string, unknown>): Attributes {
+export function exceptionAttributes(line: Record<string, unknown>): Attributes {
   const error = line.err ?? line.error;
   if (!error || typeof error !== 'object') return {};
   const { code, name, type, message, stack } = error as Record<string, unknown>;

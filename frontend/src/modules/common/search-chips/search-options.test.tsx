@@ -28,7 +28,7 @@ const labels = {
 
 const withoutJoiners = (text: string) => foldText(text).replace(/[-’]/g, '');
 
-const suggestions = async (typingWord: string, fold?: (text: string) => string) => {
+const renderList = async (typingWord: string, groups: (typeof labels)[], fold?: (text: string) => string) => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -36,13 +36,16 @@ const suggestions = async (typingWord: string, fold?: (text: string) => string) 
     root?.render(
       <Combobox {...searchComboboxProps} inline open>
         <ComboboxList>
-          <SearchOptionsList typingWord={typingWord} groups={[labels]} recents={[]} hasChips={false} isResultPending={false} fold={fold} />
+          <SearchOptionsList typingWord={typingWord} groups={groups} recents={[]} hasChips={false} isResultPending={false} fold={fold} />
         </ComboboxList>
       </Combobox>,
     ),
   );
-  return [...container.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+  return container;
 };
+
+const suggestions = async (typingWord: string, fold?: (text: string) => string) =>
+  [...(await renderList(typingWord, [labels], fold)).querySelectorAll('[role="option"]')].map((option) => option.textContent);
 
 describe('SearchOptionsList', () => {
   it('suggests a label written with a hyphen for the word typed without it, under a search that leaves hyphens out', async () => {
@@ -53,5 +56,11 @@ describe('SearchOptionsList', () => {
   it('keeps hyphens for a list whose search keeps them', async () => {
     expect(await suggestions('frontend')).not.toContain('Front-endLabels1');
     expect(await suggestions('front-end')).toContain('Front-endLabels1');
+  });
+
+  it('draws no heading for a filter without values', async () => {
+    const list = await renderList('', [labels, { ...labels, key: 'services', label: 'Services', options: [] }]);
+    expect(list.textContent).toContain('Labels');
+    expect(list.textContent).not.toContain('Services');
   });
 });

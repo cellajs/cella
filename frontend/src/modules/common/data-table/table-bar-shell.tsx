@@ -11,7 +11,7 @@ import type { TriggerRef } from '~/modules/common/dialoger/use-dialoger';
 import { FocusView } from '~/modules/common/focus-view';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { countText } from '~/modules/common/search-chips/count-text';
-import type { SearchFilters } from '~/modules/common/search-chips/types';
+import type { SearchChipsFieldProps, SearchFilters } from '~/modules/common/search-chips/types';
 import { SelectionActionBar } from '~/modules/common/selection-action-bar';
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
 import { Button } from '~/modules/ui/button';
@@ -71,15 +71,26 @@ export function TableBarActionButton({ action }: { action: TableBarAction }) {
   );
 }
 
-interface TableBarShellProps<TRow extends object> extends ReturnType<typeof useTableBarFilters> {
+export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType<typeof useTableBarFilters>, 'onSearch'> {
+  onSearch: SearchChipsFieldProps['onSearch'];
   searchVars: { q?: string };
-  /** The list's count, of what the search finds while it filters; null while it loads. */
-  total: number | null;
+  /** The list's count, of what the search finds while it filters; null while it loads, keeping the count shown; undefined for none. */
+  total: number | null | undefined;
   /** Count label, pluralized by the total. */
   label: TKey;
+  /** What the list counts, for a bar whose list changes in place: a new one, or a new label, drops the kept count. */
+  countKey?: string;
   /** Name of the search input. */
   searchName: string;
   allowOfflineSearch?: boolean;
+  /** The field's placeholder and accessible name, such as "Search members"; without it, the generic placeholder. */
+  searchLabel?: string;
+  /** A search on its way, for a list whose reads it knows; else any read under way while the list is filtered. */
+  isSearching?: boolean;
+  /** The search's `onOpen`. */
+  onSearchOpen?: () => void;
+  /** The search fills the row and holds the count at its end; the action follows it. */
+  wideSearch?: boolean;
   /** Columns the view menu lists and an export writes; a grid has none. */
   columns?: ColumnOrColumnGroup<TRow>[];
   setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
@@ -87,11 +98,15 @@ interface TableBarShellProps<TRow extends object> extends ReturnType<typeof useT
   action?: TableBarAction;
   /** False keeps the action in the row on a phone, as a list in a sheet does */
   floatAction?: boolean;
+  /** Beside the count; a wide search leaves it out. */
   countExtra?: ReactNode;
   /** What the list filters on beside its search words, offered in the search's popup. */
   searchFilters?: SearchFilters;
   sort?: ViewMenuSort;
+  /** It notes the bar's count unless it names its own, undefined included. */
   export?: ViewMenuExport<TRow>;
+  /** Rows of the view menu after its own sections, as dropdowner items. */
+  viewMenuRows?: ReactNode;
   /** After the view menu */
   controls?: ReactNode;
   /** Shows the focus view toggle from `lg` up */
@@ -104,7 +119,10 @@ interface TableBarShellProps<TRow extends object> extends ReturnType<typeof useT
 
 const noFilters: SearchFilters = { groups: [], chips: [] };
 
-/** The bar above an entity table: action and count, search, view controls and focus view. */
+/**
+ * The bar above an entity table: action and count, search, view controls and focus view. A wide search fills the row
+ * and holds the count at its end.
+ */
 export function TableBarShell<TRow extends object>({
   isFiltered,
   onSearch,
@@ -112,8 +130,13 @@ export function TableBarShell<TRow extends object>({
   searchVars,
   total,
   label,
+  countKey,
   searchName,
   allowOfflineSearch,
+  searchLabel,
+  isSearching,
+  onSearchOpen,
+  wideSearch,
   columns,
   setColumns,
   action,
@@ -122,6 +145,7 @@ export function TableBarShell<TRow extends object>({
   searchFilters = noFilters,
   sort,
   export: exportOptions,
+  viewMenuRows,
   controls,
   focusView = true,
   sticky,
@@ -132,12 +156,32 @@ export function TableBarShell<TRow extends object>({
   const isMobile = useBreakpointBelow('sm');
   const isActionFloating = !!action && floatAction && isMobile;
 
-  // The last count known: a search on its way shows the one before it, while the field's spinner says it is coming
-  const [shownTotal, setShownTotal] = useState(total);
-  if (total !== null && total !== shownTotal) setShownTotal(total);
+  // The last count known: a search on its way shows the one before it, while the field's spinner says it is coming. A
+  // count of what the list counts: a new label or `countKey` drops it.
+  const counted = `${label}:${countKey ?? ''}`;
+  const [kept, setKept] = useState({ total, counted });
+  if (counted !== kept.counted || (total !== null && total !== kept.total)) setKept({ total, counted });
+  const shownTotal = kept.total ?? null;
   const resultCount = shownTotal === null ? undefined : { count: shownTotal, resource: label };
   // Empty for no results: the list's empty state says so and offers the clear
   const foundCount = isFiltered && resultCount?.count ? countText(t, resultCount, { found: true }) : '';
+
+  const field = (
+    <TableBarSearch
+      {...searchFilters}
+      isFiltered={isFiltered}
+      allowOfflineSearch={allowOfflineSearch}
+      wide={wideSearch}
+      isSearching={isSearching}
+      onOpen={onSearchOpen}
+      name={searchName}
+      label={searchLabel ?? t('c:placeholder.search_list')}
+      value={searchVars.q ?? ''}
+      resultCount={resultCount}
+      onSearch={onSearch}
+      onReset={onResetFilters}
+    />
+  );
 
   return (
     <>
@@ -147,33 +191,21 @@ export function TableBarShell<TRow extends object>({
         onResetFilters={onResetFilters}
         sticky={sticky}
         foundCount={foundCount}
-        search={
-          <TableBarSearch
-            {...searchFilters}
-            isFiltered={isFiltered}
-            allowOfflineSearch={allowOfflineSearch}
-            name={searchName}
-            label={t('c:placeholder.search_list')}
-            value={searchVars.q ?? ''}
-            resultCount={resultCount}
-            onSearch={onSearch}
-            onReset={onResetFilters}
-          />
-        }
+        wideSearch={wideSearch}
+        search={wideSearch ? <div className="flex items-start">{field}</div> : field}
         actions={action && !isActionFloating && <TableBarActionButton action={action} />}
         count={
-          <TableCount count={shownTotal} found={isFiltered} label={label}>
-            {countExtra}
-          </TableCount>
+          !wideSearch && (
+            <TableCount count={shownTotal} found={isFiltered} label={label}>
+              {countExtra}
+            </TableCount>
+          )
         }
         controls={
           <>
-            <ViewMenu
-              sort={sort}
-              columns={columns}
-              setColumns={setColumns}
-              export={exportOptions && { ...exportOptions, count: shownTotal === null ? undefined : { count: shownTotal, resource: label } }}
-            />
+            <ViewMenu sort={sort} columns={columns} setColumns={setColumns} export={exportOptions && { count: resultCount, ...exportOptions }}>
+              {viewMenuRows}
+            </ViewMenu>
             {controls}
             {focusView && <FocusView iconOnly />}
           </>

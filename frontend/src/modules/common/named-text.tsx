@@ -72,7 +72,7 @@ interface NamedTextProps {
  */
 export function NamedText({ i18nKey, name, values = {} }: NamedTextProps) {
   const { t, i18n } = useTranslation();
-  const language = i18n.resolvedLanguage;
+  const language = i18n.language;
 
   const lists = new Map<string, ListParts>();
   const interpolated = Object.fromEntries(

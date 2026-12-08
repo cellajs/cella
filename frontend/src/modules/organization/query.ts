@@ -1,8 +1,6 @@
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   type BatchCreateOrganizationsData,
-  type BatchCreateOrganizationsResponse,
-  type BatchDeleteOrganizationsData,
   batchCreateOrganizations,
   batchDeleteOrganizations,
   getOrganization,
@@ -16,13 +14,13 @@ import {
   updateOrganization,
 } from 'sdk';
 import { appConfig, type TenantKind } from 'shared';
-import { ApiError } from '~/lib/api';
+import type { ApiError } from '~/lib/api';
 import type { ChannelReadParams } from '~/lib/entity-modules';
-import { addMyMembershipCache } from '~/modules/memberships/query-mutations';
+import { channelCreateOptions, channelUpdateOptions } from '~/modules/entities/channel-mutations';
 import { organizationsSearchDefaults } from '~/modules/organization/search-params-schemas';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { tenantKindsParam } from '~/modules/tenants/query';
-import { cacheCreate, cacheRemove, cacheUpdate, removeDetailQueriesOnceUnobserved } from '~/query/basic/cache-mutations';
+import { cacheUpdate } from '~/query/basic/cache-mutations';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
@@ -87,45 +85,21 @@ export const organizationsListQueryOptions = ({ include, limit = appConfig.pageS
   });
 };
 
+/** A tenant without a free slot is refused with a 403: an empty answer to a single create means its slug is taken. */
 export const useOrganizationCreateMutation = () => {
   const queryClient = useQueryClient();
-  const listKey = keys.list.base;
-
-  return useMutation<BatchCreateOrganizationsResponse['results'][number], ApiError, MutationData<BatchCreateOrganizationsData>>({
-    mutationKey: keys.create,
-    // The create form shows a taken handle on its field.
-    meta: { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' },
-    mutationFn: async ({ path, body }) => {
-      const { results, rejectionReasons } = await batchCreateOrganizations({ path, body });
-      // A tenant without a free slot is refused with a 403, so a single create comes back empty when its slug is taken.
-      const [created] = results;
-      if (created) return created;
-      if (rejectionReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType: 'organization', severity: 'warn' });
-      throw new ApiError({ status: 422, type: 'create_resource', entityType: 'organization', severity: 'error' });
-    },
-    onSuccess: (createdOrganization) => {
-      addMyMembershipCache(createdOrganization.included.membership);
-      cacheCreate(listKey, [createdOrganization]);
-    },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
-  });
+  return useMutation(
+    channelCreateOptions(queryClient, 'organization', ({ path, body }: MutationData<BatchCreateOrganizationsData>) =>
+      batchCreateOrganizations({ path, body }),
+    ),
+  );
 };
 
 export const useOrganizationUpdateMutation = () => {
   const queryClient = useQueryClient();
-  const listKey = keys.list.base;
-
-  return useMutation<Organization, ApiError, MutationData<UpdateOrganizationData>>({
-    mutationKey: keys.update,
-    mutationFn: ({ path, body }) => updateOrganization({ path, body }),
-    onSuccess: (updatedOrganization) => {
-      cacheUpdate(listKey, [updatedOrganization]);
-      queryClient.invalidateQueries({ queryKey: keys.detail.base });
-      // Directly update detail cache so beforeLoad doesn't use stale slug for URL rewrite
-      queryClient.setQueryData(keys.detail.byId(updatedOrganization.id), updatedOrganization);
-    },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
-  });
+  return useMutation(
+    channelUpdateOptions(queryClient, 'organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })),
+  );
 };
 
 /** Publishes a draft organization; the response also says how many held invitations went out. */
@@ -144,26 +118,9 @@ export const useOrganizationPublishMutation = () => {
   });
 };
 
-export const useOrganizationDeleteMutation = () => {
-  const queryClient = useQueryClient();
-  const listKey = keys.list.base;
-
-  return useMutation<void, ApiError, MutationData<BatchDeleteOrganizationsData> & { organizations: Organization[] }>({
-    mutationKey: keys.delete,
-    mutationFn: async ({ path, body }) => {
-      await batchDeleteOrganizations({ path, body });
-    },
-    onSuccess: (_, { organizations }) => {
-      cacheRemove(listKey, organizations);
-      removeDetailQueriesOnceUnobserved(
-        queryClient,
-        keys.detail.base,
-        organizations.map(({ id }) => id),
-      );
-    },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, listKey),
-  });
-};
+/** Deletes organizations of one tenant. */
+export const deleteOrganizations = (organizations: Organization[]) =>
+  batchDeleteOrganizations({ path: { tenantId: organizations[0].tenantId }, body: { ids: organizations.map(({ id }) => id) } });
 
 /** A page of organizations for a table export. Bypasses cache; rows carry their counts. */
 export const fetchOrganizationsForExport = ({ q, orderBy }: Pick<OrganizationFilters, 'q' | 'orderBy'>, page: PageRequest) =>

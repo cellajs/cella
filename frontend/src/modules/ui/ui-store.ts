@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
+import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 
 export type Mode = 'light' | 'dark';
 
@@ -104,7 +105,7 @@ export const useUIStore = create<UIStoreState>()(
           publicAlertsSeen: state.publicAlertsSeen,
           hintsSeen: state.hintsSeen,
         }),
-        storage: createJSONStorage(() => localStorage),
+        storage: createJSONStorage(() => (memoryBoot ? memoryStorage(localStorage) : localStorage)),
       },
     ),
     { enabled: isDebugMode, name: 'ui store' },

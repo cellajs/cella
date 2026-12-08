@@ -2,6 +2,7 @@
 import { markSeen } from 'sdk';
 import { appConfig, isSeenTracked, type ProductEntityType, type SeenTrackedProductType, seenBatchMax } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
+import { chunks } from 'shared/utils/chunks';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
@@ -81,7 +82,7 @@ export const seenStore = createStore<SeenStoreState>()(
           for (const batch of batches) {
             const ids = [...batch.productIds];
             for (const id of ids) inFlight.add(id);
-            for (let i = 0; i < ids.length; i += seenBatchMax) parts.push({ ...batch, productIds: new Set(ids.slice(i, i + seenBatchMax)) });
+            for (const part of chunks(ids, seenBatchMax)) parts.push({ ...batch, productIds: new Set(part) });
           }
           if (isDebugMode)
             console.debug(

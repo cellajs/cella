@@ -1,5 +1,6 @@
-import { createRouter } from '@tanstack/react-router';
+import { createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { type BoundaryType, boundaryOf } from '~/lib/boundary';
+import { memoryBoot } from '~/lib/memory-boot';
 import { trackPageViews } from '~/lib/monitoring';
 import type { PlacementDescriptor, Slot } from '~/lib/placements';
 import { sheeter } from '~/modules/common/sheeter/use-sheeter';
@@ -21,6 +22,7 @@ export const router = createRouter({
   scrollRestorationBehavior: 'instant',
   defaultHashScrollIntoView: { block: 'start', behavior: 'instant' },
   routeTree,
+  ...(memoryBoot && { history: createMemoryHistory({ initialEntries: [memoryBoot.path] }) }),
   defaultPreload: false,
   context: {},
   // Every search value is a string and a list its comma-separated values; a route schema coerces the rest

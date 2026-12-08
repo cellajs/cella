@@ -37,6 +37,7 @@ const meta = {
   argTypes: {},
   args: {
     children: <div />,
+    className: 'aspect-video',
   },
 } satisfies Meta<typeof ChartContainer>;
 

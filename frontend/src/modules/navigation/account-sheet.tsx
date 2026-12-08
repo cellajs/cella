@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
+import { memoryBoot } from '~/lib/memory-boot';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { navSheetId, sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
@@ -124,10 +125,12 @@ export function AccountSheet() {
       </div>
       <div className="mt-3 flex flex-col gap-1 px-3">
         {hasUserProfiles() && <NavSheetRow icon={UserRoundIcon} id="btn-profile" label={profileLabel} onClick={openProfile} />}
-        <NavSheetRow isOnline={isOnline} icon={SettingsIcon} id="btn-account" label={t('c:account_settings')} to="/account" />
+        {!memoryBoot && <NavSheetRow isOnline={isOnline} icon={SettingsIcon} id="btn-account" label={t('c:account_settings')} to="/account" />}
         {isSystemAdmin && <NavSheetRow isOnline={isOnline} icon={WrenchIcon} id="btn-system" label={t('c:system_panel')} to="/system" />}
         {isInstalledApp() && <NavSheetRow icon={RefreshCwIcon} id="btn-refresh" label={t('c:refresh')} onClick={refresh} />}
-        <NavSheetRow isOnline={isOnline} icon={LogOutIcon} id="btn-signout" label={t('c:sign_out')} to="/auth/sign-out" destructive />
+        {!memoryBoot && (
+          <NavSheetRow isOnline={isOnline} icon={LogOutIcon} id="btn-signout" label={t('c:sign_out')} to="/auth/sign-out" destructive />
+        )}
       </div>
     </NavSheetFrame>
   );

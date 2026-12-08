@@ -1,5 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { presignAttachmentUrls, presignPublicAttachmentUrls } from 'sdk/sdk.gen';
+import { chunks } from 'shared/utils/chunks';
 import type { CloudFileVariant } from '~/modules/attachment/file-url';
 import { groupBy } from '~/modules/attachment/offline/group-by';
 import { useUserStore } from '~/modules/user/user-store';
@@ -80,7 +81,7 @@ function flush() {
   pending = [];
 
   for (const requests of groupBy(batch, (request) => `${request.tenantId}:${request.organizationId}`).values()) {
-    for (let i = 0; i < requests.length; i += maxItemsPerCall) void sendChunk(requests.slice(i, i + maxItemsPerCall));
+    for (const chunk of chunks(requests, maxItemsPerCall)) void sendChunk(chunk);
   }
 }
 

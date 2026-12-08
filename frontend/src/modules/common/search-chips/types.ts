@@ -31,6 +31,7 @@ export interface SearchOptionGroup {
   key: string;
   /** The heading over the filter's values, or only their accessible name when unlabeled. */
   label: string;
+  /** None leaves the filter out of the options, heading and all. */
   options: SearchOption[];
   onToggle: (value: string) => void;
   /**
@@ -88,6 +89,8 @@ export interface SearchFilters {
   onSearchEnd?: (q: string) => void;
   /** Without it, words split on spaces and commas and show as typed. */
   syntax?: SearchSyntax;
+  /** How typed words meet the options and recent searches, for a search that folds more than `foldText` (task search leaves out hyphens and apostrophes). */
+  fold?: (text: string) => string;
 }
 
 export interface ResultCount {
@@ -103,8 +106,6 @@ export interface SearchChipsFieldProps extends SearchFilters {
   onSearch: (value: string, typingWord: string) => void;
   /** Clears the words and every filter. */
   onReset: () => void;
-  /** How typed words meet the options and recent searches, for a search that folds more than `foldText` (task search leaves out hyphens and apostrophes). */
-  fold?: (text: string) => string;
   /** Accessible name, and the placeholder. */
   label: string;
   /** The phone dialog's name and placeholder, for one that can say more than the closed field, such as what it searches; else the label. */

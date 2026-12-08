@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { appConfig } from 'shared';
 import type { NotificationPushPayload } from 'shared/push-payload';
+import { chunks } from 'shared/utils/chunks';
 import { getVapidHeaders, type RequestOptions, sendNotification, WebPushError } from 'web-push';
 import { baseDb } from '#/db/db';
 import { env } from '#/env';
@@ -145,8 +146,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
       return throttled.has(service) || deps.pausedServices.has(service);
     };
 
-    for (let i = 0; i < subscriptions.length; i += concurrency) {
-      const batch = subscriptions.slice(i, i + concurrency);
+    for (const batch of chunks(subscriptions, concurrency)) {
       await Promise.all(
         batch.map(async (subscription) => {
           const service = serviceOf(subscription.endpoint);

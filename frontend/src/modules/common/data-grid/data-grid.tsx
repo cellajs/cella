@@ -21,6 +21,7 @@ import {
   useViewportRows,
 } from './hooks';
 import { useStickyHeader } from './hooks/use-sticky-header';
+import { PendingRows } from './pending-rows';
 import { defaultRenderRow } from './row';
 import { RowDragCell, type RowDragConfig, RowDropTarget } from './row-drag';
 import type {
@@ -63,7 +64,7 @@ import {
 const maxHeaderRowHeight = 52;
 
 /** The header row's height in px: as given, else the row height up to `maxHeaderRowHeight`. */
-export const getHeaderRowHeight = (rowHeight: number | ((row: never) => number), headerRowHeight?: Maybe<number>) =>
+const getHeaderRowHeight = (rowHeight: number | ((row: never) => number), headerRowHeight?: Maybe<number>) =>
   headerRowHeight ?? Math.min(typeof rowHeight === 'number' ? rowHeight : 35, maxHeaderRowHeight);
 
 interface SelectCellState extends Position {
@@ -85,6 +86,8 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
   // Grid and data
   columns: readonly ColumnOrColumnGroup<NoInfer<R>, NoInfer<SR>>[];
   rows: readonly R[];
+  /** Rows of bars to draw under the header while `rows` is empty: the rows are on their way. */
+  pendingRows?: Maybe<number>;
   rowKeyGetter: (row: NoInfer<R>) => K;
   onRowsChange?: Maybe<(rows: NoInfer<R>[], data: RowsChangeData<NoInfer<R>, NoInfer<SR>>) => void>;
 
@@ -163,6 +166,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const {
     columns: rawColumns,
     rows,
+    pendingRows: rawPendingRows,
     rowKeyGetter,
     onRowsChange,
     rowHeight: rawRowHeight,
@@ -715,8 +719,18 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const firstFocusableIdx = hideHeader && rows.length > 0 && selectedPosition.rowIdx < 0 ? columns.findIndex((column) => column.focusable) : -1;
   if (firstFocusableIdx !== -1) setSelectedPosition({ idx: firstFocusableIdx, rowIdx: 0, mode: 'SELECT' });
 
+  const pendingRows = rows.length === 0 ? (rawPendingRows ?? 0) : 0;
+  // A pending row has no content to size it: the given height, a phone's scale and the room of merged slots
+  const pendingRowHeight =
+    (typeof baseRowHeight === 'number' ? baseRowHeight : 35) * (isMobileBreakpoint ? 1.2 : 1) + computeMergedSlotExtraHeight(columns);
+
   // Without the space `35pxrepeat(...)` is invalid CSS: the browser drops the declaration, and with it every row track.
-  const templateRows = rows.length > 0 ? `${headerRowHeight}px ${gridTemplateRows}` : `${headerRowHeight}px`;
+  const templateRows =
+    rows.length > 0
+      ? `${headerRowHeight}px ${gridTemplateRows}`
+      : pendingRows > 0
+        ? `${headerRowHeight}px repeat(${pendingRows}, ${pendingRowHeight}px)`
+        : `${headerRowHeight}px`;
 
   return (
     <div
@@ -728,6 +742,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       aria-multiselectable={isSelectable ? true : undefined}
       aria-colcount={columns.length}
       aria-rowcount={ariaRowCount}
+      aria-busy={pendingRows > 0 || undefined}
       // Explicit tabIndex makes the scrollable container keyboard focusable the same way in Chrome and Firefox.
       tabIndex={-1}
       className={cn('rdg text-foreground accent-primary grid h-full overflow-x-auto text-sm tabular-nums [contain:style]', className)}
@@ -763,7 +778,9 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
           </HeaderRowSelectionContext>
         </HeaderRowSelectionChangeContext>
       )}
-      {rows.length === 0 && noRowsFallback ? (
+      {pendingRows > 0 ? (
+        <PendingRows columns={columns} count={pendingRows} />
+      ) : rows.length === 0 && noRowsFallback ? (
         noRowsFallback
       ) : (
         <RowSelectionChangeContext value={selectRowLatest}>{getViewportRows()}</RowSelectionChangeContext>

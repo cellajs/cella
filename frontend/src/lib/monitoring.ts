@@ -22,6 +22,7 @@ import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { env } from '~/env';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
+import { memoryBoot } from '~/lib/memory-boot';
 import { useUserStore } from '~/modules/user/user-store';
 
 /**
@@ -32,7 +33,7 @@ import { useUserStore } from '~/modules/user/user-store';
 const dsn = (appConfig.mode === 'development' || appConfig.mode === 'tunnel' ? env.VITE_MONITORING_DSN : undefined) ?? monitoringDsn;
 
 /** Whether the browser reports its errors, sessions and page views. */
-export const monitoringEnabled = !!dsn;
+export const monitoringEnabled = !!dsn && !memoryBoot;
 
 /** Names the signed-in user by their opaque id and nothing else, or nobody; a session keeps the user it started with. */
 const identify = (userId: string | null) => setUser(userId ? { id: userId } : null);

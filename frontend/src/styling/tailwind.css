@@ -77,6 +77,8 @@
   --animate-dot-landed: dot-landed 1.2s ease-out 2;
   /* The curtain over a page while navigation scrolls or restores its position: it holds, then reveals the placed page */
   --animate-page-enter-curtain: page-enter-curtain 220ms ease-out both;
+  /* A placeholder: it fades in from its first frame, then pulses */
+  --animate-skeleton: skeleton-in 300ms ease-out, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 300ms infinite;
 
   @keyframes page-enter-curtain {
     0%,
@@ -144,6 +146,16 @@
       transform: translateX(300%);
     }
   }
+  @keyframes skeleton-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
   @keyframes status-pulse {
     from {
       box-shadow: 0 0 0 0 var(--status-pulse-color, currentColor);
@@ -194,8 +206,8 @@
      unless brand/ sets one apart. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
-  /* The mark of the current item: a tab's line, the menu's current line, the scroll spy's bar. Each mode's primary,
-     until an app's stylesheet sets `--indicator`. */
+  /* The mark of the current item: a tab's line, the menu's current line, the scroll spy's bar, a table's current row.
+     Each mode's primary, until an app's stylesheet sets `--indicator`. */
   --color-indicator: var(--indicator);
   /* The ink `currentColor` takes in the logo's drawings. */
   --color-logo-ink: var(--logo-ink);
@@ -611,8 +623,8 @@
   }
 }
 
-/* Content that takes the place of nothing or of a placeholder fades in as it mounts: a skeleton, a table, a receipt, a
-   badge. `duration-*` lengthens it from the shortest tier; a fade stays under reduced motion. */
+/* Content that takes the place of nothing or of a placeholder fades in as it mounts: a table, a receipt, a badge.
+   `duration-*` lengthens it from the shortest tier; a fade stays under reduced motion. */
 @utility mount-fade {
   transition-property: opacity;
   transition-duration: var(--tw-duration, 150ms);

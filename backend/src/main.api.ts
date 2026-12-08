@@ -119,6 +119,7 @@ setupGracefulShutdown({
     internalListener?.close();
     await otel.shutdown();
   },
+  flush: otel.forceFlush,
   log: (msg) => process.stderr.write(`[api] ${msg}\n`),
 });
 

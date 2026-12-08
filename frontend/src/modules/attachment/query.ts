@@ -7,13 +7,7 @@ import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
-import type {
-  CreateAttachmentInput,
-  CreateAttachmentVars,
-  DeleteAttachmentVars,
-  UpdateAttachmentFullVars,
-  UpdateAttachmentVars,
-} from '~/modules/attachment/query-mutations';
+import type { CreateAttachmentInput, CreateAttachmentVars, DeleteAttachmentVars, UpdateAttachmentVars } from '~/modules/attachment/query-mutations';
 import {
   attachmentCreateKeys,
   batchUpdateAttachmentsMutationFn,
@@ -24,7 +18,7 @@ import {
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
-import { cacheRemove, cacheUpdate, cancelKeepingMark, removeDetailQueriesById, writeKeepingMark } from '~/query/basic/cache-mutations';
+import { cacheRemove, cancelKeepingMark, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
@@ -36,13 +30,11 @@ import { resolveQueryOrgTenantIds } from '~/query/basic/org-tenant-ids';
 import { syncStaleTime } from '~/query/basic/sync-stale-state';
 import { syncedListOptions } from '~/query/basic/synced-list-options';
 import type { OrgRoutableItemData } from '~/query/basic/types';
-import { sendQueuedUpdates } from '~/query/offline/batched-update';
 import { registerVariablesVersion } from '~/query/offline/mutation-variables';
 import { prepareProductDelete } from '~/query/offline/prepare-delete';
 import { buildPreparedHandlers, type PreparedVars } from '~/query/offline/prepared-mutation';
-import { squashIntoPendingCreate, squashPendingMutation } from '~/query/offline/squash-utils';
-import { createStxForCreate, createStxForDelete, createStxForUpdate } from '~/query/offline/stx-utils';
-import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
+import { prepareProductUpdate, productUpdateOptions } from '~/query/offline/product-update';
+import { createStxForCreate, createStxForDelete } from '~/query/offline/stx-utils';
 import { queryClient } from '~/query/query-client';
 import type { ListFilters } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
@@ -68,13 +60,6 @@ const handleError = createResourceError('attachment');
 /** Marks the organization's lists for a refetch; the active ones refetch now unless another attachment mutation is pending. */
 const invalidateOrgLists = (queryClient: QueryClient, organizationId: string) =>
   invalidateIfLastMutation(queryClient, keys.all, keys.list.org(organizationId));
-
-/** Writes an edit into the cached row of the org lists and the detail. */
-const patchCachedAttachment = (queryClient: QueryClient, organizationId: string, row: Attachment, ops: UpdateAttachmentVars['ops']) => {
-  const patched = { ...row, ...ops, updatedAt: new Date().toISOString() };
-  cacheUpdate(keys.list.org(organizationId), [patched]);
-  writeKeepingMark(queryClient, keys.detail.byId(row.id), () => patched);
-};
 
 type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
 
@@ -164,7 +149,6 @@ export const useGroupAttachments = (tenantId: string | undefined, organizationId
 };
 
 type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
-type UpdateData = Awaited<ReturnType<typeof updateAttachmentMutationFn>>;
 type DeleteData = Awaited<ReturnType<typeof deleteAttachmentsMutationFn>>;
 
 /** Shared by the live hook and the offline-replay defaults: callbacks take the QueryClient and derive the org key from durable variables, since onMutate does not re-run on replay. */
@@ -198,47 +182,14 @@ export const attachmentCreateOptions = (
   },
 });
 
-const attachmentUpdateOptions = (
-  queryClient: QueryClient,
-): UseMutationOptions<UpdateData, ApiError, UpdateAttachmentFullVars, { previousAttachment: Attachment | undefined }> => ({
-  mutationKey: keys.update,
-  scope: { id: 'attachment' },
-  mutationFn: (variables, context) =>
-    sendQueuedUpdates(variables, context, {
-      single: updateAttachmentMutationFn,
-      many: batchUpdateAttachmentsMutationFn,
-      batchable: (ops) => !('description' in ops),
-    }),
-  meta: { suppressGlobalErrorToast: true },
-  onMutate: async ({ organizationId, id, ops }) => {
-    await cancelKeepingMark(queryClient, keys.list.org(organizationId));
-    await cancelKeepingMark(queryClient, keys.detail.byId(id));
-
-    const previousAttachment = findAttachmentInCache(id);
-    if (previousAttachment) patchCachedAttachment(queryClient, organizationId, previousAttachment, ops);
-    return { previousAttachment };
-  },
-  onError: (error, variables, context) => {
-    // Deleted while the update was under way: nothing to report, and a rollback would put the row back in the cache.
-    if (context?.previousAttachment && !findAttachmentInCache(context.previousAttachment.id)) return;
-    handleError('update', error);
-    if (context?.previousAttachment) {
-      cacheUpdate(keys.list.org(variables.organizationId), [context.previousAttachment]);
-      writeKeepingMark(queryClient, keys.detail.byId(context.previousAttachment.id), () => context.previousAttachment);
-    }
-  },
-  onSuccess: (updatedAttachment, variables) => {
-    const orgKey = keys.list.org(variables.organizationId);
-    const detailKey = keys.detail.byId(updatedAttachment.id);
-    const cached = findAttachmentInCache(updatedAttachment.id);
-    const mutatedKeys = variables.ops ? Object.keys(variables.ops) : [];
-    const merged = mergeServerResponse({ queryClient, cached, serverEntity: updatedAttachment, mutatedKeys });
-    writeEntityToCache({ entity: merged, listKey: orgKey, detailKey, queryClient });
-  },
-  onSettled: (_data, error, variables) => {
-    if (error) invalidateOrgLists(queryClient, variables.organizationId);
-  },
-});
+const attachmentUpdateOptions = (queryClient: QueryClient) =>
+  productUpdateOptions(queryClient, {
+    entityType: 'attachment',
+    keys,
+    single: updateAttachmentMutationFn,
+    many: batchUpdateAttachmentsMutationFn,
+    batchable: (ops) => !('description' in ops),
+  });
 
 export const attachmentDeleteOptions = (
   queryClient: QueryClient,
@@ -298,17 +249,8 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
   const queryClient = useQueryClient();
   const mutation = useMutation(attachmentUpdateOptions(queryClient));
 
-  const prepare = ({ id, ops }: UpdateAttachmentVars): PreparedVars<UpdateAttachmentFullVars> => {
-    if (squashIntoPendingCreate(queryClient, keys.create, id, ops, attachmentCreateKeys)) {
-      const cached = findAttachmentInCache(id);
-      if (cached) patchCachedAttachment(queryClient, organizationId, cached, ops);
-      return { kind: 'coalesced' };
-    }
-
-    const newStx = createStxForUpdate(Object.keys(ops));
-    const { ops: mergedOps, stx } = squashPendingMutation(queryClient, keys.update, id, ops, newStx);
-    return { kind: 'run', vars: { tenantId, organizationId, id, ops: mergedOps, stx } };
-  };
+  const prepare = ({ id, ops }: UpdateAttachmentVars) =>
+    prepareProductUpdate(queryClient, keys, { tenantId, organizationId, id, ops }, attachmentCreateKeys);
 
   return { ...mutation, ...buildPreparedHandlers(mutation, prepare) };
 };

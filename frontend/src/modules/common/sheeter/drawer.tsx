@@ -31,7 +31,8 @@ export function SheeterDrawer({ sheet, onExited }: { sheet: InternalSheet; onExi
         {/* p-3 and px-3 match the `container` inset of the content below */}
         {title && (
           <DrawerHeader sticky closeButton={side === 'left' || side === 'right'} className={sheet.headerClassName}>
-            <DrawerTitle className="h-6 min-w-0 truncate leading-6">{titleContent}</DrawerTitle>
+            {/* As in the sheet: a tile taller than the line shows whole, and a long title clips at the side */}
+            <DrawerTitle className="h-6 min-w-0 overflow-x-clip leading-6 text-ellipsis whitespace-nowrap">{titleContent}</DrawerTitle>
             {sheet.titleAside}
           </DrawerHeader>
         )}

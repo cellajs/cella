@@ -38,3 +38,40 @@
   background-color: oklch(from var(--primary) l c h / 0.08);
   box-shadow: inset 0 0 0 1px var(--primary);
 }
+
+/* A grid row whose content shows beside the table, as in an open sheet, takes the accent fill. */
+.rdg-row[aria-current="true"] {
+  background-color: var(--accent);
+}
+
+/* The current row keeps a mark on its start edge, which shows through the scrim of the sheet it opened. */
+.rdg-row[aria-current="true"]::before {
+  content: "";
+  grid-column: 1 / -1;
+  grid-row: 1;
+  z-index: 2;
+  pointer-events: none;
+  border-inline-start: 2px solid var(--indicator);
+}
+
+/* Rows that take the place of the pending rows, or of nothing, fade in with the grid's variable. A row that a scroll or a
+   next page mounts later finds the variable at rest. */
+@property --rdg-rows-opacity {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.rdg:not([aria-busy]) {
+  animation: rdg-rows-arrive 150ms ease-out;
+}
+
+.rdg-row {
+  opacity: var(--rdg-rows-opacity);
+}
+
+@keyframes rdg-rows-arrive {
+  from {
+    --rdg-rows-opacity: 0;
+  }
+}

@@ -145,13 +145,16 @@ A request span records the page's session as `session.id`, from the request's `b
 - `user.id`, and `proof.type`: `session`, `api_key` or `access_token`
 - `proof.presented` on a request no proof verified: the kind of proof it carried, by the same names
 - `request.known_browser` on a request no proof verified: `true` when its browser holds the signed device cookie of an earlier sign-in
+- `request.background`: `true` on a read the browser made on its own, such as the background fill of another organization
 - `tenant.id`, `tenant.name`, `tenant.kind`
 - `organization.id`, `organization.name`, `organization.timezone`
 - `user_agent.original`, and the client hints `http.request.header.sec-ch-ua`, `-mobile` and `-platform`
 
 A request in an organization also records the days it counts on. `usage.day` is its calendar day in the organization's zone, or in UTC without one. When a user acts by a session or an access token, `usage.previous_day` is the user's active day before it in the organization, and `usage.previous_project_day` the one in any organization.
 
-Any other request records its day alone and keeps none: one without a user's session or access token, an API key's among them, one answered 400 or above, and one in a tenant whose kind `appConfig.tenantKinds` does not count. A monitor counts no request answered 400 or above as usage.
+Any other request records its day alone and keeps none: one without a user's session or access token, an API key's among them, one answered 400 or above, a background read, and one in a tenant whose kind `appConfig.tenantKinds` does not count. A monitor counts no request answered 400 or above as usage, and no user for a background read.
+
+A loaded page names its organization with each request, or says it shows none. A read for any other organization is a background read. A request sent while a page loads names nothing, so the page's own reads count.
 
 Each day before is a date, or `none` for a user with no active day before. The app records each one it knows. After a failed or slow stamp, it records neither. A stored day after the request's leaves out that day before alone, as around midnight or across time zones. A user just active in an organization ahead in time then has no `usage.previous_project_day` in one behind, and keeps `usage.previous_day`.
 

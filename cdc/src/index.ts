@@ -47,6 +47,7 @@ export async function runCdcWorker(options: { inProcess?: boolean } = {}): Promi
         await shutdownCdcWorker();
         await otel.shutdown();
       },
+      flush: otel.forceFlush,
       log: (msg) => log.info(msg),
     });
   }
