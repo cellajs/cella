@@ -1064,26 +1064,26 @@ export type Organization = {
   included: {
     membership?: MembershipBase;
     counts?: {
-      membership: {
+      membership?: {
         admin: number;
         member: number;
         pending: number;
         total: number;
       };
       entities: {
-        attachment: number;
-        bundle: number;
+        attachment?: number;
+        bundle?: number;
       };
       entitiesSelf: {
-        attachment: number;
-        bundle: number;
+        attachment?: number;
+        bundle?: number;
       };
       activity: {
-        attachment: {
+        attachment?: {
           created: number | null;
           updated: number | null;
         };
-        bundle: {
+        bundle?: {
           created: number | null;
           updated: number | null;
         };
@@ -8031,10 +8031,10 @@ export type ListMembersResponses = {
             [key: string]: unknown;
           };
           products: {
-            attachment: number;
+            attachment?: number;
           };
           activity: {
-            attachment: number | null;
+            attachment?: number | null;
           };
         };
         mfaRequired?: boolean;
@@ -8763,26 +8763,26 @@ export type BatchCreateOrganizationsResponses = {
         included?: {
           membership: MembershipBase;
           counts?: {
-            membership: {
+            membership?: {
               admin: number;
               member: number;
               pending: number;
               total: number;
             };
             entities: {
-              attachment: number;
-              bundle: number;
+              attachment?: number;
+              bundle?: number;
             };
             entitiesSelf: {
-              attachment: number;
-              bundle: number;
+              attachment?: number;
+              bundle?: number;
             };
             activity: {
-              attachment: {
+              attachment?: {
                 created: number | null;
                 updated: number | null;
               };
-              bundle: {
+              bundle?: {
                 created: number | null;
                 updated: number | null;
               };

@@ -1,12 +1,14 @@
 import { z } from '@hono/zod-openapi';
 import { and, eq, getColumns, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { appConfig, type ChannelEntityType, hierarchy, isChannel, recordFromKeys } from 'shared';
+import { type Access, appConfig, type ChannelEntityType, hierarchy, isChannel, recordFromKeys } from 'shared';
+import type { ActorBinding } from '#/core/context';
 import { bindingColumnOf } from '#/db/binding-columns';
 import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import { buildSubtreeCoverWhere } from '#/db/utils/subtree-cover';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
+import { type ChannelRow, readsWholeSubtree } from '#/permissions/reads-whole-subtree';
 import { entityTables } from '#/tables';
 
 /** A product type with per-member stats in the members table (`include=counts` on GET /members). */
@@ -47,17 +49,29 @@ const liveAuthoredWhere = (productType: MemberStatProductType, channelType: Chan
 
 const activityStamp = (t: MemberStatTable): PgColumn => t.publishedAt ?? t.createdAt;
 
+/** The stat product types whose rows the caller reads whole under the channel: the only ones a member stat counts. */
+const readableStatTypes = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow) =>
+  appConfig.memberStatProductTypes.filter((type) => readsWholeSubtree(access, type, channelType, channel));
+
 /**
  * Select fragment for the members query: `counts: memberCountsSelect(...)`. Correlated scalar
  * subqueries per row; cost scales with page size and per-user content, not channel volume. Counted
  * per request in the viewed channel; the product subqueries read RLS-guarded tables, so the members
- * query runs under `tenantRead` when counts are requested.
+ * query runs under `tenantRead` when counts are requested. A type the caller does not read whole under
+ * the channel is left out, and every channel type when the caller does not read all the people below it.
  */
-export const memberCountsSelect = (channelType: ChannelEntityType, channelId: string, organizationId: string) => {
+export const memberCountsSelect = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, organizationId: string) => {
+  const channelId = channel.id;
   // Membership counts per descendant channel type, scoped by the viewed channel's ancestor column
   // on the membership rows themselves (populated by insertMemberships for every level).
   const scopeColumn = getColumns(membershipsTable)[appConfig.entityIdColumnKeys[channelType]].name;
-  const descendantChannels = hierarchy.getOrderedDescendants(channelType).filter(isChannel);
+  const descendantChannels = readsWholeSubtree(access, 'user', channelType, channel)
+    ? hierarchy
+        .getOrderedDescendants(channelType)
+        .filter(isChannel)
+        .filter((type) => readsWholeSubtree(access, type, channelType, channel))
+    : [];
+  const statTypes = readableStatTypes(access, channelType, channel);
   const membershipPairs = descendantChannels.map(
     (type) =>
       sql`${sql.raw(`'${type}'`)}, (SELECT count(*)::int FROM ${membershipsTable} mc
@@ -65,14 +79,14 @@ export const memberCountsSelect = (channelType: ChannelEntityType, channelId: st
           AND mc.${sql.raw(scopeColumn)} = ${channelId})`,
   );
 
-  const productPairs = appConfig.memberStatProductTypes.map((type) => {
+  const productPairs = statTypes.map((type) => {
     const table = memberStatTable(type);
     const where = liveAuthoredWhere(type, channelType, channelId, organizationId);
     return sql`${sql.raw(`'${type}'`)}, (SELECT count(*)::int FROM ${table} WHERE ${where})`;
   });
 
   // Epoch ms of the member's latest live row per product type; null when never.
-  const activityPairs = appConfig.memberStatProductTypes.map((type) => {
+  const activityPairs = statTypes.map((type) => {
     const table = memberStatTable(type);
     const where = liveAuthoredWhere(type, channelType, channelId, organizationId);
     return sql`${sql.raw(`'${type}'`)}, (SELECT (extract(epoch from max(${activityStamp(table)})) * 1000)::bigint
@@ -81,8 +95,8 @@ export const memberCountsSelect = (channelType: ChannelEntityType, channelId: st
 
   return {
     memberships: sql<Partial<Record<ChannelEntityType, number>>>`json_build_object(${sql.join(membershipPairs, sql`, `)})`,
-    products: sql<Record<MemberStatProductType, number>>`json_build_object(${sql.join(productPairs, sql`, `)})`,
-    activity: sql<Record<MemberStatProductType, number | null>>`json_build_object(${sql.join(activityPairs, sql`, `)})`,
+    products: sql<Partial<Record<MemberStatProductType, number>>>`json_build_object(${sql.join(productPairs, sql`, `)})`,
+    activity: sql<Partial<Record<MemberStatProductType, number | null>>>`json_build_object(${sql.join(activityPairs, sql`, `)})`,
   };
 };
 
@@ -90,19 +104,19 @@ export const memberCountsSelect = (channelType: ChannelEntityType, channelId: st
  * ORDER BY expression for `orderBy=lastPostedAt`, over the first stat product type; the caller must
  * run under tenantRead (the product table is RLS-guarded). Never-posted coalesces to -infinity so
  * those members trail the recent posters under the default descending sort (plain DESC is NULLS
- * FIRST in Postgres).
+ * FIRST in Postgres). A caller who does not read the type whole under the channel gets no order.
  */
-export const lastPostedAtOrder = (channelType: ChannelEntityType, channelId: string, organizationId: string) => {
+export const lastPostedAtOrder = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, organizationId: string) => {
   const primary = appConfig.memberStatProductTypes[0];
-  if (!primary) return sql`'-infinity'`;
+  if (!primary || !readableStatTypes(access, channelType, channel).includes(primary)) return sql`'-infinity'`;
   const table = memberStatTable(primary);
   return sql`coalesce((SELECT max(${activityStamp(table)}) FROM ${table}
-    WHERE ${liveAuthoredWhere(primary, channelType, channelId, organizationId)}), '-infinity')`;
+    WHERE ${liveAuthoredWhere(primary, channelType, channel.id, organizationId)}), '-infinity')`;
 };
 
-/** Response shape for `member.counts`; membership keys are scoped to the viewed channel, so all optional. */
+/** Response shape for `member.counts`. Every key is optional: one is present only for a type the caller reads whole under the viewed channel. */
 export const memberCountsSchema = z.object({
   memberships: z.object(recordFromKeys(memberStatChannelTypes, () => z.number().optional())),
-  products: z.object(recordFromKeys(appConfig.memberStatProductTypes, () => z.number())),
-  activity: z.object(recordFromKeys(appConfig.memberStatProductTypes, () => z.number().nullable())),
+  products: z.object(recordFromKeys(appConfig.memberStatProductTypes, () => z.number().optional())),
+  activity: z.object(recordFromKeys(appConfig.memberStatProductTypes, () => z.number().nullable().optional())),
 });

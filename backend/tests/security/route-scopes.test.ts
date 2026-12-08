@@ -34,17 +34,21 @@ describe('Route scopes', async () => {
     expect((await link(headers[1])).response.status).toBe(404);
   });
 
-  it('must not serve organization counts to a scoped key', async () => {
-    const { organization, admin, headers } = await keysIn(['organization:read']);
+  it('must not serve a scoped key the counts of members or of types its scopes leave out', async () => {
+    const { organization, admin, headers } = await keysIn(['organization:read'], ['organization:read', 'attachment:read']);
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const query = { include: 'counts' };
 
     const scoped = await call(getOrganization, { path, query, headers: headers[0] });
     expect(scoped.response.status).toBe(200);
-    expect(scoped.data).toMatchObject({ included: {} });
-    expect(scoped.data).not.toHaveProperty('included.counts');
-    // Positive control: a session reads them.
+    expect(scoped.data).not.toHaveProperty('included.counts.membership');
+    expect(scoped.data).toHaveProperty('included.counts.entities', {});
+    expect(scoped.data).toHaveProperty('included.counts.activity', {});
+    // Positive controls: an attachment scope adds the attachments' count, and a session reads the members too.
+    const withAttachments = await call(getOrganization, { path, query, headers: headers[1] });
+    expect(withAttachments.data).toHaveProperty('included.counts.entities.attachment');
+    expect(withAttachments.data).not.toHaveProperty('included.counts.membership');
     const session = await call(getOrganization, { path, query, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } });
-    expect(session.data).toHaveProperty('included.counts');
+    expect(session.data).toHaveProperty('included.counts.membership');
   });
 });

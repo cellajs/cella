@@ -6,19 +6,22 @@ import { userMinimalBaseSchema } from '#/schemas/minimal-base';
 import { appChannelCountFields } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
-/** Scoped to the entity's hierarchy children. */
+/**
+ * Scoped to the entity's hierarchy children. A type's count is present only for a reader who reads every row of it
+ * under the channel, and `membership` only for one who reads the channel's people.
+ */
 const includedSchema = (entityType: ChannelEntityType) => {
   const descendants = hierarchy.getOrderedDescendants(entityType);
-  const entityCountSchema = z.object(recordFromKeys(descendants, () => z.number()));
+  const entityCountSchema = z.object(recordFromKeys(descendants, () => z.number().optional()));
 
   // Per product descendant, epoch ms of the latest post and the latest content update; null when never.
   const productDescendants = descendants.filter((descendant) => isProduct(descendant));
   const activitySchema = z.object(
-    recordFromKeys(productDescendants, () => z.object({ created: z.number().nullable(), updated: z.number().nullable() })),
+    recordFromKeys(productDescendants, () => z.object({ created: z.number().nullable(), updated: z.number().nullable() }).optional()),
   );
 
   const countsSchema = z.object({
-    membership: membershipCountSchema,
+    membership: membershipCountSchema.optional(),
     entities: entityCountSchema,
     // Home-only twin of `entities` (`e:c:h:` keys): rows homed directly at the channel.
     entitiesSelf: entityCountSchema,

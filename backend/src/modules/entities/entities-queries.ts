@@ -1,4 +1,3 @@
-import type { z } from '@hono/zod-openapi';
 import { type AnyColumn, and, count, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { type ChannelEntityType, type EntityType, hierarchy, isProduct, type ProductEntityType, roles } from 'shared';
@@ -6,13 +5,14 @@ import type { ActorContext, DbContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
-import { hasPublishedAt } from '#/db/utils/published-predicate';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
+import { type ChannelCounts, countsAsSeenBy } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
-import type { membershipCountSchema } from '#/schemas';
+import { accessFrom } from '#/permissions/access';
+import type { ChannelRow } from '#/permissions/reads-whole-subtree';
 import type { EntityModel, ResolvableTable, TableWithIdAndSlug } from '#/tables';
 import { getEntityTable } from '#/tables';
 
@@ -26,7 +26,7 @@ export const findChannelCountersByKeys = async (ctx: DbContext, { keys }: { keys
     .where(inArray(channelCountersTable.channelKey, keys));
 
 /** Projects precomputed values from `channelCountersTable`, avoiding per-request aggregates. */
-export const getChannelCountsSelect = (entityType: ChannelEntityType) => {
+const channelCountsSelect = (entityType: ChannelEntityType) => {
   const children = hierarchy.getOrderedDescendants(entityType);
   const productChildren = children.filter((child) => isProduct(child));
   const col = '"channel_counters"."counts"';
@@ -47,21 +47,40 @@ export const getChannelCountsSelect = (entityType: ChannelEntityType) => {
     )
     .join(', ');
 
-  const countsSelect = {
-    membership: sql<z.infer<typeof membershipCountSchema>>`
+  return {
+    membership: sql<ChannelCounts['membership']>`
       json_build_object(
         ${sql.raw(roleJsonPairs)},
         'pending', ${sql.raw(jsonbIntRaw(col, 'm:c:pending'))},
         'total', ${sql.raw(jsonbIntRaw(col, 'm:c:total'))}
       )`,
-    entities: sql<Record<(typeof children)[number], number>>`json_build_object(${sql.raw(entityJsonPairs)})`,
-    entitiesSelf: sql<Record<(typeof children)[number], number>>`json_build_object(${sql.raw(entitySelfJsonPairs)})`,
-    activity: sql<
-      Record<(typeof productChildren)[number], { created: number | null; updated: number | null }>
-    >`json_build_object(${sql.raw(activityJsonPairs)})`,
+    entities: sql<ChannelCounts['entities']>`json_build_object(${sql.raw(entityJsonPairs)})`,
+    entitiesSelf: sql<ChannelCounts['entitiesSelf']>`json_build_object(${sql.raw(entitySelfJsonPairs)})`,
+    activity: sql<ChannelCounts['activity']>`json_build_object(${sql.raw(activityJsonPairs)})`,
   };
+};
 
-  return { countsSelect };
+/**
+ * The counts of each channel as the caller may read them ({@link countsAsSeenBy}), zeros while CDC has written none.
+ * @returns The counts by channel id.
+ */
+export const readChannelCounts = async (ctx: ActorContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
+  const rows = channels.length
+    ? await ctx.var.db
+        .select({ channelKey: channelCountersTable.channelKey, ...channelCountsSelect(channelType) })
+        .from(channelCountersTable)
+        .where(
+          inArray(
+            channelCountersTable.channelKey,
+            channels.map(({ id }) => id),
+          ),
+        )
+    : [];
+  const stored = new Map(rows.map(({ channelKey, ...counts }) => [channelKey, counts]));
+  const access = accessFrom(ctx);
+  return new Map(
+    channels.map((channel) => [channel.id, countsAsSeenBy(access, channelType, channel, stored.get(channel.id) ?? zeroChannelCounts(channelType))]),
+  );
 };
 
 /** How many users viewed a product; 0 before the first view. */
@@ -80,15 +99,7 @@ export const productViewCountSelect = () => sql<number>`coalesce(${productCounte
 /** The join condition of `product_counters` on a product id column, for {@link productViewCountSelect}. */
 export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
 
-/** The counts of one channel from its counter row; zeros while CDC has written none. */
-export const getChannelCounts = async (ctx: DbContext, { entityType, entityId }: { entityType: ChannelEntityType; entityId: string }) => {
-  const { countsSelect } = getChannelCountsSelect(entityType);
-
-  const [counts] = await ctx.var.db.select(countsSelect).from(channelCountersTable).where(eq(channelCountersTable.channelKey, entityId));
-  return counts ?? zeroChannelCounts(entityType);
-};
-
-interface GetOrganizationEntityCountOpts {
+interface GetOrganizationPublishedCountOpts {
   organizationId: string;
   entityType: EntityType;
 }
@@ -97,29 +108,12 @@ interface GetOrganizationEntityCountOpts {
  * Reads `e:c:{entityType}` from the org's counter row: the organization's live rows of the type, and of a product
  * that keeps drafts the published ones alone. The total of a list that shows no draft to anyone.
  */
-export const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationEntityCountOpts) => {
+export const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
   const [row] = await ctx.var.db
     .select({ count: sql<number>`${sql.raw(jsonbIntRaw('"channel_counters"."counts"', `e:c:${entityType}`))}` })
     .from(channelCountersTable)
     .where(eq(channelCountersTable.channelKey, organizationId));
   return row?.count ?? 0;
-};
-
-/**
- * The organization's live rows of the type, drafts included. A product that keeps drafts is counted on its table,
- * since its counter follows published rows only; any other type reads the counter. A product table sits under RLS,
- * where a bare connection reads no row: on one the count opens its own tenant transaction.
- */
-export const getOrganizationEntityCount = async (ctx: ActorContext, { organizationId, entityType }: GetOrganizationEntityCountOpts) => {
-  const table = isProduct(entityType) ? getEntityTable(entityType) : null;
-  if (!table || !hasPublishedAt(table)) return getOrganizationPublishedCount(ctx, { organizationId, entityType });
-
-  const countRows = async (readCtx: DbContext) => {
-    const deletedFilter = hasDeletedAt(table) ? sql.raw(' AND deleted_at IS NULL') : sql.raw('');
-    const [row] = await readCtx.var.db.select({ count: count() }).from(table).where(sql`organization_id = ${organizationId}${deletedFilter}`);
-    return row.count;
-  };
-  return tenantRead(ctx, countRows);
 };
 
 /**
