@@ -12,6 +12,7 @@ import {
   findClaimableInvitation,
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
+import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
@@ -87,8 +88,10 @@ export async function handleMembershipInvitationOp(
       // Joining is a create inside the channel, which an archive refuses; the invitation waits for the unarchive.
       if (entity.archived) throw new AppError(403, 'channel_archived', 'warn', { entityType: invitation.channelType });
 
-      // Invited on another address while already a member: the invitation is spent, the membership stays as it is.
+      // Invited on another address while already a member: the invitation is spent, and the membership keeps its role
+      // as a direct one, which outlasts what brought it along.
       const alreadyMember = ctx.var.memberships.some((m) => m.channelId === invitation.channelId);
+      if (alreadyMember) await clearBroughtAlong(txCtx, { userId, channelId: invitation.channelId, by: userId });
 
       const activatedMemberships = alreadyMember
         ? []

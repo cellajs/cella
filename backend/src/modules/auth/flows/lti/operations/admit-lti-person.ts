@@ -167,11 +167,13 @@ interface ApplyLtiRoleOpts {
 /**
  * Gives a person the role a launch or an import maps them to in the context's channel, and records the seat and the
  * channel's membership as the context's where it made them or a context recorded them. A parent membership the
- * channel's brings along gets no record. A role in a channel below the organization follows the platform up and down.
- * An organization role only goes up, and never to one that administers anything (`capFederationRole`): a platform's
- * administrator administers the platform, not this organization. A person without a seat is seated first at such a
- * role: the channel's membership then brings along no organization membership above it. The menu parent's membership
- * it brings along is lowered the same way: a context gives its own channel to manage, and none above it.
+ * channel's brings along gets no record: it ends with the last membership under it that brings it along
+ * (`endBroughtAlongMemberships`), unless a role this writes clears its mark. A role in a channel below the organization
+ * follows the platform up and down. An organization role only goes up, and never to one that administers anything
+ * (`capFederationRole`): a platform's administrator administers the platform, not this organization. A person without
+ * a seat is seated first at such a role: the channel's membership then brings along no organization membership above
+ * it. The menu parent's membership it brings along is lowered the same way: a context gives its own channel to manage,
+ * and none above it.
  */
 export const applyLtiRole = async (ctx: DbContext, { organization, contextId, listed, channel, userId, seat, role, by }: ApplyLtiRoleOpts) => {
   const organizationRole = capFederationRole(

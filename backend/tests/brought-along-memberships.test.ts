@@ -1,0 +1,148 @@
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { MenuSection } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { baseDb as db } from '#/db/db';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
+import type { OrganizationModel } from '#/modules/organization/organization-db';
+import { adminDb, createTestOrganization, createTestUser } from './helpers';
+import { clearSecurityTestData } from './security/helpers';
+
+// The menu nests sections under a course, and a project sits below the organization outside the menu. The template
+// declares none of these types: a fixture of the shape `menuStructure` gives them in an app.
+const sections = [{ entityType: 'course', subentityType: 'section' }] as unknown as MenuSection[];
+
+describe('endBroughtAlongMemberships', () => {
+  let org: OrganizationModel;
+  let people = 0;
+  let channelIdCheck: string;
+
+  // The rows below the organization are of types this worker's database does not know: the file lifts the check on
+  // `channel_id`, adds the `course_id` column a section's row names its course in, and restores both once the rows are gone.
+  beforeAll(async () => {
+    const { rows } = await adminDb.execute<{ definition: string }>(
+      sql`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'memberships_channel_id_check'`,
+    );
+    channelIdCheck = rows[0].definition;
+    await adminDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
+    await adminDb.execute(sql`ALTER TABLE memberships ADD COLUMN course_id uuid`);
+    org = await createTestOrganization();
+  });
+
+  afterAll(async () => {
+    await clearSecurityTestData();
+    await adminDb.execute(sql`ALTER TABLE memberships DROP COLUMN course_id`);
+    await adminDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
+  });
+
+  interface Row {
+    channelType: string;
+    channelId?: string;
+    broughtAlong?: boolean;
+    courseId?: string;
+  }
+
+  /** Inserts one membership of the user in the organization; the organization's own row takes its id. */
+  const insertRow = async (userId: string, { channelType, channelId = org.id, broughtAlong = false, courseId }: Row) => {
+    const id = generateId();
+    await db.execute(sql`
+      INSERT INTO memberships (id, tenant_id, organization_id, user_id, channel_type, channel_id, role, display_order, brought_along, created_by, course_id)
+      VALUES (${id}, ${org.tenantId}, ${org.id}, ${userId}, ${channelType}, ${channelId}, 'member', 1, ${broughtAlong}, ${userId}, ${courseId ?? null})
+    `);
+    return id;
+  };
+
+  /** A person with an organization membership, marked as brought along or given directly. */
+  const person = async (seatBroughtAlong: boolean) => {
+    const { id: userId } = await createTestUser(`brought-along-${++people}@example.com`);
+    const seatId = await insertRow(userId, { channelType: 'organization', broughtAlong: seatBroughtAlong });
+    return { userId, seatId };
+  };
+
+  const end = (userIds: string[]) => endBroughtAlongMemberships({ organizationId: org.id, userIds }, sections);
+
+  const remove = (ids: string[]) => db.delete(membershipsTable).where(inArray(membershipsTable.id, ids));
+
+  const heldIds = async (userId: string) => {
+    const rows = await db
+      .select({ id: membershipsTable.id })
+      .from(membershipsTable)
+      .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.organizationId, org.id)));
+    return rows.map(({ id }) => id).sort();
+  };
+
+  it("keeps a direct organization membership after its holder's last project goes, and ends a brought-along one, once", async () => {
+    const direct = await person(false);
+    const along = await person(true);
+    const projectId = generateId();
+    const projects = [await insertRow(direct.userId, { channelType: 'project', channelId: projectId })];
+    projects.push(await insertRow(along.userId, { channelType: 'project', channelId: projectId }));
+    await remove(projects);
+
+    expect(await end([direct.userId, along.userId])).toEqual([along.seatId]);
+    expect(await heldIds(direct.userId)).toEqual([direct.seatId]);
+    expect(await heldIds(along.userId)).toEqual([]);
+    expect(await end([along.userId])).toEqual([]);
+  });
+
+  it('ends a carried course membership with the last section under it, and the organization membership with the last membership below', async () => {
+    const { userId, seatId } = await person(true);
+    const [courseA, courseB] = [generateId(), generateId()];
+    const carriedA = await insertRow(userId, { channelType: 'course', channelId: courseA, broughtAlong: true });
+    const carriedB = await insertRow(userId, { channelType: 'course', channelId: courseB, broughtAlong: true });
+    const [a1, a2, b1] = [
+      await insertRow(userId, { channelType: 'section', channelId: generateId(), courseId: courseA }),
+      await insertRow(userId, { channelType: 'section', channelId: generateId(), courseId: courseA }),
+      await insertRow(userId, { channelType: 'section', channelId: generateId(), courseId: courseB }),
+    ];
+    const project = await insertRow(userId, { channelType: 'project', channelId: generateId() });
+
+    await remove([a1]);
+    expect(await end([userId])).toEqual([]);
+
+    // A section under another course keeps nothing of this one.
+    await remove([a2]);
+    expect(await end([userId])).toEqual([carriedA]);
+
+    // A project is no menu child of a course: it keeps the organization membership alone.
+    await remove([b1]);
+    expect(await end([userId])).toEqual([carriedB]);
+    expect(await heldIds(userId)).toEqual([seatId, project].sort());
+
+    await remove([project]);
+    expect(await end([userId])).toEqual([seatId]);
+  });
+
+  it('ends a carried course membership and the organization membership in one pass when the last section goes', async () => {
+    const { userId, seatId } = await person(true);
+    const courseId = generateId();
+    const carried = await insertRow(userId, { channelType: 'course', channelId: courseId, broughtAlong: true });
+    await remove([await insertRow(userId, { channelType: 'section', channelId: generateId(), courseId })]);
+
+    expect(await end([userId])).toEqual([carried, seatId]);
+  });
+
+  it('keeps a course membership given directly after its last section goes, and the organization membership it holds', async () => {
+    const { userId, seatId } = await person(true);
+    const courseId = generateId();
+    const course = await insertRow(userId, { channelType: 'course', channelId: courseId });
+    await remove([await insertRow(userId, { channelType: 'section', channelId: generateId(), courseId })]);
+
+    expect(await end([userId])).toEqual([]);
+    expect(await heldIds(userId)).toEqual([seatId, course].sort());
+  });
+
+  it('ends the row once both of two removals that commit together are in, whichever check runs last', async () => {
+    const { userId, seatId } = await person(true);
+    const below = [
+      await insertRow(userId, { channelType: 'project', channelId: generateId() }),
+      await insertRow(userId, { channelType: 'project', channelId: generateId() }),
+    ];
+    await Promise.all(below.map((id) => db.transaction((tx) => tx.delete(membershipsTable).where(eq(membershipsTable.id, id)))));
+
+    const ended = await Promise.all([end([userId]), end([userId])]);
+    expect(ended.flat()).toEqual([seatId]);
+    expect(await heldIds(userId)).toEqual([]);
+  });
+});

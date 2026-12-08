@@ -154,7 +154,9 @@ A channel has no home: a grant above it counts in full for it.
 
 Say your app makes projects the parent of attachments. An organization member then opens a project's attachments only through a role in that project, and an elevated organization admin opens them all.
 
-A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one. An organization membership at a role `organizationRoles` names ends after the commit that ends its holder's last membership below the organization, a channel's delete included (`memberships-listeners.ts`); one at the organization's most privileged role stays.
+A membership is written through a path its channel's managers allow, such as an invitation. The only derived memberships are the ones a membership brings along above its channel: the organization's, and that of the channel the menu nests it under, where there is one.
+
+Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership that brings it along, a channel's delete included: for the organization's, any below it; for a menu parent's, one of its menu children under it. A membership given directly never ends this way, whatever its role, and a role change or an accepted invitation to its channel makes a marked one direct.
 
 You declare a channel's roles from most to least privileged, the elevated ones first. The configuration refuses to load when its cells contradict that order: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The order decides who may grant what:
 

@@ -3922,6 +3922,9 @@
           "muted": {
             "type": "boolean"
           },
+          "broughtAlong": {
+            "type": "boolean"
+          },
           "displayOrder": {
             "type": "number",
             "minimum": -140737488355328,
@@ -3932,7 +3935,19 @@
             "format": "uuid"
           }
         },
-        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "hidden", "muted", "displayOrder", "organizationId"],
+        "required": [
+          "id",
+          "tenantId",
+          "channelType",
+          "channelId",
+          "userId",
+          "role",
+          "hidden",
+          "muted",
+          "broughtAlong",
+          "displayOrder",
+          "organizationId"
+        ],
         "description": "A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
         "example": {
           "id": "ee163b99-3dce-4900-a23a-1256a303215e",
@@ -3944,7 +3959,8 @@
           "role": "admin",
           "displayOrder": 38,
           "muted": false,
-          "hidden": false
+          "hidden": false,
+          "broughtAlong": false
         },
         "x-tags": ["embedded", "memberships", "cella"]
       },
@@ -4008,6 +4024,9 @@
           "role": {
             "type": "string",
             "enum": ["admin", "member"]
+          },
+          "broughtAlong": {
+            "type": "boolean"
           },
           "organizationId": {
             "type": "string",
@@ -4140,6 +4159,7 @@
           "channelId",
           "userId",
           "role",
+          "broughtAlong",
           "organizationId",
           "createdAt",
           "createdBy",
@@ -4158,6 +4178,7 @@
           "displayOrder": 93,
           "muted": false,
           "hidden": false,
+          "broughtAlong": false,
           "createdAt": "2024-10-28T10:38:59.996Z",
           "createdBy": {
             "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
@@ -4668,7 +4689,8 @@
               "role": "member",
               "displayOrder": 18,
               "muted": false,
-              "hidden": false
+              "hidden": false,
+              "broughtAlong": false
             },
             "counts": {
               "membership": {
@@ -17407,6 +17429,9 @@
                             "type": "string",
                             "enum": ["admin", "member"]
                           },
+                          "broughtAlong": {
+                            "type": "boolean"
+                          },
                           "organizationId": {
                             "type": "string",
                             "format": "uuid"
@@ -17423,7 +17448,7 @@
                             "maximum": 140737488355327
                           }
                         },
-                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "broughtAlong", "organizationId"]
                       }
                     },
                     "outcomes": {
@@ -17857,6 +17882,7 @@
                   "displayOrder": 93,
                   "muted": false,
                   "hidden": false,
+                  "broughtAlong": false,
                   "createdAt": "2024-10-28T10:38:59.996Z",
                   "createdBy": {
                     "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
@@ -18092,7 +18118,8 @@
                         "role": "admin",
                         "displayOrder": 10,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       }
                     },
                     {
@@ -18117,7 +18144,8 @@
                         "role": "admin",
                         "displayOrder": 6,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       }
                     }
                   ],
@@ -18166,6 +18194,9 @@
                                     "type": "string",
                                     "enum": ["admin", "member"]
                                   },
+                                  "broughtAlong": {
+                                    "type": "boolean"
+                                  },
                                   "organizationId": {
                                     "type": "string",
                                     "format": "uuid"
@@ -18182,7 +18213,7 @@
                                     "maximum": 140737488355327
                                   }
                                 },
-                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "broughtAlong", "organizationId"]
                               },
                               "counts": {
                                 "type": "object",
@@ -19506,7 +19537,8 @@
                           "role": "admin",
                           "displayOrder": 32,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19575,7 +19607,8 @@
                           "role": "admin",
                           "displayOrder": 94,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19761,7 +19794,8 @@
                           "role": "admin",
                           "displayOrder": 45,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19830,7 +19864,8 @@
                           "role": "admin",
                           "displayOrder": 44,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -20012,7 +20047,8 @@
                               "role": "member",
                               "displayOrder": 18,
                               "muted": false,
-                              "hidden": false
+                              "hidden": false,
+                              "broughtAlong": false
                             },
                             "counts": {
                               "membership": {
@@ -20715,7 +20751,8 @@
                         "role": "member",
                         "displayOrder": 18,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       },
                       "counts": {
                         "membership": {
