@@ -223,6 +223,7 @@ const removedIds = (tr: Transaction) => {
 };
 
 // A drag within the editor or a keyboard move puts back the blocks it took out, by id.
+// A copy or a drop from another editor takes nothing out.
 const isMove = (tr: Transaction) => {
   const inserted = tr.steps.flatMap((step) => {
     const replace = replaceOf(step);

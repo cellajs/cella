@@ -41,7 +41,7 @@ function trackPercent(bytes: number) {
   return 100;
 }
 
-/** At rest the balloon says how full the tier is; on hover, drag or focus it explains the stop pointed at. */
+/** A tier that removes stored files waits for a confirmation; any other applies at once. */
 export function OfflineFilesSetting() {
   const { t } = useTranslation();
   const descriptionId = useId();

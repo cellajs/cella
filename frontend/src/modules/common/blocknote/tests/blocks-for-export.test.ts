@@ -78,7 +78,7 @@ describe('blocksForExport', () => {
   });
 });
 
-// A copy, cut or drag builds media exports in the page: fetching an outside picture tells its host who copied it
+// A copy, cut or drag builds media in the page: fetching an outside picture tells its host who copied it and when
 describe('media from another site in an export', () => {
   it('must not build it as media in the page: it is a link, named by it or else by its host', () => {
     fetched.length = 0;

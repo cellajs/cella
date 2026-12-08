@@ -47,7 +47,10 @@ export interface ProductModuleConfig {
   bundleSection?: BundleSection;
   /** Where a deep link opens when the page that lists these rows is not their channel's page. */
   pageRoute?: (location: ProductLocation) => ProductPageRoute;
-  /** What a share link's page renders; it reads only through `open<Type>Share` and `presign<Type>ShareUrls`. */
+  /**
+   * What a share link's page renders; it reads only through `open<Type>Share` and `presign<Type>ShareUrls`.
+   * A type without one opens nothing there.
+   */
   visitorView?: ComponentType<VisitorViewProps>;
 }
 

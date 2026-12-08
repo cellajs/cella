@@ -51,7 +51,7 @@ const accountKeys = {
 
 export const meAuthQueryOptions = () => queryOptions({ queryKey: accountKeys.auth, queryFn: ({ signal }) => getMyAuth({ signal }) });
 
-/** A new authenticator key and its QR code. Never persisted: once confirmed, the key is the second factor. */
+/** A new authenticator key and QR code: the second factor once confirmed, never persisted and gone with the setup. */
 export const totpKeyQueryOptions = () =>
   queryOptions({
     queryKey: accountKeys.totpKey,

@@ -17,7 +17,10 @@ const UnsavedEditsGate = lazyNamed(loadUnsavedEdits, 'UnsavedEditsGate');
 // Loads with this page: a slow connection still leaves the unsaved-edits list time to answer.
 void loadUnsavedEdits().catch(() => {});
 
-/** An unsaved-edits list that answers too late counts as empty: no read on this device keeps the session alive. */
+/**
+ * Signs out after asking while edits no server holds would go with the session; `force` skips the question.
+ * An unsaved-edits list that answers too late counts as empty: no read on this device keeps the session alive.
+ */
 export function SignOutPage() {
   const { t } = useTranslation();
   const router = useRouter();

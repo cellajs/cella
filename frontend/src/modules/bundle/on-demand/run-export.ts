@@ -160,7 +160,7 @@ async function handOver(
       volume.fileEntries = [];
     }
   } catch (error) {
-    // Deleting a half-built export also cancels its running packing jobs
+    // No half-built export stays behind: deleting it also cancels its running packing jobs
     void discardBundle(context, bundle.id).catch(() => undefined);
     const refusal = signal.aborted ? null : serverRefusalOf(error);
     if (refusal) return { kind: 'refused', refusal };
@@ -204,6 +204,7 @@ async function plan(
 }
 
 /**
+ * Without file entries the browser zips the text and nothing reaches the server.
  * Call in a click's own task: an export without files opens its save picker before anything else.
  * @throws The signal's reason once it aborts, or the failure, reported first; a stored export it made is deleted.
  */

@@ -191,7 +191,7 @@ export const reportRejectedResponse = (error: unknown, path: string, status: num
 /** The `main.tsx` root hook behind each scope. */
 const reactHooks = { boundary: 'onCaughtError', uncaught: 'onUncaughtError' } as const;
 
-/** The only report of an unhandled error; both scopes count as unhandled, which ends the page's session unstable. */
+/** Reports a root hook's error as unhandled in either scope, which ends the page's session unstable. */
 export const reportReactError = (scope: keyof typeof reactHooks, error: unknown, componentStack?: string | null) => {
   if (isNotFound(error) || isRedirect(error)) return;
   const hook = reactHooks[scope];

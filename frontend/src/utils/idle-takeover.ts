@@ -19,7 +19,7 @@ let watching = false;
 /** Blocks the idle takeover in every tab until the returned function runs, for work a reload would lose. */
 export function blockIdleTakeover(): () => void {
   unsavedWork += 1;
-  // Work can start without input, e.g. a write resumed after a reconnect.
+  // Work that starts without input, as a write resumed after a reconnect, reaches the other tabs at once.
   if (watching) holdInUseLock();
   let blocking = true;
   return () => {

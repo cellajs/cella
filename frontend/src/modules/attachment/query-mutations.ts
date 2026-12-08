@@ -50,6 +50,7 @@ export const deleteAttachmentsMutationFn = async ({ tenantId, organizationId, ro
 export type ShareAttachmentVars = QueryOrgContext & { id: string; shareEndsAt?: string | null };
 
 // Minting the stx here is minting it at the edit: a share never queues.
+// Its variables carry no stx: the persister stores no share to replay.
 export const shareAttachmentMutationFn = async ({ tenantId, organizationId, id, shareEndsAt }: ShareAttachmentVars) =>
   shareAttachment({ path: { tenantId, organizationId, attachmentId: id }, body: { shareEndsAt, stx: createStxForUpdate() } });
 

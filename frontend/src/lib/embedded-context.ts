@@ -4,7 +4,7 @@ import { embeddedHandoffKey } from 'shared/embedded-session';
 /** Whether an LTI platform shows this document in its frame. Fixed at load, before any store or database opens. */
 export const isEmbedded = typeof location !== 'undefined' && location.pathname.startsWith('/embed/');
 
-/** Name prefix for storage and locks: an embedded frame can share its origin with another session's tab. */
+/** Keeps an embedded frame's user, cache, leader tab and messages apart from another session's tab on its origin. */
 export const sharedNamePrefix = isEmbedded ? `embedded-${appConfig.slug}` : appConfig.slug;
 
 /** Keeps the code out of history and reloads; `scrubUrl` redacts the first address that navigation timing keeps. */

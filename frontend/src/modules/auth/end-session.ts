@@ -44,7 +44,10 @@ const endings: Record<SessionEnd, (user: MeUser | null, redirect?: string) => En
   replaced: () => ({ forget: 'user', deleteDatabase: false, load: 'here' }),
 };
 
-/** Skipped in an embedded document: it stores no user, and other frames hold their databases open. */
+/**
+ * Deletes the database of every user this browser no longer knows: the stored user's and the last user's stay.
+ * Skipped in an embedded document: it stores no user, and other frames hold their databases open.
+ */
 export const sweepForgottenUserDbs = async (): Promise<void> => {
   if (isEmbedded) return;
   await sweepLocalUserDbs(() => Object.values(storedUserIds())).catch((error) =>
