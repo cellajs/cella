@@ -1,4 +1,4 @@
-import { boundHostIdOf, buildSubjectFromEntity, checkAccess, draftVisibleTo, type EntityActionType, type ProductEntityType } from 'shared';
+import { boundHostIdOf, buildSubjectFromEntity, checkAccess, type EntityActionType, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions } from '#/core/preconditions';
@@ -46,12 +46,10 @@ export const getValidProduct = async <K extends ProductEntityType>(
     return resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate });
   });
 
-  // Missing, soft-deleted, foreign-tenant, foreign-organization and invisible-draft rows all read
+  // Missing, soft-deleted, foreign-tenant, foreign-organization and unreadable rows, another's draft among them, all read
   // as the same 404, so a row's existence is never revealed outside its scope.
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });
-  if (!entity || entity.tenantId !== tenantId || entity.organizationId !== organizationId || !draftVisibleTo(entity, ctx.var.actor.id)) {
-    throw notFound();
-  }
+  if (!entity || entity.tenantId !== tenantId || entity.organizationId !== organizationId) throw notFound();
 
   // The entity doubles as `row`, so row conditions evaluate from real row data.
   const subject = buildSubjectFromEntity(entityType, entity);

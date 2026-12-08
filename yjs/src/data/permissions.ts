@@ -6,7 +6,6 @@ import {
   buildSubjectFromEntity,
   type ChannelIdColumns,
   checkAccess,
-  draftVisibleTo,
   hierarchy,
   type ProductEntityType,
   toColumnName,
@@ -46,8 +45,8 @@ async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: 
   const existing = await getTableColumnNames({ var: { db: tx } }, { table });
   if (!existing.has('id')) return null;
 
-  // Every product table holds its tenant and organization NOT NULL. Of the other keys the permission engine may read, an
-  // absent `publishedAt` column counts as published, and `deletedAt` tells a soft-deleted row under a read that includes them.
+  // Every product table holds its tenant and organization NOT NULL. Of the other keys the permission engine may read,
+  // `publishedAt` exists on a type that declares drafts, and `deletedAt` tells a soft-deleted row under a read that includes them.
   const candidateKeys = ['createdBy', 'publishedAt', 'deletedAt'];
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
@@ -105,8 +104,6 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
       if (entity.tenantId !== requested.tenantId) return 'denied';
       if (entity.organizationId !== requested.organizationId) return 'denied';
 
-      // Unpublished drafts are editable by their author alone: a lifecycle veto ahead of the engine, which has no draft vocabulary.
-      if (!draftVisibleTo(entity, userId)) return 'denied';
       // An archived channel closes the products homed in it, as `archiveVeto` does for the API.
       if (await isHomeArchived(tx, entityType, entity)) return 'denied';
 

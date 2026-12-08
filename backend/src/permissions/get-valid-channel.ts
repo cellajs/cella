@@ -6,7 +6,6 @@ import { checkPreconditions, type PreconditionContext } from '#/core/preconditio
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ArchiveContext, assertNotArchived } from '#/permissions/archive';
-import { draftChannelVisibleTo } from '#/permissions/channel-collection-scope';
 import type { EntityModel } from '#/tables';
 
 /** `membership` is the grant that allowed the action: a membership row for a user, a stored binding for a service. */
@@ -47,8 +46,8 @@ export const resolveChannelInScope = async <T extends ChannelEntityType>(
 };
 
 /**
- * Checks whether the user may perform `action` on a channel entity, resolved by ID (or slug when `bySlug`). A draft
- * reads as missing to a caller the lists hide it from (`draftChannelVisibleTo`), whatever the action.
+ * Checks whether the user may perform `action` on a channel entity, resolved by ID (or slug when `bySlug`). A draft the
+ * engine hides reads as missing, whatever the action.
  * `membership` may be `null` while allowed: system admins and admins of a higher-level entity pass without one. An
  * update that merges its change with the stored row reads it `forUpdate`, in the transaction of its write, so two
  * overlapping merges cannot each start from the row the other replaces. `ignoreArchive` skips the archive check: for
@@ -71,8 +70,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   const access = accessFrom(ctx);
   const read = checkAccess(access, 'read', subject);
   // A context without an actor (a public route) is a visitor here, as it is to `accessFrom`: it holds no grant.
-  const readsAsMissing = !read.allowed || !draftChannelVisibleTo(entityType, entity, access);
-  if (readsAsMissing) throw new AppError(404, 'not_found', 'warn', { entityType });
+  if (!read.allowed) throw new AppError(404, 'not_found', 'warn', { entityType });
   if (!ignoreArchive) assertNotArchived(ctx, action, subject);
 
   const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, subject);

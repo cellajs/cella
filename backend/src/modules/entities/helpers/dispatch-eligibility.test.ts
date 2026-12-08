@@ -1,5 +1,5 @@
 import { type Access, appConfig, type EntityActionType, type EntityRole, type SubjectForPermission } from 'shared';
-import { unboundColumns } from 'shared/testing/unbound-columns';
+import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { describe, expect, it, vi } from 'vitest';
 import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/dispatch-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
@@ -54,7 +54,7 @@ const attachmentRow = (id: string, organizationId: string, extra: Record<string,
   id,
   organizationId,
   ...nullAncestorScopes,
-  ...unboundColumns('attachment'),
+  ...liveRowColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });

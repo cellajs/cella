@@ -10,7 +10,7 @@ export function publishedRowsPredicate(table: AnyPgTable): SQL | undefined {
 }
 
 /**
- * SQL twin of `draftVisibleTo` (shared): published rows, plus the actor's own drafts. Undefined for a table without
+ * The engine's product draft rule in SQL: published rows, plus the actor's own drafts. Undefined for a table without
  * drafts. A table without `createdBy` shows its drafts to nobody.
  */
 export function draftVisibleRowsPredicate(table: AnyPgTable, actorId: string): SQL | undefined {

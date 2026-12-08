@@ -1,5 +1,5 @@
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import type { appConfig, ProductEntityType, ResourceType } from 'shared';
+import { type appConfig, hierarchy, type ProductEntityType, type ResourceType } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables.app';
 import { productTables } from '#/db/product-tables.app';
@@ -32,6 +32,16 @@ export const entityTables = {
   ...resolveTables(channelTables),
   ...resolveTables(productTables),
 } as const satisfies Record<string, ResolvableTable>;
+
+// The engine reads `publishedAt` of every row whose type declares drafts, and a draft column of a type that declares none
+// would read as published: a product type declares drafts exactly when its table carries the column.
+for (const productType of hierarchy.productTypes) {
+  const hasColumn = 'publishedAt' in entityTables[productType];
+  if (hasColumn !== hierarchy.canDraft(productType)) {
+    const fix = hasColumn ? 'declare `drafts: true` on the product in hierarchy-config.ts' : 'spread `publishedColumn` into its table';
+    throw new Error(`[Permission] The ${productType} table and its hierarchy entry disagree on drafts: ${fix}.`);
+  }
+}
 
 /** Resource-to-table mapping. */
 export const resourceTables = {

@@ -6,7 +6,6 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { accessFrom } from '#/permissions/access';
-import { draftChannelVisibleTo } from '#/permissions/channel-collection-scope';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
@@ -60,7 +59,7 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
       const allowedIds: string[] = [];
       for (const row of rows) {
         if (updates.get(row.id)?.allowed) allowedIds.push(row.id);
-        else if (reads.get(row.id)?.allowed && draftChannelVisibleTo(descendantType, row, access)) rejectedIds.push(row.id);
+        else if (reads.get(row.id)?.allowed) rejectedIds.push(row.id);
       }
       if (!allowedIds.length) continue;
 

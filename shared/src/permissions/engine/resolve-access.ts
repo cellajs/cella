@@ -3,7 +3,7 @@ import { appConfig } from '../../config-builder/app-config.ts';
 import { allActionsDenied } from '../action-helpers.ts';
 import { conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { PolicyMatrix } from '../types.ts';
-import { buildPolicyIndex, checkWithIndices, getMembershipIndex, getSubjectChannelId, type MembershipIndex } from './check.ts';
+import { buildPolicyIndex, checkWithIndices, getMembershipIndex, getSubjectChannelId, isDraftRow, type MembershipIndex } from './check.ts';
 import { resolveHierarchy } from './resolve-hierarchy.ts';
 import type { AccessMembership, PermissionCheckOptions, SubjectForPermission } from './types.ts';
 import { validateSubject } from './validation.ts';
@@ -50,6 +50,8 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
   }
 
   const conditionRow = conditionRowOf(subject);
+  // A draft product's decision turns on whether the access wrote it; a draft channel's on roles the key holds already.
+  const draftProduct = hierarchy.isProduct(subject.entityType) && isDraftRow(subject, hierarchy);
   const sharedRead = options?.visitorViews?.[subject.entityType] === true;
 
   const channelLevels: Array<[ChannelEntityType, string]> = [];
@@ -68,11 +70,12 @@ export const getDecisionsForAccesses = <T extends AccessMembership>(
       return allActionsDenied;
     }
 
+    const authorship = draftProduct ? (access.actorId && access.actorId === subject.createdBy ? 'w' : 'o') : '';
     let key: string;
     if (access.isSystemAdmin === true) {
-      key = 'A'; // admin bypass reads nothing else from the actor
+      key = `A${authorship}`; // admin bypass reads nothing else from the actor
     } else {
-      key = '|';
+      key = `|${authorship}`;
       const conditionActor = { actorId: access.actorId, shareCode: access.shareCode };
       for (const name of conditionNames) {
         key += matchesRowCondition(name, conditionRow, conditionActor) ? '1' : '0';

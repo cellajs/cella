@@ -1,3 +1,4 @@
+import { hierarchy } from '../../config/hierarchy-config.ts';
 import { bindingOf } from '../permissions/bound-rows.ts';
 
 /**
@@ -9,3 +10,9 @@ export const unboundColumns = (entityType: string): Record<string, null> => {
   const binding = bindingOf(entityType);
   return binding ? { [binding.column]: null } : {};
 };
+
+/** {@link unboundColumns} and a publication date where the type declares drafts: the engine refuses a row without it. */
+export const liveRowColumns = (entityType: string): Record<string, string | null> => ({
+  ...unboundColumns(entityType),
+  ...(hierarchy.canDraft(entityType) && { publishedAt: '2026-01-01T00:00:00.000Z' }),
+});

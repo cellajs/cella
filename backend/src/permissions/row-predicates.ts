@@ -2,7 +2,7 @@ import { and, eq, getColumns, inArray, isNull, or, type SQL, sql } from 'drizzle
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type Access, entityIdColumnKey, type RowConditionName } from 'shared';
 import { bindingColumnOf } from '#/db/binding-columns';
-import { publishedRowsPredicate } from '#/db/utils/published-predicate';
+import { ownDraftsPredicate, publishedRowsPredicate } from '#/db/utils/published-predicate';
 import type { CollectionReadFilter } from '#/permissions/collection-scope';
 
 /** A never-matching predicate: the SQL analogue of a check-form returning `false`. */
@@ -36,11 +36,23 @@ const compileRowConditionSql = (name: RowConditionName, table: AnyPgTable, acces
  * `deeperChannels`. A draft is on no list, its author's included.
  * @param organizationId - The organization the filter was resolved for.
  */
-export const buildCollectionReadWhere = (filter: CollectionReadFilter, table: AnyPgTable, access: Access, organizationId: string): SQL => {
+export const buildCollectionReadWhere = (filter: CollectionReadFilter, table: AnyPgTable, access: Access, organizationId: string): SQL =>
+  and(unboundScopeWhere(filter, table, access, organizationId), publishedRowsPredicate(table)) ?? sql`false`;
+
+/**
+ * The actor's own drafts among the rows the filter reads, which no list holds: what the engine reads beside
+ * {@link buildCollectionReadWhere}. None for a visitor or a table without drafts.
+ */
+export const buildOwnDraftsWhere = (filter: CollectionReadFilter, table: AnyPgTable, access: Access, organizationId: string): SQL => {
+  const ownDrafts = 'visitor' in access ? undefined : ownDraftsPredicate(table, access.actorId);
+  return (ownDrafts && and(unboundScopeWhere(filter, table, access, organizationId), ownDrafts)) ?? sql`false`;
+};
+
+/** The read scope without bound rows: a bound row is part of its host and read only through it, on no list of its own type. */
+const unboundScopeWhere = (filter: CollectionReadFilter, table: AnyPgTable, access: Access, organizationId: string): SQL => {
   const where = readScopeWhere(filter, table, access, organizationId);
-  // A bound row is part of its host and read only through it, on no list of its own type.
   const bindingColumn = bindingColumnOf(table);
-  return and(where, bindingColumn && isNull(bindingColumn), publishedRowsPredicate(table)) ?? where;
+  return (bindingColumn && and(where, isNull(bindingColumn))) ?? where;
 };
 
 /** The scopes of {@link buildCollectionReadWhere} as one predicate. */

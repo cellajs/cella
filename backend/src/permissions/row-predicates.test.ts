@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { or, sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   type Access,
@@ -23,7 +23,7 @@ import {
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
 import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
-import { unboundColumns } from 'shared/testing/unbound-columns';
+import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-stream';
@@ -31,7 +31,7 @@ import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { type CollectionReadFilter, resolveCollectionReadFilter } from './collection-scope';
-import { buildCollectionReadWhere } from './row-predicates';
+import { buildCollectionReadWhere, buildOwnDraftsWhere } from './row-predicates';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -51,10 +51,15 @@ const homeColumnName = homeIdKey ? toColumnName(homeIdKey) : null; // 'project_i
 const rootIdKey = appConfig.entityIdColumnKeys[root];
 const rootColumnName = toColumnName(rootIdKey);
 
+// Where attachments can be drafts, each row comes published and as a draft, which only its author's single read holds.
+const drafts = hierarchy.canDraft('attachment');
+const publishedStates: (string | null)[] = drafts ? ['2026-07-06T12:00:00Z', null] : ['2026-07-06T12:00:00Z'];
+
 /** Scratch table (real Postgres, admin connection): the minimal shape of a product table. */
 const baseColumns = {
   id: varchar('id').primaryKey(),
   createdBy: varchar('created_by'),
+  ...(drafts && { publishedAt: varchar('published_at') }),
   [rootIdKey]: varchar(rootColumnName).notNull(),
   // Intermediate nullable ancestors (always null here, rows home at homeType or root), so the
   // compiled scope conditions of elevated intermediate-channel grants find their columns.
@@ -78,12 +83,20 @@ interface ParityRow {
   id: string;
   homeChannelId: string | null;
   createdBy: string | null;
+  publishedAt: string | null;
 }
 
 /** Fixed row set: every home-channel (or the single org) × creator. */
 const homeSlots: (string | null)[] = homeType ? homeInstances : [null];
 const parityRows: ParityRow[] = homeSlots.flatMap((homeChannelId) =>
-  [...users, null].map((createdBy) => ({ id: `${homeChannelId ?? 'root'}:${createdBy ?? 'nobody'}`, homeChannelId, createdBy })),
+  [...users, null].flatMap((createdBy) =>
+    publishedStates.map((publishedAt) => ({
+      id: `${homeChannelId ?? 'root'}:${createdBy ?? 'nobody'}${publishedAt ? '' : ':draft'}`,
+      homeChannelId,
+      createdBy,
+      publishedAt,
+    })),
+  ),
 );
 
 /** Deterministic PRNG (mulberry32) so failures reproduce exactly. */
@@ -177,7 +190,7 @@ const rowSubject = (row: ParityRow): SubjectForPermission => ({
   createdBy: row.createdBy,
   channelIds: { [root]: rootId, ...(homeType && row.homeChannelId !== null ? { [homeType]: row.homeChannelId } : {}) },
   // Row data every row-derived rule reads: `'own'` via createdBy, and no host.
-  row: { createdBy: row.createdBy, ...unboundColumns('attachment') },
+  row: { createdBy: row.createdBy, ...liveRowColumns('attachment'), publishedAt: row.publishedAt },
 });
 
 /** Path 1: the engine's per-row read decision. */
@@ -193,11 +206,15 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
   return readable;
 };
 
+/** What the engine reads of a filter in SQL: the list's rows and the actor's own drafts beside them. */
+const engineRowsWhere = (filter: CollectionReadFilter, access: Access) =>
+  or(buildCollectionReadWhere(filter, parityTable, access, rootId), buildOwnDraftsWhere(filter, parityTable, access, rootId));
+
 /** Path 2: the compiled SQL predicate executed against Postgres. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
   const access = scenarioAccess(scenario);
   const filter = resolveCollectionReadFilter(access, 'attachment', rootId, undefined, { policies: scenario.policies });
-  const where = buildCollectionReadWhere(filter, parityTable, access, rootId);
+  const where = engineRowsWhere(filter, access);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
 };
@@ -213,7 +230,7 @@ beforeAll(async () => {
     sql.raw(`
     create table test_permission_parity_rows (
       id varchar primary key,
-      created_by varchar,
+      created_by varchar,${drafts ? '\n      published_at varchar,' : ''}
       ${rootColumnName} varchar not null${homeColumnName ? `,\n      ${homeColumnName} varchar not null` : ''}${intermediateColumnsDdl}
     )
   `),
@@ -221,6 +238,7 @@ beforeAll(async () => {
   const values = parityRows.map((r) => ({
     id: r.id,
     createdBy: r.createdBy,
+    ...(drafts && { publishedAt: r.publishedAt }),
     [rootIdKey]: rootId,
     ...(homeIdKey && r.homeChannelId !== null ? { [homeIdKey]: r.homeChannelId } : {}),
   }));
@@ -276,7 +294,7 @@ describe('row-condition parity: engine check ⊆⊇ compiled SQL', () => {
           continue;
         }
 
-        const where = buildCollectionReadWhere(filter, parityTable, access, rootId);
+        const where = engineRowsWhere(filter, access);
         const fromSqlAll = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
         // Narrowed SQL result == engine-readable rows of the requested home-channel.
@@ -578,7 +596,8 @@ const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
 const dispatchRow = (row: ParityRow): PermissionRowData => ({
   id: row.id,
   createdBy: row.createdBy,
-  ...unboundColumns('attachment'),
+  ...liveRowColumns('attachment'),
+  ...(drafts && { publishedAt: row.publishedAt }),
   ...rowChannelColumns(row),
   organizationId: rootId,
 });
@@ -599,7 +618,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
       const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, memberships, scopes: null };
 
       const filter = resolveCollectionReadFilter(access, 'attachment', rootId);
-      const where = buildCollectionReadWhere(filter, parityTable, access, rootId);
+      const where = engineRowsWhere(filter, access);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
       for (const row of parityRows) {
@@ -608,14 +627,15 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         const engineAllowed = checkAccess(access, 'read', subject).allowed;
         const dispatchAllowed = canReceiveProductEvent({ userId, isSystemAdmin, memberships }, dispatchEvent(row), dispatchRow(row));
 
-        expect(dispatchAllowed, `${label} → row ${row.id} dispatch-vs-engine`).toBe(engineAllowed);
+        // A draft stays out of sync: the stream sends it to no one, its author included.
+        expect(dispatchAllowed, `${label} → row ${row.id} dispatch-vs-engine`).toBe(engineAllowed && row.publishedAt !== null);
         expect(fromSql.has(row.id), `${label} → row ${row.id} sql-vs-engine`).toBe(engineAllowed);
       }
     }
   });
 
-  // Drafts live outside the sync engine: dispatch is the one leg that drops them, for the author and elevated readers alike.
-  it('drops an unpublished draft at dispatch for everyone, while engine and SQL still read it', async () => {
+  // Drafts live outside the sync engine: dispatch drops them for the author and elevated readers alike.
+  it('drops an unpublished draft at dispatch for everyone', async () => {
     const random = mulberry32(0xd2af);
 
     for (let i = 0; i < 50; i++) {
@@ -625,7 +645,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
         .join(', ')}; user: ${userId}; sysadmin: ${isSystemAdmin})`;
 
-      for (const row of parityRows) {
+      for (const row of parityRows.filter((candidate) => candidate.publishedAt !== null)) {
         const event = dispatchEvent(row);
         const draft = { ...dispatchRow(row), publishedAt: null };
         const published = { ...draft, publishedAt: '2026-07-06T12:00:00Z' };

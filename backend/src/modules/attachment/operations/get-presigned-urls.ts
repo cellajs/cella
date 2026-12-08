@@ -4,7 +4,6 @@ import {
   appConfig,
   buildSubjectFromEntity,
   checkAccessBatch,
-  draftVisibleTo,
   isUnpublishedDraft,
   type ProductEntityType,
   type SubjectForPermission,
@@ -34,8 +33,8 @@ interface PresignedUrlsResult {
 }
 
 /**
- * The ids of the `rows` that `access` may read, in one permission check: a draft reads for its uploader alone, and a
- * bound file where its host in `hosts` reads, none without. The access carries the system-admin bypass, so the set is
+ * The ids of the `rows` that `access` may read, in one permission check: the engine reads a draft for its uploader
+ * alone, and a bound file where its host in `hosts` reads, none without. The access carries the system-admin bypass, so the set is
  * the final verdict.
  */
 export function readableAttachmentIds(
@@ -43,8 +42,7 @@ export function readableAttachmentIds(
   rows: AttachmentModel[],
   hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
 ): Set<string> {
-  const actorId = 'visitor' in access ? null : access.actorId;
-  const subjects = rows.filter((row) => draftVisibleTo(row, actorId)).map((row) => buildSubjectFromEntity('attachment', row));
+  const subjects = rows.map((row) => buildSubjectFromEntity('attachment', row));
   const results = checkAccessBatch(access, 'read', subjects, hosts);
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }

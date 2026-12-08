@@ -1,7 +1,7 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig, type EntityRole } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
-import { unboundColumns } from 'shared/testing/unbound-columns';
+import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { dispatchChange } from '#/modules/entities/helpers/dispatch-to-stream';
@@ -46,7 +46,7 @@ const attachmentRow = (id: string, organizationId: string, extra: Record<string,
   id,
   organizationId,
   ...nullAncestorScopes,
-  ...unboundColumns('attachment'),
+  ...liveRowColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });

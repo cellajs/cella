@@ -187,11 +187,11 @@ A file link signed under a share lives 15 minutes at most, and never past the sh
 
 ### Drafts
 
-A row whose `publishedAt` is null is a draft, checked before the permission engine. A product draft shows to its author alone.
+A row whose `publishedAt` is null is a draft, which the permission engine decides for every check, list and stream alike. A product draft shows to its author alone, whose own drafts no list holds (`ownDraftsWhere`). Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type read without `publishedAt`.
 
 A file uploaded into a document that is not published yet is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when a write puts it in a published document: the document's publish, or a later edit of its description. Without that, a reader of the channel can open the files of a document they cannot see.
 
-A channel starts as a draft only when you declare `drafts: { prepareRoles }` in its hierarchy entry and the create asks for one. It then shows to its members and to a grant above it that holds `update` on its type.
+A channel starts as a draft only when you declare `drafts: { prepareRoles }` in its hierarchy entry and the create asks for one. It then shows to its members and to whoever may update it.
 
 A draft channel's invitations wait for the publish. Those for its `prepareRoles` go out at once, so those people can set it up.
 

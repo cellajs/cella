@@ -48,13 +48,6 @@ describe('getValidChannel refusals', () => {
     });
   });
 
-  it('reads a draft the caller is no member of as 404, whatever the action asked and the engine allows', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue({ ...organization, publishedAt: null } as never);
-    for (const action of ['read', 'update', 'delete'] as const) {
-      await expect(getValidChannel(ctx({ tenantId: tenant }), org, 'organization', action)).rejects.toMatchObject({ status: 404, type: 'not_found' });
-    }
-  });
-
   it('reads a published channel on a context without an actor, as a public route has', async () => {
     vi.mocked(resolveEntity).mockResolvedValue(organization as never);
     const anonymous = { var: { db: {}, tenantId: tenant } } as unknown as UserContext;

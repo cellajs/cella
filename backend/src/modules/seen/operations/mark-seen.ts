@@ -1,11 +1,10 @@
-import { eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { eq, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { SeenTrackedProductType } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantContext } from '#/db/tenant-context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
-import { ownDraftsPredicate } from '#/db/utils/published-predicate';
 import { findSeenCandidates, insertSeenBy, type OrgScopedEntityTable, seenRecencySql, seenWindowStart } from '#/modules/seen/seen-queries';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { ownDraftsWhere, readableRowsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
@@ -23,13 +22,11 @@ export async function markSeenOp(ctx: UserContext, entityIds: string[], productT
 
   const orgTable = entityTable as OrgScopedEntityTable;
 
-  const readWhere = readableRowsWhere(ctx, entityTable).where;
-  const ownDrafts = ownDraftsPredicate(entityTable, user.id);
   const filters: SQL[] = [
     inArray(orgTable.id, entityIds),
     eq(orgTable.organizationId, organization.id),
     gt(seenRecencySql(orgTable), seenWindowStart()),
-    (ownDrafts && or(readWhere, ownDrafts)) ?? readWhere,
+    or(readableRowsWhere(ctx, entityTable).where, ownDraftsWhere(ctx, entityTable)) ?? sql`false`,
   ];
   if (hasDeletedAt(entityTable)) filters.push(isNull(entityTable.deletedAt));
 

@@ -27,7 +27,14 @@ const atOrganization = (entityType: 'attachment' | 'bundle') =>
       .map((type) => [appConfig.entityIdColumnKeys[type], null]),
   );
 const insert = (row: Record<string, unknown>) =>
-  buildSubjectFromEntity('attachment', { id: 'att-1', organizationId: 'org-1', createdBy: 'author', ...atOrganization('attachment'), ...row });
+  buildSubjectFromEntity('attachment', {
+    id: 'att-1',
+    organizationId: 'org-1',
+    createdBy: 'author',
+    publishedAt: '2026-12-01T00:00:00.000Z',
+    ...atOrganization('attachment'),
+    ...row,
+  });
 const bundle = buildSubjectFromEntity('bundle', {
   id: 'bundle-1',
   organizationId: 'org-1',

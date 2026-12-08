@@ -56,10 +56,29 @@ export const getSubjectChannelId = (subject: SubjectForPermission, channelType: 
 };
 
 /**
+ * Whether the subject is a draft row: false for a subject without a row (a create, or a place a question names) and for
+ * a type that declares no drafts.
+ * @throws Error when the type declares drafts and the row lacks `publishedAt`: a narrowed select must not read as published.
+ */
+export const isDraftRow = (subject: SubjectForPermission, hierarchy: EntityHierarchy): boolean => {
+  if (!subject.row || !hierarchy.canDraft(subject.entityType)) return false;
+  const { publishedAt } = subject.row;
+  if (publishedAt === undefined) {
+    throw new Error(`[Permission] A ${subject.entityType} row without publishedAt: its type declares drafts, so every check selects it.`);
+  }
+  return publishedAt === null;
+};
+
+/** The product draft rule: a draft is its author's alone, system admins included, and missing to anyone else. */
+export const hidesProductDraft = (subject: SubjectForPermission, actorId: string | undefined, hierarchy: EntityHierarchy): boolean =>
+  hierarchy.isProduct(subject.entityType) && isDraftRow(subject, hierarchy) && (!actorId || subject.createdBy !== actorId);
+
+/**
  * One subject's decision from prebuilt membership and policy indexes, reading memberships on `orderedChannels` (most
  * specific first). Named row conditions are matched against the subject's row fields. A product or `user` grant reaches
  * only rows homed at its channel unless `hierarchy.elevatedGrants` holds its `${channelType}:${role}`; a channel
- * subject counts every grant above it.
+ * subject counts every grant above it. A draft product decides as missing to all but its author; a draft channel to all
+ * but a member of it and whoever may update it.
  */
 export const checkWithIndices = <T extends AccessMembership>(
   membershipIndex: MembershipIndex<T>,
@@ -79,6 +98,7 @@ export const checkWithIndices = <T extends AccessMembership>(
 
   // A bound row reads where its host row reads, which this subject cannot tell: refused here, system admins included.
   if (boundHostIdOf(subject, options.productBindings) !== null) return { can: { ...allActionsDenied }, membership };
+  if (hidesProductDraft(subject, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership };
   if (options.isSystemAdmin === true) return { can: { ...allActionsAllowed }, membership };
 
   const can: Record<EntityActionType, boolean> = { ...allActionsDenied };
@@ -113,6 +133,8 @@ export const checkWithIndices = <T extends AccessMembership>(
   // A share widens only a visitor's read, of the one row whose code they present.
   if (visitorViews?.[subject.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
 
+  // A channel subject's primary memberships are those of the channel itself.
+  if (!isHomedSubject && !membership && !can.update && isDraftRow(subject, hierarchy)) return { can: { ...allActionsDenied }, membership };
   return { can, membership };
 };
 

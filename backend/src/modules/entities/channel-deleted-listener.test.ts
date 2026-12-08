@@ -12,7 +12,7 @@ vi.mock('shared', async (importOriginal) => {
     .user()
     .organization({ roles: actual.roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
     .channel('project', { parent: 'organization', roles: actual.roles.all })
-    .product('attachment', { parent: 'organization' })
+    .product('attachment', { parent: 'organization', ...(actual.hierarchy.canDraft('attachment') && { drafts: true as const }) })
     .build();
   return {
     ...actual,

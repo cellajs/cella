@@ -68,15 +68,6 @@ describe('splitByPermission', () => {
     expect(outcome(split)).toEqual({ allowedIds: [stored], rejectedIds: ['missing'], allowed: [stored] });
   });
 
-  it("must not act on another author's draft via a grant on its home, as the single read answers it as missing", async () => {
-    const drafts = [row('own-draft', { publishedAt: null }), row('their-draft', { publishedAt: null, createdBy: 'user-2' })];
-    vi.mocked(resolveEntities).mockResolvedValue(drafts as never);
-
-    const split = await splitByPermission(caller, 'delete', 'attachment', ['their-draft', 'own-draft']);
-
-    expect(outcome(split)).toEqual({ allowedIds: ['own-draft'], rejectedIds: ['their-draft'], allowed: ['own-draft'] });
-  });
-
   it('must not act on a row the caller may not read, as the single read answers it as missing', async () => {
     vi.mocked(resolveEntities).mockResolvedValue([row('unreadable'), row('readable')] as never);
     engineDenies({ read: ['unreadable'] });
@@ -86,21 +77,11 @@ describe('splitByPermission', () => {
     expect(outcome(split)).toEqual({ allowedIds: ['readable'], rejectedIds: ['unreadable'], allowed: ['readable'] });
   });
 
-  it('must not act on a draft channel the lists hide from the caller', async () => {
-    vi.mocked(resolveEntities).mockResolvedValue([
-      { id: org, tenantId: tenant, publishedAt: null },
-      { id: 'org-c', tenantId: tenant },
-    ] as never);
-
-    const split = await splitByPermission(caller, 'delete', 'organization', [org, 'org-c']);
-
-    expect(outcome(split)).toEqual({ allowedIds: ['org-c'], rejectedIds: [org], allowed: ['org-c'] });
-  });
-
   it('refuses a batch that may act on none of its ids, whatever each id names', async () => {
-    vi.mocked(resolveEntities).mockResolvedValue([row('their-draft', { publishedAt: null, createdBy: 'user-2' })] as never);
+    vi.mocked(resolveEntities).mockResolvedValue([row('unreadable')] as never);
+    engineDenies({ read: ['unreadable'] });
 
-    await expect(splitByPermission(caller, 'delete', 'attachment', ['their-draft', 'missing'])).rejects.toMatchObject({
+    await expect(splitByPermission(caller, 'delete', 'attachment', ['unreadable', 'missing'])).rejects.toMatchObject({
       status: 403,
       type: 'forbidden',
     });

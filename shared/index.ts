@@ -76,7 +76,7 @@ export {
   validateAncestorScope,
   visitorViews,
 } from './src/permissions/index.ts';
-export { draftVisibleTo, isUnpublishedDraft } from './src/published-rows.ts';
+export { isUnpublishedDraft } from './src/published-rows.ts';
 export { isSeenTracked, seenGroupingChannelTypes } from './src/sync/seen-tracked.ts';
 export { seenBatchMax, seenWindowMs } from './src/sync/seen-window.ts';
 export { toColumnName, toTableName } from './src/utils/schema-naming.ts';

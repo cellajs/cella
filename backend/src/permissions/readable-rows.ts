@@ -8,7 +8,7 @@ import { type AccessContext, accessFrom } from '#/permissions/access';
 import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { recordListRead } from '#/permissions/list-read-check';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { buildCollectionReadWhere, buildOwnDraftsWhere } from '#/permissions/row-predicates';
 import { type entityTables, getEntityTable } from '#/tables';
 
 /** A product type's table. */
@@ -40,6 +40,20 @@ export const readableRowsWhere = (
   const filter = resolveCollectionReadFilter(access, entityType, organizationId, requested);
   recordListRead(entityType);
   return { where: and(scopeWhere, buildCollectionReadWhere(filter, table, access, organizationId)) ?? scopeWhere, orgWide: filter.orgWide };
+};
+
+/**
+ * The caller's own drafts of a product table in the request's organization, among the rows its read scope reads: what
+ * the engine reads beside {@link readableRowsWhere}. None for a visitor or a table without drafts.
+ * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
+ */
+export const ownDraftsWhere = (ctx: ScopeContext & AccessContext, table: ProductTable): SQL => {
+  const entityType = productTypeOf(table);
+  const { organizationId } = requestScope(ctx, entityType);
+  const scopeWhere = requestScopeWhere(ctx, table, entityType);
+  const access = accessFrom(ctx);
+  const filter = resolveCollectionReadFilter(access, entityType, organizationId);
+  return and(scopeWhere, buildOwnDraftsWhere(filter, table, access, organizationId)) ?? scopeWhere;
 };
 
 /**

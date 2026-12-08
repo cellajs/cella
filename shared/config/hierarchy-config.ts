@@ -11,7 +11,8 @@ export const roles = createRoleRegistry(['admin', 'member'] as const);
  * start unpublished; `prepareRoles` are invited at once, the rest when it is published) and
  * `defaultRole` (the role the invite and API key forms preselect, the least privileged without it);
  * channels below the organization may add `organizationRoles` (the complete escalation map for auto-created
- * organization membership rows). Declared apart from config.default.ts so its types are inferred before the config
+ * organization membership rows). A product may add `drafts: true` (its rows start as drafts, their author's alone until
+ * published). Declared apart from config.default.ts so its types are inferred before the config
  * object is built.
  *
  * @see cella/docs/PERMISSIONS.md
@@ -22,6 +23,6 @@ export const hierarchy = createEntityHierarchy(roles)
   // only rows homed at the organization. Elevating a role that a sub-channel's `organizationRoles` maps to
   // gives every member of that sub-channel the role's product grants in all its siblings.
   .organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
-  .product('attachment', { parent: 'organization' })
+  .product('attachment', { parent: 'organization', drafts: true })
   .product('bundle', { parent: 'organization' })
   .build();

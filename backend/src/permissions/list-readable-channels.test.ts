@@ -3,7 +3,6 @@ import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   type Access,
   hierarchy as appHierarchy,
-  type ChannelEntityType,
   type EntityHierarchy,
   entityIdColumnKey,
   entityIdColumnName,
@@ -16,7 +15,6 @@ import { getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { draftChannelVisibleTo } from './channel-collection-scope';
 import { channelCandidatesWhere } from './list-readable-channels';
 import { actorMembership } from './tests/actor-membership';
 
@@ -96,7 +94,7 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_channel_list_rows`);
 });
 
-// A list keeps the candidates the single read (engine and draft rule) admits: it equals that read when no admitted row
+// A list keeps the candidates the single read (the engine, its draft rule included) admits: it equals that read when no admitted row
 // falls outside them, for each role at the type or above it, a system admin and a caller without a membership.
 describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, policies, channelType, rows }) => {
   const membershipIdsAt = (level: string) => {
@@ -128,10 +126,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
         row: columns,
       } as unknown as SubjectForPermission;
       const options = { actorId: 'actor', isSystemAdmin, visitorViews: {}, hierarchy, productBindings: [] };
-      return (
-        getAllDecisions(policies, memberships, subject, options).can.read &&
-        draftChannelVisibleTo(channelType as ChannelEntityType, columns, access, { policies, hierarchy })
-      );
+      return getAllDecisions(policies, memberships, subject, options).can.read;
     };
 
     const candidates = await seedDb

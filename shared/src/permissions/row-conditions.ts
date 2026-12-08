@@ -1,4 +1,3 @@
-import { isUnpublishedDraft } from '../published-rows.ts';
 import type { SubjectForPermission } from './engine/types.ts';
 
 /**
@@ -33,15 +32,9 @@ export const matchesRowCondition = (name: RowConditionName, row: RowForCondition
   switch (name) {
     case 'own':
       return !!actor.actorId && !!row.createdBy && row.createdBy === actor.actorId;
-    // A visitor's alone, on a live, published row whose code they present: a signed-in actor never reads through a share.
+    // A visitor's alone, on a live row whose code they present: a signed-in actor never reads through a share. The
+    // engine's draft rule keeps a draft from the visitor.
     case 'shared':
-      return (
-        !actor.actorId &&
-        !!actor.shareCode &&
-        row.shareCode === actor.shareCode &&
-        row.deletedAt === null &&
-        !isUnpublishedDraft(row) &&
-        shareLive(row.shareEndsAt)
-      );
+      return !actor.actorId && !!actor.shareCode && row.shareCode === actor.shareCode && row.deletedAt === null && shareLive(row.shareEndsAt);
   }
 };

@@ -44,8 +44,22 @@ const event = (rows: Record<string, unknown>[]) =>
 
 describe('a bound row on the stream', () => {
   it('never rides along with a row of the same place that its reader may read, in either order', () => {
-    const plain = { id: 'att-plain', organizationId: 'org-1', ...nullAncestors, bundleId: null, createdBy: 'author' };
-    const bound = { id: 'att-bound', organizationId: 'org-1', ...nullAncestors, bundleId: 'bundle-1', createdBy: 'author' };
+    const plain = {
+      id: 'att-plain',
+      organizationId: 'org-1',
+      ...nullAncestors,
+      bundleId: null,
+      createdBy: 'author',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const bound = {
+      id: 'att-bound',
+      organizationId: 'org-1',
+      ...nullAncestors,
+      bundleId: 'bundle-1',
+      createdBy: 'author',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    };
     const named = (rows: Record<string, unknown>[]) =>
       readerFrames([member], event(rows)).flatMap((frame) => frame.rows.map(({ rowData }) => rowData.id));
 

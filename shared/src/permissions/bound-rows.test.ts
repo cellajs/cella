@@ -34,7 +34,7 @@ const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'pl
   id: 'a1',
   createdBy,
   channelIds,
-  row: { createdBy, ...row },
+  row: { createdBy, publishedAt: '2026-12-01T00:00:00.000Z', ...row },
 });
 
 describe('a bound row asked about directly', () => {
@@ -67,10 +67,9 @@ describe('a bound row decided through its host', () => {
     expect(checkAccess(plainMember, 'update', file(), host()).allowed).toBe(false);
   });
 
-  it('is refused for a missing host, another host than the one it names, and a draft host of someone else', () => {
+  it('is refused for a missing host and another host than the one it names', () => {
     expect(checkAccess(author, 'read', file(), null).allowed).toBe(false);
     expect(checkAccess(author, 'read', file({ bundleId: 'b2' }), host()).allowed).toBe(false);
-    expect(checkAccess(author, 'read', file(), host({ publishedAt: null, createdBy: 'other' })).allowed).toBe(false);
   });
 
   it('refuses a scoped key without the bound type, even where the host reads', () => {

@@ -12,7 +12,7 @@ import {
 import type { DbContext, ScopeContext } from '#/core/context';
 import { servedColumns } from '#/db/utils/served-columns';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { type ChannelScopeGrant, draftChannelVisibleTo } from '#/permissions/channel-collection-scope';
+import type { ChannelScopeGrant } from '#/permissions/channel-collection-scope';
 import { recordListRead } from '#/permissions/list-read-check';
 import { type EntityModel, getEntityTable } from '#/tables';
 
@@ -41,8 +41,8 @@ export const channelCandidatesWhere = (
 
 /**
  * Every row of `channelType` the caller reads, in `orderBy` order and then by id: of the candidate rows
- * (`channelCandidatesWhere`) in the request's tenant that `candidateWhere` keeps, those the engine lets the caller read
- * and whose draft shows to them, which is the decision `getValidChannel` makes for one row. `candidateWhere` only
+ * (`channelCandidatesWhere`) in the request's tenant that `candidateWhere` keeps, those the engine lets the caller read,
+ * its draft rule included, which is the decision `getValidChannel` makes for one row. `candidateWhere` only
  * narrows (a search, a parent, another user's memberships): a row the engine refuses never reaches a page or a total.
  * A list pages the result with `windowOf`.
  * @param includeArchived - Lists archived channels too; without it a list holds live ones alone.
@@ -80,5 +80,5 @@ export const listReadableChannels = async <T extends ChannelEntityType>(
     'read',
     channels.map((channel) => buildSubjectFromEntity(channelType, channel)),
   );
-  return channels.filter((channel) => reads.get(channel.id)?.allowed === true && draftChannelVisibleTo(channelType, channel, access));
+  return channels.filter((channel) => reads.get(channel.id)?.allowed === true);
 };

@@ -46,6 +46,7 @@ interface ProductEntry {
   kind: 'product';
   parent: string;
   nullableAncestors?: readonly string[];
+  drafts?: true;
 }
 type EntityEntry = UserEntry | ChannelEntry | ProductEntry;
 
@@ -249,11 +250,12 @@ class EntityHierarchyBuilder<
   /**
    * `parent` is the product's home channel: a non-null `<channel>Id` column and the
    * most-specific link permissions and public-read inheritance read. `nullableAncestors`
-   * lets a row attach above it. @see README.md
+   * lets a row attach above it. `drafts` says its rows can be drafts, its author's alone until published: its table
+   * then carries `publishedAt`, which the backend checks at load. @see README.md
    */
   product<N extends string, P extends TChannels, const NA extends readonly TChannels[] = []>(
     name: N,
-    options: { parent: P; nullableAncestors?: NA },
+    options: { parent: P; nullableAncestors?: NA; drafts?: true },
   ): EntityHierarchyBuilder<TRoles, TChannels, TProducts | N, TParentMap & { [K in N]: P }, TNullableMap & { [K in N]: NA[number] }, TRoleMap> {
     this.validateName(name);
     this.validateParent(name, options.parent, 'product');
@@ -265,7 +267,15 @@ class EntityHierarchyBuilder<
       TParentMap & { [K in N]: P },
       TNullableMap & { [K in N]: NA[number] },
       TRoleMap
-    >(this.roles, this.withEntity(name, { kind: 'product', parent: options.parent, nullableAncestors: options.nullableAncestors }));
+    >(
+      this.roles,
+      this.withEntity(name, {
+        kind: 'product',
+        parent: options.parent,
+        nullableAncestors: options.nullableAncestors,
+        drafts: options.drafts,
+      }),
+    );
   }
 
   build(): EntityHierarchy<TRoles, TChannels, TProducts, TParentMap, TNullableMap, TRoleMap> {
@@ -461,10 +471,10 @@ export class EntityHierarchy<
     return rank(role) < rank(other);
   };
 
-  /** True when the channel declares `drafts`, so it can be created unpublished. */
-  readonly canDraft = (channelType: string): boolean => {
-    const entry = this.entities.get(channelType);
-    return entry?.kind === 'channel' && !!entry.drafts;
+  /** True when the channel or product declares `drafts`, so its rows can be unpublished. */
+  readonly canDraft = (entityType: string): boolean => {
+    const entry = this.entities.get(entityType);
+    return (entry?.kind === 'channel' || entry?.kind === 'product') && !!entry.drafts;
   };
 
   /** Roles invited at once while the channel is a draft; empty when it declares no `drafts`. */

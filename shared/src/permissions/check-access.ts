@@ -1,10 +1,9 @@
 import { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 import type { EntityActionType, EntityType } from '../../types.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
-import { draftVisibleTo } from '../published-rows.ts';
 import type { AccessScope } from './access-scopes.ts';
 import { bindingOf, boundHostIdOf, unboundSubject } from './bound-rows.ts';
-import { getAllDecisions } from './engine/check.ts';
+import { getAllDecisions, hidesProductDraft } from './engine/check.ts';
 import { type EngineAccess, getDecisionsForAccesses } from './engine/resolve-access.ts';
 import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
@@ -76,7 +75,11 @@ const isBoundHost = (subject: SubjectForPermission, host: SubjectForPermission |
   );
 };
 
-const actorIdOf = (access: Access): string | null => ('visitor' in access ? null : access.actorId);
+const actorIdOf = (access: Access): string | undefined => ('visitor' in access ? undefined : access.actorId);
+
+/** The draft rule of the bound row itself; its host's is the host check's. */
+const hidesBoundDraft = (subject: SubjectForPermission, access: Access): boolean =>
+  hidesProductDraft(subject, actorIdOf(access), resolveHierarchy().hierarchy);
 
 const decide = <T extends AccessMembership>(
   productBindings: Bindings,
@@ -87,7 +90,7 @@ const decide = <T extends AccessMembership>(
 ): PermissionResult<T> => {
   if (boundHostIdOf(subject, productBindings) !== null) {
     const denied = { allowed: false, membership: null };
-    if (!isBoundHost(subject, host, productBindings) || !draftVisibleTo(host.row, actorIdOf(access))) return denied;
+    if (!isBoundHost(subject, host, productBindings) || hidesBoundDraft(subject, access)) return denied;
     if (!scopeAllows(access, subject.entityType, action)) return denied;
     const hostRead = decide(productBindings, access, 'read', host, null);
     if (!hostRead.allowed || action === 'read') return hostRead;
@@ -132,7 +135,7 @@ const decideFanout = (
     const ownCells = action === 'read' ? null : decideFanout(productBindings, accesses, action, unboundSubject(subject, productBindings), null);
     return accesses.map(
       (access, i) =>
-        !!hostReads[i] && (ownCells?.[i] ?? true) && draftVisibleTo(host.row, actorIdOf(access)) && scopeAllows(access, subject.entityType, action),
+        !!hostReads[i] && (ownCells?.[i] ?? true) && !hidesBoundDraft(subject, access) && scopeAllows(access, subject.entityType, action),
     );
   }
   const decisions = getDecisionsForAccesses(policyMatrix, accesses.map(toEngineAccess), subject, {
@@ -148,8 +151,8 @@ const decideFanout = (
 /**
  * The request-path check. A bound row is decided through `host`, its host row as the caller loaded it
  * (`findBoundHosts`): read where the host reads, and any other action where the host reads and the bound type's cell
- * allows it. A host that is missing, another row than the one the subject names, homed elsewhere, or a draft hidden from
- * the actor denies. @see cella/docs/PERMISSIONS.md
+ * allows it. A host that is missing, another row than the one the subject names or homed elsewhere denies, and a draft
+ * host or bound row decides as the engine's draft rule says. @see cella/docs/PERMISSIONS.md
  */
 export const checkAccess = <T extends AccessMembership>(
   access: Access<T>,
