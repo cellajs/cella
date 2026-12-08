@@ -159,24 +159,16 @@ const MERGED: Record<string, string[]> = {
 };
 
 /**
- * Old identifier to new, renamed whole-word in the same pass. `caughtUp` (yjs) and `lastEventAt` (CDC) name other
- * things outside `frontend/` and the docs, where no run of this codemod reaches.
+ * Old identifier to new, renamed by whole word in the same pass: in a string, an object key and a comment too. Only names
+ * an app's own file can reach are listed, an export or a store member; the template renamed its file-local names itself.
  */
 const NAMES: Record<string, string> = {
   getOrgSeq: 'getCursor',
   setOrgSeq: 'moveCursor',
-  caughtUp: 'cursor',
   isOpaqueScope: 'isOpaqueView',
-  opaqueScopes: 'opaqueViews',
-  scopeKey: 'spreadKey',
-  SyncedListScope: 'ListHome',
   isViewingPath: 'isPathOnScreen',
-  isObservedPath: 'isShownByMountedList',
-  tierViewing: 'tierOnScreen',
-  anyViewing: 'anyOnScreen',
   removePendingMutations: 'removeQueuedUpdates',
   reportLostReplay: 'reportReplacedFields',
-  lostFieldsOf: 'replacedFieldsOf',
   ItemData: 'RowBase',
   OrgRoutableItemData: 'OrgRow',
   entityIdsOf: 'rowIdsOf',
@@ -186,32 +178,24 @@ const NAMES: Record<string, string> = {
   createOptimisticEntity: 'createOptimisticRow',
   removeEntity: 'removeRow',
   liveItems: 'liveRows',
-  hasPendingMutationForEntity: 'hasPendingMutationOfRow',
   QueryData: 'ListPage',
   BaseQueryItem: 'ListData',
   InfiniteQueryData: 'PagedList',
   isQueryData: 'isListPage',
   isInfiniteQueryData: 'isPagedList',
-  // One function now: an import that names both leaves `listRows` twice, a hand edit.
+  // One function now: an import list that names both keeps one `listRows`.
   getQueryItems: 'listRows',
   flattenInfiniteData: 'listRows',
   syncChunkSize: 'rangeChunkSize',
   excludingRangeReads: 'excludingRangeFetches',
   invalidateEntityDetail: 'markDetailStale',
-  lastEventAt: 'lastFrameAt',
   StreamSync: 'BackgroundFill',
   buildEntitySyncQueries: 'backgroundFillQueries',
   EntitySyncQueryOptions: 'BackgroundFillQuery',
   BuildEntitySyncQueriesParams: 'BackgroundFillParams',
-  syncWithinBudget: 'fillWithinBudget',
-  syncMenuItem: 'fillMenuItem',
   propagateEmbeddings: 'patchEmbeddingHosts',
   propagateEmbeddedProduct: 'patchEmbeddingHostsOf',
-  highPriority: 'routeItems',
-  lowPriority: 'otherItems',
   processStreamCatchup: 'handleStreamCatchup',
-  StreamState: 'StreamStatus',
-  streamState: 'streamStatus',
 };
 
 const withoutExtension = (path: string) => path.replace(/\.tsx?$/, '');
@@ -248,6 +232,27 @@ const itemsOf = (list: string) =>
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
+
+/** New names two old names share: a file that imported both old names would import the new one twice. */
+const SHARED = new Set(Object.values(NAMES).filter((name, index, all) => all.indexOf(name) !== index));
+const IMPORT_LIST = /^([ \t]*)import(\s+type)?\s*\{([^}]*)\}\s*from\s*(['"])([^'"\n]+)\4;?(\n?)/gm;
+
+/** One file's text with each shared name imported once: its first import stays, and an import list left empty goes. */
+function importedOnce(source: string, changes: string[]): string {
+  const seen = new Set<string>();
+  return source.replace(IMPORT_LIST, (match, indent: string, type: string | undefined, list: string, quote: string, written: string, newline: string) => {
+    const items = itemsOf(list);
+    const kept = items.filter((item) => {
+      const key = `${item} from ${written}`;
+      if (SHARED.has(item) && seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (kept.length === items.length) return match;
+    changes.push(`${written} imports ${[...SHARED].filter((name) => items.includes(name)).join(', ')} once`);
+    return kept.length === 0 ? '' : `${indent}import${type ?? ''} { ${kept.join(', ')} } from ${quote}${written}${quote};${newline}`;
+  });
+}
 
 /** A hand edit for a mock factory of `old`, a file whose exports now share `target` with another file's. */
 function mockHides(call: string, after: string, old: string, target: string): string | undefined {
@@ -327,10 +332,11 @@ function rewriteSource(source: string, changes: string[], byHand: string[]): str
 
   const renamed = Object.keys(NAMES);
   if (renamed.length === 0) return paths;
-  return paths.replace(new RegExp(`\\b(${renamed.map(escape).join('|')})\\b`, 'g'), (old: string) => {
+  const names = paths.replace(new RegExp(`\\b(${renamed.map(escape).join('|')})\\b`, 'g'), (old: string) => {
     changes.push(`${old} -> ${NAMES[old]}`);
     return NAMES[old];
   });
+  return importedOnce(names, changes);
 }
 
 function* filesUnder(path: string): Generator<string> {

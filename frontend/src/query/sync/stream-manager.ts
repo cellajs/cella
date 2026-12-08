@@ -170,9 +170,7 @@ class StreamManager {
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
-      const { health } = message;
-      // A leader tab of an older release posts `cdcAway` under the name `workerAway`.
-      setSyncHealth({ streamHealthy: health.streamHealthy, cdcAway: health.cdcAway || ('workerAway' in health && health.workerAway === true) });
+      setSyncHealth(message.health);
       return;
     }
     // A tab that left the app, or has not connected yet, takes no frames and no answers.

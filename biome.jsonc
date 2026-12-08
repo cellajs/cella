@@ -274,9 +274,9 @@
       }
     },
     {
-      // A module's query.ts reads lists and writes; the sync engine calls the modules. Repeats the options above, which
+      // A module's query files read lists and writes; the sync engine calls the modules. Repeats the options above, which
       // an override replaces whole.
-      "includes": ["frontend/src/modules/**/query.ts"],
+      "includes": ["frontend/src/modules/**/query.ts", "frontend/src/modules/**/query-*.ts", "frontend/src/modules/**/*-query.ts", "!**/*.test.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -288,8 +288,8 @@
                 },
                 "patterns": [
                   {
-                    "group": ["~/query/sync/**"],
-                    "message": "A module's query.ts imports from ~/query/lists and ~/query/writes, never from ~/query/sync (frontend/src/query/README.md)."
+                    "group": ["~/query/sync/**", "**/query/sync/**"],
+                    "message": "A module's query file imports from ~/query/lists and ~/query/writes, never from ~/query/sync (frontend/src/query/README.md)."
                   },
                   {
                     "group": ["lucide-react"],

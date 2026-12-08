@@ -23,7 +23,7 @@ export function listRows(data: unknown): unknown[] {
   if (!isRecord(data) || !Array.isArray(data.pages)) return [];
   const seen = new Set<unknown>();
   return data.pages
-    .flatMap((page: unknown) => (isListPage(page) ? page.results : []))
+    .flatMap((page: unknown) => (isRecord(page) && Array.isArray(page.results) ? page.results : []))
     .filter((row) => {
       const id = isRecord(row) ? row.id : undefined;
       if (id === undefined) return true;

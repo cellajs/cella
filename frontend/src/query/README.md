@@ -2,7 +2,7 @@
 
 This folder holds the client's server state: query keys, list reads and the rows written into cached lists, the writes that wait offline and replay, and the client half of the sync engine, which keeps cached rows fresh from the change stream. [React Client](../../../cella/docs/CLIENT.md) gives the state model, the startup sequence and the persistence boundaries.
 
-A module's `query.ts` imports from `lists/` and `writes/`, never from `sync/`, and Biome refuses an import that breaks this.
+A module's query files (`query.ts`, `query-*.ts`, `*-query.ts`) import from `lists/` and `writes/`, never from `sync/`, and Biome refuses an import that breaks this.
 
 ## lists/
 
