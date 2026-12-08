@@ -1,0 +1,1 @@
+# The app's own files that decide access, one path per line as in access-paths.txt: its guards, its permission helpers.

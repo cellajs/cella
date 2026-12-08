@@ -18,10 +18,12 @@ permissions: {}
 # A check of a few seconds is a step of a job that runs anyway. GitHub bills each job by the started minute.
 # The required status check is `ci-passed`, the last job, which waits for all the others. The PR title has its
 # own workflow and check (pr-title.yml). Every job installs the workspace through .github/actions/install-workspace.
+# A label set or removed reruns every job, as a push does: a run of fewer jobs would replace the cancelled one and pass
+# `ci-passed` on jobs it skipped. The access path check in lint reads the labels.
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   # 03:17 UTC, on the default branch: the only one GitHub runs a schedule on, and late when it is busy.
   schedule:
     - cron: '17 3 * * *'
@@ -80,6 +82,17 @@ jobs:
 
       # The steps below judge the change against its base. They run whatever the checks above found, and one push
       # reports every failure.
+
+      # A change to a file that decides access (cella/access-paths.txt, the app's access-paths.app.txt) or a deleted
+      # security or integration test fails here until a person sets the label `access-change`. The job summary lists the
+      # matched files and the diff of the policy table. The labels come from the event payload through the environment.
+      - name: Access paths need the access-change label
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node cella/check-access-paths.ts --base "$BASE_SHA" --head "$HEAD_SHA" --labels "$LABELS"
 
       # Schema cache-bust gate: a breaking OpenAPI change to cached entity shapes
       # must be accompanied by a `clientCacheVersion` bump (shared/config/config.default.ts)

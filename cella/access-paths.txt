@@ -1,0 +1,43 @@
+# Files that decide who may read or change what, one path per line: `*` matches within a folder, `**` across folders.
+# A pull request that changes one, or deletes a test under backend/tests/security/ or backend/tests/integration/,
+# needs the label `access-change`, which a person sets after reading the change (cella/check-access-paths.ts).
+# An app lists its own files in access-paths.app.txt.
+
+# The policy, the hierarchy and the table generated from both
+shared/config/permissions-config.ts
+shared/config/hierarchy-config.ts
+shared/config/permissions.gen.md
+shared/src/permissions/**
+
+# The backend's decisions: the engine's queries, the guards and the route chain
+backend/src/permissions/**
+backend/src/middlewares/guard/**
+backend/src/core/x-routes.ts
+
+# The database backstop: connections, tenant scope, policies, immutable columns, secrets and the table registrations
+backend/src/db/db.ts
+backend/src/db/tenant-context.ts
+backend/src/db/rls-helpers.ts
+backend/src/db/immutability-triggers.ts
+backend/src/db/secret-columns.ts
+backend/src/db/secret-columns.app.ts
+backend/src/db/product-tables.app.ts
+backend/src/db/channel-tables.app.ts
+backend/src/db/utils/request-scope.ts
+backend/scripts/migrations/10-rls.migration.ts
+backend/scripts/migrations/99-verify.migration.ts
+backend/scripts/db/create-db-roles.ts
+
+# Roles an identity provider or an LTI launch hands out
+backend/src/modules/auth/flows/sso/role-from-claims.app.ts
+backend/src/modules/auth/flows/lti/lti-context-channel.app.ts
+
+# The deployment's identities and privileges, the agents' rules and the security review
+cella/infra/description.yml
+cella/AGENTS.md
+cella/skills/security-review/**
+
+# This check and its lists
+cella/check-access-paths.ts
+cella/access-paths.txt
+cella/access-paths.app.txt
