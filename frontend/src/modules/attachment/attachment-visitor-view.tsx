@@ -1,4 +1,4 @@
-import { DownloadIcon, FlameKindlingIcon } from 'lucide-react';
+import { DownloadIcon, FileClockIcon, FlameKindlingIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
@@ -52,7 +52,9 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
   const originalUrl = urlOf(signed.data, 'original');
   if (!heldUrl && newestUrl && !signed.isError) setHeldUrl(newestUrl);
 
-  if (signed.error?.status === 404 || (signed.data && !newestUrl)) return <ShareOpensNothing />;
+  if (signed.error?.status === 404) return <ShareOpensNothing />;
+  // The share opened and its file is not served: an upload that has not reached the server, or storage outside its organization.
+  const unserved = Boolean(signed.data) && !newestUrl && !heldUrl;
   if (!heldUrl && signed.isError) {
     return (
       <ReadFailed
@@ -86,16 +88,22 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
       </header>
       {/* React passes a media element's load and its failure up its tree. */}
       <div className="relative min-h-0 flex-1" onError={retry} onLoad={() => setRetried(false)} onLoadedData={() => setRetried(false)}>
-        <AttachmentRender
-          containerClassName="relative flex h-full items-center justify-center overflow-hidden"
-          itemClassName="object-contain"
-          type={(shown === 'converted' && file.convertedContentType) || file.contentType}
-          url={heldUrl ?? ''}
-          filename={file.filename}
-          alt={file.name || file.filename}
-          imagePanZoom
-          showButtons
-        />
+        {unserved ? (
+          <ContentPlaceholder icon={FileClockIcon} title="c:share.file_unavailable">
+            <p className="text-muted-foreground max-w-sm text-sm">{t('c:share.file_unavailable.text')}</p>
+          </ContentPlaceholder>
+        ) : (
+          <AttachmentRender
+            containerClassName="relative flex h-full items-center justify-center overflow-hidden"
+            itemClassName="object-contain"
+            type={(shown === 'converted' && file.convertedContentType) || file.contentType}
+            url={heldUrl ?? ''}
+            filename={file.filename}
+            alt={file.name || file.filename}
+            imagePanZoom
+            showButtons
+          />
+        )}
       </div>
     </div>
   );

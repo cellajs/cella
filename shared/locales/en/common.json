@@ -1093,6 +1093,8 @@
   "share.end": "End share",
   "share.ended": "Share ended",
   "share.ended_on": "Share ended {{date}}",
+  "share.file_unavailable": "This file is not available yet",
+  "share.file_unavailable.text": "It may still be uploading. Try again later, or ask whoever sent the link.",
   "share.last_day": "Last day",
   "share.last_day.text": "Optional. The link opens nothing after this day.",
   "share.link": "Share link",
