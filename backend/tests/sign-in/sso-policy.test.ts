@@ -206,7 +206,8 @@ describe("the tenant's sign-in policy", async () => {
 
     const updated = await call(updateTenant, {
       path: { tenantId: organization.tenantId },
-      body: { authStrategies: ['surfconext'] },
+      // A new app's SDK names no federation: the test setup adds this one at run time.
+      body: { authStrategies: ['surfconext'] as never },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
     expect(updated.response.status).toBe(200);
