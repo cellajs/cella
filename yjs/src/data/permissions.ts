@@ -79,8 +79,9 @@ async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: Ent
 export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted';
 
 /**
- * Authorizes a user to edit the document a token asks for, as the backend's `getValidProduct(update)` does: one
- * RLS-scoped transaction reads the entity row and the user's memberships, then the shared permission engine decides.
+ * Authorizes a user to edit the document a token asks for, as the backend's `getValidProduct(update)` does: one tenant
+ * transaction reads the entity row under the tenant policy and the user's memberships, which no policy covers and the
+ * query filters by tenant, then the shared permission engine decides.
  * The document's scope comes from the row, never the token: the result is the scope the session, its stored rows and
  * the materialize write use.
  *

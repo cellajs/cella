@@ -77,7 +77,7 @@ Requests run as a role that RLS binds. Work that must see every tenant, such as 
 | Role | RLS | Used by |
 | --- | --- | --- |
 | `runtime_role` | Enforced on product and collaborative-document tables | API requests and enabled services using the runtime connection |
-| `yjs_role` | Enforced | The Yjs relay: it writes only its documents, their update log and its rate limits, and reads the rows that authorize an editor |
+| `yjs_role` | Enforced on product and collaborative-document tables | The Yjs relay: it writes only its documents, their update log and its rate limits, and reads the rows that authorize an editor |
 | `admin_role` | Bypassed as table owner | Migrations, seeds, the nightly retention job, the removal of a due tenant, and CDC replication or stamping |
 
 A system admin of the app is not `admin_role`: their requests use the runtime connection and normal request scope.
