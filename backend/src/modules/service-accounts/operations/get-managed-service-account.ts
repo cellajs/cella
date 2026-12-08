@@ -2,7 +2,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { mayManageServiceAccount, organizationRole } from '#/modules/service-accounts/helpers/organization-role';
 import { findServiceAccountInTenant } from '#/modules/service-accounts/service-accounts-queries';
-import { accessFrom } from '#/permissions/access';
+import { accessFrom, withoutSystemAdmin } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
 /**
@@ -20,4 +20,15 @@ export async function getManagedServiceAccount(ctx: UserContext, serviceAccountI
   if (!mayManageServiceAccount(accessFrom(ctx), entity, role))
     throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'role_exceeds_actor', role } });
   return account;
+}
+
+/**
+ * Refuses a key from a caller who could manage an account at `role` only as a system admin. `apiKeyRefusal` judges a
+ * key's issuer by memberships alone at every use, so that key would never authenticate.
+ * @throws AppError 403 `forbidden` (`meta.reason: 'issuer_not_a_member'`)
+ */
+export async function assertKeyIssuer(ctx: UserContext, role: string): Promise<void> {
+  const { entity } = await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
+  if (mayManageServiceAccount(withoutSystemAdmin(accessFrom(ctx)), entity, role)) return;
+  throw new AppError(403, 'forbidden', 'warn', { entityType: 'organization', meta: { reason: 'issuer_not_a_member', role } });
 }

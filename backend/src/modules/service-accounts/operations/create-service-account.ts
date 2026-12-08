@@ -1,6 +1,7 @@
 import { buildSubjectFromEntity } from 'shared';
 import type { UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
+import { assertKeyIssuer } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import type { CreateServiceAccountInput } from '#/modules/service-accounts/service-accounts-schema';
@@ -19,6 +20,7 @@ export async function createServiceAccountOp(ctx: UserContext, input: CreateServ
 
   const { entity } = await getValidChannel(ctx, organizationId, 'organization', 'update');
   assertRoleGrant(ctx, { subject: buildSubjectFromEntity('organization', entity), role: input.role, action: 'update' });
+  if (input.apiKey) await assertKeyIssuer(ctx, input.role);
 
   assertTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(ctx, { tenantId }));
 

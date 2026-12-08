@@ -23,7 +23,15 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
-import { createTestOrganization, type ErrorResponse, expectRefusal, membersOf, rawJsonRequest } from './helpers';
+import {
+  createSystemAdminUser,
+  createTestOrganization,
+  createTestSession,
+  type ErrorResponse,
+  expectRefusal,
+  membersOf,
+  rawJsonRequest,
+} from './helpers';
 import { bearerHeaders } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -227,6 +235,31 @@ describe('Service accounts and API keys', async () => {
 
     const live = await read(await issueKey({ expiresAt: new Date(Date.now() + halfAnHour).toISOString() }));
     expect(live.response.status).toBe(200);
+  });
+
+  it('refuses a key from a system admin who is no admin of the organization: it would never authenticate', async () => {
+    const { org } = await orgWithAdmin();
+    const systemAdmin = await createSystemAdminUser(`system-${nanoid(8)}@test.com`);
+    const headers = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
+    const path = { tenantId: org.tenantId, organizationId: org.id };
+    const refusal = (answer: { response: Response; error?: unknown }) => ({
+      status: answer.response.status,
+      reason: (answer.error as ErrorResponse | undefined)?.reason,
+    });
+
+    const withKey = await call(createServiceAccount, {
+      path,
+      body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } },
+      headers,
+    });
+    expect(refusal(withKey)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
+
+    // The account itself is the system admin's to make, and to hand to an admin of the organization for its keys.
+    const bare = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers });
+    expect(bare.response.status).toBe(201);
+    const serviceAccountId = (bare.data as { serviceAccount: { id: string } }).serviceAccount.id;
+    const key = await call(createApiKey, { path: { ...path, serviceAccountId }, body: { name: 'deploy', scopes: 'all' }, headers });
+    expect(refusal(key)).toEqual({ status: 403, reason: 'issuer_not_a_member' });
   });
 
   it('stops a key once its issuer may no longer issue it, until another admin rolls it', async () => {

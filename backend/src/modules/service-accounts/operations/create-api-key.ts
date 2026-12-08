@@ -2,7 +2,8 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
+import { organizationRole } from '#/modules/service-accounts/helpers/organization-role';
+import { assertKeyIssuer, getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countLiveApiKeys, scheduleApiKeyExpiry } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput, CreateApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
@@ -19,6 +20,7 @@ import { TimeSpan } from '#/utils/time-span';
 export async function createApiKeyOp(ctx: UserContext, serviceAccountId: string, input: CreateApiKeyInput) {
   const { tenantId } = ctx.var;
   const account = await getManagedServiceAccount(ctx, serviceAccountId);
+  await assertKeyIssuer(ctx, organizationRole(account));
   assertTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
 
   // The predecessor is checked before the new key exists, and both writes commit or neither does: a bad `rollFrom`
