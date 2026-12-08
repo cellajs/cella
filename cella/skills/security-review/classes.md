@@ -160,7 +160,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention, Multi_Tenant_Security.
 - **Files:**
   - The engine: `shared/src/permissions/` (`check-access.ts`, `engine/check.ts`, `engine/resolve-access.ts`, `visitor-views.ts`, `row-conditions.ts`, `access-scopes.ts`).
-  - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`readableRowsWhere`, `boundRowsWhere`), `list-read-check.ts`, `row-predicates.ts`, `collection-scope.ts`, `split-by-permission.ts`, `view-read-status.ts` (`resolveViewReadStatus`), `list-readable-channels.ts` (`listReadableChannels`), `channel-collection-scope.ts`.
+  - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`readableRowsWhere`, `boundRowsWhere`), `list-read-check.ts`, `row-predicates.ts`, `collection-scope.ts`, `split-by-permission.ts`, `view-read-status.ts` (`resolveViewReadStatus`), `list-readable-channels.ts` (`listReadableChannels`).
   - `backend/src/db/tenant-context.ts` (`tenantRead`, `tenantContext`).
   - `backend/src/modules/entities/entities-queries.ts`; `backend/src/modules/memberships/helpers/member-counts.ts`.
   - `backend/src/modules/entities/helpers/dispatch-to-stream.ts` (dispatch and read decisions) and `entities/stream/` (`send-signal.ts`, `audiences.ts`, `build-change.ts`, `subscriber-manager.ts`).
@@ -180,7 +180,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `notification-access`: inbox, instant mail and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
   - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-personal-view`, `deleted-tenant`, `tenant-access`.
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update; `tests/mcp` and `mcp-server.test.ts`: a call outside scopes.
-  - `tests/integration/rls-security`: attachment reads across tenants and without tenant context as `runtime_role`, writes for another tenant or none, and a delete of a tenant or organization, or the removal of one not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime grant beyond its map.
+  - `tests/integration/rls-security`: attachment reads across tenants and without tenant context as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime grant beyond its map.
   - `permission-engine-boundary`: any file but `check-access.ts` importing `getAllDecisions`. `list-readable-channels` (a channel list holds what the single read admits, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
 - **Asks:**
   - PERMISSIONS.md's rule "any grant the single-row path honours must appear in lists and over SSE" as a table: path x grant source (membership, relation, share, systemAdmin, draft) -> the test. The paths to cover: single row, list, SSE, MCP tools, counters, member previews, search, activities, Yjs, catchup.
@@ -715,8 +715,8 @@ One class is one review iteration. The scout verifies every path below at the re
   - The verify block, at migrate and at every release: a login with an attribute, a membership, an owned object, CREATE, TRUNCATE, TRIGGER, REFERENCES or a definer beyond its list, or a grant beyond or below its map, fails the release by name.
   - `tests/integration/schema-verification` (verify block refusals): a runtime grant beyond its map, a definer trigger made invoker.
   - `tests/integration/admin-only-write-guard`: neither the runtime role nor any login but the owner writes or truncates `system_roles` or the history tables, whatever its grants; the owner writes without being a superuser.
-  - `tests/integration/jobs-store`: the runtime role is refused a `bam` insert, a queue `table_name` update, `job_table_run` and a TRUNCATE.
-  - `backend/src/db/db.test.ts`: the owner pool throws inside a request, the seed connection too. `tests/integration/rls-security` (tenant removal): the runtime role deletes no tenant or organization.
+  - `jobsGrantsSql`, at migrate and at every job store install: a runtime role that may write `bam`, update a queue's `table_name` or execute a function beyond `job_now` and `create_queue` fails it.
+  - `backend/src/db/db.test.ts`: the owner pool throws inside a request, the seed connection too. `tests/integration/rls-security` (tenant removal): `remove_due_tenant` removes no tenant that is not due.
   - A server below 17.12 is refused at migrate and at test setup.
 - **Asks:**
   - Per environment, the catalog against the intended set: each login's attributes, memberships (with SET and INHERIT), owned objects and privileges, PUBLIC's and the default privileges; what resets a grant a provider or a restore adds between releases.
@@ -763,7 +763,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cella/skills/add-entity/SKILL.md`: the registration points, in order.
   - Config: `shared/config/hierarchy-config.ts`, `shared/config/permissions-config.ts` (a type without a `case` is denied to every role), `shared/config/permissions.gen.md` (the policy table, which CI compares with the config), `shared/src/permissions/policy-matrix.ts` (refusals when the matrix builds).
   - App files: `backend/src/db/{product-tables,channel-tables,secret-columns,storage-columns}.app.ts`, `backend/src/modules.app.ts`, `backend/src/mocks/product-mocks.app.ts`.
-  - Load: `backend/src/core/x-routes.ts` refuses a chain whose guards declare no schemes, a guard that reads context no guard before it provides, a route a key or token reaches without a scope, `xCache` beside the route's own middleware or preconditions, a system admin write without `stepUpFactorGuard`; `backend/src/core/openapi-extensions.ts`, `backend/src/lib/module.ts`.
+  - Load: `backend/src/core/x-routes.ts` refuses a chain whose guards declare no schemes, a guard that reads context no guard before it provides, a route a key or token reaches without a scope, `xCache` beside the route's own middleware or preconditions; `backend/src/core/openapi-extensions.ts`, `backend/src/lib/module.ts`.
   - Migrate: `backend/scripts/migrations/99-verify.migration.ts`, run on every PR by `pnpm boot:check` (`shared/scripts/check-service-boot.ts`).
   - CI: `test:registry` in the root `package.json`, which `.github/workflows/ci.yml` runs on every PR that changes a service; the other suites run on the release and upgrade PRs and nightly.
   - `cella/check-access-paths.ts` with `cella/access-paths.txt` and the app's `cella/access-paths.app.txt`.
@@ -785,7 +785,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Sheets:** Secure_Coding_with_AI.
 - **Files:**
   - `cella/AGENTS.md`; `cella/docs/PERMISSIONS.md`, `MULTI_TENANCY.md`, `SYNC_ENGINE.md` and `TESTING.md` first, then the rest of `cella/docs/`; `cella/skills/*/SKILL.md`, add-entity first; the JSDoc of the helpers they name.
-  - Pairs a newcomer chooses between: `ctx.var.db` and `baseDb` against `getAdminDb` (`backend/src/db/db.ts`); `tenantRead`, `tenantReadById` and `publicTenantRead` (`backend/src/db/tenant-context.ts`); `servedColumns` and `servedRow` against a bare select (`backend/src/db/utils/served-columns.ts`); `readableRowsWhere` (`backend/src/permissions/readable-rows.ts`) against `buildCollectionReadWhere` (`row-predicates.ts`) and the channel scopes (`collection-scope.ts`, `channel-collection-scope.ts`).
+  - Pairs a newcomer chooses between: `ctx.var.db` and `baseDb` against `getAdminDb` (`backend/src/db/db.ts`); `tenantRead`, `tenantReadById` and `publicTenantRead` (`backend/src/db/tenant-context.ts`); `servedColumns` and `servedRow` against a bare select (`backend/src/db/utils/served-columns.ts`); `readableRowsWhere` (`backend/src/permissions/readable-rows.ts`) against `buildCollectionReadWhere` (`row-predicates.ts`) and the read scopes (`collection-scope.ts`).
   - What refuses an import: the restricted imports and the owner override in `biome.jsonc`.
   - App files that reach a control: every `*.app.ts` the template reads, `appGateExceptions` in `backend/src/core/gate-exceptions.app.ts`, a module's `crossSiteRequests` (`backend/src/lib/module.ts`).
   - `cella/access-paths.txt` with `cella/check-access-paths.ts`: the files a person reads again before a merge. Biome and `pnpm cella style` (in `@cellajs/cli`): what a textual rule catches.
