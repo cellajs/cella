@@ -35,7 +35,7 @@ type AccessScope = LtiInstallation['requestedScopes'][number];
 
 type TabChannelType = LtiInstallation['channelTypes'][number];
 
-/** The channel types an admin may allow an LTI tool a tab in: those that hold LTI tabs in this app. */
+/** Channel types that hold LTI tabs in this app. */
 const tabChannelTypes = zUpdateLtiInstallationBody.shape.channelTypes.unwrap().element.options;
 
 const fieldLabels = { name: 'c:name', email: 'c:email', picture: 'c:profile_picture' } as const satisfies Record<PersonalField, string>;
@@ -50,18 +50,16 @@ const deleteDialogId = (installation: LtiInstallation) => `delete-lti-tool-${ins
 
 type LtiInstallationTab = ListLtiInstallationTabsResponse['results'][number];
 
-/** Why a tab that is on does not open, as the Tabs card says it; null for a tab that opens or is off. */
+/** Why a tab that is on does not open, in the Tabs card's words; null for a tab that opens or is off. */
 const closureText = (t: TFunction, { closure, channelType }: LtiInstallationTab) =>
   closure && closure !== 'lti_tab_switched_off' ? t(`error:${closure}.text`, { resource: t(`c:${channelType}`) }) : null;
 
-/** Personal fields as a reader sees them. */
 function FieldList({ fields }: { fields: PersonalField[] }) {
   const { t } = useTranslation();
   if (!fields.length) return t('c:no_personal_fields');
   return fields.map((field) => t(fieldLabels[field])).join(', ');
 }
 
-/** The pages the LTI tool names, each a link that opens apart; empty when it names none. */
 const ltiToolPages = (t: TFunction, { clientUri, tosUri, policyUri }: LtiInstallation) =>
   [
     { href: clientUri, label: t('c:home_page') },
@@ -85,13 +83,10 @@ function LtiToolPageLinks({ pages }: { pages: ReturnType<typeof ltiToolPages> })
   );
 }
 
-/** An access scope as an admin decides on it: people are read only in the LTI contexts where it has a tab that opens. */
+/** `user:read` gets its own label: the LTI tool reads people only in contexts where it has a tab that opens. */
 const ltiScopeLabel = (t: TFunction, scope: AccessScope) => (scope === 'user:read' ? t('c:lti_scope_user_read') : scopeLabel(t, scope));
 
-/**
- * Where the LTI tool's launches go, whose keys act as it and the fields it asks for: what an approval trusts is the
- * admin's act. The tile sets its personal fields, access scopes and channel types after.
- */
+/** Shows what an approval trusts; the tile sets personal fields, access scopes and channel types after approval. */
 function ApproveLtiToolDialog({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const pages = ltiToolPages(t, installation);
@@ -145,11 +140,7 @@ function ApproveLtiToolDialog({ installation, path }: { installation: LtiInstall
   );
 }
 
-/**
- * Every tab of the LTI tool, linked to its channel, with whom it opens for, the ones switched off marked off and why
- * one that is on does not open. Whoever may update a tab's channel removes it for good here, after a confirmation;
- * channels switch their tabs on and off in their own Tabs card.
- */
+/** A tab is `deletable` for whoever may update its channel; channels switch tabs on and off in their own Tabs card. */
 function InstallationTabs({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { data } = useQuery(ltiInstallationTabsQueryOptions(path, installation.id));
@@ -202,7 +193,6 @@ function InstallationTabs({ installation, path }: { installation: LtiInstallatio
   );
 }
 
-/** One grant of an approved LTI tool, given or not; its button's name says what it changes. */
 function GrantRow({
   label,
   granted,
@@ -213,7 +203,7 @@ function GrantRow({
   label: string;
   granted: boolean;
   disabled: boolean;
-  /** The button's label while it is not given, such as `c:grant`. */
+  /** The button's label while not granted. */
   grantLabel: 'c:grant' | 'c:allow' | 'c:share';
   onChange: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
@@ -234,7 +224,7 @@ function GrantRow({
   );
 }
 
-/** The personal fields an approved LTI tool asked for, each shared with its launches and member rows or not. */
+/** Only a released field is sent with the LTI tool's launches and member rows. */
 function InstallationReleasedFields({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
@@ -257,7 +247,6 @@ function InstallationReleasedFields({ installation, path }: { installation: LtiI
   );
 }
 
-/** The access scopes an approved LTI tool asked for, each granted or not; taking one away asks first. */
 function InstallationApiAccess({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
@@ -290,10 +279,7 @@ function InstallationApiAccess({ installation, path }: { installation: LtiInstal
   );
 }
 
-/**
- * The channel types an approved LTI tool may get a tab in, each allowed or not, and each change asks first. Withdrawing
- * one says how many of its tabs that open stop opening there.
- */
+/** Withdrawing a channel type names how many tabs of that type stop opening. */
 function InstallationChannelTypes({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
@@ -348,7 +334,6 @@ function InstallationChannelTypes({ installation, path }: { installation: LtiIns
   );
 }
 
-/** Where the tabs of an LTI tool are, which go with it: one named, many listed with their channel's type. */
 function DeletedTabs({ tabs }: { tabs: LtiInstallationTab[] }) {
   const { t } = useTranslation();
   if (!tabs.length) return <p>{t('c:lti_tool_delete.no_tabs')}</p>;
@@ -373,7 +358,7 @@ function DeletedTabs({ tabs }: { tabs: LtiInstallationTab[] }) {
   );
 }
 
-/** What deleting an LTI tool takes along, read before the person confirms: its tabs, and what it was shared or granted. */
+/** Deleting an LTI tool takes along its tabs and what it was shared or granted. */
 function DeleteLtiToolForm({ installation, path }: { installation: LtiInstallation; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { data } = useQuery(ltiInstallationTabsQueryOptions(path, installation.id));
@@ -404,15 +389,10 @@ function DeleteLtiToolForm({ installation, path }: { installation: LtiInstallati
   );
 }
 
-/**
- * One installed LTI tool: a waiting one is approved or rejected, an approved one disabled or enabled and deleted for good,
- * with where it has tabs.
- */
 export function LtiInstallationTile({ installation, organization }: { installation: LtiInstallation; organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const approveRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
-  // Rejecting a waiting LTI tool deletes it, as deleting does in any state
   const { mutate: reject } = useDeleteLtiInstallationMutation();
   const { mutate: setStatus, isPending: settingStatus } = useSetLtiInstallationStatusMutation();
   const path = { tenantId: organization.tenantId, organizationId: organization.id };

@@ -24,7 +24,6 @@ import { useUserStore } from '~/modules/user/user-store';
 import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
-/** The organizations of the signed-in user's menu in display order, active and hidden apart, with their unseen counts. */
 function useSwitcherOrganizations() {
   const user = useUserStore((state) => state.user);
   const { menu } = useMenu(user?.id);
@@ -42,14 +41,13 @@ interface OrganizationSwitcherMenuProps {
   triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** The organization's page first, then every organization to swap the sheet to, and a way to create one. */
 function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwitcherMenuProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isMobile = useBreakpointBelow('sm', false);
   const { active, hidden, unseenCounts } = useSwitcherOrganizations();
   const createOrganization = getMenuSection('organization')?.createAction;
-  // Folds again with every opening, as the menu remounts; open from the start when the sheet shows a hidden one
+  // Starts open when the sheet shows a hidden organization; the menu remounts and folds again on every opening
   const [showsHidden, setShowsHidden] = useState(organization.membership.hidden);
 
   const openOrganizationPage = () => {
@@ -57,7 +55,7 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
     navigate({ ...getChannelRoute(organization), ...pageTopHashNav, resetScroll: false });
   };
 
-  // The create dialog opens over the page, as a section's create button does, since a phone's menu would hide it
+  // A phone's menu sheet would hide the create dialog
   const create = () => {
     if (isMobile) closeNavSheet();
     createOrganization?.(triggerRef);
@@ -111,7 +109,7 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
   );
 }
 
-/** Heads the mobile menu sheet: a row like the channel rows under it, which opens the organization switcher menu. */
+/** Heads the menu sheet wherever no desktop nav bar holds organization buttons. */
 export function OrganizationSwitcher({ organization }: { organization: UserMenuItem }) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);

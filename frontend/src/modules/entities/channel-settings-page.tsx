@@ -24,12 +24,7 @@ type ChannelSettingsSection<C extends ChannelEntityType> = PlacementDescriptor &
   render: (entity: ChannelEntityContext<C>) => ReactNode;
 };
 
-/**
- * The `${channelType}.settings` tools, ordered by the app config and the row's arrangement, gated on grants and
- * context-role pairs. On an archived channel `update` is no grant: the tools that need it hide, and those that need
- * `archive` or `delete` stay.
- * @public
- */
+/** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */
 export function useChannelSettingsSections<C extends ChannelEntityType>(entity: ChannelSettingsHost<C>): ChannelSettingsSection<C>[] {
   const channelType = entity.entityType;
   const slot: `${C}.settings` = `${channelType}.settings`;

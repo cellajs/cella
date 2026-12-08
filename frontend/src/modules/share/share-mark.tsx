@@ -4,7 +4,6 @@ import { type ShareMarkFields, shareStatus } from '~/modules/share/share-status'
 import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/date-short';
 
-/** A row's share in a table cell: until when its link opens it, or that the share ended; nothing while not shared. */
 export function ShareMark({ row }: { row: ShareMarkFields }) {
   const { t } = useTranslation();
   const status = shareStatus(row);

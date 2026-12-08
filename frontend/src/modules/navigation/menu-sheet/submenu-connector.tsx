@@ -1,11 +1,6 @@
 import { cn } from '~/utils/cn';
 
-/**
- * Dots spread evenly over the gap above a sub-row's avatar, joining it to the one above: two over the 1rem between two
- * avatars, three over the first sub-row's gap under a parent's icon, which sits inside its box so that gap starts higher.
- * `className` overrides the gap for the Hidden toggle. It paints over both rows' hover fills: a row renders it after its
- * own fill and after the row above.
- */
+/** Dots joining a sub-row's avatar to the row above, rendered after both rows' hover fills to paint over them. */
 export function SubmenuConnector({ className }: { className?: string }) {
   return (
     <span

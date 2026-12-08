@@ -6,7 +6,7 @@ import type { UserMenuItem } from '~/modules/me/types';
 import { getChannelRouteParams } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
-/** A channel's page tabs as menu rows, for a channel type whose tabs show in the menu (`appConfig.navigation.pageTabs`). */
+/** A channel's page tabs as menu rows, where `appConfig.navigation.pageTabs` puts them in the menu. */
 export function MenuSheetChannelTabs({ channel, className }: { channel: UserMenuItem; className?: string }) {
   const { t } = useTranslation();
   const tabOptions = useChannelTabOptions(channel);

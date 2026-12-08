@@ -18,8 +18,7 @@ const answerAll = () => {
   for (const resolve of answers.splice(0)) resolve();
 };
 
-// The flush cleared its queue before the request answered: an id in flight read as unseen, so a synced row or a second
-// sighting counted the badge down again.
+// An id in flight read as unseen: a synced row or a second sighting counted the badge down again.
 describe('a seen flush still in flight', () => {
   it.skipIf(tracked.length === 0)('counts its ids as seen, so the badge counts each one down once', async () => {
     seenStore.getState().markProductSeen(meta);
@@ -35,8 +34,7 @@ describe('a seen flush still in flight', () => {
   });
 });
 
-// The route takes at most `seenBatchMax` ids: a longer batch, as an offline hour of reading gathers, was refused on every
-// flush and never sent.
+// The route takes at most `seenBatchMax` ids: a longer batch was refused on every flush and never sent.
 describe('a seen batch over the route limit', () => {
   it.skipIf(tracked.length === 0)('goes out in parts the route accepts', async () => {
     vi.mocked(markSeen).mockClear();

@@ -29,7 +29,7 @@ import type { ListFilters, MutationData } from '~/query/types';
 /** The list's filters as the route holds them: the kinds as a list, which the request joins with commas. */
 type TenantFilters = Omit<ListFilters<NonNullable<ListTenantsData['query']>>, 'kind'> & { kind?: TenantKind[] };
 
-/** Tenants are resources, not entities, so their query keys are defined manually. */
+/** Tenants are resources, not entities: their query keys are written by hand. */
 const tenantQueryKeys = {
   list: { base: ['tenant', 'list'] as const, filtered: (filters: TenantFilters) => ['tenant', 'list', filters] as const },
   selfCreate: ['tenant', 'self-create'] as const,
@@ -37,7 +37,7 @@ const tenantQueryKeys = {
   update: ['tenant', 'update'] as const,
 };
 
-/** A kind list as the API reads it (`csvQuerySchema`); none picked sends nothing, so the API lists its default kinds. */
+/** Kinds as `csvQuerySchema` reads them; an empty list sends nothing and the API lists its default kinds. */
 export const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
 
 export const tenantsListQueryOptions = (params: TenantFilters & { limit?: number }) => {
@@ -58,10 +58,7 @@ export const tenantsListQueryOptions = (params: TenantFilters & { limit?: number
   });
 };
 
-/**
- * Takes a demo for this browser and opens its organization. The server sets a demo session, and the app reloads on the organization's page with it.
- * @public
- */
+/** @public The server sets a demo session, and the app reloads on the demo organization's page with it. */
 export const useCreateDemoMutation = () =>
   useMutation<Tenant, ApiError>({
     mutationKey: tenantQueryKeys.createDemo,
@@ -71,7 +68,7 @@ export const useCreateDemoMutation = () =>
     },
   });
 
-/** Self-serve tenant creation: every new organization mints its own tenant. */
+/** Every new organization mints its own tenant. */
 export const useSelfCreateTenantMutation = () => {
   const queryClient = useQueryClient();
 

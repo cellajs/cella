@@ -44,7 +44,6 @@ const importIssues = {
   inactive: 'c:lti_import.inactive',
 } as const satisfies Record<NonNullable<LtiContext['importIssue']>, TKey>;
 
-/** How the last member import of a context ran; one that stopped short says why, and when. */
 function ImportState({ context }: { context: LtiContext }) {
   const { t } = useTranslation();
   const { membershipsUrl, importRanAt, importReadCount, importIssue } = context;
@@ -62,7 +61,6 @@ function ImportState({ context }: { context: LtiContext }) {
   );
 }
 
-/** The contexts a platform launched the app from, each with the channel it maps to and how its people were last imported. */
 function LtiContextList({ path, connectionId }: { path: QueryOrgContext; connectionId: string }) {
   const { t } = useTranslation();
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(ltiContextsQueryOptions(path, connectionId));
@@ -92,7 +90,7 @@ function LtiContextList({ path, connectionId }: { path: QueryOrgContext; connect
   );
 }
 
-/** The context list under its own boundary: a list that fails to load leaves the connection and its actions standing. */
+/** Its own error boundary keeps the connection and its actions in place when the context list fails to load. */
 function LtiContexts({ path, connectionId }: { path: QueryOrgContext; connectionId: string }) {
   const { t } = useTranslation();
   return (
@@ -107,13 +105,12 @@ function LtiContexts({ path, connectionId }: { path: QueryOrgContext; connection
   );
 }
 
-/** One LTI platform the app is registered at, with its contexts; deleting it ends the launches from there. */
 function LtiConnectionTile({ connection, path }: { connection: Connection; path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate: remove } = useDeleteLtiConnectionMutation();
   const platform = 'productFamilyCode' in connection.config ? connection.config.productFamilyCode : null;
 
-  // Deleting ends every launch from that platform: the click asks first
+  // Asks first: deleting ends every launch from this platform
   const openDeleteConfirm = (event: MouseEvent<HTMLButtonElement>) =>
     openConfirm(event.currentTarget, {
       id: `delete-lti-connection-${connection.id}`,
@@ -152,13 +149,12 @@ function LtiConnectionTile({ connection, path }: { connection: Connection; path:
   );
 }
 
-/** The LTI platforms that launch the app into this organization, and the registration link that connects one more. */
 export function LtiConnectionsCard({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const path = { tenantId: organization.tenantId, organizationId: organization.id };
   const connections = useSuspenseQuery(ltiConnectionsQueryOptions(path)).data.results;
   const { mutate: createLink, isPending } = useCreateLtiRegistrationLinkMutation();
-  // Component state only: the link registers a platform for this tenant, and the query cache persists
+  // Component state only, never the persisted query cache: the link registers a platform for this tenant
   const [link, setLink] = useState<CreateLtiRegistrationLinkResponse | null>(null);
   const [openTile, setOpenTile] = useState<string[]>([]);
 

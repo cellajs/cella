@@ -8,12 +8,12 @@ import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { invalidateIfLastMutation, invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
 
-/** A batch create's answer: the rows it created, and per reason the ids of the rows it rejected. */
+/** `rejectionReasons` maps a reason to the ids of the rows the batch create rejected. */
 type CreateAnswer<TRow> = { results: TRow[]; rejectionReasons?: Record<string, string[]> };
 
 type CreatedChannel = { id: string; included?: { membership?: MembershipBase } | null };
 
-/** @public The row a create of one channel answered with; throws a 409 `slug_exists` warning for a rejected slug, else a 422 `create_resource`. */
+/** @public */
 export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: CreateAnswer<TRow>, entityType: ChannelEntityType): TRow {
   const [created] = results;
   if (created) return created;
@@ -21,7 +21,6 @@ export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: Creat
   throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
 }
 
-/** One channel's create: the creator's membership and the row enter the cache, and the lists read again after the last create. */
 export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   queryClient: QueryClient,
   entityType: ChannelEntityType,
@@ -43,7 +42,6 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   };
 }
 
-/** A channel's update: the answer replaces the row in the lists and in its detail. */
 export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
   queryClient: QueryClient,
   entityType: ChannelEntityType,
@@ -56,14 +54,14 @@ export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
     mutationFn: send,
     onSuccess: (updated) => {
       cacheUpdate(keys.list.base, [updated]);
-      // Directly update detail cache so beforeLoad doesn't use stale slug for URL rewrite
+      // Keeps beforeLoad from rewriting the URL with a stale slug
       queryClient.setQueryData(keys.detail.byId(updated.id), updated);
     },
     onSettled: () => invalidateIfLastMutation(queryClient, keys.all, keys.list.base),
   };
 }
 
-/** @public A join by the viewer's own hand: the membership enters the cache at once, and the channel's detail, its lists and its product lists read again. */
+/** @public */
 export function channelJoinOptions<TVariables>(
   queryClient: QueryClient,
   entityType: ChannelEntityType,
@@ -76,7 +74,7 @@ export function channelJoinOptions<TVariables>(
       const { channelType, channelId, organizationId } = membership;
       upsertMyMembershipCache(membership);
       invalidateOnMembershipChange(queryClient, channelType, channelId, organizationId);
-      // A list of the channel's products read before the join holds none of their rows
+      // Product lists of the channel read before the join hold none of its rows
       for (const type of hierarchy.getChildren(channelType)) {
         if (hierarchy.isProduct(type) && hasEntityQueryKeys(type)) {
           queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(type).list.home(organizationId, channelId) });

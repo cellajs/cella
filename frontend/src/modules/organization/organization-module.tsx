@@ -19,7 +19,6 @@ defineFrontendModule({
   channel: {
     entityType: 'organization',
     menuSection: {
-      // Opens the create dialog from the menu section's plus button, then navigates to the new organization
       createAction: (triggerRef) =>
         openCreateOrganizationDialog(triggerRef, (organization) =>
           getRouter().navigate({
@@ -54,7 +53,6 @@ defineFrontendModule({
       slot: 'organization.settings',
       render: (organization) => <OrganizationDeleteCard organization={organization} />,
     },
-    // The organizations a user is a member of, on their profile page.
     {
       id: 'organizations',
       label: 'c:organization_other',

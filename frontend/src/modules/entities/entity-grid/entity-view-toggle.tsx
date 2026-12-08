@@ -7,7 +7,7 @@ const modes: readonly ViewToggleMode<EntityViewMode>[] = [
   { value: 'table', icon: Rows4Icon, label: 'c:table_view' },
 ];
 
-/** Grid or table, for the grid bar's `viewToggle` and the table bar's `controls`; the route declares `view` with `entityViewSearchParam`. */
+/** The route declares the `view` search param with `entityViewSearchParam`. */
 export function EntityViewToggle() {
   return <ViewToggle modes={modes} />;
 }

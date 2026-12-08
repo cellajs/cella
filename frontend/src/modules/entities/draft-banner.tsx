@@ -12,11 +12,11 @@ const publishDialogId = 'publish-channel';
 
 interface DraftBannerProps {
   channel: { name: string; entityType: ChannelEntityType };
-  /** The dialog's buttons, owning the publish mutation; `close` removes the dialog. */
+  /** The dialog's buttons, which own the publish mutation. */
   publishForm: (close: () => void) => ReactNode;
 }
 
-/** Band under the page header of a draft channel, for those who may publish it. Publishing sends the held invitations, so it asks first. */
+/** Band under a draft channel's page header, for those who may publish it. Publishing sends the held invitations. */
 export function DraftBanner({ channel, publishForm }: DraftBannerProps) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);

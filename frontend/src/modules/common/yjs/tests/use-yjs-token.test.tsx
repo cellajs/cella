@@ -15,7 +15,7 @@ const { useYjsToken } = await import('~/modules/common/yjs/use-yjs-token');
 
 let root: Root | undefined;
 
-/** Renders the hook for one attachment once the token route answered, and returns its result. */
+/** Renders the hook and returns its result once the token route answered. */
 async function renderToken() {
   let latest: ReturnType<typeof useYjsToken> | undefined;
   const Harness = () => {
@@ -31,7 +31,7 @@ async function renderToken() {
       </QueryClientProvider>,
     ),
   );
-  // The mount started the fetch. Once it settled, react-query notifies its observers on a 0 ms timer.
+  // react-query notifies its observers on a 0 ms timer after the fetch settles.
   await act(async () => {
     await vi.waitFor(() => expect(client.isFetching()).toBe(0));
     await new Promise((resolve) => setTimeout(resolve, 0));

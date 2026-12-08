@@ -54,7 +54,6 @@ export const useColumns = () => {
       renderCell: ({ row }) => <code className="text-xs">{row.id}</code>,
     },
     {
-      // The name opens the edit sheet, where the tenant and its connections are managed.
       key: 'name',
       name: t('c:name'),
       sortable: true,
@@ -71,7 +70,7 @@ export const useColumns = () => {
       ),
     },
     {
-      // One organization per tenant; on mobile the column narrows to the avatar, and header and names stay readable to a screen reader.
+      // One organization per tenant; on mobile only its avatar shows, and screen readers still read header and name.
       key: 'organization',
       name: t('c:organization'),
       resizable: true,

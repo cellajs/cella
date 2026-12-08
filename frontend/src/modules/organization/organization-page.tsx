@@ -23,7 +23,7 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button'), 'JoinedButton');
 
-/** The publish confirmation; the toast says how many held invitations went out. */
+/** The toast says how many held invitations the publish sent. */
 function PublishOrganizationForm({ organization, close }: { organization: Pick<Organization, 'id' | 'name' | 'tenantId'>; close: () => void }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useOrganizationPublishMutation();
@@ -79,7 +79,7 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
         panel={
           membership && (
             <Suspense>
-              {/* The cover's bar needs room around the button; the line's column has its own edge */}
+              {/* The `line` page header's column has its own edge; the cover's bar needs room around the button */}
               <div className={cn('flex items-center', appConfig.theme.pageHeader !== 'line' && 'p-2')}>
                 <JoinedButton channel={organization} role={membership.role} iconOnlyOnPhone />
               </div>

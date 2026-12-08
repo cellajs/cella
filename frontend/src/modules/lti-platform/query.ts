@@ -44,7 +44,6 @@ import { fetchAllPages } from '~/query/basic/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryData, QueryOrgContext } from '~/query/types';
 
-/** A channel as its resource links are read: by its type and id, in its organization. */
 export type ResourceLinkChannel = { id: string; entityType: ChannelEntityType; tenantId: string; organizationId?: string | null };
 
 const ltiPlatformKeys = {
@@ -71,10 +70,9 @@ export const ltiInstallationsQueryOptions = (path: QueryOrgContext) =>
     queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page }), syncChunkSize),
   });
 
-/** The path a channel's LTI reads take: its tenant and organization. */
 const channelPath = (channel: ResourceLinkChannel) => ({ tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) });
 
-/** The LTI resource links placed in a channel, in creation order: its tabs of LTI tools. */
+/** LTI resource links placed in a channel, in creation order. */
 export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.resourceLinks(channel.tenantId, channel.id),
@@ -85,10 +83,7 @@ export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
       ),
   });
 
-/**
- * A channel's tabs of LTI tools, for a user who may update it: every approved LTI tool, a disabled one only where it has a
- * tab, oldest first, with its tab once placed.
- */
+/** For a user who may update the channel: each approved LTI tool with its tab in the channel, if any, oldest first. */
 export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.tabs(channel.tenantId, channel.id),
@@ -109,10 +104,7 @@ export const ltiInstallationTabsQueryOptions = (path: QueryOrgContext, installat
 
 type LtiTab = ListLtiTabsResponse['results'][number];
 
-/**
- * Applies a resource link placed, switched or removed (`null`) to the cached tabs of its channel's card, and reads its
- * bar and the admins' lists of tabs again: whether a tab is in the caller's bar is the server's to say (its audience).
- */
+/** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */
 const setCachedResourceLink = (tenantId: string, channelId: string, linkId: string, link: LtiResourceLink | null) => {
   queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(tenantId, channelId) });
   queryClient.setQueryData(ltiPlatformKeys.tabs(tenantId, channelId), (oldData: QueryData<LtiTab> | undefined) => {
@@ -126,7 +118,6 @@ const setCachedResourceLink = (tenantId: string, channelId: string, linkId: stri
   queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(tenantId) });
 };
 
-/** Replaces one installation in the organization's cached list. */
 const setCachedInstallation = (path: QueryOrgContext, id: string, update: (installation: LtiInstallation) => LtiInstallation | null) =>
   queryClient.setQueryData(ltiInstallationsQueryOptions(path).queryKey, (oldData) => {
     if (!oldData) return oldData;
@@ -138,7 +129,7 @@ const setCachedInstallation = (path: QueryOrgContext, id: string, update: (insta
     return { ...oldData, results, totalSize: oldData.totalSize - (oldData.results.length - results.length) };
   });
 
-/** Starts an LTI tool's registration: the answer is the address the registration frame opens. */
+/** Returns the address the registration frame opens. */
 export const useStartLtiToolRegistrationMutation = () =>
   useMutation<StartLtiToolRegistrationResponse, ApiError, MutationData<StartLtiToolRegistrationData>>({
     mutationKey: ltiPlatformKeys.startRegistration,
@@ -155,10 +146,7 @@ export const useApproveLtiInstallationMutation = () =>
     },
   });
 
-/**
- * Deletes an installation in any state, asking the step-up an approval asks; its tabs leave every channel's bar and
- * card. The caller says what happened: a delete or a rejection.
- */
+/** Deletes an installation in any state; the caller toasts a delete or a rejection. */
 export const useDeleteLtiInstallationMutation = () =>
   useMutation<void, ApiError, MutationData<DeleteLtiInstallationData>>({
     mutationKey: ltiPlatformKeys.delete,
@@ -173,7 +161,7 @@ export const useDeleteLtiInstallationMutation = () =>
     },
   });
 
-/** Disables or enables an approved installation through its service account; enabling asks the step-up a new key asks. */
+/** Disables or enables an approved installation; enabling needs the same step-up as a new key. */
 export const useSetLtiInstallationStatusMutation = () =>
   useMutation<UpdateServiceAccountResponse, ApiError, MutationData<UpdateServiceAccountData>>({
     mutationKey: ltiPlatformKeys.setStatus,
@@ -186,11 +174,7 @@ export const useSetLtiInstallationStatusMutation = () =>
     },
   });
 
-/**
- * Replaces the personal fields an approved installation's launches carry, the access scopes its own tokens may carry,
- * or the channel types it may get a tab in; asks the step-up an approval asks. The lists are read again after: they show a change another admin made meanwhile,
- * and the tabs a type taken away closed.
- */
+/** Lists refetch on settle to show another admin's edit and the tabs a removed channel type closed. */
 export const useUpdateLtiInstallationMutation = () =>
   useMutation<UpdateLtiInstallationResponse, ApiError, MutationData<UpdateLtiInstallationData>>({
     mutationKey: ltiPlatformKeys.update,
@@ -211,7 +195,7 @@ export const useUpdateLtiInstallationMutation = () =>
     },
   });
 
-/** Places an approved installation as a tab of a channel, on; the channel's tab bar shows it at once. */
+/** Places an approved installation in a channel as an enabled tab. */
 export const useCreateLtiResourceLinkMutation = () =>
   useMutation<CreateLtiResourceLinkResponse, ApiError, MutationData<CreateLtiResourceLinkData>>({
     mutationKey: ltiPlatformKeys.createResourceLink,
@@ -236,18 +220,18 @@ export const useDeleteLtiResourceLinkMutation = () =>
     },
     onSuccess: (_, { path, channelId }) => {
       setCachedResourceLink(path.tenantId, channelId, path.ltiResourceLinkId, null);
-      // A disabled LTI tool leaves the channel's Tabs card with its last tab there
+      // Removing a disabled LTI tool's last tab drops the tool from the channel's Tabs card
       queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId, channelId) });
     },
   });
 
-/** Starts a launch of a resource link; the frame that asked shows a failure in place. */
+/** The launching frame shows a failure in place. */
 export const useStartLtiLaunchMutation = () =>
   useMutation<StartLtiLaunchResponse, ApiError, MutationData<StartLtiLaunchData>>({
     mutationKey: ltiPlatformKeys.startLaunch,
     mutationFn: ({ path }) => startLtiLaunch({ path }),
     meta: { suppressGlobalErrorToast: true },
-    // A tab removed or closed meanwhile (404, or 409 and 403 with why): the tab bars are read again, which takes it off
+    // A 403, 404 or 409 means the tab was removed or closed meanwhile: refetching the tab bars takes the tab off
     onError: (error, { path }) => {
       if ([403, 404, 409].includes(error.status)) queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
     },

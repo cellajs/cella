@@ -3,7 +3,7 @@ import { useCloseOnEscape } from '~/hooks/use-close-on-escape';
 import type { PositionedContentProps } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
-/** Previews the content behind a link on hover or keyboard focus of its trigger; Escape closes it from anywhere. */
+/** Escape closes the card from anywhere. */
 export function HoverCard({ open, defaultOpen, onOpenChange, ...props }: PreviewCardPrimitive.Root.Props) {
   const openState = useCloseOnEscape({ open, defaultOpen, onOpenChange });
 

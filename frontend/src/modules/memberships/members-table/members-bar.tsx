@@ -101,7 +101,6 @@ export function MembersTableBar({
       floatAction={!isSheet}
       countExtra={canUpdate && !barFilters.isFiltered && <ChannelInvitationsCount channel={channel} />}
       searchFilters={searchFilters}
-      // Export is gated like the other admin actions in this bar
       export={
         !isSheet && canUpdate ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport } : undefined
       }

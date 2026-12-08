@@ -30,7 +30,7 @@ import { formResolver } from '~/utils/form-resolver';
 // Imported on submit, so @blocknote/core stays off the boot path.
 const loadBlocknoteHelpers = () => import('~/modules/common/blocknote/helpers/blocknote-helpers');
 
-/** The id of the form's draft and of the sheet it renders in, which shows the unsaved badge. */
+/** Id of both the form's draft and the sheet it renders in. */
 export const newsletterFormId = 'create-newsletter';
 
 // A newsletter goes out to every member it picks, so it never leaves without a subject
@@ -61,7 +61,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
 
   const onSubmit = async (values: FormValues) => {
     const { blocksToHTML } = await loadBlocknoteHelpers();
-    // The selected organizations, not a restored draft's, and the blocks as HTML.
+    // The selected organizations override a restored draft's.
     const body = { ...values, organizationIds, content: blocksToHTML(values.content) };
     send({ body, query: { toSelf: testOnly } });
   };
@@ -96,7 +96,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
             // Newsletter images go to the public bucket under the system prefix, where email clients load them.
             media: { organizationId: systemUploadPrefix, upload: { mediaMode: 'public-no-attachment', templateId: 'newsletter' } },
             excludeMediaBlockTypes: ['video', 'audio', 'file'],
-            // Its line speaks of a description: a newsletter is none
+            // The fill status line names a description, which a newsletter is not.
             fillStatus: false,
           }}
         />

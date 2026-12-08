@@ -36,11 +36,7 @@ interface LtiRegistrationFrameProps {
   onClose: () => void;
 }
 
-/**
- * The LTI tool's registration page in a frame. The close message from that frame's window, from whatever page it shows,
- * ends it once the list holds an LTI tool it did not hold before; else the dialog says the LTI tool closed its page
- * without registering.
- */
+/** Accepts the close message only from the frame's window, from any origin its page has. */
 function LtiRegistrationFrame({ url, path, onClose }: LtiRegistrationFrameProps) {
   const { t } = useTranslation();
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -85,7 +81,6 @@ function LtiRegistrationFrame({ url, path, onClose }: LtiRegistrationFrameProps)
   );
 }
 
-/** The registration address an LTI tool's administrator handed over; submitting opens the registration in a frame. */
 function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate: start, isPending } = useStartLtiToolRegistrationMutation();
@@ -93,7 +88,7 @@ function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
 
   const onSubmit = ({ registrationUrl }: FormValues, event?: BaseSyntheticEvent) => {
     if (!onlineManager.isOnline()) return toastOffline();
-    // The button that submitted, an Enter in the field included: focus returns there when the dialog closes
+    // Focus returns to the submitter when the dialog closes, also after an Enter in the field
     const submitter = event?.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
     start(
       { path, body: { registrationUrl } },
@@ -101,7 +96,7 @@ function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
         onSuccess: ({ url }) => {
           form.reset();
           const close = () => dialoger.getState().remove(registrationDialogId);
-          // However it closes, by the LTI tool's message or by hand, the list shows what the registration stored
+          // Any close, by the LTI tool or by hand, refetches the list to show what the registration stored
           dialoger.getState().create(<LtiRegistrationFrame url={url} path={path} onClose={close} />, {
             id: registrationDialogId,
             triggerRef: { current: submitter },
@@ -135,7 +130,7 @@ function AddLtiToolForm({ path }: { path: QueryOrgContext }) {
   );
 }
 
-/** The LTI tools installed in the organization's tenant: add one by its registration address, then approve or disable it and see where it has tabs. */
+/** The LTI tools installed in the organization's tenant. */
 export function LtiToolsCard({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const path = { tenantId: organization.tenantId, organizationId: organization.id };

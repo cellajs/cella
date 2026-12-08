@@ -25,7 +25,7 @@ interface MenuSheetItemEditProps {
   /** Sorted; the handle's arrow keys step through it. */
   siblings: UserMenuItem[];
   isSubitem: boolean;
-  /** It mounted by moving here from the other list, so it travels above the rows it passes. */
+  /** True when the row moved here from the other list: it travels above the rows it passes. */
   isArriving?: boolean;
   moves: MenuRowMoves;
 }
@@ -45,7 +45,6 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
 
   const avatar = (
     <EntityAvatar
-      // An icon avatar's tile would stand out on the row's fill
       className={cn(
         'size-8 group-data-[compact=true]/options-item:size-6 group-data-[inactive=true]/options-item:opacity-70',
         Icon && 'bg-transparent shadow-none',
@@ -61,14 +60,14 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
       onLayoutAnimationComplete={() => setIsTravelling(false)}
       data-compact={isCompact}
       data-inactive={!isInActiveGroup}
-      // Opaque, so a travelling row covers the rows it passes; height, gap and avatar box match item.tsx
+      // Opaque: a travelling row covers the rows it passes. Height, gap and avatar box match item.tsx.
       className={cn(
         'group/options-item hover:text-accent-foreground hover:before:bg-muted-hover relative flex h-12 w-full items-center gap-1 pr-2 before:absolute before:inset-0.5 before:rounded-sm before:bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] before:transition-colors data-[compact=true]:h-10',
         isMovable && 'cursor-grab',
         isTravelling && 'z-3',
       )}
     >
-      {/* Drawn per row, so the dots travel with it while a move animates */}
+      {/* Drawn per row: the dots travel with the row while a move animates */}
       {isSubitem && isInActiveGroup && <SubmenuConnector />}
       {moves.isSaving && (
         <div className="absolute z-10">
@@ -76,7 +75,7 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
         </div>
       )}
       {isMovable ? (
-        // A pointer drags the whole row (draggable-item.tsx); the handle gives the keyboard and the move menu the same moves
+        // The pointer drags the whole row in draggable-item.tsx; this handle serves the keyboard and the move menu
         <ReorderHandle
           id={item.id}
           name={item.name}
@@ -95,8 +94,7 @@ export function MenuSheetItemEdit({ item, siblings, isSubitem, isArriving = fals
           description={isHideable ? t(hidden ? 'c:sortable_hidden_menu_row.text' : 'c:sortable_menu_row.text') : undefined}
           className={cn(
             avatarBoxClass,
-            // Any focus shows the outline, a click's too: the grip then takes the arrow keys.
-            // An outline keeps its offset clear over the row's fill.
+            // Any focus shows the outline, a click's too: after a click the grip takes the arrow keys
             'group/drag focus-ring:focus:outline-2 focus-ring:focus:outline-ring focus-ring:focus:outline-solid focus-ring:focus:outline-offset-2 focus:bg-muted-hover group-hover/options-item:bg-muted-hover relative cursor-grab rounded-md outline-hidden active:cursor-grabbing',
           )}
         >

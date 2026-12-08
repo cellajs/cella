@@ -19,8 +19,6 @@ import { SidebarMenu } from '~/modules/ui/sidebar';
 import { getRouter } from '~/routes/-router-instance';
 import { withApp } from '~/stories/with-app';
 
-// ─── Fixtures shaped like the generated docs JSON ────────────────────────────
-
 const operation = (id: string, summary: string, method: string, path: string, hash: string): GenOperationSummary => ({
   id,
   hash,
@@ -93,8 +91,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ─── Tag tables ──────────────────────────────────────────────────────────────
-
 /** A path link scrolls to the operation and sets operationTag, keeping other search params. */
 export const OperationsTagTable: Story = {
   render: () => (
@@ -146,11 +142,9 @@ export const SchemasTagTable: Story = {
   },
 };
 
-// ─── Sidebar items ───────────────────────────────────────────────────────────
-
 const sidebarOnClose = fn();
 
-/** Sidebar rows link to their hash with the tag that renders it, mark the active row, and on click scroll there and close the sidebar sheet. */
+/** Sidebar rows link to their hash with the tag that renders it; a click scrolls in place and closes the sheet. */
 export const SidebarItems: Story = {
   // A search that hides a row makes its link navigate; these rows stay in place
   parameters: { app: { url: '/' } },
@@ -209,7 +203,7 @@ export const SidebarItems: Story = {
 
 const renderOperation = (op: GenOperationSummary, isActive: boolean) => <OperationItem operation={op} isActive={isActive} />;
 
-/** An expanded tag's link collapses it (drops operationTag) only at the tag itself; its chevron collapses it anywhere, in place. */
+/** An expanded tag's link collapses it only at the tag itself; its chevron collapses it anywhere, in place. */
 export const TagItemReclick: Story = {
   parameters: { app: { url: '/?q=keep&operationTag=me#tag/me/get/me' } },
   render: () => (
@@ -285,7 +279,7 @@ function PageTreeSpyPage() {
   );
 }
 
-/** On an open parent page, a click further down scrolls back to the page itself; there, the next click collapses it. The chevron toggles anywhere, without navigating. */
+/** On an open parent page a click further down scrolls back up, and a click at the top collapses the subtree. */
 export const PageBranchReclick: Story = {
   beforeEach: () => {
     pageOnToggle.mockClear();
@@ -315,8 +309,6 @@ export const PageBranchReclick: Story = {
   },
 };
 
-// ─── Responses and examples ──────────────────────────────────────────────────
-
 const meDetail: GenOperationDetail = {
   operationId: 'getMe',
   responses: [
@@ -330,10 +322,7 @@ const meDetail: GenOperationDetail = {
   ],
 };
 
-/**
- * A success response is listed collapsed, in format view. Every error shares one row, which lists each status with its
- * text and, at the end of its label line, its body or that it has none.
- */
+/** A success response is listed collapsed, in format view; all errors share one row that lists each status. */
 export const Responses: Story = {
   parameters: { app: { queryData: docsQueries([meDetail]) } },
   render: () => (
@@ -362,7 +351,6 @@ export const Responses: Story = {
   },
 };
 
-/** No responses: the responses empty state. */
 export const ResponsesEmpty: Story = {
   parameters: { app: { queryData: docsQueries([]) } },
   render: () => (
@@ -375,10 +363,7 @@ export const ResponsesEmpty: Story = {
   },
 };
 
-/**
- * The success response sheet lists only 2xx responses with an example, the first one open in example view; an
- * error response with an example stays on the operation page.
- */
+/** The success response sheet lists only 2xx responses with an example, the first open in example view. */
 export const Examples: Story = {
   parameters: { app: { queryData: docsQueries([meDetail]) } },
   render: () => (

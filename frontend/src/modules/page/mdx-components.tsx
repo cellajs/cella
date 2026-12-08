@@ -7,7 +7,7 @@ import { CodeBlock, CodeBlockActions, CodeBlockContent } from '~/modules/ui/code
 import { cn } from '~/utils/cn';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
-/** Internal /docs links route; `#` anchors scroll via the spy store, which queues until lazy content is laid out; external links open a new tab. */
+/** `#` anchors scroll through the spy store, which waits until lazy content is laid out. */
 function MdxLink({ href = '', children, ...props }: ComponentProps<'a'>) {
   if (href.startsWith('/')) {
     return (
@@ -38,7 +38,7 @@ function MdxLink({ href = '', children, ...props }: ComponentProps<'a'>) {
   );
 }
 
-/** h2 with a hover copy-link button: the copied URL uses the bare hash slug while the DOM id keeps its `spy-` prefix. */
+/** The copied URL takes the bare slug; the DOM id keeps its `spy-` prefix. */
 function MdxHeading({ id = '', className, children, ...props }: ComponentProps<'h2'>) {
   const hash = id.replace(spyPrefix, '');
   return (
@@ -58,7 +58,7 @@ function MdxTable(props: ComponentProps<'table'>) {
   );
 }
 
-/** Build-time Shiki `<pre>` (vite.config.ts) in a code block frame; the copy button reads the rendered text. */
+/** Wraps the `<pre>` Shiki renders at build time (vite.config.ts). */
 function MdxPre(props: ComponentProps<'pre'>) {
   const preRef = useRef<HTMLPreElement>(null);
   return (
@@ -71,5 +71,5 @@ function MdxPre(props: ComponentProps<'pre'>) {
   );
 }
 
-/** MDX overrides for docs bodies, provided via MDXProvider so they apply inside imported repo docs too. */
+/** Provided through MDXProvider: the overrides apply inside imported repo docs too. */
 export const mdxComponents = { a: MdxLink, h2: MdxHeading, pre: MdxPre, table: MdxTable };

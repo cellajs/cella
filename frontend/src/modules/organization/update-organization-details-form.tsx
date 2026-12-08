@@ -49,7 +49,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
 
   useBeforeUnload(form.isDirty);
 
-  // The editor reads its content once, at creation, so a reset remounts it to show the saved text again.
+  // The editor reads its content once, at creation: a reset remounts it to show the saved text.
   const [editorKey, setEditorKey] = useState(0);
 
   const onSubmit = (changes: Partial<FormValues>) =>
@@ -70,7 +70,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
     setEditorKey((key) => key + 1);
   };
 
-  // Discarding drops the unsaved text for good, so the click asks first.
+  // Discarding drops the unsaved text for good: the click asks first.
   const openDiscardConfirm = (event: MouseEvent<HTMLButtonElement>) =>
     openConfirm(event.currentTarget, {
       id: `discard-organization-details-${organization.id}`,
@@ -87,7 +87,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
   return (
     <Form {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
-        {/* The loaded field's height with one paragraph: a taller fallback would shrink and pull a section a hash jumped to under the page tabs */}
+        {/* `h-27` is the loaded field's height: a taller fallback would pull a hash target under the page tabs */}
         <Suspense
           fallback={
             <div className="flex h-27 flex-col justify-center">
@@ -109,7 +109,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
               media: {
                 tenantId: organization.tenantId,
                 organizationId: organization.id,
-                // Private org-scoped attachments so the id the block references resolves via presigned + permission check.
+                // A block references the attachment id, which resolves through a permission check and a presigned URL.
                 upload: canUpload
                   ? {
                       mediaMode: 'private-attachment',

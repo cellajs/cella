@@ -21,17 +21,14 @@ import { cn } from '~/utils/cn';
 
 type LtiTab = ListLtiTabsResponse['results'][number];
 
-/** An approved LTI tool as a row of a channel's tabs: placed once its resource link exists, on or off. */
+/** A row of a channel's tabs for an approved LTI tool, placed once its resource link exists, on or off. */
 export interface LtiTabRow {
   id: string;
   name: string;
   tab: LtiTab;
 }
 
-/**
- * The channel's LTI tabs as rows, read in the card with their own pending and failed state: the placed ones in the order
- * they were placed, as the tab bar has them, then the LTI tools never placed here.
- */
+/** Placed rows first, in placement order like the tab bar, then the LTI tools never placed in the channel. */
 export function useLtiTabRows(channel: EnrichedChannel) {
   const query = useQuery(ltiTabsQueryOptions(channel));
   const rows: LtiTabRow[] = (query.data?.results ?? []).map((tab) => ({ id: ltiTabId(tab.id), name: tab.name, tab }));
@@ -42,7 +39,7 @@ export function useLtiTabRows(channel: EnrichedChannel) {
   return { rows: [...placed, ...rows.filter((row) => !row.tab.resourceLink)], query };
 }
 
-/** Whose people the row's LTI tool reads while its tab is on and opens, whoever the tab opens for. */
+/** While its tab is on and opens, the row's LTI tool reads the channel's people, for any audience. */
 export function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
   if (!row.tab.readsMembers || !row.tab.resourceLink?.enabled || row.tab.refusal) return null;
   return (
@@ -52,7 +49,7 @@ export function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: Enriche
   );
 }
 
-/** Why the row's tab cannot be switched on, and for a tab placed here why it does not open, such as a disabled LTI tool. */
+/** Why the row's tab cannot be switched on, or for a placed tab why it does not open. */
 export function LtiTabRefusal({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
   const { t } = useTranslation();
   const { refusal } = row.tab;
@@ -72,10 +69,7 @@ interface LtiAudienceChoiceProps {
   onChoose: (audience: LtiAudience) => void;
 }
 
-/**
- * Whom a tab opens for, as dropdowner items: its channel's members, or those who may change the channel. A label wraps
- * where a confirmation's width cuts it.
- */
+/** Whom a tab opens for: the channel's members, or those who may change the channel. */
 function LtiAudienceChoice({ current, onChoose }: LtiAudienceChoiceProps) {
   const { t } = useTranslation();
   return zLtiResourceLink.shape.audience.options.map((audience) => (
@@ -92,7 +86,6 @@ function LtiAudienceChoice({ current, onChoose }: LtiAudienceChoiceProps) {
   ));
 }
 
-/** Whom a placed tab opens for, changed in place by whoever may switch it. */
 export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedChannel; row: LtiTabRow; tabIndex: number }) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -129,12 +122,7 @@ export function LtiTabAudience({ channel, row, tabIndex }: { channel: EnrichedCh
   );
 }
 
-/**
- * Switching an LTI tool's tab on, from the Tabs card and the tab bar alike. Its confirmation asks whom the tab opens for
- * and names whose people the LTI tool then reads where it may. A person without a membership in the channel learns that
- * a tab for its members does not open for them, and a system admin that a tab opens for them only by their own
- * memberships. The first switch on places the tab; a later one switches its resource link on.
- */
+/** A members tab does not open for a non-member, and a tab opens for a system admin only by their own memberships. */
 export function useLtiTabOn(channel: EnrichedChannel) {
   const { mutateAsync: create, isPending: placing } = useCreateLtiResourceLinkMutation();
   const { mutateAsync: update, isPending: switching } = useUpdateLtiResourceLinkMutation();

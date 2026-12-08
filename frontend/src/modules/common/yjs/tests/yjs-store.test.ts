@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 vi.mock('shared', () => ({ appConfig: { slug: 'test', yjsUrl: 'http://relay.test', services: { yjs: { enabled: true } } } }));
-/** What the tab channel was asked to send, in order. */
 const broadcasts: { key: string; generation: string; update: Uint8Array; rowId: number | null }[] = [];
 vi.mock('~/modules/common/yjs/yjs-tab-channel', () => ({
   postTabMessage: (msg: (typeof broadcasts)[number]) => broadcasts.push(msg),
@@ -45,14 +44,12 @@ afterEach(async () => {
   await Dexie.delete(`test:${owner}`);
 });
 
-/** A writer that started storing `doc`, as a connection starts it once its document is stored. */
 function startWriter(doc: Y.Doc, opts: Parameters<typeof createYDocWriter>[3] = {}): Writer {
   const writer = createYDocWriter(docScope, doc, scope.generation, opts);
   if (!writer) throw new Error('no database bound');
   return writer;
 }
 
-/** A local edit in `doc`, appended as the connection's update listener appends it; returns the update. */
 function editLocally(doc: Y.Doc, writer: Writer, text: string): Uint8Array {
   let update: Uint8Array = new Uint8Array();
   const capture = (u: Uint8Array) => {
@@ -65,7 +62,6 @@ function editLocally(doc: Y.Doc, writer: Writer, text: string): Uint8Array {
   return update;
 }
 
-/** An update from elsewhere (the relay, another client) to `doc`. */
 function remoteEdit(doc: Y.Doc, writer: Writer, text: string): Uint8Array {
   const other = new Y.Doc();
   Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
@@ -79,7 +75,6 @@ function remoteEdit(doc: Y.Doc, writer: Writer, text: string): Uint8Array {
 
 const rows = () => db.yDocUpdates.where('[entityType+entityId]').equals(keyPath).toArray();
 const record = () => db.yDocs.get(keyPath);
-/** Deletes the stored document under its writer, as an eviction or another tab's drop does. */
 const deleteStoredDoc = () =>
   db.transaction('rw', db.yDocs, db.yDocStates, db.yDocUpdates, async () => {
     await db.yDocs.delete(keyPath);
@@ -87,7 +82,6 @@ const deleteStoredDoc = () =>
     await db.yDocUpdates.where('[entityType+entityId]').equals(keyPath).delete();
   });
 
-/** The text a fresh document holds once the stored base and rows are applied. */
 async function storedText(): Promise<string> {
   const loaded = await loadYDoc(key);
   const doc = new Y.Doc();
@@ -129,7 +123,7 @@ describe('yjs store: writing and loading', () => {
     const [row] = await rows();
     expect(broadcasts).toEqual([{ kind: 'update', key: 'attachment:doc-1', generation: 'gen-1', update: row.update, rowId: row.id }]);
 
-    // The receiving side: an update stored under another tab's row is not stored again; one whose write failed is kept, not local.
+    // An update another tab stored is not stored again; one it failed to store (null `rowId`) is stored, not local.
     writer.append(Y.encodeStateAsUpdate(doc), false, { rowId: 42 });
     await flushYjsStore();
     expect(await rows()).toHaveLength(1);
@@ -156,7 +150,7 @@ describe('yjs store: writing and loading', () => {
     expect((await record())?.unsynced).toBe(1);
     await deleteStoredDoc();
 
-    // Evicted, or dropped by another tab, while this one holds it open with an edit no proof cleared.
+    // Evicted or dropped by another tab while this tab holds the document open with an unsynced edit.
     const doc = new Y.Doc();
     const writer = startWriter(doc);
     editLocally(doc, writer, 'unsaved');
@@ -190,7 +184,7 @@ describe('yjs store: writing and loading', () => {
     Y.applyUpdate(check, parked.state);
     expect(check.getText('t').toString()).toBe('never saved');
 
-    // The old writer's next edit must not land in the new history.
+    // The old writer's next edit must not reach the new history.
     editLocally(old, oldWriter, ' stale');
     await flushYjsStore();
     expect(oldWriter.failed).toBe(true);
@@ -201,7 +195,6 @@ describe('yjs store: writing and loading', () => {
 });
 
 describe('yjs store: proofs', () => {
-  /** A row of another page load, as a tab since closed left it. */
   const otherTabRow = (text: string) => {
     const doc = new Y.Doc();
     doc.getText('t').insert(0, text);
@@ -240,7 +233,7 @@ describe('yjs store: proofs', () => {
     applied.upTo = loaded;
     editLocally(doc, writer, 'own');
     await flushYjsStore();
-    // The writer adds its own rows to the connection's rows once committed.
+    // Once committed, the writer adds its own rows to `applied.ids`.
     expect(applied.ids.size).toBe(1);
 
     const snapshot = { upTo: applied.upTo, ids: new Set(applied.ids) };
@@ -253,7 +246,7 @@ describe('yjs store: proofs', () => {
     expect(await local()).toEqual([later]);
     expect((await record())?.unsynced).toBe(1);
 
-    // Another generation's rows are another history, which no proof of this one covers.
+    // No proof of this generation covers another generation's rows.
     await db.yDocs.update(keyPath, { generation: 'gen-2' });
     await writer.prove({ kind: 'handshake', applied: { upTo: Number.MAX_SAFE_INTEGER, ids: new Set() } });
     expect(await local()).toEqual([later]);
@@ -283,7 +276,6 @@ describe('yjs store: trimming', () => {
 describe('yjs store: eviction', () => {
   const hour = 60 * 60_000;
 
-  /** A stored document's metadata, base and one row, opened `age` ago. */
   async function seed(id: string, age: number, extra: Partial<{ unsynced: 0 | 1; bytes: number }> = {}) {
     const k = { entityType: 'attachment' as const, entityId: id };
     const at = Date.now() - age;
@@ -299,7 +291,7 @@ describe('yjs store: eviction', () => {
     await seed('unsynced', 10 * hour, { unsynced: 1 });
     await seed('recent', 10 * 60_000);
     await db.unsaveableYDocs.add({ ...key, ...scope, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
-    // Open in this tab: its writer started, with a stamp an hour old meanwhile.
+    // Open in this tab: its writer started, and its `lastOpenedAt` is then older than an hour.
     const doc = new Y.Doc();
     startWriter(doc);
     await flushYjsStore();
@@ -307,7 +299,7 @@ describe('yjs store: eviction', () => {
 
     await evictYDocs();
 
-    // Eviction ran: down to the limit, least recently opened first, each with its base and rows.
+    // Evicted down to the limit, least recently opened first, with their bases and rows.
     const ids = await storedIds();
     expect(ids).toHaveLength(store.maxStoredDocs);
     expect(ids).not.toContain('d000');
@@ -366,7 +358,7 @@ describe('yjs store: parking', () => {
     // Typed after the last commit: only the document holds it.
     doc.getText('t').insert(doc.getText('t').length, 'in memory');
 
-    // Read as park is called: its caller destroys the document right after, so nothing later reaches the parked row.
+    // `park` reads the document when called, not later: its caller destroys the document right after.
     const parking = writer.park('denied');
     doc.getText('t').insert(doc.getText('t').length, ' too late');
     doc.destroy();
@@ -386,8 +378,7 @@ describe('yjs store: parking', () => {
     await flushYjsStore();
     expect(await record()).toBeUndefined();
 
-    // With no writer (boot resume, a load of another generation) the stored state alone is parked: the document a
-    // connection holds may be another generation's history. The row it reports is the one it parked.
+    // With no writer, only the stored state is parked: a connection's document may hold another generation's history.
     const stored = new Y.Doc();
     const storedWriter = startWriter(stored);
     editLocally(stored, storedWriter, 'gen-1 edits');
@@ -414,7 +405,7 @@ describe('yjs store: parking', () => {
     expect(await record()).toMatchObject({ generation: 'gen-1', unsynced: 1 });
     expect(await db.unsaveableYDocs.count()).toBe(0);
 
-    // Clean, it is not deleted either.
+    // A clean stored document of another generation is not deleted either.
     await writer.prove({ kind: 'clean' });
     expect(await parkStoredYDoc(key, 'gen-0', 'denied')).toBeNull();
     expect(await record()).toMatchObject({ generation: 'gen-1', unsynced: 0 });

@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** The browser socket the provider's WebSocket polyfill extends; it records what it sends. */
+/** The browser socket the provider's WebSocket polyfill extends. */
 class FakeSocket {
   static readonly OPEN = 1;
   readonly OPEN = 1;
@@ -40,13 +40,12 @@ class MockProvider {
   wsconnected = false;
   ws: FakeSocket | null = null;
   doc: MockDoc;
-  /** The socket class y-websocket opens each connection attempt with. */
   private socketClass: new (
     url: string,
   ) => FakeSocket;
   /** y-websocket's own sync handler, which applies a sync frame to the document. */
   readSync = vi.fn();
-  /** Message type → handler, as y-websocket keeps them per provider: sync is type 0, the relay's generation frame 4, `Saved` 5. */
+  /** Handlers by message type: sync is 0, the relay's generation frame 4, `Saved` 5. */
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [this.readSync];
   private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
@@ -60,7 +59,6 @@ class MockProvider {
     providers.push(this);
   }
 
-  /** A connection attempt that opens, as y-websocket makes it: a new socket, 'connecting', then 'connected'. */
   openSocket() {
     this.ws = new this.socketClass('ws://relay');
     this.emit('status', { status: 'connecting' });
@@ -106,20 +104,19 @@ class MockProvider {
 const providers: MockProvider[] = [];
 
 let onlineListener: ((online: boolean) => void) | undefined;
-/** What onlineManager reports as a connection opens. */
+/** What `onlineManager.isOnline()` reports. */
 let online = true;
 const warning = vi.fn();
 const invalidateQueries = vi.fn();
 const tokenQuery = vi.fn();
 /** Observers of the token query: an open editor holds one. */
 let tokenObservers = 1;
-/** Each entity's token query as the cache holds it: its token, and the error its last fetch failed with, the token route's answer. */
+/** Each entity's token query state: its token, and the token route's error from its last failed fetch. */
 const tokenStates = new Map<string, { data?: string; error: unknown }>();
-/** What the query cache tells its watchers, as far as a connection reads it. */
+/** A query cache event, in the fields a connection reads. */
 type CacheEvent = { type: string; query: { queryHash: string; state: unknown } };
-/** The connections' watches of the query cache. */
 const cacheWatches = new Set<(event: CacheEvent) => void>();
-/** A fetch of the entity's token query settles, as react-query writes it: a token clears the error, a failure keeps the token. */
+/** Settles a token fetch like react-query: a token clears the error, and a failure keeps the token. */
 const settleToken = (entityId: string, answer: { token: string } | { error: unknown }) => {
   const state = 'token' in answer ? { data: answer.token, error: null } : { ...tokenStates.get(entityId), error: answer.error };
   tokenStates.set(entityId, state);
@@ -185,18 +182,17 @@ vi.mock('~/query/query-client', () => ({
 vi.mock('~/modules/common/yjs/query', () => ({
   yjsTokenKeys: { entity: (...key: unknown[]) => key },
   yjsTokenQueryOptions: (params: unknown) => ({ params }),
-  // As the token route answers: 404 for a deleted entity, 403 for one the caller may not edit.
+  // Mirrors the token route: 404 for a deleted entity, 403 when the caller may not edit.
   yjsTokenRefusal: (error: { status: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
 }));
-/** What each end for good handed to parking: its reason and scope, the document, and whether it held unsynced edits then. */
+/** Each `parkUnsaveable` call; `unsynced` is the connection's state at the call. */
 const parked: { reason: string; scope: unknown; doc: unknown; unsynced: boolean }[] = [];
 vi.mock('~/modules/common/yjs/unsaveable-notices', () => ({
   parkUnsaveable: (conn: { yDoc: unknown; unsynced: boolean }, scope: unknown, reason: string) =>
     parked.push({ reason, scope, doc: conn.yDoc, unsynced: conn.unsynced }),
 }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
-// The API never answers here, so the socket alone syncs; yjs-http.test.ts covers the HTTP link. Its handlers are kept, so
-// a test can give the routes' final answer.
+// The HTTP link never answers, leaving the socket to sync; `httpHandlers` lets a test give the routes' final answer.
 const httpHandlers: { onEnd: (reason: string) => void }[] = [];
 vi.mock('~/modules/common/yjs/yjs-http', () => ({
   wsSyncDeadlineMs: 5_000,
@@ -216,7 +212,6 @@ type Connection = ReturnType<typeof useYjsConnection>;
 let root: Root | undefined;
 let counter = 0;
 
-/** Mounts one editor's connection and returns a reader for its latest hook state and its provider. */
 async function mountConnection() {
   const entityId = `doc-${++counter}`;
   settleToken(entityId, { token: 'token-v1' });
@@ -233,7 +228,7 @@ async function mountConnection() {
   return { provider, entityId, state: () => latest };
 }
 
-/** The scope parking stores with the edits: the entity, and the tenant and organization the connection opened in. */
+/** The scope parking stores with the edits. */
 const scopeOf = (entityId: string) => ({ entityType: 'attachment', entityId, tenantId: 'tenant-1', organizationId: 'org-1' });
 
 const close = async (provider: MockProvider, code: number) => {
@@ -245,14 +240,13 @@ const announce = async (provider: MockProvider, generation: string) => {
   await act(async () => provider.messageHandlers[4]?.(undefined, generation, provider, true, 4));
 };
 
-/** A local edit, as the editor makes it: y-websocket sends it at once while connected, then the document reports it. */
+/** A local edit: y-websocket sends it at once while connected, then the document reports it. */
 const editLocally = async (provider: MockProvider) => {
   if (provider.wsconnected) provider.sendSync(2);
   await act(async () => provider.doc.onUpdate?.(new Uint8Array(), 'editor'));
 };
 /** The relay's `Saved` for the oldest frame of this socket it has not confirmed yet. */
 const relaySaved = (provider: MockProvider) => act(async () => provider.messageHandlers[5]?.(undefined, undefined, provider, true, 5));
-/** A socket opens, y-websocket sends its Step1, the relay answers with its Step2 and Step1, and y-websocket answers that with its Step2. */
 const handshake = (provider: MockProvider) =>
   act(async () => {
     provider.openSocket();
@@ -260,7 +254,6 @@ const handshake = (provider: MockProvider) =>
     provider.receiveStep2();
     provider.sendSync(1);
   });
-/** True when the page asks before it unloads. */
 const unloadAsks = () => {
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
@@ -300,7 +293,7 @@ describe('yjs connection: opening', () => {
     await act(async () => onlineListener?.(true));
     expect(provider.connect).toHaveBeenCalledOnce();
 
-    // Withdrawn while offline, the token ends the connection there and then, and coming back online leaves it ended.
+    // A token withdrawn while offline ends the connection at once; coming back online leaves the connection ended.
     online = false;
     await act(async () => onlineListener?.(false));
     await act(async () => settleToken(entityId, { error: { status: 403 } }));
@@ -335,7 +328,7 @@ describe('yjs connection: sync frames before the generation', () => {
     await receiveSync(provider);
     expect(provider.readSync).toHaveBeenCalledTimes(2);
 
-    // The next socket finds the document reseeded: the rebuilt document waits for its own, not the dropped one's.
+    // The next socket finds the document reseeded: the rebuilt document waits for its own Generation.
     await act(async () => provider.dropSocket());
     await act(async () => provider.openSocket());
     await announce(provider, 'gen-2');
@@ -410,10 +403,7 @@ describe('yjs connection: a reseeded document', () => {
 });
 
 describe('yjs connection: token refusals', () => {
-  /**
-   * One connection attempt the relay refuses: y-websocket opens the socket with the token in its params and reports
-   * 'connecting', the socket opens, and the relay closes an unusable token right after the handshake with 4001.
-   */
+  /** One attempt the relay refuses: it closes an unusable token with 4001 right after the handshake. */
   const refuseToken = async (provider: MockProvider) => {
     await act(async () => provider.emit('status', { status: 'connecting' }));
     await act(async () => provider.emit('status', { status: 'connected' }));
@@ -430,15 +420,14 @@ describe('yjs connection: token refusals', () => {
     await act(async () => provider.dropSocket());
     await editLocally(provider);
 
-    // The token expired while no refetch could reach the API: the provider waits for a fresh one, and the same token
-    // refused again counts once.
+    // No refetch reaches the API: the provider waits for a fresh token, and one token refused again counts once.
     for (let i = 0; i < 20; i++) await refuseToken(provider);
     expect(provider.shouldConnect).toBe(false);
     expect(provider.disconnect).not.toHaveBeenCalled();
     // Each refusal asks for a fresh token.
     expect(invalidateQueries).toHaveBeenCalledTimes(20);
 
-    // A fresh token connects the waiting provider. A synced connection resets the count: routine expiry closes never add up.
+    // A fresh token connects the waiting provider, and a sync resets the count: routine expiry closes never add up.
     for (let i = 2; i < 10; i++) {
       await refuseToken(provider);
       await fetchToken(entityId, `token-v${i}`);
@@ -447,7 +436,7 @@ describe('yjs connection: token refusals', () => {
     }
     expect(provider.disconnect).not.toHaveBeenCalled();
 
-    // Five fresh tokens refused in a row, the last one included, stop it for good.
+    // Five fresh tokens refused in a row, the last included, stop the connection for good.
     for (let i = 10; i < 14; i++) {
       await refuseToken(provider);
       await fetchToken(entityId, `token-v${i}`);
@@ -498,7 +487,7 @@ describe('yjs connection: edits the relay has not saved', () => {
       provider.openSocket();
       provider.sendSync(0);
     });
-    // An edit sent before the handshake answer: the relay confirms it, but only the handshake Step2 covers what it lacked.
+    // An edit sent before the handshake answer: only this client's Step2 covers what the relay lacked.
     await editLocally(provider);
     expect(state()?.unsynced).toBe(true);
     await act(async () => provider.receiveStep2());
@@ -522,7 +511,7 @@ describe('yjs connection: edits the relay has not saved', () => {
     await relaySaved(provider);
     expect(state()?.unsynced).toBe(false);
 
-    // An edit made while disconnected: the relay's answer alone proves nothing, the edit travels in this client's Step2.
+    // An edit made while disconnected travels in this client's Step2: the relay's answer alone proves nothing.
     await act(async () => provider.dropSocket());
     await editLocally(provider);
     expect(state()?.unsynced).toBe(true);
@@ -575,7 +564,7 @@ describe('yjs connection: ending for good', () => {
       provider.emit('connection-close', { code, reason: '' }, provider);
   const httpAnswer = (reason: 'deleted' | 'denied' | 'refused') => () => httpHandlers.at(-1)?.onEnd(reason);
 
-  /** Each final answer, by the relay's socket, the HTTP routes or the token route, and the reason its edits are parked under. */
+  /** Each final answer, with the reason the edits park under. */
   const finalAnswers: [string, (mounted: Mounted) => void, 'deleted' | 'denied' | 'refused'][] = [
     ['the relay denies access (4003)', closeWith(4003), 'denied'],
     ['the relay refuses the document (4400)', closeWith(4400), 'refused'],
@@ -610,7 +599,7 @@ describe('yjs connection: ending for good', () => {
       expect(warning).not.toHaveBeenCalled();
       expect(unloadAsks()).toBe(false);
 
-      // Stopped, it never reconnects, and the editor's release lets it go.
+      // A stopped connection never reconnects, and the editor's release lets it go.
       provider.connect.mockClear();
       await act(async () => onlineListener?.(true));
       expect(provider.connect).not.toHaveBeenCalled();
@@ -635,7 +624,7 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
   it('reports the refusal the relay tells the current socket, while the edits keep going to the relay, until a window is written or a handshake tells none', async () => {
     const { provider, state } = await mountConnection();
     await act(async () => provider.openSocket());
-    // Before the socket's Generation, as a peer's broadcast can arrive: the handshake answer tells it again.
+    // Told before the socket's Generation, like a peer's broadcast: the handshake answer tells it again.
     await tell(provider, 1);
     expect(state()?.refusal).toBeNull();
     await announce(provider, 'gen-1');
@@ -660,7 +649,7 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
     expect(state()?.refusal).toBeNull();
     await tell(provider, 1);
 
-    // A reconnect while it holds: the line never goes in between.
+    // A reconnect while the refusal holds: the line never goes in between.
     await reconnect(provider);
     expect(state()?.refusal).toBe('too-large');
     await tell(provider, 1);

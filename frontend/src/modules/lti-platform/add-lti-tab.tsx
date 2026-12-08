@@ -17,7 +17,6 @@ import { Button } from '~/modules/ui/button';
 import { queryClient } from '~/query/query-client';
 import { getChannelRouteParams } from '~/utils/channel-route';
 
-/** Its tab is not on here, and nothing keeps it from being switched on. */
 const isOffered = ({ tab }: LtiTabRow) => !tab.resourceLink?.enabled && !tab.refusal;
 
 interface AddLtiTabMenuProps {
@@ -26,7 +25,6 @@ interface AddLtiTabMenuProps {
   confirm: (row: LtiTabRow) => { title: ReactNode; content: ReactNode };
 }
 
-/** Each LTI tool offered turns the menu into the confirmation that switches its tab on. */
 function AddLtiTabMenu({ channel, rows, confirm }: AddLtiTabMenuProps) {
   const { t } = useTranslation();
   return (
@@ -55,7 +53,7 @@ function AddLtiTabButton({ channel }: { channel: EnrichedChannel }) {
   const offered = rows.filter(isOffered);
   if (!offered.length) return null;
 
-  // Opens the tab only while the person stays on `pathname` and their own tabs hold it: an audience they are outside of leaves it out
+  // Opens the tab only while the person stays on `pathname` and sees the link: an audience can hide it from them
   const openTab = async (link: LtiResourceLink, pathname: string) => {
     const opens = await queryClient.query(ltiResourceLinksQueryOptions(channel)).then(
       ({ results }) => results.some(({ id }) => id === link.id),
@@ -84,7 +82,6 @@ function AddLtiTabButton({ channel }: { channel: EnrichedChannel }) {
   );
 }
 
-/** Ends a channel's tab bar for whoever may switch an LTI tool's tab on there, while an LTI tool they may switch on has none on. */
 export function AddLtiTab({ channel }: { channel: EnrichedChannel }) {
   const can = useCan();
   if (!appConfig.has.ltiPlatform || !can('update', channel.entityType, channel)) return null;

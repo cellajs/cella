@@ -12,7 +12,6 @@ import { TocAside } from '~/modules/page/toc-aside';
 import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/date-short';
 
-/** Render modes: `default` full content, `overview` intro plus child page list, `nodeOnly` child navigation only. */
 export function ViewPage({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const page = useDocPage(slug);

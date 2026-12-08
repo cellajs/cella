@@ -10,7 +10,6 @@ import { type LeaveChannelProps, useLeaveChannel } from '~/modules/memberships/u
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** Confirms leaving `channel`; it closes the dropdown or dialog it renders in once left. */
 function LeaveChannelForm({ channel, redirectPath, callback }: LeaveChannelProps) {
   const overlay = useOverlayClose();
   const { leave, isPending } = useLeaveChannel(channel, {
@@ -25,14 +24,13 @@ function LeaveChannelForm({ channel, redirectPath, callback }: LeaveChannelProps
 }
 
 interface JoinedButtonProps extends LeaveChannelProps {
-  /** Shown after the check ("✓ Admin"); without a role the button reads "Joined". */
+  /** Shown after the check; without a role the button reads "Joined". */
   role?: MembershipBase['role'] | null;
-  /** Hides the label below `xs`. */
   iconOnlyOnPhone?: boolean;
   className?: string;
 }
 
-/** The joined state: its check turns into an X on hover or focus, and a click asks to leave in a popconfirm (a drawer below `sm`). */
+/** Shows the joined state; a click asks to leave in a popconfirm, which is a drawer below `sm`. */
 export function JoinedButton({ role, iconOnlyOnPhone = false, className, ...props }: JoinedButtonProps) {
   const { t } = useTranslation();
   const { channel } = props;

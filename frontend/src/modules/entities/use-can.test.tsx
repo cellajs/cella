@@ -21,7 +21,7 @@ const { useCan } = await import('~/modules/entities/use-can');
 
 type Can = ReturnType<typeof useCan>;
 
-/** The `can` a component gets from `useCan` once these memberships are cached, or while none are. */
+/** The `can` from `useCan` with these memberships cached; with `null`, none are cached. */
 function canWith(memberships: { channelType: string; channelId: string; role: string }[] | null, options?: Parameters<typeof useCan>[0]): Can {
   if (memberships) queryClient.setQueryData(meKeys.memberships, { results: memberships });
   let can: Can | undefined;

@@ -8,7 +8,7 @@ interface LtiToolOriginProps {
   launchOrigins?: string[];
 }
 
-/** Where an LTI tool's launches go, which an approval trusts, and the moment it was added: two of one name differ there. */
+/** Launch hosts and the moment of adding, which tell apart two LTI tools of the same name. */
 export function LtiToolOrigin({ createdAt, launchOrigins }: LtiToolOriginProps) {
   const { t, i18n } = useTranslation();
   const added = new Date(createdAt);

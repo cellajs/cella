@@ -24,7 +24,7 @@ export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['s
   for (const section of menuStructure) {
     const items = byType.get(section.entityType) ?? [];
 
-    // Sub-items are always attached, so unseen badge aggregation has its data for a hidden row too, which shows none.
+    // Even a hidden row, which shows no submenu, gets its sub-items: unseen badge counts read them.
     if (!section.subentityType) {
       const parentIdField = parentIdFieldOf.get(section.entityType);
       const unfiled = parentIdField ? items.filter((item) => !item.membership[parentIdField]) : items;

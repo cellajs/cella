@@ -7,23 +7,20 @@ import { ApiError } from '~/lib/api';
 
 export const yjsTokenKeys = { entity: (entityType: ProductEntityType, entityId: string) => ['yjs', 'token', entityType, entityId] as const };
 
-/** Why the backend refuses a token, which no retry changes: `denied` for a 403 (no edit rights), `deleted` for a 404 (entity gone), else null. */
+/** Why the backend refuses a token for good: `denied` (403, no edit rights) or `deleted` (404, entity gone). */
 export const yjsTokenRefusal = (error: unknown) => {
   if (!(error instanceof ApiError)) return null;
   if (error.status === 404) return 'deleted';
   return error.status === 403 ? 'denied' : null;
 };
 
-/** A rate limit's `Retry-After`, which an earlier retry would only spend; react-query's own backoff for any other failure. */
+/** Waits out a 429's `Retry-After`: an earlier retry only spends the limit. Else react-query's default backoff. */
 const yjsTokenRetryDelay = (count: number, error: unknown) => {
   const seconds = error instanceof ApiError && error.status === 429 ? Number(error.retryAfter) : Number.NaN;
   return seconds > 0 ? seconds * 1000 : Math.min(1000 * 2 ** count, 30_000);
 };
 
-/**
- * The Yjs token for one entity, refreshed before it expires: the connection sends the fresh token on its open socket,
- * where it moves the relay's deadline, and a reconnect carries it.
- */
+/** Each renewed token goes out on the connection's open socket and moves the relay's deadline. */
 export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizationId }: YjsDocScope) =>
   queryOptions({
     queryKey: yjsTokenKeys.entity(entityType, entityId),
@@ -31,9 +28,9 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
       const { token } = await getYjsToken({ path: { tenantId, organizationId }, query: { entityType, entityId }, signal });
       return token;
     },
-    // Each connection's renewal timer fetches a fresh token once this has passed.
+    // Each connection's renewal timer refetches once the token is stale.
     staleTime: yjsTokenRenewMs,
-    // Overrides the app-wide `false`: backgrounded tabs throttle that timer, so refetch on focus when stale.
+    // Overrides the app-wide `false`: browsers throttle the renewal timer in background tabs.
     refetchOnWindowFocus: true,
     retry: (count, error) => !yjsTokenRefusal(error) && count < 3,
     retryDelay: yjsTokenRetryDelay,
@@ -41,7 +38,7 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
     meta: { persist: false, suppressGlobalErrorToast: true },
   });
 
-/** What the server holds of a document that `stateVector` lacks, with the document's generation and the server's state vector. */
+/** Pulls what the server's document holds beyond `stateVector`. */
 export const pullYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocScope, stateVector: Uint8Array) => {
   const body = { entityType, entityId, stateVector: toBase64UrlEncoded(stateVector) };
   const answer = await pullYjsDocument({ path: { tenantId, organizationId }, body });

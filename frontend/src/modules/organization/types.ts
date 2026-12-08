@@ -8,8 +8,5 @@ export type OrganizationsRouteSearchParams = z.infer<typeof organizationsRouteSe
 /** Organization with the ancestor slugs cache enrichment adds. */
 export type EnrichedOrganization = Organization & ChannelEnrichment;
 
-/**
- * An organizations table row; `role` holds the caller's role picked in the table while the change saves. It takes the
- * membership's role type: an app's organization may declare fewer roles than a membership carries.
- */
+/** `role` holds a role the caller picked in the table, while the change saves. */
 export type OrganizationRow = EnrichedOrganization & { role?: MembershipBase['role'] };

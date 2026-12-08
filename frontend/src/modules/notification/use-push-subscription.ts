@@ -15,9 +15,8 @@ const isPushSupported = () =>
   appConfig.has.push && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /**
- * Drops this browser's push subscription in the push service, then on the server, which needs the session. The browser
- * goes first: no push reaches it after that, whatever becomes of the request, and the sender prunes a row whose endpoint
- * is gone. `ready` never resolves without a registered worker (dev), hence `getRegistration`.
+ * Unsubscribes in the browser first: if the server request fails, no push arrives and the sender prunes the row.
+ * `ready` never resolves without a registered worker (dev), hence `getRegistration`.
  */
 export async function disablePushSubscription(): Promise<void> {
   if (!isPushSupported()) return;
@@ -28,10 +27,7 @@ export async function disablePushSubscription(): Promise<void> {
   await unregisterPushSubscription(subscription.endpoint).catch(() => {});
 }
 
-/**
- * This browser's Web Push subscription. `supported` is false when the config flag is off, the browser lacks the APIs, or the
- * deployment serves no VAPID key; `enable` runs the permission prompt, so call it from a user gesture only.
- */
+/** Call `enable` from a user gesture only: it runs the permission prompt. */
 export function usePushSubscription() {
   // Compiler gap: try/finally in the enable and disable handlers.
   'use no memo';

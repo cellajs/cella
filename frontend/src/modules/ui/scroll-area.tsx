@@ -17,12 +17,11 @@ export function ScrollArea({
 }: ScrollAreaPrimitive.Root.Props & {
   viewportRef?: React.RefObject<HTMLDivElement | null>;
   viewportClassName?: string;
-  /** Sets min-width: fit-content on the content. */
+  /** Keeps Base UI's `min-width: fit-content` on the content. */
   horizontalScroll?: boolean;
-  /** Auto-scrolls while a drag nears an edge. */
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   disableTrackClick?: boolean;
-  /** `false` takes the viewport out of the tab order: only for content with its own tab stops, which scroll it already. */
+  /** `false` drops the viewport from the tab order: only for content whose own tab stops scroll it. */
   focusableViewport?: boolean;
 }) {
   const internalViewportRef = React.useRef<HTMLDivElement | null>(null);
@@ -34,8 +33,7 @@ export function ScrollArea({
     return autoScrollForElements({ element: viewportRef.current, ...(axis && { getAllowedAxis: () => axis }) });
   }, [autoScrollOnDrag, viewportRef]);
 
-  // Base UI's content ResizeObserver cannot fire while the content div is height-pinned to 100%, so a subtree
-  // mutation that changes the scrollable size re-dispatches a scroll event to trigger the primitive's recompute.
+  // Base UI's ResizeObserver cannot fire on content pinned to 100% height: a scroll event triggers the recompute
   React.useEffect(() => {
     const viewport = viewportRef.current;
     if (typeof MutationObserver === 'undefined' || !viewport) return;

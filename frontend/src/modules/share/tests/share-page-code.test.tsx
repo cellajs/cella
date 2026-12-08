@@ -27,7 +27,7 @@ vi.mock('@sentry/browser', async (importOriginal) => {
     logger: { ...real.logger, info: sentry.logInfo },
   };
 });
-// The test mode's config names no DSN: this one turns reporting on, and the transport above sends nothing.
+// The test config names no DSN: this DSN turns reporting on, and the transport above sends nothing.
 vi.mock('shared/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
 vi.stubGlobal('__APP_VERSION__', 'test');
 
@@ -72,11 +72,7 @@ const cachedText = () =>
     dehydrate(queryClient, { shouldDehydrateQuery: () => true, shouldDehydrateMutation: () => true }),
   ]);
 
-/**
- * A share code is a bearer secret: whoever holds it reads the row. A code kept in a query or mutation, the stored cache, a
- * monitoring report or a third-party script would hand it to whoever reads the device's storage, the reports or the
- * script's servers.
- */
+/** A share code is a bearer secret: a cache, a monitoring report or a third-party script holding it leaks the row. */
 describe('share page', () => {
   const root = createRoot(document.createElement('div'));
   // Read in `beforeAll`: the runner clears mock calls before each test.
@@ -106,7 +102,7 @@ describe('share page', () => {
     expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
     expect(cachedText()).not.toContain(code);
 
-    // A navigation the SDK records, then an error with no stack that no handler caught: the SDK names the page as its file.
+    // An uncaught error without a stack after a recorded navigation: the SDK names the page as its file.
     window.history.pushState(null, '', pageUrl);
     const error = new Error('Failed in an inline script');
     error.stack = '';

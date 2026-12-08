@@ -11,7 +11,6 @@ import {
   unreferencedRemovedHours,
 } from '~/lib/retention-schedule';
 
-/** A docs table in the page's markdown table style, scrolling inside its own container. */
 function ScheduleTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
@@ -40,7 +39,6 @@ function useDuration() {
   };
 }
 
-/** Each entity type of the hierarchy: its hold after a delete, when its row and its last copy are gone. */
 export function RetentionEntities() {
   const { t } = useTranslation();
   const duration = useDuration();
@@ -95,7 +93,6 @@ export function RetentionEntities() {
   );
 }
 
-/** Each retention rule over a table: its period, what it counts from, when the row and its last copy are gone. */
 export function RetentionRecords() {
   const { t } = useTranslation();
   const duration = useDuration();
@@ -136,7 +133,7 @@ export function RetentionRecords() {
   );
 }
 
-/** Each copy outside the live data and how long the deploy's infra keeps it. */
+/** Copies outside the live data, kept by the deploy's infra. */
 export function RetentionCopies() {
   const { t } = useTranslation();
   const duration = useDuration();

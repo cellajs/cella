@@ -6,7 +6,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/a
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** The way to start for a user without an organization: a create prompt. Below an invitation it takes the invitation row's weight: answering that comes first, and a new organization may duplicate the team's. */
+/** With `hasInvitations`, matches the invitation row's weight: answering the invitation comes first. */
 export function NoOrganizationAlert({ hasInvitations = false }: { hasInvitations?: boolean }) {
   const { t } = useTranslation();
   const createButtonRef = useRef<HTMLButtonElement>(null);
@@ -15,7 +15,7 @@ export function NoOrganizationAlert({ hasInvitations = false }: { hasInvitations
   if (!createOrganization) return null;
 
   return (
-    // No close button: the way to start stays until an organization exists
+    // No close button: the prompt stays until an organization exists
     <Alert className={cn('gap-y-1', !hasInvitations && 'p-4')}>
       <Building2Icon />
       <AlertTitle className="line-clamp-none text-balance">{t('c:no_organization_yet')}</AlertTitle>

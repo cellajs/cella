@@ -4,13 +4,13 @@ import { appConfig } from 'shared';
 import { buildIndex } from '~/modules/docs/helpers/extract-types';
 import { queryClient } from '~/query/query-client';
 
-/** Append the build SHA to a /static URL, so browser and service worker caches roll over per release. */
+/** Appends the build SHA to a /static URL: browser and service worker caches roll over per release. */
 const versionedUrl = (url: string) => `${url}?v=${__APP_VERSION__}`;
 
 /** Where Vite serves the docs JSON that the sdk generates into sdk/gen. */
 const docsBaseUrl = `${appConfig.frontendUrl}/static/docs.gen`;
 
-/** Fetch JSON with Content-Type validation (guards against SPA HTML fallback responses). */
+/** Checks the Content-Type to catch an SPA HTML fallback response. */
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(versionedUrl(url));
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
@@ -41,7 +41,6 @@ export const openApiSpecQueryOptions = queryOptions({
   staleTime: 'static',
 });
 
-/** An item whose extractor returns several keys joins each of those groups. */
 function groupBy<T>(items: T[], getKeys: (item: T) => string | string[]): Record<string, T[]> {
   const result: Record<string, T[]> = {};
   for (const item of items) {
@@ -60,7 +59,6 @@ export const operationsQueryOptions = queryOptions({
   staleTime: 'static',
 });
 
-/** Operations grouped by tag name, derived per observer from the operationsQueryOptions cache. */
 export const operationsByTagQueryOptions = queryOptions({
   ...operationsQueryOptions,
   select: (ops: GenOperationSummary[]) => groupBy(ops, (op) => op.tags),
@@ -72,7 +70,6 @@ export const tagsQueryOptions = queryOptions({
   staleTime: 'static',
 });
 
-/** Tags that hold operations, derived per observer from the tagsQueryOptions cache. */
 export const nonEmptyTagsQueryOptions = queryOptions({
   ...tagsQueryOptions,
   select: (tags: GenTagSummary[]) => tags.filter((tag) => tag.count > 0),
@@ -90,7 +87,6 @@ export const schemasQueryOptions = queryOptions({
   staleTime: 'static',
 });
 
-/** Schemas grouped by schema tag, derived per observer from the schemasQueryOptions cache. */
 export const schemasByTagQueryOptions = queryOptions({
   ...schemasQueryOptions,
   select: (schemas: GenComponentSchema[]) => groupBy(schemas, (schema) => schema.schemaTag),
@@ -109,7 +105,7 @@ export const tagDetailsQueryOptions = (tagName: string) =>
     staleTime: 'static',
   });
 
-/** Loads a tag's details before its section opens; a failure stays silent, and the section's own query fetches again. */
+/** A failed prefetch reports nothing: the section's own query fetches again. */
 export const prefetchTagDetails = (tagName: string) => {
   void queryClient.query(tagDetailsQueryOptions(tagName)).catch(() => {});
 };
@@ -128,7 +124,7 @@ const definitionIndexQueryOptions = (queryKey: readonly string[], file: string) 
 const zodIndexQueryOptions = definitionIndexQueryOptions(docsKeys.zodIndex, 'zod.gen.ts');
 const typesIndexQueryOptions = definitionIndexQueryOptions(docsKeys.typesIndex, 'types.gen.ts');
 
-/** Both definition indexes, fetched in parallel: two `useSuspenseQuery` calls would start the second only once the first resolved. */
+/** Fetches both indexes in parallel: two `useSuspenseQuery` calls would start the second after the first resolved. */
 export function useDefinitionIndexes() {
   const [{ data: zodIndex }, { data: typesIndex }] = useSuspenseQueries({ queries: [zodIndexQueryOptions, typesIndexQueryOptions] });
   return { zodIndex, typesIndex };

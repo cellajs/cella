@@ -8,7 +8,7 @@ import { scheduleIdle } from '~/utils/schedule-idle';
 const pendingDeltas: { channelId: string; productType: ProductEntityType; delta: number }[] = [];
 let flushScheduled = false;
 
-/** Max delay before forcing a flush when the browser never goes idle */
+/** Flushes after this delay when the browser never goes idle. */
 const maxDelayMs = 5000;
 
 export function applyUnseenDelta(channelId: string, productType: ProductEntityType, delta: number) {

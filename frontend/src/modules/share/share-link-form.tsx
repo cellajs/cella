@@ -14,22 +14,18 @@ import { dateShort } from '~/utils/date-short';
 
 interface ShareLinkFormProps {
   row: ShareMarkFields & { id: string; updatedAt: string | null };
-  /** `~share`, resolving to the link and the `updatedAt` of the row it answers; `shareEndsAt` left out keeps the end of a share that runs. */
+  /** `~share`; an absent `shareEndsAt` keeps the end of a running share. */
   share: (shareEndsAt?: string | null) => Promise<HeldLink>;
-  /** `~unshare`. */
   unshare: () => Promise<unknown>;
 }
 
 /** A link with the version of the row it was answered for. */
 type HeldLink = { link: string; updatedAt: string | null };
 
-/** The local calendar day of `date` as a date input reads it. */
+/** The local calendar day of `date`, in the format a date input reads. */
 const inputDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
-/**
- * A member's control of a row's share link: create it with an optional last day, then copy it or end the share. The
- * link lives in this component's state alone; copying it again asks `~share`, which answers the same link.
- */
+/** The link lives in this component's state alone: a later copy asks `~share`, which answers the same link. */
 export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
@@ -47,7 +43,7 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
   const pastDay = lastDay !== '' && lastDay < inputDay(new Date());
   const disabled = pending || !isOnline;
 
-  // The global handler reports a failed request, but for an end that has passed: the dialog shows that itself.
+  // The global handler reports a failed request except a passed end, which the dialog shows itself.
   const run = async (action: () => Promise<unknown>, onPassedEnd?: () => void) => {
     setPending(true);
     await action().catch((error: unknown) => {
@@ -66,14 +62,14 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
     return answer.link;
   };
 
-  // The share ends as the chosen day ends, on this device's clock. Without a day, a share made elsewhere meanwhile keeps its end.
+  // The share ends when the chosen day ends on this device's clock.
   const createLink = () =>
     run(
       () => shareAndHold(lastDay ? new Date(`${lastDay}T23:59:59.999`).toISOString() : undefined),
       () => setLastDay(''),
     );
 
-  // The end the dialog shows goes along: a share that ended meanwhile is refused, never renewed on other terms.
+  // Sends the end the dialog shows: a share that ended meanwhile is refused, never renewed on other terms.
   const copyLink = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
     const shownEnd = row.shareEndsAt;
     return run(

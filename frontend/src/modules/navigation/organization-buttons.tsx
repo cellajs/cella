@@ -41,7 +41,7 @@ function SidebarOrganizationButton({ organization, unseenCount, isActive, isCurr
       onClick={() => onClick(organization, buttonRef)}
       className="relative"
       itemClassName="pb-0"
-      // Its right edge stays put and a longer count grows left: the button clips what passes its edge
+      // The badge grows left from a fixed right edge: the button clips what passes its edge
       badge={unseenCount > 0 && <CountBadge count={unseenCount} className="absolute top-2 left-12 -translate-x-full" />}
     >
       <EntityAvatar
@@ -67,7 +67,7 @@ interface SidebarOrganizationsButtonProps {
   onClick: TriggerNavItemFn;
 }
 
-/** Ends the rail's organizations: the page listing them all, where one is created, hidden or reordered, and the only button there for a user who has none yet. */
+/** Opens the page listing all organizations, the rail's only button for a user who has none yet. */
 function SidebarOrganizationsButton({ isCollapsed, isCurrent, onClick }: SidebarOrganizationsButtonProps) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -78,7 +78,7 @@ function SidebarOrganizationsButton({ isCollapsed, isCurrent, onClick }: Sidebar
       label={t('c:organizations')}
       {...{ isCollapsed, isCurrent }}
       onClick={() => {
-        // A docked menu sheet closes too: its page stands in for an organization's menu sheet
+        // A docked menu sheet closes too: the organizations page stands in for an organization's menu sheet
         closeNavSheet();
         onClick('organizations', buttonRef);
       }}
@@ -90,7 +90,7 @@ function SidebarOrganizationsButton({ isCollapsed, isCurrent, onClick }: Sidebar
           isCurrent && 'outline-primary outline-2 outline-offset-2 group-focus-visible:outline-none',
         )}
       >
-        {/* The nav icons' rendered stroke: theirs is drawn at size-5, this one at size-4 */}
+        {/* Matches the stroke of nav icons drawn at size-5 */}
         <EllipsisIcon className="size-4" strokeWidth={(appConfig.theme.strokeWidth * 5) / 4} />
       </span>
     </SidebarNavButton>
@@ -103,7 +103,6 @@ interface SidebarOrganizationButtonsProps {
   onNavItemClick: TriggerNavItemFn;
 }
 
-/** A rail button per active organization membership in menu order, scrolling on its own once the rail runs out of room, then the organizations page's button. */
 export function SidebarOrganizationButtons({ isCollapsed, onClick, onNavItemClick }: SidebarOrganizationButtonsProps) {
   const user = useUserStore((state) => state.user);
   const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
@@ -115,7 +114,7 @@ export function SidebarOrganizationButtons({ isCollapsed, onClick, onNavItemClic
   const routeOrganizationId = useRouteOrganizationId(organizations);
   const unseenCounts = useOrganizationUnseenCounts(menu);
 
-  // An open menu sheet or the organizations page shows these counts itself: the full menu and the page on their rows, an organization's sheet on its header and sections
+  // The full menu sheet and the organizations page show these counts on their own rows
   const listsCounts = (navSheetOpen === 'menu' && !navSheetOrganizationId) || isOrganizationsPage;
 
   return (

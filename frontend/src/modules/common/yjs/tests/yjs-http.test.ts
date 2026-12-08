@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import type { YjsConnection } from '~/modules/common/yjs/yjs-connections';
 import type { UnsaveableReason, UnsaveableYDocRecord } from '~/query/local-user-db';
 
-/** The browser socket the provider's WebSocket polyfill extends; it records what it sends. */
+/** The browser socket the provider's WebSocket polyfill extends. */
 class FakeSocket {
   static readonly OPEN = 1;
   readonly OPEN = 1;
@@ -40,7 +40,6 @@ class MockProvider {
     providers.push(this);
   }
 
-  /** A connection attempt that opens, as y-websocket makes it: a new socket, 'connecting', then 'connected'. */
   openSocket() {
     this.ws = new this.socketClass('ws://relay');
     this.emit('status', { status: 'connecting' });
@@ -89,7 +88,7 @@ const warning = vi.fn();
 const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
 const fromBase64url = (text: string) => new Uint8Array(Buffer.from(text, 'base64url'));
 
-/** The server's copy of the document, which the mocked routes read and append to, and what each push carried. */
+/** The server's document and generation behind the mocked routes, and the update each push carried. */
 const server = { doc: new Y.Doc(), generation: 'gen-1', pushes: [] as Uint8Array[] };
 const pullYjsDocument = vi.fn(async ({ body }: { body: { stateVector: string } }) => ({
   generation: server.generation,
@@ -137,7 +136,7 @@ vi.mock('~/query/query-client', () => ({
 }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 
-// The real link, recording the connection each one is built for, so a test can hand it a writer.
+// Wraps the real HTTP link and records each connection in `linked`: a test hands the connection a writer.
 const linked: YjsConnection[] = [];
 let http: typeof import('~/modules/common/yjs/yjs-http') | undefined;
 vi.mock('~/modules/common/yjs/yjs-http', () => ({
@@ -155,7 +154,6 @@ const { useYjsConnection } = await import('~/modules/common/yjs/yjs-connections'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The store's writer, as the connection calls it: the proofs it hands on and the documents it parks. */
 const writer = {
   append: vi.fn(),
   prove: vi.fn(async () => {}),
@@ -181,7 +179,6 @@ let counter = 0;
 let visibility: DocumentVisibilityState = 'visible';
 Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
 
-/** Mounts one editor's connection, stored with the mock writer; returns its provider, document and latest hook state. */
 async function mountConnection() {
   const entityId = `doc-${++counter}`;
   let latest: ReturnType<typeof useYjsConnection> = null;

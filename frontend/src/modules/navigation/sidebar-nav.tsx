@@ -15,16 +15,16 @@ import { lazyNamed } from '~/utils/lazy-named';
 const DebugDropdown = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/debug-dropdown'), 'DebugDropdown') : () => null;
 
 const { sidebarTextLabels } = appConfig.theme.navigation;
-// The widths tailwind.css sets, for the inline width variables below.
+// Widths that tailwind.css sets
 const expandedWidth = 'var(--container-sidebar)';
 const collapsedWidth = 'var(--container-sidebar-collapsed)';
 const navSheetWidth = 'var(--container-nav-sheet)';
 
 const isMenuPerOrganization = appConfig.navigation.menu === 'perOrganization';
 
-// With a menu per organization the app icon heads their buttons, which stand in for the menu button and its unseen count
+// With a menu per organization the app icon heads the organization buttons, which stand in for the menu button
 const leadNavItems: NavItem[] = isMenuPerOrganization ? navItems.filter((item: NavItem) => item.id === 'home') : [];
-// The bar's buttons in their order, less the two that lead and the rail draw; an item of type footer goes to the foot
+// Without home and menu: home leads, and the organization buttons stand in for the menu
 const barIds = barItemIds.filter((id) => !(isMenuPerOrganization && (id === 'home' || id === 'menu')));
 const isFooterId = (id: NavItemId) => navItems.some((item: NavItem) => item.id === id && item.type === 'footer');
 const mainNavItems = barNavItemsFor(
@@ -51,7 +51,6 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
   const isExpanded = sidebarTextLabels && isDesktop && !navSheetOpen;
   const isOverlay = !isDesktop || !keepNavOpen;
 
-  // The spacer includes the sheet width when the sheet is open and not overlaying.
   const sidebarWidth = isExpanded ? expandedWidth : collapsedWidth;
   const spacerWidth = isOverlay
     ? sidebarTextLabels && isDesktop
@@ -90,7 +89,7 @@ export function SidebarNav({ onNavItemClick, onOrganizationClick }: SidebarNavPr
         <FocusTarget target="sidebar" />
         <div className="relative flex h-full">
           <div className="flex h-full w-(--sidebar-width) flex-col overflow-hidden transition-[width] duration-200 ease-linear">
-            {/* Only the organization buttons scroll, so the buttons under them stay in view */}
+            {/* Only the organization buttons scroll: the buttons under them stay in view */}
             <SidebarContent className="gap-0 overflow-hidden">
               {isMenuPerOrganization && (
                 <>

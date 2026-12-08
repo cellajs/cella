@@ -18,7 +18,7 @@ const ChannelInvitationsList = lazyNamed(() => import('~/modules/memberships/cha
 const hasIncluded = (channel: EnrichedChannel): channel is EnrichedChannel & Pick<Organization, 'included'> => 'included' in channel;
 const countsOf = (channel?: EnrichedChannel) => (channel && hasIncluded(channel) ? channel.included.counts : undefined);
 
-/** The channel's cached detail, read without a fetch of its own: the detail refetch after a membership change rerenders it. */
+/** Starts no fetch: the detail refetch after a membership change updates this value. */
 function useCachedDetail({ entityType, id }: EnrichedChannel) {
   const queryKey = getEntityQueryKeys(entityType).detail.byId(id);
   const keyHash = hashKey(queryKey);
@@ -52,7 +52,7 @@ function openChannelInvitationsSheet(channel: EnrichedChannel, triggerRef: Trigg
 export function ChannelInvitationsCount({ channel }: { channel: EnrichedChannel }) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // The prop is the row the bar was opened with, so an open sheet takes its count from the cached detail
+  // `channel` is the row the bar opened with: an open sheet reads its current count from the cached detail
   const counts = countsOf(useCachedDetail(channel)) ?? countsOf(channel);
 
   const pending = counts?.membership?.pending;

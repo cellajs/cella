@@ -2,7 +2,7 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 
 const scopeSegments = /\/(tenant|organization)s\/\{\1Id\}/g;
 
-/** An operation path with the tenant and organization segments most paths repeat cut to `/t…/{t…Id}/o…/{o…Id}`; assistive technology reads it whole. */
+/** Shortens the tenant and organization segments; assistive technology reads the full path. */
 export function ShortPath({ path }: { path: string }) {
   const shortPath = path.replace(scopeSegments, (_, name: string) => `/${name[0]}…/{${name[0]}…Id}`);
 
