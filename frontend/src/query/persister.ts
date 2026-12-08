@@ -11,13 +11,13 @@ import { noteCacheChange, trackCacheWrite } from '~/query/cache-written';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
 import { isPending } from '~/query/offline/mutation-queue';
 import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/offline/mutation-variables';
-import { isBundleStale, markBundleStale } from '~/query/schema-version-guard';
+import { isReleaseStale, markReleaseStale } from '~/query/schema-version-guard';
 import { onPageHide } from '~/utils/on-page-hide';
 
 type DehydratedQuery = DehydratedState['queries'][number];
 type DehydratedMutation = DehydratedState['mutations'][number];
 
-/** Upgrades stored mutations to this bundle's variables shape; a mutation that cannot be upgraded is dropped. */
+/** A stored queue with each mutation in the variables shape this release reads; one that cannot get there is left out. */
 const inCurrentShape = (mutations: DehydratedMutation[]): DehydratedMutation[] =>
   mutations.flatMap((mutation) => upgradePersistedMutation(mutation) ?? []);
 
@@ -70,7 +70,7 @@ function getTabSessionId(): string {
 const tabSessionId = getTabSessionId();
 const hasWebLocks = typeof navigator !== 'undefined' && 'locks' in navigator;
 
-/** Tabs of every bundle version lock and query this name, so it never changes. */
+/** Every release's tabs lock and query this name, so it never changes. */
 const tabLockPrefix = `${sharedNamePrefix}-tab-open:`;
 
 /** Holds this tab's lock until the tab closes: other tabs' restore reads it as this tab being open. */
@@ -139,13 +139,13 @@ function queueChanged(mutations: DehydratedMutation[]): boolean {
   return changed;
 }
 
-/** A missing `clientCacheVersion` counts as this bundle's; a string counts as older than any number. */
+/** The stored cache version: a missing one is this release's, and a string, from before the versions were numbered, is older than any. */
 function storedCacheVersion({ clientCacheVersion }: PersistedMetaRecord): number {
   if (clientCacheVersion === undefined) return appConfig.clientCacheVersion;
   return typeof clientCacheVersion === 'number' ? clientCacheVersion : 0;
 }
 
-/** Whether a newer bundle wrote the stored cache. */
+/** Whether a newer release wrote the stored cache: its cache version or its lens pointer is ahead of this release's. */
 const isStoreAhead = (meta: PersistedMetaRecord): boolean =>
   storedCacheVersion(meta) > appConfig.clientCacheVersion || (meta.schemaVersion ?? currentSchemaVersion) > currentSchemaVersion;
 
@@ -173,7 +173,7 @@ async function migrateCacheToCurrent(db: LocalUserDatabase, fromVersion: number)
     if (rewritten.length > 0) await db.queries.bulkPut(rewritten);
   }
 
-  // The variables upgrade runs first, for the lenses to find the rows under the keys this bundle reads.
+  // Each tab's queue migrates too, after the variables upgrade. The lenses then find the rows under the keys this release reads.
   const mutationRecords = await db.meta.where('key').startsWith(mutationRecordPrefix).toArray();
   for (const record of mutationRecords) {
     await db.meta.put({ ...record, mutations: migrateMutations(inCurrentShape(record.mutations ?? []), fromVersion) });
@@ -206,7 +206,7 @@ async function flush(): Promise<boolean> {
   queueWriteArmed = false;
   if (!client) return false;
 
-  if (isBundleStale()) return false;
+  if (isReleaseStale()) return false;
 
   const db = getLocalUserDb();
   if (!db) return false;
@@ -214,11 +214,11 @@ async function flush(): Promise<boolean> {
   if (restoredEpoch !== epoch) return false;
 
   try {
-    // A newer bundle may have written the store since boot: its broadcast can lose the race to the first write.
+    // A newer release may have written the store since this one booted; the broadcast can lose the race to the first write.
     const existing = await db.meta.get(cacheKey);
     if (existing && isStoreAhead(existing)) {
-      markBundleStale();
-      console.debug('[QueryPersister] A newer bundle wrote the store, persisting disabled');
+      markReleaseStale();
+      console.debug('[QueryPersister] A newer release wrote the store, persisting disabled');
       return false;
     }
 
@@ -343,9 +343,9 @@ export const persister = {
       let meta = await db.meta.get(cacheKey);
       if (!meta) return restored();
 
-      // A newer tab or a rollback deploy wrote the store: this bundle stops persisting and reads none of it.
+      // A newer tab or a rollback deploy wrote the store: this release stops persisting and reads none of it.
       if (isStoreAhead(meta)) {
-        markBundleStale();
+        markReleaseStale();
         return undefined;
       }
 
@@ -355,7 +355,7 @@ export const persister = {
         meta = (await db.meta.get(cacheKey)) ?? meta;
       }
 
-      // A lens pointer behind the bundle upgrades the rows and queued mutations; a missing pointer counts as current.
+      // A lens pointer behind the release upgrades the rows and queued mutations; a missing one seeds current.
       if ((meta.schemaVersion ?? currentSchemaVersion) < currentSchemaVersion) {
         await withMigrationLock(async () => {
           // Re-read after acquiring the lock; another tab may have migrated.

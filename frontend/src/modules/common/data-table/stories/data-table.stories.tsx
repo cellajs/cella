@@ -55,7 +55,9 @@ export const Rows: Story = {
     currentRowKey: 'r2',
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('First row')).toBeVisible();
+    const cell = await within(canvasElement).findByText('First row');
+    // The rows arrive at opacity 0 and fade in over 150 ms.
+    await waitFor(() => expect(cell).toBeVisible());
   },
 };
 

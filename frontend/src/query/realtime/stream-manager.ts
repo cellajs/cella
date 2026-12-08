@@ -118,7 +118,7 @@ function applySyncHealth(health: SyncHealth): void {
   setSyncWorkerAway(health.workerAway);
 }
 
-/** Drops a frame this bundle cannot read: a newer server or leader tab may send a product type unknown here. */
+/** A frame this release cannot read, such as one a newer server or leader tab sends with a product type this release lacks, is dropped. */
 function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal'): T | null {
   const result = schema.safeParse(value);
   if (result.success) return result.data;

@@ -48,7 +48,7 @@ export function entityIdsOf(variables: unknown): string[] {
 
 export const deletedIdsOf = (variables: unknown): string[] => (isRecord(variables) ? idsIn(rowsIn(variables.rows)) : []);
 
-/** Rewrites variables an older bundle queued into the current shape; returns null when it cannot read them. */
+/** Rewrites variables an older release queued into the shape the mutation reads now; null when it cannot. */
 type VariablesUpgrade = (variables: unknown, fromVersion: number) => unknown;
 
 const versions = new Map<string, { version: number; upgrade: VariablesUpgrade }>();
@@ -69,7 +69,7 @@ const stamped = (mutation: StoredMutation, variablesVersion: number): StoredMuta
   meta: { ...mutation.meta, variablesVersion },
 });
 
-/** A mutation without a stamp was issued by this bundle; a restored one keeps the stamp of the shape it holds. */
+/** Stamps a queued mutation this release issued with its key's current version for the persister; one from a restore keeps the stamp of the shape it holds. */
 export const withVariablesVersion = (mutation: StoredMutation): StoredMutation =>
   mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
 
@@ -79,7 +79,11 @@ export const hasStx = (variables: unknown): boolean => isRecord(variables) && is
 /** Reads the `replayed` stx flag, which the query client sets when the mutation pauses. */
 export const isReplayed = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx) && variables.stx.replayed === true;
 
-/** Returns null to drop a mutation the upgrade cannot read or a newer bundle wrote: `mutationFn` would misread it. */
+/**
+ * Brings one mutation of a restored queue to the shape this release reads, before it is hydrated. One the upgrade does not know or throws
+ * on, and one a newer release stored (a rollback), is dropped: replayed as it is, its `mutationFn` would misread it.
+ * @returns The mutation to hydrate, carrying the stamp of its shape, or null when it was dropped.
+ */
 export function upgradePersistedMutation(mutation: StoredMutation): StoredMutation | null {
   const stored = mutation.meta?.variablesVersion ?? 1;
   const registered = versions.get(versionKey(mutation.mutationKey));

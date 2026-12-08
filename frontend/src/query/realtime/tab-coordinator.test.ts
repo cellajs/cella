@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/realtime/tab-coordinator';
 
 vi.mock('shared/schema-evolution', () => ({ currentSchemaVersion: 1 }));
-vi.mock('~/query/schema-version-guard', () => ({ markBundleStale: vi.fn() }));
+vi.mock('~/query/schema-version-guard', () => ({ markReleaseStale: vi.fn() }));
 
 /** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
 class FakeLocks {

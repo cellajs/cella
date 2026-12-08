@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import { currentSchemaVersion } from 'shared/schema-evolution';
 import { createStore } from 'zustand/vanilla';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
-import { markBundleStale } from '~/query/schema-version-guard';
+import { markReleaseStale } from '~/query/schema-version-guard';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
 const leaderLockName = `${sharedNamePrefix}-tab-leader`;
@@ -24,7 +24,7 @@ export type LeaderMessage =
   | { type: 'catchup'; response: CatchUpMyStreamResponse }
   | { type: 'sync-health'; health: SyncHealth };
 
-/** The versions a tab's bundle stores the cache under, posted when the tab opens. */
+/** What a tab says as it opens, and again to an older tab that opens after it: the versions its release stores the cache under. */
 interface TabAnnouncement {
   type: 'tab-announcement';
   schemaVersion: number;
@@ -73,7 +73,7 @@ export async function initTabCoordinator(): Promise<void> {
       broadcastChannel = new BroadcastChannel(channelName);
       broadcastChannel.onmessage = handleBroadcastMessage;
       console.debug('[TabCoordinator] BroadcastChannel initialized');
-      // Tabs running another bundle learn of the skew, and the leader answers with the health of its stream.
+      // Tabs running another release learn of the skew, and the leader answers with the health of its stream.
       broadcastChannel.postMessage(announcement);
     }
 
@@ -163,8 +163,8 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   if (message.type === 'tab-announcement') {
     const { schemaVersion, cacheVersion } = message;
     if (schemaVersion > currentSchemaVersion || cacheVersion > appConfig.clientCacheVersion) {
-      // A newer bundle runs in another tab: stop persisting and look for its update.
-      markBundleStale();
+      // A newer release runs in another tab: stop persisting and look for its update (schema-version-guard).
+      markReleaseStale();
     } else if (schemaVersion < currentSchemaVersion || cacheVersion < appConfig.clientCacheVersion) {
       // An older tab announced itself after this tab booted: announce again so the older tab learns.
       broadcastChannel?.postMessage(announcement);
