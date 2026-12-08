@@ -24,6 +24,13 @@ const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
 /** Updates of a request that failed for a reason no row names: each is sent on its own. */
 const sendAlone = new WeakSet<object>();
 
+/** The fields of a queued update that a later update folded into its request names too, keyed on the earlier one's variables. */
+const overwritten = new WeakMap<object, Set<string>>();
+
+/** Whether a later edit of the same request named this field of a queued update: the answer then holds that edit's outcome. */
+export const isOverwrittenInFold = (variables: unknown, field: string): boolean =>
+  isRecord(variables) && (overwritten.get(variables)?.has(field) ?? false);
+
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
   many: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
@@ -75,6 +82,11 @@ function collectRun<TOps>(
     allBatchable = allBatchable && batchable(folded.ops);
     entry.item = { id: update.id, ops: folded.ops, stx: { ...update.stx, fieldTimestamps: folded.fieldTimestamps } };
     entry.fieldTimestamps = folded.fieldTimestamps;
+    for (const member of entry.members) {
+      const fields = overwritten.get(member) ?? new Set<string>();
+      for (const field of Object.keys(update.ops)) fields.add(field);
+      overwritten.set(member, fields);
+    }
     entry.members.push(queued);
   }
   return [...run.values()];

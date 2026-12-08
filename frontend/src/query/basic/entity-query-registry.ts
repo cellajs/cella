@@ -36,12 +36,13 @@ export function rowOutsideRange(rows: ItemData[], { afterSeq, untilSeq, afterId 
 }
 
 /**
- * Fetches one sequence range for catchup, optionally narrowed to a subtree. `query` holds the range and the chunk size,
- * ready to spread whole into the product's list request: a reader of every row also sends `afterId` in it.
+ * Fetches one sequence range of the organization. `query` holds the range and the chunk size, ready to spread whole into
+ * the product's list request: a reader of every row also sends `afterId` in it.
  */
 type RangeFetch = (request: {
   organizationId: string;
   tenantId: string;
+  /** Narrows the read to the channel's subtree, as a channel export reads it; a sync read never narrows. */
   channelId?: string;
   query: SeqRange & { maxPageSize: number };
 }) => Promise<{ results: ItemData[]; totalSize: number }>;

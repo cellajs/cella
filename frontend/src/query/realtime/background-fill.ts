@@ -1,6 +1,6 @@
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { buildEntitySyncQueries } from '~/entity-sync-queries.app';
-import { type ApiError, isRateLimited } from '~/lib/api';
+import type { ApiError } from '~/lib/api';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import type { UserMenuItem } from '~/modules/me/types';
@@ -55,19 +55,12 @@ export async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   console.debug(`[BackgroundFill] Complete: ${highPriority.length} high-priority, ${lowPriority.length} low-priority`);
 }
 
-/**
- * Syncs one item while the read budget leaves the user their share, else once its window ends. A read refused all the
- * same, as other tabs and devices spend the budget too, books the budget as spent until its `Retry-After`, and the item
- * is tried once more after that.
- */
+/** Syncs one item while the read budget leaves the user their share, else once its window ends. */
 async function syncWithinBudget(item: UserMenuItem, signal: AbortSignal): Promise<void> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const wait = msUntilBudget('read', userReadShare);
-    if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read budget`);
-    await waitFor(wait);
-    if (signal.aborted) return;
-    if (!(await syncMenuItem(item))) return;
-  }
+  const wait = msUntilBudget('read', userReadShare);
+  if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read budget`);
+  await waitFor(wait);
+  if (!signal.aborted) await syncMenuItem(item);
 }
 
 /** A members list (`['member', 'list', …]`) or an invitations list (the same behind `'invites'`): a channel's people. */
@@ -78,10 +71,9 @@ const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.
  * marked for a refetch, and a fresh one is left to catchup. Any other query, and a product list of an `opaque` scope,
  * reads with `staleTime: 'static'`, which fetches only a cold entry: a list that goes stale by time, such as the members
  * list, or one every catchup marks would otherwise fetch again on every stream-live event.
- * @returns Whether a rate limit refused a read.
  */
-async function syncMenuItem(item: UserMenuItem): Promise<boolean> {
-  if (item.membership.hidden) return false;
+async function syncMenuItem(item: UserMenuItem): Promise<void> {
+  if (item.membership.hidden) return;
 
   const { organizationId } = item.membership;
   // A channel's members and invitations answer 403 to a user whose roles read none of its people.
@@ -94,7 +86,7 @@ async function syncMenuItem(item: UserMenuItem): Promise<boolean> {
     currentOrganizationId: organizationId,
   }).filter((source) => readsPeople || !listsPeople(source.queryKey));
 
-  const results = await Promise.allSettled(
+  await Promise.allSettled(
     queries.map(async (source) => {
       // The queries differ in key and data types, which no single options type holds: one cast to the call shapes, the `in` check picks the call.
       const productType = productTypeOf(source.queryKey);
@@ -103,8 +95,6 @@ async function syncMenuItem(item: UserMenuItem): Promise<boolean> {
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
   );
-
-  return results.some((result) => result.status === 'rejected' && isRateLimited(result.reason));
 }
 
 /** Parent items come before their submenu items. */

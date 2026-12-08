@@ -3,11 +3,13 @@ import i18n from 'i18next';
 import { hlcSourceOf } from 'shared/sync/hlc';
 import { isRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { isOverwrittenInFold } from '~/query/offline/batched-update';
 import { isReplayed, queuedUpdateOf } from '~/query/offline/mutation-variables';
 
 /**
  * The scalar fields a replayed update sent that the stored row holds from another writer: stamped by another source,
- * with another value. A later edit of the same tab, which a folded request sent in its place, is no loss.
+ * with another value. A field a later edit of the same request named is that edit's to judge: set back to the stored
+ * value, it writes nothing and the row keeps the stamp it had.
  */
 function lostFieldsOf(variables: unknown, data: unknown): string[] {
   const queued = isReplayed(variables) ? queuedUpdateOf(variables) : null;
@@ -18,7 +20,8 @@ function lostFieldsOf(variables: unknown, data: unknown): string[] {
     return typeof kept !== 'string' || hlcSourceOf(kept) !== hlcSourceOf(stamp);
   };
   return Object.entries(queued.fieldTimestamps)
-    .filter(([field, stamp]) => field in data && fromAnotherSource(field, stamp) && hashKey([data[field]]) !== hashKey([queued.ops[field]]))
+    .filter(([field]) => field in data && !isOverwrittenInFold(variables, field))
+    .filter(([field, stamp]) => fromAnotherSource(field, stamp) && hashKey([data[field]]) !== hashKey([queued.ops[field]]))
     .map(([field]) => field);
 }
 

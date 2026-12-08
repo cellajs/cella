@@ -41,7 +41,7 @@ vi.mock('~/query/realtime/membership-ops', () => ({
   invalidateMemberQueries: (organizationId: string) => invalidateMemberQueries(organizationId),
 }));
 // The deleted project is not on screen: the marks wait for the lists to be opened.
-vi.mock('~/query/realtime/sync-priority', () => ({ isViewingChannel: () => false }));
+vi.mock('~/query/realtime/sync-priority', () => ({ isViewingPath: () => false }));
 vi.mock('~/query/offline/hlc', () => ({ sourceId: 'test-source' }));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 

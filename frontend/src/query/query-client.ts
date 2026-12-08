@@ -1,6 +1,7 @@
 import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';
-import type { ApiError, NetworkError } from '~/lib/api';
+import { ApiError, type NetworkError } from '~/lib/api';
+import { onReadsHeld } from '~/lib/reported-budgets';
 import { productTypeOf } from '~/query/cache-migration';
 import { reportLostReplay } from '~/query/offline/lost-replays';
 import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/offline/network-retry';
@@ -9,6 +10,12 @@ import type { QueryMeta } from '~/query/react-query';
 // Lazy import breaks the cycle query-client -> on-error -> end-session -> query-client; a static import makes HMR re-evaluation hit a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
   import('~/query/on-error').then(({ onError }) => onError(error, meta));
+
+// Reads held for the read budget show their wait in a toast, once per budget window.
+onReadsHeld((heldMs) => {
+  const refusal = new ApiError({ status: 429, type: 'too_many_requests', severity: 'warn', retryAfter: Math.ceil(heldMs / 1000) });
+  void handleError(refusal, undefined);
+});
 
 /** How long a query counts as fresh while online. */
 export const defaultStaleTime = 30 * 1000;

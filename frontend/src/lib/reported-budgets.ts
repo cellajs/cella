@@ -1,4 +1,4 @@
-import { isRateLimited } from '~/lib/api';
+import { pause } from '~/utils/wait-for';
 
 export { userReadShare } from 'shared/sync/sync-pace';
 
@@ -48,5 +48,26 @@ export const msUntilBudget = (policy: string, share: number) => {
   return msLeft;
 };
 
-/** Whether `error` is a refusal by the read budget, which the API client books before it throws; false for one by a route's own limiter. */
-export const isReadBudgetRefusal = (error: unknown) => isRateLimited(error) && msUntilBudget('read', 0) > 0;
+let reportHeld: (heldMs: number) => void = () => {};
+/** The end of the budget window whose hold was reported. */
+let reportedUntil = 0;
+
+/** Sets what hears that reads are held: once per budget window, with the wait in ms. */
+export const onReadsHeld = (listener: (heldMs: number) => void) => {
+  reportHeld = listener;
+};
+
+/**
+ * Waits while the read budget is spent, until its window ends; nothing while it has reads left. Every read waits here,
+ * so no caller handles the budget's refusal.
+ * @throws the signal's reason once it aborts.
+ */
+export async function untilReadBudget(signal?: AbortSignal): Promise<void> {
+  for (let heldMs = msUntilBudget('read', 0); heldMs > 0; heldMs = msUntilBudget('read', 0)) {
+    if (Date.now() >= reportedUntil) {
+      reportedUntil = Date.now() + heldMs;
+      reportHeld(heldMs);
+    }
+    await pause(heldMs, signal);
+  }
+}

@@ -134,7 +134,7 @@ describe('a frame past the row cap', () => {
 
     expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25), tombstones: false }]);
     expect(invalidateEntityDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
-    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', [null], false);
+    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], false);
 
     vi.clearAllMocks();
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: null } }));
@@ -142,7 +142,7 @@ describe('a frame past the row cap', () => {
 
     expect(removed).toHaveLength(1);
     expect(invalidateEntityDetail).not.toHaveBeenCalled();
-    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', [null], true);
+    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], true);
     // No channel on the frame: the organization's.
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1');
   });

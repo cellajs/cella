@@ -59,7 +59,7 @@ vi.mock('~/query/basic/org-tenant-ids', () => ({
 vi.mock('~/query/realtime/sync-priority', () => ({
   // Viewing tier by default, so catchup flushes inline through the fetch prioritizer.
   getSyncTier: vi.fn(() => ({ min: 0, max: 0 })),
-  isViewingChannel: () => true,
+  isViewingPath: () => true,
 }));
 
 // The real fetch prioritizer runs as the single fetch path; only its outward boundaries are mocked.
@@ -96,7 +96,6 @@ beforeEach(() => syncStore.getState().markCaughtUp());
 const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   organizationId: 'org-1',
   tenantId: 'tenant-1',
-  channelId: undefined,
   query: { afterSeq, untilSeq, maxPageSize: syncChunkSize },
 });
 
@@ -523,5 +522,35 @@ describe('catchup processor: a new generation', () => {
     expect(refetchDueAt).not.toBeNull();
     expect((refetchDueAt ?? 0) - before).toBeGreaterThanOrEqual(10_000);
     vi.restoreAllMocks();
+  });
+});
+
+// A range read names only the rows that changed: the rows of a channel joined while away never reached a cached list that spans homes.
+describe('catchup after a membership was gained while away', () => {
+  afterEach(() => {
+    queryClient.clear();
+    syncStore.getState().reset();
+    vi.clearAllMocks();
+  });
+
+  it('refetches the cached lists of its organization', async () => {
+    const { meKeys } = await import('~/modules/me/query');
+    const keys = createEntityKeys<Record<string, never>>('attachment');
+    registerEntityQueryKeys('attachment', keys);
+    const memberships = (...channelIds: string[]) => ({
+      results: channelIds.map((channelId) => ({ organizationId: 'org-1', channelId })),
+      totalSize: channelIds.length,
+    });
+    queryClient.setQueryData(meKeys.memberships, memberships('org-1'));
+    vi.mocked(fetchMemberships).mockImplementationOnce(async () => {
+      queryClient.setQueryData(meKeys.memberships, memberships('org-1', 'project-1'));
+    });
+    const { listFetch, unsubscribe } = observeList(keys.list.org('org-1'));
+    await vi.waitFor(() => expect(listFetch).toHaveBeenCalledOnce());
+
+    await processStreamCatchup({ organizations: {}, views: [], generation: 1 });
+
+    await vi.waitFor(() => expect(listFetch).toHaveBeenCalledTimes(2));
+    unsubscribe();
   });
 });

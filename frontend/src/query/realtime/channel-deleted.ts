@@ -70,9 +70,11 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
   if (!subjectId && syncStore.getState().refetchDueAt !== null) return;
 
   const productTypes = productTypesBelowChannels();
+  // The channel's id stands for the path of the rows it held: its ancestors are not read here.
+  const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;
   for (const productType of productTypes) {
     invalidateEmbeddingHosts(productType, organizationId);
-    invalidateUndelivered(productType, organizationId, [subjectId ?? null], false);
+    invalidateUndelivered(productType, organizationId, [path], false);
   }
 
   // A delete missed while away leaves the unseen recount and the memberships to the catchup that reported it.

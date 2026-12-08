@@ -43,7 +43,7 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   };
 }
 
-/** A channel's update: the answer replaces the row in the lists and in its detail. */
+/** A channel's update: the answer replaces the row in the lists and in its detail. Its `channel.updated` signal refetches the rest, in the writer's tab too. */
 export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
   queryClient: QueryClient,
   entityType: ChannelEntityType,
@@ -59,7 +59,6 @@ export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
       // Directly update detail cache so beforeLoad doesn't use stale slug for URL rewrite
       queryClient.setQueryData(keys.detail.byId(updated.id), updated);
     },
-    onSettled: () => invalidateIfLastMutation(queryClient, keys.all, keys.list.base),
   };
 }
 

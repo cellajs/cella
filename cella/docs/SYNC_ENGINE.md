@@ -71,7 +71,7 @@ The stream carries two kinds of frame ('announcements'): `change` or `signal`.
 | Sent to | Subscribers who may read the row | One user, or the readers of a row |
 | Missed while away | Catchup fetches the sequence gap | Catchup compares a **versioned** signal's version and runs its handler once. An **ephemeral** one is gone |
 
-A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them.
+A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them. A signal may name the request whose write it is about. The tab that made that request and holds its answer skips the signal.
 
 The rows below a deleted channel leave by cascade and get no change of their own. In their place, the delete sends one `channel.deleted` to the readers of the deleted channel. It covers the channels inside it too.
 
@@ -146,10 +146,9 @@ The `error` names why the server ends the stream. A stream ended for good still 
 
 ### Fetch prioritization
 
-The client queues each range fetch. The fetch's channel tier decides when they go out:
+The client queues each range fetch. Whether its rows are on screen decides when it goes out:
 
-- **Viewed:** at once.
-- **Muted or hidden:** when it is opened.
+- **On screen:** at once.
 - **Any other:** in the background.
 
 One range fetch per product type and organization runs at a time. Changes announced meanwhile join the next one. After a [rebuild of the books](#what-happens-when), the client refetches through the same tiers.

@@ -40,7 +40,7 @@ const isTransient = (error: unknown) =>
 
 const retryAfterMs = (error: unknown) => {
   const seconds = error instanceof ApiError ? Number(error.retryAfter) : Number.NaN;
-  return Math.max(seconds > 0 ? seconds * 1000 : fallbackRetryMs, msUntilBudget('read', 0));
+  return seconds > 0 ? seconds * 1000 : fallbackRetryMs;
 };
 
 /** One request of a read, after the user's share of the read budget, again after a rate limit, a gateway error or a lost connection. */

@@ -7,12 +7,10 @@ import { isDebugMode } from '~/env';
 import { cacheWriteKvStorage } from '~/query/idb-kv-storage';
 
 interface OrgSyncState {
-  /** Org-slot cursors by entity type. */
+  /** Cursors by product type. */
   seqs: Record<string, number>;
   /** Versions of the organization's versioned signals by type, as the last catchup returned them; absent in a store persisted before them. */
   signals?: Record<string, number>;
-  /** Cursors of the channels below the organization, by channel id and then entity type. */
-  channels: Record<string, Record<string, number>>;
 }
 
 type CatchupView = NonNullable<CatchUpMyStreamData['body']['views']>[number];
@@ -58,12 +56,6 @@ interface SyncStoreState {
    * read before a version taken here sets it back, and the signal runs at most twice more: nothing is lost.
    */
   noteHeardSignal: (organizationId: string, type: string, version: number) => void;
-  setChannelSeq: (organizationId: string, channelId: string, entityType: ProductEntityType, seq: number) => void;
-  getChannelSeq: (organizationId: string, channelId: string, entityType: ProductEntityType) => number;
-  /** How far a scope has read: the further of the organization's cursor, which catchup moves, and its channel's, which the stream's ranges move. */
-  getScopeSeq: (organizationId: string, channelId: string | null | undefined, entityType: ProductEntityType) => number;
-  /** Moves the cursor of a scope's channel, or the organization's for a scope without one. */
-  setScopeSeq: (organizationId: string, channelId: string | null | undefined, entityType: ProductEntityType, seq: number) => void;
   /** Build the view-driven catchup body: one org view per (org, entityType). */
   getCatchupViews: (entityTypes: readonly ProductEntityType[]) => CatchupView[];
   reset: () => void;
@@ -80,23 +72,22 @@ const initStore: Pick<SyncStoreState, 'generation' | 'caughtUpAt' | 'refetchDueA
 const maxCatchupViews = 256;
 
 /**
- * Puts every org and channel cursor back at 0 and records when the synced cache refetches. Signal versions stay: across
+ * Puts every cursor back at 0 and records when the synced cache refetches. Signal versions stay: across
  * an absence they only count up, so the next catchup runs only the handlers of signals sent meanwhile.
  */
 function resetCursors(state: Pick<SyncStoreState, 'orgs' | 'refetchDueAt'>, refetchDueAt: number): void {
   for (const org of Object.values(state.orgs)) {
     for (const entityType of Object.keys(org.seqs)) org.seqs[entityType] = 0;
-    org.channels = {};
   }
   state.refetchDueAt = refetchDueAt;
 }
 
 function ensureOrg(orgs: Record<string, OrgSyncState>, organizationId: string): OrgSyncState {
-  orgs[organizationId] ??= { seqs: {}, channels: {}, signals: {} };
+  orgs[organizationId] ??= { seqs: {}, signals: {} };
   return orgs[organizationId];
 }
 
-/** This user's sync cursors, persisted: the org and channel sequences. */
+/** This user's sync cursors, persisted: one sequence per organization and product type. */
 export const syncStore = createStore<SyncStoreState>()(
   devtools(
     persist(
@@ -161,26 +152,6 @@ export const syncStore = createStore<SyncStoreState>()(
             org.signals[type] = version;
           }),
 
-        // Org-homed channel views arrive with channelId === organizationId live but at org level in catchup; both normalize to the org slot so they share one caught-up cursor.
-        setChannelSeq: (organizationId, channelId, entityType, seq) =>
-          set((state) => {
-            const org = ensureOrg(state.orgs, organizationId);
-            if (channelId === organizationId) {
-              org.seqs[entityType] = seq;
-              return;
-            }
-            org.channels[channelId] ??= {};
-            org.channels[channelId][entityType] = seq;
-          }),
-        getChannelSeq: (organizationId, channelId, entityType) =>
-          channelId === organizationId
-            ? (get().orgs[organizationId]?.seqs[entityType] ?? 0)
-            : (get().orgs[organizationId]?.channels[channelId]?.[entityType] ?? 0),
-        getScopeSeq: (organizationId, channelId, entityType) =>
-          Math.max(get().getOrgSeq(organizationId, entityType), get().getChannelSeq(organizationId, channelId ?? organizationId, entityType)),
-        setScopeSeq: (organizationId, channelId, entityType, seq) =>
-          get().setChannelSeq(organizationId, channelId ?? organizationId, entityType, seq),
-
         getCatchupViews: (entityTypes) => {
           const views: CatchupView[] = [];
           for (const [organizationId, org] of Object.entries(get().orgs)) {
@@ -188,7 +159,7 @@ export const syncStore = createStore<SyncStoreState>()(
               views.push({
                 organizationId,
                 productType,
-                // Only the org slot proves org-wide ingestion, since child-channel cursors cover their own subtree; 0 means no baseline, so catchup stores the frontier and route loaders supply data.
+                // 0 means no baseline: catchup stores the frontier and route loaders supply data.
                 cursor: org.seqs[productType] ?? 0,
               });
             }
@@ -205,8 +176,8 @@ export const syncStore = createStore<SyncStoreState>()(
       })),
       {
         name: 'sync',
-        // Version 1 renamed `contexts` to `channels`: older cursors are dropped, so the next catchup re-baselines
-        version: 1,
+        // A store of an earlier version starts empty: the next catchup stores the frontiers as baselines.
+        version: 2,
         migrate: () => ({}),
         skipHydration: true,
         // The cursors and signal versions describe the cached rows: on disk they may lag those rows, never lead them.

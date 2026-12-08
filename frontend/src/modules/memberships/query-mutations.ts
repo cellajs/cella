@@ -23,7 +23,7 @@ import { invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers
 import { forEachListQuery, getQueryItems, getSimilarQueries, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
 import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
 import { queryClient } from '~/query/query-client';
-import { noteOwnMembershipWrite } from '~/query/realtime/membership-ops';
+import { noteAnsweredMembership } from '~/query/realtime/membership-ops';
 import type { QueryData } from '~/query/types';
 
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
@@ -49,7 +49,7 @@ const updateMyMembershipCache = (updatedMembership: Partial<MembershipBase> & { 
 
 /** Adds the membership a create answered with. Its echo on the stream refetches nothing: the create puts its channel in the lists. */
 export const addMyMembershipCache = (newMembership: MembershipBase) => {
-  noteOwnMembershipWrite(newMembership.id);
+  noteAnsweredMembership(newMembership.id);
   writeMyMemberships((items) => [...items, newMembership]);
 };
 
@@ -163,7 +163,7 @@ export const useMemberUpdateMutation = () =>
       return context;
     },
     onSuccess: async (updatedMembership, { channelId, channelType, path: { tenantId, organizationId } }, { toastMessage }) => {
-      noteOwnMembershipWrite(updatedMembership.id);
+      noteAnsweredMembership(updatedMembership.id);
       updateMyMembershipCache(updatedMembership);
       // A memberships read still running may predate this write and undo it on landing. A fresh read replaces it, and catchup, which awaits it, gets the fresh one.
       if (queryClient.getQueryState(meKeys.memberships)?.fetchStatus === 'fetching') {

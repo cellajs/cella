@@ -34,7 +34,7 @@ function handleOverflow(change: StreamChange, { afterSeq, untilSeq, subjectIds }
   if (!removal && afterSeq !== null && untilSeq !== null) enqueueAnnouncedRange(change, { afterSeq, untilSeq });
   else if (removal && subjectIds) removeRows(change, subjectIds);
   else {
-    invalidateUndelivered(productType, organizationId, [change.channelId], true);
+    invalidateUndelivered(productType, organizationId, [change.path], true);
     if (removal) cacheOps.removeEntityDetailsBelow(productType, change.channelId ?? organizationId);
   }
 }
@@ -51,17 +51,16 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
     else cacheOps.invalidateEntityDetail(subjectId, keys, 'none');
   }
   publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, tombstones: false });
-  if (action === 'delete') invalidateUndelivered(productType, organizationId, [channelId], false);
+  if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);
 }
 
-/** Hands an announced range to the fetch prioritizer, which fetches it on the tier of its scope. */
+/** Hands an announced range to the fetch prioritizer, which fetches it on the tier of its rows. */
 function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
-  const { productType, organizationId, tenantId, channelId, path, spreadWindow, propagation } = change;
+  const { productType, organizationId, tenantId, path, spreadWindow, propagation } = change;
   enqueueRange({
     productType,
     organizationId,
     tenantId,
-    channelId,
     path,
     ...range,
     hasCreates: change.action === 'create',

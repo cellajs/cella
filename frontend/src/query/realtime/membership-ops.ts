@@ -1,30 +1,31 @@
 import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
+import { isOwnWrite } from '~/lib/own-writes';
 import { meKeys, myMembershipsQueryOptions } from '~/modules/me/query';
 import { memberQueryKeys } from '~/modules/memberships/query';
 import { isFilterSegment } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { defaultStaleTime, queryClient } from '~/query/query-client';
 
-/** Memberships the caller's own requests answered with, each until the time its echo on the stream stops counting. */
-const ownWrites = new Map<string, number>();
-// An echo arrives within a second or two; a later signal may be someone else's change to the same membership
-const ownWriteMs = 10_000;
+/** Memberships this tab's own request answered with and put in the cache, each until the time its echo stops counting. */
+const answeredMemberships = new Map<string, number>();
+// An echo follows its answer within a second or two: a note kept longer would skip the echo of a later write, such as a leave.
+const echoMs = 10_000;
 
-/** Notes a membership the caller's own request answered with and put in the cache: its echo on the stream refetches nothing. */
-export function noteOwnMembershipWrite(id: string): void {
+/** Notes a membership this tab's own request answered with and put in the cache: that request's echo on the stream refetches nothing. */
+export function noteAnsweredMembership(id: string): void {
   const now = Date.now();
-  for (const [noted, until] of ownWrites) {
-    if (until <= now) ownWrites.delete(noted);
+  for (const [noted, until] of answeredMemberships) {
+    if (until <= now) answeredMemberships.delete(noted);
   }
-  ownWrites.set(id, now + ownWriteMs);
+  answeredMemberships.set(id, now + echoMs);
 }
 
-/** Whether a signal about membership `id` echoes the caller's own write; a write matches one signal. */
-export function isOwnMembershipEcho(id: string): boolean {
-  const until = ownWrites.get(id);
-  ownWrites.delete(id);
-  return until !== undefined && until > Date.now();
+/** Whether a signal about membership `id` echoes a request of this tab whose answer the cache holds; a note matches one signal. */
+export function isAnsweredEcho(id: string, requestId: string | undefined): boolean {
+  const until = answeredMemberships.get(id);
+  answeredMemberships.delete(id);
+  return until !== undefined && until > Date.now() && requestId !== undefined && isOwnWrite(requestId);
 }
 
 /** Marks every cached channel detail, to be read again when next shown. */

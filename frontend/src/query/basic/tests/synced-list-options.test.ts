@@ -64,24 +64,28 @@ afterEach(() => {
 });
 
 // A full read that changes overlapped overwrote them, and the cursor had moved past: a rename showed the old name and a deleted row came back.
-// A fresh profile's first catchup declares no view, so its whole first session reads at cursor 0.
 describe('a canonical list read that changes overlapped', () => {
-  it.each([
-    ['in a first session', 0],
-    ['in a caught-up scope', 1],
-  ])('merges the range announced while it ran, %s', async (_, startCursor) => {
+  /** Reads the home list from `startCursor` while the stream's range, a rename, a delete and a create, moves the cursor past them. */
+  async function readOverlapping(startCursor: number) {
     queryClient.setQueryData(homeKey, list(row('a', 'old'), row('b', 'b')));
     syncStore.getState().setOrgSeq(scope.organizationId, 'attachment', startCursor);
     const { read, started, answer } = heldRead();
     const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), scope), staleTime: 0 });
     await started;
 
-    // The stream's range while the read runs: a rename, a delete and a create, with the cursor moved past them.
     rangeRows = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
     syncStore.getState().setOrgSeq(scope.organizationId, 'attachment', 4);
     answer(list(row('a', 'old'), row('b', 'b')));
+    return result;
+  }
 
-    expect(names(await result)).toEqual(['a:renamed', 'c:created']);
+  it('merges the range announced while it ran', async () => {
+    expect(names(await readOverlapping(1))).toEqual(['a:renamed', 'c:created']);
+  });
+
+  it('keeps a read that started before the first cursor as read, marked for a refetch', async () => {
+    expect(names(await readOverlapping(0))).toEqual(['a:old', 'b:b']);
+    expect(queryClient.getQueryState(homeKey)?.isInvalidated).toBe(true);
   });
 });
 
@@ -113,6 +117,25 @@ describe('a list read that ends while rows have pending mutations', () => {
     answer(list(row('edited', 'server')));
 
     expect(names(await result)).toEqual(['edited:stored']);
+  });
+
+  // No write cancels a list read: a write that started and settled within one read was undone by it.
+  it('keeps what an update, a create and a delete stored that started and settled while the read ran', async () => {
+    queryClient.setQueryData(homeKey, list(row('edited', 'cached'), row('deleted', 'cached')));
+    const { read, started, answer } = heldRead();
+    const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read })), staleTime: 0 });
+    await started;
+
+    const settled = [
+      pendingMutation('update', { id: 'edited', ops: { name: 'mine' } }),
+      pendingMutation('create', { data: [{ id: 'created' }] }),
+      pendingMutation('delete', { rows: [{ id: 'deleted' }] }),
+    ];
+    await Promise.all(settled.map((settle) => settle()));
+    queryClient.setQueryData(homeKey, list(row('created', 'stored', 3), row('edited', 'stored', 2)));
+    answer(list(row('edited', 'server'), row('deleted', 'server')));
+
+    expect(names(await result)).toEqual(['created:stored', 'edited:stored']);
   });
 });
 
@@ -176,26 +199,22 @@ async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => 
 
 // A page read in flight dropped the optimistic row of a create made meanwhile. Each optimistic write cancelled list reads to keep it.
 describe('a paged list read that started before an optimistic create', () => {
-  it.each([
-    ['heads the first page', {}, '', ['new:mine a:a b:b of 5', 'c:c d:d of 4']],
-    ['ends the last page of a list in ascending order', { orderBy: 'createdAt' }, 'b', ['a:a b:b of 4', 'c:c d:d new:mine of 5']],
-  ])('keeps the created row where the cache holds it: it %s', async (_, order, heldAfter, expected) => {
+  it('keeps the created row at the head of the first page, where the cache holds it', async () => {
     const server = ['a', 'b', 'c', 'd'];
     const { read, started, answer } = heldRead();
     let holding = false;
-    const readPage = async (pageToken: string) => (holding && rowOfToken(pageToken) === heldAfter ? read() : pageOf(server, pageToken));
-    const { table, leave, pages } = await twoPageList(keys.list.filtered({ q: 'x', ...order }), readPage);
+    const readPage = async (pageToken: string) => (holding && pageToken === '' ? read() : pageOf(server, pageToken));
+    const { table, leave, pages } = await twoPageList(keys.list.filtered({ q: 'x' }), readPage);
 
-    // Past the first page, the refetch reads under a token other than the cached page's.
     holding = true;
     const refetched = table.refetch();
     await started;
     pendingMutation('create', { data: [{ id: 'new' }] });
     cacheCreate(['attachment', 'list'], [row('new', 'mine')]);
-    answer(pageOf(server, heldAfter));
+    answer(pageOf(server, ''));
     await refetched;
 
-    expect(pages()).toEqual(expected);
+    expect(pages()).toEqual(['new:mine a:a b:b of 5', 'c:c d:d of 4']);
     leave();
   });
 

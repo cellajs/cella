@@ -5,7 +5,8 @@ import { embeddedSessionHeader } from 'shared/embedded-session';
 import { currentSchemaVersion } from 'shared/schema-evolution';
 import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
-import { recordReportedBudgets } from '~/lib/reported-budgets';
+import { noteOwnWrite } from '~/lib/own-writes';
+import { msUntilBudget, recordReportedBudgets, untilReadBudget } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
 
@@ -61,14 +62,14 @@ onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
 });
 
-/** The one way to the API: reports what each answer says about the service, whichever call made the request, and throws a failed response as an {@link ApiError}. */
-export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  // OTel FetchInstrumentation drops the init argument when the input is a Request, so credentials go on the Request.
-  const request = new Request(input, { ...init, credentials: 'include' });
-  request.headers.set('x-client-version', String(currentSchemaVersion));
-  // An embedded page names its session by the token in its memory, empty before the handoff: the API then reads that
-  // session alone, bound to the browser key cookie, and never the app's own.
-  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
+/** Times a read the read budget refused goes again, each after the budget's window: other tabs and devices spend the budget too. */
+const maxReadResends = 2;
+
+/**
+ * Sends a request once and reports what its answer says about the service and the budgets.
+ * @throws {NetworkError} Without a response, or a JSON body, within its limit.
+ */
+const send = async (request: Request): Promise<Response> => {
   const unreachable = new AbortController();
   const slowResponse = onlineManager.isOnline()
     ? setTimeout(() => (onlineManager.isOnline() ? void reportNetworkFailure() : abortUnreachable(unreachable)), responseWaitMs)
@@ -81,6 +82,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
 
   try {
     response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
+    if (!['GET', 'HEAD'].includes(request.method)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
     clearTimeout(noResponse);
     // A JSON body is read here, under its own limit: its reader then reads it from memory.
@@ -103,12 +105,35 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   }
   // A gateway answering for an absent API proves nothing, as the probe also reads it.
   if (!gatewayStatuses.has(response.status)) reportReachable();
-  // Below 500 the API itself answered, so the service is back; a 5xx leaves a raised alert as it is.
+  // Below 500 the API itself answered: the service is back. A 5xx leaves a raised alert as it is.
   if (response.status < 500) alertStore.getState().setDownAlert(false);
   recordReportedBudgets(response);
+  return response;
+};
 
-  if (response.ok) return response;
-  throw await failedResponseError(response);
+/**
+ * The one way to the API: reports what each answer says about the service, whichever call made the request, and throws a
+ * failed response as an {@link ApiError}. A GET waits while the read budget is spent, and one the budget refuses goes
+ * again once it has reads left: no reader sees that refusal.
+ */
+export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
+  const request = new Request(input, { ...init, credentials: 'include' });
+  request.headers.set('x-client-version', String(currentSchemaVersion));
+  // An embedded page names its session by the token in its memory, empty before the handoff: the API then reads that
+  // session alone, bound to the browser key cookie, and never the app's own.
+  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
+  const isRead = request.method === 'GET';
+
+  for (let resends = 0; ; resends++) {
+    // The wait runs before the request's own limits start.
+    if (isRead) await untilReadBudget(request.signal);
+    const response = await send(request);
+    if (response.ok) return response;
+    // A refusal books the budget of the limiter that refused: a route's own limiter leaves the read budget as it stood.
+    const refusedByReadBudget = isRead && response.status === 429 && msUntilBudget('read', 0) > 0;
+    if (!refusedByReadBudget || resends >= maxReadResends) throw await failedResponseError(response);
+  }
 };
 
 /** Runtime config for the generated API client (SDK output in /sdk/gen/): {@link https://heyapi.dev/openapi-ts/get-started} */

@@ -62,6 +62,6 @@ export const publishRowsRemoved = rowsRemoved.publish;
 export const onRowsMissed = rowsMissed.subscribe;
 export const publishRowsMissed = rowsMissed.publish;
 
-/** Subscribe to fetched rows to derive state from them: the fetch prioritizer publishes the rows of each range it fetched, a muted scope's announced ranges when it is opened. */
+/** Subscribe to fetched rows to derive state from them: the fetch prioritizer publishes the rows of each range it fetched. */
 export const onSyncedRows = syncedRows.subscribe;
 export const publishSyncedRows = syncedRows.publish;

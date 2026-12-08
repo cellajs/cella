@@ -12,8 +12,8 @@ const resourceTypeSchema = z.enum(appConfig.resourceTypes);
 const activityEventTypeSchema = z.enum(trackedEventTypes);
 
 /**
- * The columns the CDC worker records and never sends the API. A product message shares one activity across rows of
- * many source transactions, and one transaction's context would be wrong for the others.
+ * The columns the CDC worker records and never sends the API in an activity. A product message shares one activity
+ * across rows of many source transactions, and one transaction's context would be wrong for the others.
  */
 export const auditOnlyColumns = {
   category: true,

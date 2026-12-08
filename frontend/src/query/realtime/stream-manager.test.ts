@@ -132,7 +132,7 @@ const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.
 let current: { disconnect: () => void } | undefined;
 
 /**
- * The stream manager of a fresh page, whose module holds the one manager and the gate paused writes wait on. It records
+ * The stream manager of a fresh page, whose module holds the one manager. It records
  * the start and the end of each catchup request and each change it applies; a request waits for `resolveCatchup`
  * unless `catchup` answers it.
  */

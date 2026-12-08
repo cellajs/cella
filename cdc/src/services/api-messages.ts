@@ -37,7 +37,8 @@ type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumn
  * The message of one row that is no product (a membership, a tenant, a channel): its listeners act on the whole row.
  * `signalVersions` holds per signal type the version this change moved it to, empty when it moved none (a channel
  * delete its root's covers); a change delivered again carries none. `formerMemberIds` names, on the delete of a channel
- * below the organization, the users whose memberships went with it.
+ * below the organization, the users whose memberships went with it. `requestId` names the request that wrote it, when
+ * one did: the one column of its write's context the API reads.
  */
 type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: SentActivity };
 
@@ -104,6 +105,7 @@ export function sendMessageToApi(
   if (movedFrom) message.movedFrom = movedFrom;
   if (signalVersions) message.signalVersions = signalVersions;
   if (formerMemberIds) message.formerMemberIds = formerMemberIds;
+  if (activity.requestId) message.requestId = activity.requestId;
   wsClient.send(message);
 }
 

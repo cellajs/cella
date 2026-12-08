@@ -1,0 +1,49 @@
+import '~/query/tests/query-client-env';
+import type { StreamSignal } from 'sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The organization is registered on the stream, so the handler never reconnects.
+vi.mock('~/query/realtime/stream-manager', () => ({ streamManager: { reconnect: vi.fn() } }));
+vi.mock('~/query/realtime/sync-store', () => ({ syncStore: { getState: () => ({ orgs: { 'org-1': {} } }) } }));
+
+const { queryClient } = await import('~/query/query-client');
+const { meKeys } = await import('~/modules/me/query');
+const { noteOwnWrite } = await import('~/lib/own-writes');
+const { noteAnsweredMembership } = await import('~/query/realtime/membership-ops');
+const { handleStreamSignal } = await import('~/query/realtime/signal-handlers');
+await import('~/modules/memberships/memberships-module');
+
+const membershipChanged = (requestId: string): StreamSignal => ({
+  type: 'membership.changed',
+  organizationId: 'org-1',
+  subjectId: 'membership-1',
+  requestId,
+});
+const membershipsMarked = () => queryClient.getQueryState(meKeys.memberships)?.isInvalidated;
+
+beforeEach(() => {
+  queryClient.setQueryData(meKeys.memberships, { results: [], totalSize: 0 });
+  noteOwnWrite('request-own');
+});
+
+afterEach(() => queryClient.clear());
+
+describe('membership.changed', () => {
+  it("refetches nothing on the echo of this tab's own write whose answer the cache holds", () => {
+    noteAnsweredMembership('membership-1');
+    handleStreamSignal(membershipChanged('request-own'));
+    expect(membershipsMarked()).toBe(false);
+  });
+
+  it("marks the memberships when another request changed the same membership right after this tab's write", () => {
+    noteAnsweredMembership('membership-1');
+    handleStreamSignal(membershipChanged('request-other'));
+    expect(membershipsMarked()).toBe(true);
+  });
+
+  // A join or a leave stores no answer: its flow, an app's own included, relies on the echo.
+  it("marks the memberships on the echo of this tab's own write that stored no answer", () => {
+    handleStreamSignal(membershipChanged('request-own'));
+    expect(membershipsMarked()).toBe(true);
+  });
+});

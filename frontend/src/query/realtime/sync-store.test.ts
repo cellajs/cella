@@ -19,7 +19,6 @@ describe('sync-store adoptGeneration', () => {
   const withCursors = () => {
     const store = syncStore.getState();
     store.setOrgSeq('org-1', 'attachment', 40);
-    store.setChannelSeq('org-1', 'c1', 'attachment', 38);
     store.setSignalVersion('org-1', 'channel.deleted', 3);
   };
 
@@ -37,7 +36,6 @@ describe('sync-store adoptGeneration', () => {
     const store = syncStore.getState();
     expect(store.generation).toBe(4);
     expect(store.getOrgSeq('org-1', 'attachment')).toBe(0);
-    expect(store.getChannelSeq('org-1', 'c1', 'attachment')).toBe(0);
     expect(store.refetchDueAt).not.toBeNull();
     // Signal versions go too: rebuilt books may count them again from 0, so the catchup after the reset runs each once.
     expect(store.getSignalVersion('org-1', 'channel.deleted')).toBe(0);

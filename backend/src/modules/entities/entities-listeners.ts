@@ -34,7 +34,8 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
     if (!membership?.userId) return;
     updateStreamMemberships(membership.userId, [membership.id], action === 'deleted' ? [] : [toMembershipBase(membership)]);
 
-    await sendSignal('membership.changed', toUser(membership.userId), { organizationId: event.organizationId, subjectId: membership.id });
+    const { organizationId, requestId } = event;
+    await sendSignal('membership.changed', toUser(membership.userId), { organizationId, subjectId: membership.id, requestId });
   });
 }
 

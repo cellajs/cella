@@ -5,7 +5,7 @@ import { type EntityQueryKeys, getEntityQueryKeys, getRegisteredProductEntityTyp
 import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/realtime/cache-ops';
-import { attachPendingPropagation, enqueueCatchupRange, flushChannelViewNow, resetFetchPrioritizer } from '~/query/realtime/fetch-prioritizer';
+import { attachPendingPropagation, enqueueRange, flushViewNow, resetFetchPrioritizer } from '~/query/realtime/fetch-prioritizer';
 import * as membershipOps from '~/query/realtime/membership-ops';
 import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/realtime/propagation';
 import { handleStreamSignal } from '~/query/realtime/signal-handlers';
@@ -132,11 +132,10 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
     }
 
     // Every gap goes through the fetch prioritizer; the viewing org flushes now and is awaited, and the buffered changes then drain into a reconciled cache.
-    enqueueCatchupRange({
+    enqueueRange({
       productType,
       organizationId,
       tenantId,
-      channelId: null,
       path: organizationId,
       afterSeq: clientCursor,
       untilSeq: frontier,
@@ -144,12 +143,12 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
       spreadWindow: organizations[organizationId]?.spreadWindow,
     });
 
-    if (getSyncTier(organizationId, null).min > 0) {
+    if (getSyncTier(organizationId, organizationId).min > 0) {
       console.debug(`[CatchupProcessor] View ${viewKey}: gap=${frontier - clientCursor} → enqueued`);
       continue;
     }
 
-    const outcome = await flushChannelViewNow(productType, organizationId, null);
+    const outcome = await flushViewNow(productType, organizationId);
     console.debug(`[CatchupProcessor] View ${viewKey}: gap=${frontier - clientCursor} → ${outcome}`);
   }
 
@@ -188,12 +187,19 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
 
   // Remove org product caches after membership loss so surviving rows refetch under current permissions; the org prefix covers home and filtered lists.
   const membershipChannelsAfter = membershipChannelKeys();
-  const orgsWithLostChannel = new Set(
-    [...membershipChannelsBefore].filter((key) => !membershipChannelsAfter.has(key)).map((key) => key.split(':')[0]),
-  );
+  const organizationsOf = (keys: string[]) => new Set(keys.map((key) => key.split(':')[0]));
+  const orgsWithLostChannel = organizationsOf([...membershipChannelsBefore].filter((key) => !membershipChannelsAfter.has(key)));
+  const orgsWithGainedChannel = organizationsOf([...membershipChannelsAfter].filter((key) => !membershipChannelsBefore.has(key)));
   for (const organizationId of orgsWithLostChannel) {
     for (const entityType of getRegisteredProductEntityTypes()) {
       queryClient.removeQueries({ queryKey: getEntityQueryKeys(entityType).list.org(organizationId) });
+    }
+  }
+  // A gained membership widens what this user reads there, and the range read named only the rows that changed: the cached lists refetch.
+  for (const organizationId of orgsWithGainedChannel) {
+    if (orgsWithLostChannel.has(organizationId)) continue;
+    for (const entityType of getRegisteredProductEntityTypes()) {
+      cacheOps.invalidateEntityListForOrg(getEntityQueryKeys(entityType), organizationId, 'active');
     }
   }
 

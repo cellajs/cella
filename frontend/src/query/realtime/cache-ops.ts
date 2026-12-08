@@ -1,6 +1,5 @@
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { isReadBudgetRefusal } from '~/lib/reported-budgets';
 import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
 import { spliceEntitiesIntoListCaches } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/basic/cache-mutations';
@@ -139,10 +138,10 @@ function applyServerRows(entityType: ProductEntityType, rows: ItemData[], keys: 
 
 /**
  * `overflow` and `unsupported` deliver no row and `error` may retry; the caller marks the lists of a range that came back
- * short or not at all. A range the read budget refused (`limited`) keeps its place until the budget has reads left.
+ * short or not at all.
  */
 interface RangeFetchResult {
-  status: 'ok' | 'overflow' | 'unsupported' | 'error' | 'limited';
+  status: 'ok' | 'overflow' | 'unsupported' | 'error';
   items: ItemData[];
   /** Highest seq actually returned; 0 when empty. Lets callers detect a short delivery. */
   reachedSeq: number;
@@ -156,7 +155,6 @@ export async function fetchRangeAndPatch(
   tenantId: string | null,
   range: SeqRange,
   keys: EntityQueryKeys,
-  channelId?: string,
 ): Promise<RangeFetchResult> {
   if (!tenantId) {
     console.debug(`[CacheOps] No tenantId for ${entityType} range fetch, falling back to invalidation`);
@@ -169,7 +167,7 @@ export async function fetchRangeAndPatch(
   const { afterSeq, untilSeq } = range;
   const label = `${entityType} after ${afterSeq} until ${untilSeq}`;
   try {
-    const { results: items } = await rangeFetch({ organizationId, tenantId, channelId, query: { ...range, maxPageSize: syncChunkSize } });
+    const { results: items } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: syncChunkSize } });
 
     // A stream flush fetches no backlog past one chunk: it reports overflow, and its caller marks the lists of the range.
     if (items.length >= syncChunkSize) {
@@ -193,8 +191,6 @@ export async function fetchRangeAndPatch(
     const reachedSeq = items.reduce((max, item) => Math.max(max, seqOf(item) ?? 0), 0);
     return { status: 'ok', items, reachedSeq };
   } catch (error) {
-    // Another limiter's refusal is a failure: the read budget alone holds a range until it has reads left.
-    if (isReadBudgetRefusal(error)) return failedRange('limited');
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
     return failedRange('error');
   }

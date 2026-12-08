@@ -38,23 +38,20 @@ const streamName = 'Stream';
  */
 const streamUrl = () =>
   `${appConfig.backendUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
-const maxFailures = 3;
-const circuitCooldownMs = 60_000;
 const initialBackoffMs = 5_000;
-const maxBackoffMs = 30_000;
+const maxBackoffMs = 60_000;
 const backoffFactor = 2;
-/** A random share of this is added to each reconnect delay, so streams that dropped together do not reconnect together. */
+/** Each reconnect delay adds a random share of this or of a fifth of the delay, whichever is larger: streams that dropped together drift apart. */
 const reconnectJitterMs = 2_000;
 /** A connection that stayed up this long starts the backoff from the beginning when it fails: a flapping one keeps backing off. */
 const minUptimeMs = 10_000;
-const healthUrl = `${appConfig.backendUrl}/auth/health`;
 /** Live changes buffered while catchup runs. */
 const changeBufferCap = 500;
-/** A catchup, request and processing together, that takes longer fails: three in a row open the circuit for its cooldown. */
+/** A catchup, request and processing together, that takes longer fails. */
 const catchupTimeoutMs = 60_000;
 /** No event for this long, pings included: the open stream is dead. */
 const streamSilenceMs = 2.5 * streamPingMs;
-/** Server error codes that end the stream for good: no reconnect, the circuit stays open. */
+/** Server error codes that refuse the session: the stream ends, and no timer or back-online reconnect follows. */
 const finalStreamErrorCodes: ReadonlySet<StreamError['code']> = new Set(['unauthorized']);
 
 type StreamState = 'disconnected' | 'connecting' | 'catching-up' | 'live' | 'error';
@@ -113,21 +110,20 @@ function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'si
   return null;
 }
 
-/** Owns the app's one SSE connection, held by the leader tab: catchup, reconnect, backoff and the circuit breaker. */
+/** Owns the app's one SSE connection, held by the leader tab: catchup, reconnect and backoff. */
 class StreamManager {
   private eventSource: EventSource | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private abortController: AbortController | null = null;
-  private consecutiveFailures = 0;
+  /** Whether a catchup failure was reported since the stream was last live: a run of failures reports its first, not one per reconnect. */
+  private catchupFailureReported = false;
   /**
-   * Open after repeated failures: no reconnect until the cooldown ends and a health check passes. A `permanent` one,
-   * opened by a refused session, gets no cooldown check and no back-online reconnect: a tab that becomes visible or a
-   * forced reconnect (`reconnect`) looks again.
+   * Set by a refused session: no reconnect follows, also not back online. A tab that becomes visible or a forced
+   * reconnect (`reconnect`) looks again.
    */
-  private circuit: { openedAt: number; permanent: boolean } | null = null;
+  private sessionRefused = false;
   private currentBackoff = initialBackoffMs;
   private connectedAt: number | null = null;
-  private healthCheckInProgress = false;
   private visibilityHandler: (() => void) | null = null;
   private leaderUnsubscribe: (() => void) | null = null;
   private onlineUnsubscribe: (() => void) | null = null;
@@ -164,8 +160,8 @@ class StreamManager {
     const { state } = this.store.getState();
     if (state === 'catching-up' || state === 'connecting' || state === 'live') return;
 
-    if (this.circuit) {
-      console.debug(`[${streamName}] Circuit breaker open, not attempting reconnect`);
+    if (this.sessionRefused) {
+      console.debug(`[${streamName}] Session refused, not connecting`);
       return;
     }
 
@@ -237,7 +233,7 @@ class StreamManager {
       for (const change of buffered) this.applyChange(change);
 
       // Backoff itself resets only after minUptimeMs of uptime, checked in handleStreamFailure.
-      this.consecutiveFailures = 0;
+      this.catchupFailureReported = false;
       this.connectedAt = Date.now();
       this.store.getState().setState('live');
     } catch (error) {
@@ -248,7 +244,7 @@ class StreamManager {
     }
   }
 
-  /** The catchup of one round, failed and aborted once it takes longer than `catchupTimeoutMs`, so the gate paused writes wait on cannot stay closed. */
+  /** The catchup of one round, failed and aborted once it takes longer than `catchupTimeoutMs`. */
   private async boundedCatchup(): Promise<void> {
     const round = new AbortController();
     const catchup = fetchAndProcessCatchup(round.signal);
@@ -257,20 +253,14 @@ class StreamManager {
     throw new Error(`Catchup took longer than ${catchupTimeoutMs / 1000}s`);
   }
 
-  /** The one failure path of a catchup or a tab election. */
+  /** The one failure path of a catchup or a tab election: a refused session ends the stream, any other failure reconnects after the backoff. */
   private handleCatchupFailure(error: unknown) {
-    this.consecutiveFailures++;
-    const isPermanentError = this.isPermanentError(error);
-
     console.error(`[${streamName}] Catchup failed:`, error);
-    reportCriticalError('realtime.catchup_failed', error, { stream: streamName, consecutive_failures: this.consecutiveFailures });
+    if (!this.catchupFailureReported) reportCriticalError('realtime.catchup_failed', error, { stream: streamName });
+    this.catchupFailureReported = true;
     this.store.getState().setState('error');
 
-    if (isPermanentError || this.consecutiveFailures >= maxFailures) {
-      this.openCircuit(isPermanentError ? 'permanent error detected' : 'max consecutive failures', isPermanentError);
-      return;
-    }
-
+    if (this.isPermanentError(error)) return this.endForRefusedSession('catchup refused');
     this.scheduleReconnect();
   }
 
@@ -358,14 +348,13 @@ class StreamManager {
       noteActivity();
       try {
         const payload = zStreamError.safeParse(JSON.parse(event.data)).data;
-        // Any other end fails the stream as a transport error does, so a server that keeps ending it before catchup opens the circuit.
+        // Any other end fails the stream as a transport error does.
         if (!payload || !finalStreamErrorCodes.has(payload.code)) {
           return this.handleStreamFailure(`Server stream error: ${payload?.code ?? event.data}`);
         }
-        console.debug(`[${streamName}] Server stream error:`, payload);
         this.closeEventSource();
         this.store.getState().setState('error');
-        this.openCircuit(`server error: ${payload.code}`, true);
+        this.endForRefusedSession(`server error: ${payload.code}`);
       } catch {
         // Malformed payload, let onerror handle the eventual transport close.
       }
@@ -382,9 +371,8 @@ class StreamManager {
     this.watchForSilence(eventSource, streamSilenceMs);
   }
 
-  /** One path for a stream that failed, by a transport error or by silence: count it, close it, then open the circuit or reconnect after the backoff. */
+  /** One path for a stream that failed, by a transport error or by silence: close it, then reconnect after the backoff. */
   private handleStreamFailure(reason: string) {
-    this.consecutiveFailures++;
     console.debug(`[${streamName}] ${reason}`);
 
     const stayedUp = this.connectedAt !== null && Date.now() - this.connectedAt >= minUptimeMs;
@@ -393,12 +381,6 @@ class StreamManager {
 
     this.store.getState().setState('error');
     this.closeEventSource();
-
-    if (this.consecutiveFailures >= maxFailures) {
-      this.openCircuit('max consecutive SSE failures');
-      return;
-    }
-
     this.scheduleReconnect();
   }
 
@@ -427,31 +409,15 @@ class StreamManager {
     this.eventSource = null;
   }
 
-  private openCircuit(reason: string, permanent = false) {
-    this.circuit = { openedAt: Date.now(), permanent };
-    console.warn(`[${streamName}] Circuit breaker opened:`, reason);
-    // Cancel the pending reconnect so it cannot fire while the circuit is open.
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
-    this.scheduleCooldownCheck(circuitCooldownMs);
-  }
-
-  /** A tab that stays visible, or a hidden leader whose followers are in view, hears no visibilitychange: the end of the cooldown runs the same health-gated attempt. */
-  private scheduleCooldownCheck(delay: number) {
-    if (this.circuit?.permanent) return;
-    if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout);
-    this.reconnectTimeout = setTimeout(() => {
-      this.reconnectTimeout = null;
-      void this.attemptReconnect();
-    }, delay);
+  private endForRefusedSession(reason: string) {
+    this.sessionRefused = true;
+    console.warn(`[${streamName}] Session refused, stream ended:`, reason);
   }
 
   private scheduleReconnect() {
-    if (this.reconnectTimeout || this.circuit) return;
+    if (this.reconnectTimeout) return;
 
-    const jitter = Math.random() * reconnectJitterMs;
+    const jitter = Math.random() * Math.max(reconnectJitterMs, this.currentBackoff / 5);
     const delay = this.currentBackoff + jitter;
     this.currentBackoff = Math.min(maxBackoffMs, this.currentBackoff * backoffFactor);
 
@@ -462,54 +428,13 @@ class StreamManager {
     }, delay);
   }
 
-  /** Reconnect gated by circuit breaker and health check; visibility and leader handlers use this path, `reconnect()` forces. */
-  private async attemptReconnect() {
-    if (!this.circuit) {
-      this.connect();
-      return;
-    }
-
-    const elapsed = Date.now() - this.circuit.openedAt;
-    if (elapsed < circuitCooldownMs) {
-      const secondsRemaining = Math.round((circuitCooldownMs - elapsed) / 1000);
-      console.debug(`[${streamName}] Circuit cooldown:`, secondsRemaining, 's remaining');
-      this.scheduleCooldownCheck(circuitCooldownMs - elapsed);
-      return;
-    }
-
-    if (this.healthCheckInProgress) return;
-    this.healthCheckInProgress = true;
-
-    console.debug(`[${streamName}] Circuit cooldown elapsed, checking health`);
-
-    // A disconnect or a forced reconnect while the check runs ends this connect cycle, and the answer with it.
-    const cycle = this.abortController;
-    try {
-      const healthy = await fetch(healthUrl).then(
-        (response) => response.ok,
-        () => false,
-      );
-      if (this.abortController !== cycle) return;
-      if (healthy) {
-        console.debug(`[${streamName}] Health check passed, reconnecting`);
-        this.reconnect();
-        return;
-      }
-      // A sign-in clears the circuit without ending this cycle: a check that fails after it extends no circuit.
-      if (this.circuit) this.circuit.openedAt = Date.now();
-      this.scheduleCooldownCheck(circuitCooldownMs);
-      console.debug(`[${streamName}] Health check failed or unreachable, extending cooldown`);
-    } finally {
-      this.healthCheckInProgress = false;
-    }
-  }
-
   private startVisibilityReconnect() {
     if (this.visibilityHandler) return;
     this.visibilityHandler = () => {
       if (document.visibilityState === 'visible' && isLeader() && !this.isConnected()) {
         console.debug(`[${streamName}] Tab visible, attempting reconnect...`);
-        this.attemptReconnect();
+        this.sessionRefused = false;
+        this.connect();
       }
     };
     document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -539,14 +464,14 @@ class StreamManager {
     this.leaderUnsubscribe = null;
   }
 
-  /** Back online: reconnect now, past the backoff and an open circuit, as queries and paused mutations resume. */
+  /** Back online: reconnect now, past the backoff, as queries and paused mutations resume. */
   private startOnlineReconnect() {
     if (this.onlineUnsubscribe) return;
     let wasOnline = onlineManager.isOnline();
     this.onlineUnsubscribe = onlineManager.subscribe((online) => {
       const cameBack = online && !wasOnline;
       wasOnline = online;
-      if (cameBack && isLeader() && !this.isConnected() && !this.circuit?.permanent) {
+      if (cameBack && isLeader() && !this.isConnected() && !this.sessionRefused) {
         console.debug(`[${streamName}] Back online, reconnecting...`);
         this.reconnect();
       }
@@ -583,17 +508,17 @@ class StreamManager {
     this.store.getState().setState('disconnected');
   }
 
-  /** Clears the circuit and the backoff; call when the auth state changes. */
-  resetCircuitBreaker() {
-    this.consecutiveFailures = 0;
-    this.circuit = null;
+  /** Clears a refused session and the backoff; call when the auth state changes. */
+  forgetFailures() {
+    this.catchupFailureReported = false;
+    this.sessionRefused = false;
     this.connectedAt = null;
     this.currentBackoff = initialBackoffMs;
   }
 
-  /** The connect that follows opens the gate, on its catchup, its failure or an open circuit, or at once in a follower. */
+  /** Connects again at once, past the backoff and a refused session. */
   reconnect() {
-    this.resetCircuitBreaker();
+    this.forgetFailures();
     this.stop();
     this.connect();
   }
@@ -609,7 +534,7 @@ class StreamManager {
 
 export const streamManager = new StreamManager();
 
-// A sign-in clears the circuit the lost session's 401 left open.
+// A sign-in clears the refusal the lost session's 401 left.
 subscribeLocalUserChange((userId) => {
-  if (userId) streamManager.resetCircuitBreaker();
+  if (userId) streamManager.forgetFailures();
 });

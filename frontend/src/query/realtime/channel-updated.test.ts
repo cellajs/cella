@@ -29,7 +29,7 @@ vi.mock('~/query/realtime/membership-ops', async (importOriginal) => ({
   fetchMemberships: vi.fn(),
 }));
 vi.mock('~/query/basic/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1', getRouteOrganizationId: () => 'org-1' }));
-vi.mock('~/query/realtime/sync-priority', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isViewingChannel: () => true }));
+vi.mock('~/query/realtime/sync-priority', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isViewingPath: () => true }));
 vi.mock('~/query/offline/hlc', () => ({ sourceId: 'test-source' }));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 

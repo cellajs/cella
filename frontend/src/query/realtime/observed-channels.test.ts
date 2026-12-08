@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 // Synthetic sub-org hierarchy (real builder instance) because base cella has no sub-org
-// channels. Task is a product homed at the `project` channel under `organization`.
+// channels. Task is a product homed at the `team` channel, two channels below `course`.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -12,8 +12,10 @@ vi.mock('shared', async (importOriginal) => {
     .createEntityHierarchy(roles)
     .user()
     .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: roles.all })
-    .product('task', { parent: 'project' })
+    .channel('course', { parent: 'organization', roles: roles.all })
+    .channel('project', { parent: 'course', roles: roles.all })
+    .channel('team', { parent: 'project', roles: roles.all })
+    .product('task', { parent: 'team' })
     .build();
   return {
     ...actual,
@@ -35,8 +37,7 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/basic/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { isObservedChannel } = await import('~/query/realtime/observed-channels');
-const { isViewingChannel } = await import('~/query/realtime/sync-priority');
+const { isViewingPath } = await import('~/query/realtime/sync-priority');
 
 // The synthetic 'task' type exists only in this file's shared mock, hence the casts.
 const task = 'task' as EntityType;
@@ -49,35 +50,32 @@ function observe(queryKey: readonly unknown[]): () => void {
   return observer.subscribe(() => {});
 }
 
-describe('observed-channels', () => {
-  afterEach(() => {
-    queryClient.clear();
-    vi.clearAllMocks();
-  });
-
-  it('finds the channel id inside filter-object keys', () => {
-    const unsubscribe = observe(['task', 'list', { projectId: 'project-3', q: 'search' }]);
-    expect(isObservedChannel('project-3')).toBe(true);
-    expect(isObservedChannel('project-elsewhere')).toBe(false);
-
-    unsubscribe();
-  });
-});
-
-describe('isViewingChannel with sub-org channels', () => {
+describe('isViewingPath with sub-org channels', () => {
   afterEach(() => {
     queryClient.clear();
     routeMatches = [];
   });
 
-  it('resolves sub-org channel views by observation: slug routes and unrouted board panels both work', () => {
-    routeMatches = [{ context: { organizationId: 'org-1' } }]; // Slug routes and boards name no project.
-    expect(isViewingChannel('org-1', 'project-8')).toBe(false);
+  it('resolves a home below the organization by observation: slug routes and unrouted board panels both work', () => {
+    routeMatches = [{ context: { organizationId: 'org-1' } }]; // Slug routes and boards name no team.
+    const path = 'org-1/course-1/project-1/team-8';
+    expect(isViewingPath('org-1', path)).toBe(false);
 
-    const unsubscribe = observe(taskKeys.list.home('org-1', 'project-8'));
-    expect(isViewingChannel('org-1', 'project-8')).toBe(true);
+    const unsubscribe = observe(taskKeys.list.home('org-1', 'team-8'));
+    expect(isViewingPath('org-1', path)).toBe(true);
 
     unsubscribe();
-    expect(isViewingChannel('org-1', 'project-8')).toBe(false);
+    expect(isViewingPath('org-1', path)).toBe(false);
+  });
+
+  // A feed's key names the channel it reads below, never each home: the frames of its rows read on the background tier.
+  it('puts a row homed two channels below a feed on screen, and a row of another branch not', () => {
+    routeMatches = [{ context: { organizationId: 'org-1' } }];
+    const unsubscribe = observe(['task', 'list', { courseId: 'course-1', q: '' }]);
+
+    expect(isViewingPath('org-1', 'org-1/course-1/project-1/team-1')).toBe(true);
+    expect(isViewingPath('org-1', 'org-1/course-2/project-2/team-2')).toBe(false);
+
+    unsubscribe();
   });
 });

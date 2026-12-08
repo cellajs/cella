@@ -3,7 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { entityIdsOf } from '~/query/offline/mutation-variables';
 
 /** Minimal shape of a mutation's observable state; avoids depending on the generic Mutation type. */
-type MutationLike = { state: { status: string; isPaused: boolean; failureCount: number } };
+type MutationLike = { state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number } };
 
 /** Parked offline awaiting reconnect. A parked mutation whose attempt failed may have committed before its response was lost. */
 export const isQueued = (mutation: MutationLike): boolean => mutation.state.status === 'pending' && mutation.state.isPaused;
@@ -16,6 +16,10 @@ export const isUnsent = (mutation: MutationLike): boolean => isQueued(mutation) 
 
 /** Any pending mutation (active or queued). True while a remote cache write should defer to optimistic state. */
 export const isPending = (mutation: MutationLike): boolean => mutation.state.status === 'pending';
+
+/** Started at or after `since` (epoch ms) and succeeded: a list read that began at `since` may predate the row this write stored. */
+export const succeededSince = (mutation: MutationLike, since: number): boolean =>
+  mutation.state.status === 'success' && mutation.state.submittedAt >= since;
 
 /**
  * The ids of the rows held by the entity type's mutations, under any key they start, that pass `test`, such as {@link isPending}.

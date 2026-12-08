@@ -7,6 +7,7 @@ vi.mock('~/modules/common/alerter/alert-store', () => ({ alertStore: { getState:
 
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
+const { onReadsHeld } = await import('~/lib/reported-budgets');
 const { getConsentDetails } = await import('~/lib/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
@@ -77,5 +78,39 @@ describe('API client error responses', () => {
 
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ client: { id: 'client-1' } }, { status: 401 })));
     await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+// The sync engine, the background fill and the lists handle no refusal by the read budget: this wait is all of it.
+describe('API client read budget', () => {
+  afterEach(() => {
+    onReadsHeld(() => {});
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('sends a refused GET again once the budget window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
+    vi.useFakeTimers();
+    const held = vi.fn();
+    onReadsHeld(held);
+    const policy = { 'RateLimit-Policy': '"read";q=1000;w=300' };
+    const refusal = Response.json({ type: 'too_many_requests', status: 429 }, { status: 429, headers: { RateLimit: '"read";r=0;t=20', ...policy } });
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(refusal)
+      .mockImplementation(async () => Response.json({}, { headers: { RateLimit: '"read";r=999;t=300', ...policy } }));
+    vi.stubGlobal('fetch', send);
+
+    const refused = clientFetch?.('https://api.example/attachments');
+    await vi.advanceTimersByTimeAsync(0);
+    const later = clientFetch?.('https://api.example/pages');
+    const write = clientFetch?.('https://api.example/pages', { method: 'POST' });
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(send.mock.calls.map(([request]) => `${request.method} ${new URL(request.url).pathname}`)).toEqual(['GET /attachments', 'POST /pages']);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await Promise.all([refused, later, write])).map((response) => response?.status)).toEqual([200, 200, 200]);
+    expect(send).toHaveBeenCalledTimes(4);
+    expect(held).toHaveBeenCalledExactlyOnceWith(20_000);
   });
 });

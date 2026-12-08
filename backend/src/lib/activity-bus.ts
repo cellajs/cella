@@ -52,6 +52,8 @@ export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, 
   signalVersions?: Record<string, number>;
   /** On the delete of a channel below the organization: the users whose memberships went with it, which send no event of their own. */
   formerMemberIds?: string[];
+  /** The request that wrote the change, from its write context; absent on a write no request made. */
+  requestId?: string;
 }
 
 /**
