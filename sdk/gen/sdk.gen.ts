@@ -4672,7 +4672,7 @@ export const listUsers = <ThrowOnError extends boolean = true>(
 /**
  * Get Yjs token
  *
- * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after a minute; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within a minute.
+ * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/yjs/token** ·· [getYjsToken](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/GET/tenants/{tenantId}/organizations/{organizationId}/yjs/token) ·· _yjs · cella_
  *

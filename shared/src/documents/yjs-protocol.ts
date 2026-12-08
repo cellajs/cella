@@ -25,7 +25,13 @@ export const yjsMessageTypes = {
 } as const;
 
 /** How long a token the backend signs lives: the relay closes a socket at its token's expiry unless the client renewed it. */
-export const yjsTokenTtlMs = 60 * 1000;
+export const yjsTokenTtlMs = 90 * 1000;
+
+/**
+ * How old a client's token gets before it fetches a fresh one for its socket. A tab hidden for minutes wakes its timers
+ * once a minute, which still renews inside the token's life.
+ */
+export const yjsTokenRenewMs = 40 * 1000;
 
 /** Why the entity refuses the document as it stands; `None` once a later window was written. */
 export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;

@@ -22,7 +22,7 @@ Sign-ins in one browser do not stack up:
 
 A sign-out ends the session and any sign-in in progress before it clears a cookie. A failed sign-out leaves the browser signed in, and the sign-out page offers to try again. A sign-out also clears an opened invitation: the next person at the browser cannot read it. Other accounts' offline work and the device cookie survive a sign-out: it sends no `Clear-Site-Data`.
 
-An ended session keeps its row for the sessions list, stamped with who ended it and why, such as a sign-out, an end from another session or the session cap. Its streams close within a minute. Its collaborative editor sockets and the editor tokens minted before the end lapse within five minutes.
+An ended session keeps its row for the sessions list, stamped with who ended it and why, such as a sign-out, an end from another session or the session cap. Its streams close within a minute. Its collaborative editor sockets and the editor tokens minted before the end lapse within 90 seconds.
 
 A copied cookie cannot end each new sign-in of the person it was copied from: ending another session asks this one for a [step-up](../AUTHENTICATION.md#step-up).
 

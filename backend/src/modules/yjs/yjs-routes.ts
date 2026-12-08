@@ -1,6 +1,6 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
-import { singlePointsLimiter, yjsHttpLimiter } from '#/middlewares/rate-limiter/limiters';
+import { yjsHttpLimiter, yjsTokenLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   yjsPullBodySchema,
   yjsPullResponseSchema,
@@ -17,10 +17,10 @@ export const yjsRoutes = createXRoutes(['yjs', 'cella'], {
     path: '/token',
     xEnabledBy: { service: 'yjs' },
     xGuard: [userGuard, tenantGuard, orgGuard],
-    xRateLimiter: [singlePointsLimiter],
+    xRateLimiter: [yjsTokenLimiter],
     summary: 'Get Yjs token',
     description:
-      'Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after a minute; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within a minute.',
+      'Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.',
     request: { params: tenantOrgParamSchema, query: yjsTokenQuerySchema },
     responses: { 200: json('Yjs auth token', yjsTokenResponseSchema) },
   }),

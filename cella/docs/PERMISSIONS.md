@@ -90,7 +90,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
 | A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
 | A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
-| A Yjs socket | 60 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
+| A Yjs socket | 90 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
 | A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
 | A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareLive` |
@@ -279,7 +279,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 **The system-admin bypass applies to collection reads too**. **Any grant the single-row path honours must appear in lists and over SSE**.
 
-When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within a minute, and a reconnect is authorized again.
+When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
 A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. The per-member stats of a members list follow the same rule. Counters hold every live, published row bound to no host.
 

@@ -48,9 +48,9 @@ The socket speaks the update and awareness messages of y-protocols plus three me
 
 ## Who may edit
 
-Only users who may update an entity edit its description together, and both the backend and the relay check it. The backend issues a socket token per entity, for a minute. A valid token opens the socket, and the relay then asks the permission engine itself whether this user may update this row.
+Only users who may update an entity edit its description together, and both the backend and the relay check it. The backend issues a socket token per entity, for 90 seconds. A valid token opens the socket, and the relay then asks the permission engine itself whether this user may update this row.
 
-A socket lives no longer than its latest token: before it expires, the editor fetches a fresh one and sends it on the open socket. When the backend refuses that fetch, the socket closes within the minute.
+A socket lives no longer than its latest token: before it expires, the editor fetches a fresh one and sends it on the open socket. When the backend refuses that fetch, the socket closes within those 90 seconds.
 
 Four rules keep that safe:
 
@@ -61,7 +61,7 @@ Four rules keep that safe:
 
 Your module can close collaborative editing of a row its user may still update, such as a submission past its deadline, with `yjsEditable`. The token, pull and push routes then refuse that row as they refuse a user without edit rights, and the editor opens read-only.
 
-A write of its description through the API, by REST or MCP, is refused too, judged on the stored row, and a batch rejects that row alone. Two writes skip the check: a create with a description, since its author may create the row, and an app writer that calls `recordYjsOutsideWrite` itself. The relay's own save is not refused: what its editors typed before their sockets closed, within a minute, is stored.
+A write of its description through the API, by REST or MCP, is refused too, judged on the stored row, and a batch rejects that row alone. Two writes skip the check: a create with a description, since its author may create the row, and an app writer that calls `recordYjsOutsideWrite` itself. The relay's own save is not refused: what its editors typed before their sockets closed, within 90 seconds, is stored.
 
 ### Presence
 
@@ -128,7 +128,7 @@ A crash loses nothing a client had sent: every update is logged before it is pas
 | The backend is unavailable, or refuses the write | The log stays, and materialization is retried after a growing wait while an editor stays connected, at the next save, when the collab session ends and then by every sweep. |
 | The backend refuses the document as it stands: too large, or nested too deep | The log stays as for a retry. Everyone editing it through the relay sees why above the editor, which stays editable, until a shortened document is written. A client over HTTP is not told. |
 | The relay restarts | Clients reconnect into the same history, and the sweep at boot saves what the crash left. |
-| Access revoked | The socket closes within a minute, at the expiry of its last token, and cannot reconnect. What was typed before then is saved under the newest editor who may still update the entity; when none may, the log stays until a write succeeds. |
+| Access revoked | The socket closes within 90 seconds, at the expiry of its last token, and cannot reconnect. What was typed before then is saved under the newest editor who may still update the entity; when none may, the log stays until a write succeeds. |
 | Entity deleted | Its document is retired: collab sessions end at once and each client stops, offering the edits it never saved to copy. |
 | Description written outside the relay | It overrides earlier edits where it differs. Concurrent edits in blocks it keeps survive, and text typed into a block it removes is lost with the block. |
 | The notice listener drops | It reconnects with backoff, every collab session catches up, and health reports `degraded` meanwhile. |

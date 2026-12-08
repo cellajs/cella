@@ -18,11 +18,11 @@ import { paragraph, seedAttachment } from './yjs-helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-const TOKEN_TTL_MS = 60 * 1000;
+const TOKEN_TTL_MS = 90 * 1000;
 
 /**
  * The relay trusts every claim of a Yjs token without asking the backend: a token names one entity the caller may
- * update, with the tenant and organization of its row, and lives a minute. The route is tenant- and
+ * update, with the tenant and organization of its row, and lives 90 seconds. The route is tenant- and
  * organization-guarded and checks update on the row itself.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', async () => {
@@ -69,7 +69,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     await clearSecurityTestData();
   });
 
-  it("signs the caller, the entity and its row's scope, for a minute (positive control)", async () => {
+  it("signs the caller, the entity and its row's scope, for 90 seconds (positive control)", async () => {
     const before = Date.now();
     const { data, response } = await tokenFor(owner.sessionCookie, ownScope(), ownersAttachment.id);
     expect(response.status).toBe(200);
