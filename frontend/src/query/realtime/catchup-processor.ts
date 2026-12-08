@@ -1,7 +1,6 @@
 import type { CatchUpMyStreamResponse, ListMyMembershipsResponse } from 'sdk';
 import { appConfig, type ProductEntityType, syncAwayMarginDays } from 'shared';
 import { meKeys } from '~/modules/me/query';
-import { seenKeys } from '~/modules/seen/helpers';
 import { type EntityQueryKeys, getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
@@ -10,6 +9,7 @@ import { attachPendingPropagation, enqueueCatchupRange, flushChannelViewNow, res
 import * as membershipOps from '~/query/realtime/membership-ops';
 import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/realtime/propagation';
 import { handleStreamSignal } from '~/query/realtime/signal-handlers';
+import { publishRowsMissed } from '~/query/realtime/sync-events';
 import { getSyncTier } from '~/query/realtime/sync-priority';
 import { syncStore } from '~/query/realtime/sync-store';
 import { dayMs } from '~/utils/date-mini';
@@ -131,7 +131,7 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
       continue;
     }
 
-    // Every gap goes through the fetch prioritizer; the viewing org flushes now and is awaited, so waitForActiveCatchup resolves against a reconciled cache.
+    // Every gap goes through the fetch prioritizer; the viewing org flushes now and is awaited, and the buffered changes then drain into a reconciled cache.
     enqueueCatchupRange({
       productType,
       organizationId,
@@ -198,7 +198,7 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
   }
 
   // Synced-row deltas miss what happened while disconnected, such as other-device seen-marks, so an exact recount re-anchors the counts.
-  queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+  publishRowsMissed({ productTypes: getRegisteredProductEntityTypes() });
 }
 
 /**

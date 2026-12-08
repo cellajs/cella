@@ -21,7 +21,7 @@ describe('a paged list whose next page token the server no longer opens', () => 
     const list = new InfiniteQueryObserver(client, options);
     const leave = list.subscribe(() => {});
     await vi.waitFor(() => expect(list.getCurrentResult().isSuccess).toBe(true));
-    const toasts = (error: ApiError | null) => !!error && !paging.meta.suppressGlobalErrorToast(error);
+    const toasts = (error: Error | null) => error instanceof ApiError && !paging.meta.suppressGlobalErrorToast(error);
 
     const dead = await list.fetchNextPage();
     expect(toasts(dead.error)).toBe(false);

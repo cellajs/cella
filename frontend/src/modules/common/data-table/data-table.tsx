@@ -1,6 +1,7 @@
 import { ServerCrashIcon } from 'lucide-react';
 import { type Key, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isNetworkError } from '~/lib/api';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import {
   type CellRendererProps,
@@ -166,7 +167,7 @@ export function DataTable<TData>({
       <div className={frameClass}>
         {error ? (
           <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed">
-            <p className="text-destructive text-sm">{error.message}</p>
+            <p className="text-destructive text-sm">{isNetworkError(error) ? t('error:network_error.text') : error.message}</p>
           </ContentPlaceholder>
         ) : (
           <NoRows isFiltered={isFiltered} onResetFilters={onResetFilters} isFetching={isFetching} emptyContent={NoRowsComponent} />

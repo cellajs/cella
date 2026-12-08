@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { useDownloader } from '~/hooks/use-downloader';
+import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { useSharedAttachment, useSharedAttachmentUrls } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
@@ -33,7 +34,7 @@ export function AttachmentVisitorView(share: VisitorViewProps) {
   const opened = useSharedAttachment(share);
 
   if (opened.isPending) return <PageSpinner />;
-  if (opened.error?.status === 404) return <ShareOpensNothing />;
+  if (opened.error instanceof ApiError && opened.error.status === 404) return <ShareOpensNothing />;
   if (opened.isError) return <ReadFailed onRetry={() => opened.refetch()} />;
   return <SharedFile file={opened.data} share={share} />;
 }
@@ -52,7 +53,7 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
   const originalUrl = urlOf(signed.data, 'original');
   if (!heldUrl && newestUrl && !signed.isError) setHeldUrl(newestUrl);
 
-  if (signed.error?.status === 404) return <ShareOpensNothing />;
+  if (signed.error instanceof ApiError && signed.error.status === 404) return <ShareOpensNothing />;
   // The share opened and its file is not served: an upload that has not reached the server, or storage outside its organization.
   const unserved = Boolean(signed.data) && !newestUrl && !heldUrl;
   if (!heldUrl && signed.isError) {

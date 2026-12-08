@@ -1,6 +1,7 @@
 import '~/query/tests/query-client-env';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetworkError } from '~/lib/api';
 
 const { queryClient } = await import('~/query/query-client');
 
@@ -21,7 +22,7 @@ describe('mutation pausing on connectivity failure', () => {
       mutationKey: ['thing', 'update'],
       retryDelay: 0,
       mutationFn: async (vars: { id: string }) => {
-        if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
         return { ok: vars.id };
       },
     });
@@ -56,7 +57,7 @@ describe('mutation pausing on connectivity failure', () => {
       retryDelay: 0,
       mutationFn: async (vars: { id: string; stx: typeof stx }) => {
         sent.push({ ...vars.stx });
-        if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
         return { ok: vars.id };
       },
     });

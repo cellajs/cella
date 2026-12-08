@@ -1,13 +1,14 @@
 import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';
-import type { ApiError } from '~/lib/api';
+import type { ApiError, NetworkError } from '~/lib/api';
 import { productTypeOf } from '~/query/cache-migration';
 import { reportLostReplay } from '~/query/offline/lost-replays';
-import { mutationRetry, replayRetry } from '~/query/offline/network-retry';
+import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/offline/network-retry';
 import type { QueryMeta } from '~/query/react-query';
 
 // Lazy import breaks the cycle query-client -> on-error -> end-session -> query-client; a static import makes HMR re-evaluation hit a TDZ error on `onError`.
-const handleError = (error: ApiError, meta: QueryMeta | undefined) => import('~/query/on-error').then(({ onError }) => onError(error, meta));
+const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
+  import('~/query/on-error').then(({ onError }) => onError(error, meta));
 
 /** How long a query counts as fresh while online. */
 export const defaultStaleTime = 30 * 1000;
@@ -34,7 +35,7 @@ function flagReplays(client: QueryClient): void {
   });
 }
 
-/** Gives each mutation on the default retry one that reads its variables: a sync write outlasts a lost answer, a replay a gateway's outage. */
+/** Gives each mutation on the default retry one that reads its variables, which query-core hands no `retry`: a sync write outlasts a lost answer, a replay a gateway's outage or a rate limit. */
 function retryReplays(client: QueryClient): void {
   client.getMutationCache().subscribe((event) => {
     if (event.type !== 'added' || event.mutation.options.retry !== mutationRetry) return;
@@ -69,6 +70,7 @@ export const queryClient: QueryClient =
         // Connectivity failures reach an offline retry boundary and persist for replay; server errors do not retry, so the toast and rollback run at once.
         networkMode: 'offlineFirst',
         retry: mutationRetry,
+        retryDelay: mutationRetryDelay,
       },
     },
   });

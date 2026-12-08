@@ -1,4 +1,4 @@
-import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
+import type { QueryCacheNotifyEvent, QueryClient, UseMutationOptions } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { useSyncExternalStore } from 'react';
@@ -16,6 +16,7 @@ import { appConfig, hierarchy } from 'shared';
 import type { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
+import { removeStoredFiles } from '~/modules/attachment/offline/storage-service';
 import type {
   CreateAttachmentInput,
   CreateAttachmentVars,
@@ -37,7 +38,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { isPassedEndRefusal, shareMarkKeys } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
-import { cacheRemove, cancelKeepingMark, removeDetailQueriesById } from '~/query/basic/cache-mutations';
+import { cacheCreate, cacheRemove, cancelKeepingMark, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
@@ -119,10 +120,19 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
  */
 const orgListSpansHomes = hierarchy.possibleHomeChannels('attachment').some((type) => type !== 'organization');
 
+const canonicalListKey = (organizationId: string) =>
+  orgListSpansHomes ? keys.list.filtered(organizationId, { channelId: organizationId }) : keys.list.home(organizationId);
+
+/** Puts rows into their home lists and, where it spans homes, into the organization's list, which a home insert does not reach. */
+const insertIntoLists = (queryClient: QueryClient, organizationId: string, rows: OrgRoutableItemData[]) => {
+  insertEntitiesIntoHome(queryClient, rows);
+  if (orgListSpansHomes) cacheCreate(canonicalListKey(organizationId), rows);
+};
+
 export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { organizationId: string; tenantId: string }) =>
   syncedListOptions(
     queryOptions({
-      queryKey: orgListSpansHomes ? keys.list.filtered(organizationId, { channelId: organizationId }) : keys.list.home(organizationId),
+      queryKey: canonicalListKey(organizationId),
       queryFn: async () =>
         fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(liveItems), syncChunkSize),
       staleTime: syncStaleTime,
@@ -141,9 +151,13 @@ export const attachmentQueryOptions = (tenantId: string, organizationId: string,
 
 export const findAttachmentInCache = createCacheFinder<Attachment>('attachment');
 
+/** A query that enters, leaves or takes new data; observer, fetch and mark events change no cached row. */
+const changesCachedRows = (event: QueryCacheNotifyEvent) =>
+  event.type === 'updated' ? event.action.type === 'success' || event.action.type === 'setState' : event.type === 'added' || event.type === 'removed';
+
 const subscribeToAttachments = (onChange: () => void) =>
   queryClient.getQueryCache().subscribe((event) => {
-    if (event.query.queryKey[0] === 'attachment') onChange();
+    if (event.query.queryKey[0] === 'attachment' && changesCachedRows(event)) onChange();
   });
 
 /** The stored key of a cached attachment's file variant, current as its row reaches or changes in the cache. */
@@ -193,7 +207,7 @@ export const attachmentCreateOptions = (
     const orgKey = keys.list.org(organizationId);
     await cancelKeepingMark(queryClient, orgKey);
     const optimisticAttachments = data.map((attachment) => createOptimisticEntity(zAttachment, { ...attachment, tenantId, organizationId }));
-    insertEntitiesIntoHome(queryClient, optimisticAttachments);
+    insertIntoLists(queryClient, organizationId, optimisticAttachments);
     return { optimisticAttachments };
   },
   onError: (error, variables, context) => {
@@ -203,9 +217,7 @@ export const attachmentCreateOptions = (
   onSuccess: (result, variables, context) => {
     const orgKey = keys.list.org(variables.organizationId);
     if (context?.optimisticAttachments) cacheRemove(orgKey, context.optimisticAttachments);
-    insertEntitiesIntoHome(queryClient, result.results);
-    // The own-create echo only patches rows already cached, so a list that spans homes refetches here.
-    if (orgListSpansHomes) queryClient.invalidateQueries({ queryKey: attachmentsCanonicalOptions(variables).queryKey });
+    insertIntoLists(queryClient, variables.organizationId, result.results);
   },
   onSettled: (_data, error, variables) => {
     if (error) invalidateOrgLists(queryClient, variables.organizationId);
@@ -237,9 +249,9 @@ export const attachmentDeleteOptions = (
     removeDetailQueriesById(queryClient, keys.detail.base, attachmentIds);
     return { deletedAttachments: rows };
   },
-  onError: (error, _variables, context) => {
+  onError: (error, variables, context) => {
     handleError('delete', error);
-    if (context?.deletedAttachments) insertEntitiesIntoHome(queryClient, context.deletedAttachments);
+    if (context?.deletedAttachments) insertIntoLists(queryClient, variables.organizationId, context.deletedAttachments);
   },
   onSuccess: (result, variables) => {
     const rejectedIds = result?.rejectedIds ?? [];
@@ -254,7 +266,7 @@ export const attachmentDeleteOptions = (
     );
     if (rejectedIds.length === 0) return;
     const rejectedAttachments = variables.rows.filter((row) => rejectedSet.has(row.id));
-    insertEntitiesIntoHome(queryClient, rejectedAttachments);
+    insertIntoLists(queryClient, variables.organizationId, rejectedAttachments);
     toaster.info(i18n.t('c:resources_delete_denied', { count: rejectedIds.length, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
@@ -346,18 +358,22 @@ export const useSharedAttachmentUrls = (
     refetchOnWindowFocus: true,
   });
 
-/** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`). */
+/** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`), and its stored file with it. */
 export const prepareAttachmentDelete = (
   queryClient: QueryClient,
   { tenantId, organizationId }: { tenantId: string; organizationId: string },
   attachments: Attachment[],
-): PreparedVars<DeleteAttachmentVars> =>
-  prepareProductDelete(queryClient, keys, keys.list.org(organizationId), attachments, (rows) => ({
+): PreparedVars<DeleteAttachmentVars> => {
+  const prepared = prepareProductDelete(queryClient, keys, keys.list.org(organizationId), attachments, (rows) => ({
     tenantId,
     organizationId,
     rows,
     stx: createStxForDelete(),
   }));
+  const sentIds = new Set((prepared.kind === 'run' ? prepared.vars.rows : []).map(({ id }) => id));
+  removeStoredFiles(attachments.flatMap(({ id }) => (sentIds.has(id) ? [] : [id])));
+  return prepared;
+};
 
 export const useAttachmentDeleteMutation = (tenantId: string, organizationId: string) => {
   const queryClient = useQueryClient();

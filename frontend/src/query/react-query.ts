@@ -1,4 +1,4 @@
-import type { ApiError } from '~/lib/api';
+import type { ApiError, NetworkError } from '~/lib/api';
 
 /** The `meta` of every query and mutation. A type alias: `Register` takes a meta only when it extends `Record<string, unknown>`, and an interface does not. */
 export type QueryMeta = {
@@ -10,10 +10,10 @@ export type QueryMeta = {
   variablesVersion?: number;
 };
 
-// Makes ApiError the default error type of every TanStack Query hook, and QueryMeta the type of every `meta`.
+// Makes ApiError or NetworkError the default error type of every TanStack Query hook, and QueryMeta the type of every `meta`.
 declare module '@tanstack/react-query' {
   interface Register {
-    defaultError: ApiError;
+    defaultError: ApiError | NetworkError;
     queryMeta: QueryMeta;
     mutationMeta: QueryMeta;
   }

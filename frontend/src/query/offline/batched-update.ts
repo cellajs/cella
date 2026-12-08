@@ -1,9 +1,8 @@
 import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
-import { ApiError, gatewayStatuses } from '~/lib/api';
+import { ApiError, gatewayStatuses, isNetworkError } from '~/lib/api';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/offline/mutation-variables';
-import { isNetworkError } from '~/query/offline/network-retry';
 import type { QueryOrgContext } from '~/query/types';
 
 type Row = Record<string, unknown>;

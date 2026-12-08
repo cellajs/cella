@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { onChangeEvent, publishChangeEvent } from '~/query/realtime/sync-events';
+import { onRowsRemoved, publishRowsRemoved } from '~/query/realtime/sync-events';
 
-const change = {
-  action: 'create' as const,
+const removed = {
   productType: 'attachment' as const,
   organizationId: 'org-1',
   channelId: null,
-  subjectId: 'attachment-1',
+  ids: ['attachment-1'],
 };
 
 describe('syncEvents', () => {
@@ -15,11 +14,11 @@ describe('syncEvents', () => {
       throw new Error('boom');
     });
     const healthy = vi.fn();
-    const offThrower = onChangeEvent(thrower);
-    const offHealthy = onChangeEvent(healthy);
+    const offThrower = onRowsRemoved(thrower);
+    const offHealthy = onRowsRemoved(healthy);
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(() => publishChangeEvent(change)).not.toThrow();
+    expect(() => publishRowsRemoved(removed)).not.toThrow();
     expect(healthy).toHaveBeenCalledOnce();
 
     consoleError.mockRestore();

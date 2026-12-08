@@ -4,6 +4,7 @@ import { Dexie } from 'dexie';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { NetworkError } from '~/lib/api';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 const server = vi.hoisted(() => ({ signOut: vi.fn(async () => {}) }));
@@ -37,7 +38,7 @@ async function pauseMutation(): Promise<void> {
     mutationKey: ['thing', 'update'],
     retryDelay: 0,
     mutationFn: async () => {
-      if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+      if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
     },
   });
   // Stays pending while paused; guarded, since the end drops the mutation without settling it.

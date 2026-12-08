@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '~/lib/api';
+import { ApiError, isNetworkError, NetworkError } from '~/lib/api';
 import type { BoundaryType } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
 import { AppFooter } from '~/modules/common/app/app-footer';
@@ -15,7 +15,6 @@ import { askForHelp } from '~/modules/common/error-helpers';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { Button } from '~/modules/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '~/modules/ui/card';
-import { isNetworkError } from '~/query/offline/network-retry';
 import { reloadApp } from '~/utils/app-update';
 import { cn } from '~/utils/cn';
 import { getErrorInfo } from '~/utils/get-error-info';
@@ -28,6 +27,10 @@ interface ErrorNoticeProps {
   resetErrorBoundary?: () => void;
   homePath?: string;
 }
+
+/** A route chunk the browser could not load, as offline: Chrome and Firefox name a dynamically imported module, Safari a module script. */
+const isChunkLoadFailure = (error: unknown): error is TypeError =>
+  error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
 
 const errorDetailRows = (error: ApiError) =>
   [
@@ -63,7 +66,8 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
 
   const [showDetails, setShowDetails] = useState(false);
 
-  const knownError = error instanceof Error ? error : undefined;
+  // A route chunk that could not load shows the notice of a request without an answer: both wait for the connection.
+  const knownError = isChunkLoadFailure(error) ? new NetworkError(error.message, { cause: error }) : error instanceof Error ? error : undefined;
   // Only an API error carries a severity, request details and a connection to sign in through
   const apiError = knownError instanceof ApiError ? knownError : undefined;
   const severity = knownError ? apiError?.severity : severityFromQuery;
@@ -77,7 +81,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
 
   // A page that failed for want of a connection loads again once the app is back online; only the change retries, so a
   // request that fails while online does not loop.
-  const unreachable = !!knownError && isNetworkError(knownError);
+  const unreachable = isNetworkError(knownError);
   useEffect(() => {
     if (!unreachable) return;
     return onlineManager.subscribe((online) => {

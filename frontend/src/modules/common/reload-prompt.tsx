@@ -21,7 +21,8 @@ export function ReloadPrompt() {
   // True once a new version is installed and waits to take over
   const [waiting, setWaiting] = useState(false);
   const isOnline = useOnlineManager();
-  const isWriting = useIsMutating() > 0;
+  // A write parked offline is stored and replays after the takeover's reload: only one on its way holds the takeover back.
+  const isWriting = useIsMutating({ predicate: ({ state }) => !state.isPaused }) > 0;
 
   useEffect(() => {
     // The dev server serves no worker (main.tsx unregisters leftovers); a build without the PWA has none.

@@ -3,7 +3,7 @@ import type { CreateClientConfig } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { currentSchemaVersion } from 'shared/schema-evolution';
-import { ApiError, type ApiErrorInit, gatewayStatuses } from '~/lib/api';
+import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { recordReportedBudgets } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
@@ -55,7 +55,7 @@ const jsonBodyLimitMs = 30_000;
 const waitingRequests = new Set<AbortController>();
 
 /** Fails a waiting request as a network error: a write then pauses and is stored for replay, a read stops waiting. */
-const abortUnreachable = (controller: AbortController) => controller.abort(new TypeError('Failed to fetch: the API is unreachable'));
+const abortUnreachable = (controller: AbortController) => controller.abort(new NetworkError('Failed to fetch: the API is unreachable'));
 
 onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
@@ -91,8 +91,9 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
     }
   } catch (error) {
     // No HTTP response or a body cut off: probe connectivity. An abort of ours fails with its reason, whatever a body read threw.
-    const failure = unreachable.signal.aborted ? unreachable.signal.reason : error;
-    if (failure instanceof TypeError) void reportNetworkFailure();
+    let failure: unknown = unreachable.signal.aborted ? unreachable.signal.reason : error;
+    if (failure instanceof TypeError) failure = new NetworkError(failure.message, { cause: failure });
+    if (failure instanceof NetworkError) void reportNetworkFailure();
     throw failure;
   } finally {
     clearTimeout(slowResponse);

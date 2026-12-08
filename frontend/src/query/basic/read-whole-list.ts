@@ -1,7 +1,6 @@
-import { ApiError, gatewayStatuses, isRateLimited } from '~/lib/api';
+import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { isNetworkError } from '~/query/offline/network-retry';
 import type { QueryData } from '~/query/types';
 import { abortable, pause } from '~/utils/wait-for';
 

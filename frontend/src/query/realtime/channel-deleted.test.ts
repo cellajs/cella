@@ -48,11 +48,10 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.
 stubLocalStorage();
 
 const { meKeys } = await import('~/modules/me/query');
-const { seenKeys } = await import('~/modules/seen/helpers');
 const { createEntityKeys } = await import('~/query/basic/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { onChangeEvent } = await import('~/query/realtime/sync-events');
+const { onRowsMissed, onRowsRemoved } = await import('~/query/realtime/sync-events');
 const { handleChannelDeleted } = await import('~/query/realtime/channel-deleted');
 const { syncStore } = await import('~/query/realtime/sync-store');
 
@@ -98,7 +97,6 @@ function seedCache() {
   queryClient.setQueryData(sectionKeys.detail.byId('s1'), section('s1', 'p1'));
   queryClient.setQueryData(steps, list([step('st1', 's1', 'p1'), step('st2', 's2', 'p2')]));
   queryClient.setQueryData(meKeys.memberships, { results: [{ organizationId: 'org-1', channelId: 'p1' }] });
-  queryClient.setQueryData(seenKeys.unseenCounts, {});
 }
 
 const signal = (overrides: Partial<StreamSignal> = {}): StreamSignal => ({
@@ -126,11 +124,14 @@ afterEach(() => {
 describe('channel.deleted', () => {
   it('drops the cached rows a deleted project took by cascade, the project itself, and marks the lists of what lived below it', () => {
     seedCache();
-    const announced: string[] = [];
-    const stop = onChangeEvent(({ action, subjectId }) => announced.push(`${action}:${subjectId}`));
+    const removed: string[] = [];
+    const missed: string[] = [];
+    const stop = onRowsRemoved(({ channelId, ids }) => removed.push(...ids.map((id) => `${channelId}:${id}`)));
+    const stopMissed = onRowsMissed(({ productTypes }) => missed.push(...productTypes));
 
     handleChannelDeleted(signal());
     stop();
+    stopMissed();
 
     // The cascade sent no change for these rows: without the signal they stay in every list and detail.
     expect(idsOf(homeOfP1)).toEqual([]);
@@ -138,12 +139,13 @@ describe('channel.deleted', () => {
     expect(queryClient.getQueryData<{ totalSize: number }>(acrossProjects)?.totalSize).toBe(1);
     expect(queryClient.getQueryData(taskKeys.detail.byId('t1'))).toBeUndefined();
     expect(idsOf(homeOfP2)).toEqual(['t3']);
-    expect(announced.toSorted()).toEqual(['delete:st1', 'delete:t1', 'delete:t2']);
+    expect(removed.toSorted()).toEqual(['p1:t1', 'p1:t2', 's1:st1']);
 
     // Rows below it that were never cached still count in the server's lists: each one refetches when opened.
     for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isMarked(key)).toBe(true);
     expect(isMarked(notes)).toBe(false);
-    expect(isMarked(seenKeys.unseenCounts)).toBe(true);
+    // What counts synced rows recounts: rows never cached left with the channel too.
+    expect(missed.length).toBeGreaterThan(0);
 
     expect(idsOf(projectKeys.list.org('org-1'))).toEqual(['p2']);
     expect(queryClient.getQueryData(projectKeys.detail.byId('p1'))).toBeUndefined();

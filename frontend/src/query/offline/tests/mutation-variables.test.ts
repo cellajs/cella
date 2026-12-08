@@ -1,5 +1,6 @@
 import { type DehydratedState, dehydrate, hydrate, MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetworkError } from '~/lib/api';
 
 type StoredMutation = DehydratedState['mutations'][number];
 
@@ -37,7 +38,7 @@ describe('a queue restored by a newer bundle', () => {
     const observer = new MutationObserver(issuer, {
       mutationKey,
       mutationFn: async (_variables: unknown) => {
-        throw new TypeError('Failed to fetch');
+        throw new NetworkError('Failed to fetch');
       },
     });
     observer.mutate(variables).catch(() => {});

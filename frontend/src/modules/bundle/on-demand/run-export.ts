@@ -5,14 +5,13 @@ import { browserZipLimits, bundleLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import type { BundleVolume } from 'shared/bundle/volumes';
 import { generateId } from 'shared/utils/entity-id';
-import { ApiError, gatewayStatuses } from '~/lib/api';
+import { ApiError, gatewayStatuses, isNetworkError } from '~/lib/api';
 import { reportHandledError } from '~/lib/monitoring';
 import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
 import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
 import type { ExportDefinition, ExportGaps, ExportOutcome, ExportProgress, ExportRefusal, ExportServerRefusal } from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
-import { isNetworkError } from '~/query/offline/network-retry';
 import { createStxForCreate } from '~/query/offline/stx-utils';
 import { pause } from '~/utils/wait-for';
 

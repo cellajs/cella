@@ -36,6 +36,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The request got no answer from the API. */
+export class NetworkError extends Error {
+  override readonly name = 'NetworkError';
+}
+
+export const isNetworkError = (error: unknown): error is NetworkError => error instanceof NetworkError;
+
 /** A refusal by a rate limit, also as the `cause` of an error that wraps one. */
 export const isRateLimited = (error: unknown): boolean =>
   error instanceof ApiError ? error.status === 429 : error instanceof Error && isRateLimited(error.cause);

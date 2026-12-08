@@ -1,8 +1,9 @@
 import '~/query/tests/query-client-env';
 import type { StreamChange } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RemovedRows } from '~/query/realtime/sync-events';
 
-// Mock the boundaries: the cache operations, the unseen counts, the fetch queue, the tab's source id and the signed-in user.
+// Mock the boundaries: the cache operations, the fetch queue, the tab's source id and the signed-in user.
 const invalidateEntityDetail = vi.fn();
 const removeEntity = vi.fn();
 const removeEntityDetailsBelow = vi.fn();
@@ -11,8 +12,6 @@ vi.mock('~/query/realtime/cache-ops', () => ({
   removeEntity: (...a: unknown[]) => removeEntity(...a),
   removeEntityDetailsBelow: (...a: unknown[]) => removeEntityDetailsBelow(...a),
 }));
-const applyUnfetchableRemovalUnseen = vi.fn();
-vi.mock('~/modules/seen/unseen-sync', () => ({ applyUnfetchableRemovalUnseen: (...a: unknown[]) => applyUnfetchableRemovalUnseen(...a) }));
 const enqueueRange = vi.fn();
 const invalidateUndelivered = vi.fn();
 vi.mock('~/query/realtime/fetch-prioritizer', () => ({
@@ -28,7 +27,7 @@ const session = { user: { id: 'user-a' } };
 vi.mock('~/modules/user/user-store', () => ({ userStore: { getState: () => session } }));
 
 const { handleStreamChange } = await import('~/query/realtime/stream-handler');
-const { onChangeEvent } = await import('~/query/realtime/sync-events');
+const { onRowsRemoved } = await import('~/query/realtime/sync-events');
 
 type ChangeRow = StreamChange['rows'][number];
 
@@ -81,16 +80,15 @@ describe('the echo of a tab’s own write', () => {
 
 describe('a hard delete of several rows', () => {
   it('clears the detail, the stored file and the unseen count of every row, not the first alone', () => {
-    const announced: string[] = [];
-    const stop = onChangeEvent(({ subjectId }) => void announced.push(subjectId));
+    const removed: RemovedRows[] = [];
+    const stop = onRowsRemoved((event) => void removed.push(event));
 
     handleStreamChange(change({ action: 'delete', rows: [row(0, { subjectId: 'att-a', seq: null }), row(0, { subjectId: 'att-b', seq: null })] }));
     stop();
 
     expect(invalidateEntityDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-a', 'att-b']);
-    expect(applyUnfetchableRemovalUnseen).toHaveBeenCalledExactlyOnceWith('attachment', ['att-a', 'att-b'], null);
-    // The download service purges a stored file on this announcement.
-    expect(announced).toEqual(['att-a', 'att-b']);
+    // The download service purges the stored files and the seen module decrements the unseen counts on this event.
+    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'] }]);
   });
 });
 
@@ -123,24 +121,21 @@ describe('a frame past the row cap', () => {
   });
 
   it('clears each of 25 deleted rows it names by id; past the id bound it refetches the lists and drops the details below the channel', () => {
-    const announced: string[] = [];
-    const stop = onChangeEvent(({ subjectId }) => void announced.push(subjectId));
+    const removed: RemovedRows[] = [];
+    const stop = onRowsRemoved((event) => void removed.push(event));
 
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(25) } }));
 
-    // The download service purges a stored file on each announcement.
-    expect(announced).toEqual(ids(25));
+    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25) }]);
     expect(invalidateEntityDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
-    expect(applyUnfetchableRemovalUnseen).toHaveBeenCalledExactlyOnceWith('attachment', ids(25), null);
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', [null], false);
 
     vi.clearAllMocks();
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: null } }));
     stop();
 
-    expect(announced).toHaveLength(25);
+    expect(removed).toHaveLength(1);
     expect(invalidateEntityDetail).not.toHaveBeenCalled();
-    expect(applyUnfetchableRemovalUnseen).not.toHaveBeenCalled();
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', [null], true);
     // No channel on the frame: the organization's.
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1');

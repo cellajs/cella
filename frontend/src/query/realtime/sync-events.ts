@@ -1,13 +1,12 @@
-import type { StreamChange } from 'sdk';
 import type { ProductEntityType } from 'shared';
 
-/** A change the stream announced, in the fields of its envelope; no row data yet. */
-export interface AnnouncedChange {
-  action: StreamChange['action'];
+/** Rows this reader can fetch no more: a hard delete or a move out of reach the stream announced, or the rows below a deleted channel. */
+export interface RemovedRows {
   productType: ProductEntityType;
   organizationId: string;
+  /** The rows' home channel; null when the frame names none. */
   channelId: string | null;
-  subjectId: string;
+  ids: string[];
 }
 
 /** Rows a sequence-range fetch just delivered. */
@@ -15,6 +14,11 @@ export interface SyncedRows {
   productType: ProductEntityType;
   organizationId: string;
   rows: { id: string; [key: string]: unknown }[];
+}
+
+/** Product types whose rows changed with no synced range and no removal to name them: a range that missed a create, a reconnect, a deleted channel. */
+export interface MissedRows {
+  productTypes: ProductEntityType[];
 }
 
 type Handler<T> = (event: T) => void;
@@ -44,12 +48,17 @@ function createEmitter<T>(name: string) {
   return { publish, subscribe };
 }
 
-const changeEvent = createEmitter<AnnouncedChange>('AnnouncedChange');
+const rowsRemoved = createEmitter<RemovedRows>('RemovedRows');
 const syncedRows = createEmitter<SyncedRows>('SyncedRows');
+const rowsMissed = createEmitter<MissedRows>('MissedRows');
 
-/** Subscribe to announced changes to trigger work: each row a change frame names, before any tier decision, muted and hidden channels included. */
-export const onChangeEvent = changeEvent.subscribe;
-export const publishChangeEvent = changeEvent.publish;
+/** Subscribe to removals that leave no row to fetch, to drop what a module keeps beside the cache. A soft delete arrives as a synced row. */
+export const onRowsRemoved = rowsRemoved.subscribe;
+export const publishRowsRemoved = rowsRemoved.publish;
+
+/** Subscribe to recount what a module derives from synced rows, once rows changed that no event named. */
+export const onRowsMissed = rowsMissed.subscribe;
+export const publishRowsMissed = rowsMissed.publish;
 
 /** Subscribe to fetched rows to derive state from them: the fetch prioritizer publishes the rows of each range it fetched, a muted scope's announced ranges when it is opened. */
 export const onSyncedRows = syncedRows.subscribe;

@@ -7,7 +7,7 @@ import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { syncStore } from '~/query/realtime/sync-store';
 
-// Mock the boundaries: fetch/invalidate, tiers, propagation, unseen recount, router.
+// Mock the boundaries: fetch/invalidate, tiers, propagation, router.
 const fetchRangeAndPatch = vi.fn();
 const invalidateEntityListForOrg = vi.fn();
 vi.mock('~/query/realtime/cache-ops', () => ({
@@ -20,8 +20,6 @@ const propagateEmbeddings = vi.fn();
 vi.mock('~/query/realtime/propagation', () => ({
   propagateEmbeddings: (...a: unknown[]) => propagateEmbeddings(...a),
 }));
-const invalidateUnseenCounts = vi.fn();
-vi.mock('~/modules/seen/query', () => ({ invalidateUnseenCounts: (...a: unknown[]) => invalidateUnseenCounts(...a) }));
 vi.mock('~/query/offline/hlc', () => ({ sourceId: 'test-client' }));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
@@ -31,7 +29,7 @@ vi.stubGlobal('document', { addEventListener: (type: string, listener: () => voi
 
 const { queryClient } = await import('~/query/query-client');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/realtime/fetch-prioritizer');
-const { onSyncedRows } = await import('~/query/realtime/sync-events');
+const { onRowsMissed, onSyncedRows } = await import('~/query/realtime/sync-events');
 const { syncedListOptions } = await import('~/query/basic/synced-list-options');
 
 const background = { min: 2_000, max: 30_000 };
@@ -107,21 +105,25 @@ describe('fetch-prioritizer', () => {
   });
 
   it.each(['overflow', 'error'] as const)(
-    'ends a range whose fetch reports %s in one list invalidation, one unseen recount and a cursor moved on, and publishes no rows',
+    'ends a range whose fetch reports %s in one list invalidation, one recount request and a cursor moved on, and publishes no rows',
     async (status) => {
       const syncedRows = vi.fn();
-      const off = onSyncedRows(syncedRows);
+      const undelivered = vi.fn();
+      const offSynced = onSyncedRows(syncedRows);
+      const offUndelivered = onRowsMissed(undelivered);
       fetchRangeAndPatch.mockResolvedValue({ status, items: [] });
       enqueueRange({ ...base, afterSeq: 0, untilSeq: 9, hasCreates: true });
 
       // One attempt per flush: a failing fetch is retried before it falls back, so the range cannot loop.
       for (let attempt = 0; attempt < 3; attempt++) await flushAllNow();
-      off();
+      offSynced();
+      offUndelivered();
 
       expect(invalidateEntityListForOrg).toHaveBeenCalledOnce();
       expect(syncStore.getState().getOrgSeq('org-1', 'attachment')).toBe(9);
       expect(syncedRows).not.toHaveBeenCalled();
-      expect(invalidateUnseenCounts).toHaveBeenCalledOnce();
+      // The range held a create: the seen module recounts on this event.
+      expect(undelivered).toHaveBeenCalledExactlyOnceWith({ productTypes: ['attachment'] });
     },
   );
 
@@ -222,18 +224,21 @@ describe('fetch-prioritizer', () => {
 
   it('publishes fetched rows once per merged flush (no endpoint recount)', async () => {
     const syncedRows = vi.fn();
-    const off = onSyncedRows(syncedRows);
+    const undelivered = vi.fn();
+    const offSynced = onSyncedRows(syncedRows);
+    const offUndelivered = onRowsMissed(undelivered);
     const items = [{ id: 'a1' }, { id: 'a2' }];
     fetchRangeAndPatch.mockResolvedValue({ status: 'ok', items });
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 6, hasCreates: true });
     enqueueRange({ ...base, afterSeq: 6, untilSeq: 9, hasCreates: true });
 
     await flushAllNow();
-    off();
+    offSynced();
+    offUndelivered();
 
     expect(syncedRows).toHaveBeenCalledTimes(1);
     expect(syncedRows).toHaveBeenCalledWith({ productType: 'attachment', organizationId: 'org-1', rows: items });
-    expect(invalidateUnseenCounts).not.toHaveBeenCalled();
+    expect(undelivered).not.toHaveBeenCalled();
   });
 
   it('fires collected propagation hints after the flush', async () => {

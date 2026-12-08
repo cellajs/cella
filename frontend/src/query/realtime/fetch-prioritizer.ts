@@ -4,14 +4,13 @@ import { type ProductEntityType, pathSegments } from 'shared';
 import { hashSpread } from 'shared/sync/spread-hash';
 import { isRateLimited } from '~/lib/api';
 import { msUntilBudget } from '~/lib/reported-budgets';
-import { invalidateUnseenCounts } from '~/modules/seen/query';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { productTypeOf } from '~/query/cache-migration';
 import { sourceId } from '~/query/offline/hlc';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/realtime/cache-ops';
 import { propagateEmbeddings } from '~/query/realtime/propagation';
-import { publishSyncedRows } from '~/query/realtime/sync-events';
+import { publishRowsMissed, publishSyncedRows } from '~/query/realtime/sync-events';
 import { getSyncTier, isViewingChannel, type SyncTier, tierBackground } from '~/query/realtime/sync-priority';
 import { syncStore } from '~/query/realtime/sync-store';
 import { getRouter } from '~/routes/-router-instance';
@@ -296,17 +295,17 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
 
 /**
  * Rows of a scope the client cannot fetch one by one: the refetch mark recovers its lists, at once on screen, else when
- * opened or read by the background fill, and `recountUnseen` asks for an exact unseen recount.
+ * opened or read by the background fill. With `hasCreates`, a create may be among them and what counts synced rows recounts.
  */
 export function invalidateUndelivered(
   productType: ProductEntityType,
   organizationId: string,
   channelIds: (string | null)[],
-  recountUnseen: boolean,
+  hasCreates: boolean,
 ): void {
   const anyViewing = channelIds.some((channelId) => isViewingChannel(organizationId, channelId));
   cacheOps.invalidateEntityListForOrg(getEntityQueryKeys(productType), organizationId, anyViewing ? 'active' : 'none');
-  if (recountUnseen) invalidateUnseenCounts(productType);
+  if (hasCreates) publishRowsMissed({ productTypes: [productType] });
 }
 
 /** Once the read budget has reads left, the product queries on screen whose read it refused read again. */

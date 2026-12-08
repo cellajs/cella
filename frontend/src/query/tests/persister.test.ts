@@ -4,6 +4,7 @@ import { type DehydratedState, dehydrate, QueryClient } from '@tanstack/react-qu
 import { persistQueryClientRestore, persistQueryClientSave } from '@tanstack/react-query-persist-client';
 import { appConfig } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetworkError } from '~/lib/api';
 import type { QueryMeta } from '~/query/react-query';
 
 // One lens ordinal, so a store behind it runs the lens pass; `lensPassSaw` records the queue that pass was handed.
@@ -254,7 +255,7 @@ describe('the cache as the provider saves it and the bind restores it', () => {
     const { dataUpdatedAt } = client.getQueryState(offlineKey)!;
     await save(client);
     const fail = (error: Error) => () => Promise.reject(error);
-    await client.query({ queryKey: offlineKey, queryFn: fail(new TypeError('Failed to fetch')), staleTime: 0, retry: false }).catch(() => {});
+    await client.query({ queryKey: offlineKey, queryFn: fail(new NetworkError('Failed to fetch')), staleTime: 0, retry: false }).catch(() => {});
     await client
       .query({ queryKey: goneKey, queryFn: fail(Object.assign(new Error('gone'), { status: 404 })), staleTime: 0, retry: false })
       .catch(() => {});

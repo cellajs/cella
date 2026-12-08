@@ -1,6 +1,7 @@
 import { MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
 import type { StxBase } from 'sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetworkError } from '~/lib/api';
 import { removePausedCreates, squashIntoPendingCreate, squashPendingMutation } from '~/query/offline/squash-utils';
 
 /** Build a minimal stx carrying the given field timestamps. */
@@ -43,7 +44,7 @@ async function queueAttemptedMutation(queryClient: QueryClient, mutationKey: rea
     retry: 1,
     retryDelay: 0,
     mutationFn: async (_vars: Record<string, unknown>): Promise<Record<string, unknown>> => {
-      throw new TypeError('Failed to fetch');
+      throw new NetworkError('Failed to fetch');
     },
   });
   observer.mutate(variables).catch(() => {});

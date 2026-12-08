@@ -7,6 +7,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { NetworkError } from '~/lib/api';
 
 /**
  * Connections with the real store: Yjs documents, the per-user database (fake-indexeddb) and the tab channel. The
@@ -607,7 +608,7 @@ describe('yjs connection with the store: boot resume', () => {
   it('parks the stored edits only when the token route refuses, the entity gone or edit rights lost, never on a network failure', async () => {
     // A network failure: the next reconnect resumes them.
     await seedStored('resume-offline', 'waiting', { unsynced: true });
-    tokenQuery.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    tokenQuery.mockRejectedValueOnce(new NetworkError('Failed to fetch'));
     await resumeConnection((await db.yDocs.get(keyPath('resume-offline')))!);
     await settled();
     expect(await db.yDocs.get(keyPath('resume-offline'))).toMatchObject({ unsynced: 1 });

@@ -1,26 +1,22 @@
 import type { StreamChange } from 'sdk';
 import { frontendSpanNames } from 'shared/telemetry/tracing';
 import { withSpanSync } from '~/lib/tracing';
-import { applyUnfetchableRemovalUnseen } from '~/modules/seen/unseen-sync';
 import { userStore } from '~/modules/user/user-store';
 import { getEntityQueryKeys, type SeqRange } from '~/query/basic/entity-query-registry';
 import { sourceId } from '~/query/offline/hlc';
 import * as cacheOps from '~/query/realtime/cache-ops';
 import { enqueueRange, invalidateUndelivered } from '~/query/realtime/fetch-prioritizer';
 import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/realtime/propagation';
-import { publishChangeEvent } from '~/query/realtime/sync-events';
+import { publishRowsRemoved } from '~/query/realtime/sync-events';
 
 /** Changes carry no entity data: each one is answered with an invalidation or a seq-range fetch. */
 export function handleStreamChange(change: StreamChange): void {
-  const { productType, action, organizationId, overflow } = change;
+  const { productType, action, overflow } = change;
   const subjectIds = overflow ? (overflow.subjectIds ?? []) : change.rows.map(({ subjectId }) => subjectId);
 
   const spanAttributes = { 'sync.entity_type': productType, 'sync.action': action, 'sync.row_count': subjectIds.length };
 
   withSpanSync(frontendSpanNames.messageProcess, spanAttributes, () => {
-    // Announced before any tier decision, so state derived from synced entities can react even for scopes whose rows are only fetched when opened.
-    for (const subjectId of subjectIds) publishChangeEvent({ action, productType, organizationId, channelId: change.channelId, subjectId });
-
     if (overflow) handleOverflow(change, overflow);
     else handleProductChange(change);
   });
@@ -54,7 +50,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
     if (action === 'moveOut') cacheOps.removeEntity(productType, subjectId, organizationId);
     else cacheOps.invalidateEntityDetail(subjectId, keys, 'none');
   }
-  applyUnfetchableRemovalUnseen(productType, subjectIds, channelId);
+  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds });
   if (action === 'delete') invalidateUndelivered(productType, organizationId, [channelId], false);
 }
 

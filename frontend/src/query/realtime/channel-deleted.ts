@@ -1,8 +1,7 @@
 import type { ListMyMembershipsResponse, StreamSignal } from 'sdk';
-import { type EntityType, hierarchy, isSeenTracked } from 'shared';
+import { type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { meKeys } from '~/modules/me/query';
-import { seenKeys } from '~/modules/seen/helpers';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/basic/cache-mutations';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { forEachListQuery, getQueryItems } from '~/query/basic/mutate-query';
@@ -11,7 +10,7 @@ import { queryClient } from '~/query/query-client';
 import { invalidateUndelivered } from '~/query/realtime/fetch-prioritizer';
 import * as membershipOps from '~/query/realtime/membership-ops';
 import { invalidateEmbeddingHosts } from '~/query/realtime/propagation';
-import { publishChangeEvent } from '~/query/realtime/sync-events';
+import { publishRowsMissed, publishRowsRemoved } from '~/query/realtime/sync-events';
 import { syncStore } from '~/query/realtime/sync-store';
 
 /** The product types a channel below the organization may hold: those with an ancestor under it. */
@@ -45,7 +44,7 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
   for (const productType of productTypesBelowChannels()) {
     for (const row of removeAtOrInside(productType, channelId)) {
       const homeChannelId = hierarchy.resolveDeepestAncestorId(productType, row);
-      publishChangeEvent({ action: 'delete', productType, organizationId, channelId: homeChannelId, subjectId: row.id });
+      publishRowsRemoved({ productType, organizationId, channelId: homeChannelId, ids: [row.id] });
     }
   }
 
@@ -78,7 +77,7 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
 
   // A delete missed while away leaves the unseen recount and the memberships to the catchup that reported it.
   if (droppedIds.size === 0) return;
-  if (productTypes.some(isSeenTracked)) queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+  publishRowsMissed({ productTypes });
   const memberships = queryClient.getQueryData<ListMyMembershipsResponse>(meKeys.memberships)?.results ?? [];
   if (memberships.some(({ channelId }) => droppedIds.has(channelId))) membershipOps.invalidateMemberships();
 }

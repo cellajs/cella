@@ -18,6 +18,7 @@ import type {
   UpdateMembershipVariables,
 } from '~/modules/memberships/types';
 import { getCurrentUser } from '~/modules/user/user-store';
+import { cancelKeepingMark } from '~/query/basic/cache-mutations';
 import { invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
 import { forEachListQuery, getQueryItems, getSimilarQueries, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
 import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
@@ -156,7 +157,7 @@ export const useMemberUpdateMutation = () =>
       updateMyMembershipCache(membershipInfo);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await queryClient.cancelQueries({ queryKey: similarKey });
+      await cancelKeepingMark(queryClient, similarKey);
       context.previousLists = patchMemberLists(similarKey, (members) => updateMembers(members, membershipInfo));
 
       return context;
@@ -207,7 +208,7 @@ export const useMembershipsDeleteMutation = () =>
       const ids = members.map(({ id }) => id);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await queryClient.cancelQueries({ queryKey: similarKey });
+      await cancelKeepingMark(queryClient, similarKey);
 
       return patchMemberLists(similarKey, (members) => members.filter(({ id }) => !ids.includes(id)));
     },

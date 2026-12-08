@@ -3,7 +3,7 @@ import { matchesUnseenFilters, seenKeys } from '~/modules/seen/helpers';
 import { isSeenLocally } from '~/modules/seen/seen-store';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
 import { queryClient } from '~/query/query-client';
-import { onSyncedRows } from '~/query/realtime/sync-events';
+import { onRowsMissed, onRowsRemoved, onSyncedRows } from '~/query/realtime/sync-events';
 
 // Each synced row counts once between exact recounts; older rows are already in the server count.
 const countedIds = new Set<string>();
@@ -42,17 +42,26 @@ function ingestSyncedRows(productType: ProductEntityType, fallbackChannelId: str
   }
 }
 
-/** Feeds every delivered sequence range into {@link ingestSyncedRows}; the exact recount owns a range that was not delivered. */
-export function subscribeUnseenSync(): () => void {
-  return onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows));
-}
-
 /** Removals without a tombstone row: a locally-seen entity nets 0 (total −1, seen −1), an unseen one decrements; without a channel the counts are recounted once. */
-export function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds: string[], channelId: string | null): void {
+function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds: string[], channelId: string | null): void {
   if (!isSeenTracked(productType)) return;
   for (const entityId of entityIds) countedIds.delete(entityId);
   const unseen = entityIds.filter((entityId) => !isSeenLocally(entityId)).length;
   if (unseen === 0) return;
   if (channelId) applyUnseenDelta(channelId, productType, -unseen);
   else queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+}
+
+/** Counts each delivered range and each removal that leaves no row; rows no event named ask for the exact recount. */
+export function subscribeUnseenSync(): () => void {
+  const unsubscribes = [
+    onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows)),
+    onRowsRemoved(({ productType, ids, channelId }) => applyUnfetchableRemovalUnseen(productType, ids, channelId)),
+    onRowsMissed(({ productTypes }) => {
+      if (productTypes.some(isSeenTracked)) queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+    }),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+  };
 }
