@@ -20,7 +20,7 @@ const preview: Preview = {
     },
 
     a11y: {
-      // test mode: 'todo' shows violations in the test UI only | 'error' fails CI | 'off' skips checks
+      // 'todo' shows violations in the test UI without failing CI.
       test: 'todo',
     },
   },

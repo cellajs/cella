@@ -5,7 +5,7 @@ import { servicePaths } from 'shared/config-builder/service-paths';
 import { describe, expect, it } from 'vitest';
 import { buildOperationDocsUrl } from '../plugin';
 
-// The docs URL format must match the frontend operations route, which reads `operationTag` and resolves the anchor through generateOperationHash.
+// The URL must match what the frontend operations route reads: `operationTag` and a `generateOperationHash` anchor.
 describe('buildOperationDocsUrl', () => {
   it('builds a frontend docs link with the operationTag param and hash anchor', () => {
     const url = buildOperationDocsUrl('post', '/auth/check-email', 'auth');
@@ -13,7 +13,7 @@ describe('buildOperationDocsUrl', () => {
   });
 });
 
-// Prefer the committed SDK output (always present on a clean checkout).
+// The generated SDK is committed and present on a clean checkout.
 const generatedSdk = resolve(__dirname, '../../../../gen/sdk.gen.ts');
 
 describe('generated sdk.gen.ts docs links', () => {

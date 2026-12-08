@@ -1,5 +1,5 @@
 import path from 'node:path';
 import { writeLocaleTypes } from './locales-plugin.ts';
 
-// The root `postinstall` and `pnpm ts` run this: the types are not in git, and the frontend and backend typechecks import them
+// The locale types are not in git: `postinstall` and `pnpm ts` run this before the frontend and backend typechecks.
 await writeLocaleTypes(path.resolve(import.meta.dirname, '../../shared/locales'));

@@ -1,12 +1,9 @@
 import type { AccessScopedEntityType, ConfigSwitch } from 'shared';
 import type { OpenApiTagKind } from '../../backend/src/core/openapi-tag-registry.ts';
 
-/**
- * Types for the docs JSON that `src/openapi-parser` derives from the spec, which Vite serves at `/static/docs.gen/`
- * and the frontend docs module fetches at runtime. The "Gen" prefix marks data generated from the OpenAPI spec.
- */
+/** Types of the docs JSON that `src/openapi-parser` derives from the spec and Vite serves at `/static/docs.gen/`. */
 
-/** A limiter's budget: `points` per `duration` seconds and, for a failure budget, how long a spent one blocks. */
+/** A limiter's budget: `points` per `duration` seconds; `blockDuration` is how long a spent failure budget blocks. */
 export interface GenRateLimitPolicy {
   mode: 'limit' | 'success' | 'fail' | 'failseries';
   points: number;
@@ -18,15 +15,13 @@ export interface GenRateLimitPolicy {
 export interface GenExtensionValueMetadata {
   name?: string;
   description: string;
-  /** A limiter's budget, which the docs show before its description. */
   policy?: GenRateLimitPolicy;
 }
 
 /** Custom OpenAPI extension, provided by the backend via info.x-extensions. */
 export interface GenExtensionDefinition {
-  /** OpenAPI extension key, e.g., 'x-guard' */
   key: `x-${string}`;
-  /** Identifier for frontend property names, e.g., 'xGuard' */
+  /** Frontend property name, e.g. 'xGuard' */
   id: string;
   description: string;
   kind: 'middleware' | 'metadata';
@@ -39,7 +34,7 @@ export interface GenOperationTool {
   description: string;
   /** Whether the tool is marked for the client to ask its user first; a hint, nothing enforces it */
   approvalRequired: boolean;
-  /** The entity the tool acts on: with the method it names the scope a token needs */
+  /** The entity the tool acts on: the entity and the HTTP method name the access scope a token needs */
   entity: AccessScopedEntityType;
 }
 
@@ -56,21 +51,19 @@ export interface GenOperationSummary {
   hasParams: boolean;
   hasRequestBody: boolean;
   hasResponseBody: boolean;
-  /** Whether any response has an example value */
+  /** Whether a 2xx response has an example value */
   hasExample: boolean;
   /** Dynamic x-extensions keyed by camelCase name */
   extensions: Record<string, string[]>;
-  /** The labels of those values, which the docs show and search */
+  /** The names declared for the values in `extensions` */
   extensionNames: string[];
-  /** Tags grouped by their kind (e.g., { module: ['tasks'], owner: ['app'] }) */
   tagsByKind: Record<string, string[]>;
-  /** Entity type derived from tag (e.g., 'user', 'organization'). Only set for entity-related operations. */
+  /** Entity type derived from a tag (`users` gives `user`); unset when no tag matches an entity type. */
   entityType?: string;
-  /** The config switch the operation belongs to (`x-enabled-by`); the docs mark the operation while it is off. */
+  /** The config switch the operation belongs to (`x-enabled-by`). */
   enabledBy?: ConfigSwitch;
-  /** The MCP tool the operation is exposed as (`x-tool`). */
   tool?: GenOperationTool;
-  /** Security requirement alternatives with the scopes each needs, e.g. `[{ cookieAuth: [] }, { apiKey: ['attachment:write'] }]`; empty on a public operation. */
+  /** Security requirement alternatives, each with the scopes it needs; empty on a public operation. */
   security?: Record<string, string[]>[];
 }
 
@@ -86,28 +79,22 @@ export interface GenInfoSummary {
   version: string;
   description: string;
   openapiVersion: string;
-  /** Operations emitted to the docs (excludes hidden). */
   documentedOperationCount: number;
   /** Operations dropped from the docs by a hidden-kind tag; still present in openapi.json and the SDK. */
   hiddenOperationCount: number;
   extensions: GenExtensionDefinition[];
 }
 
-/**
- * One resolved schema node: a response body, a request section, a component schema, or any nested
- * property. `required` and `contentType` are present only where they apply.
- */
+/** One resolved schema node: a response body, a request section, a component schema, or any nested property. */
 export interface GenSchema {
-  /** Schema type (object, array, string, etc.), or a list for nullable types like ['string', 'null']. Omitted when anyOf/oneOf is present. */
+  /** A type name, or a list such as ['string', 'null'] when nullable; an anyOf/oneOf node drops an `object` type. */
   type?: string | readonly string[];
   description?: string;
-  /** Inline required flag on properties and request bodies. Omitted for top-level schemas and array items. */
+  /** Set on properties and request bodies; absent on top-level schemas and array items. */
   required?: boolean;
-  /** Content type of a response or request body (e.g., 'application/json') */
+  /** Set on a response or request body only */
   contentType?: string;
-  /** Format constraint (e.g., 'email', 'date-time', 'uuid') */
   format?: string;
-  /** Enum values if this is an enum type (can include null for nullable enums) */
   enum?: readonly (string | number | boolean | null)[];
   minimum?: number;
   maximum?: number;
@@ -116,36 +103,31 @@ export interface GenSchema {
   minItems?: number;
   maxItems?: number;
   properties?: Record<string, GenSchema>;
-  /** Value schema for record/map types, from OpenAPI additionalProperties */
   additionalProperties?: GenSchema;
-  /** Item type for array types, unwrapped from items.type */
   itemType?: string | readonly string[];
-  /** Items schema, set only for complex nested objects/arrays */
+  /** Set only for items with properties, items or anyOf/oneOf of their own */
   items?: GenSchema;
-  /** Reference path if this was dereferenced (e.g., '#/components/schemas/User') */
+  /** The `$ref` this node was dereferenced from */
   ref?: string;
-  /** Description from the referenced schema */
   refDescription?: string;
   /** Base schema reference when merged from allOf */
   extendsRef?: string;
   anyOf?: GenSchema[];
   oneOf?: GenSchema[];
-  // Examples belong at the GenComponentSchema level only, not inside nested schemas.
+  // A node carries no example: examples sit on `GenComponentSchema`, `GenResponseSummary` and `GenRequest`.
 }
 
 export interface GenResponseSummary {
   status: number;
   /** The first paragraph of the response description: a label of a few words. */
   description: string;
-  /** The paragraphs after the label, shown when the docs row opens. */
+  /** The paragraphs after the label */
   detail?: string;
   name?: string;
   ref?: string;
-  /** Content type of the response (e.g., 'application/json') */
   contentType?: string;
-  /** Resolved response schema. Omitted for error responses, which resolve via name from schemas.gen.json */
+  /** Absent when the response declares no body schema */
   schema?: GenSchema;
-  /** Example response value */
   example?: unknown;
   /** The response headers a client acts on, such as `Retry-After` on a rate limit. */
   headers?: { name: string; description: string }[];
@@ -156,7 +138,6 @@ export interface GenRequest {
   path?: GenSchema;
   /** Query parameters, each with its own required flag */
   query?: GenSchema;
-  /** Header parameters, such as the preconditions `If-Match` and `If-None-Match` */
   headers?: GenSchema;
   /** Request body, with its content type and required flag */
   body?: GenSchema;
@@ -171,34 +152,30 @@ export interface GenOperationDetail {
   request?: GenRequest;
 }
 
-/** Schema tag: a backend-registered tag with `kind: 'schema'`, used for navigation and filtering. */
+/** A backend-registered tag with `kind: 'schema'`. */
 export interface GenSchemaTagSummary {
-  /** Tag name identifier (e.g. 'data', 'embedded', 'errors') */
   name: string;
-  /** What schemas this tag contains */
   description: string;
   /** Number of schemas with this tag */
   count: number;
 }
 
-/** A schema from components.schemas, for the schemas list page. */
+/** A schema from components.schemas. */
 export interface GenComponentSchema {
   /** Key in components.schemas */
   name: string;
   /** Full $ref path (e.g., '#/components/schemas/UserBase') */
   ref: string;
   description?: string;
-  /** Schema type (object, array, string, etc.). Omitted when anyOf/oneOf is present. */
+  /** The type of `schema`; an anyOf/oneOf schema drops an `object` type. */
   type?: string | readonly string[];
   schema: GenSchema;
   /** Base schema reference when this schema extends another via allOf */
   extendsRef?: string;
-  /** Backend-registered `kind: 'schema'` tag name, used for categorization */
+  /** The `kind: 'schema'` tag that buckets this schema */
   schemaTag: string;
-  /** Tags grouped by their kind (e.g., { module: ['pages'], owner: ['cella'], schema: ['data'] }). */
   tagsByKind: Record<string, string[]>;
   /** operationIds of operations that use this schema */
   usedBy?: string[];
-  /** Example value from OpenAPI spec */
   example?: unknown;
 }

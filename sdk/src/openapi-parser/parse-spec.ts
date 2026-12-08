@@ -17,10 +17,9 @@ import { generateOperationHash } from './operation-hash.ts';
 import { pickContentType, resolveSchema, resolveSchemaProperty } from './schema-resolvers.ts';
 import type { OpenApiOperation, OpenApiReferenceObject, OpenApiResponseObject, OpenApiSpec, OpenApiTag, OpenApiTagKind } from './types.ts';
 
-/** Map from pluralized tag names to singular entity types (e.g., 'users' -> 'user') */
 const tagToEntityType = new Map<string, string>(config.entityTypes.map((entityType) => [`${entityType}s`, entityType]));
 
-// Iterating spec.paths directly preserves order.
+// Operations keep the spec's path order, and this method order within a path.
 const httpMethods = ['get', 'post', 'put', 'delete', 'patch', 'options', 'head'] as const;
 
 interface ParsedOpenApiSpec {
@@ -32,7 +31,6 @@ interface ParsedOpenApiSpec {
   tagDetails: Map<string, GenOperationDetail[]>;
 }
 
-/** Groups tag names by their registered kind; unregistered tags land under 'other'. */
 function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string, OpenApiTagKind>): Record<string, string[]> {
   const byKind: Record<string, string[]> = {};
   for (const tag of tags) {
@@ -43,7 +41,6 @@ function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string
   return byKind;
 }
 
-/** The headers a response shows in the docs: a header without a description stays in the spec only. */
 function documentedHeaders(headers: OpenApiResponseObject['headers'], sharedHeaders: Set<string>): GenResponseSummary['headers'] {
   return Object.entries(headers ?? {}).flatMap(([name, header]) => {
     const description = 'description' in header ? header.description : undefined;
@@ -51,14 +48,13 @@ function documentedHeaders(headers: OpenApiResponseObject['headers'], sharedHead
   });
 }
 
-/** Splits a response description at its first blank line into the label and the detail after it. */
 function splitDescription(description: string): [label: string, detail?: string] {
   const blankLine = /\n[ \t]*\n/.exec(description);
   if (!blankLine) return [description.trim()];
   return [description.slice(0, blankLine.index).trim(), description.slice(blankLine.index + blankLine[0].length).trim()];
 }
 
-/** Resolves one response entry: a `$ref` to a component response, or an inline response with its schema and example. */
+/** Resolves one response entry: a `$ref` to a component response, or an inline response. */
 function summarizeResponse(
   statusCode: string,
   response: OpenApiResponseObject | OpenApiReferenceObject,
@@ -90,7 +86,7 @@ function summarizeResponse(
     headers = documentedHeaders(response.headers, sharedHeaders);
     const selected = response.content ? pickContentType(response.content) : undefined;
     const mediaType = selected ? response.content?.[selected] : undefined;
-    // The route's own example comes first: a route gives one only where its response differs from the schema's example.
+    // The route's own example comes first: a route sets an example only where its response differs from the schema's.
     example = mediaType?.example;
     if (selected && mediaType?.schema) {
       contentType = selected;
@@ -169,12 +165,11 @@ function buildRequest(op: OpenApiOperation, spec: OpenApiSpec): GenRequest | und
   return Object.keys(request).length > 0 ? request : undefined;
 }
 
-/** Pure function, kept separate from the plugin handler for testability. */
+/** Derives the docs data from the spec; a pure function, testable without the Vite plugin. */
 export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
   const operations: GenOperationSummary[] = [];
   const tagMap = new Map<string, { description?: string; count: number; kind?: OpenApiTagKind }>();
   const tagDetailsMap = new Map<string, GenOperationDetail[]>();
-  // Count operations dropped by a hidden-kind tag so the overview can report the documented/hidden split.
   let hiddenOperationCount = 0;
 
   const extensionDefs = (spec.info['x-extensions'] ?? []) as GenExtensionDefinition[];
@@ -206,7 +201,7 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
     if (!('$ref' in value)) componentResponses[name] = value;
   }
 
-  // A header every component declares, the request id, is a field of the error body too: each response lists only its own
+  // A header every component response declares (the request id) is also in the error body: no response lists it.
   const [firstComponent, ...otherComponents] = Object.values(componentResponses);
   const sharedHeaders = new Set(
     otherComponents.length ? Object.keys(firstComponent.headers ?? {}).filter((header) => otherComponents.every((c) => c.headers?.[header])) : [],
@@ -244,7 +239,7 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
       }
 
       const entityType = opTags.map((tag: string) => tagToEntityType.get(tag)).find(Boolean);
-      // Generated once, under whatever config ran the generator, so the docs page decides with its own app's config.
+      // The docs page checks the switch with its own config: the docs are generated once, under the generator's config.
       const enabledBy = op['x-enabled-by'] as ConfigSwitch | undefined;
       const tool = op['x-tool'] as GenOperationTool | undefined;
 
@@ -275,7 +270,6 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
       if (request) operationDetail.request = request;
 
       for (const tag of opTags) {
-        // A tag used by an operation but absent from spec.tags starts without a description.
         const tagEntry = tagMap.get(tag) ?? { count: 0 };
         tagEntry.count++;
         tagMap.set(tag, tagEntry);
@@ -300,13 +294,13 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
     version: spec.info.version,
     description: spec.info.description ?? '',
     openapiVersion: spec.openapi,
-    // documented = emitted to the docs; hidden = dropped by a hidden-kind tag. Service-disabled ops count as neither.
+    // An operation behind a config switch counts as documented, whether the switch is on or off.
     documentedOperationCount: operations.length,
     hiddenOperationCount,
     extensions: extensionDefs,
   };
 
-  // A schema's bucket comes from its `x-tags`, intersected with the registered schema-kind tags, falling back to the `x-default: true` tag.
+  // A schema's bucket is its first `x-tags` entry that is a schema-kind tag, else the `x-default: true` tag.
   const componentSchemas: GenComponentSchema[] = [];
   const schemaTagCounts = new Map<string, number>(schemaKindTags.map((t) => [t.name, 0]));
   if (!schemaTagCounts.has(defaultSchemaTag)) schemaTagCounts.set(defaultSchemaTag, 0);
@@ -332,7 +326,6 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
     };
 
     if (schemaValue.description) componentSchema.description = schemaValue.description;
-    // extendsRef is set by allOf merging.
     if (resolvedSchema.extendsRef) componentSchema.extendsRef = resolvedSchema.extendsRef;
     if (schemaValue.example !== undefined) componentSchema.example = schemaValue.example;
 
