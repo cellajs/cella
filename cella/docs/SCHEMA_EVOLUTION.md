@@ -8,11 +8,11 @@ When the API's fields change incompatibly, you add one permanent conversion modu
 
 ## The lens model
 
-A lens keeps older bundles working while fields change shape. You ship a breaking schema change, such as renaming `attachment.name` to `attachment.title`, as an **append-only lens module**. The lens declares the change once. Everything else derives from it: widened request schemas, key maps for writes, and migrations for cached rows.
+A lens keeps older releases working while fields change shape. You ship a breaking schema change, such as renaming `attachment.name` to `attachment.title`, as an **append-only lens module**. The lens declares the change once. Everything else derives from it: widened request schemas, key maps for writes, and migrations for cached rows.
 
 An **expand** lens widens the wire: during its **expand window**, a renamed field has twin columns and the API accepts and returns both. A **contract** lens later removes the old shape.
 
-Say a user edits an attachment's name in a tab on the old bundle. The tab sends `name`, the API accepts it, and the write fills both columns. A new-bundle tab reads it in `title`.
+Say a user edits an attachment's name in a tab on the old release. The tab sends `name`, the API accepts it, and the write fills both columns. A tab on the new release reads it in `title`.
 
 - **Canonical rows.** Writes store the newest shape, and the twin column during expand.
 - **Frozen envelope.** `stx` and `ops`, counter keys and the auth and session contract change only additively.
@@ -31,7 +31,7 @@ The breaking-change gate of the lint job in [ci.yml](../../.github/workflows/ci.
 What a client does at boot depends on its cache:
 
 - **Older cache:** the client wipes its queries, and queued mutations replay on the fresh cache.
-- **Newer cache:** the bundle marks itself stale and leaves the cache alone, as for a [newer lens pointer](#client-cache-migration).
+- **Newer cache:** the release marks itself stale and leaves the cache alone, as for a [newer lens pointer](#client-cache-migration).
 
 **Teardown**: once lenses are stable, delete `clientCacheVersion`, the cache wipe and the breaking-change gate in ci.yml.
 
@@ -104,10 +104,10 @@ You drop the old column in a later contract PR, made by hand for now. It waits u
 
 ### Client cache migration
 
-At boot, the client compares its cache's `schemaVersion` pointer, the lens count of the bundle that wrote it, with its own:
+At boot, the client compares its cache's `schemaVersion` pointer, the lens count of the release that wrote it, with its own:
 
-- **Behind the bundle:** the client migrates the persisted queries and queued mutations. A pass cut short runs again.
-- **Ahead of the bundle:** the bundle marks itself stale, restores nothing and never writes. It looks for its update, and an update it finds raises the reload prompt.
+- **Behind the release:** the client migrates the persisted queries and queued mutations. A pass cut short runs again.
+- **Ahead of the release:** the release marks itself stale, restores nothing and never writes. It looks for its update, and an update it finds raises the reload prompt.
 
 ## CI guards
 

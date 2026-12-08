@@ -74,7 +74,7 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   await processStreamCatchup(response);
 }
 
-/** A frame this bundle cannot read, such as one a newer server or leader tab sends with a product type this bundle lacks, is dropped. */
+/** A frame this release cannot read, such as one a newer server or leader tab sends with a product type this release lacks, is dropped. */
 function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal'): T | null {
   const result = schema.safeParse(value);
   if (result.success) return result.data;

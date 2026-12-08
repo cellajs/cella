@@ -50,7 +50,7 @@ export function entityIdsOf(variables: unknown): string[] {
 /** The ids of the rows a queued delete removes: the `rows` of {@link DeleteVariables}. */
 export const deletedIdsOf = (variables: unknown): string[] => (isRecord(variables) ? idsIn(rowsIn(variables.rows)) : []);
 
-/** Rewrites variables a bundle of an older version queued into the shape the mutation reads now; null when it cannot. */
+/** Rewrites variables an older release queued into the shape the mutation reads now; null when it cannot. */
 type VariablesUpgrade = (variables: unknown, fromVersion: number) => unknown;
 
 const versions = new Map<string, { version: number; upgrade: VariablesUpgrade }>();
@@ -77,7 +77,7 @@ const stamped = (mutation: StoredMutation, variablesVersion: number): StoredMuta
   meta: { ...mutation.meta, variablesVersion },
 });
 
-/** Stamps a queued mutation this bundle issued with its key's current version for the persister; one from a restore keeps the stamp of the shape it holds. */
+/** Stamps a queued mutation this release issued with its key's current version for the persister; one from a restore keeps the stamp of the shape it holds. */
 export const withVariablesVersion = (mutation: StoredMutation): StoredMutation =>
   mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
 
@@ -88,8 +88,8 @@ export const hasStx = (variables: unknown): boolean => isRecord(variables) && is
 export const isReplayed = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx) && variables.stx.replayed === true;
 
 /**
- * Brings one mutation of a restored queue to the shape this bundle reads, before it is hydrated. One the upgrade does not know or throws
- * on, and one a newer bundle stored (a rollback), is dropped: replayed as it is, its `mutationFn` would misread it.
+ * Brings one mutation of a restored queue to the shape this release reads, before it is hydrated. One the upgrade does not know or throws
+ * on, and one a newer release stored (a rollback), is dropped: replayed as it is, its `mutationFn` would misread it.
  * @returns The mutation to hydrate, carrying the stamp of its shape, or null when it was dropped.
  */
 export function upgradePersistedMutation(mutation: StoredMutation): StoredMutation | null {

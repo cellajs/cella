@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/realtime/tab-coordinator';
 
 vi.mock('shared/schema-evolution', () => ({ currentSchemaVersion: 1 }));
-vi.mock('~/query/schema-version-guard', () => ({ markBundleStale: vi.fn() }));
+vi.mock('~/query/schema-version-guard', () => ({ markReleaseStale: vi.fn() }));
 
 /**
  * Minimal Web Locks fake: one named lock with a FIFO waiter queue. `ifAvailable` grants-or-nulls

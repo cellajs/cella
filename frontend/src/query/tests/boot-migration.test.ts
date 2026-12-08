@@ -41,7 +41,7 @@ vi.stubGlobal('sessionStorage', {
 
 const { flushPersister, resetPersister, restorePersistedCache } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
-const { isBundleStale, resetBundleStale } = await import('~/query/schema-version-guard');
+const { isReleaseStale, resetReleaseStale } = await import('~/query/schema-version-guard');
 const { migrateCachedEntity } = await import('shared/schema-evolution');
 
 const queuedMutation = (variables: Record<string, unknown>) => ({
@@ -91,7 +91,7 @@ async function restore(client = new QueryClient()) {
 describe('persister lens boot migration', () => {
   beforeEach(() => {
     bindLocalUserDb('u1');
-    resetBundleStale();
+    resetReleaseStale();
     resetPersister();
     vi.clearAllMocks();
   });
@@ -119,7 +119,7 @@ describe('persister lens boot migration', () => {
     expect(migrateCachedEntity).not.toHaveBeenCalled();
   });
 
-  it('leaves a store a newer bundle migrated as it is: restores nothing from it and never writes to it', async () => {
+  it('leaves a store a newer release migrated as it is: restores nothing from it and never writes to it', async () => {
     const db = getLocalUserDb()!;
     const client = new QueryClient();
     const writeAttempt = async () => {
@@ -139,13 +139,13 @@ describe('persister lens boot migration', () => {
     expect(await onDisk()).toEqual({ schemaVersion: 5, written: false });
     expect(await db.queries.count()).toBe(1);
 
-    // A newer tab migrates the store forward after this bundle booted on it, and the broadcast is lost: the write checks the disk.
-    resetBundleStale();
+    // A newer tab migrates the store forward after this release booted on it, and the broadcast is lost: the write checks the disk.
+    resetReleaseStale();
     await seedCache(1);
     await restore(client);
     await db.meta.put({ ...(await db.meta.get('rq'))!, schemaVersion: 2 });
     await writeAttempt();
-    expect(isBundleStale()).toBe(true);
+    expect(isReleaseStale()).toBe(true);
     expect(await onDisk()).toEqual({ schemaVersion: 2, written: false });
   });
 });

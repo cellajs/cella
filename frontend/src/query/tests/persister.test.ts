@@ -38,7 +38,7 @@ vi.stubGlobal('sessionStorage', {
 const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuery } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
 const { registerVariablesVersion } = await import('~/query/offline/mutation-variables');
-const { resetBundleStale } = await import('~/query/schema-version-guard');
+const { resetReleaseStale } = await import('~/query/schema-version-guard');
 const { authHealthQueryOptions, pendingMagicLinkQueryOptions, tokenDataQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
@@ -89,7 +89,7 @@ const reload = async (client = new QueryClient()) => {
 
 beforeEach(() => {
   bindLocalUserDb('u1');
-  resetBundleStale();
+  resetReleaseStale();
   resetPersister();
 });
 
@@ -160,7 +160,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     logged.mockRestore();
   });
 
-  it('wipes the cached queries but keeps the queued writes when an older bundle wrote the cache', async () => {
+  it('wipes the cached queries but keeps the queued writes when an older release wrote the cache', async () => {
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
     client.setQueryData(['me'], { name: 'user' });
@@ -182,7 +182,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion);
   });
 
-  it('restores nothing and never writes when a newer bundle wrote the cache, as after a rollback deploy', async () => {
+  it('restores nothing and never writes when a newer release wrote the cache, as after a rollback deploy', async () => {
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });
     await save();
@@ -465,12 +465,12 @@ describe('a queued write across a change of its variables shape', () => {
     });
   });
 
-  it('hands the lens pass the queue in the shape this bundle reads, so it finds the rows of an older delete', async () => {
+  it('hands the lens pass the queue in the shape this release reads, so it finds the rows of an older delete', async () => {
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });
     queueWrite(client, versionedKey, { tenantId: 't', tasks: [{ id: 'p1' }] });
     await save();
-    // The store as a bundle before versions left it: a queue without stamps, one lens ordinal behind this bundle.
+    // The store as a release before versions left it: a queue without stamps, one lens ordinal behind this release.
     const db = getLocalUserDb()!;
     const [record] = await tabRecords();
     await db.meta.put({ ...record, mutations: (record.mutations ?? []).map(({ meta: _stamp, ...mutation }) => mutation) });
