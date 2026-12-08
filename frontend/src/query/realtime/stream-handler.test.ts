@@ -88,18 +88,24 @@ describe('a hard delete of several rows', () => {
 
     expect(invalidateEntityDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-a', 'att-b']);
     // The download service purges the stored files and the seen module decrements the unseen counts on this event.
-    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'] }]);
+    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'], tombstones: false }]);
   });
 });
 
 describe('a soft delete: a delete carrying its tombstone', () => {
   it('fetches the tombstone as an update is fetched, and the tab’s own soft delete is an echo that fetches nothing', () => {
+    const removed: RemovedRows[] = [];
+    const stop = onRowsRemoved((event) => void removed.push(event));
+
     handleStreamChange(change({ action: 'delete', rows: [row(8, { actorId: 'user-b' })] }));
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 7, untilSeq: 8 }));
     expect(invalidateEntityDetail).not.toHaveBeenCalled();
 
     handleStreamChange(change({ action: 'delete', rows: [row(9)] }));
+    stop();
     expect(enqueueRange).toHaveBeenCalledTimes(1);
+    // Another member's delete is announced at once, whenever its range is fetched: the stored file goes now.
+    expect(removed).toEqual([expect.objectContaining({ ids: [expect.any(String)], tombstones: true })]);
   });
 
   it('removes a hard-deleted row of the same frame by id, and fetches only the tombstone', () => {
@@ -126,7 +132,7 @@ describe('a frame past the row cap', () => {
 
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(25) } }));
 
-    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25) }]);
+    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25), tombstones: false }]);
     expect(invalidateEntityDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', [null], false);
 

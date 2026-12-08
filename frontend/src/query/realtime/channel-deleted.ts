@@ -44,7 +44,7 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
   for (const productType of productTypesBelowChannels()) {
     for (const row of removeAtOrInside(productType, channelId)) {
       const homeChannelId = hierarchy.resolveDeepestAncestorId(productType, row);
-      publishRowsRemoved({ productType, organizationId, channelId: homeChannelId, ids: [row.id] });
+      publishRowsRemoved({ productType, organizationId, channelId: homeChannelId, ids: [row.id], tombstones: false });
     }
   }
 

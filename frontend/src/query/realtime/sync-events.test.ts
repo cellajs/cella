@@ -6,6 +6,7 @@ const removed = {
   organizationId: 'org-1',
   channelId: null,
   ids: ['attachment-1'],
+  tombstones: false,
 };
 
 describe('syncEvents', () => {

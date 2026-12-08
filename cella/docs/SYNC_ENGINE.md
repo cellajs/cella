@@ -204,7 +204,7 @@ A row whose host column names a host already reads only when that host is of the
 
 A product mutation patches the cache optimistically and reconciles with the stored row. Offline, an edit pauses in the persisted replay queue.
 
-An HTTP error settles at once. A replay that meets a gateway error stays queued until the API answers. A queue restored after a reload or a sign-in replays after the first catchup attempt.
+An HTTP error settles at once. A replay that meets a gateway error stays queued until the API answers, and one the rate limiter refuses is sent again after the wait the server names: later writes of its type wait behind it. A queue restored after a reload or a sign-in replays once the cache is restored.
 
 The attachment module sends a tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row the server refuses fails its own update alone.
 

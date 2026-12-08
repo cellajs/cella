@@ -50,7 +50,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
     if (action === 'moveOut') cacheOps.removeEntity(productType, subjectId, organizationId);
     else cacheOps.invalidateEntityDetail(subjectId, keys, 'none');
   }
-  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds });
+  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, tombstones: false });
   if (action === 'delete') invalidateUndelivered(productType, organizationId, [channelId], false);
 }
 
@@ -101,6 +101,10 @@ function handleProductChange(change: StreamChange): void {
   const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isTombstone(action, row));
   const seqs = fetched.flatMap(({ seq }) => (seq === null ? [] : [seq]));
   if (seqs.length > 0) enqueueAnnouncedRange(change, { afterSeq: Math.min(...seqs) - 1, untilSeq: Math.max(...seqs) });
+  if (action === 'delete' && fetched.length > 0) {
+    const ids = fetched.map(({ subjectId }) => subjectId);
+    publishRowsRemoved({ productType, organizationId: change.organizationId, channelId: change.channelId, ids, tombstones: true });
+  }
 
   const gone = rows.filter((row) => !fetched.includes(row));
   if (gone.length > 0) {

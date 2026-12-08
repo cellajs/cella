@@ -138,7 +138,7 @@ export function flushAllNow(): Promise<void> {
 }
 
 /**
- * Flush one foreground catchup view before mutation replay; a single failed attempt invalidates and advances. It reads
+ * Flush one foreground catchup view; a single failed attempt invalidates and advances. It reads
  * beside a running read of its group, and leaves the view queued while the read budget is spent.
  */
 export async function flushChannelViewNow(

@@ -90,7 +90,7 @@ describe('download service', () => {
   it("removes the stored file of an attachment a move took out of this reader's reach", async () => {
     await attachmentsDb.downloadQueue.add(makeQueueEntry({ id: 'att-2', status: 'downloaded' }));
 
-    publishRowsRemoved({ productType: 'attachment', organizationId: ctx.organizationId, channelId: null, ids: ['att-2'] });
+    publishRowsRemoved({ productType: 'attachment', organizationId: ctx.organizationId, channelId: null, ids: ['att-2'], tombstones: false });
 
     await vi.waitFor(async () => expect(await attachmentsDb.downloadQueue.get('att-2')).toBeUndefined());
   });

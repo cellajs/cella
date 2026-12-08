@@ -56,7 +56,10 @@ function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds
 export function subscribeUnseenSync(): () => void {
   const unsubscribes = [
     onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows)),
-    onRowsRemoved(({ productType, ids, channelId }) => applyUnfetchableRemovalUnseen(productType, ids, channelId)),
+    // A tombstone is counted when its synced row arrives
+    onRowsRemoved(({ productType, ids, channelId, tombstones }) => {
+      if (!tombstones) applyUnfetchableRemovalUnseen(productType, ids, channelId);
+    }),
     onRowsMissed(({ productTypes }) => {
       if (productTypes.some(isSeenTracked)) queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
     }),

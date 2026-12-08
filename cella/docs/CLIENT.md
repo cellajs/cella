@@ -150,9 +150,9 @@ A tab boots from cached data first, then goes live, in eight steps:
 
 1. Bootstrap stores hydrate from `localStorage`, identifying a returning user before any request.
 2. The app route waits until the per-user database is bound, its stores hydrated and the cache restored from it. A database that does not answer in time is closed: the tab runs online without it until its next load.
-3. The app reads the memberships, so the first catchup covers every organization of the user.
-4. One tab is elected the leader tab. It runs catchup and holds the stream.
-5. Paused mutations resume after catchup and whenever the app comes back online or regains focus.
+3. Paused mutations resume once the cache is restored, and whenever the app comes back online or regains focus.
+4. The app reads the memberships, so the first catchup covers every organization of the user.
+5. One tab is elected the leader tab. It runs catchup and holds the stream.
 6. Route loaders fill the current view.
 7. A **background fill** loads every uncached list and every synced list with a refetch mark, current organization first.
 8. From then on the stream keeps the synced lists fresh, and a catchup on each reconnect fetches what it missed.

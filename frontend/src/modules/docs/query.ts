@@ -1,6 +1,7 @@
 import { queryOptions, useSuspenseQueries } from '@tanstack/react-query';
 import type { GenComponentSchema, GenInfoSummary, GenOperationDetail, GenOperationSummary, GenSchemaTagSummary, GenTagSummary } from 'sdk/docs-types';
 import { appConfig } from 'shared';
+import { NetworkError } from '~/lib/api';
 import { buildIndex } from '~/modules/docs/helpers/extract-types';
 import { queryClient } from '~/query/query-client';
 
@@ -12,7 +13,9 @@ const docsBaseUrl = `${appConfig.frontendUrl}/static/docs.gen`;
 
 /** Fetch JSON with Content-Type validation (guards against SPA HTML fallback responses). */
 async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(versionedUrl(url));
+  const response = await fetch(versionedUrl(url)).catch((error: unknown) => {
+    throw error instanceof TypeError ? new NetworkError(error.message, { cause: error }) : error;
+  });
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
   const contentType = response.headers.get('content-type');
   if (!contentType?.includes('application/json')) throw new Error(`Expected JSON from ${url} but got ${contentType}`);

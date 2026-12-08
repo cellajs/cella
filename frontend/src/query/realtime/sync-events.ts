@@ -1,12 +1,14 @@
 import type { ProductEntityType } from 'shared';
 
-/** Rows this reader can fetch no more: a hard delete or a move out of reach the stream announced, or the rows below a deleted channel. */
+/** Rows that are gone for this reader: a delete or a move out of reach the stream announced, or the rows below a deleted channel. */
 export interface RemovedRows {
   productType: ProductEntityType;
   organizationId: string;
   /** The rows' home channel; null when the frame names none. */
   channelId: string | null;
   ids: string[];
+  /** A soft delete: each row stays in its table, and a range fetch delivers it as a synced row with `deletedAt`. */
+  tombstones: boolean;
 }
 
 /** Rows a sequence-range fetch just delivered. */
@@ -52,7 +54,7 @@ const rowsRemoved = createEmitter<RemovedRows>('RemovedRows');
 const syncedRows = createEmitter<SyncedRows>('SyncedRows');
 const rowsMissed = createEmitter<MissedRows>('MissedRows');
 
-/** Subscribe to removals that leave no row to fetch, to drop what a module keeps beside the cache. A soft delete arrives as a synced row. */
+/** Subscribe to removals as the stream announces them, to drop what a module keeps beside the cache. */
 export const onRowsRemoved = rowsRemoved.subscribe;
 export const publishRowsRemoved = rowsRemoved.publish;
 
