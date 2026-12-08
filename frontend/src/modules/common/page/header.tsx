@@ -11,7 +11,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
-interface PageHeaderProps extends Omit<PageCoverProps, 'id' | 'url'> {
+interface PageHeaderProps extends Omit<PageCoverProps, 'id' | 'url' | 'canUpdate'>, Partial<Pick<PageCoverProps, 'canUpdate'>> {
   entity: ChannelBase | UserBase;
   panel?: ReactNode;
   subline?: ReactNode;
@@ -40,7 +40,7 @@ export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, par
 
   return (
     <div className="relative w-full">
-      <PageCover id={entity.id} url={entity.bannerUrl} {...coverProps} />
+      <PageCover id={entity.id} url={entity.bannerUrl} canUpdate={false} {...coverProps} />
 
       {/* Scrolled to its top, it lines up with the nav rail and the nav sheet headers */}
       <div className="bg-background/50 dark:bg-background/75 absolute bottom-0 flex min-h-16 w-full p-1 backdrop-blur-xs" id={pageTopHashNav.hash}>

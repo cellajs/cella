@@ -7,6 +7,7 @@ import { createJSONStorage, devtools, persist, type StateStorage } from 'zustand
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
+import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 import type { MeUser } from '~/modules/me/types';
 import { uiStore } from '~/modules/ui/ui-store';
 
@@ -95,7 +96,7 @@ export const useUserStore = create<UserStoreState>()(
         migrate: () => ({}),
         name: userStorageKey,
         partialize: ({ user, isSystemAdmin, lastUser, session }) => ({ user, isSystemAdmin, lastUser, session }),
-        storage: createJSONStorage(() => (isEmbedded ? memoryOnly : localStorage)),
+        storage: createJSONStorage(() => (memoryBoot ? memoryStorage() : isEmbedded ? memoryOnly : localStorage)),
       },
     ),
     { enabled: isDebugMode, name: 'user store' },

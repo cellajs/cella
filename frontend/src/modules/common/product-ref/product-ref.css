@@ -1,0 +1,84 @@
+/* The letter slot of ProductRef: the letter at rest, a link icon on hover or keyboard focus, a check drawn in once copied.
+   The letter stays in the text and the number reads as plain code. The icons lie centred over it, a little wider than its cell. */
+[data-ref-slot] {
+  position: relative;
+  display: inline-block;
+  margin-right: 1px;
+}
+
+[data-ref-slot] > * {
+  transition:
+    opacity 140ms,
+    transform 200ms var(--ease-out);
+}
+
+/* Inline-block: a transform skips a plain inline box */
+[data-ref-prefix] {
+  display: inline-block;
+}
+
+[data-ref-slot] > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.833em;
+  height: 0.833em;
+  margin: -0.4165em 0 0 -0.4165em;
+  opacity: 0;
+}
+
+/* pathLength 1: the stroke draws from 1 to 0. Leaving, it fades first and resets after, so it never un-draws. */
+[data-ref-check] path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0s 200ms;
+}
+
+[data-product-ref]:not([data-copied]):focus-visible [data-ref-prefix] {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+[data-product-ref]:not([data-copied]):focus-visible [data-ref-copy] {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  [data-product-ref]:not([data-copied]):hover [data-ref-prefix] {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  [data-product-ref]:not([data-copied]):hover [data-ref-copy] {
+    opacity: 1;
+  }
+}
+
+/* Unlayered, so it outranks the button's hover utility */
+[data-product-ref][data-copied] {
+  color: var(--success);
+}
+
+[data-copied] [data-ref-prefix] {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+
+[data-copied] [data-ref-check] {
+  opacity: 1;
+}
+
+[data-copied] [data-ref-check] path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 280ms var(--ease-in-out) 60ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ref-slot] > * {
+    transform: none !important;
+  }
+
+  [data-copied] [data-ref-check] path {
+    transition: none;
+  }
+}

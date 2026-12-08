@@ -40,7 +40,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     renderCell: ({ row, tabIndex }: { row: GenOperationSummary; tabIndex: number }) => {
       const values = row.extensions[ext.id];
       if (!values?.length) return null;
-      const items = values.map((value) => extensionValue(ext, value, t, i18n.resolvedLanguage));
+      const items = values.map((value) => extensionValue(ext, value, t, i18n.language));
       return (
         <AccessCell
           label={extensionLabel(ext)}

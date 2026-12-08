@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt, max, sql, TransactionRollbackError } from 'drizzle-orm';
 import type { YjsDocKey, YjsDocScope } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
+import { chunks } from 'shared/utils/chunks';
 import type { Tx } from '#/db/create-connection';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
@@ -194,8 +195,7 @@ export async function findStaleDocuments(olderThanMs: number): Promise<YjsDocSco
   // `tenants` sits outside RLS, so the relay's role lists it without context.
   const tenantIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
   const stale: YjsDocScope[] = [];
-  for (let i = 0; i < tenantIds.length; i += sweepTenantConcurrency) {
-    const batch = tenantIds.slice(i, i + sweepTenantConcurrency);
+  for (const batch of chunks(tenantIds, sweepTenantConcurrency)) {
     const perTenant = await Promise.all(batch.map((tenantId) => findStaleDocumentsOfTenant(tenantId, olderThanMs)));
     for (const rows of perTenant) stale.push(...rows);
   }

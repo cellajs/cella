@@ -13,13 +13,17 @@ import '~/lib/otel';
 import '~/modules'; // Composition root: registers every frontend module before first render
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
+import { pageOrganizationHeader } from 'shared/page-organization';
 import { ApiError } from '~/lib/api';
 import { createClientConfig } from '~/lib/api-client';
 import { isEmbedded } from '~/lib/embedded-context';
+import { memoryBoot } from '~/lib/memory-boot';
 import { reportReactError, reportRejectedResponse } from '~/lib/monitoring';
 import { AppRouter } from '~/modules/common/app/app-router';
 import { ReloadPrompt } from '~/modules/common/reload-prompt';
 import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
+import { getPageOrganizationId } from '~/query/basic/org-tenant-ids';
+import { MemoryQueryProvider } from '~/query/memory-query-provider';
 import { PersistedQueryProvider } from '~/query/persisted-query-provider';
 import { checkForUpdate, reloadOntoWaitingWorker } from '~/utils/app-update';
 import { canonicalOriginUrl, leaveForCanonicalOrigin } from '~/utils/canonical-origin';
@@ -28,7 +32,13 @@ import { initInputModality } from '~/utils/input-modality';
 import { initTextEditingObserver } from '~/utils/text-editing-observer';
 import { initViewportObserver } from '~/utils/viewport-observer';
 
-client.setConfig(createClientConfig());
+const memoryFetch = await memoryBoot?.loadFetch?.();
+client.setConfig(memoryFetch ? { ...createClientConfig(), fetch: memoryFetch } : createClientConfig());
+client.interceptors.request.use((request) => {
+  const organizationId = getPageOrganizationId();
+  if (organizationId) request.headers.set(pageOrganizationHeader, organizationId);
+  return request;
+});
 // An error after an ok response is the SDK's response check refusing the body: report it, then rethrow it unchanged.
 // A TypeError is the body's read failing, as when a navigation cuts it off.
 client.interceptors.error.use((error, response, request) => {
@@ -38,6 +48,8 @@ client.interceptors.error.use((error, response, request) => {
   if (response?.ok || (error instanceof ApiError && error.status >= 500)) void checkForUpdate();
   return error;
 });
+
+const QueryProvider = memoryBoot ? MemoryQueryProvider : PersistedQueryProvider;
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');
@@ -76,13 +88,13 @@ if (canonicalUrl) {
       <MotionConfig reducedMotion="user">
         {/* size="1rem" mirrors the :where(svg.lucide) default in the width/height attributes; LucideConfig types size as a number. */}
         <LucideProvider size={'1rem' as unknown as number} strokeWidth={appConfig.theme.strokeWidth}>
-          <PersistedQueryProvider>
+          <QueryProvider>
             <AppRouter />
             {/* Outside the router: the root error page replaces the root route's component, and both outlive it. After a
              reload an embedded page holds no token and asks to be opened again: an update applies at its next open. */}
-            {!isEmbedded && <ReloadPrompt />}
+            {!memoryBoot && !isEmbedded && <ReloadPrompt />}
             <ToasterProvider />
-          </PersistedQueryProvider>
+          </QueryProvider>
         </LucideProvider>
       </MotionConfig>
     </StrictMode>,

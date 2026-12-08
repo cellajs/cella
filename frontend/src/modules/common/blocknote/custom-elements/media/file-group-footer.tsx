@@ -48,7 +48,7 @@ export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileG
     controller.abort();
     endGroupDownload(runKey, controller);
   };
-  const percent = run?.percent == null ? null : new Intl.NumberFormat(i18n.resolvedLanguage, { style: 'percent' }).format(run.percent / 100);
+  const percent = run?.percent == null ? null : new Intl.NumberFormat(i18n.language, { style: 'percent' }).format(run.percent / 100);
   const label = !run ? t(count > 1 ? 'c:download_all' : 'c:download') : percent ? t('c:stop_download_progress', { percent }) : t('c:stop_download');
   return (
     <>

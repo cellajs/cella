@@ -3,6 +3,8 @@ import { type ReactNode, useEffect } from 'react';
 import { type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
 import { fallbackContentRef } from '~/utils/fallback-content-ref';
 
+type UrlSheetOptions = Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;
+
 interface UseUrlSheetConfig {
   /** The search param key to watch (e.g., 'userSheetId') */
   searchParamKey: string;
@@ -10,15 +12,23 @@ interface UseUrlSheetConfig {
   renderContent: (id: string, organizationId: string | undefined) => ReactNode;
   /** Called after close (not during cleanup). Receives the search param value. */
   onAfterClose?: (id: string) => void;
-  options: Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;
+  /** Read once, as the sheet opens; a function receives the search param value. */
+  options: UrlSheetOptions | ((id: string) => UrlSheetOptions);
 }
 
-/** Opens a sheet while the search param `searchParamKey` is present and closes it when the param goes. */
+/** @public The value of the search param `searchParamKey`, null while it is absent. */
+export const useUrlSheetValue = (searchParamKey: string) =>
+  // Primitive selects, so writes to other search keys don't re-render the host.
+  useSearch({ strict: false, select: (search) => (search as Record<string, string | undefined>)[searchParamKey] ?? null });
+
+/**
+ * Opens a sheet while the search param `searchParamKey` is present and closes it when the param goes. Returns the
+ * param's value, null while the sheet is closed.
+ */
 export function useUrlSheet(config: UseUrlSheetConfig) {
   const { searchParamKey, renderContent, onAfterClose, options } = config;
 
-  // Primitive selects, so writes to other search keys don't re-render the host.
-  const value = useSearch({ strict: false, select: (search) => (search as Record<string, string | undefined>)[searchParamKey] ?? null });
+  const value = useUrlSheetValue(searchParamKey);
   const organizationId = useMatch({
     from: '/_app/$tenantId/$organizationSlug',
     shouldThrow: false,
@@ -39,11 +49,14 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
     };
 
     queueMicrotask(() => {
-      sheeter.getState().create(renderContent(value, organizationId), { id, triggerRef: fallbackContentRef, onClose: handleClose, ...options });
+      const sheetOptions = typeof options === 'function' ? options(value) : options;
+      sheeter.getState().create(renderContent(value, organizationId), { id, triggerRef: fallbackContentRef, onClose: handleClose, ...sheetOptions });
     });
 
     return () => {
       sheeter.getState().remove(id, { isCleanup: true });
     };
   }, [value, organizationId]);
+
+  return value;
 }

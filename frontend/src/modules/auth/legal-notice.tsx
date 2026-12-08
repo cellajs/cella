@@ -4,8 +4,8 @@ import { usePreloadLazyComponents } from '~/hooks/use-preload-lazy-components';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
-import { type LegalSubject, legalConfig } from '~/modules/marketing/legal/legal-config';
-import { LegalDialogNavProvider } from '~/modules/marketing/legal/legal-cross-link';
+import { type LegalSubject, legalConfig } from '~/modules/legal/legal-config';
+import { LegalDialogNavProvider } from '~/modules/legal/legal-cross-link';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 

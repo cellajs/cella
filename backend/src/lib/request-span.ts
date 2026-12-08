@@ -2,6 +2,7 @@ import { type Attributes, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import { decodeJwt } from 'jose';
 import { appConfig } from 'shared';
+import { pageOrganizationHeader } from 'shared/page-organization';
 import type { Env } from '#/core/context';
 import { type UsageDays, usageDays } from '#/middlewares/active-days';
 import type { ProofType } from '#/modules/activities/activities-db';
@@ -13,6 +14,15 @@ type Variables = Env['Variables'];
 
 /** Characters of the `User-Agent` header a span keeps; a real browser's stays well below. */
 const userAgentMaxLength = 512;
+
+const readMethods = new Set(['GET', 'HEAD']);
+
+/**
+ * Whether a request is a read its browser made on its own: one for an organization other than its page's, by
+ * `pageOrganizationHeader`. A request without the header is none: a server's, or a browser's while its page loads.
+ */
+const isBackgroundRead = (method: string, pageOrganizationId: string | undefined, organizationId: string): boolean =>
+  pageOrganizationId !== undefined && pageOrganizationId !== organizationId && readMethods.has(method);
 
 /** The request variables the guards set of who a request acts as and where; a guard that never ran leaves its field unset. */
 interface RequestScope {
@@ -58,8 +68,8 @@ const presentedProof = (ctx: Context<Env>): ProofType | undefined => {
 /**
  * Who a request acts as and where, as its span's attributes, for a monitor's usage per organization and users-affected
  * counts, with the caller's `User-Agent` and the days the request counts on. A request no proof verified names the kind
- * it presented and a known browser. The user is its opaque id alone; a field no guard set adds no attribute. Each day
- * before comes when the app knows it: absent means unknown, `none` no day.
+ * it presented and a known browser, and a read the browser made on its own says so. The user is its opaque id alone; a
+ * field no guard set adds no attribute. Each day before comes when the app knows it: absent means unknown, `none` no day.
  */
 export const requestSpanAttributes = ({
   tenant,
@@ -68,9 +78,10 @@ export const requestSpanAttributes = ({
   proof,
   presented,
   knownBrowser,
+  background,
   userAgent,
   usage,
-}: RequestScope & Presented & { userAgent?: string; usage?: UsageDays }): Attributes => ({
+}: RequestScope & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
   ...(tenant && { 'tenant.id': tenant.id, 'tenant.name': tenant.name, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
@@ -78,6 +89,7 @@ export const requestSpanAttributes = ({
   ...(proof && { 'proof.type': proof.type }),
   ...(presented && { 'proof.presented': presented }),
   ...(knownBrowser && { 'request.known_browser': true }),
+  ...(background && { 'request.background': true }),
   ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
   ...(usage && { 'usage.day': usage.day }),
   ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
@@ -96,8 +108,10 @@ export const setRequestSpanAttributes = async (ctx: Context<Env>, at: Date): Pro
   if (!span?.isRecording()) return;
 
   const { tenant, organization, user, proof }: RequestScope = ctx.var;
-  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status }, at));
+  const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
+  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at));
   // Only a request no proof verified reads its cookies, each read an HMAC per secret.
   const presented: Presented = proof ? {} : { presented: presentedProof(ctx), knownBrowser: !!getAuthCookie(ctx, 'device-id') };
-  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, userAgent: ctx.req.header('user-agent'), usage }));
+  const userAgent = ctx.req.header('user-agent');
+  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, background, userAgent, usage }));
 };

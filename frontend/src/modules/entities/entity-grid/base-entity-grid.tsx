@@ -45,7 +45,7 @@ const noTotalKey: QueryKey = ['entity-grid', 'no-total'];
 
 function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: number; count?: number }) {
   return (
-    <div className={cn(entityGridClass, 'mount-fade mb-12 duration-300')}>
+    <div className={cn(entityGridClass, 'mb-12')}>
       {Array.from({ length: count }).map((_, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
         <Skeleton key={index} className="w-full rounded-lg" style={{ height: `${tileHeight}px` }} />

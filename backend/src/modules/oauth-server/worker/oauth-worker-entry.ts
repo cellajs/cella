@@ -71,6 +71,7 @@ export async function startOauthWorker(options: { port?: number; inProcess?: boo
         shutdownOauthWorker();
         await otel.shutdown();
       },
+      flush: otel.forceFlush,
       log: (msg) => baseLog.info(msg),
     });
   }

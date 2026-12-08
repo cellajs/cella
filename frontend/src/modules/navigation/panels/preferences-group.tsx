@@ -26,7 +26,7 @@ export function PreferencesGroupSkeleton() {
   return (
     <div className="group/preferences flex flex-col gap-4">
       <NavSheetDivider className="mx-0 my-2 group-first/preferences:hidden" />
-      <div className="mount-fade grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 duration-300">
+      <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3">
         <Skeleton className="size-4 justify-self-center" />
         <Skeleton className="h-3 w-32" />
         <Skeleton className="h-8 w-20" />

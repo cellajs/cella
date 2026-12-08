@@ -10,7 +10,7 @@ type Row = { id: string; name: string };
 
 const columns: ColumnOrColumnGroup<Row>[] = [{ key: 'name', name: 'Name' }];
 
-function Table({ rows, error, isLoading }: { rows?: Row[]; error?: Error; isLoading?: boolean }) {
+function Table({ rows, error, isLoading, currentRowKey }: { rows?: Row[]; error?: Error; isLoading?: boolean; currentRowKey?: string }) {
   return (
     <DataTable<Row>
       columns={columns}
@@ -18,6 +18,7 @@ function Table({ rows, error, isLoading }: { rows?: Row[]; error?: Error; isLoad
       error={error}
       isLoading={isLoading}
       rowKeyGetter={(row) => row.id}
+      currentRowKey={currentRowKey}
       hasNextPage={false}
       hideEndMarker
     />
@@ -46,7 +47,13 @@ export const FailedFirstLoad: Story = {
 };
 
 export const Rows: Story = {
-  args: { rows: [{ id: 'r1', name: 'First row' }] },
+  args: {
+    rows: [
+      { id: 'r1', name: 'First row' },
+      { id: 'r2', name: 'Second row' },
+    ],
+    currentRowKey: 'r2',
+  },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('First row')).toBeVisible();
   },

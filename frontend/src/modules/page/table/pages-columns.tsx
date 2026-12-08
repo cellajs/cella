@@ -26,7 +26,7 @@ function PageSizeCell({ slug }: { slug: string }) {
   const size = useDocSize(slug);
   if (!size) return null;
 
-  const format = new Intl.NumberFormat(i18n.resolvedLanguage);
+  const format = new Intl.NumberFormat(i18n.language);
   const tooltip = { 'data-tooltip': 'true', 'data-tooltip-content': t('c:word_count', { count: size.words }) };
   if (size.words > splitWords) {
     return (

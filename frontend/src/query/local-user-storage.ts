@@ -1,4 +1,5 @@
 import { persistQueryClientRestore } from '@tanstack/react-query-persist-client';
+import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/tracing';
 import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
 import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
@@ -90,7 +91,7 @@ function unbind(): void {
 
 /** Reconcile the bound DB with the current auth state. Cheap; no-ops when unchanged. */
 function reconcileLocalUser(): void {
-  const userId = userStore.getState().user?.id || null;
+  const userId = memoryBoot ? null : userStore.getState().user?.id || null;
   if (userId === boundUserId) return;
   if (userId) bindLocalUser(userId);
   else unbind();
@@ -110,7 +111,9 @@ reconcileLocalUser();
 // A delete that a sign-out could not finish, as while another tab held the database open, is made here.
 void sweepForgottenUserDbs();
 
-// Another tab stored another signed-in user, or none: this tab boots again as whoever it names.
-window.addEventListener('storage', (event) => {
-  if (event.key === userStorageKey && storedUserIds(event.newValue).userId !== userStore.getState().user?.id) void endSession('elsewhere');
-});
+if (!memoryBoot) {
+  // Another tab stored another signed-in user, or none: this tab boots again as whoever it names.
+  window.addEventListener('storage', (event) => {
+    if (event.key === userStorageKey && storedUserIds(event.newValue).userId !== userStore.getState().user?.id) void endSession('elsewhere');
+  });
+}

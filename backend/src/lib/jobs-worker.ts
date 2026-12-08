@@ -97,6 +97,7 @@ export async function startJobsWorker(options: { port?: number; inProcess?: bool
         await Promise.all([stopDaemons(), stopPgBoss()]);
         await otel.shutdown();
       },
+      flush: otel.forceFlush,
       log: (msg) => baseLog.info(msg),
     });
   }

@@ -74,7 +74,7 @@ Each app is a SURFconext service of its own, with two entities at SURF: a test e
 
 - **Agreement.** Sign SURF's Connection Agreement, free and open to non-members, or get a member institution's permission.
 - **GDPR.** Answer SURF's GDPR questions and give the URL of your privacy policy.
-- **Privacy policy.** Copy the template's SURFconext and institution entries into your app's own `frontend/src/modules/marketing/legal/legal-config.ts`.
+- **Privacy policy.** Check that the privacy page lists SURFconext and the data an institution passes on. Both show while `sso` is on with the `surfconext` federation.
 - **Production entity.** Request it with a persistent subject type, and register production's callback there.
 - **Client.** Set its id and secret as production's runtime secrets `SSO_SURFCONEXT_CLIENT_ID` and `SSO_SURFCONEXT_CLIENT_SECRET`.
 - **Institutions.** Once an institution has activated the app at SURFconext, a system admin sets its connection active.

@@ -1,15 +1,9 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
+import type { ProductKeys } from '~/query/basic/create-query-keys';
 import { removePendingMutations } from '~/query/basic/invalidation-helpers';
 import type { PreparedVars } from '~/query/offline/prepared-mutation';
 import { removePausedCreates } from '~/query/offline/squash-utils';
-
-/** The keys of one product, as `createEntityKeys` builds them. */
-interface ProductKeys {
-  create: QueryKey;
-  update: QueryKey;
-  detail: { base: QueryKey };
-}
 
 /**
  * The prepare step of a product's delete mutation. A row whose create never left the device (`isUnsent`) has its create

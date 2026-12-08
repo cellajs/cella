@@ -1,5 +1,6 @@
 import { type ParsedLocation, redirect } from '@tanstack/react-router';
 import { ApiError } from '~/lib/api';
+import { memoryBoot } from '~/lib/memory-boot';
 import { requireSession } from '~/modules/auth/route-logic';
 import { myMembershipsQueryOptions, readMe } from '~/modules/me/query';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
@@ -36,6 +37,7 @@ export async function startSignedInApp(): Promise<void> {
   await localUserStorageReady();
   // Catchup declares a view per organization of the cached memberships, so a fresh profile reads them first; the loader reports a failure.
   await queryClient.query({ ...myMembershipsQueryOptions(), staleTime: 'static' }).catch(() => {});
+  if (memoryBoot) return;
   // Start stream early so catchup runs in parallel with route loaders
   streamManager.connect();
   // Only a 401 ends the session. A network failure or 5xx keeps the stream: disconnect() also drops its visibility and

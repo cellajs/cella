@@ -38,7 +38,7 @@ const serializeSearch = (search: Record<string, unknown>) => {
 };
 
 /** Query param state of a table or list. Routes own stripping. */
-export function useSearchParams<T extends Record<string, string | string[] | undefined>>({
+export function useSearchParams<T extends Record<string, string | string[] | boolean | undefined>>({
   from,
   saveDataInSearch = true,
   defaults = {},

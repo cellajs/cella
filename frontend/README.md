@@ -31,6 +31,8 @@ A layout names itself in `staticData.boundary`. The router's default error and n
 
 Route options read in one order: `staticData`, `params`, `validateSearch`, `search`, `beforeLoad`, `loaderDeps`, `loader`, `head`, then the components, `component` last. A trailing underscore (`page_..edit.tsx`) takes a route out of its parent's component nesting. A `-` prefix keeps a helper file out of the route tree; those shared by route files sit in `-route-utils.tsx`.
 
+A route component imports its page statically: a page it loads lazily is asked for only once the route's chunk has rendered. A module with several route components gives each a file of its own in `route-components/`. One file of several joins their pages in one chunk.
+
 ## Modules and placements
 
 A feature folder in `src/modules/<name>/` registers itself in `<name>-module.ts` with `defineFrontendModule`; `src/modules.ts` imports every module file before the first render. A folder that only holds parts other modules import, such as `page/`, has no module file. The module that owns an entity also declares it as a `channel` or a `product`: its menu section, list query and members-table defaults.
@@ -108,7 +110,7 @@ A custom utility sorts before plain ones and `cn` cannot drop a base class it ov
 
 - A state change is a Tailwind transition keyed on the attribute that changes (`data-open`, `aria-expanded`, `hidden`).
 - A Base UI popup exits through `data-ending-style`, and a close during the enter reverses from where it is. It gets `data-starting-style` only when it opens after mounting: a popover, menu, select or tooltip opened from its trigger enters through it, in their shared `popup-motion` utility. A dialog, sheet or drawer mounts open and enters through `starting:` (`@starting-style`). The dropdowner's menus, popovers and done tip mount open as well, and `popup-motion` gives them no enter.
-- Content that mounts in place of nothing takes `mount-fade`. A reveal of fixed width or height folds `grid-cols-[0fr]` to `1fr`, `inert` while folded. A part that fades out before it goes stays mounted with `hidden` and `transition-discrete`.
+- Content that mounts in place of nothing or of a placeholder takes `mount-fade`, and a `Skeleton` fades in by itself. A reveal of fixed width or height folds `grid-cols-[0fr]` to `1fr`, `inert` while folded. A part that fades out before it goes stays mounted with `hidden` and `transition-discrete`.
 - motion/react does what CSS cannot: the exit of an element React unmounts (`AnimatePresence`), `layout` and `layoutId`, height or width `auto`, a scripted sequence. The root `MotionConfig` alone reads the reduced-motion setting.
 - The Web Animations API moves what has to be measured first, as the tab indicator does.
 - Durations: 150 for a popup or a fade, 200 for a toggle or a collapse, 300 for a sheet or drawer travelling, 500 for a page or section entrance; longer is an attention loop with a stop. Enters take `ease-out`, exits `ease-in` or less time, a travel `ease-drawer`, a landing `ease-overshoot`. A timer that waits for a transition derives from its duration constant.

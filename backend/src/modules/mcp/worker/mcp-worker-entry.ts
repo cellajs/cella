@@ -50,6 +50,7 @@ export async function startMcpWorker(options: { port?: number; inProcess?: boole
         shutdownMcpWorker();
         await otel.shutdown();
       },
+      flush: otel.forceFlush,
       log: (msg) => baseLog.info(msg),
     });
   }

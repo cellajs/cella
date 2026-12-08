@@ -15,8 +15,9 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { DeleteQuestion } from '~/modules/common/popconfirm';
 import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
 import type { TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import { DeleteChannels } from '~/modules/entities/delete-channels';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
-import { DeleteOrganizations } from '~/modules/organization/delete-organizations';
+import { deleteOrganizations } from '~/modules/organization/query';
 import type { OrganizationRow } from '~/modules/organization/types';
 import { UpdateOrganizationForm } from '~/modules/organization/update-organization-form';
 import { Button } from '~/modules/ui/button';
@@ -86,7 +87,7 @@ export const useColumns = () => {
         variant: 'destructive',
         confirm: (row) => ({
           title: <DeleteQuestion resource="c:organization" name={row.name} />,
-          content: <DeleteOrganizations tenantId={row.tenantId} organizations={[row]} />,
+          content: <DeleteChannels channels={[row]} send={deleteOrganizations} resource="c:organization" />,
         }),
       },
     ]),

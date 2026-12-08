@@ -4,9 +4,9 @@ import { appConfig } from 'shared';
 import type { CallbackArgs } from '~/modules/common/data-table/types';
 import { ToolCard } from '~/modules/common/tool-card';
 import { DeleteToolCard } from '~/modules/entities/channel-settings-tools';
+import { DeleteChannels } from '~/modules/entities/delete-channels';
 import { TabsArrangementCard } from '~/modules/entities/tabs-arrangement-card';
-import { DeleteOrganizations } from '~/modules/organization/delete-organizations';
-import { useOrganizationUpdateMutation } from '~/modules/organization/query';
+import { deleteOrganizations, useOrganizationUpdateMutation } from '~/modules/organization/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { UpdateOrganizationDetailsForm } from '~/modules/organization/update-organization-details-form';
 import { UpdateOrganizationForm } from '~/modules/organization/update-organization-form';
@@ -72,9 +72,10 @@ export function OrganizationDeleteCard({ organization }: OrganizationCardProps) 
       notice="c:delete_organization_notice.text"
       values={{ days: appConfig.retention.deletedTenantDays }}
       renderDialog={() => (
-        <DeleteOrganizations
-          tenantId={organization.tenantId}
-          organizations={[organization]}
+        <DeleteChannels
+          channels={[organization]}
+          send={deleteOrganizations}
+          resource="c:organization"
           callback={({ status }) => {
             if (status === 'success') navigate({ to: appConfig.defaultRedirectPath, replace: true });
           }}

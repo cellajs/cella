@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
-import { context, DiagConsoleLogger, diag, propagation, SpanKind, type TextMapPropagator, trace } from '@opentelemetry/api';
+import { context, DiagConsoleLogger, diag, logs, propagation, SpanKind, type TextMapPropagator, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
   CompositePropagator,
@@ -18,7 +18,7 @@ import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
-import { LoggerProvider, type LogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { BatchLogRecordProcessor, LoggerProvider, type LogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import type { MeterProvider } from '@opentelemetry/sdk-metrics';
 import { AggregationTemporality, InstrumentType, PeriodicExportingMetricReader, MeterProvider as SdkMeterProvider } from '@opentelemetry/sdk-metrics';
 import {
@@ -163,14 +163,17 @@ export interface OtelSDK {
   callbackTimeoutMs: number;
   start: () => void;
   shutdown: () => Promise<void>;
+  /** Exports the spans and log records still batched, whatever `flushOnShutdown` says: what a crash calls before its exit. */
+  forceFlush: () => Promise<void>;
   verifyConnection: () => Promise<void>;
 }
 
 /**
  * Tracer provider plus MeterProvider for one service. Backend, CDC and YJS share this exporter configuration.
  * `start()` registers what the OpenTelemetry Node SDK registers for this setup: the instrumentations, an
- * AsyncLocalStorage context, W3C trace-context propagation, incoming baggage, and the provider. Traces and metrics carry
- * `serviceResource`; logs reach the sink through the pino transport (`otel-log-transport.ts`), which builds the same.
+ * AsyncLocalStorage context, W3C trace-context propagation, incoming baggage, and the tracer and logger providers.
+ * Traces, metrics and the Logs API's records, such as a crash's, carry `serviceResource`. Log lines reach the sink
+ * through the pino transport (`otel-log-transport.ts`), which builds the same.
  *
  * @example
  * const otel = createOtelSDK({ serviceName: `${appConfig.slug}-api`, sink: resolveOtlpSink(env) });
@@ -227,20 +230,28 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   const traceExporter = options.traceExporter ?? (exporterOptions ? new OTLPTraceExporter(exporterOptions('traces')) : undefined);
 
+  // Probes the log path in `verifyConnection`, and exports the Logs API's records.
+  const logExporter = exporterOptions ? new OTLPLogExporter(exporterOptions('logs')) : undefined;
+  // Without an exporter it has no processor, and a record goes nowhere. Its batch leaves every 5 seconds, or sooner when full.
+  const loggerProvider = new LoggerProvider({
+    resource,
+    processors: logExporter ? [new BatchLogRecordProcessor({ exporter: logExporter, scheduledDelayMillis: 5000 })] : [],
+  });
+
   // No trace pipeline when there is nothing to export and no local span processor.
   if (!traceExporter && spanProcessors.length === 0) {
     return {
       tracerProvider: undefined,
       meterProvider,
       callbackTimeoutMs,
-      start: () => {},
-      shutdown: () => (flushOnShutdown ? meterProvider.shutdown() : Promise.resolve()),
+      start: () => logs.setGlobalLoggerProvider(loggerProvider),
+      shutdown: async () => {
+        if (flushOnShutdown) await Promise.all([meterProvider.shutdown(), loggerProvider.shutdown()]);
+      },
+      forceFlush: () => loggerProvider.forceFlush(),
       verifyConnection: async () => console.info(exportOffMsg),
     };
   }
-
-  // Probes the log path in `verifyConnection`; the logs themselves go out through the pino transport.
-  const logExporter = exporterOptions ? new OTLPLogExporter(exporterOptions('logs')) : undefined;
 
   // Stable HTTP semantic attributes, chosen before instrumentation is constructed and never
   // overriding an explicit environment value.
@@ -280,6 +291,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     context.setGlobalContextManager(contextManager);
     propagation.setGlobalPropagator(new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), inboundBaggagePropagator] }));
     trace.setGlobalTracerProvider(tracerProvider);
+    logs.setGlobalLoggerProvider(loggerProvider);
   }
 
   async function runWithTimeout(operation: Promise<unknown>, label: string): Promise<void> {
@@ -306,7 +318,11 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   async function shutdown(): Promise<void> {
     if (!flushOnShutdown) return;
-    await runWithTimeout(Promise.all([tracerProvider.shutdown(), meterProvider.shutdown()]), 'shutdown');
+    await runWithTimeout(Promise.all([tracerProvider.shutdown(), meterProvider.shutdown(), loggerProvider.shutdown()]), 'shutdown');
+  }
+
+  async function forceFlush(): Promise<void> {
+    await runWithTimeout(Promise.all([tracerProvider.forceFlush(), loggerProvider.forceFlush()]), 'flush');
   }
 
   async function verifyConnection(): Promise<void> {
@@ -347,5 +363,5 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     }
   }
 
-  return { tracerProvider, meterProvider, callbackTimeoutMs, start, shutdown, verifyConnection };
+  return { tracerProvider, meterProvider, callbackTimeoutMs, start, shutdown, forceFlush, verifyConnection };
 }

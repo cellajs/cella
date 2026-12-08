@@ -172,19 +172,24 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   - Create, update and delete mutations: placeholders from `createOptimisticEntity`, variables typed
     `CreateVariables`, `UpdateVariables` and `DeleteVariables` (`~/query/offline/mutation-variables`),
     the stx built when the edit is made (`createStxForCreate`, `createStxForUpdate`,
-    `createStxForDelete`) and passed in the variables. `squashIntoPendingCreate` gets the keys of
-    the create item schema. They write and cancel through `~/query/basic/cache-mutations`
+    `createStxForDelete`) and passed in the variables. They write and cancel through `~/query/basic/cache-mutations`
     (`cacheUpdate`, `cacheRemove`, `writeKeepingMark` for a detail, `cancelKeepingMark` in
-    `onMutate`), never `setQueryData` or `cancelQueries`, so a query keeps its refetch mark. The
-    update's `onSuccess` takes the stored row through `mergeServerResponse`: a column the server
-    stamps when another one is written goes in its `derivedKeys` (a description's columns come from
-    `registerDescriptionColumns`), a key the response stubs in its `skipKeys`. The update's `mutationFn`
-    calls `sendQueuedUpdates` with the single and the batch request: updates queued behind it go as one
-    batch, and ops with a block field go alone.
+    `onMutate`), never `setQueryData` or `cancelQueries`. A query then keeps its refetch mark.
+  - The update's options come from `productUpdateOptions` and its prepare step from `prepareProductUpdate`
+    (`~/query/offline/product-update`), as attachment's do. The options take the single and the batch
+    request, which `sendQueuedUpdates` sends: updates queued behind one go as one batch, and `batchable`
+    sends ops with a block field alone. A column the server stamps when another one is written goes in
+    `derivedKeys` (a description's columns come from `registerDescriptionColumns`). The prepare step takes
+    the keys of the create item schema: an edit of a create not yet sent folds into it. An update whose
+    response stubs keys writes its own options and names them in `mergeServerResponse`'s `skipKeys`.
   - At the end of the file, `queryClient.setMutationDefaults(…)` for all three and `setQueryDefaults` for the detail
     ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as attachment's `query.ts` sets them.
   - Lists filtered on a row column: `registerEqualityFilterKeys('<name>', ['<column>'])`, so a new
     row refetches only the lists it can belong to.
+- `query-mutations.ts` from attachment's, for a product the client creates, updates and deletes: the variable types and
+  each mutation's `mutationFn`, the request a live edit and its replay both send. `query.ts` imports them for its hooks
+  and its mutation defaults, and a test reads a replay's request from this file without the defaults `query.ts` sets
+  when it loads. A product with one mutation, as bundle's delete, keeps it in `query.ts`.
 - `<name>-module.ts`: `defineFrontendModule({ name: '<name>s', owner: 'app', scope: ['frontend', 'backend'],
   description, product: { entityType: '<name>' } })`, with `import '~/modules/<name>/query'` at the top,
   so the mutation defaults exist before the cache restore.
@@ -194,7 +199,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   channel's `case`.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
   route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
-  with its `staticData.navTab`. A product shown inside another page (a panel, a sheet) needs no
+  with its `staticData.navTab` and a `head` through `tabHead`, which reads the tab's label from it.
+  A product shown inside another page (a panel, a sheet) needs no
   route: its `deepLinkParam` (step 6) opens it.
 - Locale keys in `shared/locales/en/common.app.json` and each other language the app ships: `<name>`,
   `<name>_other` and the texts its UI shows.
@@ -261,8 +267,9 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`
   and a component read the row from the query cache) and calls `guardNavTabs`
   with `slotConfig: channelSlotConfig(<name>, '<name>.tabs')`; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
-  `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic and
-  components go in the module's `route-logic.ts` and `route-components.tsx`.
+  `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic goes
+  in the module's `route-logic.ts`. A channel has several route components: each takes a file of its
+  own under `route-components/`, which imports its page statically.
 - `frontend/src/entity-sync-queries.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
   and pushes the canonical options of the products below it.
 - Locale keys in `shared/locales/en/common.app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a

@@ -3,6 +3,7 @@ import type { PersistedClient, Persister, PersistQueryClientOptions } from '@tan
 import { appConfig } from 'shared';
 import { currentSchemaVersion } from 'shared/schema-evolution';
 import { isRecord } from 'shared/utils/as-record';
+import { chunks } from 'shared/utils/chunks';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import { reportCriticalError } from '~/lib/tracing';
 import { entityTypeOf, migrateMutations, migrateQueryState, productTypeOf } from '~/query/cache-migration';
@@ -183,8 +184,7 @@ async function bustQueriesKeepMutations(db: LocalUserDatabase) {
  */
 async function migrateCacheToCurrent(db: LocalUserDatabase, fromVersion: number) {
   const records = await db.queries.toArray();
-  for (let i = 0; i < records.length; i += migrationChunkSize) {
-    const chunk = records.slice(i, i + migrationChunkSize);
+  for (const chunk of chunks(records, migrationChunkSize)) {
     // Rewrites precede the write: Dexie transactions auto-commit on non-Dexie awaits and the lens chain is async.
     const rewritten: PersistedQueryRecord[] = [];
     for (const record of chunk) {

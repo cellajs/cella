@@ -9,6 +9,7 @@ import {
   listMembers,
 } from 'sdk';
 import { appConfig } from 'shared';
+import { chunks } from 'shared/utils/chunks';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
@@ -40,10 +41,7 @@ export const memberQueryKeys = keys;
 /** The most addresses one invite or check request takes; more go out in batches of this size. */
 const inviteBatchSize = 50;
 
-const inviteBatches = (emails: string[]) =>
-  Array.from({ length: Math.ceil(emails.length / inviteBatchSize) }, (_, index) =>
-    emails.slice(index * inviteBatchSize, (index + 1) * inviteBatchSize),
-  );
+const inviteBatches = (emails: string[]) => chunks(emails, inviteBatchSize);
 
 /**
  * Sends addresses batch by batch. A failing batch throws when nothing went out yet; after that its addresses and the
