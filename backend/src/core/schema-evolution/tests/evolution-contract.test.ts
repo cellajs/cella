@@ -12,7 +12,7 @@ vi.mock('shared', async (importOriginal) => {
   return { ...shared, hierarchy: Object.create(app, { getOrderedAncestors: { value: getOrderedAncestors } }) };
 });
 
-/** A body that could set a share would open a row past the checks of `~share`. A module that declares one does not load. */
+/** A body that sets a share column would open a row past the checks of `~share`. */
 describe('a product body that names a share column', () => {
   const [entityType] = appConfig.productEntityTypes;
   const createItem = z.object({ id: z.string(), name: z.string() });
@@ -24,9 +24,9 @@ describe('a product body that names a share column', () => {
   });
 });
 
-/** A move is decided as a create in the destination: an update that names the channel above a row would skip that. */
+/** An update naming the channel above a row would move the row without the create check in the destination. */
 describe('a body that names the id of a channel above its type', () => {
-  // The deep fixture's types are typed apart from the app's config, as its other suites cast them.
+  // The deep fixture's types are typed apart from the app's config; its other suites cast them too.
   const item = 'item' as unknown as ProductEntityType;
   const channel = (type: string) => type as unknown as ChannelEntityType;
   const createItem = z.object({ id: z.string() });

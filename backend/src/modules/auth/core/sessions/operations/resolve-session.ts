@@ -11,7 +11,7 @@ import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { safeEqual } from '#/utils/safe-equal';
 
-/** Sessions are read on the base pool: every request reads one, and so do processes without the API's context. */
+/** The base pool: every request reads a session, and so do processes without the API's context. */
 const dbCtx = { var: { db: baseDb } };
 
 /** A live session as a request presents it, with its user. */
@@ -24,7 +24,7 @@ export interface ResolvedSession {
   hasSystemRole: boolean;
   /** `actors.bindings_version` at this read: the version the user's cached memberships must match. */
   bindingsVersion: string;
-  /** The tenant of the connection the session came through; null for a session through none or a deleted connection. */
+  /** Tenant of the connection the session came through; null without a connection or after its deletion. */
   connectionTenantId: string | null;
 }
 
@@ -39,11 +39,7 @@ export const sessionRefusal = (
 };
 
 /**
- * The live session a cookie's token names, with its user, whether the user holds the admin system role and the
- * version of the user's bindings: from the session cache (`session-cache.ts`), keyed by the token's hash, or else read
- * by that hash, the only form the database stores. Requests presenting the token while that read runs share it, and a
- * refusal is never cached. A cached entry stops at the session's expiry. A session through a connection acts while the
- * connection is active, and again after a re-enable.
+ * The live session a token names, read through the session cache by the token's hash; a refusal is never cached.
  * @throws AppError 401 `no_session` for an unknown token, `session_revoked` or `session_expired`, and `unauthorized`
  *   (`meta.reason: 'connection_inactive'`) while the session's connection is not active.
  * @public
@@ -66,16 +62,14 @@ export const readSession = async (sessionToken: string): Promise<ResolvedSession
   return entry;
 };
 
-/** A refusal (an `AppError`) reads as no session; anything else, such as a failed read, stays the request's failure. */
 const refusalAsNull = (err: unknown): null => {
   if (err instanceof AppError) return null;
   throw err;
 };
 
-/** The event stream (`getMyStream`): an EventSource sets no header, so this one route reads the token from its query. */
+/** An EventSource sets no header: the event stream alone reads the embedded session token from its query. */
 const isEventStream = (ctx: Context) => ctx.req.method === 'GET' && ctx.req.path.endsWith('/me/stream');
 
-/** The embedded session token a request presents: its header, or the event stream's query; empty while its page holds none. */
 const embeddedSessionToken = (ctx: Context) =>
   ctx.req.header(embeddedSessionHeader) ?? (isEventStream(ctx) ? ctx.req.query(embeddedSessionParam) : undefined);
 
@@ -83,9 +77,7 @@ const embeddedSessionToken = (ctx: Context) =>
 export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionToken(ctx) !== undefined;
 
 /**
- * The embedded session a request presents. Its token names the session, and the browser key in the partitioned cookie
- * must be the one the session recorded at its launch: the token alone, sent from another browser or another platform's
- * site, and the cookie alone, which every frame of the app on the platform's page sends, both read as nothing.
+ * Needs both the token and the browser key cookie: every frame of the app on the platform's page sends the cookie.
  * @throws AppError 401 `embedded_session_missing` without the token or the cookie and for a key the session did not
  *   record, and as `readSession`.
  */
@@ -100,17 +92,13 @@ const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
 };
 
 interface ResolveSessionOpts {
-  /** A refusal also deletes the session cookie; never the browser key, which other frames of the partition count with. */
+  /** A refusal also deletes the session cookie, never the browser key that other frames of the partition use. */
   clearOnError?: boolean;
-  /** Reads the embedded session; by default when the request asks for it (`asksForEmbeddedSession`). */
   embedded?: boolean;
 }
 
 /**
- * The session a request presents: the embedded one when it asks for it, else the app's own from its session cookie.
- * Any process serving the app's origin can call it with a raw request context. With `clearOnError`, a refusal of the
- * app's own session also deletes its cookie. A failed read (the database away) keeps it: it holds the only copy of the
- * token.
+ * The embedded session when the request asks for it, else the session cookie's; a failed read keeps that cookie.
  * @throws AppError 401 without a session, or for an unknown, revoked or expired token.
  */
 export const resolveSession = async (ctx: Context, { clearOnError = false, embedded = asksForEmbeddedSession(ctx) }: ResolveSessionOpts = {}) => {
@@ -125,10 +113,6 @@ export const resolveSession = async (ctx: Context, { clearOnError = false, embed
   }
 };
 
-/**
- * {@link resolveSession} for a request that may present no session: null on a refusal (no session, or an unknown,
- * expired or revoked token), while a failed read stays the request's failure, so the database being away never reads
- * as signed out.
- */
+/** Null on a refusal; a failed read throws: the database being away never reads as signed out. */
 export const findSession = (ctx: Context, opts?: Pick<ResolveSessionOpts, 'embedded'>): Promise<ResolvedSession | null> =>
   resolveSession(ctx, opts).catch(refusalAsNull);

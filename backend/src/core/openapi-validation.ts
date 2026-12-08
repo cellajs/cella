@@ -5,19 +5,13 @@ import type { ErrorKey } from '#/core/error';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { errorResponseComponents, problemJsonType } from '#/schemas/error-response-schemas';
 
-/**
- * Whether a request's answer is checked against the rules for whoever writes routes (a documented status, an entity
- * tag): where routes are written and tested. A rule a route module breaks at load is refused in every mode.
- */
+/** Whether each answer is checked against route authoring rules; load-time checks run in every mode. */
 export const checksAuthoringRules = appConfig.mode === 'development' || appConfig.mode === 'test';
 
 /** The parts of a generated OpenAPI document these checks read. */
 export type OpenApiDocument = { components?: { schemas?: Record<string, unknown> }; paths?: Record<string, unknown> };
 
-/**
- * Normalize generated OpenAPI fields that need source-library compatibility fixes, fold the shared error responses into
- * their `$ref`s, and give custom methods and updates their AEP form.
- */
+/** Rewrites the generated document into its published form. */
 export const normalizeOpenApiDocument = (doc: OpenApiDocument) => {
   stripRegexFlagsFromPatterns(doc);
   foldErrorResponses(doc);
@@ -25,10 +19,7 @@ export const normalizeOpenApiDocument = (doc: OpenApiDocument) => {
   documentMergePatch(doc);
 };
 
-/**
- * Verbs routes declare as custom methods. A router matches no literal after a path param, so a route declares the
- * custom method `:verb` at the routable path `/~verb`, and the server rewrites a request for `<resource>:<verb>` to it.
- */
+/** The router matches no literal after a path param: a custom method `:verb` routes at `/~verb`. */
 const customVerbs = new Set<string>();
 
 export const recordCustomVerb = (verb: string) => {
@@ -39,8 +30,8 @@ export const recordCustomVerb = (verb: string) => {
 const customMethodSuffix = /(?::|%3[aA])([a-z][a-z0-9-]*)$/;
 
 /**
- * The routable path of a request path that ends in a custom method a route declares: `<x>:<verb>` as `<x>/~<verb>`.
- * @returns Undefined for any other path, so a param value holding a colon reaches its route as sent.
+ * The routable path `<x>/~<verb>` of a request path `<x>:<verb>` whose verb a route declares.
+ * @returns Undefined for any other path: a param value holding a colon reaches its route as sent.
  */
 export const routablePath = (path: string): string | undefined => {
   const match = customMethodSuffix.exec(path);
@@ -50,7 +41,6 @@ export const routablePath = (path: string): string | undefined => {
 /** A path as clients send it: a custom method's routable `/~verb` as `:verb`. */
 export const clientPath = (path: string) => path.replace(/\/~([a-z][a-z0-9-]*)$/, ':$1');
 
-/** The paths of the document as clients send them. */
 const documentCustomMethods = (doc: OpenApiDocument) => {
   if (!doc.paths) return;
   doc.paths = Object.fromEntries(Object.entries(doc.paths).map(([path, item]) => [clientPath(path), item]));
@@ -58,10 +48,9 @@ const documentCustomMethods = (doc: OpenApiDocument) => {
 
 type RequestBodyNode = { content?: Record<string, unknown> };
 
-/** Update bodies of field operations with their timestamps (`{ ops, stx }`), which the sync engine merges field by field. */
 const fieldOperationBodies = new WeakSet<object>();
 
-/** Marks a product update body as field operations, so its route is not documented as taking a merge patch. */
+/** Marks a product update body (`{ ops, stx }`) as field operations: its route is not documented as a merge patch. */
 export const markFieldOperations = <S extends object>(schema: S): S => {
   fieldOperationBodies.add(schema);
   return schema;
@@ -75,9 +64,8 @@ export const recordPatchBody = (operationId: string, body: unknown) => {
 };
 
 /**
- * An update takes a JSON Merge Patch (RFC 7396): the JSON body validator accepts every `+json` media type, so a patch
- * route's `application/json` body is documented as `application/merge-patch+json` too. A product update takes field
- * operations (`markFieldOperations`) and is left as it is.
+ * Documents each patch body as a merge patch too (RFC 7396): the JSON validator accepts every `+json` media type.
+ * A body of field operations (`markFieldOperations`) is left as it is.
  */
 const documentMergePatch = (doc: OpenApiDocument) => {
   const paths = (doc.paths ?? {}) as Record<string, { patch?: { operationId?: string; requestBody?: RequestBodyNode } }>;
@@ -96,9 +84,8 @@ export const recordDocumentedErrors = (operationId: string, statuses: number[]) 
 };
 
 /**
- * The authoring mistake behind an error status a route answers without documenting it, as a message naming the fix.
- * @returns Undefined for a documented status, a request no `createXRoute` route matched, or an answer no route documents
- * on its own: a server error, and the 409 `write_conflict` the database gives any transaction a concurrent one beat.
+ * A message naming the fix for an error status a `createXRoute` route answers without documenting it.
+ * @returns Undefined for a documented status, and for the 5xx and `write_conflict` no route declares.
  */
 export const undocumentedErrorStatus = (operationId: string | undefined, status: number, type: ErrorKey): string | undefined => {
   if (!operationId || status >= 500 || type === 'write_conflict') return undefined;
@@ -107,7 +94,7 @@ export const undocumentedErrorStatus = (operationId: string | undefined, status:
   return `${operationId} answered ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that refuses with it declare it in errors.`;
 };
 
-/** Per `operationId`, the schema of each 2xx JSON answer its route declares, kept where routes are written and tested. */
+/** Per `operationId`, the schema of each 2xx JSON answer its route declares. */
 const responseSchemas = new Map<string, Map<number, z.core.$ZodType>>();
 
 type ResponseDocs = Record<string, { content?: Record<string, { schema?: unknown } | undefined> } | object>;
@@ -122,10 +109,7 @@ export const recordResponseSchemas = (operationId: string, responses: ResponseDo
   responseSchemas.set(operationId, schemas);
 };
 
-/**
- * The members of `value` that `schema` does not name, as paths from `at`. Strict where the schema names its keys: a
- * record, a catchall and an unknown name none, and a union holds a value when one option it parses as names them all.
- */
+/** The members of `value` that `schema` does not name, as paths from `at`. */
 const undeclaredMembers = (schema: z.core.$ZodType, value: unknown, at: string): string[] => {
   if (schema instanceof z.ZodObject) {
     if (!isRecord(value)) return [];
@@ -154,9 +138,8 @@ const undeclaredMembers = (schema: z.core.$ZodType, value: unknown, at: string):
 };
 
 /**
- * The authoring mistake behind a 2xx JSON answer with members its route's response schema does not declare, as a
- * message naming them and the fix: a whole-row select that sends a column the schema leaves out, a secret among them.
- * @returns Undefined for an answer of declared members alone, or of a status its route declares no JSON schema for.
+ * A message naming the members a 2xx JSON answer sends beyond its schema, e.g. a secret column from a whole-row select.
+ * @returns Undefined when every member is declared or the status has no JSON schema.
  */
 export const undeclaredResponseMembers = (operationId: string, status: number, body: unknown): string | undefined => {
   const schema = responseSchemas.get(operationId)?.get(status);
@@ -165,7 +148,6 @@ export const undeclaredResponseMembers = (operationId: string, status: number, b
   return `${operationId} answered ${status} with ${members.slice(0, 5).join(', ')}, which its response schema does not declare: select the served columns (servedColumns, servedRow), or declare the field.`;
 };
 
-/** The parts of a component schema the boot check reads. */
 type SchemaNode = {
   $ref?: string;
   allOf?: SchemaNode[];
@@ -175,10 +157,7 @@ type SchemaNode = {
   'x-tags'?: unknown;
 };
 
-/**
- * The fields a schema node declares, through its `allOf` parts and `$ref`s.
- * @returns Undefined for a node that takes members beyond the declared ones (`additionalProperties`), which no example exceeds.
- */
+/** The fields a schema node declares; undefined when it takes `additionalProperties`, which no example exceeds. */
 const declaredFields = (node: SchemaNode | undefined, schemas: Record<string, SchemaNode>): Set<string> | undefined => {
   if (!node) return new Set();
   if (node.$ref) return declaredFields(schemas[node.$ref.split('/').pop() ?? ''], schemas);
@@ -192,10 +171,7 @@ const declaredFields = (node: SchemaNode | undefined, schemas: Record<string, Sc
   return fields;
 };
 
-/**
- * A response mock is built from the row. A field in it that the schema leaves out is a column the answer most likely
- * sends too, while the document and the SDK say it does not exist. A union declares no fields of its own and is skipped.
- */
+/** A mock field the schema leaves out is likely a column the answer sends too: mocks are built from the row. */
 const undeclaredExampleFields = (schema: SchemaNode, schemas: Record<string, SchemaNode>): string[] => {
   const { example } = schema;
   if (example === null || typeof example !== 'object' || Array.isArray(example)) return [];
@@ -203,10 +179,7 @@ const undeclaredExampleFields = (schema: SchemaNode, schemas: Record<string, Sch
   return declared?.size ? Object.keys(example).filter((field) => !declared.has(field)) : [];
 };
 
-/**
- * The boot check of the generated document: every `x-tags` entry must name a registered tag, and the example of a
- * named schema holds only fields the schema declares. Throws on the first violation.
- */
+/** Boot check of the generated document; throws on the first unknown `x-tags` entry or undeclared example field. */
 export const validateOpenApiDocument = (doc: OpenApiDocument) => {
   const known = new Set(getRegisteredTags().map((t) => t.tag));
   const schemas = (doc.components?.schemas ?? {}) as Record<string, SchemaNode>;
@@ -232,10 +205,7 @@ export const validateOpenApiDocument = (doc: OpenApiDocument) => {
 
 type ResponseNode = { $ref?: string; description?: string; content?: Record<string, { schema?: { $ref?: string } }> };
 
-/**
- * A route carries a shared error response as a Zod-backed response, which the generator inlines per operation. Written
- * here as the `$ref` to its component (`registerAllErrorResponses`), so the document holds each error body once.
- */
+/** Replaces each shared error response the generator inlines with a `$ref` to its component. */
 const foldErrorResponses = (doc: OpenApiDocument) => {
   const paths = (doc.paths ?? {}) as Record<string, Record<string, { responses?: Record<string, ResponseNode> }>>;
   for (const pathItem of Object.values(paths)) {

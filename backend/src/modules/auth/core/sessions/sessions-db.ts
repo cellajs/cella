@@ -10,28 +10,17 @@ import { authStrategiesEnum, stepUpProofs } from '#/modules/auth/core/strategies
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/**
- * What a session stands for: `regular`, a sign-in; `mfa`, a sign-in with a second factor (an MFA challenge completed, or
- * MFA turned on).
- */
+/** `regular` is a sign-in; `mfa` is a sign-in with a second factor: a completed MFA challenge, or MFA turned on. */
 const sessionKinds = ['regular', 'mfa'] as const;
 export type SessionKind = (typeof sessionKinds)[number];
 
-/**
- * Why a session was revoked before its expiry. The user's acts: `sign_out` from the session itself, `other_session`
- * from another of their sessions, `mfa_enabled` because enabling MFA drops every other regular session. An
- * administrator's act: `admin_revoke`, by a system administrator for a person locked out or compromised, or by an
- * organization admin deleting the LTI connection a session came through. The server's housekeeping during a
- * sign-in: `session_cap` beyond `maxSessionsPerUser`, or beyond `maxEmbeddedSessionsPerUser` for an embedded session.
- * `replaced` by a newer session in the same browser: a sign-in, or the mfa session that enabling MFA mints.
- */
+/** Why a session was revoked before its expiry; `replaced` means a newer session in the same browser took its place. */
 const sessionRevocationReasons = ['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced'] as const;
 export type SessionRevocationReason = (typeof sessionRevocationReasons)[number];
 
 /**
- * Authenticated session data. `secretHash` holds the hash of the random token in the session's cookie, never the token. A
- * revoked session keeps its row, stamped with `revokedAt`, so the sessions list shows what ended and why; expiry needs
- * no stamp. Expired rows are swept nightly by apply_retention() (`appConfig.retention`).
+ * A revoked session keeps its row for the sessions list; expired rows go in the nightly sweep (`appConfig.retention`).
+ * `secretHash` holds the hash of the session cookie's token, never the token.
  */
 export const sessionsTable = snakeCase.table(
   'sessions',
@@ -49,19 +38,16 @@ export const sessionsTable = snakeCase.table(
       .default('desktop'),
     deviceOs: varchar({ length: maxLength.field }),
     browser: varchar({ length: maxLength.field }),
-    /** The method that started the sign-in. A second factor never replaces it: an MFA completion stamps `steppedUpVia`. */
+    /** The method that started the sign-in; an MFA completion keeps it and stamps `steppedUpVia`. */
     authStrategy: varchar({ enum: authStrategiesEnum }).notNull(),
-    /** The connection (an institution's trust) an SSO sign-in or an LTI launch came through; null for every other method. */
+    /** The connection an SSO sign-in or an LTI launch came through; null for every other method. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     ipHash: varchar({ length: 64 }),
     ipSubnetHash: varchar({ length: 64 }),
     ipRegionCode: varchar({ length: 2 }),
     ipAsn: integer(),
     deviceIdHash: varchar({ length: 64 }),
-    /**
-     * The hash of the browser key an LTI launch keeps in the partitioned cookie of the platform's site; null for an
-     * ordinary session. The embedded session's token counts only beside that cookie.
-     */
+    /** Hash of the LTI launch's browser key cookie, which the session's token needs; null for an ordinary session. */
     browserKeyHash: varchar({ length: 64 }),
     createdAt: timestampColumns.createdAt,
     expiresAt: timestampColumns.expiresAt,
@@ -69,10 +55,10 @@ export const sessionsTable = snakeCase.table(
     /** The actor whose request revoked the session; null when the server did it during a sign-in. */
     revokedBy: writerColumn(),
     revocationReason: varchar({ enum: sessionRevocationReasons }),
-    /** When the session last proved its user's presence again (a step-up); account-security actions need it recent. */
+    /** The last step-up; account-security actions need it recent. */
     steppedUpAt: isoTimestamp(),
     steppedUpVia: varchar({ enum: stepUpProofs }),
-    /** The hash of the step-up cookie the stamp went out with: the stamp counts only for a browser presenting that cookie. */
+    /** Hash of the step-up cookie: the step-up stamp counts only for a browser presenting that cookie. */
     steppedUpSecretHash: varchar({ length: maxLength.field }),
   },
   (table) => [

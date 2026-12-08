@@ -7,10 +7,7 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
-/**
- * Ids in a path reach guards and queries before any schema checks them. A value Postgres cannot read as its column type
- * is the caller's mistake: it answers 400 with the app's own message, never a server error carrying the failed SQL.
- */
+/** An id Postgres cannot read as its column type answers 400, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -41,7 +38,7 @@ describe('Malformed ids in a path', async () => {
     expect(text.toLowerCase()).not.toMatch(/select|invalid input syntax|from "/);
   });
 
-  // Postgres takes a NUL character in no text value and refuses the query itself (SQLSTATE 22021).
+  // Postgres refuses a NUL character in any text value with SQLSTATE 22021.
   it('must not answer a server error for a NUL character in an id of a path', async () => {
     const nul = encodeURIComponent('x\u0000y');
     const paths = [
@@ -72,7 +69,7 @@ describe('Malformed ids in a path', async () => {
     expect(written.status).toBe(400);
   });
 
-  // A slug runs to the slug column's length, past an id's, and a read by slug takes the whole of it.
+  // A slug can exceed an id's length, up to its column's; a read by slug takes the whole slug.
   it('reads an organization by a slug longer than an id', async () => {
     const slug = `long-slug-${'x'.repeat(50)}`;
     const named = await createTestOrganization({ slug });

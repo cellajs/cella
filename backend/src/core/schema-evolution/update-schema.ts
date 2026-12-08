@@ -27,10 +27,7 @@ const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.Re
   }
 };
 
-/**
- * Product update schema for `{ ops, stx }`: declared ops are optional but at least one is required.
- * Resolution treats `{ add, remove }` as AWSet deltas and every other value as an LWW scalar needing an HLC.
- */
+/** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar with an HLC. */
 export function createUpdateSchema<T extends z.ZodRawShape>(entityType: ProductEntityType, opsShape: T) {
   const partialOps = widenBodySchema(entityType, z.object(opsShape).partial());
   return markFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));
@@ -42,7 +39,7 @@ export function createUpdateItemSchema<T extends z.ZodRawShape>(entityType: Prod
   return z.object({ id: validUuidSchema, ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps);
 }
 
-/** The body of a batch update a product's module declares: 1 to `batchUpdateMax` of its update items, each of another row. */
+/** A product's batch update body: its update items, each of a different row. */
 export const batchUpdateBodySchema = <T extends z.ZodType<{ id: string }>>(item: T) =>
   item
     .array()

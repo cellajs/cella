@@ -1,6 +1,6 @@
 import { hierarchy } from 'shared';
 
-/** The constraint a refused membership write names. */
+/** The constraint that refuses a membership write leaving an organization without an admin. */
 export const keepOrganizationAdminConstraint = 'memberships_keep_org_admin';
 
 /** The trigger that versions a user's bindings for the membership cache. */
@@ -13,16 +13,10 @@ export const membershipRuleTriggers = [
 ];
 
 /**
- * Every organization keeps at least one admin: its most privileged role, the only one that hands out every role. One
- * deferred constraint trigger enforces it for every path at once (demoting, removing, leaving, and deleting an account,
- * whose memberships go by cascade), checked at commit so a role swap inside one transaction passes. An organization
- * that is itself being deleted is exempt, and so is one whose tenant is deleted: deleting an organization marks its
- * tenant deleted and leaves the row to the sweep, and its admin must still be able to delete their account in the meantime.
- * A system admin who restores such a tenant may find it without an admin. The check holds a transaction lock per
- * organization: two transactions that each remove one of the last two admins check one after the other, and the second
- * sees the first's commit, since a PL/pgSQL statement under READ COMMITTED reads a fresh snapshot. Opposite lock orders
- * across two organizations can deadlock, which PostgreSQL ends by aborting one (409).
- * @returns The idempotent SQL, and the admin role it keeps: the organization's most privileged role in the hierarchy.
+ * Every organization keeps at least one admin until it or its tenant is deleted, checked at commit: a role swap inside
+ * one transaction passes. A lock per organization makes the second of two concurrent last-admin removals see the
+ * first's commit and fail.
+ * @returns The idempotent SQL, and the admin role it keeps: the organization's most privileged role.
  * @throws When the organization declares no roles, so generating the migration fails.
  */
 export const keepOrganizationAdminSQL = (): { adminRole: string; sql: string } => {
@@ -74,10 +68,8 @@ CREATE CONSTRAINT TRIGGER ${name}
 };
 
 /**
- * Every insert, update and delete of a membership, by any writer and through cascades, gives its user's
- * `actors.bindings_version` a new random value in the same transaction. The guards read the version with each session or
- * token and cache memberships under it, so a change counts at the next request in every process. A random value never
- * repeats, also when a user id is reused or the database is restored.
+ * Any membership write gives its user a new `actors.bindings_version`, the key of the guards' membership cache.
+ * A random value never repeats, also after a user id is reused or the database is restored.
  * @returns The idempotent SQL.
  */
 export const bumpBindingsVersionSQL = (): string => {

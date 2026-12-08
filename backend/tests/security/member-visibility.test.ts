@@ -25,10 +25,7 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 setTestConfig({ enabledAuthStrategies: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
 
-/**
- * While a suite runs, `role` reads the organization's people or not, whatever the app configures: the default, only
- * shared channels or nobody. The app's own matrix comes back afterwards.
- */
+/** Sets whether `role` reads the organization's people for one suite, overriding the app's configured matrix. */
 const assumePeopleRead = (role: EntityRole, read: 0 | 1) => {
   let configured: typeof policyMatrix.user;
   beforeAll(() => {
@@ -45,12 +42,12 @@ const assumePeopleRead = (role: EntityRole, read: 0 | 1) => {
 
 type Session = { id: string; sessionCookie: string };
 type Listed = { results: { id: string }[] };
-/** Who asks: `viewer` reads, `manager` (an organization admin with the same read of people) invites and manages members. */
+/** `viewer` reads; `manager`, an organization admin with the same read of people, invites and manages members. */
 type Askers = { viewer: Session; manager: Session };
 
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
-/** Every operation that names a person by id (a `userId` or `memberUserId` parameter) and is not for system admins alone. */
+/** Operations with a `userId` or `memberUserId` parameter, except those for system admins alone. */
 const operationsNamingAPerson = async () => {
   const { baseApp } = await import('#/routes');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
@@ -64,10 +61,7 @@ const operationsNamingAPerson = async () => {
   );
 };
 
-/**
- * Whom a member sees is decided by their role's read of people, on every route that names a person: an organization
- * member whose role reads no one must not find another member through any of them, and gets the answer an outsider gets.
- */
+/** A member whose role reads no one gets an outsider's answer on every route that names a person. */
 describe('who sees whom', async () => {
   const call = await createAppClient();
   const db = getSeedDb();
@@ -85,20 +79,16 @@ describe('who sees whom', async () => {
   const headersOf = (asker: Session) => ({ ...defaultHeaders, Cookie: asker.sessionCookie });
   const orgPath = () => ({ tenantId: org.tenantId, organizationId: org.id });
   const channel = () => ({ channelId: org.id, channelType: 'organization' as const });
-  /** A member of its own for a surface that changes or removes one. */
+  /** A fresh member for a surface that changes or removes a member. */
   const newMember = () => createOrgUser(call, org.tenantId, org.id, `visibility-member-${++created}`, memberRole);
 
-  /** One answer for an unseen person, missing and unrelated alike. */
+  /** Every unseen person, missing or unrelated, gets this one refusal. */
   const refused = async (answer: Parameters<typeof expectRefusal>[0], label: string) => {
     await expectRefusal(answer, 403, 'forbidden', label);
     return false;
   };
 
-  /**
-   * Each surface, by operation, answers whether the asker finds or reaches the person there. `listLtiMembers` lists
-   * people too, for an installed LTI tool's token alone, which no session holds: its rows follow the installation's own
-   * role there, through the check `listMembers` makes, and `lti-api-access.test.ts` refuses it a role that reads no one.
-   */
+  /** Whether the asker finds or reaches the person, by operation; `lti-api-access.test.ts` covers `listLtiMembers`. */
   const surfaces: Record<string, (askers: Askers) => Promise<boolean>> = {
     listUsers: async ({ viewer }) => {
       const { data } = await call(listUsers, { query: {}, headers: headersOf(viewer) });
@@ -153,7 +143,7 @@ describe('who sees whom', async () => {
 
   it('covers every operation that names a person: a new one is examined here before it ships', async () => {
     const naming = await operationsNamingAPerson();
-    // The reader finds the known ones, so an empty list cannot pass for full coverage.
+    // Known operations must appear: an empty list cannot pass for full coverage.
     expect(naming).toEqual(expect.arrayContaining(['getUser', 'listOrganizations']));
     expect(Object.keys(surfaces)).toEqual(expect.arrayContaining(naming));
   });
@@ -202,10 +192,7 @@ describe('who sees whom', async () => {
   });
 });
 
-/**
- * An organization member invited below the organization joins at once, which tells the inviter that the address is a
- * member. For a member the inviter does not see, the plan is the one for an account outside the organization.
- */
+/** An instant join reveals a membership: a member the inviter cannot see gets an outsider's invite plan. */
 describe('the invite plan of a member the inviter does not see', async () => {
   const call = await createAppClient();
   const db = getSeedDb();
@@ -224,8 +211,7 @@ describe('the invite plan of a member the inviter does not see', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  // Test mock: the template declares no channel below the organization, where a member joins at once. The plan only
-  // tells such a channel apart from the organization by its type: a type the app does not declare stands in.
+  // Stands in for a channel below the organization, which the template lacks; the plan reads only the type.
   const belowOrganization = 'below-organization' as ChannelEntityType;
 
   const plan = async () => {

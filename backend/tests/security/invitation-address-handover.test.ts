@@ -14,11 +14,7 @@ import { clearSecurityTestData } from './helpers';
 
 setTestConfig({ enabledAuthStrategies: ['magic', 'passkey'], selfRegistration: true });
 
-/**
- * An invitation's confirmation link shows only that whoever holds the invited inbox handed it to a signed-in browser.
- * An attacker invites an address they own and passes both links to a victim, who accepts: the attacker must gain no way
- * to sign in to the victim's account.
- */
+/** A victim who accepts an invitation to an attacker's address gives the attacker no way into the victim's account. */
 describe('invitation address handover', async () => {
   const call = await createAppClient();
 
@@ -36,18 +32,16 @@ describe('invitation address handover', async () => {
     const asVictim = () => ({ headers: { ...defaultHeaders, Cookie: victimBrowser.header() } });
     const openInvitation = (token: string) => openHeldLink('invitation', token, victimBrowser);
 
-    // The victim opens the attacker's link, is asked to confirm the address and has a link sent there.
     await openInvitation(rawToken);
     await expectRefusal(await call(acceptInvitationToken, asVictim()), 403, 'invitation_address_unproven');
     expect((await call(confirmInvitationAddress, asVictim())).response.status).toBe(204);
 
-    // The attacker reads that link at the planted address and passes it on; the victim opens it and accepts.
     await openInvitation(mailedLink('confirmUrl').token);
     expect((await call(acceptInvitationToken, asVictim())).response.status).toBe(200);
     expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, victim.id))).toHaveLength(1);
     expect(await db.select().from(emailsTable).where(eq(emailsTable.email, planted))).toEqual([]);
 
-    // In the attacker's own browser a magic link to the planted address names no user: opening it signs up a new account.
+    // A magic link to the planted address names no user: opening it signs up a new account.
     const attackerBrowser = new CookieJar();
     const asked = await call(sendMagicLink, { body: { email: planted }, headers: defaultHeaders });
     expect(asked.response.status).toBe(204);

@@ -13,7 +13,6 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 type AnyRecord = Record<string, unknown>;
 
-/** A copy of `shape` without `keys`. */
 const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: readonly K[]): Omit<S, K> => {
   const kept = { ...shape };
   for (const key of keys) Reflect.deleteProperty(kept, key);
@@ -22,7 +21,7 @@ const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: reado
 
 const shareColumnNames = Object.keys(shareColumns());
 
-/** Refuses at load a body that names a share column: `~share` and `~unshare` alone write them, after their own checks. */
+/** Refuses at load a body that names a share column: only `~share` and `~unshare` write them, after their checks. */
 const validateNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
@@ -30,10 +29,7 @@ const validateNoShareColumns = (entityType: ProductEntityType, body: string, fie
   }
 };
 
-/**
- * Refuses at load a body that names the id column of a channel above the type, the organization's included: a move
- * changes the row's place, which a `~move` custom method decides as a create there (`resolvePlacement`).
- */
+/** Refuses at load a body naming an ancestor's id column: `~move` checks a move like a create in the destination. */
 const validateNoAncestorColumns = (entityType: ChannelEntityType | ProductEntityType, body: string, fields: string[]) => {
   const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
   const named = fields.filter((field) => ancestorColumns.includes(field));
@@ -44,7 +40,7 @@ const validateNoAncestorColumns = (entityType: ChannelEntityType | ProductEntity
   }
 };
 
-/** A body key a host type names embedded ids under: its id array `hostColumn`, or `<hostColumn>Id` for a single reference. */
+/** A host body key holding embedded ids: the id array `hostColumn`, or `<hostColumn>Id` for a single reference. */
 type EmbeddedIdKey = { key: string; embeddedProductType: ProductEntityType };
 
 /** `column` and each older name an expand lens mirror-writes its value to (`normalizeOps`): every twin is filtered. */
@@ -64,14 +60,13 @@ const embeddedIdKeys = (entityType: ProductEntityType): EmbeddedIdKey[] =>
       [hostColumn, `${hostColumn}Id`].flatMap((column) => twinNames(entityType, column)).map((key) => ({ key, embeddedProductType })),
     );
 
-/** The ids a host value adds: a single reference, an id array, or an array delta's `add`. */
 const namedIds = (value: unknown): string[] => {
   if (typeof value === 'string') return [value];
   if (Array.isArray(value)) return value.filter((id) => typeof id === 'string');
   return isArrayDelta(value) ? value.add : [];
 };
 
-/** `value` with only the ids of `kept`, in the letter case the database stores; undefined for a single reference not kept. */
+/** `value` with only the ids of `kept`, lowercased like stored ids; undefined for a single reference not kept. */
 const keepIds = (value: unknown, kept: Set<string>): unknown => {
   const keep = (ids: string[]) => ids.map((id) => id.toLowerCase()).filter((id) => kept.has(id));
   if (typeof value === 'string') return keep([value])[0];
@@ -79,11 +74,7 @@ const keepIds = (value: unknown, kept: Set<string>): unknown => {
   return isArrayDelta(value) ? { ...value, add: keep(value.add) } : value;
 };
 
-/**
- * `items` in the current shape without the embedded ids the writer does not read (`filterExistingProductIds`), one read
- * per key for the batch. An id the `stored` row of an update holds stays. A single reference to an unreadable id is
- * null in a create, and leaves an update's ops, which keeps the stored one.
- */
+/** Drops from `items` the embedded ids the writer does not read; an id the update's `stored` row holds stays. */
 const keepReadableEmbeddedIds = async <V extends AnyRecord>(ctx: ActorContext, keys: EmbeddedIdKey[], items: V[], stored?: AnyRecord) => {
   let kept = items;
   for (const { key, embeddedProductType } of keys) {
@@ -134,10 +125,7 @@ export const evolutionContract = {
           embeddedKeys,
           items.map((item) => normalizeCreateItem(entityType, item)),
         ),
-      /**
-       * `resolveUpdateOps` of the ops without the embedded ids the writer adds and does not read, filtered once the
-       * lenses renamed them: an older name of a host column would overwrite the filtered value.
-       */
+      /** Filters embedded ids after the lenses: an older host column name would overwrite the filtered value. */
       resolveUpdateOps: async <T extends AnyRecord>(ctx: ActorContext, entity: AnyRecord & { stx: StxBase }, rawOps: T, rawStx: StxBase) => {
         const normalized = normalizeOps(entityType, rawOps, rawStx);
         const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [normalized.ops], entity);
