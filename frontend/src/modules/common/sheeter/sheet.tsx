@@ -102,7 +102,8 @@ export function SheeterSheet({ sheet, onExited }: { sheet: InternalSheet; onExit
       >
         {title && (
           <SheetHeader sticky className={sheet.headerClassName}>
-            <SheetTitle className="h-6 min-w-0 truncate leading-6">{titleContent}</SheetTitle>
+            {/* Clipped sideways alone: an avatar or a tile in the title stands taller than its line and shows whole */}
+            <SheetTitle className="h-6 min-w-0 overflow-x-clip leading-6 text-ellipsis whitespace-nowrap">{titleContent}</SheetTitle>
             {sheet.titleAside}
           </SheetHeader>
         )}

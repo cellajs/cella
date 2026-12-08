@@ -95,7 +95,7 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
           </AccessRow>
         )}
         {middleware.map((ext) => {
-          const values = operation.extensions[ext.id].map((value) => extensionValue(ext, value, t, i18n.resolvedLanguage));
+          const values = operation.extensions[ext.id].map((value) => extensionValue(ext, value, t, i18n.language));
           return (
             <AccessRow key={ext.id} label={extensionLabel(ext)}>
               <ValueList values={values} enabled={!helpOpen} />

@@ -17,7 +17,7 @@ const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
 /** Updates of a batch that failed for a reason no row names: each is sent on its own. */
 const sendAlone = new WeakSet<object>();
 
-interface UpdateSenders<TOps, TRow> {
+export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
   many: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
   /** Whether ops may go in a batch, which takes no block field. */

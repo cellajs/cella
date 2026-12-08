@@ -157,6 +157,12 @@ A tab boots from cached data first, then goes live, in eight steps:
 7. A **background fill** loads every uncached list and every synced list with a refetch mark, current organization first.
 8. From then on the stream keeps the synced lists fresh, and a catchup on each reconnect fetches what it missed.
 
+## A boot that keeps nothing
+
+A page load can keep nothing on the device, as a demo on sample answers does. Your app describes such a boot in `frontend/src/lib/memory-boot.app.ts`: where its router opens and what answers its requests. The template's stub describes none. What shows over its layout is `memory-boot-header.app.tsx`, beside the app layout.
+
+Such a boot holds its user, its cache, its interface choices and its router's history in memory. It binds no per-user database, opens no stream, registers no service worker and reports nothing. Its signed-in layout shows the navigation, the content and the overlays its pages open. The account sheet offers no account settings and no sign-out.
+
 ## A new release
 
 The service worker of a new release installs beside the running one and waits. Every open tab then shows a prompt. The release takes over when a person reloads through it.

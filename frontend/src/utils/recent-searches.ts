@@ -29,6 +29,15 @@ export function addRecentSearch(searches: string[], value: string): string[] {
 export const withoutRecentSearch = (searches: string[], value: string): string[] =>
   searches.includes(value) ? searches.filter((entry) => entry !== value) : searches;
 
+/** @public Removes the entries equal to `entry` by their JSON, for a recent search that holds filters beside the words. */
+export const withoutRecentEntry = <T>(entries: T[], entry: T): T[] => {
+  const key = JSON.stringify(entry);
+  return entries.filter((other) => JSON.stringify(other) !== key);
+};
+
+/** @public Adds an entry first, without an equal one (`withoutRecentEntry`), and keeps the latest five. */
+export const addRecentEntry = <T>(entries: T[], entry: T): T[] => [entry, ...withoutRecentEntry(entries, entry)].slice(0, maxRecentSearches);
+
 /** Value a search input takes: a bare history index picks that entry, but only while the input was empty (the history list is showing). */
 export function resolveSearchInput(previous: string, next: string, searches: string[]): string {
   const isHistoryPick = previous === '' && /^\d+$/.test(next) && Number(next) < searches.length;

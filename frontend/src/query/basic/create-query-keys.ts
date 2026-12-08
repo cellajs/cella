@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import type { EntityType } from 'shared';
 
 type StandardEntityKeys<TFilters extends object> = {
@@ -15,6 +16,15 @@ type StandardEntityKeys<TFilters extends object> = {
   update: [EntityType, 'update'];
   delete: [EntityType, 'delete'];
 };
+
+/** The keys of one product that its delete and update mutations read, as `createEntityKeys` builds them. */
+export interface ProductKeys {
+  all: readonly [EntityType];
+  list: { org: (organizationId: string) => QueryKey };
+  detail: { base: QueryKey; byId: (id: string) => QueryKey };
+  create: QueryKey;
+  update: QueryKey;
+}
 
 /** Identifies default-filter views eligible for the live canonical home list. Not valid when a feed's default response carries implicit server filters absent from range-fetched rows. */
 export const isDefaultListView = (filters: Record<string, unknown>, defaults: Record<string, unknown>): boolean =>

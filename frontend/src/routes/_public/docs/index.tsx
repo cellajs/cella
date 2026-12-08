@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { DocsIndexComponent } from '~/modules/docs/page-route-components';
+import { DocsLandingPage } from '~/modules/docs/docs-landing-page';
 import { docsConfig, ensureDocPageComponent } from '~/modules/page/content';
 import { pageHead } from '~/utils/app-title';
 
@@ -9,5 +9,5 @@ export const Route = createFileRoute('/_public/docs/')({
     await ensureDocPageComponent('');
   },
   head: () => pageHead(docsConfig.title, docsConfig.description),
-  component: DocsIndexComponent,
+  component: DocsLandingPage,
 });

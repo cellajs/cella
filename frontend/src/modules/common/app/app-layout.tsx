@@ -2,8 +2,10 @@ import { Outlet, useParams } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { appConfig } from 'shared';
+import { memoryBoot } from '~/lib/memory-boot';
 import { Alerter } from '~/modules/common/alerter/alerter';
 import { DownAlert } from '~/modules/common/alerter/down-alert';
+import { MemoryBootHeader } from '~/modules/common/app/memory-boot-header.app';
 import { Dialoger } from '~/modules/common/dialoger/provider';
 import { Dropdowner } from '~/modules/common/dropdowner/provider';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
@@ -75,6 +77,7 @@ export function AppLayout() {
   // A session that ends leaves the page blank until its load: every page below reads the user.
   const signedIn = useUserStore((state) => state.user !== null);
   if (!signedIn) return null;
+  if (memoryBoot) return <MemoryBootLayout />;
 
   return (
     <div className="max-sm:not-in-[.floating-nav]:mb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
@@ -107,6 +110,28 @@ export function AppLayout() {
         <Dropdowner />
       </ErrorBoundary>
       {appConfig.navigation.navBar && <BackToStart />}
+    </div>
+  );
+}
+
+/**
+ * The layout of a boot that keeps nothing: the navigation, the content and the overlays its pages open, under the app's
+ * header. No stream, tab election, seen tracking or uploads.
+ */
+function MemoryBootLayout() {
+  return (
+    <div className="max-sm:not-in-[.floating-nav]:mb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
+      {/* Outside the boundary: what the header tells its page holds when the layout fails */}
+      <MemoryBootHeader />
+      <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
+        <SidebarWrapper>
+          <AppNav />
+          <AppContent />
+        </SidebarWrapper>
+        <Dialoger />
+        <Sheeter />
+        <Dropdowner />
+      </ErrorBoundary>
     </div>
   );
 }

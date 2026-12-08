@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { appConfig } from 'shared';
+import { chunks } from 'shared/utils/chunks';
 import { env } from '#/env';
 import { currentRequestDetails } from '#/lib/request-details';
 import { ambientRequest, log } from '#/utils/logger';
@@ -182,9 +183,7 @@ export const mailer = {
       const batchSize = unsubscribeKey ? 1 : maxVersionsPerCall;
       const sends: (() => Promise<void>)[] = [];
 
-      for (let i = 0; i < lngRecipients.length; i += batchSize) {
-        const batch = lngRecipients.slice(i, i + batchSize);
-
+      for (const batch of chunks(lngRecipients, batchSize)) {
         const versions = batch.map((recipient) => {
           const params: Record<string, unknown> = {};
           for (const key of recipientKeys) params[paramKey(key)] = (recipient as Record<string, unknown>)[key];
@@ -201,8 +200,8 @@ export const mailer = {
         sends.push(() => sendBatch({ subject, html, versions, replyTo, htmlParams, headers }));
       }
 
-      for (let i = 0; i < sends.length; i += parallelSends) {
-        const results = await Promise.allSettled(sends.slice(i, i + parallelSends).map((send) => send()));
+      for (const batch of chunks(sends, parallelSends)) {
+        const results = await Promise.allSettled(batch.map((send) => send()));
         for (const result of results) if (result.status === 'rejected') failures.push(result.reason);
       }
     }

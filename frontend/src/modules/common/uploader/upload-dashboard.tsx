@@ -29,7 +29,7 @@ const generateRestrictionNote = ({ allowedFileTypes, maxNumberOfFiles, maxFileSi
   }
   if (maxNumberOfFiles != null) labels.push(t('c:upload_note.max_files', { count: maxNumberOfFiles }));
   if (maxFileSize != null) {
-    const size = new Intl.NumberFormat(i18n.resolvedLanguage, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
+    const size = new Intl.NumberFormat(i18n.language, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
     labels.push(t('c:upload_note.max_size', { size: size.format(maxFileSize / 1024 / 1024) }));
   }
 

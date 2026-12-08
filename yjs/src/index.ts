@@ -43,6 +43,7 @@ export async function startYjsWorker(options: { inProcess?: boolean } = {}): Pro
         await shutdownYjsWorker();
         await otel.shutdown();
       },
+      flush: otel.forceFlush,
       log: (msg) => log.info(msg),
     });
   }

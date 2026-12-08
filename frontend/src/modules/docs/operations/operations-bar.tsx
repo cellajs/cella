@@ -61,31 +61,27 @@ export function OperationsBar({ operations, total, search, setSearch, columns, s
       label="c:operation"
       searchName="operationsSearch"
       allowOfflineSearch
-      searchFilters={
-        filterOptions.length > 0
-          ? {
-              groups: [
-                {
-                  key: 'filter',
-                  label: t('c:filter_resource', { resource: t('c:operation', { count: 2 }) }),
-                  options: filterOptions.map((option) => ({ ...option, isSelected: option.value === search.filter })),
-                  onToggle: (filter) => setSearch({ filter: filter === search.filter ? undefined : filter }),
-                },
-              ],
-              chips: pickedFilter
-                ? [
-                    {
-                      key: 'filter',
-                      group: 'filter',
-                      value: pickedFilter.value,
-                      label: pickedFilter.label,
-                      onRemove: () => setSearch({ filter: undefined }),
-                    },
-                  ]
-                : [],
-            }
-          : undefined
-      }
+      searchFilters={{
+        groups: [
+          {
+            key: 'filter',
+            label: t('c:filter_resource', { resource: t('c:operation', { count: 2 }) }),
+            options: filterOptions.map((option) => ({ ...option, isSelected: option.value === search.filter })),
+            onToggle: (filter) => setSearch({ filter: filter === search.filter ? undefined : filter }),
+          },
+        ],
+        chips: pickedFilter
+          ? [
+              {
+                key: 'filter',
+                group: 'filter',
+                value: pickedFilter.value,
+                label: pickedFilter.label,
+                onRemove: () => setSearch({ filter: undefined }),
+              },
+            ]
+          : [],
+      }}
       controls={<ViewModeToggle />}
     />
   );

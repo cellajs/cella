@@ -1,26 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Suspense } from 'react';
-import { lazyNamed } from '~/utils/lazy-named';
-
-const ViewPage = lazyNamed(() => import('~/modules/page/view-page'), 'ViewPage');
-const DocsLandingPage = lazyNamed(() => import('~/modules/docs/docs-landing-page'), 'DocsLandingPage');
+import { ViewPage } from '~/modules/page/view-page';
 
 const docsPageApi = getRouteApi('/_public/docs/page/$');
-
-export function DocsIndexComponent() {
-  return (
-    <Suspense>
-      <DocsLandingPage />
-    </Suspense>
-  );
-}
 
 export function DocsPageComponent() {
   const { _splat } = docsPageApi.useParams();
   const slug = _splat ?? '';
-  return (
-    <Suspense>
-      <ViewPage key={slug} slug={slug} />
-    </Suspense>
-  );
+  return <ViewPage key={slug} slug={slug} />;
 }

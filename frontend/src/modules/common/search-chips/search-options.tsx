@@ -239,9 +239,11 @@ export function SearchOptionsList({
           </ComboboxItem>
         </ComboboxGroup>
       )}
-      {groups.map((group) => (
-        <SearchOptionRow key={group.key} group={group} isBeside={headingsBeside} />
-      ))}
+      {groups
+        .filter((group) => group.options.length > 0)
+        .map((group) => (
+          <SearchOptionRow key={group.key} group={group} isBeside={headingsBeside} />
+        ))}
     </>
   );
 }

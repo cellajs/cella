@@ -19,6 +19,7 @@ import { Route as AppNRouteImport } from './_app/n'
 import { Route as AppOrganizationsRouteImport } from './_app/organizations'
 import { Route as AppSystemRouteRouteImport } from './_app/system/route'
 import { Route as PublicMarketingRouteImport } from './_public/_marketing'
+import { Route as PublicAccessibilityRouteImport } from './_public/accessibility'
 import { Route as PublicAuthRouteRouteImport } from './_public/auth/route'
 import { Route as PublicDocsRouteRouteImport } from './_public/docs/route'
 import { Route as PublicErrorRouteImport } from './_public/error'
@@ -31,7 +32,6 @@ import { Route as AppSystemRequestsRouteImport } from './_app/system/requests'
 import { Route as AppSystemTenantsRouteImport } from './_app/system/tenants'
 import { Route as AppSystemUsersRouteImport } from './_app/system/users'
 import { Route as PublicMarketingAboutRouteImport } from './_public/_marketing/about'
-import { Route as PublicMarketingAccessibilityRouteImport } from './_public/_marketing/accessibility'
 import { Route as PublicMarketingContactRouteImport } from './_public/_marketing/contact'
 import { Route as PublicMarketingFeaturesRouteImport } from './_public/_marketing/features'
 import { Route as PublicMarketingSyncEngineRouteImport } from './_public/_marketing/sync-engine'
@@ -47,11 +47,11 @@ import { Route as PublicDocsOperationsRouteImport } from './_public/docs/operati
 import { Route as PublicDocsOverviewRouteImport } from './_public/docs/overview'
 import { Route as PublicDocsPagesRouteImport } from './_public/docs/pages'
 import { Route as PublicDocsSchemasRouteImport } from './_public/docs/schemas'
+import { Route as PublicLegalIndexRouteImport } from './_public/legal.index'
+import { Route as PublicLegalSubjectRouteImport } from './_public/legal.$subject'
 import { Route as EmbedTenantIdOrganizationSlugRouteRouteImport } from './embed/$tenantId.$organizationSlug/route'
 import { Route as AppTenantIdOrganizationSlugIndexRouteImport } from './_app/$tenantId.$organizationSlug/index'
 import { Route as AppTenantIdOrganizationSlugOrganizationRouteRouteImport } from './_app/$tenantId.$organizationSlug/organization/route'
-import { Route as PublicMarketingLegalIndexRouteImport } from './_public/_marketing/legal.index'
-import { Route as PublicMarketingLegalSubjectRouteImport } from './_public/_marketing/legal.$subject'
 import { Route as PublicAuthConfirmLinkKindRouteImport } from './_public/auth/confirm-link.$kind'
 import { Route as PublicAuthEmailVerificationReasonRouteImport } from './_public/auth/email-verification.$reason'
 import { Route as PublicAuthSsoConnectionIdRouteImport } from './_public/auth/sso.$connectionId'
@@ -108,6 +108,11 @@ const AppSystemRouteRoute = AppSystemRouteRouteImport.update({
 } as any)
 const PublicMarketingRoute = PublicMarketingRouteImport.update({
   id: '/_marketing',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicAccessibilityRoute = PublicAccessibilityRouteImport.update({
+  id: '/accessibility',
+  path: '/accessibility',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const PublicAuthRouteRoute = PublicAuthRouteRouteImport.update({
@@ -171,12 +176,6 @@ const PublicMarketingAboutRoute = PublicMarketingAboutRouteImport.update({
   path: '/about',
   getParentRoute: () => PublicMarketingRoute,
 } as any)
-const PublicMarketingAccessibilityRoute =
-  PublicMarketingAccessibilityRouteImport.update({
-    id: '/accessibility',
-    path: '/accessibility',
-    getParentRoute: () => PublicMarketingRoute,
-  } as any)
 const PublicMarketingContactRoute = PublicMarketingContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -253,6 +252,16 @@ const PublicDocsSchemasRoute = PublicDocsSchemasRouteImport.update({
   path: '/schemas',
   getParentRoute: () => PublicDocsRouteRoute,
 } as any)
+const PublicLegalIndexRoute = PublicLegalIndexRouteImport.update({
+  id: '/legal/',
+  path: '/legal/',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicLegalSubjectRoute = PublicLegalSubjectRouteImport.update({
+  id: '/legal/$subject',
+  path: '/legal/$subject',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
 const EmbedTenantIdOrganizationSlugRouteRoute =
   EmbedTenantIdOrganizationSlugRouteRouteImport.update({
     id: '/$tenantId/$organizationSlug',
@@ -270,18 +279,6 @@ const AppTenantIdOrganizationSlugOrganizationRouteRoute =
     id: '/organization',
     path: '/organization',
     getParentRoute: () => AppTenantIdOrganizationSlugRouteRoute,
-  } as any)
-const PublicMarketingLegalIndexRoute =
-  PublicMarketingLegalIndexRouteImport.update({
-    id: '/legal/',
-    path: '/legal/',
-    getParentRoute: () => PublicMarketingRoute,
-  } as any)
-const PublicMarketingLegalSubjectRoute =
-  PublicMarketingLegalSubjectRouteImport.update({
-    id: '/legal/$subject',
-    path: '/legal/$subject',
-    getParentRoute: () => PublicMarketingRoute,
   } as any)
 const PublicAuthConfirmLinkKindRoute =
   PublicAuthConfirmLinkKindRouteImport.update({
@@ -353,6 +350,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof AppHomeRoute
   '/n': typeof AppNRoute
   '/organizations': typeof AppOrganizationsRoute
+  '/accessibility': typeof PublicAccessibilityRoute
   '/error': typeof PublicErrorRoute
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
@@ -364,7 +362,6 @@ export interface FileRoutesByFullPath {
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
   '/about': typeof PublicMarketingAboutRoute
-  '/accessibility': typeof PublicMarketingAccessibilityRoute
   '/contact': typeof PublicMarketingContactRoute
   '/features': typeof PublicMarketingFeaturesRoute
   '/sync-engine': typeof PublicMarketingSyncEngineRoute
@@ -379,9 +376,10 @@ export interface FileRoutesByFullPath {
   '/docs/overview': typeof PublicDocsOverviewRoute
   '/docs/pages': typeof PublicDocsPagesRoute
   '/docs/schemas': typeof PublicDocsSchemasRoute
+  '/legal/$subject': typeof PublicLegalSubjectRoute
   '/docs/': typeof PublicDocsIndexRoute
+  '/legal/': typeof PublicLegalIndexRoute
   '/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
-  '/legal/$subject': typeof PublicMarketingLegalSubjectRoute
   '/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
   '/auth/email-verification/$reason': typeof PublicAuthEmailVerificationReasonRoute
   '/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
@@ -389,7 +387,6 @@ export interface FileRoutesByFullPath {
   '/docs/page/$': typeof PublicDocsPageSplatRoute
   '/embed/$tenantId/$organizationSlug/organization': typeof EmbedTenantIdOrganizationSlugOrganizationRoute
   '/$tenantId/$organizationSlug/': typeof AppTenantIdOrganizationSlugIndexRoute
-  '/legal/': typeof PublicMarketingLegalIndexRoute
   '/$tenantId/$organizationSlug/organization/$tool': typeof AppTenantIdOrganizationSlugOrganizationToolRoute
   '/$tenantId/$organizationSlug/organization/attachments': typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
   '/$tenantId/$organizationSlug/organization/members': typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
@@ -404,6 +401,7 @@ export interface FileRoutesByTo {
   '/home': typeof AppHomeRoute
   '/n': typeof AppNRoute
   '/organizations': typeof AppOrganizationsRoute
+  '/accessibility': typeof PublicAccessibilityRoute
   '/error': typeof PublicErrorRoute
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
@@ -414,7 +412,6 @@ export interface FileRoutesByTo {
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
   '/about': typeof PublicMarketingAboutRoute
-  '/accessibility': typeof PublicMarketingAccessibilityRoute
   '/contact': typeof PublicMarketingContactRoute
   '/features': typeof PublicMarketingFeaturesRoute
   '/sync-engine': typeof PublicMarketingSyncEngineRoute
@@ -429,9 +426,10 @@ export interface FileRoutesByTo {
   '/docs/overview': typeof PublicDocsOverviewRoute
   '/docs/pages': typeof PublicDocsPagesRoute
   '/docs/schemas': typeof PublicDocsSchemasRoute
+  '/legal/$subject': typeof PublicLegalSubjectRoute
   '/docs': typeof PublicDocsIndexRoute
+  '/legal': typeof PublicLegalIndexRoute
   '/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
-  '/legal/$subject': typeof PublicMarketingLegalSubjectRoute
   '/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
   '/auth/email-verification/$reason': typeof PublicAuthEmailVerificationReasonRoute
   '/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
@@ -439,7 +437,6 @@ export interface FileRoutesByTo {
   '/docs/page/$': typeof PublicDocsPageSplatRoute
   '/embed/$tenantId/$organizationSlug/organization': typeof EmbedTenantIdOrganizationSlugOrganizationRoute
   '/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugIndexRoute
-  '/legal': typeof PublicMarketingLegalIndexRoute
   '/$tenantId/$organizationSlug/organization/$tool': typeof AppTenantIdOrganizationSlugOrganizationToolRoute
   '/$tenantId/$organizationSlug/organization/attachments': typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
   '/$tenantId/$organizationSlug/organization/members': typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
@@ -458,6 +455,7 @@ export interface FileRoutesById {
   '/_app/n': typeof AppNRoute
   '/_app/organizations': typeof AppOrganizationsRoute
   '/_public/_marketing': typeof PublicMarketingRouteWithChildren
+  '/_public/accessibility': typeof PublicAccessibilityRoute
   '/_public/error': typeof PublicErrorRoute
   '/_public/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
@@ -470,7 +468,6 @@ export interface FileRoutesById {
   '/_app/system/tenants': typeof AppSystemTenantsRoute
   '/_app/system/users': typeof AppSystemUsersRoute
   '/_public/_marketing/about': typeof PublicMarketingAboutRoute
-  '/_public/_marketing/accessibility': typeof PublicMarketingAccessibilityRoute
   '/_public/_marketing/contact': typeof PublicMarketingContactRoute
   '/_public/_marketing/features': typeof PublicMarketingFeaturesRoute
   '/_public/_marketing/sync-engine': typeof PublicMarketingSyncEngineRoute
@@ -485,9 +482,10 @@ export interface FileRoutesById {
   '/_public/docs/overview': typeof PublicDocsOverviewRoute
   '/_public/docs/pages': typeof PublicDocsPagesRoute
   '/_public/docs/schemas': typeof PublicDocsSchemasRoute
+  '/_public/legal/$subject': typeof PublicLegalSubjectRoute
   '/_public/docs/': typeof PublicDocsIndexRoute
+  '/_public/legal/': typeof PublicLegalIndexRoute
   '/_app/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
-  '/_public/_marketing/legal/$subject': typeof PublicMarketingLegalSubjectRoute
   '/_public/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
   '/_public/auth/email-verification/$reason': typeof PublicAuthEmailVerificationReasonRoute
   '/_public/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
@@ -495,7 +493,6 @@ export interface FileRoutesById {
   '/_public/docs/page/$': typeof PublicDocsPageSplatRoute
   '/embed/$tenantId/$organizationSlug/organization': typeof EmbedTenantIdOrganizationSlugOrganizationRoute
   '/_app/$tenantId/$organizationSlug/': typeof AppTenantIdOrganizationSlugIndexRoute
-  '/_public/_marketing/legal/': typeof PublicMarketingLegalIndexRoute
   '/_app/$tenantId/$organizationSlug/organization/$tool': typeof AppTenantIdOrganizationSlugOrganizationToolRoute
   '/_app/$tenantId/$organizationSlug/organization/attachments': typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
   '/_app/$tenantId/$organizationSlug/organization/members': typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
@@ -513,6 +510,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/n'
     | '/organizations'
+    | '/accessibility'
     | '/error'
     | '/thumbnail'
     | '/embed/n'
@@ -524,7 +522,6 @@ export interface FileRouteTypes {
     | '/system/tenants'
     | '/system/users'
     | '/about'
-    | '/accessibility'
     | '/contact'
     | '/features'
     | '/sync-engine'
@@ -539,9 +536,10 @@ export interface FileRouteTypes {
     | '/docs/overview'
     | '/docs/pages'
     | '/docs/schemas'
-    | '/docs/'
-    | '/$tenantId/$organizationSlug/organization'
     | '/legal/$subject'
+    | '/docs/'
+    | '/legal/'
+    | '/$tenantId/$organizationSlug/organization'
     | '/auth/confirm-link/$kind'
     | '/auth/email-verification/$reason'
     | '/auth/sso/$connectionId'
@@ -549,7 +547,6 @@ export interface FileRouteTypes {
     | '/docs/page/$'
     | '/embed/$tenantId/$organizationSlug/organization'
     | '/$tenantId/$organizationSlug/'
-    | '/legal/'
     | '/$tenantId/$organizationSlug/organization/$tool'
     | '/$tenantId/$organizationSlug/organization/attachments'
     | '/$tenantId/$organizationSlug/organization/members'
@@ -564,6 +561,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/n'
     | '/organizations'
+    | '/accessibility'
     | '/error'
     | '/thumbnail'
     | '/embed/n'
@@ -574,7 +572,6 @@ export interface FileRouteTypes {
     | '/system/tenants'
     | '/system/users'
     | '/about'
-    | '/accessibility'
     | '/contact'
     | '/features'
     | '/sync-engine'
@@ -589,9 +586,10 @@ export interface FileRouteTypes {
     | '/docs/overview'
     | '/docs/pages'
     | '/docs/schemas'
-    | '/docs'
-    | '/$tenantId/$organizationSlug/organization'
     | '/legal/$subject'
+    | '/docs'
+    | '/legal'
+    | '/$tenantId/$organizationSlug/organization'
     | '/auth/confirm-link/$kind'
     | '/auth/email-verification/$reason'
     | '/auth/sso/$connectionId'
@@ -599,7 +597,6 @@ export interface FileRouteTypes {
     | '/docs/page/$'
     | '/embed/$tenantId/$organizationSlug/organization'
     | '/$tenantId/$organizationSlug'
-    | '/legal'
     | '/$tenantId/$organizationSlug/organization/$tool'
     | '/$tenantId/$organizationSlug/organization/attachments'
     | '/$tenantId/$organizationSlug/organization/members'
@@ -617,6 +614,7 @@ export interface FileRouteTypes {
     | '/_app/n'
     | '/_app/organizations'
     | '/_public/_marketing'
+    | '/_public/accessibility'
     | '/_public/error'
     | '/_public/thumbnail'
     | '/embed/n'
@@ -629,7 +627,6 @@ export interface FileRouteTypes {
     | '/_app/system/tenants'
     | '/_app/system/users'
     | '/_public/_marketing/about'
-    | '/_public/_marketing/accessibility'
     | '/_public/_marketing/contact'
     | '/_public/_marketing/features'
     | '/_public/_marketing/sync-engine'
@@ -644,9 +641,10 @@ export interface FileRouteTypes {
     | '/_public/docs/overview'
     | '/_public/docs/pages'
     | '/_public/docs/schemas'
+    | '/_public/legal/$subject'
     | '/_public/docs/'
+    | '/_public/legal/'
     | '/_app/$tenantId/$organizationSlug/organization'
-    | '/_public/_marketing/legal/$subject'
     | '/_public/auth/confirm-link/$kind'
     | '/_public/auth/email-verification/$reason'
     | '/_public/auth/sso/$connectionId'
@@ -654,7 +652,6 @@ export interface FileRouteTypes {
     | '/_public/docs/page/$'
     | '/embed/$tenantId/$organizationSlug/organization'
     | '/_app/$tenantId/$organizationSlug/'
-    | '/_public/_marketing/legal/'
     | '/_app/$tenantId/$organizationSlug/organization/$tool'
     | '/_app/$tenantId/$organizationSlug/organization/attachments'
     | '/_app/$tenantId/$organizationSlug/organization/members'
@@ -739,6 +736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicMarketingRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/accessibility': {
+      id: '/_public/accessibility'
+      path: '/accessibility'
+      fullPath: '/accessibility'
+      preLoaderRoute: typeof PublicAccessibilityRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/_public/auth': {
       id: '/_public/auth'
       path: '/auth'
@@ -821,13 +825,6 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof PublicMarketingAboutRouteImport
-      parentRoute: typeof PublicMarketingRoute
-    }
-    '/_public/_marketing/accessibility': {
-      id: '/_public/_marketing/accessibility'
-      path: '/accessibility'
-      fullPath: '/accessibility'
-      preLoaderRoute: typeof PublicMarketingAccessibilityRouteImport
       parentRoute: typeof PublicMarketingRoute
     }
     '/_public/_marketing/contact': {
@@ -935,6 +932,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicDocsSchemasRouteImport
       parentRoute: typeof PublicDocsRouteRoute
     }
+    '/_public/legal/': {
+      id: '/_public/legal/'
+      path: '/legal'
+      fullPath: '/legal/'
+      preLoaderRoute: typeof PublicLegalIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/legal/$subject': {
+      id: '/_public/legal/$subject'
+      path: '/legal/$subject'
+      fullPath: '/legal/$subject'
+      preLoaderRoute: typeof PublicLegalSubjectRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
     '/embed/$tenantId/$organizationSlug': {
       id: '/embed/$tenantId/$organizationSlug'
       path: '/$tenantId/$organizationSlug'
@@ -955,20 +966,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/$tenantId/$organizationSlug/organization'
       preLoaderRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRouteImport
       parentRoute: typeof AppTenantIdOrganizationSlugRouteRoute
-    }
-    '/_public/_marketing/legal/': {
-      id: '/_public/_marketing/legal/'
-      path: '/legal'
-      fullPath: '/legal/'
-      preLoaderRoute: typeof PublicMarketingLegalIndexRouteImport
-      parentRoute: typeof PublicMarketingRoute
-    }
-    '/_public/_marketing/legal/$subject': {
-      id: '/_public/_marketing/legal/$subject'
-      path: '/legal/$subject'
-      fullPath: '/legal/$subject'
-      preLoaderRoute: typeof PublicMarketingLegalSubjectRouteImport
-      parentRoute: typeof PublicMarketingRoute
     }
     '/_public/auth/confirm-link/$kind': {
       id: '/_public/auth/confirm-link/$kind'
@@ -1187,22 +1184,16 @@ const PublicDocsRouteRouteWithChildren = PublicDocsRouteRoute._addFileChildren(
 
 interface PublicMarketingRouteChildren {
   PublicMarketingAboutRoute: typeof PublicMarketingAboutRoute
-  PublicMarketingAccessibilityRoute: typeof PublicMarketingAccessibilityRoute
   PublicMarketingContactRoute: typeof PublicMarketingContactRoute
   PublicMarketingFeaturesRoute: typeof PublicMarketingFeaturesRoute
   PublicMarketingSyncEngineRoute: typeof PublicMarketingSyncEngineRoute
-  PublicMarketingLegalSubjectRoute: typeof PublicMarketingLegalSubjectRoute
-  PublicMarketingLegalIndexRoute: typeof PublicMarketingLegalIndexRoute
 }
 
 const PublicMarketingRouteChildren: PublicMarketingRouteChildren = {
   PublicMarketingAboutRoute: PublicMarketingAboutRoute,
-  PublicMarketingAccessibilityRoute: PublicMarketingAccessibilityRoute,
   PublicMarketingContactRoute: PublicMarketingContactRoute,
   PublicMarketingFeaturesRoute: PublicMarketingFeaturesRoute,
   PublicMarketingSyncEngineRoute: PublicMarketingSyncEngineRoute,
-  PublicMarketingLegalSubjectRoute: PublicMarketingLegalSubjectRoute,
-  PublicMarketingLegalIndexRoute: PublicMarketingLegalIndexRoute,
 }
 
 const PublicMarketingRouteWithChildren = PublicMarketingRoute._addFileChildren(
@@ -1213,16 +1204,22 @@ interface PublicRouteRouteChildren {
   PublicAuthRouteRoute: typeof PublicAuthRouteRouteWithChildren
   PublicDocsRouteRoute: typeof PublicDocsRouteRouteWithChildren
   PublicMarketingRoute: typeof PublicMarketingRouteWithChildren
+  PublicAccessibilityRoute: typeof PublicAccessibilityRoute
   PublicErrorRoute: typeof PublicErrorRoute
   PublicThumbnailRoute: typeof PublicThumbnailRoute
+  PublicLegalSubjectRoute: typeof PublicLegalSubjectRoute
+  PublicLegalIndexRoute: typeof PublicLegalIndexRoute
 }
 
 const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicAuthRouteRoute: PublicAuthRouteRouteWithChildren,
   PublicDocsRouteRoute: PublicDocsRouteRouteWithChildren,
   PublicMarketingRoute: PublicMarketingRouteWithChildren,
+  PublicAccessibilityRoute: PublicAccessibilityRoute,
   PublicErrorRoute: PublicErrorRoute,
   PublicThumbnailRoute: PublicThumbnailRoute,
+  PublicLegalSubjectRoute: PublicLegalSubjectRoute,
+  PublicLegalIndexRoute: PublicLegalIndexRoute,
 }
 
 const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(

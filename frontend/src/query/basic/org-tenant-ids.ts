@@ -1,4 +1,5 @@
 import type { ListMyMembershipsResponse } from 'sdk';
+import { noPageOrganization } from 'shared/page-organization';
 import { meKeys } from '~/modules/me/query';
 import { queryClient } from '~/query/query-client';
 import { getRouter } from '~/routes/-router-instance';
@@ -10,6 +11,16 @@ export function getRouteOrganizationId(): string | null {
     if (context && 'organizationId' in context) return context.organizationId;
   }
   return null;
+}
+
+/**
+ * The organization the page shows, as `pageOrganizationHeader` names it. Undefined while the router loads a page: a
+ * read of the page being opened, its organization's own included, is the person's.
+ */
+export function getPageOrganizationId(): string | undefined {
+  const { status, isLoading } = getRouter().state;
+  if (status === 'pending' || isLoading) return undefined;
+  return getRouteOrganizationId() ?? noPageOrganization;
 }
 
 /** Null outside an org layout. */

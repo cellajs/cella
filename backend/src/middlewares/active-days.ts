@@ -148,20 +148,24 @@ interface UsageScope {
   proof?: { type: ProofType };
   /** The HTTP status of the response the client gets. */
   status: number;
+  /** A read the browser made on its own (`isBackgroundRead`). */
+  background?: boolean;
 }
 
 /**
  * The days a request at `at` counts on in `organization`. A user's request with a person's proof, answered below 400 in
  * a tenant whose kind is counted, waits for the user's first stamp of the day in this process, for `stampWaitMs` at
- * most. Any other request names its day alone and stamps none. A stamp that fails or takes longer leaves the request
- * its day alone, and a late stamp answers the next request.
+ * most. Any other request names its day alone and stamps none, as does a read the browser made on its own. A stamp
+ * that fails or takes longer leaves the request its day alone, and a late stamp answers the next request.
  *
- * A monitor counts no request answered 400 or above as usage. A day stamped for one would come back as the next
- * request's day before, a day the monitor holds nothing for.
+ * A monitor counts no user for a request answered 400 or above, nor for a read the browser made on its own. A day
+ * stamped for one would come back as the next request's day before, a day the monitor holds nothing for.
  */
-export const usageDays = async ({ tenant, organization, user, proof, status }: UsageScope, at: Date): Promise<UsageDays> => {
+export const usageDays = async ({ tenant, organization, user, proof, status, background }: UsageScope, at: Date): Promise<UsageDays> => {
   const day = calendarDay(at, organization.timeZone);
-  if (status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) return { day };
+  if (background || status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) {
+    return { day };
+  }
 
   const opts = { userId: user.id, organizationId: organization.id, day };
   const key = `${opts.userId}:${opts.organizationId}:${day}`;

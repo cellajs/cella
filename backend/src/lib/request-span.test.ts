@@ -65,6 +65,14 @@ describe('requestSpanAttributes', () => {
     });
   });
 
+  it('marks a read the browser made on its own', () => {
+    expect(requestSpanAttributes({ organization: { id: 'org-1', name: 'Org', timeZone: null }, background: true })).toEqual({
+      'organization.id': 'org-1',
+      'organization.name': 'Org',
+      'request.background': true,
+    });
+  });
+
   it('names nothing for a request no guard scoped', () => {
     expect(requestSpanAttributes({})).toEqual({});
   });

@@ -20,7 +20,7 @@ type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
 export type UpdateAttachmentVars = { id: string; ops: UpdateAttachmentFields };
 
 export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]>;
-export type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
+type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 
 /** The keys a create row takes. An edit of any other field, such as the description, cannot fold into a queued create. */
