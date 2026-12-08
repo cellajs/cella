@@ -9,7 +9,6 @@ import { env } from '#/env';
 import { signedUploadParams } from '#/lib/transloadit';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { requireStepUp } from '#/modules/auth/core';
-import { membershipBindings } from '#/modules/memberships/helpers/select';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { accessFrom } from '#/permissions/access';
 
@@ -53,7 +52,7 @@ const assertMayUploadAttachments = async (ctx: UserContext, organizationId?: str
   // With attachments switched off no row can name the files.
   if (!isSwitchOn({ product: 'attachment' })) throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });
   // A membership row holds its channel's id and the ids above it: the scope of an attachment homed in that channel.
-  const homes = membershipBindings(ctx.var.actor)
+  const homes = ctx.var.memberships
     .filter((membership) => membership.organizationId === organizationId)
     .map((membership) => buildSubject('attachment', membership));
   const results = checkAccessBatch(accessFrom(ctx), 'create', homes);
@@ -67,7 +66,7 @@ const assertMayUploadAttachments = async (ctx: UserContext, organizationId?: str
  * @throws AppError 403 `restrict_by_app` at the quota, with the cap in `meta.quota`.
  */
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
-  const tenantId = membershipBindings(ctx.var.actor).find((membership) => membership.organizationId === organizationId)?.tenantId;
+  const tenantId = ctx.var.memberships.find((membership) => membership.organizationId === organizationId)?.tenantId;
   const tenant = tenantId ? await loadTenant(tenantId) : undefined;
   if (!tenant) return maxFilesPerUpload;
   const quota = tenant.restrictions.quotas.attachment;

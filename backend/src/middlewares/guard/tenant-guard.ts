@@ -2,12 +2,12 @@ import type { Context } from 'hono';
 import type { Actor, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
+import { userTenantRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
-import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
 import { stepUpRequired } from '#/modules/auth/core';
 import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { type TenantRefusal, tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
+import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 /**
@@ -20,17 +20,6 @@ const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: Ten
   // An embedded session's one tenant is its connection's, which has its organization.
   if (tenant.createdBy !== actor.id || actor.authStrategy === 'lti') return false;
   return (await countOrganizationsByTenant(ctx, { tenantId: tenant.id })) === 0;
-};
-
-/**
- * Why the tenant refuses an unbound foothold now: its status or end, and for the creator its sign-in policy (a system
- * admin is exempt).
- */
-const unboundRefusal = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<TenantRefusal | null> => {
-  const status = tenantRefusal(tenant);
-  if (status) return { reason: status };
-  const connection = actor.kind === 'user' && !ctx.var.isSystemAdmin ? await refusingConnection(ctx, actor, tenant) : undefined;
-  return connection ? { reason: 'sso_required', connectionId: connection.id } : null;
 };
 
 /**
@@ -69,7 +58,10 @@ export const tenantGuard = xMiddleware(
       if (ctx.var.withheldSystemRole) throw stepUpRequired(ctx.var.withheldSystemRole);
       throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant' } });
     }
-    const refusal = refused ?? (bound ? null : await unboundRefusal(ctx, actor, tenant));
+    // An unbound foothold is a person's alone (`holdsUnboundFoothold`).
+    const refusal =
+      refused ??
+      (bound || actor.kind !== 'user' ? null : await userTenantRefusal(ctx, { person: actor, isSystemAdmin: ctx.var.isSystemAdmin }, tenant));
     if (refusal) throw tenantRefusalError(refusal);
 
     ctx.set('tenantId', tenantId);

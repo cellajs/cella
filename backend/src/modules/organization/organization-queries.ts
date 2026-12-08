@@ -7,6 +7,7 @@ import { preconditionWhere } from '#/core/preconditions';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { inUndeletedTenant } from '#/modules/memberships/memberships-queries';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
@@ -141,9 +142,7 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
     and(eq(membershipsTable.channelType, entityType), eq(membershipsTable.channelId, organizationsTable.id), eq(membershipsTable.userId, userId));
 
   const candidateWhere = and(
-    acrossTenants
-      ? undefined
-      : sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${organizationsTable.tenantId} AND ${tenantsTable.status} = 'deleted')`,
+    acrossTenants ? undefined : inUndeletedTenant(organizationsTable.tenantId),
     searchFilter([organizationsTable.name], q),
     organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
     memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,

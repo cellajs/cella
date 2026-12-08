@@ -4,7 +4,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
-import { assertManagesMember, countedRole, withStoredMemberships } from '#/permissions/role-grant';
+import { assertManagesMember, countedRole } from '#/permissions/role-grant';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -35,16 +35,12 @@ export async function deleteMembershipsOp(ctx: UserContext, { userIds, channelId
   const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));
 
   const deleted = await writeTransaction(ctx, async (txCtx) => {
-    const stored = await withStoredMemberships(
-      txCtx,
-      targets.map((target) => target.userId),
-    );
     await assertManagesMember(
-      stored,
+      txCtx,
       { channelId, channelType },
       targets.map((target) => countedRole(channelType, target.role)),
       'delete',
-      { ignoreArchive: true },
+      { ignoreArchive: true, userIds: targets.map((target) => target.userId) },
     );
     return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, heldRole: target.role })) });
   });

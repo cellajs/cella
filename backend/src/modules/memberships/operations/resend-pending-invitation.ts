@@ -3,7 +3,7 @@ import { AppError } from '#/core/error';
 import { findInvitationInOrg } from '#/modules/memberships/invitations-queries';
 import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
-import { assertManagesMember, withStoredMemberships } from '#/permissions/role-grant';
+import { assertManagesMember } from '#/permissions/role-grant';
 
 /**
  * Resends the invitation email for an invitation, named by its own id; the caller needs to manage members at its role
@@ -18,8 +18,7 @@ export async function resendPendingInvitationOp(ctx: UserContext, id: string) {
   if (!invitation || invitation.status === 'declined') throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation' } });
 
   // The link and the mail go out in a transaction of their own after the check: its read waits for a change in flight.
-  const stored = await withStoredMemberships(ctx);
-  await assertManagesMember(stored, { channelId: invitation.channelId, channelType: invitation.channelType }, [invitation.role], 'update');
+  await assertManagesMember(ctx, { channelId: invitation.channelId, channelType: invitation.channelType }, [invitation.role], 'update');
   assertTenantInvites(ctx.var.tenant);
 
   // The publish of its channel sends a held invitation; a resend before it would let the invitee into the draft.

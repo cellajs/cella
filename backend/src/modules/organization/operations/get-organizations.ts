@@ -6,7 +6,7 @@ import { withActorRefs } from '#/modules/actors/actor-refs';
 import { readChannelCounts } from '#/modules/entities/entities-queries';
 import type { countsAsSeenBy } from '#/modules/entities/helpers/channel-counts';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { membershipBindings, toMembershipBase } from '#/modules/memberships/helpers/select';
+import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { findListedOrganizations } from '#/modules/organization/organization-queries';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
@@ -24,8 +24,7 @@ import type { PageWindow } from '#/utils/list-page';
  * a user the caller does not see anywhere, missing and unseen alike.
  */
 export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof organizationListQuerySchema>, page: PageWindow) {
-  const { user } = ctx.var;
-  const memberships = membershipBindings(ctx.var.actor);
+  const { user, memberships } = ctx.var;
   const { q, orderBy, memberUserId, role, excludeHidden, include, kind } = input;
   const { sort, order } = orderBy;
 

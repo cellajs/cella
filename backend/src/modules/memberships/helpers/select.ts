@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { getColumns } from 'drizzle-orm';
-import type { Actor, ActorBinding } from '#/core/context';
+import type { ActorBinding } from '#/core/context';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { membershipBaseSchema, type PersonalViewKey, personalViewKeys } from '#/modules/memberships/memberships-schema';
 import { pick } from '#/utils/pick';
@@ -35,6 +35,3 @@ export const membershipAsSeenBy = <M extends Pick<MembershipBaseModel, 'userId' 
 
 /** A user's binding is its membership row; a service account's binding is not. Narrows `actor.bindings` elements. */
 export const isMembershipRow = (grant: ActorBinding): grant is MembershipBaseModel => 'userId' in grant;
-
-/** A user's bindings: the membership rows of the tenants that serve the request now (`setAdmittedUserActor`). A service account has none. */
-export const membershipBindings = (actor: Actor): MembershipBaseModel[] => (actor.kind === 'user' ? actor.bindings : []);

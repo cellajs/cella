@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, type EntityRole } from 'shared';
 import type { DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -106,12 +106,12 @@ interface FindPendingInvitationOpts {
   forUpdate?: boolean;
 }
 
-/** A pending invitation by id. */
-export const findPendingInvitation = async (ctx: DbContext, { id, forUpdate = false }: FindPendingInvitationOpts) => {
+/** A pending invitation by id that meets `where`, when given. */
+export const findPendingInvitation = async (ctx: DbContext, { id, forUpdate = false }: FindPendingInvitationOpts, where?: SQL) => {
   const query = ctx.var.db
     .select()
     .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')));
+    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), where));
   const [invitation] = forUpdate ? await query.for('update') : await query;
   return invitation;
 };
@@ -190,14 +190,8 @@ interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
 }
 
 /** Id path: a pending invitation bound to this user; a held one waits for its publish, a declined one is answered. */
-export const findPendingInvitationForUser = async (ctx: DbContext, { id, userId, forUpdate = false }: FindInvitationForUserOpts) => {
-  const query = ctx.var.db
-    .select()
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.userId, userId), eq(invitationsTable.status, 'pending')));
-  const [invitation] = forUpdate ? await query.for('update') : await query;
-  return invitation;
-};
+export const findPendingInvitationForUser = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, eq(invitationsTable.userId, userId));
 
 /**
  * An invitation is claimable by a user while it is not declined and unbound, or bound to that same user. A row bound to
@@ -208,14 +202,8 @@ const claimableBy = (userId: string) =>
   and(ne(invitationsTable.status, 'declined'), or(isNull(invitationsTable.userId), eq(invitationsTable.userId, userId)));
 
 /** Token path: the invitation is answerable by this user while it is pending and {@link claimableBy} holds. */
-export const findClaimableInvitation = async (ctx: DbContext, { id, userId, forUpdate = false }: FindInvitationForUserOpts) => {
-  const query = ctx.var.db
-    .select()
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), claimableBy(userId)));
-  const [invitation] = forUpdate ? await query.for('update') : await query;
-  return invitation;
-};
+export const findClaimableInvitation = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, claimableBy(userId));
 
 /**
  * Binds claimable invitations to the user and returns the ids it bound; an id missing from the result lost a race or

@@ -2,17 +2,11 @@ import type { Context } from 'hono';
 import type { Actor, DbContext, Env, RefusedTenant } from '#/core/context';
 import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { type TenantRefusal, tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { statusRefusal, type TenantRefusal } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 type UserActor = Extract<Actor, { kind: 'user' }>;
 type ServiceActor = Extract<Actor, { kind: 'service' }>;
-
-/** A tenant row gone from under its bindings serves no one. */
-const statusRefusal = (tenant: TenantModel | undefined): TenantRefusal | null => {
-  const reason = tenant ? tenantRefusal(tenant) : 'deleted';
-  return reason && { reason };
-};
 
 /** Splits bindings by whether their tenant serves the actor now, asking `refusalOf` once per tenant. */
 const admitByTenant = async <B extends { organizationId: string }>(
@@ -39,24 +33,29 @@ interface UserAdmission {
 }
 
 /**
- * Splits a person's memberships by whether their tenant serves this sign-in now: a tenant refuses by its status or end
- * (`tenantRefusal`), then by its sign-in policy (`refusingConnection`), which exempts a system admin as `tenantGuard`
- * does. The guards admit a request with it, and the stream checks its registration against it again.
+ * Why the tenant refuses this sign-in now: its status or end (`statusRefusal`), then its sign-in policy
+ * (`refusingConnection`), which exempts a system admin.
  */
-export const admitUserMemberships = <B extends { tenantId: string; organizationId: string }>(
+export const userTenantRefusal = async (
   ctx: DbContext,
   { person, isSystemAdmin }: UserAdmission,
-  held: B[],
-) =>
+  tenant: TenantModel | undefined,
+): Promise<TenantRefusal | null> => {
+  const status = statusRefusal(tenant);
+  if (status || !tenant || isSystemAdmin) return status;
+  const connection = await refusingConnection(ctx, person, tenant);
+  return connection ? { reason: 'sso_required', connectionId: connection.id } : null;
+};
+
+/**
+ * Splits a person's memberships by whether their tenant serves this sign-in now (`userTenantRefusal`). The guards admit
+ * a request with it, and the stream checks its registration against it again.
+ */
+export const admitUserMemberships = <B extends { tenantId: string; organizationId: string }>(ctx: DbContext, admission: UserAdmission, held: B[]) =>
   admitByTenant(
     held,
     ({ tenantId }) => tenantId,
-    async (tenant) => {
-      const status = statusRefusal(tenant);
-      if (status || !tenant || isSystemAdmin) return status;
-      const connection = await refusingConnection(ctx, person, tenant);
-      return connection ? { reason: 'sso_required', connectionId: connection.id } : null;
-    },
+    (tenant) => userTenantRefusal(ctx, admission, tenant),
   );
 
 /** The memberships a session holds: an embedded (`lti`) session only those in its connection's tenant, whatever else the account belongs to. */

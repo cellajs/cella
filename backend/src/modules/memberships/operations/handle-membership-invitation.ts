@@ -17,7 +17,7 @@ import { clearBroughtAlong, lockMembershipsOfUsers } from '#/modules/memberships
 import { findLapsedInvitations, invitationSenderId } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
+import { statusRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
 import { isJoinArchived } from '#/permissions/archive';
 import { channelBaseSchema } from '#/schemas/entity-base';
@@ -129,9 +129,7 @@ export async function handleMembershipInvitationOp(
   if (!invitation) throw notFound(invitationId);
 
   if (acceptOrDecline === 'accept') {
-    const tenant = await loadTenant(invitation.tenantId);
-    const status = tenant ? tenantRefusal(tenant) : 'deleted';
-    const refusal = status ? { reason: status } : ctx.var.refusedTenants?.get(invitation.tenantId);
+    const refusal = statusRefusal(await loadTenant(invitation.tenantId)) ?? ctx.var.refusedTenants?.get(invitation.tenantId);
     if (refusal) throw tenantRefusalError(refusal);
 
     if (await acceptInvitation(ctx, invitation, lookup, viaToken)) {

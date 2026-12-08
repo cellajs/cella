@@ -20,6 +20,12 @@ export const tenantRefusal = (tenant: Pick<TenantModel, 'status' | 'expiresAt'>)
   return tenant.expiresAt && tenant.expiresAt <= getIsoDate() ? 'expired' : null;
 };
 
+/** {@link tenantRefusal} for a tenant read by id: a row gone from under its bindings serves no one. */
+export const statusRefusal = (tenant: TenantModel | undefined): TenantRefusal | null => {
+  const reason = tenant ? tenantRefusal(tenant) : 'deleted';
+  return reason && { reason };
+};
+
 /** The condition on a `tenants` row that {@link tenantRefusal} answers null for, at the statement's clock. */
 export const servingTenantRow = (): SQL =>
   sql`${tenantsTable.status} = 'active' AND (${tenantsTable.expiresAt} IS NULL OR ${tenantsTable.expiresAt} > ${getIsoDate()})`;
@@ -31,8 +37,7 @@ export const servingTenantWhere = (tenantId: AnyPgColumn): SQL =>
 /** A connection takes sign-ins, launches and imports while it is active and its tenant serves ({@link tenantRefusal}). */
 export const connectionServes = async (connection: { status: string; tenantId: string }): Promise<boolean> => {
   if (connection.status !== 'active') return false;
-  const tenant = await loadTenant(connection.tenantId);
-  return !!tenant && !tenantRefusal(tenant);
+  return !statusRefusal(await loadTenant(connection.tenantId));
 };
 
 /** The SSO entry page of a connection, where a person the sign-in policy refuses signs in again. */

@@ -1,6 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
 import { type Access, type ChannelEntityType, type EntityRole, entityIdColumnName } from 'shared';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -463,8 +463,8 @@ export const insertMissingMembershipRows = async (ctx: DbContext, { values }: In
   await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing());
 };
 
-/** A membership counts while its tenant is not deleted: an organization deleted by its admin leaves every member's list at once. */
-export const inUndeletedTenant = (tenantId: typeof membershipsTable.tenantId) =>
+/** Admits a row whose tenant, which `tenantId` names, is not deleted: an organization deleted by its admin leaves every member's list at once. */
+export const inUndeletedTenant = (tenantId: AnyPgColumn) =>
   sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'deleted')`;
 
 /**

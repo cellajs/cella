@@ -11,7 +11,7 @@ import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
 import { type membershipUpdateBodySchema, personalViewKeys } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertManagesMember, countedRole, withStoredMemberships } from '#/permissions/role-grant';
+import { assertManagesMember, countedRole } from '#/permissions/role-grant';
 import { log } from '#/utils/logger';
 
 type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
@@ -58,8 +58,8 @@ export async function updateMembershipOp(ctx: UserContext, membershipId: string,
     // A role change is an act on the channel: nobody raises a member past their own role or changes one who outranks
     // them. A member's own view needs no more than reading the channel.
     if (role !== undefined) {
-      const stored = await withStoredMemberships(txCtx, [membershipToUpdate.userId]);
-      await assertManagesMember(stored, channel, [role, countedRole(updatedType, membershipToUpdate.role)], 'update');
+      const roles = [role, countedRole(updatedType, membershipToUpdate.role)];
+      await assertManagesMember(txCtx, channel, roles, 'update', { userIds: [membershipToUpdate.userId] });
     } else await getValidChannel(txCtx, channel.channelId, updatedType, 'read');
 
     // Hide, mute and order are the member's own view of the channel: nobody sets them for someone else.

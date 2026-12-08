@@ -18,7 +18,7 @@ import { sendInvitationMails } from '#/modules/memberships/operations/send-invit
 import { refundInvitationMails, takeInvitationMails } from '#/modules/memberships/operations/take-invitation-mails';
 import { assertTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
-import { assertManagesMember, type ManageMembersContext, mayInvite, withStoredMemberships } from '#/permissions/role-grant';
+import { assertManagesMember, type ManageMembersContext, mayInvite } from '#/permissions/role-grant';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -27,14 +27,14 @@ type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.inf
 type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
 
 /**
- * Refuses an inviter who may not hand out `role` on the channel (`assertManagesMember`), or may not invite at it
- * (`mayInvite`), which adds the roles an accept brings along above the channel.
+ * Refuses an inviter who may not hand out `role` on the channel (`assertManagesMember`, which locks the members of
+ * `userIds`), or may not invite at it (`mayInvite`), which adds the roles an accept brings along above the channel.
  */
-const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole) => {
-  const entity = await assertManagesMember(ctx, channel, [role], 'update');
-  if (!mayInvite(accessFrom(ctx), channel.channelType, entity, role))
+const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole, userIds?: string[]) => {
+  const managed = await assertManagesMember(ctx, channel, [role], 'update', { userIds });
+  if (!mayInvite(accessFrom(managed.stored), channel.channelType, managed.entity, role))
     throw new AppError(403, 'forbidden', 'warn', { entityType: channel.channelType, meta: { reason: 'role_exceeds_actor', role } });
-  return entity;
+  return managed;
 };
 
 /**
@@ -48,8 +48,7 @@ const assertInvites = async (ctx: ManageMembersContext, channel: z.infer<typeof 
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
 
-  const stored = await withStoredMemberships(ctx);
-  const entity = await assertInvites(stored, { channelId, channelType }, role);
+  const { entity, stored } = await assertInvites(ctx, { channelId, channelType }, role);
   assertTenantInvites(ctx.var.tenant);
 
   // Held: invites are recorded but emails are held and existing users are not added, all released at publish.
@@ -82,7 +81,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     const txCtx = { var: { db: tx } };
     // Locked with the actor in one statement, in id order: the lock `insertMemberships` takes again then waits for nothing.
     const written = [...adds, ...planned('member')].map(({ userId }) => userId);
-    await assertInvites(await withStoredMemberships({ var: { ...ctx.var, db: tx } }, written), { channelId, channelType }, role);
+    await assertInvites({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, role, written);
     const seats = {
       tenantId,
       organizationId: organization.id,
