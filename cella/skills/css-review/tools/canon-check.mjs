@@ -1,8 +1,8 @@
 import { splitToken } from '@cellajs/cli/style';
 import { classStrings, declaredNames, fileScope, freshDesignSystem, printHeader } from './lib.mjs';
 
-// Runs Tailwind's canonicalizer over every class string and splits the rewrites into proven equal and held for a person.
-// `rem` stays unset: this app's root font size differs on phones, so a px value is no spacing step. Usage: node canon-check.mjs
+// Proves each canonical Tailwind rewrite of a class string equal or holds it for a person. Usage: node canon-check.mjs
+// `rem` stays unset: with a root font size that differs on phones, a px value is no spacing step.
 const options = { collapse: true, logicalToPhysical: true };
 const fontSize = /^text-(2xs|xs|sm|md|base|lg|xl|[2-9]xl)$/;
 const sides = {
@@ -25,7 +25,7 @@ const verifier = await freshDesignSystem();
 const { utilities } = declaredNames();
 const scope = fileScope();
 
-/** The declarations `tokens` leave in cascade order, longhand; null when a token compiles to nothing. */
+/** Longhand declarations left once `tokens` apply in cascade order; null when a token compiles to nothing. */
 function declarations(tokens) {
   const ordered = verifier.getClassOrder(tokens).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
   const merged = new Map();

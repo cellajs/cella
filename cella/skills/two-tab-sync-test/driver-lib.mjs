@@ -1,5 +1,3 @@
-// Shared by the drivers in this folder: the attachments table and description editor helpers.
-
 // Exact name: bench rows are numbered, so "… 2" is also the start of "… 20" and "… 201".
 export const exactText = (text) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 export const rowByName = (page, name) =>
@@ -13,7 +11,7 @@ export const editorText = (editor) =>
     return copy.textContent ?? '';
   });
 
-/** Puts the caret at the document end. The editor reads a moved caret a moment later; text typed at once goes to the old one. */
+/** Puts the caret at the document end and waits: text typed at once goes where the caret was. */
 export async function caretToEnd(page, editor) {
   await editor.evaluate((el) => {
     el.focus();

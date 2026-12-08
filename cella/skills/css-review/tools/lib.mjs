@@ -19,12 +19,12 @@ export function printHeader() {
   console.info(`repo: ${repoRoot} (${app ? 'app' : 'template'})`);
 }
 
-/** Frontend scripts holding class strings, tests excluded; stories only on request, since a story can make a dead class look alive. */
+/** Frontend class sources without tests, and without stories unless asked: a story can make a dead class look alive. */
 export function classSources({ stories = false } = {}) {
   return repoFiles(repoRoot).filter((file) => isClassSource(file) && (stories || !isStory(file)));
 }
 
-/** Every string in a class position, as `{ file, line, tokens }`; a token touching a `${...}` placeholder is dropped. */
+/** Rows `{ file, line, tokens }` of every class string; a token touching a `${...}` placeholder is dropped. */
 export function classStrings(options) {
   const rows = [];
   for (const file of classSources(options)) {
@@ -37,10 +37,7 @@ export function classStrings(options) {
   return rows;
 }
 
-/**
- * A new design system each call. `canonicalizeCandidates` leaves entries in its instance's compile cache that resolve theme
- * variables differently, so a check that rewrites and compiles on one instance passes wrong rewrites.
- */
+/** A new design system each call: a check that rewrites and compiles on one instance passes wrong rewrites. */
 export async function freshDesignSystem() {
   const entry = stylesheets().find((file) => /@import\s+['"]tailwindcss['"]/.test(read(file)));
   if (!entry) throw new Error('no frontend stylesheet imports tailwindcss');
@@ -59,9 +56,8 @@ const overrideList = (config, name) =>
 const isUnder = (file, entry) => file === entry || file.startsWith(`${entry}/`);
 
 /**
- * What a finding in each frontend file means, by the file's relation to the template (SKILL.md, In an app): `template` when
- * this repo is the template; in an app `app` (owned, upgrades never reach it), `drifted` (differs from the upgrade baseline)
- * or `identical` (equals the baseline, so the template owns the fix).
+ * Each frontend file's relation to the template: `template` in the template, in an app `app`, `drifted` or `identical`.
+ * A finding in an `identical` file, which equals the upgrade baseline, is the template's to fix.
  */
 export function fileScope() {
   const files = repoFiles(repoRoot).filter((file) => file.startsWith('frontend/src/'));

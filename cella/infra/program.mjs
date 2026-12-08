@@ -1,2 +1,2 @@
-// The Pulumi program is the engine's: Pulumi.yaml runs this file, which hands over to it.
+// Pulumi.yaml runs this file, which re-exports the engine's Pulumi program.
 export * from '@cellajs/cli/infra/program';
