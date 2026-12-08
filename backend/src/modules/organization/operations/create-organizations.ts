@@ -5,7 +5,6 @@ import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { userActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { buildZeroCounts } from '#/modules/entities/helpers/build-zero-counts';
-import { checkSlugsAvailable } from '#/modules/entities/operations/check-slug';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
@@ -13,12 +12,12 @@ import type { InsertOrganizationModel } from '#/modules/organization/organizatio
 import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
 import { organizationContract } from '#/modules/organization/organization-schema';
 import { log } from '#/utils/logger';
-import { filterWithRejection, takeWithRestriction } from '#/utils/rejection-utils';
+import { takeWithRestriction } from '#/utils/rejection-utils';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
  * Creates organizations in the request's tenant, each with its creator as admin. A tenant holds one organization: the
- * batch takes the free slot and rejects the rest as `slug_exists` or `org_limit_reached`.
+ * batch takes the free slot and rejects the rest as `org_limit_reached`.
  * @throws 403 `restrict_by_app` when the tenant holds its organization already, or its quota is spent for a caller who
  * is not a system admin.
  */
@@ -39,18 +38,11 @@ export async function createOrganizationsOp(ctx: UserContext, rawItems: z.infer<
 
   if (availableSlots <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
 
-  const slugs = items.map((item) => item.slug);
-  const slugAvailability = await checkSlugsAvailable(ctx, slugs, 'organization');
-
-  const slugFiltered = filterWithRejection(items, (item) => slugAvailability.get(item.slug) === true, 'slug_exists');
-
-  const restrictionFiltered = takeWithRestriction(slugFiltered.items, availableSlots, 'org_limit_reached', slugFiltered.rejectionState);
-
-  const { items: itemsToCreate, rejectionState } = restrictionFiltered;
+  const { items: itemsToCreate, rejectionState } = takeWithRestriction(items, availableSlots, 'org_limit_reached');
 
   if (itemsToCreate.length === 0) return { results: [], ...rejectionState };
 
-  const creatorRole = 'admin' as const;
+  const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
   // An organization and its creator's membership commit together: an organization left without its admin would hold
   // the tenant's one slot where only a system admin reaches it.

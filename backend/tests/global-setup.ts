@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/testing/test-db';
 import type { TestProject } from 'vitest/node';
+import { serverVersionRefusal } from '#/db/server-version';
 import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,7 +22,7 @@ const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
 /**
  * Global test setup: provisions the RLS roles, then creates and migrates the test databases. The order matters: the RLS,
- * trigger and grant blocks need the roles at migration time, and the verify block aborts the migration without them.
+ * trigger and grant blocks need the roles at migration time, and a grant to a missing role aborts the migration.
  * Nothing here repairs catalog state after the migration; the schema the tests inspect is the schema the migration
  * produced.
  */
@@ -34,14 +35,23 @@ export default async function globalSetup(project: TestProject) {
 
   const client = new pg.Client({ connectionString: DATABASE_URL });
 
+  let versionNum: number;
   try {
     await client.connect();
-    await client.query('SELECT 1');
+    const { rows } = await client.query<{ version: number }>(`SELECT current_setting('server_version_num')::int AS version`);
+    versionNum = rows[0].version;
     await client.end();
   } catch (error) {
     console.error(`\n${crossMark}  Backend tests require Postgres but cannot connect`);
     console.error(`   DATABASE_URL: ${DATABASE_URL}`);
     console.error('   Run `pnpm docker:test` (or `pnpm dev`) to start Postgres, then run tests again.\n');
+    process.exit(1);
+  }
+
+  const refusal = serverVersionRefusal(versionNum);
+  if (refusal) {
+    console.error(`\n${crossMark}  ${refusal}: the test database runs an image older than backend/db/Dockerfile`);
+    console.error('   Run `pnpm docker:test`, which rebuilds it, then run tests again.\n');
     process.exit(1);
   }
 
@@ -57,8 +67,8 @@ export default async function globalSetup(project: TestProject) {
 
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
 
-  // Roles first: the side-effect migration blocks apply ownership, RLS, grants and triggers
-  // only when the roles exist, and the verify block rejects a database without them.
+  // Roles first: the side-effect migration blocks apply ownership, RLS and triggers only when the roles exist, and
+  // its grants fail without them.
   // admin_role gets no BYPASSRLS on purpose: production providers (Scaleway) cannot grant it, so the
   // suite proves the owner-bypass path the CDC worker and admin connection rely on. An older volume
   // that created the role with the attribute is converged.
@@ -67,6 +77,9 @@ export default async function globalSetup(project: TestProject) {
     BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'runtime_role') THEN
         CREATE ROLE runtime_role WITH LOGIN PASSWORD 'dev_password';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') THEN
+        CREATE ROLE yjs_role WITH LOGIN PASSWORD 'dev_password';
       END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_role') THEN
         CREATE ROLE admin_role WITH LOGIN PASSWORD 'dev_password';
@@ -137,7 +150,7 @@ function postgresErrorCode(error: unknown): string | undefined {
 async function prepareDatabase(url: string) {
   const pool = new pg.Pool({ connectionString: url });
   try {
-    await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role; GRANT ALL ON SCHEMA public TO admin_role;');
+    await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role; GRANT ALL ON SCHEMA public TO admin_role;');
     await migrate(drizzle({ client: pool }), { migrationsFolder, migrationsSchema: 'drizzle-backend' });
 
     const { rows } = await pool.query<{ enabled: boolean; forced: boolean; granted: boolean; owner: string }>(`

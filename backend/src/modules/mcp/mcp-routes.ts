@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { accessScopes } from 'shared';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { orgGuard, publicGuard, tenantGuard, tokenGuard } from '#/middlewares/guard';
 import { mcpRequestLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -45,6 +46,8 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     path: '/',
     xEnabledBy: { service: 'mcp' },
     xGuard: [tokenGuard, tenantGuard, orgGuard],
+    // Each tool call checks its own scope; a token that holds none of them reaches nothing here.
+    xScope: accessScopes.all,
     xRateLimiter: [mcpRequestLimiter],
     summary: 'MCP endpoint',
     description:

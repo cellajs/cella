@@ -1,10 +1,10 @@
 import { TTLCache } from '#/lib/ttl-cache';
-import type { UserGrantRefusal } from '#/modules/oauth-server/grant-policy';
+import type { UsedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import type { VerifiedAccessToken } from '#/modules/oauth-server/verify-access-token';
 import type { UserModel } from '#/modules/user/user-db';
 
 /** The grant policy's answer on a person's live grant in one tenant, with the user row the token's actor is built from. */
-export type TokenGrantEntry = { refusal: UserGrantRefusal } | { refusal: null; user: UserModel };
+export type TokenGrantEntry = { refusal: UsedGrantRefusal } | { refusal: null; user: UserModel };
 
 /** A verdict with the tenant and client its token names, so a change to either finds every verdict it affects. */
 interface CachedVerdict {
@@ -21,7 +21,7 @@ export type UserToken = Extract<VerifiedAccessToken, { kind: 'user' }>;
  * prefix, and a verdict answers only to the bindings version it was reached at, since the policy asks whether the user
  * is a member of the tenant. The guard reads the grant and the bindings version at every use; the rest of what this
  * caches (the user row, an installed app, the tenant's policy) is dropped here at once by `invalidateCache` and holds
- * for at most 15 seconds in other processes.
+ * for at most 15 seconds in other processes, as the status of the grant's connection does in every process.
  */
 const tokenGrantCache = new TTLCache<CachedVerdict>({ maxSize: 5000, defaultTtl: 15_000 });
 

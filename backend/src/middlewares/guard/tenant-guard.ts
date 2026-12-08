@@ -1,33 +1,41 @@
 import type { Context } from 'hono';
 import type { Actor, Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
+import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
-import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
+import { stepUpRequired } from '#/modules/auth/core';
+import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
+import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
-import { getIsoDate } from '#/utils/iso-date';
 
 /**
- * A foothold in the tenant: a service account holds at least one binding (its bindings live in its own tenant); a user
- * has a membership there or is system admin. Its membership rows decide: a session's bindings leave out a tenant whose
- * sign-in policy refuses it, which the policy check below answers. The tenant's creator holds one only while the tenant
- * has no organization (bootstrap): creating it makes them its admin, and leaving it ends their part in the tenant.
+ * A foothold in the tenant without a binding there: a system admin's, or the tenant creator's while the tenant has no
+ * organization (bootstrap). Creating it makes them its admin, and leaving it ends their part in the tenant.
  */
-const holdsFoothold = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> => {
-  if (actor.kind === 'service') return actor.bindings.length > 0;
-  const rows = ctx.var.memberships ?? actor.bindings;
-  if (ctx.var.isSystemAdmin || rows.some((row) => row.tenantId === tenant.id)) return true;
-  if (tenant.createdBy !== actor.id) return false;
+const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> => {
+  if (actor.kind === 'service') return false;
+  if (ctx.var.isSystemAdmin) return true;
+  // An embedded session's one tenant is its connection's, which has its organization.
+  if (tenant.createdBy !== actor.id || actor.authStrategy === 'lti') return false;
   return (await countOrganizationsByTenant(ctx, { tenantId: tenant.id })) === 0;
 };
 
 /**
- * Resolves the URL's tenant and checks the actor may act in it (see {@link holdsFoothold}). A missing tenant, one the
- * actor holds no foothold in and an inactive one without a foothold get one identical 403, which says only "not yours":
- * a tenant id is no secret. The tenant's status shows only past that check. Sets the tenant context; orgGuard
- * resolves organizations.
+ * A membership in the tenant that this sign-in is not admitted with, read on the refusal path alone. An embedded
+ * session's one tenant is its connection's: it learns of no other.
+ */
+const holdsRefusedMembership = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> =>
+  actor.kind === 'user' && actor.authStrategy !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
+
+/**
+ * Resolves the URL's tenant and checks the actor may act in it: a binding there that the tenant admits now, which the
+ * guard that set the actor decided (`setAdmittedUserActor`), or an unbound foothold ({@link holdsUnboundFoothold}) the
+ * tenant admits (`admissionRefusal`). A missing tenant, one the actor holds no foothold in and one that serves no one
+ * get one identical 403, which says only "not yours": a tenant id is no secret. Only the sign-in policy names its way
+ * in, to a person who holds a foothold or a membership there. A system admin whose role `userGuard` withheld is asked
+ * to step up. Sets the tenant context; orgGuard resolves organizations.
  */
 export const tenantGuard = xMiddleware(
   {
@@ -37,7 +45,8 @@ export const tenantGuard = xMiddleware(
     requires: ['actor'],
     provides: ['tenant'],
     name: 'Tenant',
-    description: "Requires membership in this tenant. System admins also pass, and so does the tenant's creator until it has an organization.",
+    description:
+      "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization.",
   },
   async (ctx, next) => {
     const { tenantId } = routeTarget(ctx);
@@ -47,28 +56,19 @@ export const tenantGuard = xMiddleware(
     // A service actor's tenant comes from its key, never from the URL: the two must agree, checked before any lookup
     // so a key learns nothing about other tenants.
     const serviceOfOtherTenant = actor.kind === 'service' && actor.tenantId !== tenantId;
-    if (serviceOfOtherTenant) throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant' } });
+    if (serviceOfOtherTenant) throw tenantRefusalError();
 
+    const notYours = () => (ctx.var.withheldSystemRole ? stepUpRequired(ctx.var.withheldSystemRole) : tenantRefusalError());
     const tenant = await loadTenant(tenantId);
-    if (!tenant || !(await holdsFoothold(ctx, actor, tenant))) {
-      throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant' } });
-    }
-    if (tenant.status !== 'active') {
-      throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant', tenantStatus: tenant.status } });
-    }
-    // A tenant past its expiry is over before the sweep removes it: a demo ends when its time does.
-    if (tenant.expiresAt && tenant.expiresAt < getIsoDate()) {
-      throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant', tenantStatus: 'expired' } });
-    }
+    if (!tenant) throw notYours();
 
-    // The tenant's sign-in policy (`refusingConnection`); system admins are exempt.
-    if (actor.kind === 'user' && !ctx.var.isSystemAdmin) {
-      const connection = await refusingConnection(ctx, actor, tenant);
-      if (connection) {
-        throw new AppError(403, 'sso_required', 'warn', {
-          meta: { resource: 'tenant', connectionId: connection.id, entryPath: `/auth/sso/${connection.id}` },
-        });
-      }
+    const bound = actor.bindings.length > 0 && (actor.kind === 'service' || actor.bindings.some((binding) => binding.tenantId === tenantId));
+    if (!bound) {
+      const signIn = actor.kind === 'user' ? { person: actor, isSystemAdmin: ctx.var.isSystemAdmin } : undefined;
+      const refusal = await admissionRefusal(ctx, tenant, signIn);
+      const unbound = await holdsUnboundFoothold(ctx, actor, tenant);
+      if (refusal?.connectionId && (unbound || (await holdsRefusedMembership(ctx, actor, tenant)))) throw tenantRefusalError(refusal);
+      if (refusal || !unbound) throw notYours();
     }
 
     ctx.set('tenantId', tenantId);

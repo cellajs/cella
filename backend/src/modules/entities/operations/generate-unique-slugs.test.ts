@@ -10,6 +10,7 @@ const { generateUniqueSlugs } = await import('#/modules/entities/operations/gene
 
 // The slug check is mocked, so no connection is read.
 const ctx = {} as DbContext;
+const organizationLookup = { entityType: 'organization', tenantId: 'tenant' } as const;
 const validSlug = /^[a-z0-9]+(-{0,3}[a-z0-9]+)*$/;
 
 describe('slugFromName', () => {
@@ -29,24 +30,24 @@ describe('generateUniqueSlugs', () => {
   beforeEach(() => stored.clear());
 
   it('gives a free name its own slug', async () => {
-    expect(await generateUniqueSlugs(ctx, ['Field Notes'], 'organization')).toEqual(['field-notes']);
+    expect(await generateUniqueSlugs(ctx, ['Field Notes'], organizationLookup)).toEqual(['field-notes']);
   });
 
   it('adds a suffix to a slug the database holds', async () => {
     stored.add('field-notes');
-    const [slug] = await generateUniqueSlugs(ctx, ['Field Notes'], 'organization');
+    const [slug] = await generateUniqueSlugs(ctx, ['Field Notes'], organizationLookup);
     expect(slug).toMatch(/^field-notes-[a-z0-9]{6}$/);
   });
 
   it('gives equal names in one batch different slugs, in order', async () => {
-    const slugs = await generateUniqueSlugs(ctx, ['Team', 'Team', 'Team'], 'organization');
+    const slugs = await generateUniqueSlugs(ctx, ['Team', 'Team', 'Team'], organizationLookup);
     expect(slugs[0]).toBe('team');
     expect(new Set(slugs).size).toBe(3);
     for (const slug of slugs) expect(slug).toMatch(validSlug);
   });
 
   it('takes the entity type as base for a name without slug characters, and lengthens a slug of one character', async () => {
-    const [fromType, fromShort] = await generateUniqueSlugs(ctx, ['生物学', 'A'], 'user');
+    const [fromType, fromShort] = await generateUniqueSlugs(ctx, ['生物学', 'A'], { entityType: 'user' });
     expect(fromType).toMatch(/^user-[a-z0-9]{6}$/);
     expect(fromShort).toMatch(/^a-[a-z0-9]{6}$/);
   });

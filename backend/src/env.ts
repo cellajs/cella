@@ -69,10 +69,13 @@ const envSchema = z
     NODB: envFlag('false'),
     DEBUG: envFlag('false'),
     DATABASE_URL: localDatabase('runtime_role'),
-    // Admin credential (table owner, BYPASSRLS): only the migrate, seed and maintenance paths need it; the request-serving API boots without it.
+    // Admin credential (owner of the RLS tables, which skips their policies as owner; no BYPASSRLS): only the migrate, seed and maintenance paths need it; the request-serving API boots without it.
     DATABASE_ADMIN_URL: appConfig.isLocal ? localDatabase('postgres') : z.url().optional(),
     // admin_role's password when the roles are created; unset, it takes the runtime role's from DATABASE_URL.
     DATABASE_ADMIN_ROLE_PASSWORD: z.string().optional(),
+    // The Yjs relay's login password, which the release sets on yjs_role: required there in a deployed mode, and unset
+    // elsewhere a new role takes the runtime role's. A relay folded into this process reads it from its own env.
+    DATABASE_YJS_ROLE_PASSWORD: z.string().optional(),
     // The runtime pool's ceiling. A deployed service sets its own in cella/infra/description.yml, sized with every
     // other pool against the database's max_connections.
     DATABASE_POOL_MAX: z.coerce.number().default(20),

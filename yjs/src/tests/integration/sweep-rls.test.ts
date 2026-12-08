@@ -48,7 +48,7 @@ async function seed(client: pg.Client) {
   await insert(docs.idleA, tenants.a, orgs.a, '1 day');
 }
 
-describe('startup sweep under RLS (runtime_role)', () => {
+describe('startup sweep under RLS (yjs_role)', () => {
   let admin: pg.Client;
   const cleanup = () => cleanupSeed(admin, { tenantIds: Object.values(tenants) });
 

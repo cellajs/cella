@@ -16,9 +16,9 @@ export interface ResolvedHierarchy {
   /** Empty for a type that is no channel. */
   getRoles: (type: string) => readonly EntityRole[];
   /**
-   * The channels whose memberships decide on an entity type, most specific first: a channel itself, then its
+   * The channels whose bindings decide on an entity type, most specific first: a channel itself, then its
    * ancestors; a product only its ancestors; `user` every channel, since a membership row lies in any of them. The
-   * first entry is the primary channel for membership capture.
+   * first entry is the primary channel, whose binding a decision returns.
    */
   orderedChannels: (entityType: string) => ChannelEntityType[];
 }

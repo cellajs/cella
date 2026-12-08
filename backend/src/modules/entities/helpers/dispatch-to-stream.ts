@@ -2,18 +2,17 @@ import type { SSEStreamingApi } from 'hono/streaming';
 import {
   type Access,
   appConfig,
-  bindingOf,
-  buildSubject,
   type ChannelIdColumns,
-  checkAccessFanout,
+  checkAccessPerActor,
   type EntityActionType,
   isUnpublishedDraft,
-  type SubjectForPermission,
+  productBindingOf,
+  type RowToCheck,
+  rowToCheckFrom,
 } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
-import { issueRangeKey, readClassOf } from '#/middlewares/range-answers';
 import { buildMoveOut, buildStreamChange } from '#/modules/entities/stream/build-change';
 import { sendToSubscribers } from '#/modules/entities/stream/helpers';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
@@ -32,7 +31,7 @@ export interface StreamSubscriber {
   sessionId: string;
   organizationIds: Set<string>;
   isSystemAdmin: boolean;
-  /** Whether it connected from an address allowed system access: with the role, it reads as system admin. */
+  /** Whether it connected from an address allowed system access, by an account with a second factor: with the role, it reads as system admin. */
   systemAccessAllowed: boolean;
   memberships: MembershipBaseModel[];
 }
@@ -52,62 +51,51 @@ function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): 
 }
 
 /**
- * What a row's read decision takes besides its author: the channel columns it carries, its public flag, whether it is a
- * draft, and the host a row of a bound type names, false when its row data leaves the column out.
+ * What a row's read decision takes besides its author: the channel columns it carries, whether it is a draft, and the
+ * host a row of a bound type names, false when its row data leaves the column out.
  */
 function decisionKey(entityType: string, rowData: PermissionRowData): string {
   const place = channelColumns.filter((columnKey) => columnKey in rowData).map((columnKey) => [columnKey, rowData[columnKey]]);
-  const column = bindingOf(entityType)?.column;
+  const column = productBindingOf(entityType)?.column;
   const host = column ? (asRecord(rowData)[column] ?? (column in rowData ? null : false)) : null;
-  return JSON.stringify([place, rowData.public === true, isUnpublishedDraft(rowData), host]);
+  return JSON.stringify([place, isUnpublishedDraft(rowData), host]);
 }
 
-/** The subject a reader of one row needs access to. Returns `null`, fail-closed, on an unpublished draft or a malformed ancestor scope. */
-function rowReadSubject(event: StreamProductEvent, row: PermissionRowData): SubjectForPermission | null {
+/** The row to check for a reader of one row. Returns `null`, fail-closed, on an unpublished draft or a row that lacks an ancestor id. */
+function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToCheck | null {
   if (isUnpublishedDraft(row)) return null;
 
   const scoped = rowScopedEvent(event, row);
   try {
-    return buildSubject(scoped.entityType, scoped, { id: row.id, createdBy: row.createdBy ?? undefined, row });
+    return rowToCheckFrom(scoped.entityType, scoped, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row });
   } catch {
-    log.error('Malformed stream event: missing ancestor scope', { entityType: scoped.entityType, subjectId: row.id });
+    log.error('Malformed stream event: missing ancestor id', { entityType: scoped.entityType, subjectId: row.id });
     return null;
   }
 }
 
 /** Stream subscribers hold sessions: never a key or token mask. */
 function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
-  return subscribers.map(({ userId, isSystemAdmin, memberships }) => ({ actorId: userId, isSystemAdmin, memberships, scopes: null }));
-}
-
-const scopeOf = ({ tenantId, organizationId, entityType }: StreamProductEvent) => ({ tenantId, organizationId, entityType });
-
-/** The read class a subscriber's range fetch for the event's type runs under; null, and so no shared answer, when it cannot be told. */
-function readClassOfSubscriber({ userId, isSystemAdmin, memberships }: SubscriberAccess, event: StreamProductEvent): string | null {
-  try {
-    return readClassOf({ actorId: userId, isSystemAdmin, memberships, scopes: null }, event.entityType, event.organizationId);
-  } catch {
-    return null;
-  }
+  return subscribers.map(({ userId, isSystemAdmin, memberships }) => ({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }));
 }
 
 /** The decisions of `accessDecisions` for accesses built once. */
-function decide(accesses: Access[], action: EntityActionType, subject: SubjectForPermission): boolean[] {
+function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] {
   try {
-    return checkAccessFanout(accesses, action, subject);
+    return checkAccessPerActor(accesses, action, row);
   } catch {
-    log.error('Stream access decision failed; denying all', { entityType: subject.entityType, subjectId: subject.id, action });
+    log.error('Stream access decision failed; denying all', { entityType: row.entityType, subjectId: row.id, action });
     return accesses.map(() => false);
   }
 }
 
 /**
- * Whether each subscriber may take an action on a subject, in one fan-out check that mirrors the API; an invalid
+ * Whether each subscriber may take an action on a row, in one check per actor that mirrors the API; an invalid
  * membership denies only its own subscriber, and a check that fails denies all.
  * @returns One decision per subscriber, in their order.
  */
-export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, subject: SubjectForPermission): boolean[] {
-  return decide(accessesOf(subscribers), action, subject);
+export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
+  return decide(accessesOf(subscribers), action, row);
 }
 
 /**
@@ -117,9 +105,9 @@ export function accessDecisions(subscribers: readonly SubscriberAccess[], action
  * @returns One decision per access, in their order.
  */
 function rowReadDecisions(accesses: Access[], event: StreamProductEvent, row: PermissionRowData): boolean[] {
-  const subject = rowReadSubject(event, row);
-  if (!subject) return accesses.map(() => false);
-  return decide(accesses, 'read', subject);
+  const toCheck = rowToCheckOf(event, row);
+  if (!toCheck) return accesses.map(() => false);
+  return decide(accesses, 'read', toCheck);
 }
 
 /**
@@ -181,13 +169,9 @@ export async function dispatchChange(event: StreamProductEvent): Promise<void> {
   // A create or update row without seq is a redelivery whose row has since left its table: no reader can fetch it.
   const fetchable = event.action === 'delete' ? event.rows : event.rows.filter(({ seq }) => seq !== undefined);
   await Promise.all(
-    readerFrames(subscribers, { ...event, rows: fetchable }).flatMap(({ rows, readers }) => {
+    readerFrames(subscribers, { ...event, rows: fetchable }).map(({ rows, readers }) => {
       log.trace('Dispatching stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
-      const change = buildStreamChange(event, rows);
-      return [...Map.groupBy(readers, (reader) => readClassOfSubscriber(reader, event)).entries()].map(([readClass, group]) => {
-        const data = readClass === null ? change : { ...change, rangeKey: issueRangeKey({ ...scopeOf(event), readClass }, group.length) };
-        return sendToSubscribers(group, { event: 'change', data });
-      });
+      return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows) });
     }),
   );
 }

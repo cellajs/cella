@@ -1,3 +1,4 @@
+import { accessScopes } from 'shared';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
@@ -12,7 +13,8 @@ interface IssueApiKeyOpts extends Pick<InsertApiKeyModel, 'createdBy'> {
 }
 
 /**
- * Mints a secret key for a service account and stores its hash, prefix and last four, whichever route issues it. An
+ * Mints a secret key for a service account and stores its hash, prefix and last four, whichever route issues it. A key
+ * issued with `all` stores every scope there is now: an entity type added later needs a new key. An
  * account that installs an app or an LTI tool acts through that registration, never through a key, and so does the
  * account an LTI connection writes as.
  * @returns The stored key, and the plaintext for the response that shows it once.
@@ -24,7 +26,15 @@ export async function issueApiKey(ctx: DbContext, { account, createdBy, key }: I
   const { id: actorId, tenantId } = account;
   const { key: secret, parsed } = generateApiKey('secret');
   const apiKey = await insertApiKey(ctx, {
-    values: { actorId, tenantId, name: key.name, scopes: key.scopes === 'all' ? null : key.scopes, expiresAt: key.expiresAt, createdBy, ...parsed },
+    values: {
+      actorId,
+      tenantId,
+      name: key.name,
+      scopes: key.scopes === 'all' ? [...accessScopes.all] : key.scopes,
+      expiresAt: key.expiresAt,
+      createdBy,
+      ...parsed,
+    },
   });
   return { apiKey, secret };
 }

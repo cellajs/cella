@@ -1,5 +1,4 @@
-import { jsonb, snakeCase, text, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { JWK } from 'jose';
+import { snakeCase, text, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import { maxLength } from '#/db/utils/constraints';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 
@@ -8,7 +7,8 @@ const signingKeyStatuses = ['next', 'current', 'previous'] as const;
 
 /**
  * The keystore: RS256 keypairs that sign the tokens this app issues (OAuth access tokens). The private JWK is encrypted
- * at rest with `data-encryption.ts`; the public JWK is what the JWKS endpoint and the in-process verifier publish.
+ * at rest with `data-encryption.ts`, and the JWKS endpoint and the in-process verifier derive each public key from it:
+ * a row only a holder of the encryption key wrote can verify a token.
  */
 export const signingKeysTable = snakeCase.table(
   'signing_keys',
@@ -18,7 +18,6 @@ export const signingKeysTable = snakeCase.table(
     alg: varchar({ length: 16 }).notNull().default('RS256'),
     status: varchar({ enum: signingKeyStatuses }).notNull(),
     privateJwk: text().notNull(),
-    publicJwk: jsonb().$type<JWK>().notNull(),
     createdAt: timestampColumns.createdAt,
   },
   (table) => [

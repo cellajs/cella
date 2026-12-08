@@ -1,45 +1,49 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import type { ProductEntityType } from 'shared';
 import { productLinkLetter } from 'shared/numbered-products';
-import type { DbContext, Env } from '#/core/context';
-import { AppError } from '#/core/error';
-import { getAdminDb } from '#/db/db';
-import { type ChannelShareLink, onBackendModuleRegister, type ProductShareLink } from '#/lib/module';
-import { linkPreviewPage } from '#/modules/links/link-preview-page';
-import { findChannelByCode } from '#/modules/links/links-queries';
+import { productShareLink, sharedRowUrl } from 'shared/product-share-link';
+import type { Env } from '#/core/context';
+import { publicTenantRead } from '#/db/tenant-context';
+import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
+import { mountedVisitorViews, presentShareCode } from '#/modules/entities/visitor-view';
+import { sharedRowPage, shareNotFoundPage } from '#/modules/links/link-preview-page';
+import { findSharedRow } from '#/modules/links/links-queries';
 import { linkRoutes } from '#/modules/links/links-routes';
 
-const channelPreviews = new Map<string, ChannelShareLink['preview']>();
-const productPreviews = new Map<string, ProductShareLink['preview']>();
+/** Whether a share link's label names the row: absent, or its type's letter and its number. It grants nothing. */
+const labelNames = (entityType: ProductEntityType, row: Record<string, unknown>, key: string | undefined) =>
+  key === undefined || key === `${productLinkLetter(entityType)}${row.number}`;
 
-onBackendModuleRegister(({ name, productEntity, channelShareLink, productShareLink }) => {
-  if (channelShareLink) channelPreviews.set(channelShareLink.channelType, channelShareLink.preview);
-  if (!productShareLink) return;
-  const letter = productEntity && productLinkLetter(productEntity);
-  if (!letter) throw new Error(`Module '${name}' previews share links of a product that numberedProducts does not number`);
-  productPreviews.set(letter, productShareLink.preview);
-});
-
-// Share links resolve for anonymous visitors, with no tenant context to scope RLS by: previews read as admin.
-// Resolved per request so a process without the admin credential still boots and only these routes fail.
-const adminCtx = (): DbContext => ({ var: { db: getAdminDb('share link preview') } });
-
-const notFound = () => new AppError(404, 'not_found', 'warn', { willRedirect: true });
+/**
+ * The page of a share link: the unfurl of the row its code opens, which sends a browser on to the share's app page.
+ * Every refusal answers `shareNotFoundPage` after the same reads, save a code no row holds and a tenant that serves no
+ * public read, which skip the row's read. A code of another length is one no row holds.
+ */
+const sharePage = async (ctx: Context<Env>, code: string, key?: string) => {
+  const access = presentShareCode(ctx, code);
+  const shared = await findSharedRow(ctx, code);
+  const view = shared && mountedVisitorViews.get(shared.entityType);
+  const page =
+    shared &&
+    view &&
+    (await publicTenantRead(shared.tenantId, async (readCtx) => {
+      const row = await readSharedRow(readCtx, shared.entityType, access);
+      if (!row || !labelNames(shared.entityType, row, key)) return undefined;
+      const unfurl = view.unfurl(view.schema.parse(await view.view(readCtx, row)));
+      const link = productShareLink(code, shared.entityType, typeof row.number === 'number' ? row.number : 0);
+      return sharedRowPage(unfurl, link, sharedRowUrl(shared.tenantId, shared.entityType, code));
+    }));
+  return page ? ctx.html(page, 200) : ctx.html(shareNotFoundPage, 404);
+};
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(linkRoutes.previewChannelLink, async (ctx) => {
-  const channel = await findChannelByCode(adminCtx(), ctx.req.valid('param').code);
-  const preview = channel && channelPreviews.get(channel.channelType);
-  if (!channel || !preview) throw notFound();
-  return ctx.html(linkPreviewPage(await preview(adminCtx(), channel)));
-});
+app.openapi(linkRoutes.previewShareLink, (ctx) => sharePage(ctx, ctx.req.valid('param').code));
 
-app.openapi(linkRoutes.previewProductLink, async (ctx) => {
+app.openapi(linkRoutes.previewLabeledShareLink, (ctx) => {
   const { code, key } = ctx.req.valid('param');
-  const channel = await findChannelByCode(adminCtx(), code);
-  const preview = productPreviews.get(key[0]);
-  if (!channel || !preview) throw notFound();
-  return ctx.html(linkPreviewPage(await preview(adminCtx(), channel, Number(key.slice(1)))));
+  return sharePage(ctx, code, key);
 });
 
 export const linkHandlers = app;

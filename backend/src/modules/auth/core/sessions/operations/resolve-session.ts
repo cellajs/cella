@@ -24,15 +24,17 @@ export interface ResolvedSession {
   hasSystemRole: boolean;
   /** `actors.bindings_version` at this read: the version the user's cached memberships must match. */
   bindingsVersion: string;
+  /** The tenant of the connection the session came through; null for a session through none or a deleted connection. */
+  connectionTenantId: string | null;
 }
 
 /** Why a session row no longer backs a request or a stream; null while it is live. */
-export const sessionRefusal = ({
-  revokedAt,
-  expiresAt,
-}: Pick<SessionModel, 'revokedAt' | 'expiresAt'>): 'session_revoked' | 'session_expired' | null => {
-  if (revokedAt) return 'session_revoked';
-  if (isExpiredDate(expiresAt)) return 'session_expired';
+export const sessionRefusal = (
+  row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
+): 'session_revoked' | 'session_expired' | 'connection_inactive' | null => {
+  if (row.revokedAt) return 'session_revoked';
+  if (isExpiredDate(row.expiresAt)) return 'session_expired';
+  if (row.connectionId && row.connectionStatus !== 'active') return 'connection_inactive';
   return null;
 };
 
@@ -40,8 +42,10 @@ export const sessionRefusal = ({
  * The live session a cookie's token names, with its user, whether the user holds the admin system role and the
  * version of the user's bindings: from the session cache (`session-cache.ts`), keyed by the token's hash, or else read
  * by that hash, the only form the database stores. Requests presenting the token while that read runs share it, and a
- * refusal is never cached. A cached entry stops at the session's expiry.
- * @throws AppError 401 `no_session` for an unknown token, `session_revoked` or `session_expired`.
+ * refusal is never cached. A cached entry stops at the session's expiry. A session through a connection acts while the
+ * connection is active, and again after a re-enable.
+ * @throws AppError 401 `no_session` for an unknown token, `session_revoked` or `session_expired`, and `unauthorized`
+ *   (`meta.reason: 'connection_inactive'`) while the session's connection is not active.
  * @public
  */
 export const readSession = async (sessionToken: string): Promise<ResolvedSession> => {
@@ -50,11 +54,12 @@ export const readSession = async (sessionToken: string): Promise<ResolvedSession
     const result = await findSessionBySecret(dbCtx, { secretHash });
 
     if (!result) throw new AppError(401, 'no_session', 'warn');
-    const refusal = sessionRefusal({ revokedAt: result.revokedAt, expiresAt: result.session.expiresAt });
+    const refusal = sessionRefusal({ ...result.session, revokedAt: result.revokedAt, connectionStatus: result.connectionStatus });
+    if (refusal === 'connection_inactive') throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: refusal } });
     if (refusal) throw new AppError(401, refusal, 'warn');
 
-    const { session, browserKeyHash, user, systemRole, bindingsVersion } = result;
-    return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion };
+    const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionTenantId } = result;
+    return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionTenantId };
   });
 
   if (isExpiredDate(entry.session.expiresAt)) throw new AppError(401, 'session_expired', 'warn');

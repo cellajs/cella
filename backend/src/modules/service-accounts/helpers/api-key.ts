@@ -3,8 +3,12 @@ import { crc32 } from 'node:zlib';
 import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
+import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { ApiKeyModel, InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
+import { mayManageServiceAccount } from '#/modules/service-accounts/helpers/organization-role';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
+import { accessFrom, membershipActorVars } from '#/permissions/access';
 import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
 
@@ -94,15 +98,32 @@ export const hasApiKeyHeader = (ctx: Context<Env>): boolean => apiKeyFrom(ctx) !
 export type ApiKeyRefusal = 'invalid_api_key' | 'service_account_disabled';
 
 /**
- * The one rule for a secret key and every access token minted with it: the key authenticates while it is neither
- * revoked nor past its expiry, and its service account is active. The clock is read at the call, so a cached key or
- * verdict asks again at every use: an expiry passes unannounced.
- * @returns Why the key does not authenticate, or null while it does.
+ * A key with its service account, the organizations the account is bound in, and the memberships its issuer
+ * (`createdBy`) holds there.
  */
-export function apiKeyRefusal(
-  apiKey: Pick<ApiKeyModel, 'revokedAt' | 'expiresAt'>,
-  account: Pick<ServiceAccountModel, 'status'>,
-): ApiKeyRefusal | null {
+export interface KeyWithIssuer {
+  apiKey: Pick<ApiKeyModel, 'revokedAt' | 'expiresAt' | 'createdBy'>;
+  account: Pick<ServiceAccountModel, 'status' | 'bindings'>;
+  organizations: OrganizationModel[];
+  issuerMemberships: MembershipBaseModel[];
+}
+
+/**
+ * The one rule for a secret key and every access token minted with it: the key authenticates while it is neither
+ * revoked nor past its expiry, its service account is active, and its issuer could still issue it
+ * (`mayManageServiceAccount` in each binding's organization, judged by the issuer's memberships alone). The clock is
+ * read at the call: a cached key or verdict asks again at every use, and an expiry passes unannounced.
+ * @returns Why the key does not authenticate, or null while it does. An issuer who lost standing answers as a revoked
+ * key does: the holder learns nothing of the issuer.
+ */
+export function apiKeyRefusal({ apiKey, account, organizations, issuerMemberships }: KeyWithIssuer): ApiKeyRefusal | null {
   if (apiKey.revokedAt || (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt))) return 'invalid_api_key';
-  return account.status === 'active' ? null : 'service_account_disabled';
+  if (account.status !== 'active') return 'service_account_disabled';
+  if (!apiKey.createdBy) return 'invalid_api_key';
+  const issuer = accessFrom({ var: membershipActorVars(apiKey.createdBy, issuerMemberships) });
+  const issuable = account.bindings.every(({ organizationId, role }) => {
+    const organization = organizations.find(({ id }) => id === organizationId);
+    return organization !== undefined && mayManageServiceAccount(issuer, organization, role);
+  });
+  return issuable ? null : 'invalid_api_key';
 }

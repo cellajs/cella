@@ -25,7 +25,7 @@ export const mfaFactorRules = {
   },
 
   /** Refuses turning MFA on unless both methods are enabled for the app and enrolled by the user. */
-  async assertCanEnable(ctx: DbContext, userId: string) {
+  async requireCanEnable(ctx: DbContext, userId: string) {
     const missing = (['passkey', 'totp'] as const).find((method) => !isStrategyEnabled(method));
     if (missing) throw new AppError(400, 'forbidden_strategy', 'warn', { meta: { strategy: missing } });
 

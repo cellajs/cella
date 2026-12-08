@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
+import { appConfig } from 'shared';
 import { getAdminDb } from '#/db/db';
 import { env } from '#/env';
 import { durationSuffix, timestamp } from '#/utils/console';
@@ -27,12 +28,6 @@ function buildCreateRolesSql(runtimePassword: string, adminPassword: string): st
   return `
 DO $$
 BEGIN
--- Check if we can create roles
-IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'pg_database_owner') THEN
-  RAISE NOTICE 'Role management not available - skipping.';
-  RETURN;
-END IF;
-
 -- runtime_role: Normal authenticated requests, subject to RLS
 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'runtime_role') THEN
   CREATE ROLE runtime_role WITH LOGIN PASSWORD '${escSql(runtimePassword)}';
@@ -105,6 +100,25 @@ END $$;
 const requiredRoles = ['runtime_role', 'admin_role'] as const;
 
 /**
+ * Creates the Yjs relay's login, `yjs_role`, when it is missing, and sets its password when one is given. The admin
+ * connection makes it in SQL, no provider manages it, and the migrations grant it the relay's table map. A role that
+ * exists and gets no password is left alone: no catalog write on a hot reload.
+ * @param password - From `DATABASE_YJS_ROLE_PASSWORD`; outside a deployed mode it falls back to the runtime role's.
+ * @throws In a deployed mode without a password: the relay could not log in.
+ */
+async function ensureRelayRole(password: string | undefined): Promise<void> {
+  const db = getAdminDb('role setup');
+  const { rows } = await db.execute<{ found: boolean }>(sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') AS found`);
+  if (rows[0].found && !password) return;
+
+  const rolePassword = password ?? (appConfig.isDeployed ? undefined : parseCredentials(env.DATABASE_URL).password);
+  if (!rolePassword)
+    throw new Error(`${pc.red('✖')} DATABASE_YJS_ROLE_PASSWORD is required in ${appConfig.mode} to create the relay's login, yjs_role`);
+  await db.execute(sql.raw(`${rows[0].found ? 'ALTER' : 'CREATE'} ROLE yjs_role WITH LOGIN PASSWORD '${rolePassword.replace(/'/g, "''")}'`));
+  await db.execute(sql`GRANT USAGE ON SCHEMA public TO yjs_role`);
+}
+
+/**
  * Fast read-only check: do all required roles already exist?
  * Returns true if setup can be skipped (avoids catalog writes on hot-reload).
  */
@@ -135,12 +149,14 @@ export async function createDbRoles() {
     if (await rolesExist()) {
       console.info(`${timestamp()} ${pc.green('✔')} All roles exist (externally managed), ensuring grants`);
       await migrationDb.execute(sql.raw(buildEnsureGrantsSql()));
+      await ensureRelayRole(env.DATABASE_YJS_ROLE_PASSWORD);
       return;
     }
   }
 
   // Quick pre-check: skip entirely when all roles already exist (common on hot-reload)
   if (await rolesExist()) {
+    await ensureRelayRole(env.DATABASE_YJS_ROLE_PASSWORD);
     console.info(`${timestamp()} ${pc.green('✔')} All roles exist, skipping`);
     return;
   }
@@ -155,6 +171,7 @@ export async function createDbRoles() {
 
   try {
     await migrationDb.execute(sql.raw(createRolesSql));
+    await ensureRelayRole(env.DATABASE_YJS_ROLE_PASSWORD);
     console.info(`${pc.green('✔')} Database roles configured${durationSuffix(startedAt)}`);
   } catch (error) {
     throw new Error(`${pc.red('✖')} Failed to setup roles: ${error}`);

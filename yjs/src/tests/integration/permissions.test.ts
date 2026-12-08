@@ -87,7 +87,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
   });
 
   it('must not authorize a row of another tenant than the token names, on a connection RLS does not bind (defense in depth)', async () => {
-    // The relay connects as the runtime role, whose reads RLS limits to the token's tenant, so under it the row is never
+    // The relay connects as yjs_role, whose reads RLS limits to the token's tenant: under it the row is never
     // found. On a superuser or BYPASSRLS connection string, or an app entity table without a tenant policy, the row's
     // own tenant check is what refuses: the same authorization, over a superuser pool.
     const unbound = createPgConnection(testDatabaseUrl, { max: 1 });
@@ -132,7 +132,7 @@ describe('Local entity authorization (authorizeDocument)', () => {
     await expect(authorizeDocument(userB, requested({ entityId: deletedA }))).resolves.toBe('denied');
   });
 
-  it('tells a missing entity deleted: the token proves its holder could update it within the last five minutes', async () => {
+  it('tells a missing entity deleted: the token proves its holder could update it within the last 90 seconds', async () => {
     await expect(authorizeDocument(userA, requested({ entityId: randomUUID() }))).resolves.toBe('deleted');
   });
 });

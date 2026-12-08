@@ -2,12 +2,12 @@ import { eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { deleteTotp, toggleMfa } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db } from '#/db/db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
-import { createTotpUser } from '../helpers';
+import { adminDb, createTotpUser, insertPasskey } from '../helpers';
 import { createAppClient } from '../test-client';
-import { clearSecurityTestData, insertPasskey, passkeysOf } from './helpers';
+import { clearSecurityTestData, passkeysOf } from './helpers';
 import { insertSteppedUpSession } from './session-helpers';
 
 /** A point inside the MFA toggle's transaction: after its factor check under the lock, before it writes the flag. */
@@ -32,9 +32,12 @@ const stateOf = async (userId: string) => {
   return { mfaRequired: user.mfaRequired, totps: totps.length, passkeys: passkeys.length };
 };
 
-/** Whether some query waits for a lock another transaction holds. */
+/**
+ * Whether some query waits for a lock another transaction holds. Called inside the toggle's request, it reads on the
+ * owner connection the helpers open at import.
+ */
 const aQueryWaitsForALock = async () => {
-  const result = await getAdminDb('mfa factor race test').execute<{ waiting: number }>(
+  const result = await adminDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database()`,
   );
   return result.rows[0].waiting > 0;

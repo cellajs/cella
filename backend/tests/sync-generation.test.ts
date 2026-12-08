@@ -6,7 +6,7 @@ import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
 
 const seedDb = getSeedDb();
 // A stand-in for the guards' context: a user in no organization, on the API's connection.
-const ctx = { var: { db: baseDb, memberships: [] } } as unknown as UserContext;
+const ctx = { var: { db: baseDb, memberships: [], actor: { kind: 'user', bindings: [] } } } as unknown as UserContext;
 
 /** The generation of the sync books travels with every catchup answer: a client that holds another one refetches. */
 describe('catchup: the generation of the sync books', () => {

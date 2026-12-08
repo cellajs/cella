@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertNoWriteBetween, assertPreconditionsChecked } from '#/core/preconditions';
+import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
 import { tenantContext } from '#/db/tenant-context';
 import { updateStamps } from '#/db/utils/stamps';
@@ -16,14 +16,14 @@ import { organizationContract, type organizationUpdateBodySchema } from '#/modul
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 import { applyMergePatch } from '#/utils/merge-patch';
-import { assertBlockMediaUrls } from '#/utils/validate-block-media';
+import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 /**
  * Updates an organization and returns it with its counts and the caller's membership. `organizationFlags`,
  * `setupConfig` and `toolsConfig` are merge patches (RFC 7396) of the stored values. `organization.updated` handlers
  * run in the write's transaction, which reads soft-deleted rows.
- * @throws The refusals of `getValidChannel` for `update`; 409 `slug_exists` when another row holds the new slug; 400
- * `default_language_not_offered` when a sent language field leaves the default outside the languages.
+ * @throws The refusals of `getValidChannel` for `update`; 409 `slug_exists` when another row of the tenant holds the new
+ * slug; 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
  */
 export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInput: z.infer<typeof organizationUpdateBodySchema>) {
   const { organizationFlags, setupConfig, toolsConfig, ...input } = organizationContract.normalizeBody(rawInput);
@@ -37,7 +37,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
 
       const { slug } = input;
       if (slug && slug !== organization.slug) {
-        const slugAvailable = await checkSlugAvailable(txCtx, slug, 'organization');
+        const slugAvailable = await checkSlugAvailable(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
         if (!slugAvailable) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
       }
 
@@ -50,7 +50,7 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
       }
 
       // Media in the welcome text may reference only this organization's uploads.
-      if (input.welcomeText) assertBlockMediaUrls(input.welcomeText, organization.id, 'organization', 'welcomeText');
+      if (input.welcomeText) requireBlockMediaUrls(input.welcomeText, organization.id, 'organization', 'welcomeText');
 
       const values = filterNoOpFields(organization, {
         ...input,
@@ -60,12 +60,12 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInp
       });
       // A patch that changes no field leaves the row as stored: no stamps, no activity, the same entity tag.
       if (Object.keys(values).length === 0) {
-        assertPreconditionsChecked(txCtx, 'organization');
+        requirePreconditionsChecked(txCtx, 'organization');
         return { organization, membership, updatedRecord: organization, written: false };
       }
 
       const updatedRecord = await updateOrganization(txCtx, { id: organization.id, values: { ...values, ...updateStamps(actorId) } });
-      if (!updatedRecord) assertNoWriteBetween(txCtx, 'organization', organization.id);
+      if (!updatedRecord) requireNoWriteBetween(txCtx, 'organization', organization.id);
       await dispatchMutation(txCtx, 'organization.updated', {
         before: [withOrganizationDefaults(organization)],
         after: [withOrganizationDefaults(updatedRecord)],

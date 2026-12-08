@@ -33,7 +33,15 @@ export const uploadTokenSchema = z
     s3: z.boolean(),
     signature: z.string().nullable(),
     params: z
-      .object({ auth: z.object({ key: z.string(), expires: z.string().optional() }) })
+      .object({
+        auth: z.object({
+          key: z.string(),
+          expires: z.string().optional(),
+          /** Bytes one assembly may carry, its request overhead included. */
+          max_size: z.int().min(0),
+          max_number_of_files: z.int().min(0),
+        }),
+      })
       .catchall(z.unknown())
       .nullable(),
   })

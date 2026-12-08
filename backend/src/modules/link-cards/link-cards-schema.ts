@@ -51,5 +51,4 @@ export const linkCardSchema = z.object({
   image: z.union([imageAssetSchema, z.null()]).describe("The copy of the page's preview image"),
   icon: z.union([imageAssetSchema, z.null()]).describe("The copy of the page's icon"),
   fetchedAt: z.string().describe('When the API read the page'),
-  cached: z.boolean().describe('Whether the card came from the cache, without reading the page'),
 });

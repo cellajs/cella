@@ -2,7 +2,7 @@ import { and, type InferSelectModel, inArray, isNull, type SQL } from 'drizzle-o
 import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ActorContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { requestScopeWhere } from '#/db/utils/request-scope';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { deleteStamps } from '#/db/utils/stamps';
 import { stxWithIds } from '#/db/utils/stx-ids';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -37,7 +37,7 @@ export const tombstoneRows = async <T extends TombstoneTable>(
   const rows = await ctx.var.db
     .update(table)
     .set(values)
-    .where(and(inArray(table.id, ids), requestScopeWhere(ctx, table), isNull(table.deletedAt), where))
+    .where(and(inArray(table.id, ids), requestOrganizationWhere(ctx, table), isNull(table.deletedAt), where))
     .returning();
   return rows as InferSelectModel<T>[];
 };

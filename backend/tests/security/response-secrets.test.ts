@@ -3,23 +3,17 @@ import path from 'node:path';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { typedEntries } from 'shared';
-import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type SecretColumnTable, secretColumns } from '#/db/secret-columns';
-import { mockPastIsoDate } from '#/mocks';
-import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
-import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
-import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
-import { connectionsTable } from '#/modules/connections/connections-db';
 import { adminRole, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, insertTestSession, keysNamed, rawJsonRequest, testTotpSecret } from '../helpers';
+import { createTestOrganization, createTestUser, rawJsonRequest } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-setTestConfig({ enabledAuthStrategies: ['passkey', 'totp', 'lti'] });
+setTestConfig({ enabledAuthStrategies: ['passkey'] });
 
 /**
  * The table of each `secretColumns` entry, found by name in the `*-db.ts` files drizzle-kit reads: a table an app adds to
@@ -68,19 +62,18 @@ interface Case {
 }
 
 /**
- * Response schemas omit every `secretColumns` entry (db/utils/drizzle-schema.ts), but nothing holds a response to its
- * schema at runtime, and a spread row type-checks with its secret still on it. These read the raw bodies the routes send
- * and look in them for every value stored in a secret column, and for the secret column names of the tables they read.
+ * Response schemas omit every `secretColumns` entry (db/utils/drizzle-schema.ts), and in tests an answer with a member
+ * its schema does not declare answers 500 (`x-routes.ts`). These routes answer secret material by design, under fields
+ * their schemas declare: each case reads the raw body and looks in it for every value stored in a secret column.
  */
 describe('Secret columns in responses', async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
   let admin: { id: string; sessionCookie: string };
-  let invitee: { sessionCookie: string; otherSessionId: string; invitationId: string; tokenId: string; invitationCookie: string };
+  let invitee: { invitationId: string; tokenId: string; invitationCookie: string };
   let serviceAccountId: string;
   let apiKeyId: string;
   let rolledKeyId: string;
-  let ltiConnectionId: string;
 
   const serviceAccounts = () => `/tenants/${organization.tenantId}/organizations/${organization.id}/service-accounts`;
 
@@ -96,31 +89,7 @@ describe('Secret columns in responses', async () => {
     organization = await createTestOrganization();
     admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'secrets-admin', adminRole);
 
-    // An LTI connection holds its own private key.
-    ltiConnectionId = generateId();
-    const issuer = 'https://lms.security-test.com';
-    const config = {
-      authorizationEndpoint: `${issuer}/authorize`,
-      tokenEndpoint: `${issuer}/token`,
-      jwksUri: `${issuer}/jwks`,
-      productFamilyCode: 'test',
-      version: '1',
-    };
-    await db.insert(connectionsTable).values({
-      id: ltiConnectionId,
-      tenantId: organization.tenantId,
-      kind: 'lti',
-      issuer,
-      clientId: 'secrets-client',
-      name: 'lms.security-test.com',
-      status: 'active',
-      config,
-      privateJwk: await mintConnectionKey(ltiConnectionId),
-    });
-
-    // The invitee holds the TOTP: on the admin it would make key creation ask for a step-up.
     const inviteeUser = await createTestUser('secrets-invitee@security-test.com');
-    await db.insert(totpsTable).values({ userId: inviteeUser.id, secret: encryptTotpSecret(testTotpSecret), createdAt: mockPastIsoDate() });
     const invitation = await createInvitation({
       organization,
       email: inviteeUser.email,
@@ -129,9 +98,6 @@ describe('Secret columns in responses', async () => {
       token: 'invoked',
     });
     invitee = {
-      // Stepped up by that TOTP, as ending another of its sessions asks.
-      sessionCookie: await createTestSession(inviteeUser, { steppedUpVia: 'totp' }),
-      otherSessionId: (await insertTestSession(inviteeUser)).id,
       invitationId: invitation.inactiveMembership.id,
       tokenId: invitation.token.id,
       invitationCookie: invitation.invitationCookie,
@@ -140,22 +106,8 @@ describe('Secret columns in responses', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  // In order: later cases revoke or roll what earlier ones listed and created.
+  // In order: the roll reads the key the first case created.
   const cases: Case[] = [
-    {
-      route: 'GET /auth/me',
-      tables: ['sessions', 'totps'],
-      send: () => rawJsonRequest('/auth/me', invitee.sessionCookie),
-      status: 200,
-      shows: () => [invitee.otherSessionId],
-    },
-    {
-      route: 'POST /auth/sessions:revoke',
-      tables: ['sessions'],
-      send: () => rawJsonRequest('/auth/sessions:revoke', invitee.sessionCookie, { method: 'POST', body: { ids: [invitee.otherSessionId] } }),
-      status: 200,
-      shows: () => [invitee.otherSessionId],
-    },
     {
       route: 'POST service-accounts',
       tables: ['api_keys'],
@@ -172,13 +124,6 @@ describe('Secret columns in responses', async () => {
       shows: () => [serviceAccountId, apiKeyId],
     },
     {
-      route: 'GET service-accounts/{serviceAccountId}/api-keys',
-      tables: ['api_keys'],
-      send: () => rawJsonRequest(`${serviceAccounts()}/${serviceAccountId}/api-keys`, admin.sessionCookie),
-      status: 200,
-      shows: () => [apiKeyId],
-    },
-    {
       route: 'POST service-accounts/{serviceAccountId}/api-keys',
       tables: ['api_keys'],
       send: () =>
@@ -187,27 +132,6 @@ describe('Secret columns in responses', async () => {
         }),
       status: 201,
       shows: () => [rolledKeyId],
-    },
-    {
-      route: 'POST service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke',
-      tables: ['api_keys'],
-      send: () => rawJsonRequest(`${serviceAccounts()}/${serviceAccountId}/api-keys/${apiKeyId}:revoke`, admin.sessionCookie, { method: 'POST' }),
-      status: 200,
-      shows: () => [apiKeyId],
-    },
-    {
-      route: 'GET organizations/{organizationId}/connections',
-      tables: ['connections'],
-      send: () => rawJsonRequest(`/tenants/${organization.tenantId}/organizations/${organization.id}/connections`, admin.sessionCookie),
-      status: 200,
-      shows: () => [ltiConnectionId],
-    },
-    {
-      route: 'GET /me/invitations',
-      tables: ['tokens'],
-      send: () => rawJsonRequest('/me/invitations', invitee.sessionCookie),
-      status: 200,
-      shows: () => [invitee.invitationId],
     },
     {
       route: 'GET /auth/token/invitation/{id}',
@@ -239,12 +163,6 @@ describe('Secret columns in responses', async () => {
       Object.values(stored)
         .flat()
         .filter((secret) => text.includes(secret)),
-    ).toEqual([]);
-    expect(
-      keysNamed(
-        body,
-        tables.flatMap((table) => secretColumns[table]),
-      ),
     ).toEqual([]);
   });
 });

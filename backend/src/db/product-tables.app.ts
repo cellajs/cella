@@ -1,7 +1,7 @@
 import type { ProductEntityType } from 'shared';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
-import type { AppPartitionConfig, ResolvableTable, SweepRule } from '#/tables';
+import type { AppPartitionConfig, ResolvableTable, RuntimePrivilege, SweepRule } from '#/tables';
 
 /**
  * Product tables by type as lazy getters (pinned; apps list theirs): the product half of the
@@ -19,20 +19,27 @@ export const productTables = { attachment: () => attachmentsTable, bundle: () =>
 /** App tables to convert to range partitions; merged after cella's own entries in the partition migration. */
 export const appPartitionConfigs: AppPartitionConfig[] = [];
 
-/** App tables outside RLS that runtime_role may read and write (application-layer guards), merged into the RLS migration grants. */
-export const appFullCrudTables: string[] = [];
-
-/** App tables outside RLS that runtime_role may only read, merged into the RLS migration grants. */
-export const appReadOnlyTables: string[] = [];
+/**
+ * Privileges runtime_role holds on each app table outside RLS, merged over the template's map in the RLS migration: a
+ * table no map names gets none, and the release verify refuses a privilege beyond it. Name only what runtime code uses.
+ */
+export const appRuntimeGrants: Record<string, RuntimePrivilege[]> = {};
 
 /**
  * App tables that are no entity but hold a tenant's rows, put under RLS beside the Yjs tables: each declares the tenant
- * policy in its schema, which the verify block asserts.
+ * policy in its schema, which the verify block checks.
  */
 export const appRlsTables: string[] = [];
 
 /** App tables with a `tenant_id` column left outside RLS on purpose, each with its reason: the verify block refuses any other. */
-export const appTenantTablesOutsideRls: string[] = [];
+export const appTenantTablesOutsideRls: Record<string, string> = {};
+
+/**
+ * App tables without a `tenant_id` that have an `organization_id` or a foreign key to a table with one, each with its
+ * reason: the verify block refuses any other. A table that holds a tenant's rows takes a `tenant_id` and goes in
+ * `appRlsTables`.
+ */
+export const appTablesWithoutTenant: Record<string, string> = {};
 
 /** Regenerable app tables, merged after cella's in the UNLOGGED migration: a crash of Postgres empties them. */
 export const appUnloggedTables: string[] = [];

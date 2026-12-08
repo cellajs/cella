@@ -229,6 +229,13 @@ export const config = {
   // updates pause until it is reaped.
   singleVM: false,
 
+  /**
+   * The proxies in front of the API that each append their peer's address to `X-Forwarded-For`. The client's address is
+   * the entry this many places from the right, and at 0 the socket's peer. A header with fewer entries gives none, which
+   * no system admin allowlist matches.
+   */
+  trustedProxyHops: 0,
+
   aboutUrl: '/about',
   statusUrl: '',
   productionUrl: 'https://www.cellajs.com',
@@ -269,7 +276,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 58,
+  clientCacheVersion: 65,
 
   // Authentication
 

@@ -10,4 +10,6 @@ export const staging = {
   services: { oauth: { enabled: false } },
 
   singleVM: true,
+  // One load balancer in front, as in production.
+  trustedProxyHops: 1,
 } satisfies DeepPartial<typeof config>;

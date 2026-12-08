@@ -8,7 +8,7 @@ import { sleep } from 'shared/utils/sleep';
 import { env } from '#/env';
 import { registerAppCountMetrics } from '#/lib/app-count-metrics';
 import { healthApp } from '#/lib/health';
-import { ensureQueues, scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';
+import { scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';
 import { getBackendJobs, getBackendQueues, startDaemons } from '#/lib/module';
 import { getPgBoss, stopPgBoss } from '#/lib/pg-boss';
 import { baseLog } from '#/lib/pino';
@@ -67,7 +67,6 @@ export async function startJobsWorker(options: { port?: number; inProcess?: bool
 
   const boss = await startMaintainer();
   validateJobDeclarations((cron) => boss.previewSchedule(cron, { count: 1 }));
-  await ensureQueues(boss);
   await scheduleJobs(boss);
   await workDeclared(boss);
   // The one process per deployment reports the database's statistics and the app's totals, under the API's name when

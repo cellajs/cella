@@ -1,14 +1,13 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
-  type AccessMembership,
   appConfig,
-  bindingOf,
-  buildSubjectFromEntity,
+  type Binding,
   type ChannelIdColumns,
   checkAccess,
-  draftVisibleTo,
   hierarchy,
   type ProductEntityType,
+  productBindingOf,
+  rowToCheck,
   toColumnName,
   toTableName,
   type YjsDocScope,
@@ -19,15 +18,15 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { getTableColumnNames } from '#/modules/yjs/yjs-queries';
 import { withRlsTx } from './db';
 
-/** The user's memberships for the permission engine; the RLS-scoped transaction limits them to the active tenant. */
-async function findMemberships(tx: Tx, userId: string): Promise<AccessMembership[]> {
+/** The user's memberships in the tenant, for the permission engine. */
+async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; tenantId: string }): Promise<Binding[]> {
   return tx
     .select({ channelType: membershipsTable.channelType, channelId: membershipsTable.channelId, role: membershipsTable.role })
     .from(membershipsTable)
-    .where(eq(membershipsTable.userId, userId));
+    .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)));
 }
 
-/** Entity row carrying just the ancestor scope and ownership columns the permission engine needs. */
+/** Entity row carrying just the ancestor id and ownership columns the permission engine needs. */
 type EntityScopeRow = Partial<ChannelIdColumns> & {
   id: string;
   tenantId: string;
@@ -46,14 +45,14 @@ async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: 
   const existing = await getTableColumnNames({ var: { db: tx } }, { table });
   if (!existing.has('id')) return null;
 
-  // Every product table holds its tenant and organization NOT NULL. Of the other keys the permission engine may read, an
-  // absent `publishedAt` column counts as published, and `deletedAt` tells a soft-deleted row under a read that includes them.
+  // Every product table holds its tenant and organization NOT NULL. Of the other keys the permission engine may read,
+  // `publishedAt` exists on a type that declares drafts, and `deletedAt` tells a soft-deleted row under a read that includes them.
   const candidateKeys = ['createdBy', 'publishedAt', 'deletedAt'];
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
   }
-  // A row of a bound type whose binding column is not read is refused: a bound row is not edited through the relay.
-  const binding = bindingOf(entityType);
+  // A row of a bound type whose host column is not read is refused: a bound row is not edited through the relay.
+  const binding = productBindingOf(entityType);
   if (binding) candidateKeys.push(binding.column);
   const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
 
@@ -64,20 +63,25 @@ async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: 
   return rows[0] ?? null;
 }
 
-/** Whether the row's home channel, its deepest non-null ancestor, is archived. A row homed in the organization never is. */
-async function isHomeArchived(tx: Tx, entityType: ProductEntityType, entity: EntityScopeRow): Promise<boolean> {
-  const [home] = hierarchy.resolveNonNullAncestors(entityType, entity);
-  if (!home || home.id === entity.organizationId) return false;
-  const { rows } = await tx.execute<{ archived: boolean }>(sql`SELECT archived FROM ${channelTables[home.type]()} WHERE id = ${home.id} LIMIT 1`);
-  return rows[0]?.archived === true;
+/** Whether a channel the row is homed in or below is archived. The organization never is. */
+async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: EntityScopeRow): Promise<boolean> {
+  for (const ancestor of hierarchy.resolveNonNullAncestors(entityType, entity)) {
+    if (ancestor.id === entity.organizationId) continue;
+    const { rows } = await tx.execute<{ archived: boolean }>(
+      sql`SELECT archived FROM ${channelTables[ancestor.type]()} WHERE id = ${ancestor.id} LIMIT 1`,
+    );
+    if (rows[0]?.archived === true) return true;
+  }
+  return false;
 }
 
 /** The verdict on a socket: the document's scope, as its entity row states it; `denied` (4003); or `deleted` (4410). */
 export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted';
 
 /**
- * Authorizes a user to edit the document a token asks for, as the backend's `getValidProduct(update)` does: one
- * RLS-scoped transaction reads the entity row and the user's memberships, then the shared permission engine decides.
+ * Authorizes a user to edit the document a token asks for, as the backend's `getValidProduct(update)` does: one tenant
+ * transaction reads the entity row under the tenant policy and the user's memberships, which no policy covers and the
+ * query filters by tenant, then the shared permission engine decides.
  * The document's scope comes from the row, never the token: the result is the scope the session, its stored rows and
  * the materialize write use.
  *
@@ -85,33 +89,34 @@ export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted
  * - `deleted`: the row is soft-deleted and the user may update it, or no row exists in the token's tenant. The token
  *   proves the user could update the entity within its lifetime, so a missing row was deleted.
  * - `denied`: a row in another tenant or organization than the token names, a draft the user did not author, a row
- *   homed in an archived channel, or a row the user may not update, deleted or not, so the close code tells no one
- *   without access that an entity exists.
+ *   homed in or below an archived channel, or a row the user may not update, deleted or not. The close code tells no
+ *   one without access that an entity exists.
  *
- * @throws MissingAncestorError if the resolved entity is missing a required ancestor scope.
+ * @throws MissingAncestorError if the resolved entity is missing a required ancestor id.
  */
 export async function authorizeDocument(userId: string, requested: YjsDocScope): Promise<DocumentAuthorization> {
   const { entityType } = requested;
   return withRlsTx(
     requested.tenantId,
     async (tx): Promise<DocumentAuthorization> => {
-      const [entity, memberships] = await Promise.all([findEntityScope(tx, entityType, requested.entityId), findMemberships(tx, userId)]);
+      const [entity, memberships] = await Promise.all([
+        findEntityScope(tx, entityType, requested.entityId),
+        findMemberships(tx, { userId, tenantId: requested.tenantId }),
+      ]);
 
       if (!entity) return 'deleted';
       // Defense in depth: RLS limits the read to the token's tenant, which a superuser connection would not.
       if (entity.tenantId !== requested.tenantId) return 'denied';
       if (entity.organizationId !== requested.organizationId) return 'denied';
 
-      // Unpublished drafts are editable by their author alone: a lifecycle veto ahead of the engine, which has no draft vocabulary.
-      if (!draftVisibleTo(entity, userId)) return 'denied';
-      // An archived channel closes the products homed in it, as `archiveVeto` does for the API.
-      if (await isHomeArchived(tx, entityType, entity)) return 'denied';
+      // An archived channel closes the products homed in it or below, as `archiveCloses` does for the API.
+      if (await isUnderArchive(tx, entityType, entity)) return 'denied';
 
-      // The row itself goes into the subject: without it, every row-derived grant ('own', public read) fails closed.
-      const subject = buildSubjectFromEntity(entityType, entity);
+      // The row itself goes in as `fields`: without it, every row-derived grant ('own') fails closed.
+      const row = rowToCheck(entityType, entity);
 
       // Collaborative editing confers no system-admin bypass, matching the backend materialize endpoint.
-      const { allowed } = checkAccess({ actorId: userId, isSystemAdmin: false, memberships, scopes: null }, 'update', subject);
+      const { allowed } = checkAccess({ actorId: userId, isSystemAdmin: false, bindings: memberships, scopes: null }, 'update', row);
       if (!allowed) return 'denied';
       if (entity.deletedAt) return 'deleted';
 

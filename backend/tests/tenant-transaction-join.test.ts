@@ -2,8 +2,9 @@ import { sql } from 'drizzle-orm';
 import { nanoidTenant } from 'shared/utils/nanoid';
 import { describe, expect, it } from 'vitest';
 import type { ActorContext } from '#/core/context';
-import type { DbOrTx } from '#/db/db';
+import { baseDb, type DbOrTx } from '#/db/db';
 import { tenantContext, tenantContextById, tenantRead, tenantReadById } from '#/db/tenant-context';
+import { writeTransaction } from '#/db/write-transaction';
 
 // requestTransaction reads only `var.db` and `var.tenantId`; the rest of a request context is absent (test mock).
 const ctxWith = (db: DbOrTx, tenantId: string) => ({ var: { db, tenantId } }) as unknown as ActorContext;
@@ -50,6 +51,14 @@ describe('joining an open tenant transaction', () => {
       await expect(tenantContext(ctx, async () => {})).rejects.toThrow('read only');
       // The refusals left the outer transaction usable.
       expect(await includeDeletedSetting(outerTx)).toBe('false');
+    });
+  });
+
+  it('refuses a request inside a transaction no tenant helper opened', async () => {
+    const tenantId = nanoidTenant();
+    await writeTransaction({ var: { db: baseDb } }, async ({ var: { db } }) => {
+      await expect(tenantRead(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
+      await expect(tenantContext(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
     });
   });
 

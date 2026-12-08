@@ -33,7 +33,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete users',
     description:
-      "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user comes back in `rejectedIds`.",
+      "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
     request: { body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
   }),

@@ -9,11 +9,21 @@ import { transformGithubUserData } from '#/modules/auth/flows/oauth/helpers/tran
 import { requestsTable } from '#/modules/requests/requests-db';
 import { accountExistsEmail, magicLinkEmail, requestResponseEmail } from '../../emails';
 import { defaultHeaders } from '../fixtures';
-import { adminDb, authCookie, createTestOrganization, createTestUser, insertTestSession, insertTestToken, mailsTo, waitForMail } from '../helpers';
+import {
+  adminDb,
+  authCookie,
+  createTestOrganization,
+  createTestUser,
+  insertPasskey,
+  insertTestSession,
+  insertTestToken,
+  mailsTo,
+  waitForMail,
+} from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, insertPasskey, passkeyChallenge } from './helpers';
+import { clearSecurityTestData, passkeyChallenge } from './helpers';
 
 // GitHub's code exchange succeeds, and its profile is the one each test hands `transformGithubUserData`.
 vi.mock('#/modules/auth/flows/oauth/helpers/providers', async (importOriginal) => ({

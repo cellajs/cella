@@ -44,8 +44,6 @@ type RangeFetch = (request: {
   tenantId: string;
   channelId?: string;
   query: SeqRange & { maxPageSize: number };
-  /** The `rangeKey` of the change frame that announced the range, for the list request's `x-range-key` header. */
-  rangeKey?: string;
 }) => Promise<{ results: ItemData[]; totalSize: number }>;
 
 /** Registry decoupling entity modules from stream handlers: modules register keys at load time, stream/cache code looks them up by entityType. */
@@ -58,7 +56,7 @@ const sentinelHome = '__home__';
 const sentinelId = '__id__';
 
 /** Validates key builders against the list and detail shapes live routing requires, so a malformed custom key fails at startup and not during sync. */
-function assertKeyContract(entityType: EntityType, keys: EntityQueryKeys): void {
+function validateKeyContract(entityType: EntityType, keys: EntityQueryKeys): void {
   const carries = (key: readonly unknown[], id: string) =>
     key.some((segment) => segment === id || (segment != null && typeof segment === 'object' && Object.values(segment).includes(id)));
   const fail = (builder: string, requirement: string): never => {
@@ -82,7 +80,7 @@ function assertKeyContract(entityType: EntityType, keys: EntityQueryKeys): void 
 
 /** Canonical list data must use home keys, because live sync placement and channel observation derive from that shape; hand-written keys fail validation. */
 export function registerEntityQueryKeys(entityType: EntityType, keys: EntityQueryKeys, rangeFetch?: RangeFetch): void {
-  assertKeyContract(entityType, keys);
+  validateKeyContract(entityType, keys);
   entityQueryKeysRegistry.set(entityType, keys);
   if (rangeFetch) rangeFetchRegistry.set(entityType, rangeFetch);
 }

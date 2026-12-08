@@ -141,6 +141,26 @@ describe('Upload visibility', async () => {
       }
     });
 
+    it('must not sign an upload into any organization, or a system upload, for a system admin without a factor step-up', async () => {
+      const admin = await createSystemAdminUser('upload-stale-sysadmin@security-test.com');
+      // Past the ten-minute window: the passkey sign-in no longer proves the session.
+      const stale = await createTestSession(admin, { ageMs: 11 * 60 * 1000 });
+      const queries = [
+        { templateId: 'attachment', organizationId: tenant.organization.id },
+        { templateId: 'thumbnail', organizationId: tenant.organization.id },
+        ...systemQueries(),
+      ];
+
+      for (const query of queries) {
+        const { status, body } = await requestToken(query, stale);
+        await expectRefusal({ status, body }, 403, 'step_up_required');
+      }
+      // Positive control: a passkey sign-in within the window signs under the organization, where the admin is no member.
+      const fresh = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, await createTestSession(admin));
+      expect(fresh.status).toBe(200);
+      expect(fresh.body.sub).toBe(`${tenant.organization.id}/${admin.id}`);
+    });
+
     it('gives a system admin a public, re-encoded upload under the system prefix (positive control)', async () => {
       const admin = await createSystemAdminUser('upload-visibility-sysadmin@security-test.com');
       const cookie = await createTestSession(admin);

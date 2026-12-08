@@ -13,6 +13,7 @@ import {
 } from 'sdk';
 import { appConfig } from 'shared';
 import { ApiError } from '~/lib/api';
+import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { requestsSearchDefaults } from '~/modules/requests/search-params-schemas';
 import { cacheRemove, cacheUpdate } from '~/query/basic/cache-mutations';
@@ -64,7 +65,7 @@ export const useCreateRequestMutation = () =>
 export const useSendApprovalInviteMutation = () =>
   useMutation<InviteUsersResponse, ApiError, Request[]>({
     mutationKey: requestsKeys.approve,
-    mutationFn: (requests) => inviteUsers({ body: { emails: requests.map(({ email }) => email) } }),
+    mutationFn: (requests) => withStepUp(() => inviteUsers({ body: { emails: requests.map(({ email }) => email) } })),
     onSuccess: (_, requests) => {
       const invited = requests.map((request) => ({ ...request, invited: true }));
       cacheUpdate(requestsKeys.table.base, invited);
@@ -77,7 +78,7 @@ export const useDeleteRequestMutation = () =>
     mutationKey: requestsKeys.delete,
     mutationFn: async (requests) => {
       const ids = requests.map(({ id }) => id);
-      await batchDeleteRequests({ body: { ids } });
+      await withStepUp(() => batchDeleteRequests({ body: { ids } }));
     },
     onSuccess: (_, requests) => cacheRemove(requestsKeys.table.base, requests),
   });

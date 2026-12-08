@@ -1,41 +1,41 @@
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
-import type { AccessMembership, SubjectForPermission } from './types.ts';
+import type { Binding, RowToCheck } from './types.ts';
 
 /**
- * Refuses a subject whose entity type `entityGuards` does not know, or whose id is blank. The engine passes its own
- * hierarchy, possibly synthetic, so a subject whose entity type exists only in a fixture still validates.
- * @throws Error naming `Subject[index]`
+ * Refuses a row to check whose entity type `entityGuards` does not know, or whose id is blank. The engine passes its
+ * own hierarchy, possibly synthetic: a row whose entity type exists only in a fixture still validates.
+ * @throws Error naming `Row[index]`
  */
-export const validateSubject = (subject: SubjectForPermission, index: number | undefined, entityGuards: Pick<EntityHierarchy, 'getKind'>): void => {
-  const prefix = index !== undefined ? `Subject[${index}]` : 'Subject';
+export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityGuards: Pick<EntityHierarchy, 'getKind'>): void => {
+  const prefix = index !== undefined ? `Row[${index}]` : 'Row';
 
-  if (!subject.entityType) {
+  if (!row.entityType) {
     throw new Error(`[Permission] ${prefix} missing entityType`);
   }
 
-  if (!entityGuards.getKind(subject.entityType)) {
-    throw new Error(`[Permission] ${prefix} has invalid entityType: ${subject.entityType}`);
+  if (!entityGuards.getKind(row.entityType)) {
+    throw new Error(`[Permission] ${prefix} has invalid entityType: ${row.entityType}`);
   }
 
-  if (subject.id !== undefined && (typeof subject.id !== 'string' || subject.id.trim() === '')) {
+  if (row.id !== undefined && (typeof row.id !== 'string' || row.id.trim() === '')) {
     throw new Error(`[Permission] ${prefix} invalid id`);
   }
 };
 
 /**
- * Refuses a membership the engine cannot index: one without a `channelType`, a string `role` or a `channelId`.
- * @throws Error naming `Membership[index]`
+ * Refuses a binding the engine cannot index: one without a `channelType`, a string `role` or a `channelId`.
+ * @throws Error naming `Binding[index]`
  */
-export const validateMembership = <T extends AccessMembership>(membership: T, index: number): void => {
-  if (!membership.channelType) {
-    throw new Error(`[Permission] Membership[${index}] missing channelType`);
+export const validateBinding = <T extends Binding>(binding: T, index: number): void => {
+  if (!binding.channelType) {
+    throw new Error(`[Permission] Binding[${index}] missing channelType`);
   }
 
-  if (!membership.role || typeof membership.role !== 'string') {
-    throw new Error(`[Permission] Membership[${index}] missing or invalid role`);
+  if (!binding.role || typeof binding.role !== 'string') {
+    throw new Error(`[Permission] Binding[${index}] missing or invalid role`);
   }
 
-  if (!membership.channelId) {
-    throw new Error(`[Permission] Membership[${index}] missing channelId`);
+  if (!binding.channelId) {
+    throw new Error(`[Permission] Binding[${index}] missing channelId`);
   }
 };

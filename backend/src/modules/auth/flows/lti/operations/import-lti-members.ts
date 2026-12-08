@@ -22,8 +22,10 @@ import { findConnectionById, holdConnection } from '#/modules/connections/connec
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
+import { archiveClosesJoin } from '#/permissions/archive';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -85,7 +87,7 @@ const forgetsAddress = new Set<LtiImportIssue>(['scope_not_granted', 'members_re
  * held before and this one leaves out or names inactive (`endUnlistedLtiMemberships`). Run twice, or beside a launch
  * of a listed person, it makes one account per person. A person who needs a seat while the member limit leaves none
  * is left out. An inactive connection or tenant,
- * or a channel that is archived or gone, ends it at once. A deleted connection ends it before the next person, without
+ * or a channel that is gone, archived or below an archived one, ends it at once. A deleted connection ends it before the next person, without
  * an error and unrecorded. An aborted `signal` ends it before the next page or person. A refusal of the scope or the
  * member list forgets the membership address, which the next launch that names it stores again.
  * @throws What fails after the connection's service account is known, such as a failed read or an abort: recorded as
@@ -104,10 +106,10 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
     const [tenant, organization, channel] = await Promise.all([
       findTenant(dbCtx, { where: eq(tenantsTable.id, connection.tenantId) }),
       findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId }),
-      resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId }),
+      resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, tenantId: connection.tenantId }),
     ]);
-    // Joining an archived channel is a create inside it, which an archive refuses.
-    if (connection.status !== 'active' || tenant?.status !== 'active' || !organization || !channel || channel.archived) return record(0, 'inactive');
+    if (connection.status !== 'active' || !tenant || tenantRefusal(tenant) || !organization || !channel || (await archiveClosesJoin(dbCtx, channel)))
+      return record(0, 'inactive');
 
     const readFrom = getIsoDate();
     const read = await readLtiMembers(connection, context.membershipsUrl, options);

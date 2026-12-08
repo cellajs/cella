@@ -1,13 +1,35 @@
 import { getColumns, getTableName, type Table } from 'drizzle-orm';
-import { type SecretColumnsOf, type ServerOnlyColumn, secretColumnsOf, serverOnlyColumns } from '#/db/secret-columns';
+import {
+  type SecretColumnsOf,
+  type ServerOnlyColumn,
+  type SpreadSecretColumn,
+  secretColumnsOf,
+  serverOnlyColumns,
+  spreadSecretColumns,
+} from '#/db/secret-columns';
 
-/** The columns of a table no response carries: its `secretColumns` and the `serverOnlyColumns` it has. */
-export type UnservedColumnsOf<T extends Table> = SecretColumnsOf<T['_']['name']> | Extract<keyof T['_']['columns'], ServerOnlyColumn>;
+/** The secret columns of a table: its `secretColumns` and the `spreadSecretColumns` it has. */
+export type SecretColumnsIn<T extends Table> = SecretColumnsOf<T['_']['name']> | Extract<keyof T['_']['columns'], SpreadSecretColumn>;
+
+/** The columns of a table no response carries: its secret columns and the `serverOnlyColumns` it has. */
+export type UnservedColumnsOf<T extends Table> = SecretColumnsIn<T> | Extract<keyof T['_']['columns'], ServerOnlyColumn>;
+
+/** The runtime twin of `SecretColumnsIn`. */
+const secretColumnsIn = (table: Table): string[] => {
+  const columns = getColumns(table);
+  return [...secretColumnsOf(getTableName(table)), ...spreadSecretColumns.filter((key) => key in columns)];
+};
 
 /** The runtime twin of `UnservedColumnsOf`. */
 export const unservedColumnsOf = (table: Table): string[] => {
   const columns = getColumns(table);
-  return [...secretColumnsOf(getTableName(table)), ...serverOnlyColumns.filter((key) => key in columns)];
+  return [...secretColumnsIn(table), ...serverOnlyColumns.filter((key) => key in columns)];
+};
+
+/** `row` less the keys in `columns`, typed by the caller. */
+const omitColumns = (row: object, columns: string[]) => {
+  const omitted = new Set(columns);
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !omitted.has(key)));
 };
 
 type ServedColumns<T extends Table> = Omit<T['_']['columns'], UnservedColumnsOf<T>>;
@@ -23,8 +45,11 @@ export const servedColumns = <T extends Table>(table: T): ServedColumns<T> => {
 };
 
 /** `servedColumns` for a row the server read or wrote whole for its own use: the row less those columns, before it answers. */
-export const servedRow = <T extends Table, R extends object>(table: T, row: R): Omit<R, UnservedColumnsOf<T>> => {
-  const unserved = new Set(unservedColumnsOf(table));
+export const servedRow = <T extends Table, R extends object>(table: T, row: R): Omit<R, UnservedColumnsOf<T>> =>
   // Cast: as in `servedColumns`.
-  return Object.fromEntries(Object.entries(row).filter(([key]) => !unserved.has(key))) as Omit<R, UnservedColumnsOf<T>>;
-};
+  omitColumns(row, unservedColumnsOf(table)) as Omit<R, UnservedColumnsOf<T>>;
+
+/** A row of `table` less its secret columns, for code inside the server that has no use for them, such as a mutation handler. */
+export const withoutSecretColumns = <T extends Table, R extends object>(table: T, row: R): Omit<R, SecretColumnsIn<T>> =>
+  // Cast: as in `servedColumns`.
+  omitColumns(row, secretColumnsIn(table)) as Omit<R, SecretColumnsIn<T>>;

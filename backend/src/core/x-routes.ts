@@ -1,7 +1,8 @@
 import { createRoute, type z } from '@hono/zod-openapi';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
 import type { Env } from '#/core/context';
+import { AppError } from '#/core/error';
 import { appGateExceptions } from '#/core/gate-exceptions.app';
 import {
   collectExtensionMiddleware,
@@ -15,15 +16,23 @@ import {
   type XRouteProps,
 } from '#/core/openapi-extensions';
 import { toKebabCase } from '#/core/openapi-helpers';
-import { recordCustomVerb, recordDocumentedErrors, recordPatchBody } from '#/core/openapi-validation';
+import {
+  checksAuthoringRules,
+  recordCustomVerb,
+  recordDocumentedErrors,
+  recordPatchBody,
+  recordResponseSchemas,
+  undeclaredResponseMembers,
+} from '#/core/openapi-validation';
 import { preconditionHeaders, preconditionResponses, preconditionsMiddleware, preconditionTarget } from '#/core/preconditions';
-import { anonymousGate } from '#/middlewares/anonymous-gate';
-import { configSwitchGate } from '#/middlewares/config-switch';
+import { configSwitchMiddleware } from '#/middlewares/config-switch';
+import { anonymousGuard } from '#/middlewares/guard/anonymous-guard';
+import { scopeGuard } from '#/middlewares/guard/scope-guard';
 import { readLimiter } from '#/middlewares/rate-limiter/limiters';
 import { type ErrorCode, sharedErrorResponses } from '#/schemas/error-response-schemas';
 
 /**
- * A route that answers 302 or 303 is a browser navigation: whatever refuses the request, the switch gate, a guard, a
+ * A route that answers 302 or 303 is a browser navigation: whatever refuses the request, the config switch, a guard, a
  * limiter or the handler, answers with a redirect to the error page (`appErrorHandler`). Set before anything can
  * refuse; a handler may point it elsewhere.
  */
@@ -38,14 +47,35 @@ const operationMiddleware =
   async (ctx, next) => {
     ctx.set('operationId', operationId);
     await next();
+    if (checksAuthoringRules) await requireDeclaredResponse(ctx, operationId);
   };
+
+/**
+ * Holds a 2xx JSON answer to its route's response schema where routes are written and tested. A range answer the cache
+ * kept (`X-Range-Answer`) was held to it when its first reader got it.
+ * @throws AppError 500 `server_error` naming the members the schema does not declare.
+ */
+const requireDeclaredResponse = async (ctx: Context<Env>, operationId: string) => {
+  const { res } = ctx;
+  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Answer')) return;
+  if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
+  const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
+  if (message) throw new AppError(500, 'server_error', 'error', { message });
+};
 
 type RouteOptions = Parameters<typeof createRoute>[0] & XRouteProps & { operationId: string };
 
 /** A session is never narrowed, so of a route's security schemes only the key and the token carry its scope. */
 const scopedSchemes = new Set(['apiKey', 'oauth2']);
-const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): SecurityRequirement =>
-  Object.fromEntries(Object.entries(requirement).map(([scheme, held]) => [scheme, scopedSchemes.has(scheme) ? scopes : held]));
+const takesKeyOrToken = (requirement: SecurityRequirement) => Object.keys(requirement).some((scheme) => scopedSchemes.has(scheme));
+
+/** A key's or token's requirement once per scope: the scopes of a list are alternatives, as OpenAPI reads requirements. */
+const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): SecurityRequirement[] =>
+  takesKeyOrToken(requirement)
+    ? scopes.map((scope) =>
+        Object.fromEntries(Object.entries(requirement).map(([scheme, held]) => [scheme, scopedSchemes.has(scheme) ? [scope] : held])),
+      )
+    : [requirement];
 
 /**
  * The route `createXRoute` makes of a config: its own responses plus the shared error responses for the statuses it
@@ -56,13 +86,10 @@ type XRoute<R extends Draft> = ReturnType<
   typeof createRoute<R['path'], Omit<R, ExtensionPropId> & { responses: Omit<typeof sharedErrorResponses, keyof R['responses']> }>
 >;
 
-/**
- * Refuses a route at load where a guard reads context (`requires`) that no guard before it provides.
- * @returns The context the chain's guards provide.
- */
-const assertGuardOrder = (route: string, xMiddlewares: XMiddlewareHandler[]): Set<GuardContext> => {
+/** Refuses a route at load where a guard, a cache or a limiter reads context (`requires`) that no guard before it provides. */
+const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
   const provided = new Set<GuardContext>();
-  for (const mw of xMiddlewares) {
+  for (const mw of chain) {
     const missing = mw.__requires?.filter((key) => !provided.has(key)) ?? [];
     if (missing.length) {
       throw new Error(
@@ -71,7 +98,6 @@ const assertGuardOrder = (route: string, xMiddlewares: XMiddlewareHandler[]): Se
     }
     for (const key of mw.__provides ?? []) provided.add(key);
   }
-  return provided;
 };
 
 /**
@@ -113,7 +139,7 @@ const namesVerb = (operationId: string, verb: string) => {
  * `.well-known` aside); a custom method is the last segment `/~verb`, a kebab-case verb on a `post` or a bodiless `get`,
  * and its operationId leads with the verb.
  */
-const assertRouteShape = (route: string, { method, path, operationId, request }: RouteOptions) => {
+const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOptions) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
   };
@@ -151,7 +177,7 @@ const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
  * it: the mount path must start with a literal segment, and so must each route of an app mounted at `/`.
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
-export const assertMountPath = (path: string, routePaths: string[]) => {
+export const validateMountPath = (path: string, routePaths: string[]) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] The mount path ${path}: ${problem}`);
   };
@@ -178,7 +204,7 @@ const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof shared
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
 
 /** The error statuses a route's chain answers with before its handler, each with what answers it. */
-const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], preconditioned: boolean, gated: boolean): Map<ErrorCode, string> => {
+const chainErrors = (config: RouteOptions, chain: XMiddlewareHandler[]): Map<ErrorCode, string> => {
   const owners = new Map<ErrorCode, string>();
   const claim = (code: ErrorCode, owner: string) => {
     if (!owners.has(code)) owners.set(code, owner);
@@ -188,23 +214,30 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
     claim(413, 'the body limit');
     claim(415, 'request validation');
   }
-  if (preconditioned) for (const code of [400, 412] as const) claim(code, 'the preconditions');
-  for (const mw of xMiddlewares) for (const code of mw.__errors ?? []) claim(code, mw.name);
-  if (gated) claim(403, 'the anonymous gate');
+  for (const mw of chain) for (const code of mw.__errors ?? []) claim(code, mw.name);
   return owners;
 };
 
 /**
  * Wraps `createRoute` with extension middleware, documented in OpenAPI as `x-*` properties. A request passes, in this
- * order: the error page (a 302 or 303 route), the config switch gate (`xEnabledBy`), `xCache`, `xGuard` with, right after the
- * guard that authenticates the session, the anonymous gate of a user-level route that does not admit an anonymous
- * session (`xAnonymous`, documented as `x-anonymous`), `xRateLimiter`, the preconditions of a route for one channel or
- * product (`preconditionTarget`: entity tags and `If-Match`, unless the app names the route in `appGateExceptions`),
- * the route's own `middleware`, then validation and the handler. A route that is off answers before any guard shows
- * how it authenticates: the switch needs no caller.
- * `middleware` runs after the guards and may read the actor.
- * A GET route that declares no limiter takes `readLimiter`, and a limiter a guard runs itself (`limiters`) is
- * documented on every route that lists the guard.
+ * order:
+ * - the error page of a 302 or 303 route;
+ * - the config switch (`xEnabledBy`), which needs no caller: a route that is off answers before any guard shows how it
+ *   authenticates;
+ * - the first guard of `xGuard`, which proves who acts or is `publicGuard`, and whose `security` is the route's;
+ * - the guards the route's declarations derive, which no route lists: `anonymousGuard` on a user-level route that does
+ *   not admit an anonymous session (`xAnonymous`, documented as `x-anonymous`), `scopeGuard` on a route a key or token
+ *   reaches;
+ * - the other guards of `xGuard`, then `xCache`, then `xRateLimiter`, where a GET route that declares no limiter takes
+ *   `readLimiter`;
+ * - the preconditions of a route for one channel or product (`preconditionTarget`: entity tags and `If-Match`, unless
+ *   the app names the route in `appGateExceptions`);
+ * - the route's own `middleware`, which may read the actor, then validation and the handler.
+ *
+ * A cache hit answers ahead of the route's own `middleware`, its preconditions and validation: a route that declares
+ * `xCache` beside either of the first two is refused at load. So is a route where a guard, a cache or a limiter reads
+ * context (`requires`) that no guard before it provides. A limiter a guard runs itself (`limiters`) is documented on
+ * every route that lists the guard.
  * The route documents the error statuses its chain answers with (`chainErrors`) beside its own responses, where
  * `errors()` lists what the handler throws; a status the route declares keeps the route's own response. `errors()` of
  * a status the chain already answers is refused at load: every listed status has one owner. The error handler
@@ -213,43 +246,70 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
  */
 export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'path'> & { path: P }>(config: R): XRoute<R> => {
   const route = `${config.operationId} (${config.method} ${config.path})`;
-  assertRouteShape(route, config);
+  validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
   if (verb) recordCustomVerb(verb);
   const patchMedia = config.method === 'patch' ? config.request?.body?.content['application/json'] : undefined;
   if (patchMedia && 'schema' in patchMedia) recordPatchBody(config.operationId, patchMedia.schema);
   // A read declares a limiter only where its own budget differs from the read pace.
   const limited = config.method === 'get' && !config.xRateLimiter?.length ? { ...config, xRateLimiter: [readLimiter] } : config;
-  const extensionMiddleware = collectExtensionMiddleware(limited);
+  const [authGuard, ...listed] = collectExtensionMiddleware(limited);
   const existing = [config.middleware ?? []].flat();
   const target = Object.hasOwn(appGateExceptions.routesWithoutPreconditions, config.operationId) ? undefined : preconditionTarget(config);
+  if (config.xCache?.length && (existing.length > 0 || target)) {
+    const [skipped, fix] =
+      existing.length > 0
+        ? ['its own middleware', 'move that check into xGuard, which runs ahead of xCache, or drop xCache']
+        : ['its precondition check (ETag and If-Match)', 'drop xCache from a route for one entity'];
+    throw new Error(`[routes] ${route}: xCache answers a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
+  }
 
-  // The operation name first, then the error page, so every refusal finds both, the switch gate's included.
-  const operation = [operationMiddleware(config.operationId)];
-  const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
-  const switchGate = config.xEnabledBy ? [configSwitchGate(config.xEnabledBy)] : [];
+  if (!authGuard?.__provides?.some((key) => key === 'actor' || key === 'public')) {
+    throw new Error(
+      `[routes] ${route}: xGuard does not start with a guard that proves who acts. Start it with one that authenticates, or with publicGuard for a route anyone may call.`,
+    );
+  }
+  // Security follows the first guard: it authenticates or admits anyone.
+  const guardSecurity = authGuard.__security;
+  if (!guardSecurity) throw new Error(`[routes] ${route}: ${authGuard.name} declares no schemes it accepts. Give its xMiddleware a security.`);
+  const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
+  const scopes = declared ? [declared].flat() : [];
+  // The guard decides who reaches the route, whatever its own security documents.
+  const keyReachable = guardSecurity.some(takesKeyOrToken);
+  if (keyReachable && !scopes.length) {
+    throw new Error(`[routes] ${route}: an API key or access token reaches it, but it declares no scope. Give it xScope, or xTool for an MCP tool.`);
+  }
+
+  // An anonymous session and a key or token outside the route's scopes are refused for what they are, ahead of the guards after the first.
+  const provided = new Set(config.xGuard.flatMap((guard) => guard.__provides ?? []));
+  const derived = [
+    ...(keepsAnonymousOut(route, provided, config.xAnonymous === true) ? [anonymousGuard] : []),
+    ...(keyReachable ? [scopeGuard(scopes)] : []),
+  ];
+  const configSwitch = config.xEnabledBy ? [configSwitchMiddleware(config.xEnabledBy)] : [];
   const preconditions = target ? [preconditionsMiddleware(target)] : [];
-  const isMarked = (mw: MiddlewareHandler<Env>): mw is XMiddlewareHandler => '__extensionType' in mw && typeof mw.__extensionType === 'string';
+  // Everything that can refuse the request ahead of validation, in the order it runs.
+  const chain = [...configSwitch, authGuard, ...derived, ...listed, ...preconditions, ...existing];
+  const isMarked = (mw: MiddlewareHandler<Env>): mw is XMiddlewareHandler => '__extensionType' in mw;
+  // The document lists each marked member with its errors and, after a guard, the limiters it runs itself.
+  const xMiddlewares = chain.filter(isMarked).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
+  validateGuardOrder(route, xMiddlewares);
 
-  // Each marked middleware, then the limiters a guard runs itself, so the document lists them and their errors.
-  const xMiddlewares = [...switchGate, ...extensionMiddleware, ...existing.filter(isMarked)].flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
-  const provided = assertGuardOrder(route, xMiddlewares);
-  const gated = keepsAnonymousOut(route, provided, config.xAnonymous === true);
-  // An anonymous session is refused for what it is: the gate follows the guard that authenticates the session, ahead of any guard after it.
-  const gateAt = extensionMiddleware.findIndex((mw) => mw.__provides?.includes('actor')) + 1;
-  const guarded = gated ? [...extensionMiddleware.slice(0, gateAt), anonymousGate, ...extensionMiddleware.slice(gateAt)] : extensionMiddleware;
-  const middleware = [...operation, ...errorPage, ...switchGate, ...guarded, ...preconditions, ...existing];
+  // Every refusal finds the operation name and the error page, the config switch's included: both run first.
+  const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
+  const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain];
   const specificationExtensions = createSpecificationExtensions((key) =>
     xMiddlewares.filter((mw) => mw.__extensionType === key && mw.name).map((mw) => mw.name),
   );
 
-  const owners = chainErrors(config, xMiddlewares, !!target, gated);
+  const owners = chainErrors(config, xMiddlewares);
   for (const [code, owner] of owners) {
     if (config.responses[code] === sharedErrorResponses[code]) {
       throw new Error(`[routes] ${route}: errors(${code}) repeats the ${code} that ${owner} answers with. Drop it.`);
     }
   }
   const responses = { ...pickShared(owners.keys()), ...config.responses, ...(target && preconditionResponses(target, config.responses[200])) };
+  recordResponseSchemas(config.operationId, responses);
   recordDocumentedErrors(
     config.operationId,
     Object.keys(responses)
@@ -257,12 +317,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
       .filter((status) => status >= 400 && status < 500),
   );
 
-  // Security follows the guard: the first guard that declares schemes decides; a route with none is cookie-only.
-  const guardSecurity = xMiddlewares.find((mw) => mw.__security !== undefined)?.__security ?? [{ cookieAuth: [] }];
-  // A list's scopes share one requirement, which OpenAPI reads as all of them.
-  const declared = config.xScope ?? (config.xTool && accessScopes.required(config.xTool.entity, toolAction(config.method)));
-  const scopes = declared ? [declared].flat() : [];
-  const security = scopes.length ? guardSecurity.map((requirement) => withScopes(requirement, scopes)) : guardSecurity;
+  const security = scopes.length ? guardSecurity.flatMap((requirement) => withScopes(requirement, scopes)) : guardSecurity;
 
   // An MCP call carries the caller's access token and nothing else, so a tool route whose guards take none can never run.
   const accepted = config.security ?? security;

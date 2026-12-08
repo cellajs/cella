@@ -1,4 +1,7 @@
+import { getTableName } from 'drizzle-orm';
+import { appConfig, visitorViews } from 'shared';
 import { describe, expect, it } from 'vitest';
+import { entityTables } from '#/tables';
 import { parseMessage } from '../pipeline/parse-message';
 import { dmlMessage } from './factories';
 
@@ -21,6 +24,17 @@ describe('parseMessage strips secret columns from the row images the handlers em
 
     const deletion = parseMessage(dmlMessage('delete', 'api_keys', apiKey));
     expect(deletion?.rowData).toEqual(apiKeyOnTheWire);
+  });
+
+  const shareableTables = appConfig.productEntityTypes.filter((type) => visitorViews[type]).map((type) => getTableName(entityTables[type]));
+
+  it.each(shareableTables)('a share of a row of %s carries its mark and end, never its code or its sharer', (table) => {
+    const unshared = { id: 'r1', tenant_id: 't1', name: 'report', share_code: null, shared: false, shared_by: null, share_ends_at: null };
+    const shared = { ...unshared, share_code: '4k2v9q7m1x0b', shared: true, shared_by: 'p-owner', share_ends_at: '2027-01-01T00:00:00.000Z' };
+    const result = parseMessage(dmlMessage('update', table, shared, unshared));
+
+    expect(result?.rowData).toEqual({ id: 'r1', tenantId: 't1', name: 'report', shared: true, shareEndsAt: '2027-01-01T00:00:00.000Z' });
+    expect(result?.oldRowData).toEqual({ id: 'r1', tenantId: 't1', name: 'report', shared: false, shareEndsAt: null });
   });
 
   it('keeps a column named like a secret on a table that declares none', () => {

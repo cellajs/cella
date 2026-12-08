@@ -1,5 +1,4 @@
 import { eq, gt, inArray, sql } from 'drizzle-orm';
-import { syncBulkMarkerPrefix } from 'shared/sync/replication';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -7,7 +6,7 @@ import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
 import { recalculateCounters } from '#/modules/entities/counters-queries';
-import { syncIncidentsTable } from '#/modules/entities/sync-state-db';
+import { syncBulkMarkersTable, syncIncidentsTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName, cdcSlotName } from '../../constants';
@@ -216,9 +215,9 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     const generation = replicationState.generation;
     const rows = [attachmentRow(), attachmentRow(), attachmentRow()];
 
-    // As the migrate companion writes: the marker first, then the rows, in one transaction.
+    // As the migrate companion writes, as the owner: the marker row first, then the rows, in one transaction.
     const { target } = await cdcDb.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_logical_emit_message(true, ${syncBulkMarkerPrefix}, 'migrate:backpressure-test')`);
+      await tx.insert(syncBulkMarkersTable).values({ label: 'migrate:backpressure-test' });
       await tx.insert(attachmentsTable).values(rows);
       return (await tx.execute<{ target: string }>(sql`SELECT pg_current_wal_insert_lsn()::text AS target`)).rows[0];
     });
@@ -226,10 +225,10 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await waitFor(() => slotReached(target), 15_000, 'the slot moved past the bulk transaction');
     expect(await recordedOf(rows.map((row) => row.id))).toBe(0);
     const incidents = await cdcDb
-      .select({ reason: syncIncidentsTable.reason, error: syncIncidentsTable.error })
+      .select({ reason: syncIncidentsTable.reason, error: syncIncidentsTable.error, discardedChanges: syncIncidentsTable.discardedChanges })
       .from(syncIncidentsTable)
       .where(gt(syncIncidentsTable.createdAt, startedAt));
-    expect(incidents).toEqual([{ reason: 'bulk_write', error: 'migrate:backpressure-test' }]);
+    expect(incidents).toEqual([{ reason: 'bulk_write', error: 'migrate:backpressure-test', discardedChanges: { attachments: 3 } }]);
     expect(replicationState.generation).toBeGreaterThan(generation);
     expect(replicationState.failure).toBeNull();
   }, 30_000);

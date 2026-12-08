@@ -1,4 +1,5 @@
 import { appConfig } from 'shared';
+import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { readBudget } from 'shared/sync/sync-pace';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
 import { bulkBodyLength } from '#/middlewares/rate-limiter/helpers';
@@ -40,7 +41,7 @@ export const demoLimiter = rateLimiter('limit', 'demo', ['ip'], {
   description: 'Demos taken from each IP address a day; a browser that holds a demo gets it back without taking another.',
 });
 
-/** Share links that name nothing, per IP: what guessing channel codes runs into. A link that resolves costs nothing. */
+/** Share links that name nothing, per IP: what guessing share codes runs into. A link that resolves costs nothing. */
 export const shareLinkLimiter = rateLimiter('fail', 'shareLink', ['ip'], {
   // Under the 24-hour bucket's 100 failures: this budget's one-hour block is the one a client meets first
   limits: { points: 50, duration: 60 * 60, blockDuration: 60 * 60 },
@@ -324,6 +325,17 @@ export const yjsHttpLimiter = rateLimiter('limit', 'yjsHttp', [['actorId', 'ip']
   limits: { points: 600, duration: 60 },
   name: 'Yjs over HTTP',
   description: 'Pulls and pushes for each user, counted together.',
+});
+
+/**
+ * Yjs tokens per user, renewals included, in place of API points. A pace, in a window of one token's life: an open
+ * document renews every 40 seconds. 100 documents open at once across a user's tabs take at most 300 tokens in it, and
+ * the rest covers their reconnects.
+ */
+export const yjsTokenLimiter = rateLimiter('limit', 'yjsToken', [['actorId', 'ip']], {
+  limits: { points: 500, duration: yjsTokenTtlMs / 1000 },
+  name: 'Yjs tokens',
+  description: 'Token requests for each user, renewals of open documents included.',
 });
 
 /** Cost = length of the request body array. Attach to routes taking `{ ids: [...] }` or a top-level array body. */

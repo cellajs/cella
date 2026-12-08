@@ -36,7 +36,11 @@ export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: 
     const invitation = await findPendingInvitation(txCtx, { id: invitationId, forUpdate: true });
     if (!invitation) return null;
 
-    const entity = await resolveEntity(txCtx, { entityType: invitation.channelType, identifier: invitation.channelId });
+    const entity = await resolveEntity(txCtx, {
+      entityType: invitation.channelType,
+      identifier: invitation.channelId,
+      tenantId: invitation.tenantId,
+    });
     if (!entity) return null;
 
     const { token, rawToken } = await issueToken(txCtx, { kind: 'invitation', email, userId: user.id, invitationId, createdBy });

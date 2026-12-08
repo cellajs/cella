@@ -2,7 +2,7 @@ import { afterEach, beforeEach } from 'vitest';
 import { hierarchy } from '../../config/config.default.ts';
 import { policyMatrix } from '../../config/permissions-config.ts';
 import type { ChannelEntityType, EntityType } from '../../types.ts';
-import { getEntityPolicies, getPolicyPermissions } from '../permissions/policy-matrix.ts';
+import { buildPolicyIndex } from '../permissions/engine/check.ts';
 import type { EntityActionPermissions } from '../permissions/types.ts';
 
 /**
@@ -12,7 +12,7 @@ import type { EntityActionPermissions } from '../permissions/types.ts';
 export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityType = 'attachment') => {
   const isHome = hierarchy.possibleHomeChannels(entityType).includes(channelType);
   const grants = (type: EntityType, action: 'read' | 'create', role: string) =>
-    getPolicyPermissions(getEntityPolicies(policyMatrix, type), channelType, role)?.[action] === 1;
+    buildPolicyIndex(policyMatrix, type).get(`${channelType}:${role}`)?.[action] === 1;
   return [...hierarchy.getRoles(channelType)]
     .reverse()
     .find((role) => grants(channelType, 'read', role) && (!isHome || grants(entityType, 'create', role)));
@@ -25,13 +25,13 @@ export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityT
  */
 export function assumeMemberAttachmentPolicy(permissions: Partial<EntityActionPermissions>) {
   const memberRole = hierarchy.getDefaultRole('organization');
-  const policies = getEntityPolicies(policyMatrix, 'attachment');
+  const policyIndex = buildPolicyIndex(policyMatrix, 'attachment');
   const homes = hierarchy.possibleHomeChannels('attachment').filter((channelType) => channelType !== 'organization');
   const assumed = [
-    getPolicyPermissions(policies, 'organization', memberRole),
+    policyIndex.get(`organization:${memberRole}`),
     ...homes.map((channelType) => {
       const role = memberRoleIn(channelType);
-      return role && getPolicyPermissions(policies, channelType, role);
+      return role && policyIndex.get(`${channelType}:${role}`);
     }),
   ].filter((policy) => policy !== undefined);
   let configured: EntityActionPermissions[] = [];

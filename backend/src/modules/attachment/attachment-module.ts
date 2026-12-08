@@ -1,8 +1,10 @@
 import { defineBackendModule } from '#/lib/module';
 import { attachmentHandlers } from '#/modules/attachment/attachment-handlers';
-import { getAttachmentPreviewOp } from '#/modules/attachment/operations/get-attachment-preview';
+import { attachmentTags } from '#/modules/attachment/attachment-routes';
+import { attachmentSchema } from '#/modules/attachment/attachment-schema';
+import { attachmentVisitorView } from '#/modules/attachment/attachment-visitor-view';
 import { updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
-import { publicAttachmentHandlers } from '#/modules/attachment/public-handlers';
+import { shareHandlers, visitorHandlers } from '#/modules/entities/share-handlers';
 
 defineBackendModule({
   name: 'attachments',
@@ -14,10 +16,10 @@ defineBackendModule({
     notification source for mentions.`,
   productEntity: 'attachment',
   yjsMaterializer: updateAttachmentOp,
-  productShareLink: { preview: getAttachmentPreviewOp },
   notifications: true,
   routes: [
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },
-    { path: '/public/tenants/:tenantId/organizations/:organizationId/attachments', app: publicAttachmentHandlers },
+    { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentSchema, attachmentTags) },
+    { path: '/public/tenants/:tenantId/attachments', app: visitorHandlers('attachment', attachmentVisitorView, attachmentTags) },
   ],
 });

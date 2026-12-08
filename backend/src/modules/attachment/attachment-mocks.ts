@@ -8,6 +8,7 @@ import {
   mockNanoid,
   mockPaginated,
   mockProductColumns,
+  mockShareColumns,
   mockStx,
   withFakerSeed,
 } from '#/mocks';
@@ -32,6 +33,7 @@ export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
       size: faker.number.int({ min: 1000, max: 10_000_000 }),
       keys: { original: `uploads/${mockNanoid()}/${filename}` },
       number: 0,
+      ...mockShareColumns(),
       ...channelIds,
     };
   });

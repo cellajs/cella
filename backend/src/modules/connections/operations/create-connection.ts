@@ -5,7 +5,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { isFederationConfigured } from '#/modules/auth/core';
 import { insertConnection } from '#/modules/connections/connections-queries';
 import type { createConnectionBodySchema } from '#/modules/connections/connections-schema';
-import { assertClaimValuesFree } from '#/modules/connections/operations/assert-claim-values-free';
+import { requireClaimValuesFree } from '#/modules/connections/operations/require-claim-values-free';
 import { log } from '#/utils/logger';
 
 type CreateConnectionInput = z.infer<typeof createConnectionBodySchema>;
@@ -20,7 +20,7 @@ export async function createConnectionOp(ctx: UserContext, input: CreateConnecti
   const { federation, name, claimValues, idpEntityIds, status, jitProvisioning, logoUrl } = input;
 
   if (!isFederationConfigured(federation)) throw new AppError(400, 'sso_not_configured', 'error', { meta: { strategy: federation } });
-  await assertClaimValuesFree(ctx, { federation, claimValues });
+  await requireClaimValuesFree(ctx, { federation, claimValues });
 
   const connection = await insertConnection(ctx, {
     values: {

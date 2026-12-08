@@ -4,6 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
+import { findSystemPowerHolders, systemPowerSql } from '#/modules/auth/core';
 import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
@@ -16,8 +17,7 @@ import {
   notificationsTable,
 } from '#/modules/notification/notification-db';
 import { notificationRowSchema } from '#/modules/notification/notification-schema';
-import { findSystemRoleHolders } from '#/modules/system/system-queries';
-import { systemRolesTable } from '#/modules/system/system-roles-db';
+import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { findExistingUserIds } from '#/modules/user/user-queries';
@@ -27,23 +27,36 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /**
- * The recipient still belongs to the notification's organization, or is a system admin. A member who left keeps no
+ * The recipient still belongs to the notification's organization, or holds system power. A member who left keeps no
  * inbox row, digest line or mail from it; what a member may read inside it is checked per row by the callers.
  */
-const recipientStillBelongs = sql`(
+const recipientStillBelongs = () => sql`(
   exists (
     select 1 from ${membershipsTable}
     where ${membershipsTable.userId} = ${notificationsTable.userId}
       and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
   )
-  or exists (
-    select 1 from ${systemRolesTable}
-    where ${systemRolesTable.userId} = ${notificationsTable.userId} and ${systemRolesTable.role} = 'admin'
-  )
+  or ${systemPowerSql(notificationsTable.userId)}
 )`;
 
-export interface FindNotificationsOpts {
+/** Whose inbox a request reads, and the tenants whose rows it shows. */
+export interface InboxReader {
   userId: string;
+  /** The tenants the session may act in now (`ctx.var.memberships`). */
+  tenantIds: string[];
+  /** A system admin also sees the rows of any other tenant that serves. */
+  isSystemAdmin: boolean;
+}
+
+/** The rows of the reader's inbox a request lists: of an organization they still belong to, in a tenant they may act in now. */
+const inboxRows = ({ userId, tenantIds, isSystemAdmin }: InboxReader) =>
+  and(
+    eq(notificationsTable.userId, userId),
+    recipientStillBelongs(),
+    isSystemAdmin ? servingTenantWhere(notificationsTable.tenantId) : inArray(notificationsTable.tenantId, tenantIds),
+  );
+
+export interface FindNotificationsOpts extends InboxReader {
   unreadOnly: boolean;
   offset: number;
   limit: number;
@@ -52,11 +65,9 @@ export interface FindNotificationsOpts {
 const notificationRowColumns = pick(getColumns(notificationsTable), notificationRowSchema.keyof().options);
 
 /** A window of a user's inbox, newest first, and the rows the inbox holds. */
-export async function findNotificationsByUser(ctx: DbContext, { userId, unreadOnly, offset, limit }: FindNotificationsOpts) {
+export async function findNotificationsByUser(ctx: DbContext, { unreadOnly, offset, limit, ...reader }: FindNotificationsOpts) {
   const { db } = ctx.var;
-  const filters = [eq(notificationsTable.userId, userId), recipientStillBelongs];
-  if (unreadOnly) filters.push(isNull(notificationsTable.readAt));
-  const where = and(...filters);
+  const where = and(inboxRows(reader), unreadOnly ? isNull(notificationsTable.readAt) : undefined);
 
   const itemsQuery = db
     .select(notificationRowColumns)
@@ -70,11 +81,11 @@ export async function findNotificationsByUser(ctx: DbContext, { userId, unreadOn
 }
 
 /** Counts the user's unread rows the inbox lists. */
-export async function countUnreadByUser(ctx: DbContext, { userId }: { userId: string }): Promise<number> {
+export async function countUnreadByUser(ctx: DbContext, reader: InboxReader): Promise<number> {
   const [row] = await ctx.var.db
     .select({ count: sql<number>`count(*)::int` })
     .from(notificationsTable)
-    .where(and(eq(notificationsTable.userId, userId), isNull(notificationsTable.readAt), recipientStillBelongs));
+    .where(and(inboxRows(reader), isNull(notificationsTable.readAt)));
 
   return row?.count ?? 0;
 }
@@ -213,7 +224,7 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
   const [users, memberships, systemAdmins] = await Promise.all([
     findExistingUserIds(ctx, { ids: unique }),
     findMembershipsByUserIds(ctx, { userIds: unique }),
-    findSystemRoleHolders(ctx, { userIds: unique, role: 'admin' }),
+    findSystemPowerHolders(ctx, { userIds: unique }),
   ]);
 
   const adminIds = new Set(systemAdmins.map((row) => row.userId));
@@ -226,7 +237,7 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
       scopes: null,
       actorId: userId,
       isSystemAdmin: adminIds.has(userId),
-      memberships: byUser.get(userId) ?? [],
+      bindings: byUser.get(userId) ?? [],
     });
   }
 
@@ -303,16 +314,18 @@ export async function stampNotificationsMailed(ctx: DbContext, { ids }: { ids: s
 }
 
 /**
- * Rows a digest may still carry: unread, never mailed, of an organization the recipient still belongs to, created in
- * `[since, before)`. `before` is the run's start and `createdAt` the start of the insert's transaction, so a row whose
- * insert began during a run falls in the recipient's next window, and one that began before the run and committed after
- * this read falls in neither.
+ * Rows a digest may still carry: unread, never mailed, of an organization the recipient still belongs to in a tenant
+ * that serves, created in `[since, before)`. A tenant's sign-in policy does not count here: a job reads no session.
+ * `before` is the run's start and `createdAt` the start of the insert's transaction. A row whose insert began during a
+ * run falls in the recipient's next window, and one that began before the run and committed after this read falls in
+ * neither.
  */
 const undigestedRows = (since: SQL | string, before: string) => sql`${notificationsTable.readAt} is null
   and ${notificationsTable.mailedAt} is null
   and ${notificationsTable.createdAt} >= ${since}
   and ${notificationsTable.createdAt} < ${before}
-  and ${recipientStillBelongs}`;
+  and ${recipientStillBelongs()}
+  and ${servingTenantWhere(notificationsTable.tenantId)}`;
 
 interface FindDueDigestRecipientsOpts {
   /** The run's start: every window ends there. */

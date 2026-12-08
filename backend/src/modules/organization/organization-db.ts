@@ -1,6 +1,6 @@
 import { boolean, index, jsonb, snakeCase, unique, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, type Language, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
-import { channelColumns } from '#/db/utils/channel-columns';
+import { channelColumns, channelSlugConstraints } from '#/db/utils/channel-columns';
 import { maxLength } from '#/db/utils/constraints';
 
 /** The channel entity every other channel nests under. Each organization belongs to exactly one tenant, which holds no other. */
@@ -36,6 +36,7 @@ export const organizationsTable = snakeCase.table(
     index('organizations_updated_by_index').on(table.updatedBy),
     // Compound unique for composite FK targets (memberships, products reference this)
     unique('organizations_tenant_id_unique').on(table.tenantId, table.id),
+    ...channelSlugConstraints('organizations', table),
   ],
 );
 

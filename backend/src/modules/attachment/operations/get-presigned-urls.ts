@@ -1,18 +1,17 @@
 import type { z } from '@hono/zod-openapi';
-import { type Access, buildSubjectFromEntity, checkAccessBatch, draftVisibleTo, type SubjectForPermission } from 'shared';
+import { type Access, appConfig, checkAccessPerRow, isUnpublishedDraft, type ProductEntityType, type RowToCheck, rowToCheck } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';
-import type { ActorBinding, ActorContext } from '#/core/context';
-import { publicTenantRead, tenantRead } from '#/db/tenant-context';
+import type { ActorBinding, ActorContext, TenantDbContext } from '#/core/context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
-import { findAttachmentsByIds, findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
+import { findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
 import type {
   attachmentPresignedUrlSchema,
   attachmentPresignedUrlsBodySchema,
   attachmentVariantSchema,
 } from '#/modules/attachment/attachment-schema';
-import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
-import { accessFrom } from '#/permissions/access';
-import { findBoundHosts } from '#/permissions/bound-hosts';
+import { getSignedUrlFromKey, shareUrlLifetimeSeconds } from '#/modules/attachment/helpers/signed-url';
+import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
+import { partitionByPermission } from '#/permissions/split-by-permission';
 
 type PresignedUrlsBody = z.infer<typeof attachmentPresignedUrlsBodySchema>;
 type PresignedUrlItem = z.infer<typeof attachmentPresignedUrlSchema>;
@@ -24,18 +23,17 @@ interface PresignedUrlsResult {
 }
 
 /**
- * The ids of the `rows` that `access` may read, in one permission check: a draft reads for its uploader alone, and a
- * bound file where its host in `hosts` reads, none without. The access carries the system-admin bypass, so the set is
+ * The ids of the `rows` that `access` may read, in one permission check: the engine reads a draft for its uploader
+ * alone, and a bound file where its host in `hosts` reads, none without. The access carries the system-admin bypass, so the set is
  * the final verdict.
  */
 export function readableAttachmentIds(
   access: Access<ActorBinding>,
   rows: AttachmentModel[],
-  hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
+  hosts: ReadonlyMap<string, RowToCheck> = new Map(),
 ): Set<string> {
-  const actorId = 'visitor' in access ? null : access.actorId;
-  const subjects = rows.filter((row) => draftVisibleTo(row, actorId)).map((row) => buildSubjectFromEntity('attachment', row));
-  const results = checkAccessBatch(access, 'read', subjects, hosts);
+  const toCheck = rows.map((row) => rowToCheck('attachment', row));
+  const results = checkAccessPerRow(access, 'read', toCheck, hosts);
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 
@@ -60,21 +58,21 @@ const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): st
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
 
 /**
- * Signs the requested variants of the `rows` that `access` may read, in one permission check before anything is
- * signed. Missing and denied ids merge into one `rejectedIds` list, so the response is not an existence oracle, and it
- * succeeds even when every item is rejected.
+ * Signs the requested variants of the `rows` whose ids are `readable`, decided before anything is signed. Missing and
+ * denied ids merge into one `rejectedIds` list: the response is no existence oracle. It succeeds even when every item
+ * is rejected.
+ * @param lifetime - How long each URL lives from when; `getSignedUrlFromKey`'s default when absent.
  */
-async function signReadable(
-  access: Access<ActorBinding>,
+async function signFiles(
   rows: AttachmentModel[],
   items: PresignedUrlsBody['items'],
-  hosts?: ReadonlyMap<string, SubjectForPermission>,
+  readable: Set<string>,
+  lifetime?: { expiresIn: number; signingDate: Date },
 ): Promise<PresignedUrlsResult> {
   const pairs = new Map<string, { attachmentId: string; variant: AttachmentVariant }>();
   for (const { attachmentId, variant } of items) pairs.set(`${attachmentId}:${variant}`, { attachmentId, variant });
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
-  const readable = readableAttachmentIds(access, rows, hosts);
 
   // A row naming storage outside its organization is refused like a denied one, whatever wrote it: an id is signed
   // for every requested variant or rejected whole.
@@ -100,6 +98,7 @@ async function signReadable(
         bucketName: row.bucketName,
         contentType: declaredTypeOf(row, variant),
         filename: filenameOf(row, variant),
+        ...lifetime,
       });
       return { attachmentId, variant, url };
     }),
@@ -108,31 +107,56 @@ async function signReadable(
   return { results: signed, rejectedIds };
 }
 
-/** Signs private-bucket download URLs for up to 50 attachments the caller may read; the rows resolve under tenant RLS. */
+/** Signs private-bucket download URLs for up to 50 attachments the caller may read (`partitionByPermission`). */
 export async function getPresignedUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
-  const { rows, hosts } = await tenantRead(ctx, async (readCtx) => {
-    const rows = await findAttachmentsByIds(readCtx, { ids: idsOf(items) });
-    const hosts = await findBoundHosts(
-      readCtx,
-      rows.map((row) => buildSubjectFromEntity('attachment', row)),
-    );
-    return { rows, hosts };
-  });
-  return signReadable(accessFrom(ctx), rows, items, hosts);
+  const { allowed, allowedIds } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
+  return signFiles(allowed, items, new Set(allowedIds));
 }
 
 /**
- * `getPresignedUrlsOp` for a caller without a sign-in: the rows are read in the organization the URL names, under its
- * tenant's RLS, and the engine decides as for any anonymous reader, whom the row's own `public` flag and the entity's
- * `publicRead()` grant alone let in. Without that grant, or in a tenant no public read serves (`publicTenantRead`),
- * every id is rejected.
+ * Whether `attachment` is a file of the shared `row` of `entityType`: the row itself, an attachment bound to it, or one
+ * its owned embedding lists. A published one alone: a draft is its uploader's.
  */
-export async function getPublicPresignedUrlsOp(
-  { tenantId, organizationId }: { tenantId: string; organizationId: string },
+const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & { id: string }) => (attachment: AttachmentModel) => {
+  if (isUnpublishedDraft(attachment)) return false;
+  const fields: Record<string, unknown> = attachment;
+  const embeds = (hostColumn: string) => {
+    const ids = row[hostColumn];
+    return Array.isArray(ids) && ids.includes(attachment.id);
+  };
+  return (
+    (entityType === 'attachment' && attachment.id === row.id) ||
+    appConfig.productBindings.some(
+      ({ boundProductType, hostProductType, column }) =>
+        boundProductType === 'attachment' && hostProductType === entityType && fields[column] === row.id,
+    ) ||
+    appConfig.productEmbeddings.some(
+      ({ embeddedProductType, hostProductType, hostColumn, lifecycle }) =>
+        embeddedProductType === 'attachment' && hostProductType === entityType && lifecycle === 'owned' && embeds(hostColumn),
+    )
+  );
+};
+
+/**
+ * `getPresignedUrlsOp` for a visitor who presents a share code: signs only the files of the row it opens (`isFileOf`),
+ * in its organization, and rejects every other id. Each URL lives `shareUrlLifetimeSeconds`, and never past the share's end.
+ * @returns Undefined when the code opens no row of `entityType` in the tenant `readCtx` reads, or its share ends within a second.
+ */
+export async function presignSharedFilesOp(
+  readCtx: TenantDbContext,
+  entityType: ProductEntityType,
+  access: Access,
   { items }: PresignedUrlsBody,
-): Promise<PresignedUrlsResult> {
-  const ids = idsOf(items);
-  const rows = await publicTenantRead(tenantId, (tx) => findLiveAttachmentsIn({ var: { db: tx } }, { ids, tenantId, organizationId }));
-  if (!rows) return { results: [], rejectedIds: ids };
-  return signReadable({ visitor: true }, rows, items);
+): Promise<PresignedUrlsResult | undefined> {
+  const row = await readSharedRow(readCtx, entityType, access);
+  if (!row || typeof row.organizationId !== 'string') return undefined;
+  const found = await findLiveAttachmentsIn(readCtx, { ids: idsOf(items), tenantId: readCtx.var.tenantId, organizationId: row.organizationId });
+  const files = found.filter(isFileOf(entityType, row));
+
+  const signingDate = new Date();
+  const untilEnd =
+    typeof row.shareEndsAt === 'string' ? Math.floor((Date.parse(row.shareEndsAt) - signingDate.getTime()) / 1000) : Number.POSITIVE_INFINITY;
+  const expiresIn = Math.min(shareUrlLifetimeSeconds, untilEnd);
+  if (expiresIn < 1) return undefined;
+  return signFiles(files, items, new Set(files.map((file) => file.id)), { expiresIn, signingDate });
 }

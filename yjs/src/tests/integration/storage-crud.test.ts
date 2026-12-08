@@ -241,12 +241,12 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     await expect(retireDocument(c)).resolves.toBeUndefined();
   });
 
-  it('rows are invisible to the runtime role without tenant context and from another tenant', async () => {
+  it('rows are invisible to yjs_role without tenant context and from another tenant', async () => {
     const c = ctx(ids.rls);
     const generation = await insertDocument(adminClient, c, mapUpdate('seed', true));
     await appended(c, testUserId, mapUpdate('a', 1), generation);
 
-    // Selected by entity id alone on the relay's own (runtime role) pool, so the RLS policies alone decide what comes back.
+    // Selected by entity id alone on the relay's own (yjs_role) pool: the RLS policies alone decide what comes back.
     const rowsVisible = async (tenantId: string | null): Promise<[number, number]> => {
       const read = async (conn: DbOrTx): Promise<[number, number]> => {
         const docs = await conn.select({ id: yjsDocumentsTable.entityId }).from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, ids.rls));

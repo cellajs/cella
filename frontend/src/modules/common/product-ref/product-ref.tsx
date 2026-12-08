@@ -16,7 +16,7 @@ const checkDuration = 1600;
 interface ProductRefProps {
   type: ProductEntityType;
   number: number;
-  /** Read at the click: a link names its home channel's code only once that channel's row is cached (`productShareLink`). */
+  /** Read at the click: the row's address in the app, or null while it has none to copy. */
   link: () => string | null;
   tabIndex?: number;
   /** Where the tooltip opens: below at a sheet's top edge. */
@@ -24,7 +24,7 @@ interface ProductRefProps {
   className?: string;
 }
 
-/** @public `A7` in code type, a step under the text around it: copies the product's share link and draws a check over its letter once it has (product-ref.css); nothing for a row not yet numbered. */
+/** @public `A7` in code type, a step under the text around it: copies the product's link and draws a check over its letter once it has (product-ref.css); nothing for a row not yet numbered. */
 export function ProductRef({ type, number, link, tabIndex, side = 'top', className }: ProductRefProps) {
   const { t } = useTranslation();
   // A search finds a product by its number, not by the text `A7`

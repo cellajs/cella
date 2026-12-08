@@ -55,7 +55,7 @@ describe('TransactionBuffer', () => {
     }
   });
 
-  it('discards a transaction past its limit: it holds nothing more, stays in it, and its commit reports the count', async () => {
+  it('discards a transaction past its limit: it holds nothing more, stays in it, and its commit reports the counts', async () => {
     const small = new TransactionBuffer(onSurvivingEvents, { maxEvents: 3 });
     small.onBegin({ tag: 'begin', xid: 9, commitLsn: '0/90', commitTime: BigInt(0) });
     for (let index = 0; index < 4; index++) await small.onEvent(`0/${index}`, mockParseResult({ action: 'create', entityType: 'attachment' }), index);
@@ -63,21 +63,31 @@ describe('TransactionBuffer', () => {
     // The changes that follow are only counted: a migration of any size passes through here.
     expect(small.isDiscarding).toBe(true);
     expect(small.isBuffering).toBe(true);
-    for (let index = 4; index < 10; index++) small.onDiscardedChange();
+    for (let index = 4; index < 10; index++) small.onDiscardedChange('attachments');
 
-    expect(await small.onCommit('0/98')).toEqual({ label: 'oversized', changeCount: 10, committedAt: new Date(0).toISOString() });
+    expect(await small.onCommit('0/98')).toEqual({
+      label: 'oversized',
+      xid: 9,
+      changes: { attachments: 10 },
+      committedAt: new Date(0).toISOString(),
+    });
     expect(onSurvivingEvents).not.toHaveBeenCalled();
     expect(small.isBuffering).toBe(false);
   });
 
-  it('discards a transaction its marker declares bulk, counting what it held and what follows', async () => {
+  it('discards a transaction its marker declares bulk, counting what it held and what follows per table', async () => {
     buffer.onBegin({ tag: 'begin', xid: 10, commitLsn: '0/90', commitTime: BigInt(0) });
     await buffer.onEvent('0/1', mockParseResult({ action: 'create', entityType: 'attachment' }), 0);
     buffer.discard('migrate:20261109_backfill');
-    buffer.onDiscardedChange();
-    buffer.onDiscardedChange();
+    buffer.onDiscardedChange('tenants');
+    buffer.onDiscardedChange('tenants');
 
-    expect(await buffer.onCommit('0/98')).toEqual({ label: 'migrate:20261109_backfill', changeCount: 3, committedAt: new Date(0).toISOString() });
+    expect(await buffer.onCommit('0/98')).toEqual({
+      label: 'migrate:20261109_backfill',
+      xid: 10,
+      changes: { attachments: 1, tenants: 2 },
+      committedAt: new Date(0).toISOString(),
+    });
     expect(onSurvivingEvents).not.toHaveBeenCalled();
 
     // The next transaction is held and emitted as any other.

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import { type Pgoutput, PgoutputPlugin } from 'pg-logical-replication';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
@@ -361,6 +361,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       channelId: organizationId,
       userId,
       organizationId,
+      role: hierarchy.getLeastPrivilegedRole('organization'),
       displayOrder: 1,
       createdBy: userId,
       updatedBy: userId,

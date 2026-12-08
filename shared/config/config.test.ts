@@ -10,4 +10,6 @@ export const test = {
   services: { ...development.services, yjs: { enabled: true } },
   // The suite runs against every template product, also one the app switches off for people.
   switchedOffProductTypes: [],
+  // A test request reaches the app without a socket and sends `X-Forwarded-For` as the load balancer would.
+  trustedProxyHops: 1,
 } satisfies DeepPartial<typeof config>;

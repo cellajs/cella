@@ -85,6 +85,7 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     displayOrder: faker.number.int({ min: 1, max: 100 }),
     muted: false,
     hidden: false,
+    broughtAlong: false,
   } as MembershipBase;
 };
 
@@ -188,4 +189,4 @@ const mockInviteOutcomes = () => [
 
 export const mockMembershipCheckResponse = () => ({ outcomes: mockInviteOutcomes() });
 
-export const mockMembershipInviteResponse = () => ({ results: [], outcomes: mockInviteOutcomes(), held: false });
+export const mockMembershipInviteResponse = () => ({ results: [], outcomes: mockInviteOutcomes(), rejectedEmails: [], held: false });

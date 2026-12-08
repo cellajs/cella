@@ -5,7 +5,7 @@ import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { appErrorHandler } from '#/lib/error';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
-import { configSwitchGate } from '#/middlewares/config-switch';
+import { configSwitchMiddleware } from '#/middlewares/config-switch';
 import { ltiLaunchLimiter, ltiToolRegistrationLimiter } from '#/middlewares/rate-limiter/limiters';
 import { findSession } from '#/modules/auth/core';
 import { autoPostPage, launchRefusalPage } from '#/modules/lti-platform/helpers/launch-pages';
@@ -36,7 +36,7 @@ export function createLtiIssuerApp(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
   app.use((ctx, next) => runWithLogContext(ctx, next));
-  app.use(configSwitchGate({ feature: 'ltiPlatform' }));
+  app.use(configSwitchMiddleware({ feature: 'ltiPlatform' }));
   app.use(dynamicBodyLimit);
 
   app.get(`${servicePaths.oauth}${ltiIssuerPaths.configuration}`, (ctx) =>

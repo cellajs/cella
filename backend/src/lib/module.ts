@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
-import type { ChannelEntityType, ProductEntityType, TrackedEventType } from 'shared';
+import type { ChannelEntityType, EntityIdColumnKey, EntityType, ProductEntityType, TrackedEventType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { DbContext, Env } from '#/core/context';
 import type { DbOrTx } from '#/db/db';
@@ -69,8 +69,8 @@ export type BackendRouteApp = Hono<Env>;
 
 /**
  * One handler app and where the API entrypoint mounts it. Mounts apply in registration order, and of two routes that
- * match one request the first registered answers. Every mount path starts with a literal segment (`assertMountPath`),
- * so a param segment can shadow only a static sibling, such as the `-` wildcard parent of `/tenants/-/organizations`.
+ * match one request the first registered answers. Every mount path starts with a literal segment (`validateMountPath`):
+ * a param segment can shadow only a static sibling, such as the `-` wildcard parent of `/tenants/-/organizations`.
  */
 export interface BackendRoute {
   /** Mount path, e.g. `/me` or `/tenants/:tenantId/organizations/:organizationId/attachments`. */
@@ -131,39 +131,16 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
   loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
 }
 
-/** A share link's preview page: its title, the Open Graph title and description, and the frontend url it sends a browser on to. */
-export interface LinkPreview {
-  title: string;
-  ogTitle: string;
-  description: string;
-  redirectUrl: string;
-  /** The Open Graph image, a path on the frontend; the app's `/thumbnail.jpg` when absent. */
-  image?: string;
-  /** Whether search engines may index the page: only for what anyone may read. */
-  indexable: boolean;
-}
-
-/** The channel a share link's code names. */
-export interface LinkedChannel {
-  code: string;
-  tenantId: string;
-  channelType: ChannelEntityType;
-  channelId: string;
-}
-
-/** What a channel module's share link `/{code}` shows, served by the links module outside any tenant; a 404 for what it does not show. */
-export interface ChannelShareLink {
-  channelType: ChannelEntityType;
-  preview(ctx: DbContext, channel: LinkedChannel): Promise<LinkPreview>;
-}
-
-/** What `/{code}/{letter}{n}` shows for a numbered product: its row `n` in that channel, or a 404. */
-export interface ProductShareLink {
-  preview(ctx: DbContext, channel: LinkedChannel, number: number): Promise<LinkPreview>;
-}
-
 /** The channel a membership is being inserted for. */
 export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
+
+/**
+ * The membership columns a module may set: none that says which membership it is, and no entity's id column, which
+ * places the membership in the hierarchy.
+ */
+export type MembershipModuleColumns = Partial<
+  Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
+>;
 
 /**
  * A module's own columns on a membership about to be inserted, keyed on the role if it needs. They resolve inside the
@@ -173,7 +150,7 @@ export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]:
 export type MembershipColumnsResolver = (
   ctx: DbContext,
   item: { userId: string; role: InsertMembershipModel['role']; entity: MembershipEntity },
-) => Promise<Partial<InsertMembershipModel> | undefined>;
+) => Promise<MembershipModuleColumns | undefined>;
 
 /** What `createDemo` wrote before the hooks run: the demo account, its tenant and the organization the account administers. */
 export interface DemoCreated {
@@ -207,7 +184,10 @@ export interface BackendModule extends ModuleConfig {
   productEntity?: ProductEntityType;
   /** Yjs collab-session materializer for `productEntity`. */
   yjsMaterializer?: YjsMaterializer;
-  /** Refuses collaborative edits of a `productEntity` row the caller may update: the editor then opens read-only. */
+  /**
+   * Refuses collaborative edits and API writes of the description of a `productEntity` row the caller may update: the
+   * editor then opens read-only. An update is judged on the row as stored before it.
+   */
   yjsEditable?: YjsEditable;
   /** In-request reactions keyed by `<type>.<verb>`; a module may react to any tracked type, several to one event. */
   onMutation?: { [E in TrackedEventType]?: MutationHandler<E> };
@@ -227,10 +207,6 @@ export interface BackendModule extends ModuleConfig {
   signals?: StreamSignalDeclaration[];
   /** Security events this module records as activities (see {@link SecurityEventDeclaration}). */
   securityEvents?: SecurityEventDeclaration[];
-  /** The preview of its channel's share link (see {@link ChannelShareLink}). */
-  channelShareLink?: ChannelShareLink;
-  /** The preview of its numbered rows' share links (see {@link ProductShareLink}). */
-  productShareLink?: ProductShareLink;
   /** Handler apps the API entrypoint mounts (see {@link BackendRoute}); the composition root is the mount list. */
   routes?: BackendRoute[];
   /** The app's worker this module runs (see {@link BackendWorker}). */
@@ -264,8 +240,6 @@ export function defineBackendModule(module: BackendModule): void {
     notifications: _notifications,
     signals: _signals,
     securityEvents: _securityEvents,
-    channelShareLink: _channelShareLink,
-    productShareLink: _productShareLink,
     worker,
     ...metadata
   } = module;

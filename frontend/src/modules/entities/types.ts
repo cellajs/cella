@@ -15,7 +15,7 @@ export type EnrichedChannel = ChannelBase & ChannelEnrichment;
 
 /** The `included.counts` fields a channel tile reads, loose enough for every channel's own count shape. */
 type ChannelTileCounts = {
-  membership: Partial<Record<EntityRole, number>> & { pending: number; total: number };
+  membership?: Partial<Record<EntityRole, number>> & { pending?: number; total: number };
   entities?: Partial<Record<ProductEntityType | ChannelEntityType, number>>;
   activity?: Partial<Record<ProductEntityType, { created: number | null }>>;
 };

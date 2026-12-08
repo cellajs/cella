@@ -27,7 +27,7 @@ export const stepUpFactorGuard = stepUpTierGuard(
   'factor',
   'stepUpFactorGuard',
   'Step-up: second factor',
-  `The user confirms it's them in the last ${stepUpMinutes} minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first.`,
+  `The user confirms it's them in the last ${stepUpMinutes} minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first. A system administrator proves their own passkey or TOTP.`,
 );
 
 /** For setting up a second factor: a passkey or an authenticator app. */
@@ -35,5 +35,5 @@ export const stepUpEnrollGuard = stepUpTierGuard(
   'enroll',
   'stepUpEnrollGuard',
   'Step-up: new factor',
-  `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off.`,
+  `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off. A system administrator proves a factor they hold, and sets up their first with an emailed code.`,
 );

@@ -4,7 +4,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, type ErrorResponse, expectRefusal, refusalOf } from '../helpers';
+import { createTestOrganization, type ErrorResponse, expectRefusal } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
@@ -16,8 +16,8 @@ setTestConfig({ enabledAuthStrategies: ['passkey'] });
 /** Machine requests carry no Origin and no cookie: a server, not a browser page. */
 
 /**
- * A product the caller may not read answers like one that does not exist: a 403 there would confirm the id. A 403 is
- * for an action denied on a row the caller can read.
+ * A 403 is for an action denied on a row the caller can read. A product the caller may not read answers like one that
+ * does not exist, which read-sweep.test.ts checks on every route that names one.
  */
 describe('Product existence (getValidProduct)', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
@@ -26,8 +26,7 @@ describe('Product existence (getValidProduct)', async () => {
   let organization: { id: string; tenantId: string };
   let admin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
-  /** An API key whose scopes leave attachments out, and one that may read them only. */
-  let unscopedKey: string;
+  /** An API key that may read attachments only. */
   let readOnlyKey: string;
   const attachmentId = generateId();
 
@@ -51,7 +50,6 @@ describe('Product existence (getValidProduct)', async () => {
     organization = await createTestOrganization();
     admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'existence-admin', adminRole);
     member = await createFactorOrgUser(call, organization.tenantId, organization.id, 'existence-member', memberRole);
-    unscopedKey = await issueKey(['organization:read']);
     readOnlyKey = await issueKey(['attachment:read']);
 
     const home = await seedAttachmentHome(organization, admin.id);
@@ -65,20 +63,6 @@ describe('Product existence (getValidProduct)', async () => {
   });
 
   afterAll(async () => await clearSecurityTestData());
-
-  it('must not confirm a product id via getAttachment to a caller who may not read it', async () => {
-    const existing = await read(attachmentId, bearerHeaders(unscopedKey));
-    const missing = await read(generateId(), bearerHeaders(unscopedKey));
-    expect(existing.status).toBe(404);
-    expect(refusalOf(existing.body)).toEqual(refusalOf(missing.body));
-  });
-
-  it('must not confirm a product id via updateAttachment to a caller who may not read it', async () => {
-    const existing = await rename(attachmentId, bearerHeaders(unscopedKey));
-    const missing = await rename(generateId(), bearerHeaders(unscopedKey));
-    expect(existing.status).toBe(404);
-    expect(refusalOf(existing.body)).toEqual(refusalOf(missing.body));
-  });
 
   it('answers 403 for an action denied on a readable product (positive control)', async () => {
     // A member reads every attachment of the organization but updates only their own.

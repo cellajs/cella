@@ -7,9 +7,10 @@ description: Add a product or channel entity to an app built from cella. Settles
 
 Use when an app needs a new kind of data: a **channel** (a place people join, with members and
 roles) or a **product** (content inside a channel). The hierarchy entry does most of the work: from
-it the template derives the id columns, RLS, the CDC publication, permission checks, counters, live
-updates and the offline queue. What you write is the module and a few registrations. Copy the
-reference module, keep its order of checks, and leave out what the new entity does not need.
+it the template derives the id columns, RLS, the CDC publication, the permission rules, counters, live
+updates and the offline queue. Your operations apply those rules through `getValidProduct`, `getValidChannel` and
+the list reads, `listedProductsWhere` and `readableChannelsWhere`. What you write is the module and a few
+registrations. Copy the reference module, keep its order of checks, and leave out what the new entity does not need.
 
 ## 1. Settle the design
 
@@ -23,7 +24,7 @@ Ask the user what the request leaves open. These are costly to change once rows 
 | Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first, plus `organizationRoles`; optional `elevated`, `drafts` and `defaultRole` |
 | Reference | `attachment` | `organization` (step 5 lists what a channel below it adds) |
 
-Then ask which opt-ins it needs (step 6): a collaborative description, drafts, public read,
+Then ask which opt-ins it needs (step 6): a collaborative description, drafts, share links,
 notifications, unseen badges, member stats, view counts, embedding in another product.
 
 ## 2. Keep it upgrade-safe
@@ -74,7 +75,8 @@ and the renderers.
   and `...channelRelationConstraints('<name>s', table, '<name>')` (an index and a composite tenant key per
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
-  `backend/src/db/secret-columns.app.ts` (pinned), a column naming a stored file in `backend/src/db/storage-columns.ts`.
+  `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
+  which the delete trigger queues without an entry; columns of another shape go in `backend/src/db/storage-columns.app.ts`.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS grants, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
@@ -83,48 +85,49 @@ and the renderers.
   `blockFields` names the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `lens:check` fails a product without its contract ([Schema evolution](../../docs/SCHEMA_EVOLUTION.md)).
 - `operations/`, one file per operation:
-  - **Create** (`create-attachments.ts`): normalize each item with `<name>Contract.normalizeCreateItem`.
+  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
     `checkIdempotency(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
-    per item `assertBlockFields`, `resolvePlacement` (its `columns` on the row, the home channel's
-    `public` among them) and `canCreateEntity(ctx, buildSubjectFromEntity('<name>', row))`, all inside
-    the `tenantContext` of the insert, which holds the home row against a toggle of its flag. The insert
-    runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks the tenant quota under
-    a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
+    per item `requireBlockFields` and `resolvePlacement(placeCtx, '<name>', item, values)`, which runs the create
+    check on the row as placed (its `columns` join `values`), all inside the `tenantContext` of
+    the insert. The insert runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
+    the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
     The answer holds the rows and `rejectedIds`, and is 201 only when this request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
-    transaction, so the merge starts from a locked row; `assertBlockFields` on the ops. The `/{<name>Id}` routes
+    transaction, so the merge starts from a locked row; `requireBlockFields` on the ops. The `/{<name>Id}` routes
     take an `ETag` and `If-Match` from `createXRoute` and the read checks it, so the update query adds
     `preconditionWhere(ctx, <name>sTable)` to its WHERE and the operation answers a row it did not write with
-    `assertNoWriteBetween`, as attachment's do. When `resolveUpdateOps` accepts no field, the operation calls
-    `assertPreconditionsChecked` and returns the locked row as it is, with no update, no stamps and no
+    `requireNoWriteBetween`, as attachment's do. When `resolveUpdateOps` accepts no field, the operation calls
+    `requirePreconditionsChecked` and returns the locked row as it is, with no update, no stamps and no
     `dispatchMutation`. Everything after the read is a row writer (`writeAttachmentUpdate`, a `RowWriter`),
-    which returns null for that case and refuses a row it may not write with the 403 that `canCreateEntity` or
-    `getValidChannel` throws. The batch update passes it to `updateProductsOp`, which locks and checks every row
-    first, runs the writer per row in a savepoint, and answers a refused row in `rejectedIds`. A batch that
-    needs another policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateAnswer` and `dispatchUpdated`
-    in its own operation.
+    which returns null for that case and refuses a row it may not write with the 403 that `getValidChannel`
+    throws. The batch update passes it to `updateProductsOp`, which locks and checks every row first, runs the
+    writer per row in a savepoint, and answers a refused row in `rejectedIds`. A batch that needs another
+    policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateAnswer` and `dispatchUpdated` in its own
+    operation. `updateOps` never names an ancestor id column, which the contract refuses at load: a type whose
+    rows change channel takes a `/{<name>Id}/~move` route whose operation calls `moveProductOp`.
   - **List** (`get-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
     with `orderBy: orderByQuerySchema([...fields], '<field> <direction>')` when the list orders. The
     operation takes the query and the `PageWindow` (`offset`, `limit`) that the handler's
     `readListPage` passes it, which also opens and issues the page tokens.
     `seqRangeOf(input)` tells a range read, which reads through `tenantRead` with `includeDeleted`, AND-s
     the `where` of `seqRangeRead(<name>sTable, range)` and orders by its `orderBy`; a normal read
-    uses `tenantRead` and hides deleted rows. `resolveCollectionReadFilter` and
-    `buildCollectionReadWhere(readFilter, <name>sTable, access, organizationId)` give the read scope, always a predicate to AND in, and a
-    `channelId` param narrows it with `buildSubtreeCoverWhere`. The product's own filters stay out of
+    uses `tenantRead` and hides deleted rows. `listedProductsWhere(ctx, <name>sTable)` gives the tenant, organization and
+    read grants, always a condition to AND in: `readListPage` answers 500 in development and tests without it. A
+    `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range read: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs`, so a deleted row carries no content, and
     the route declares the page with `productListResponseSchema('<name>', <name>Schema)`.
   - **Delete** (`delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
     and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
-    calls `splitDeleteByPermission`, then `tombstoneProducts` with the ids it keeps.
+    calls `splitDeleteByPermission` with `forUpdate` there, then `tombstoneProducts` with the ids it keeps.
   - **Single read** (`get-attachment.ts`).
 - `<name>-queries.ts`, `<name>-handlers.ts`, and `<name>-mocks.ts`: an insert mock, a response mock
   under `withFakerSeed`, and the request-body mocks the route examples use. A select whose rows only
   answer takes `servedColumns(<name>sTable)`, and a row read or written whole for the server's own use
   answers through `servedRow(<name>sTable, row)`, as attachment's create does. Both leave out the
-  secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too.
+  secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too. In development and
+  tests an answer with a member its response schema does not declare answers 500, as a list without its read builder does.
 - `<name>-routes.ts`: `createXRoutes(['<name>s', 'app', 'product'], { … })` with attachment's paths
   and methods (`/`, `/~batch-create`, `/~batch-update`, `/~batch-delete`, `/{<name>Id}` with a `patch`
   update), the path params from `tenantOrgParamSchema.extend({ <name>Id: validIdSchema })`, every route with
@@ -216,7 +219,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `organization-db.ts` has them, plus `tenantId`; `...channelRelationConstraints('<name>s', table, '<name>')`
   (an index and a composite tenant key per ancestor column, cascading with it);
   `unique('<name>s_tenant_id_unique').on(table.tenantId, table.id)` (the target of the composite tenant keys
-  of the tables below it and the membership tables) and `organizationForeignKey(table)`.
+  of the tables below it and the membership tables), `...channelSlugConstraints('<name>s', table)` (the slug's
+  unique key inside the tenant, which migrating refuses a channel table without) and `organizationForeignKey(table)`.
 - A lazy getter in `backend/src/db/channel-tables.app.ts`.
 - `<name>-schema.ts`: `evolutionContract.channel('<name>', { createItem, updateBody })`. App counts
   on its `included.counts` go in `appChannelCountFields` in `backend/src/schemas/schemas.app.ts`; the
@@ -229,14 +233,14 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `/tenants/:tenantId/organizations/:organizationId/<name>s`; the user's list across organizations at `/`
   with `[userGuard]`, mounted at the wildcard parents `/tenants/-/organizations/-/<name>s`, where another user's list
   (`memberUserId`) keeps to the organizations in which the caller sees them, as `getOrganizationsOp` does.
-  The update query adds `preconditionWhere` and its operation `assertNoWriteBetween`. When no sent value differs
-  from the locked row (`filterNoOpFields`), the operation calls `assertPreconditionsChecked` and returns that row,
+  The update query adds `preconditionWhere` and its operation `requireNoWriteBetween`. When no sent value differs
+  from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
   as `updateOrganization` does.
 - **Create** (`create-organizations.ts`): normalize with `<name>Contract.normalizeBody`; check the
-  slugs with `checkSlugsAvailable` and reject a taken one as `slug_exists` (where the server picks the
-  slug, `generateUniqueSlugs(ctx, names, '<name>')`); apply the quota; for a parent below the
-  organization, read it and refuse one from another organization;
-  `canCreateEntity(ctx, buildSubject('<name>', { organizationId, <parent>Id }))` (the organization
+  slugs with `checkSlugsAvailable(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
+  `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
+  apply the quota; for a parent below the organization, read it and refuse one from another organization;
+  `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
   skips it). One transaction inserts the rows, dispatches `<name>.created` and inserts the creator's
   membership with `insertMemberships` (role `hierarchy.getMostPrivilegedRole('<name>')`). Run it in
   `tenantContext` when a `<name>.created` handler writes product rows, whose tenant policy hides every
@@ -291,14 +295,21 @@ exist need a data migration that gives them the new id column.
   return a published row as it is, store `<name>Contract.resolveServerUpdateOps(row, { publishedAt })`
   and dispatch `<name>.updated`.
 - **Shared range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#shared-answers)): on the list route
-  `xCache: [sharedRangeAnswers('<name>')]` and `parameters: [rangeKeyParameter]`, and in `query.ts`
-  the range fetch sends its `rangeKey` as the `x-range-key` header, as attachment does. Only for a
-  list whose range answer depends on the read scope and the URL alone: a field that differs per
-  viewer rules it out.
-- **Public read**: `publicRead()` in the policy case. A row whose `public` flag is set then reads for
-  anonymous actors too, on reads and on the stream, and the flag follows the home channel's at create,
-  on a move and when the channel's flag changes, with nothing to register. Keep `public` out of the
-  update body: the channel decides it.
+  `xCache: [sharedRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
+  depends on the reader's read class and the URL alone: a field that differs per user rules it out.
+- **Share links**: `visitorView()` in the policy case, `...shareColumns()` and
+  `...shareConstraints('<table>', table)` in the table, `...mockShareColumns()` in the insert mock and
+  `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
+  which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
+  Keep the four share columns out of the create and update bodies: the contract refuses them at load.
+  Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
+  and its files', copied from `attachment-visitor-view.ts`, and mount
+  `{ path: '/public/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
+  which adds the visitor's `~open-share` and `~presign-share-urls` and unfurls the type's share links. On the
+  frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its
+  `attachment-visitor-view.tsx` as the type's view, which the module's `product` declares lazily as `visitorView`.
+  Offer the share in the row menu with `ShareLinkForm` over the type's `~share` and `~unshare` mutations
+  (`share-attachment.tsx`), and show `ShareMark` in a column.
 - **Notifications**: `notifications: true` in the backend module (or the readers of
   `ModuleNotifications` in `backend/src/lib/module.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.
@@ -308,21 +319,23 @@ exist need a data migration that gives them the new id column.
   `productViewCountJoin(<table>.id)` for a list, `productViewCountSchema` for the response field
   (`backend/src/modules/entities/`). Never query `product_counters` yourself.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
-  ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). A host write keeps only the ids `filterExistingProductIds` returns.
+  ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveUpdateOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: register them in `backend/src/db/product-tables.app.ts`:
-  `appPartitionConfigs` for a time-partitioned table with retention (its period from
-  `appConfig.retention`), `appFullCrudTables` or `appReadOnlyTables` for a table outside RLS that
-  the runtime role needs, `appRlsTables` for one that holds a tenant's rows under the tenant policy,
+- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and goes in
+  `appRlsTables` of `backend/src/db/product-tables.app.ts`, with the tenant policy in its schema; the runtime
+  role then reads and writes it under that policy. Only a table that holds no tenant's rows goes in the other
+  lists there: `appRuntimeGrants` with the privileges the runtime role's code uses, and `appTablesWithoutTenant`
+  with its reason when it still has an `organization_id` or a key to a tenant table. Either kind may also take
+  `appPartitionConfigs` for a time-partitioned table with retention (its period from `appConfig.retention`),
   `appSweepRules` for plain rows that age out, and `appUnloggedTables` for one a crash may empty.
   The RLS migration revokes the runtime role's grants on every table first: a table outside
-  `appRlsTables`, `appFullCrudTables` and `appReadOnlyTables` is closed to it.
+  `appRlsTables` and `appRuntimeGrants` is closed to it, and a privilege beyond the map fails the release.
 - **Rows that come with another entity** (default labels in each new project): `onMutation:
   { '<type>.created': handler }` in the module that owns the rows; the handler runs inside the
   create's transaction.
-- **Columns of its own on a membership** (filing a membership under a parent the channel row does
-  not name): `membershipColumns` in `defineBackendModule`; it runs before the insert, inside the
-  caller's transaction, for an item its caller gave no `extraFields`.
+- **Columns of its own on a membership** (a column the app adds to `memberships`, never an entity's
+  id column, which places the membership in the hierarchy): `membershipColumns` in `defineBackendModule`;
+  it runs before the insert, inside the caller's transaction, for an item its caller gave no `extraFields`.
 - **Scheduled jobs and queues**: `jobs` and `queues` in `defineBackendModule`; the jobs service
   creates and runs them ([Jobs](../../docs/JOBS.md)).
 - **A per-user client store** (recent picks): `idbKvStorage('<base>')` with `skipHydration: true`,
@@ -337,7 +350,7 @@ exist need a data migration that gives them the new id column.
 
 1. `pnpm check` passes.
 2. `pnpm test`. The suites that loop over every configured type (RLS isolation, schema verification,
-   the product mock registry, request bodies, secret columns) now cover the entity. A failure there
+   the product mock registry, request bodies, secret columns, the read sweep) now cover the entity. A failure there
    is a registration this skill names, never a test to adjust. Add a test only for a rule of the
    entity's own, such as a policy with a row condition ([Testing](../../docs/TESTING.md)).
 3. In the running app (`pnpm seed`, then the `verify` skill): open the page, create, rename and

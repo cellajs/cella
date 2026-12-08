@@ -4,7 +4,7 @@ import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-context';
-import { requestScopeWhere } from '#/db/utils/request-scope';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
@@ -22,7 +22,7 @@ export async function checkIdempotency<T extends ProductTable>(ctx: ActorContext
     readCtx.var.db
       .select()
       .from(table)
-      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), requestScopeWhere(ctx, table))),
+      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), requestOrganizationWhere(ctx, table))),
   );
 }
 
@@ -32,6 +32,7 @@ export async function checkIdempotency<T extends ProductTable>(ctx: ActorContext
  * answers the same both times. Only the caller's deletes in the request scope whose stored `stx` carries the request's
  * `mutationId` count: a row another mutation deleted stays rejected, and so does a mutation id another actor learned.
  * @param stx - The delete's `stx`; the soft delete stores its `mutationId` on each row it removes.
+ * @param options.forUpdate - Inside the delete's transaction, locks the rows it decides on until that transaction ends.
  * @throws AppError 403 when the caller may delete none of the ids and no earlier attempt deleted any.
  */
 export async function splitDeleteByPermission<T extends ProductTable & { deletedBy: PgColumn; stx: PgColumn }>(
@@ -40,6 +41,7 @@ export async function splitDeleteByPermission<T extends ProductTable & { deleted
   entityType: ProductEntityType,
   ids: string[],
   stx: Pick<StxBase, 'mutationId'>,
+  { forUpdate = false }: { forUpdate?: boolean } = {},
 ): Promise<{ allowedIds: string[]; rejectedIds: string[] }> {
   const deletedByAttempt = await tenantRead(
     ctx,
@@ -53,7 +55,7 @@ export async function splitDeleteByPermission<T extends ProductTable & { deleted
             isNotNull(table.deletedAt),
             eq(table.deletedBy, ctx.var.actor.id),
             sql`${table.stx}->>'mutationId' = ${stx.mutationId}`,
-            requestScopeWhere(ctx, table),
+            requestOrganizationWhere(ctx, table),
           ),
         ),
     { includeDeleted: true },
@@ -61,7 +63,9 @@ export async function splitDeleteByPermission<T extends ProductTable & { deleted
   const deleted = new Set(deletedByAttempt.map(({ id }) => String(id)));
   const remaining = ids.filter((id) => !deleted.has(id.toLowerCase()));
 
-  const split = remaining.length ? await partitionByPermission(ctx, 'delete', entityType, remaining) : { allowedIds: [], rejectedIds: [] };
+  const split = remaining.length
+    ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate })
+    : { allowedIds: [], rejectedIds: [] };
   if (!split.allowedIds.length && !deleted.size) throw new AppError(403, 'forbidden', 'warn', { entityType });
   return split;
 }

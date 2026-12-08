@@ -68,7 +68,7 @@ The suite proves these attacks fail:
 - **Racing the sign-in plumbing:** concurrent code requests, or sign-in starts that grow the cookie header.
 - **Flooding the sign-in mail:** mail caps sidestepped by a known browser.
 
-Rules for every route live in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts). They cover an app's routes too. `request-bodies.test.ts` beside it checks that every request body is required, bounded and names no server-only column. The backend suite also runs as `runtime_role` to exercise database policies.
+Rules for every route live in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts). They cover an app's routes too. `request-bodies.test.ts` beside it checks that every request body is required, bounded and names no server-only column. `read-sweep.test.ts` sends every route that names a channel or product id a row its caller may not read, for each type of the app, and expects the answer a missing row gets. The backend suite also runs as `runtime_role` to exercise database policies.
 
 ## Running tests
 
@@ -83,6 +83,7 @@ pnpm test
 | `pnpm test` | Everything, with a coverage summary |
 | `pnpm test:storybook` | Storybook component tests in headless Chromium. Not part of `pnpm test` ([see below](#storybook)) |
 | `pnpm app-shape:check` | The core suites again under a config shaped like an app's. Runs on the release PR and nightly |
+| `pnpm test:registry` | The suites that iterate the app's own routes, types, tables and policy. Runs on a PR ready for review that changes a service or `shared` |
 
 The `TEST_MODE` env var selects `core` or `full`. You gate a test to `full` with `describe.skipIf(process.env.TEST_MODE !== 'full')`.
 

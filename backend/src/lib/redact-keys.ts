@@ -1,4 +1,4 @@
-import { secretColumns } from '#/db/secret-columns';
+import { secretColumns, spreadSecretColumns } from '#/db/secret-columns';
 
 /** Keys that carry a secret in transit but are no column: provider tokens, PKCE, cookies' session token. */
 const transportKeys = [
@@ -14,7 +14,7 @@ const transportKeys = [
 ];
 
 /** Every secret column name plus the transport keys, deduplicated. Keep `code` visible: it is the WebSocket close code. */
-const sensitiveLogKeys: string[] = [...new Set([...Object.values(secretColumns).flat(), ...transportKeys])];
+const sensitiveLogKeys: string[] = [...new Set([...Object.values(secretColumns).flat(), ...spreadSecretColumns, ...transportKeys])];
 
 /**
  * The pino redaction paths of every sensitive key, at the root and one level deep: fast-redact has no recursive

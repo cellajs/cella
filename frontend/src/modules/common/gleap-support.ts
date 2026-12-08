@@ -1,4 +1,3 @@
-import { onlineManager } from '@tanstack/react-query';
 import Gleap from 'gleap';
 import { useEffect } from 'react';
 import type { User } from 'sdk';
@@ -19,10 +18,6 @@ function initGleap() {
   Gleap.showFeedbackButton(false);
 }
 
-onlineManager.subscribe((online) => (online ? initGleap() : Gleap.destroy()));
-
-if (onlineManager.isOnline()) initGleap();
-
 function setGleapUser(user: User) {
   if (!window.Gleap) return;
 
@@ -33,12 +28,16 @@ function setGleapUser(user: User) {
   else window.Gleap.identify(user.id, { ...contact, createdAt: new Date(user.createdAt) });
 }
 
-/** Connects the application session to the Gleap support widget. */
+/**
+ * Connects the application session to the Gleap support widget, which runs while this is mounted and the device is
+ * online. `Root` mounts it on no route whose address holds a secret: a reconnect there starts nothing.
+ */
 export function GleapSupport() {
   const isOnline = useOnlineManager();
 
   useEffect(() => {
     if (isOnline) {
+      initGleap();
       window.Gleap = Gleap;
 
       const { user } = userStore.getState();

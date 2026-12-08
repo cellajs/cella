@@ -1,14 +1,14 @@
-import { sql } from 'drizzle-orm';
+import { type AnyColumn, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
 
 /**
- * Whether the user holds a passkey and an authenticator app, as two boolean SQL expressions. The user id is a
- * parameter, so they read the same in any select.
+ * Whether the user holds a passkey and an authenticator app, as two boolean SQL expressions. A user id parameter reads
+ * the same in any select; a user id column only in a where clause, where it renders with its table.
  */
-export const heldFactorsSql = (userId: string) => ({
+export const heldFactorsSql = (userId: string | AnyColumn) => ({
   passkey: sql<boolean>`exists (select 1 from ${passkeysTable} where ${passkeysTable.userId} = ${userId})`,
   totp: sql<boolean>`exists (select 1 from ${totpsTable} where ${totpsTable.userId} = ${userId})`,
 });

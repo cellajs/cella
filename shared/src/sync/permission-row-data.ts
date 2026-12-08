@@ -20,7 +20,6 @@ export const permissionRowDataSchema = z.object({
   organizationId: z.string(),
   createdBy: z.string().nullable().optional(),
   deletedAt: z.string().nullable().optional(),
-  public: z.boolean().optional(),
   publishedAt: z.string().nullable().optional(),
 });
 

@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
-import { appConfig, buildSubject, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap } from 'shared';
+import { appConfig, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap, rowToCheckFrom } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
 import { generateId } from 'shared/utils/entity-id';
@@ -31,10 +31,12 @@ import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
+import { archiveClosesJoin } from '#/permissions/archive';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -49,10 +51,10 @@ const dbCtx = { var: { db: baseDb } };
 export const setsUpLtiContext = (organizationId: string, channelType: ChannelEntityType, role: MembershipModel['role']) => {
   const channelId = generateId();
   const ancestors = Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((type) => [appConfig.entityIdColumnKeys[type], null]));
-  const subject = buildSubject(channelType, { ...ancestors, organizationId }, { id: channelId });
+  const row = rowToCheckFrom(channelType, { ...ancestors, organizationId }, { id: channelId });
   // The person may have no account yet: a fresh id stands in, and no row condition reads it.
   const access = accessFrom({ var: membershipActorVars(generateId(), [{ channelType, channelId, organizationId, role }]) });
-  return checkAccess(access, 'update', subject).allowed;
+  return checkAccess(access, 'update', row).allowed;
 };
 
 /** Where a launch's context leads: a channel the app has, or a context whose channel of `channelType` this launch creates. */
@@ -64,7 +66,7 @@ type ContextPlan = { channel: MembershipEntity } | { create: LtiContext; channel
  */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
   const row = await findLtiContext(ctx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId: context.id });
-  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId }));
+  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, tenantId: connection.tenantId }));
 };
 
 /**
@@ -104,8 +106,8 @@ interface EnterLtiContextOpts extends LaunchFacts {
 /**
  * Admits the person of a launch with a context (`admitLtiPerson`) into its channel, created now where the plan says so,
  * applies their role (`applyLtiRole`) and records the context with the membership address it trusts. A context another
- * live connection holds is only read for its channel (`upsertLtiContext`). In an archived channel a member keeps their
- * role. Runs inside the launch's transaction.
+ * live connection holds is only read for its channel (`upsertLtiContext`). In an archived channel, or one below it, a
+ * member keeps their role. Runs inside the launch's transaction.
  * @throws AppError 403 `lti_member_limit`, 403 `channel_archived`, 409 `write_conflict`, as `finishLtiLaunchOp` names them.
  */
 const enterLtiContext = async (
@@ -140,8 +142,8 @@ const enterLtiContext = async (
   // Another launch of the same context created its channel at the same moment: this one rolls back.
   if ('create' in plan && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
 
-  // Joining an archived channel is a create inside it, which an archive refuses; a member keeps the role they hold.
-  if (channel.archived) {
+  // A member of an archived channel, or of one below it, keeps the role they hold.
+  if (await archiveClosesJoin(txCtx, channel)) {
     const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
     if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
   } else {
@@ -177,7 +179,7 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  * @throws AppError 403 `lti_launch_cross_site` for a request the browser does not mark same-origin, 403
  *   `lti_launch_no_context` for a launch without a context by a person the tenant does not know as a member, 403
  *   `lti_launch_no_roles` for a person `ltiContextRole` maps to no role, 403 `channel_archived` for a person the launch
- *   would add to an archived channel, 403 `lti_member_limit` for a person who needs a seat while none is left, 409
+ *   would add to a channel archived or below an archived one, 403 `lti_member_limit` for a person who needs a seat while none is left, 409
  *   `lti_context_not_set_up` for anyone else at a context nobody set up, 409 `write_conflict` when another launch
  *   created the context's channel at once, and what `findLaunchConnection` and `validateLtiLaunch` throw.
  */
@@ -244,7 +246,7 @@ export async function finishLtiLaunchOp(ctx: Context<Env>, form: z.infer<typeof 
 
 /**
  * Redeems the hand-over of a finished launch (an `lti-handoff` token) for the embedded session's token: spent once,
- * only beside the browser key the launch bound it to, and only while its connection is active and its person exists.
+ * only beside the browser key the launch bound it to, and only while its connection serves (`connectionServes`) and its person exists.
  * Then the session starts (`setEmbeddedSession`).
  * @throws AppError 401 `lti-handoff_not_found` without the browser key, for a spent, foreign or orphaned hand-over,
  *   401 `lti-handoff_expired`, and 403 `system_access_forbidden` as a sign-in.
@@ -257,6 +259,7 @@ export async function redeemLtiHandoffOp(ctx: Context<Env>, code: string): Promi
     handoff.connectionId ? findConnectionById(dbCtx, { id: handoff.connectionId }) : undefined,
     handoff.userId ? findUserById(dbCtx, { id: handoff.userId }) : undefined,
   ]);
-  if (connection?.status !== 'active' || !user) throw new AppError(401, 'lti-handoff_not_found', 'warn', { meta: { tokenId: handoff.id } });
+  if (!connection || !(await connectionServes(connection)) || !user)
+    throw new AppError(401, 'lti-handoff_not_found', 'warn', { meta: { tokenId: handoff.id } });
   return setEmbeddedSession(ctx, user, { connectionId: connection.id, browserKey });
 }

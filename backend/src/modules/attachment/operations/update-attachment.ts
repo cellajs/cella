@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { deriveDocument } from 'shared/documents/derive-description-core';
 import type { ActorContext } from '#/core/context';
-import { assertNoWriteBetween, assertPreconditionsChecked } from '#/core/preconditions';
+import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
 import { tenantContext } from '#/db/tenant-context';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
@@ -27,9 +27,9 @@ async function writeAttachmentUpdate(
   entity: AttachmentModel,
   { ops: rawOps, stx }: UpdateAttachmentInput,
 ): Promise<RowWrite<AttachmentModel>> {
-  attachmentContract.assertBlockFields(rawOps, entity.organizationId);
+  attachmentContract.requireBlockFields(rawOps, entity.organizationId);
 
-  const resolved = attachmentContract.resolveUpdateOps(entity, rawOps, stx);
+  const resolved = await attachmentContract.resolveUpdateOps(txCtx, entity, rawOps, stx);
   // A write that accepts no field leaves the row as stored: no stamps, no change for the CDC worker.
   if (!resolved.changed) return null;
 
@@ -41,7 +41,7 @@ async function writeAttachmentUpdate(
     ...updateStamps(txCtx.var.actor.id),
   };
   const updated = await updateAttachment(txCtx, { id: entity.id, values });
-  if (!updated) assertNoWriteBetween(txCtx, 'attachment', entity.id);
+  if (!updated) requireNoWriteBetween(txCtx, 'attachment', entity.id);
   return { updated, changedFields: resolved.acceptedFieldNames };
 }
 
@@ -53,7 +53,7 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
 
     const write = await writeAttachmentUpdate(txCtx, entity, input);
     if (!write) {
-      assertPreconditionsChecked(txCtx, 'attachment');
+      requirePreconditionsChecked(txCtx, 'attachment');
       return { attachment: entity, written: false };
     }
 

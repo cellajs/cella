@@ -30,8 +30,8 @@ export const apiKeysTable = snakeCase.table(
     prefix: varchar({ length: maxLength.field }).notNull(),
     hash: varchar({ length: maxLength.field }).notNull(),
     last4: varchar({ length: 4 }).notNull(),
-    /** Mask over the actor's bindings; null = unmasked. Values come from `accessScopes.all`. */
-    scopes: varchar({ length: maxLength.field }).$type<AccessScope>().array(),
+    /** Mask over the actor's bindings, values from `accessScopes.all`: a key issued with `all` holds every one at issue. */
+    scopes: varchar({ length: maxLength.field }).$type<AccessScope>().array().notNull(),
     /** Null: never expires. */
     expiresAt: isoTimestamp(),
     revokedAt: isoTimestamp(),
@@ -46,10 +46,12 @@ export const apiKeysTable = snakeCase.table(
   ],
 );
 
-/** Every column but the hash: what any response may carry. */
-export const apiKeySafeColumns = servedColumns(apiKeysTable);
+// `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
+const { revokedBy: _revokedBy, ...servedApiKeyColumns } = servedColumns(apiKeysTable);
+/** Every column but the hash and `revokedBy`: what any response may carry. */
+export const apiKeySafeColumns = servedApiKeyColumns;
 
 /** Includes the hash; use only in the guard. */
 type UnsafeApiKeyModel = typeof apiKeysTable.$inferSelect;
 export type InsertApiKeyModel = typeof apiKeysTable.$inferInsert;
-export type ApiKeyModel = Omit<UnsafeApiKeyModel, 'hash'>;
+export type ApiKeyModel = Omit<UnsafeApiKeyModel, 'hash' | 'revokedBy'>;

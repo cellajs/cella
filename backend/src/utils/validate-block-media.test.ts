@@ -2,7 +2,7 @@ import { appConfig } from 'shared';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { findRefusedMediaBlocks } from 'shared/documents/validate-block-media-urls';
 import { describe, expect, it } from 'vitest';
-import { assertBlockMediaUrls } from '#/utils/validate-block-media';
+import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const otherOrganizationId = '0199a1b2-c3d4-7e5f-8a6b-000000000000';
@@ -114,7 +114,7 @@ describe('media references of a stored document', () => {
 
     it('refuses a document that is malformed or no block list', () => {
       for (const json of ['not valid json {{{', '{"type": "not-an-array"}']) {
-        expect(() => assertBlockMediaUrls(json, organizationId, 'organization', 'welcomeText'), json).toThrow();
+        expect(() => requireBlockMediaUrls(json, organizationId, 'organization', 'welcomeText'), json).toThrow();
       }
     });
 

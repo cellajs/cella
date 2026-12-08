@@ -73,16 +73,18 @@ A start that throws fails the service's boot. Every service loads every module, 
 
 Only the installer migrates the job store: every other process connects as the database's runtime role.
 
-- **Installer**: the migrate companion. It installs or upgrades the schema over the admin connection.
+- **Installer**: the migrate companion. It installs or upgrades the schema and creates every declared queue over the admin connection. It refuses to start over a background migration that never completed or a queue table name pg-boss would not derive, and names each.
 - **Producer**: the API. It only enqueues.
 - **Consumer**: a process that works the queues declared without a handler.
-- **Maintainer**: the jobs service, one per deployment: supervision, cron, queue creation and the template's handlers.
+- **Maintainer**: the jobs service, one per deployment: supervision, cron and the template's handlers.
+
+The runtime role cannot delete or empty a queue. A queue is declared on its module, and the release creates it.
 
 ## Operating
 
-The `jobs` component of `/health?depth=full` shows when the scheduler last ran and how each queue stands, on the API and on the jobs service.
+The `jobs` component of `/health?depth=full` grades the scheduler and the queues, on the API and on the jobs service.
 
-The component degrades when the scheduler stalls, a queue backs up or dead letters wait, and names the queues that degrade. It never fails: jobs can wait minutes, and a deploy's switch must not wait on them.
+The component degrades when the scheduler stalls, a queue backs up or dead letters wait, and its reason names which. It never fails: jobs can wait minutes, and a deploy's switch must not wait on them.
 
 You run index rebuilds, since the maintainer runs as the runtime role. For those and for recent failures, query the job store schema over the admin connection.
 

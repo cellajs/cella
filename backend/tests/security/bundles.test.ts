@@ -6,14 +6,17 @@ import {
   createBundle,
   downloadBundle,
   getBundle,
+  getOrganization,
   type ListBundlesResponse,
   listBundles,
+  listOrganizations,
+  type Organization,
   refreshBundle,
   type StartBundleVolumeData,
   type StartBundleVolumeResponse,
   startBundleVolume,
 } from 'sdk';
-import { appConfig, getEntityPolicies, getPolicyPermissions, policyMatrix } from 'shared';
+import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'shared';
 import { bundleLimits, liveBundlesPerCreator } from 'shared/bundle/limits';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +41,7 @@ const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 
-type EntityActionPermissions = NonNullable<ReturnType<typeof getPolicyPermissions>>;
+type EntityActionPermissions = NonNullable<ReturnType<PolicyIndex['get']>>;
 
 /**
  * The bundle policy these tests assume for the organization's most privileged role and its default one, set for each
@@ -52,7 +55,7 @@ function assumeBundlePolicy() {
   let saved: [EntityActionPermissions, EntityActionPermissions][] = [];
   beforeEach(() => {
     saved = assumed.map(([role, cells]) => {
-      const permissions = getPolicyPermissions(getEntityPolicies(policyMatrix, 'bundle'), 'organization', role);
+      const permissions = buildPolicyIndex(policyMatrix, 'bundle').get(`organization:${role}`);
       if (!permissions) throw new Error(`The bundle policy has no organization row for ${role}`);
       const before = { ...permissions };
       Object.assign(permissions, cells);
@@ -462,6 +465,13 @@ describe('Bundles', async () => {
     const url = new URL((data as { url: string }).url);
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     expect(url.searchParams.get('response-content-disposition')).toContain('attachment');
+
+    // Past its end, before the nightly expiry tombstones it.
+    await adminDb
+      .update(bundlesTable)
+      .set({ expiresAt: new Date(Date.now() - hour).toISOString() })
+      .where(eq(bundlesTable.id, id));
+    await expectRefusal(await download(), 409, 'bundle_state');
   });
 
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
@@ -512,14 +522,45 @@ describe('Bundles', async () => {
     expect(vi.mocked(deleteStoredObjects)).toHaveBeenCalledWith(appConfig.s3.privateBucketName, [keyOf(id)]);
   });
 
-  it("must not let a system admin start a volume of another person's bundle with the system admin's own reach", async () => {
-    const { id } = await create();
+  it("must not let a system admin read, list, refresh, download or start another person's bundle", async () => {
+    const { id, volume } = await started();
+    await notify(id, 1, volume.token, completed(volume.assemblyId));
+    const bundlePath = { ...path(), bundleId: id };
     const sysAdminUser = await createSystemAdminUser('bundle-sysadmin@security-test.com');
     const sysAdmin = { id: sysAdminUser.id, sessionCookie: await createTestSession(sysAdminUser) };
 
-    expect((await call(getBundle, { path: { ...path(), bundleId: id }, headers: as(sysAdmin) })).response.status).toBe(200);
+    await expectRefusal(await call(getBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRefusal(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(sysAdmin) }), 404, 'not_found');
     await expectRefusal(await start(id, { volume: 1, files: [fileOf(draftId)], textCount: 0, textBytes: 0 }, sysAdmin), 404, 'not_found');
-    expect(sentAssemblies()).toEqual([]);
+    const { data } = await call(listBundles, { path: path(), headers: as(sysAdmin) });
+    expect((data as ListBundlesResponse).results.map((row) => row.id)).not.toContain(id);
+
+    // Positive control: its creator downloads it.
+    expect((await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(creator) })).response.status).toBe(200);
+  });
+
+  it("must not give a member or another admin the organization's bundle totals and newest stamps", async () => {
+    await create();
+    const counts = async (user: { sessionCookie: string }) => {
+      const query = { include: 'counts' };
+      const read = (await call(getOrganization, { path: path(), query, headers: as(user) })).data as Organization;
+      const list = (await call(listOrganizations, { query, headers: as(user) })).data as { results: Organization[] };
+      return [read.included.counts, list.results.find((row) => row.id === organization.id)?.included.counts];
+    };
+
+    for (const user of [member, otherAdmin]) {
+      for (const seen of await counts(user)) {
+        expect(seen).toBeDefined();
+        expect(seen?.entities).not.toHaveProperty('bundle');
+        expect(seen?.entitiesSelf).not.toHaveProperty('bundle');
+        expect(seen?.activity).not.toHaveProperty('bundle');
+      }
+    }
+
+    // Positive control: once the member's role reads every bundle, both answers count them.
+    Object.assign(buildPolicyIndex(policyMatrix, 'bundle').get(`organization:${memberRole}`) ?? {}, { read: 1 });
+    for (const seen of await counts(member)) expect(seen?.entities).toHaveProperty('bundle');
   });
 
   it('must not let a member create a bundle', async () => {

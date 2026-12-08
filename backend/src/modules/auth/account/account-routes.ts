@@ -1,5 +1,5 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { stepUpFactorGuard, stepUpGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
+import { stepUpGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   factorRemovedSchema,
@@ -47,7 +47,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
   revokeUserSessions: xRoute({
     method: 'delete',
     path: '/users/{userId}/sessions',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Sign a user out everywhere',
     description:
@@ -58,7 +58,7 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
   removeUserFactor: xRoute({
     method: 'delete',
     path: '/users/{userId}/factors/{factor}',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: "Remove a user's lost factor",
     description:

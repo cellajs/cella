@@ -8,9 +8,12 @@ import type { linkCardSchema } from '#/modules/link-cards/link-cards-schema';
 import { importImage } from '#/modules/link-cards/operations/import-image';
 import { getIsoDate } from '#/utils/iso-date';
 
-type LinkCard = Omit<z.infer<typeof linkCardSchema>, 'cached'>;
+type LinkCard = z.infer<typeof linkCardSchema>;
 
-/** One process's cards, read again after an hour; a failure is answered again for five minutes. */
+/**
+ * One process's cards by tenant and URL, read again after an hour; a failure is answered again for five minutes. A
+ * tenant never hears from another's cache: neither a card nor how fast it comes.
+ */
 const cards = new TTLCache<LinkCard>({ maxSize: 2000, defaultTtl: 60 * 60 * 1000 });
 const failures = new TTLCache<AppError>({ maxSize: 2000, defaultTtl: 5 * 60 * 1000 });
 
@@ -20,8 +23,8 @@ const cardBudgetMs = 12_000;
 /** A page's head sits in its first kilobytes; a page past this cap is not read at all. */
 const pageMaxBytes = 1024 * 1024;
 
-/** Reads the page, then copies its image and icon in parallel; without S3 keys the card is text alone. */
-const readCard = async (url: string): Promise<LinkCard> => {
+/** Reads the page, then copies its image and icon into the organization's folder in parallel; without S3 keys the card is text alone. */
+const readCard = async (url: string, organizationId: string): Promise<LinkCard> => {
   const budget = AbortSignal.timeout(cardBudgetMs);
   const page = await fetchLink(url, { accept: 'text/html,application/xhtml+xml', maxBytes: pageMaxBytes });
   const contentType = page.headers.get('content-type') ?? '';
@@ -30,7 +33,7 @@ const readCard = async (url: string): Promise<LinkCard> => {
   const head = extractHead(page.body, contentType, page.url);
   const iconUrl = head.icon ?? new URL('/favicon.ico', page.url).href;
   const copies = isObjectStorageConfigured()
-    ? await Promise.allSettled([head.image ? importImage(head.image, budget) : null, importImage(iconUrl, budget)])
+    ? await Promise.allSettled([head.image ? importImage(head.image, organizationId, budget) : null, importImage(iconUrl, organizationId, budget)])
     : [];
   const [image, icon] = copies.map((copy) => (copy.status === 'fulfilled' ? copy.value : null));
 
@@ -47,28 +50,30 @@ const readCard = async (url: string): Promise<LinkCard> => {
 };
 
 /**
- * The card of a page, from this process's cache or read now (`readCard`); callers asking for one URL at once share a
- * read. Takes no tenant or user: a card is the same for every reader.
+ * The card of a page, from the tenant's cache in this process or read now (`readCard`); callers of one tenant asking
+ * for one URL at once share a read.
  * @param url A URL the request schema accepted; its fragment is dropped.
+ * @param scope The request's tenant, whose cache answers, and organization, whose folder a read copies its images into.
  * @param refresh Reads the page again past a cached card or failure, and caches the new answer.
  * @throws AppError 400 `link_card_unavailable` or what `guardedFetch` throws, the same for five minutes.
  */
-export const resolveCard = async (url: string, refresh = false): Promise<LinkCard & { cached: boolean }> => {
+export const resolveCard = async (url: string, scope: { tenantId: string; organizationId: string }, refresh = false): Promise<LinkCard> => {
   const target = new URL(url);
   target.hash = '';
-  const key = target.href;
+  const href = target.href;
+  const key = `${scope.tenantId}|${href}`;
 
   if (!refresh) {
     const cached = cards.get(key);
-    if (cached) return { ...cached, cached: true };
+    if (cached) return cached;
     const failure = failures.get(key);
     if (failure) throw failure;
   }
 
   try {
-    const card = refresh ? await readCard(key) : await cards.load(key, () => readCard(key));
+    const card = refresh ? await readCard(href, scope.organizationId) : await cards.load(key, () => readCard(href, scope.organizationId));
     if (refresh) cards.set(key, card);
-    return { ...card, cached: false };
+    return card;
   } catch (err) {
     if (err instanceof AppError) failures.set(key, err);
     throw err;

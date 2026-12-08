@@ -33,7 +33,8 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get list of invitations',
-    description: 'Returns the pending invitations of the signed-in user, each with its channel.',
+    description:
+      'Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.',
     request: { query: pageQuerySchema },
     responses: { 200: json('Invitations pending', paginationSchema(mePendingInvitationSchema), mockPaginatedInvitationsResponse()) },
   }),
@@ -114,7 +115,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get my memberships',
-    description: 'Returns the memberships of the current user across all channel entities.',
+    description: 'Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.',
     request: { query: pageQuerySchema },
     responses: { 200: json('User memberships', paginationSchema(membershipBaseSchema)) },
   }),

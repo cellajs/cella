@@ -1,7 +1,6 @@
-import { hierarchy } from 'shared';
+import { hierarchy, type OrganizationRole } from 'shared';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
-import type { MembershipModel } from '#/modules/memberships/memberships-db';
 
 /** What an institution sign-in hands `roleFromClaims`. */
 export interface SsoRoleFacts {
@@ -16,10 +15,12 @@ export interface SsoRoleFacts {
 /**
  * The role of the membership an institution sign-in grants in the connection's organization. The app fills this
  * pinned file: it maps what the institution asserts, such as `eduperson_affiliation`, to its own organization roles.
- * The default is the organization's default role (`defaultRole` in the hierarchy, else its least privileged one).
+ * The default is the organization's least privileged role, and a role that administers anything gives the highest below
+ * it that administers nothing (`capFederationRole`): an institution names no inviter whose rank could allow more. The
+ * organization's `defaultRole` only preselects a form.
  *
  * Consulted once, when the membership is created: on a first sign-in, or when a user connects their institution
  * account and holds no membership there yet. Later sign-ins never change a role, and an invitation to the
  * organization names its own role, so it never reaches this function.
  */
-export const roleFromClaims = (_facts: SsoRoleFacts): MembershipModel['role'] => hierarchy.getDefaultRole('organization');
+export const roleFromClaims = (_facts: SsoRoleFacts): OrganizationRole => hierarchy.getLeastPrivilegedRole('organization');

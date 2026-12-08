@@ -5,6 +5,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { homeNumberIndex, numberColumn } from '#/db/utils/number-column';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
+import { shareColumns, shareConstraints } from '#/db/utils/share-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
 
@@ -14,7 +15,8 @@ export const attachmentsTable = snakeCase.table(
   {
     ...productColumns('attachment'),
     ...numberColumn,
-    /** Storage placement only: bytes in the public S3 bucket, served from the CDN. Row readability for non-members is the separate `public` flag. */
+    ...shareColumns(),
+    /** Storage placement only: bytes in the public S3 bucket, served from the CDN. Who reads the row is the permission engine's. */
     publicBucket: boolean().notNull().default(false),
     bucketName: varchar({ length: maxLength.field }).notNull(),
     /** Upload batch grouping (multi-file uploads shown as one carousel), not ownership. */
@@ -37,6 +39,7 @@ export const attachmentsTable = snakeCase.table(
     // An index and a tenant-bound key per sub-organization ancestor column; none for org-homed rows.
     ...channelRelationConstraints('attachments', table, 'attachment'),
     homeNumberIndex('attachments', table, 'attachment'),
+    ...shareConstraints('attachments', table),
     organizationForeignKey(table),
     tenantPolicy('attachments', table),
   ],

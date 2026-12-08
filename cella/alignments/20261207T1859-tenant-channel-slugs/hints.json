@@ -1,0 +1,1 @@
+[{ "type": "create", "kind": "unique", "entity": ["public", "organizations", "organizations_tenant_id_slug_key"] }]

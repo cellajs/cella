@@ -6,6 +6,7 @@ import type { TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
 import { findSsoConnectionByTenant } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
+import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { findUserById } from '#/modules/user/user-queries';
 
 type TokenData = z.infer<typeof tokenWithDataSchema>;
@@ -28,14 +29,19 @@ export async function getTokenDataOp(ctx: DbContext, tokenRecord: TokenRecord): 
 
   const inactiveMembership = await findInvitationById(ctx, { id: tokenRecord.invitationId });
   if (inactiveMembership) {
-    const { channelType, channelId, organizationId } = inactiveMembership;
+    const { channelType, channelId, organizationId, tenantId } = inactiveMembership;
     const [entity, organization, connection] = await Promise.all([
-      resolveEntity(ctx, { entityType: channelType, identifier: channelId }),
-      channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId }),
-      findSsoConnectionByTenant(ctx, { tenantId: inactiveMembership.tenantId }),
+      resolveEntity(ctx, { entityType: channelType, identifier: channelId, tenantId }),
+      channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId, tenantId }),
+      findSsoConnectionByTenant(ctx, { tenantId }),
     ]);
     // The invited organization's institution, so the invitee is offered that sign-in first.
-    if (connection?.status === 'active' && isFederationKey(connection.federation) && isFederationConfigured(connection.federation)) {
+    if (
+      connection &&
+      (await connectionServes(connection)) &&
+      isFederationKey(connection.federation) &&
+      isFederationConfigured(connection.federation)
+    ) {
       tokenData.ssoConnectionId = connection.id;
     }
     if (entity) {

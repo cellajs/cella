@@ -68,7 +68,7 @@ The stream carries two kinds of frame ('announcements'): `change` or `signal`.
 | --- | --- | --- |
 | About | A `product` row | A fact of a registered type, such as `membership.changed` or `channel.deleted` |
 | Made by | CDC, from a committed row | API code after its commit, or CDC from a tracked table |
-| Sent to | Subscribers who may read the row | One user, or the readers of a subject |
+| Sent to | Subscribers who may read the row | One user, or the readers of a row |
 | Missed while away | Catchup fetches the sequence gap | Catchup compares a **versioned** signal's version and runs its handler once. An **ephemeral** one is gone |
 
 A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them.
@@ -103,17 +103,17 @@ When an update moves rows where a subscriber can no longer read them, that subsc
 | --- | --- | --- |
 | `ok` | The user reads every row of the type in the organization | Use the frontier and range fetches |
 | `opaque` | The user reads some rows: its grants reach part of the organization or carry a row condition | Reveal no numbers. Refetch the cached lists on screen and mark the others to refetch when opened. |
-| `forbidden` | User has no readable scope in the organization | Drop the view |
+| `forbidden` | User reads nothing of the type in the organization | Drop the view |
 
 ### Shared answers
 
-Shared answers keep a `change` from costing one database read per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without shared answers, the API runs its guards and reads the same rows 50 times.
+Shared answers keep a `change` from costing one database read per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without shared answers, the API reads the same rows 50 times.
 
-With shared answers, the frame carries a **range key** for the readers to fetch with. The first fetch runs as any request does. The other 49 take its answer without passing the guards or reading the database. Three rules keep that safe:
+With shared answers, every fetch passes the guards as any request does. The first fetch of a **read class** reads the database, and the others of that class take its answer without reading it or spending read budget. Three rules keep that safe:
 
-- A key is a read scope and lasts seconds. Readers whose scopes differ get different keys.
-- A kept answer serves only the URL it was read under and never outlives a write of its tenant: the writer's next fetch reads the database.
-- A product list route opts in with `xCache` only when its answer to a range fetch depends on the read scope and the URL alone.
+- A read class holds the reader's read grants, its roles in the organization and the access scopes of its API key or token. Readers who differ in any of them never share an answer.
+- A kept answer serves only the URL it was read under, lasts seconds and never outlives a write of its tenant: the writer's next fetch reads the database.
+- A product list route opts in with `xCache` only when its answer to a range fetch depends on the read class and the URL alone: no row carries a field that differs per user.
 
 ## Client
 
@@ -168,7 +168,7 @@ Unseen tracks counts of rows that are recent, published and not yet seen. An exa
 
 A product can reference other products through an id array column. The **host** row holds the ids and each referenced row is **embedded**. Declare the relationship in `appConfig.productEmbeddings` and the sync engine handles the rest.
 
-Host and embedded rows sync independently. An embedded row's change patches its copies inside cached host rows. A host write keeps only the ids of live rows in its organization.
+Host and embedded rows sync independently. An embedded row's change patches its copies inside cached host rows. A host write keeps only the ids of live rows in its organization that its writer reads. A host never shows a row's fields to a writer who cannot read that row.
 
 The embedding's `lifecycle` decides what a deletion does:
 
@@ -194,11 +194,11 @@ The template has no route or hook for bound rows. An app lists them by host, fro
 
 The client keys the list by the host's id and `boundVersion`: a new version on the cached host refetches it. The new key starts from the rows of the one before, or a row a mutation still holds drops from the list until it settles. The host's `seq` would miss a change: a tab's own write of the host can replace the frame of a touch, and its response carries the `seq` from before that touch.
 
-A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the binding column to null: the API checks both at load. `pnpm generate` writes the triggers and the verify migration asserts them. To remove a binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it reads is gone.
+A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the host column to null: the API checks both at load. `pnpm generate` writes the triggers and the verify migration asserts them. To remove a binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it reads is gone.
 
 A binding declared over a table that holds rows changes which of them the books count. Its migration rebuilds the books at its commit, under the config CDC runs then ([What happens when](#what-happens-when)). If CDC still ran the release without the binding, run `pnpm sync:rebuild` once it runs the one that declares it. Every client then reads its synced lists again.
 
-A row whose binding column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
+A row whose host column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
 
 ## Writes
 

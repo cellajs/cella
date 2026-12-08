@@ -28,8 +28,8 @@ const newcomer = 'pending-newcomer@security-test.com';
 
 /**
  * Anyone can create a tenant with an organization and invite any address to it, so the inviter is the attacker here: an
- * invitation must look the same whether an account holds the address or not. Members still see who is invited, as
- * they see every member's address (`cella/docs/PERMISSIONS.md`, What members see).
+ * invitation must look the same whether an account holds the address or not. Only a member who may invite sees who is
+ * invited (`cella/docs/PERMISSIONS.md`, What members see).
  */
 describe('Pending invitations list', async () => {
   const call = await createAppClient();
@@ -152,10 +152,24 @@ describe('Pending invitations list', async () => {
     expect(toMember.data).toMatchObject({ outcomes: [{ email: member.email, outcome: 'member' }] });
   });
 
-  it('lists the invited addresses to a member too (positive control)', async () => {
-    const { status, items } = await listPending(member);
+  it('must not list the invited addresses or their count to a member who reads people; an admin gets both', async () => {
+    const refused = await listPending(member);
+    expect(refused.status).toBe(403);
+    expect(refused.items).toBeUndefined();
+
+    const { status, items } = await listPending(inviter);
     expect(status).toBe(200);
     expect(items.map((item) => item.email)).toEqual(expect.arrayContaining([accountAlternate, newcomer]));
+
+    const countsOf = async (as: { sessionCookie: string }) => {
+      const path = `/tenants/${organization.tenantId}/organizations/${organization.id}?include=counts`;
+      const { body } = await rawJsonRequest(path, as.sessionCookie);
+      return (body as { included: { counts: { membership?: Record<string, number> } } }).included.counts.membership;
+    };
+    const seenByMember = await countsOf(member);
+    expect(seenByMember).toHaveProperty('total');
+    expect(seenByMember).not.toHaveProperty('pending');
+    expect(await countsOf(inviter)).toHaveProperty('pending');
   });
 
   it('must not let a member withdraw an invitation; the inviter can (positive control)', async () => {

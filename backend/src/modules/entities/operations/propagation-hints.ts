@@ -2,9 +2,7 @@ import { appConfig } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { findChangedEntityDeltaIds } from '#/modules/entities/entities-queries';
-import { accessFrom } from '#/permissions/access';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { CatchupOrganizationSummary, CatchupView, StreamCatchupResponse } from '#/schemas';
 import { getEntityTable } from '#/tables';
 
@@ -27,9 +25,6 @@ export async function buildPropagationHints(
   orgCounters: Map<string, { frontiers: Record<string, number> }>,
 ): Promise<void> {
   if (embeddedProductTypes.size === 0 || views.length === 0) return;
-  const { memberships } = ctx.var;
-  const access = accessFrom(ctx);
-  const tenantByOrganization = new Map(memberships.map((membership) => [membership.organizationId, membership.tenantId]));
 
   // Org-view cursors per (org, embeddedProductType).
   const cursorFor = new Map<string, number>();
@@ -39,10 +34,6 @@ export async function buildPropagationHints(
   }
 
   for (const [organizationId, scope] of Object.entries(organizations)) {
-    // Without a membership in the organization the caller has no tenant there and reads nothing.
-    const tenantId = tenantByOrganization.get(organizationId);
-    if (!tenantId) continue;
-
     const hints: CatchupOrganizationSummary['propagation'] = [];
     const frontiers = orgCounters.get(organizationId)?.frontiers ?? {};
 
@@ -54,20 +45,16 @@ export async function buildPropagationHints(
       const frontier = frontiers[embeddedProductType] ?? 0;
       if (frontier <= clientCursor) continue;
 
-      const readFilter = resolveCollectionReadFilter(access, embeddedProductType, organizationId);
-      const readWhere = buildCollectionReadWhere(readFilter, getEntityTable(embeddedProductType), access, organizationId);
-
       const { updatedIds, deletedIds, untilSeq } = await tenantRead(
         ctx,
         (readCtx) =>
           findChangedEntityDeltaIds(readCtx, {
             entityType: embeddedProductType,
-            organizationId,
             afterSeq: clientCursor,
-            readWhere,
+            readWhere: listedProductsWhere(readCtx, getEntityTable(embeddedProductType)),
             limit: maxHintRows + 1,
           }),
-        { tenantId, includeDeleted: true },
+        { organizationId, includeDeleted: true },
       );
       // No changed row the caller may read.
       if (untilSeq === null) continue;

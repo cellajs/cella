@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { HeadContent, Outlet, useRouter } from '@tanstack/react-router';
+import { HeadContent, Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { Suspense, useEffect } from 'react';
 import { appConfig } from 'shared';
 import { useCutTextTitle } from '~/hooks/use-cut-text-title';
@@ -21,6 +21,8 @@ export function Root() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isOnline = useOnlineManager();
+  // The support widget reads the page's address, and a share page's fragment holds its code.
+  const secretFragment = useRouterState({ select: (state) => state.matches.some((match) => match.staticData.secretFragment) });
   useCutTextTitle();
 
   // An error is not kept across navigations: a route that mounts a failed query again reads again.
@@ -36,7 +38,7 @@ export function Root() {
   );
 
   const GleapSupport = useLazyComponent(
-    () => (appConfig.has.chatSupport && isOnline ? loadChatSupport() : Promise.resolve({ GleapSupport: NoChatSupport })),
+    () => (appConfig.has.chatSupport && isOnline && !secretFragment ? loadChatSupport() : Promise.resolve({ GleapSupport: NoChatSupport })),
     'GleapSupport',
     5000,
   );
@@ -45,7 +47,7 @@ export function Root() {
     <TooltipProvider delay={300} timeout={400}>
       <HeadContent />
       <Outlet />
-      <Suspense fallback={null}>{GleapSupport ? <GleapSupport /> : null}</Suspense>
+      <Suspense fallback={null}>{GleapSupport && !secretFragment ? <GleapSupport /> : null}</Suspense>
       <Suspense fallback={null}>
         <Devtools />
       </Suspense>

@@ -4,7 +4,6 @@ import {
   browserTracingCoreIntegration,
   captureException,
   captureSession,
-  type ErrorEvent,
   fetchTracingIntegration,
   getIsolationScope,
   init,
@@ -41,22 +40,30 @@ export const setSessionBaggage = (headers: Headers) => {
   if (sessionId) headers.set('baggage', `session.id=${sessionId}`);
 };
 
-/** The SDK's own filter covers a few query keys and no fragment, where a launch's handoff code travels. */
-const scrubRequestUrls = (event: ErrorEvent): ErrorEvent => {
-  const request = event.request;
-  if (request?.url) request.url = scrubUrl(request.url);
-  if (request?.headers?.Referer) request.headers.Referer = scrubUrl(request.headers.Referer);
-  return event;
+/** A plain object or an array, as the SDK builds an event and a breadcrumb. */
+const isPlainContainer = (value: unknown): value is object =>
+  Array.isArray(value) || (typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
+
+/**
+ * Puts every string `target` holds, at any depth, through the redaction the backend's logs and spans use, in place. An
+ * address can sit in any field: the SDK names the page, fragment and all, as the file of an uncaught error without a
+ * stack. A fragment carries a launch's handoff code and a share code, and the SDK's own filter covers a few query keys.
+ */
+const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>()): T => {
+  if (seen.has(target)) return target;
+  seen.add(target);
+  for (const [key, value] of Object.entries(target)) {
+    if (typeof value === 'string') Reflect.set(target, key, scrubUrl(value));
+    else if (isPlainContainer(value)) scrubStrings(value, seen);
+  }
+  return target;
 };
 
 /** Attributes the SDK quotes for a clicked or typed-in element; a label can show a member's name or an address. */
 const labelAttributes = /\[(?:aria-label|title|alt)="[\s\S]*?"\](?=\[| > |$)/g;
 
 const scrubBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {
-  for (const key of ['url', 'from', 'to']) {
-    const value = breadcrumb.data?.[key];
-    if (breadcrumb.data && typeof value === 'string') breadcrumb.data[key] = scrubUrl(value);
-  }
+  scrubStrings(breadcrumb);
   if (breadcrumb.category?.startsWith('ui.') && breadcrumb.message) breadcrumb.message = breadcrumb.message.replace(labelAttributes, '');
   return breadcrumb;
 };
@@ -138,7 +145,7 @@ if (monitoringEnabled) {
     // No address is inferred and no cookie read; the user is the id `identify` sets.
     dataCollection: { userInfo: false, cookies: false },
     // The server reports its own failed responses; the trace ties this page to the server's report.
-    beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubRequestUrls(event)),
+    beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubStrings(event)),
     // Of the app's console output, only warnings and errors leave the page: they precede a failure.
     beforeBreadcrumb: (breadcrumb) =>
       breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : scrubBreadcrumb(breadcrumb),

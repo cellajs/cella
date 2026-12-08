@@ -1,14 +1,13 @@
 import type { EntityActionType, EntityType } from '../../types.ts';
-import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
+import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
 import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
 import {
-  type AccessMembership,
+  type Binding,
   configurePermissions,
   type PermissionsConfigResult,
   type PolicyCallback,
   type PolicyCellInput,
-  type PublicReadGrants,
-  type SubjectForPermission,
+  type RowToCheck,
 } from '../permissions/index.ts';
 
 // Wide entity/role vocabulary typed independently of any app config so the tests that
@@ -57,7 +56,7 @@ type WideChannelBuilder = Record<WideRole, (perms: WidePerms) => void>;
 export interface WidePolicyConfiguration {
   entityType: WideEntityType;
   channels: Record<WideChannelType, WideChannelBuilder>;
-  publicRead: () => void;
+  visitorView: () => void;
 }
 
 export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
@@ -65,20 +64,17 @@ export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 // The permission engine is typed by the app's entities and roles; the helpers below cast the wide vocabulary to those
 // types, so the tests that use them stay cast-free.
 
-/** `configurePermissions` over the wide hierarchy. */
-export const configureWidePermissions = (callback: WidePolicyCallback): PermissionsConfigResult =>
-  configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, wideOverrides);
+/** `configurePermissions` over the wide hierarchy, or one `makeWideHierarchy` elevates roles in. */
+export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionsConfigResult =>
+  configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
 
-export const wideMembership = (channelType: WideChannelType, channelId: string, role: WideRole): AccessMembership =>
-  ({ channelType, channelId, role }) as unknown as AccessMembership;
+export const wideBinding = (channelType: WideChannelType, channelId: string, role: WideRole): Binding =>
+  ({ channelType, channelId, role }) as unknown as Binding;
 
-export const wideSubject = (input: {
+export const wideRow = (input: {
   entityType: WideEntityType;
   id?: string;
   createdBy?: string | null;
   channelIds: Partial<Record<WideChannelType, string | null>>;
-  row?: Record<string, unknown>;
-}): SubjectForPermission => ({ ...input }) as unknown as SubjectForPermission;
-
-/** For the engine's `publicGrants` option. */
-export const widePublicGrants = (grants: Partial<Record<WideEntityType, true>>): PublicReadGrants => grants as PublicReadGrants;
+  fields?: Record<string, unknown>;
+}): RowToCheck => ({ ...input }) as unknown as RowToCheck;

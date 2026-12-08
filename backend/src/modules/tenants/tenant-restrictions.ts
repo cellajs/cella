@@ -43,7 +43,7 @@ export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((k
  * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key also
  * sets `entityType`.
  */
-export const assertTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: number, adding = 1): void => {
+export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: number, adding = 1): void => {
   const quota = ctx.var.tenant.restrictions.quotas[key];
   if (ctx.var.isSystemAdmin || withinCap(quota, existing + adding)) return;
   const entityType = appConfig.entityTypes.find((type) => type === key);
@@ -55,25 +55,20 @@ export const assertTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: nu
  * Binds system admins too, since the mail is the point.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
-export const assertTenantInvites = ({ kind }: { kind: TenantKind }): void => {
+export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
   if (appConfig.tenantKinds[kind].invitations) return;
   throw new AppError(403, 'restrict_by_tenant_kind', 'warn', { meta: { resource: 'invitation', kind } });
 };
 
 /**
  * Rejects sharing with the public in a tenant whose kind shares nothing (`appConfig.tenantKinds`): a demo hosts no page
- * for anyone. Binds system admins too. An app's write that sets a row's `public` calls it: no template route sets one.
- * A public read gets the same rule from `publicTenantRead`.
+ * for anyone. Binds system admins too. `~share` calls it. A visitor's read gets the same rule from `publicTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
- * @public
  */
-export const assertTenantPublicSharing = ({ kind }: { kind: TenantKind }): void => {
+export const requireTenantPublicSharing = ({ kind }: { kind: TenantKind }): void => {
   if (appConfig.tenantKinds[kind].publicSharing) return;
   throw new AppError(403, 'restrict_by_tenant_kind', 'warn', { meta: { resource: 'public', kind } });
 };
-
-/** The kinds whose tenants share with the public: what a public read or a link preview serves content of. */
-export const publicSharingTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].publicSharing);
 
 /** Stored restrictions laid over the current defaults: `{}` reads as the config, and a row gains the fields it predates or a patch removed. */
 export const normalizeRestrictions = (stored?: MergePatch<Restrictions> | null): Restrictions => applyMergePatch(defaultRestrictions(), stored ?? {});

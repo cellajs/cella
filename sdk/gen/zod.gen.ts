@@ -186,9 +186,10 @@ export const zAttachment = z.object({
       }),
     ])
     .nullable(),
-  public: z.boolean(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   number: z.int().gte(-2147483648).lte(2147483647),
+  shared: z.boolean(),
+  shareEndsAt: z.string().nullable(),
   publicBucket: z.boolean(),
   bucketName: z.string().max(255),
   groupId: z.uuid().nullable(),
@@ -392,7 +393,6 @@ export const zBundle = z.object({
       }),
     ])
     .nullable(),
-  public: z.boolean(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
   status: z.enum(['draft', 'building', 'ready', 'failed']),
   scope: z.object({
@@ -460,7 +460,6 @@ export const zStreamChange = z.object({
       remove: z.array(z.string()),
     })
     .nullable(),
-  rangeKey: z.string().max(64).optional(),
 });
 
 /**
@@ -667,6 +666,8 @@ export const zUploadToken = z.object({
       auth: z.object({
         key: z.string(),
         expires: z.string().optional(),
+        max_size: z.int().gte(0),
+        max_number_of_files: z.int().gte(0),
       }),
     })
     .nullable(),
@@ -684,6 +685,7 @@ export const zMembershipBase = z.object({
   role: z.enum(['admin', 'member']),
   hidden: z.boolean(),
   muted: z.boolean(),
+  broughtAlong: z.boolean(),
   displayOrder: z.number().gte(-140737488355328).lte(140737488355327),
   organizationId: z.uuid(),
 });
@@ -709,6 +711,7 @@ export const zMembership = z.object({
   channelId: z.uuid(),
   userId: z.uuid(),
   role: z.enum(['admin', 'member']),
+  broughtAlong: z.boolean(),
   organizationId: z.uuid(),
   createdAt: z.string(),
   createdBy: z
@@ -827,11 +830,9 @@ export const zOrganization = z.object({
     ])
     .nullable(),
   slug: z.string().max(255),
-  code: z.string().max(7),
   thumbnailUrl: z.string().max(2048).nullable(),
   bannerUrl: z.string().max(2048).nullable(),
   publishedAt: z.string().nullable(),
-  public: z.boolean(),
   archived: z.boolean(),
   toolsConfig: z.object({
     'organization.settings': z
@@ -864,29 +865,35 @@ export const zOrganization = z.object({
     membership: zMembershipBase.optional(),
     counts: z
       .object({
-        membership: z.object({
-          admin: z.number(),
-          member: z.number(),
-          pending: z.number(),
-          total: z.number(),
-        }),
+        membership: z
+          .object({
+            admin: z.number(),
+            member: z.number(),
+            pending: z.number().optional(),
+            total: z.number(),
+          })
+          .optional(),
         entities: z.object({
-          attachment: z.number(),
-          bundle: z.number(),
+          attachment: z.number().optional(),
+          bundle: z.number().optional(),
         }),
         entitiesSelf: z.object({
-          attachment: z.number(),
-          bundle: z.number(),
+          attachment: z.number().optional(),
+          bundle: z.number().optional(),
         }),
         activity: z.object({
-          attachment: z.object({
-            created: z.number().nullable(),
-            updated: z.number().nullable(),
-          }),
-          bundle: z.object({
-            created: z.number().nullable(),
-            updated: z.number().nullable(),
-          }),
+          attachment: z
+            .object({
+              created: z.number().nullable(),
+              updated: z.number().nullable(),
+            })
+            .optional(),
+          bundle: z
+            .object({
+              created: z.number().nullable(),
+              updated: z.number().nullable(),
+            })
+            .optional(),
         }),
       })
       .optional(),
@@ -976,9 +983,9 @@ export const zApiKey = z.object({
   name: z.string().max(255),
   prefix: z.string().max(255),
   last4: z.string().max(4),
-  scopes: z
-    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write']))
-    .nullable(),
+  scopes: z.array(
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+  ),
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
   createdBy: z
@@ -1147,10 +1154,6 @@ export const zConnection = z.object({
     .nullable(),
 });
 
-export const zListAttachmentsHeaders = z.object({
-  'x-range-key': z.string().max(64).optional(),
-});
-
 export const zListAttachmentsPath = z.object({
   tenantId: z.string().max(50),
   organizationId: z.string().max(50),
@@ -1169,6 +1172,7 @@ export const zListAttachmentsQuery = z.object({
     .optional()
     .default('createdAt desc'),
   channelId: z.uuid().optional(),
+  shared: z.enum(['true', 'false']).optional(),
 });
 
 /**
@@ -1381,7 +1385,81 @@ export const zBatchDeleteAttachmentsResponse = z.object({
   rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
-export const zPresignPublicAttachmentUrlsBody = z.object({
+export const zShareAttachmentBody = z.object({
+  shareEndsAt: z.iso.datetime().max(64).nullish(),
+  stx: z
+    .object({
+      mutationId: z.string().max(36),
+      sourceId: z.string().max(64),
+    })
+    .optional(),
+});
+
+export const zShareAttachmentHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zShareAttachmentPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  attachmentId: z.string().max(50),
+});
+
+/**
+ * Share link
+ */
+export const zShareAttachmentResponse = z.object({
+  link: z.string(),
+  attachment: zAttachment,
+});
+
+export const zUnshareAttachmentBody = z.object({
+  stx: z
+    .object({
+      mutationId: z.string().max(36),
+      sourceId: z.string().max(64),
+    })
+    .optional(),
+});
+
+export const zUnshareAttachmentHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zUnshareAttachmentPath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  attachmentId: z.string().max(50),
+});
+
+/**
+ * Share ended
+ */
+export const zUnshareAttachmentResponse = zAttachment;
+
+export const zOpenAttachmentShareBody = z.object({
+  shareCode: z.string().max(12),
+});
+
+export const zOpenAttachmentSharePath = z.object({
+  tenantId: z.string().max(50),
+});
+
+/**
+ * Shared attachment
+ */
+export const zOpenAttachmentShareResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  filename: z.string(),
+  contentType: z.string(),
+  convertedContentType: z.string().nullable(),
+  size: z.int(),
+  variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted'])),
+});
+
+export const zPresignAttachmentShareUrlsBody = z.object({
+  shareCode: z.string().max(12),
   items: z
     .array(
       z.object({
@@ -1393,15 +1471,14 @@ export const zPresignPublicAttachmentUrlsBody = z.object({
     .max(50),
 });
 
-export const zPresignPublicAttachmentUrlsPath = z.object({
+export const zPresignAttachmentShareUrlsPath = z.object({
   tenantId: z.string().max(50),
-  organizationId: z.string().max(50),
 });
 
 /**
  * Presigned URLs
  */
-export const zPresignPublicAttachmentUrlsResponse = z.object({
+export const zPresignAttachmentShareUrlsResponse = z.object({
   results: z.array(
     z.object({
       attachmentId: z.uuid(),
@@ -2380,7 +2457,6 @@ export const zResolveLinkCardResponse = z.object({
   image: zImageAsset.nullable(),
   icon: zImageAsset.nullable(),
   fetchedAt: z.string(),
-  cached: z.boolean(),
 });
 
 export const zImportLinkImageBody = z.object({
@@ -2397,18 +2473,18 @@ export const zImportLinkImagePath = z.object({
  */
 export const zImportLinkImageResponse = zImageAsset;
 
-export const zPreviewChannelLinkPath = z.object({
+export const zPreviewShareLinkPath = z.object({
   code: z
     .string()
-    .length(7)
-    .regex(/^[0-9][a-z0-9]{6}$/),
+    .max(12)
+    .regex(/^[0-9][a-z0-9]*$/),
 });
 
-export const zPreviewProductLinkPath = z.object({
+export const zPreviewLabeledShareLinkPath = z.object({
   code: z
     .string()
-    .length(7)
-    .regex(/^[0-9][a-z0-9]{6}$/),
+    .max(12)
+    .regex(/^[0-9][a-z0-9]*$/),
   key: z
     .string()
     .max(11)
@@ -2963,6 +3039,7 @@ export const zInviteMembersResponse = z.object({
       channelId: z.uuid(),
       userId: z.uuid(),
       role: z.enum(['admin', 'member']),
+      broughtAlong: z.boolean(),
       organizationId: z.uuid(),
       hidden: z.boolean().optional(),
       muted: z.boolean().optional(),
@@ -2970,6 +3047,7 @@ export const zInviteMembersResponse = z.object({
     }),
   ),
   outcomes: z.array(zInviteOutcome),
+  rejectedEmails: z.array(z.email().min(4).max(255)),
   held: z.boolean(),
 });
 
@@ -3095,6 +3173,7 @@ export const zListMembersResponse = z.object({
           channelId: z.uuid(),
           userId: z.uuid(),
           role: z.enum(['admin', 'member']),
+          broughtAlong: z.boolean(),
           organizationId: z.uuid(),
           hidden: z.boolean().optional(),
           muted: z.boolean().optional(),
@@ -3394,29 +3473,35 @@ export const zBatchCreateOrganizationsResponse = z.object({
             membership: zMembershipBase,
             counts: z
               .object({
-                membership: z.object({
-                  admin: z.number(),
-                  member: z.number(),
-                  pending: z.number(),
-                  total: z.number(),
-                }),
+                membership: z
+                  .object({
+                    admin: z.number(),
+                    member: z.number(),
+                    pending: z.number().optional(),
+                    total: z.number(),
+                  })
+                  .optional(),
                 entities: z.object({
-                  attachment: z.number(),
-                  bundle: z.number(),
+                  attachment: z.number().optional(),
+                  bundle: z.number().optional(),
                 }),
                 entitiesSelf: z.object({
-                  attachment: z.number(),
-                  bundle: z.number(),
+                  attachment: z.number().optional(),
+                  bundle: z.number().optional(),
                 }),
                 activity: z.object({
-                  attachment: z.object({
-                    created: z.number().nullable(),
-                    updated: z.number().nullable(),
-                  }),
-                  bundle: z.object({
-                    created: z.number().nullable(),
-                    updated: z.number().nullable(),
-                  }),
+                  attachment: z
+                    .object({
+                      created: z.number().nullable(),
+                      updated: z.number().nullable(),
+                    })
+                    .optional(),
+                  bundle: z
+                    .object({
+                      created: z.number().nullable(),
+                      updated: z.number().nullable(),
+                    })
+                    .optional(),
                 }),
               })
               .optional(),
@@ -3908,8 +3993,6 @@ export const zUpdateUserBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .nullish(),
-  languageCode: z.enum(['en']).optional(),
-  newsletter: z.boolean().optional(),
   thumbnailUrl: z.string().max(2048).nullish(),
   slug: z
     .string()

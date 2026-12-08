@@ -35,13 +35,19 @@ export type DeepElevated = { readonly [C in DeepChannelType]?: readonly (typeof 
 export const makeDeepHierarchy = (
   itemNullableAncestors: readonly DeepNullableAncestor[] = ['project', 'courseSection', 'course'],
   elevated: DeepElevated = {},
+  projectDrafts = false,
 ) =>
   createEntityHierarchy(deepRoles)
     .user()
     .organization({ roles: deepChannelRoles.organization, elevated: elevated.organization })
     .channel('course', { parent: 'organization', roles: deepChannelRoles.course, elevated: elevated.course })
     .channel('courseSection', { parent: 'course', roles: deepChannelRoles.courseSection, elevated: elevated.courseSection })
-    .channel('project', { parent: 'courseSection', roles: deepChannelRoles.project, elevated: elevated.project })
+    .channel('project', {
+      parent: 'courseSection',
+      roles: deepChannelRoles.project,
+      elevated: elevated.project,
+      ...(projectDrafts && { drafts: { prepareRoles: deepChannelRoles.project } }),
+    })
     .product('item', { parent: 'project', nullableAncestors: itemNullableAncestors })
     .product('task', { parent: 'project' })
     .build();
@@ -51,6 +57,9 @@ export const deepHierarchy = makeDeepHierarchy();
 
 /** `deepHierarchy` with organization admins and course and section staff elevated. */
 export const deepElevatedHierarchy = makeDeepHierarchy(undefined, { organization: ['admin'], course: ['staff'], courseSection: ['staff'] });
+
+/** `deepElevatedHierarchy` whose projects can be drafts. */
+export const deepDraftHierarchy = makeDeepHierarchy(undefined, { organization: ['admin'], course: ['staff'], courseSection: ['staff'] }, true);
 
 /** `deepHierarchy` with every role elevated: each product grant reaches its channel's whole subtree. */
 export const deepSubtreeHierarchy = makeDeepHierarchy(undefined, deepChannelRoles);

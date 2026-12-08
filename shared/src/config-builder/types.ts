@@ -130,7 +130,7 @@ export interface TenantKindConfig<Q extends string = string> {
   counted: boolean;
   /** May invite, which mails third parties. */
   invitations: boolean;
-  /** May share with the public: a public channel or product, a link preview of its content. */
+  /** May share with the public: a share link to a product row, a link preview of its content. */
   publicSharing: boolean;
   /** The operator hears of a tenant of this kind being created or removed. */
   operatorNotices: boolean;
@@ -221,7 +221,10 @@ export interface RetentionConfig {
   oidcPayloadDaysAfterUse: number;
   /** Requests of every kind: contact messages, waitlist entries and info requests. */
   requestDays: number;
-  /** A pending invitation, from its last mail or, with none, its creation; a held one goes with its draft channel. */
+  /**
+   * A pending invitation, from the latest of its creation, the publish that released it and a manager's last send; a
+   * held one goes with its draft channel.
+   */
   invitationDays: number;
   /** A declined invitation, from the decline: until the sweep removes it, no invite mails its address. */
   declinedInvitationHoldDays: number;
@@ -508,6 +511,7 @@ export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArray
   devAppIndex: number;
   services: Record<string, AppServiceConfig>;
   singleVM: boolean;
+  trustedProxyHops: number;
   aboutUrl: string;
   statusUrl: string;
   productionUrl: string;

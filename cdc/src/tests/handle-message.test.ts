@@ -330,8 +330,8 @@ describe('handleDataMessage: a message it cannot handle', () => {
 });
 
 describe('handleDataMessage: a bulk transaction', () => {
-  const marker = (label: string, transactional = true) =>
-    handleDataMessage('0/C0', { tag: 'message', prefix: 'sync-bulk', transactional, content: new TextEncoder().encode(label) } as never);
+  // As the migrate companion writes it, as the owner: only the owner may write the table.
+  const markerRow = (label: string) => handleDataMessage('0/C0', dmlMessage('insert', 'sync_bulk_markers', { id: 'marker-1', label }));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -341,7 +341,7 @@ describe('handleDataMessage: a bulk transaction', () => {
     vi.useRealTimers();
   });
 
-  it('records none of its changes: the pending flush goes first, then one rebuild, then its commit is acknowledged', async () => {
+  it('records none of its changes: the pending flush goes first, then one rebuild naming the transaction, then its commit is acknowledged', async () => {
     const { acknowledge } = serviceWith();
 
     // A committed transaction waits in the flush buffer for the window of the one before it to end.
@@ -353,9 +353,11 @@ describe('handleDataMessage: a bulk transaction', () => {
     await commit('0/B8');
 
     await begin('0/D0');
-    await marker('migrate:20261109_backfill');
+    await markerRow('migrate:20261109_backfill');
     mocked.mockClear();
     for (const id of ['usr-2', 'usr-3', 'usr-4']) await handleDataMessage('0/D1', mockDmlMessage('update', id));
+    // The marker of the next migration in the same transaction is no tracked change.
+    await markerRow('migrate:20261110_backfill');
     await commit('0/D8');
 
     expect(mocked).not.toHaveBeenCalled();
@@ -363,6 +365,8 @@ describe('handleDataMessage: a bulk transaction', () => {
     const committedAt = new Date(0).toISOString();
     expect(rebuildBooks).toHaveBeenCalledExactlyOnceWith('bulk_write', {
       error: 'migrate:20261109_backfill',
+      xid: 7,
+      discardedChanges: { tasks: 3 },
       unrecordedFrom: committedAt,
       unrecordedUntil: committedAt,
     });
@@ -375,24 +379,45 @@ describe('handleDataMessage: a bulk transaction', () => {
     const { acknowledge } = serviceWith();
 
     await begin('0/D0');
-    await marker('migrate:20261109_schema_only');
+    await markerRow('migrate:20261109_schema_only');
     await commit('0/D8');
 
     expect(rebuildBooks).not.toHaveBeenCalled();
     expect(acknowledge.mock.calls).toEqual([['0/D8']]);
   });
 
-  it('ignores a marker outside a transaction: the changes that follow are recorded as any other', async () => {
+  it('records a transaction whose marker row is not its first change', async () => {
     serviceWith();
 
-    await marker('migrate:stray', false);
     await begin('0/D0');
     await handleDataMessage('0/D1', mockDmlMessage('update', 'usr-2'));
+    await markerRow('migrate:late');
     await commit('0/D8');
     await vi.runAllTimersAsync();
 
     expect(rebuildBooks).not.toHaveBeenCalled();
     expect(processFlush).toHaveBeenCalledOnce();
+  });
+
+  // Any login can emit a logical message: one that declared a transaction bulk hid the writes that followed it.
+  it('records the changes of a transaction that emits the bulk message of the previous release and writes no marker row', async () => {
+    serviceWith();
+
+    await begin('0/D0');
+    await handleDataMessage('0/C1', {
+      tag: 'message',
+      prefix: 'sync-bulk',
+      transactional: true,
+      content: new TextEncoder().encode('forged'),
+    } as never);
+    await handleDataMessage('0/D1', mockDmlMessage('insert', 'mem-1'));
+    await commit('0/D8');
+    await vi.runAllTimersAsync();
+
+    expect(rebuildBooks).not.toHaveBeenCalled();
+    expect(processFlush).toHaveBeenCalledOnce();
+    const [[transactions]] = vi.mocked(processFlush).mock.calls;
+    expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.subjectId : 'event'))).toEqual(['gen-abc123']);
   });
 });
 

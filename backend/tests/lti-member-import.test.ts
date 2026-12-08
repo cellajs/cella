@@ -14,7 +14,7 @@ import {
   updateLtiInstallation,
   updateServiceAccount,
 } from 'sdk';
-import { type AccessScope, appConfig, buildSubjectFromEntity, checkAccess, hierarchy } from 'shared';
+import { type AccessScope, appConfig, checkAccess, hierarchy, rowToCheck } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -195,7 +195,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   const mayUpdateOrganization = async (userId: string, org: Awaited<ReturnType<typeof createTestOrganization>>) => {
     const { role } = await orgMembershipOf(userId, org.id);
     const memberships = [{ channelType: 'organization' as const, channelId: org.id, role }];
-    return checkAccess({ actorId: userId, scopes: null, memberships }, 'update', buildSubjectFromEntity('organization', org)).allowed;
+    return checkAccess({ actorId: userId, scopes: null, bindings: memberships }, 'update', rowToCheck('organization', org)).allowed;
   };
   const ltiIdentities = (issuer: string) =>
     db

@@ -23,6 +23,17 @@ describe('scrubUrl', () => {
       expect(scrubUrl('/auth/invoke-token//tok_123')).toBe('/auth/invoke-token//[REDACTED]');
     });
 
+    it('redacts the code of a share link the edge sent on to /links, with or without its label', () => {
+      expect(scrubUrl('/api/links/4k2v9q7m1x0b/a7')).toBe('/api/links/[REDACTED]/a7');
+      expect(scrubUrl('https://api.example.com/links/4k2v9q7m1x0b?utm=x')).toBe('https://api.example.com/links/[REDACTED]?utm=x');
+    });
+
+    it('redacts the code in the fragment of the page a share link opens', () => {
+      expect(scrubUrl('https://example.com/share/abc123/attachment#code=4k2v9q7m1x0b')).toBe(
+        'https://example.com/share/abc123/attachment#code=[REDACTED]',
+      );
+    });
+
     it('leaves the token-data path (id, not secret) untouched', () => {
       // getTokenData uses /token/{type}/{id}, not the invoke-token secret path.
       expect(scrubUrl('/auth/token/invitation/some-token-id')).toBe('/auth/token/invitation/some-token-id');

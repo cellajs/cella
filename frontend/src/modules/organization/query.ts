@@ -85,7 +85,6 @@ export const organizationsListQueryOptions = ({ include, limit = appConfig.pageS
   });
 };
 
-/** A tenant without a free slot is refused with a 403: an empty answer to a single create means its slug is taken. */
 export const useOrganizationCreateMutation = () => {
   const queryClient = useQueryClient();
   return useMutation(

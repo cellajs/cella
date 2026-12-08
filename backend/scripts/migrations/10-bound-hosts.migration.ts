@@ -1,12 +1,12 @@
 import { getTableName } from 'drizzle-orm';
-import { bindingTables } from '#/db/binding-columns';
+import { productBindingTables } from '#/db/host-columns';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /** The tables and SQL columns of one product binding's touch; `publishedColumn` is null for a type with no drafts. */
 interface BoundHostTables {
   tableName: string;
   hostTableName: string;
-  bindingColumn: string;
+  hostColumn: string;
   boundVersionColumn: string;
   publishedColumn: string | null;
 }
@@ -25,11 +25,11 @@ export const boundHostTrigger = (tables: BoundHostTables) => ({
 });
 
 /** The touch of each product binding; the verify block asserts them all. */
-export const boundHostTriggers = bindingTables.map(({ boundTable, hostTable, bindingColumn, versionColumn, publishedColumn }) =>
+export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTable, hostColumn, versionColumn, publishedColumn }) =>
   boundHostTrigger({
     tableName: getTableName(boundTable),
     hostTableName: getTableName(hostTable),
-    bindingColumn: bindingColumn.name,
+    hostColumn: hostColumn.name,
     boundVersionColumn: versionColumn.name,
     publishedColumn: publishedColumn?.name ?? null,
   }),
@@ -45,14 +45,14 @@ export const boundHostTriggers = bindingTables.map(({ boundTable, hostTable, bin
 export function boundHostTriggerSql({
   tableName,
   hostTableName,
-  bindingColumn,
+  hostColumn,
   boundVersionColumn,
   publishedColumn,
   functionName,
   triggers,
 }: ReturnType<typeof boundHostTrigger>) {
-  const hostIds = `SELECT changed.${bindingColumn} FROM changed WHERE changed.${bindingColumn} IS NOT NULL AND (TG_OP <> 'DELETE' OR changed.deleted_at IS NULL)`;
-  const mayBind = publishedColumn ? `previous.${bindingColumn} IS NULL AND previous.${publishedColumn} IS NULL` : 'false';
+  const hostIds = `SELECT changed.${hostColumn} FROM changed WHERE changed.${hostColumn} IS NOT NULL AND (TG_OP <> 'DELETE' OR changed.deleted_at IS NULL)`;
+  const mayBind = publishedColumn ? `previous.${hostColumn} IS NULL AND previous.${publishedColumn} IS NULL` : 'false';
   const createTriggers = triggers.map(
     ({ event, rows, triggerName }) => `DROP TRIGGER IF EXISTS ${triggerName} ON public.${tableName};
 CREATE TRIGGER ${triggerName} AFTER ${event} ON public.${tableName}
@@ -63,7 +63,7 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF EXISTS (
       SELECT 1 FROM previous JOIN changed ON changed.id = previous.id
-      WHERE changed.${bindingColumn} IS DISTINCT FROM previous.${bindingColumn} AND NOT (${mayBind})
+      WHERE changed.${hostColumn} IS DISTINCT FROM previous.${hostColumn} AND NOT (${mayBind})
     ) THEN
       RAISE EXCEPTION 'A bound row of ${tableName} changed its host: a row takes its host at create or at its publish, once.'
         USING ERRCODE = 'check_violation';

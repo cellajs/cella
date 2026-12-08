@@ -49,7 +49,7 @@ export const serviceAccountSchema = z
 
 export const apiKeySchema = createSelectSchema(apiKeysTable)
   .omit({ revokedBy: true })
-  .extend({ scopes: z.array(scopeEnum).nullable(), createdBy: nullableActorRefSchema })
+  .extend({ scopes: z.array(z.enum(accessScopes.all)), createdBy: nullableActorRefSchema })
   .openapi('ApiKey', {
     description:
       'A secret key a service account authenticates with, sent as `Authorization: Bearer` or `x-api-key`. Only its prefix and last four characters are returned after creation; it can expire and be revoked.',
@@ -64,7 +64,7 @@ export const createdApiKeySchema = apiKeySchema
 
 const apiKeyInputSchema = z.object({
   name: validNameSchema,
-  /** Mask over the account's bindings: the scopes the key may use, or `all` for every one the bindings allow, people included. */
+  /** Mask over the account's bindings: the scopes the key may use, or `all` for every one there is at issue, people included. */
   scopes: z.union([z.literal('all'), z.array(scopeEnum).min(1).max(accessScopes.all.length)]),
   expiresAt: z.string().max(64).pipe(z.iso.datetime()).openapi({ format: 'date-time' }).optional(),
 });

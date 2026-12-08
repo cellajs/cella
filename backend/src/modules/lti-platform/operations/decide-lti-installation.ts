@@ -17,7 +17,7 @@ import {
 import { toLtiInstallation } from '#/modules/lti-platform/operations/get-lti-installations';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { countActiveServiceAccounts } from '#/modules/service-accounts/service-accounts-queries';
-import { assertTenantQuota } from '#/modules/tenants/tenant-restrictions';
+import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { log } from '#/utils/logger';
 
 /**
@@ -37,7 +37,7 @@ const lockPendingInstallation = async (txCtx: DbContext, { id, tenantId }: { id:
  * platform serves (`ltiNrps.accessScope`).
  * @throws AppError 400 `lti_scope_not_grantable` naming the first such scope.
  */
-const assertScopesGrantable = ({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) => {
+const requireScopesGrantable = ({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) => {
   const refused = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
   if (refused) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: refused } });
 };
@@ -46,7 +46,7 @@ const assertScopesGrantable = ({ client }: Pick<LtiInstallationRecord, 'client'>
  * Refuses a release of a personal field whose claims the LTI tool did not ask for in its registration.
  * @throws AppError 400 `lti_field_not_requested` naming the first such field.
  */
-const assertFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'>, releasedFields: LtiReleasableField[]) => {
+const requireFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'>, releasedFields: LtiReleasableField[]) => {
   const requested = requestedFields(client.ltiToolConfig.claims);
   const unrequested = releasedFields.find((field) => !requested.includes(field));
   if (unrequested) throw new AppError(400, 'lti_field_not_requested', 'warn', { meta: { field: unrequested } });
@@ -66,7 +66,7 @@ export async function approveLtiInstallationOp(ctx: UserContext, id: string) {
   const approved = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const found = await lockPendingInstallation(txCtx, { id, tenantId });
-    assertTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
+    requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
 
     const { stamps, decision } = await approveLtiInstallation(txCtx, { id, tenantId, by: ctx.var.actor.id });
     return { ...found, account: { ...found.account, status: 'active' as const, ...stamps }, installation: { ...found.installation, ...decision } };
@@ -103,8 +103,8 @@ export async function updateLtiInstallationOp(ctx: UserContext, id: string, chan
     const found = await lockLtiInstallation(txCtx, { id, tenantId });
     if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
     if (found.account.status === 'pending') throw new AppError(409, 'lti_installation_not_approved', 'warn', { meta: { installationId: id } });
-    if (changes.releasedFields) assertFieldsRequested(found, changes.releasedFields);
-    if (changes.grantedScopes) assertScopesGrantable(found, changes.grantedScopes);
+    if (changes.releasedFields) requireFieldsRequested(found, changes.releasedFields);
+    if (changes.grantedScopes) requireScopesGrantable(found, changes.grantedScopes);
     const grants = {
       releasedFields: changedValues(changes.releasedFields, found.installation.releasedFields),
       grantedScopes: changedValues(changes.grantedScopes, found.installation.grantedScopes),

@@ -118,14 +118,15 @@ export const sweepRules: SweepRule[] = [
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,
   },
-  // A pending invitation ages from its last mail, or from its creation when none went out. A declined one goes when
-  // its hold ends. A held one never ages: it goes with its draft channel.
+  // A pending invitation ages from the later of the publish that released it (`status_changed_at`, else its creation)
+  // and the last manager's send that vouches for it (`updated_at`): a manager's resend extends it, the one from its link
+  // does not. A declined one goes when its hold ends. A held one never ages: it goes with its draft channel.
   {
     table: 'invitations',
     what: 'Pending invitations',
     period: 'invitationDays',
-    anchor: 'lastMail',
-    aged: ({ after }) => `status = 'pending' AND coalesce(mailed_at, created_at) < now() - ${after}`,
+    anchor: 'lastChange',
+    aged: ({ after }) => `status = 'pending' AND greatest(status_changed_at, updated_at) < now() - ${after}`,
   },
   {
     table: 'invitations',
@@ -177,6 +178,14 @@ export const sweepRules: SweepRule[] = [
     aged: ({ cap }) => `id IN (SELECT id FROM (SELECT id,
       row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC, id DESC) AS position FROM push_subscriptions) ranked
       WHERE position > ${cap})`,
+  },
+  // A marker tells of writes no activity records: it stays as long as the activities would have.
+  {
+    table: 'sync_bulk_markers',
+    what: 'Markers of transactions the activity history leaves out, such as a migration',
+    period: 'activityDays',
+    anchor: 'creation',
+    aged: ({ after }) => `created_at < now() - ${after}`,
   },
   // Counters of a removed channel or product: the CDC worker writes them and nothing else deletes them.
   {

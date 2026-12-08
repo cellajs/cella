@@ -40,7 +40,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: memberRole,
     });
@@ -65,7 +64,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: memberRole,
     });
@@ -86,7 +84,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: adminRole,
     });
@@ -108,7 +105,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: memberRole,
     });
@@ -132,7 +128,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
     });
 
@@ -149,7 +144,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership, rawToken } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: memberRole,
     });
@@ -187,11 +181,10 @@ describe('Invitation response', async () => {
     const bound = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: memberRole,
     });
-    const unbound = await createInvitation({ organization, email: 'nobody@example.com', createdBy: invitedUser.id, role: memberRole });
+    const unbound = await createInvitation({ organization, email: 'nobody@example.com', role: memberRole });
 
     for (const { inactiveMembership } of [bound, unbound]) {
       const { response: res } = await respondToInvitation(inactiveMembership.id, 'accept', attackerSession);
@@ -213,7 +206,6 @@ describe('Invitation response', async () => {
     const { inactiveMembership } = await createInvitation({
       organization,
       email: invitedUser.email,
-      createdBy: invitedUser.id,
       boundTo: invitedUser.id,
       role: memberRole,
     });

@@ -7,22 +7,18 @@ import {
   configureWidePermissions,
   makeWideHierarchy,
   type WideChannelType,
-  wideMembership,
+  wideBinding,
   wideOverrides,
-  wideSubject,
+  wideRow,
 } from '../../testing/wide-fixture.ts';
 import { getAllDecisions } from './check.ts';
-import type { AccessMembership, SubjectForPermission } from './types.ts';
+import type { Binding, RowToCheck } from './types.ts';
 
-const organizationSubject = (id: string): SubjectForPermission => wideSubject({ entityType: 'organization', id, channelIds: {} });
+const organizationRow = (id: string): RowToCheck => wideRow({ entityType: 'organization', id, channelIds: {} });
 
-const attachmentSubject = (
-  id: string,
-  organizationId: string,
-  overrides: { createdBy?: string | null; project?: string } = {},
-): SubjectForPermission => {
+const attachmentRow = (id: string, organizationId: string, overrides: { createdBy?: string | null; project?: string } = {}): RowToCheck => {
   const { project, ...rest } = overrides;
-  return wideSubject({
+  return wideRow({
     entityType: 'attachment',
     id,
     channelIds: { organization: organizationId, ...(project !== undefined && { project }) },
@@ -73,9 +69,9 @@ describe('engine decisions (getAllDecisions)', () => {
   });
 
   it('grants full permissions for admin on organization', () => {
-    const memberships = [wideMembership('organization', 'org1', 'admin')];
-    const subject = organizationSubject('org1');
-    const { can } = getAllDecisions(policies, memberships, subject, { ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'admin')];
+    const row = organizationRow('org1');
+    const { can } = getAllDecisions(policies, bindings, row, { ...wideOverrides });
 
     expect(can.create).toBe(true);
     expect(can.read).toBe(true);
@@ -84,9 +80,9 @@ describe('engine decisions (getAllDecisions)', () => {
   });
 
   it('grants limited permissions for member on organization', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = organizationSubject('org1');
-    const { can } = getAllDecisions(policies, memberships, subject, { ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = organizationRow('org1');
+    const { can } = getAllDecisions(policies, bindings, row, { ...wideOverrides });
 
     expect(can.create).toBe(false);
     expect(can.read).toBe(true);
@@ -95,9 +91,9 @@ describe('engine decisions (getAllDecisions)', () => {
   });
 
   it('grants create permission for member on attachment', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1');
-    const { can } = getAllDecisions(policies, memberships, subject, { ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1');
+    const { can } = getAllDecisions(policies, bindings, row, { ...wideOverrides });
 
     expect(can.create).toBe(true);
     expect(can.read).toBe(true);
@@ -106,9 +102,9 @@ describe('engine decisions (getAllDecisions)', () => {
   });
 
   it('denies access when no matching membership', () => {
-    const memberships = [wideMembership('organization', 'org2', 'member')];
-    const subject = attachmentSubject('att1', 'org1');
-    const { can } = getAllDecisions(policies, memberships, subject, { ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org2', 'member')];
+    const row = attachmentRow('att1', 'org1');
+    const { can } = getAllDecisions(policies, bindings, row, { ...wideOverrides });
 
     expect(can.create).toBe(false);
     expect(can.read).toBe(false);
@@ -130,27 +126,27 @@ describe('home scoping under elevated roles', () => {
     }
   });
   const options = { hierarchy: makeWideHierarchy({ organization: ['admin'] }) };
-  const projectAttachment = attachmentSubject('att1', 'org1', { project: 'p1' });
+  const projectAttachment = attachmentRow('att1', 'org1', { project: 'p1' });
 
   it('must not let an organization member reach a project-homed attachment via an organization grant', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const { can } = getAllDecisions(policies, memberships, projectAttachment, options);
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const { can } = getAllDecisions(policies, bindings, projectAttachment, options);
 
     expect([can.read, can.update, can.delete]).toEqual([false, false, false]);
   });
 
   it('the elevated admin keeps the grant on that row, and the member keeps it on an organization-homed row', () => {
-    const admin = getAllDecisions(policies, [wideMembership('organization', 'org1', 'admin')], projectAttachment, options);
+    const admin = getAllDecisions(policies, [wideBinding('organization', 'org1', 'admin')], projectAttachment, options);
     expect(admin.can.delete).toBe(true);
 
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const atHome = getAllDecisions(policies, memberships, attachmentSubject('att2', 'org1'), options);
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const atHome = getAllDecisions(policies, bindings, attachmentRow('att2', 'org1'), options);
     expect(atHome.can.delete).toBe(true);
   });
 });
 
 // The same rule on four levels, where a course or section role sits between the organization and the item's project.
-// The deep vocabulary is typed independently of the app config, so subjects, memberships and builders are cast to it.
+// The deep vocabulary is typed independently of the app config: rows, bindings and builders are cast to it.
 describe('home scoping on a deep chain', () => {
   const hierarchy = deepElevatedHierarchy;
   const actor = 'actor';
@@ -158,14 +154,15 @@ describe('home scoping on a deep chain', () => {
   // Organization admins and course and section staff are elevated; members and students are not.
   const cellsByRole: Record<string, Cells> = {
     admin: { create: 1, read: 1, update: 'own', delete: 0 },
-    staff: { create: 0, read: 1, update: 'own', delete: 'own' },
+    staff: { create: 1, read: 1, update: 1, delete: 'own' },
     owner: { create: 1, read: 1, update: 1, delete: 0 },
     member: { create: 1, read: 1, update: 'own', delete: 0 },
     student: { create: 1, read: 1, update: 1, delete: 'own' },
     follower: { read: 1, update: 'own' },
   };
 
-  // Every entity type gets the role's cells on each channel of its chain.
+  // Every entity type gets the role's cells on each channel of its chain; on a channel below its own, a role that is not
+  // elevated keeps only create and read.
   const policies = configurePolicyMatrix(
     deepEntityTypes as unknown as readonly EntityType[],
     ({ entityType, channels }) => {
@@ -173,49 +170,52 @@ describe('home scoping on a deep chain', () => {
       const builders = channels as unknown as Record<string, Record<string, (cells: Cells) => void>>;
       const chain = [...(hierarchy.isChannel(entityType) ? [entityType as string] : []), ...hierarchy.getOrderedAncestors(entityType)];
       for (const channelType of chain) {
-        for (const role of deepChannelRoles[channelType as DeepChannelType]) builders[channelType][role]?.(cellsByRole[role]);
+        for (const role of deepChannelRoles[channelType as DeepChannelType]) {
+          const { create, read } = cellsByRole[role];
+          const managesFromAbove =
+            channelType === entityType || !hierarchy.isChannel(entityType) || hierarchy.elevatedGrants.has(`${channelType}:${role}`);
+          builders[channelType][role]?.(managesFromAbove ? cellsByRole[role] : { create, read });
+        }
       }
     },
     { hierarchy },
   );
 
-  const at = (channelType: DeepChannelType, role: string): AccessMembership =>
-    ({ channelType, channelId: `${channelType}1`, role }) as unknown as AccessMembership;
+  const at = (channelType: DeepChannelType, role: string): Binding => ({ channelType, channelId: `${channelType}1`, role }) as unknown as Binding;
 
   /** The ids of `${type}1` from the organization down to `home`, null below it. */
-  const subjectHomedAt = (entityType: string, home: DeepChannelType, createdBy: string): SubjectForPermission => {
+  const rowHomedAt = (entityType: string, home: DeepChannelType, createdBy: string): RowToCheck => {
     const ancestors = hierarchy.getOrderedAncestors(entityType);
     const depth = ancestors.indexOf(home);
     const channelIds = Object.fromEntries(ancestors.map((type, i) => [type, i >= depth ? `${type}1` : null]));
-    return { entityType, id: `${entityType}-${home}-${createdBy}`, createdBy, channelIds } as unknown as SubjectForPermission;
+    return { entityType, id: `${entityType}-${home}-${createdBy}`, createdBy, channelIds } as unknown as RowToCheck;
   };
 
-  const can = (memberships: AccessMembership[], subject: SubjectForPermission) =>
-    getAllDecisions(policies, memberships, subject, { hierarchy, actorId: actor }).can;
+  const can = (bindings: Binding[], row: RowToCheck) => getAllDecisions(policies, bindings, row, { hierarchy, actorId: actor }).can;
 
   it('must not let a course student (home-scoped) update or delete their own item homed in a project below', () => {
     const student = [at('course', 'student')];
-    expect(can(student, subjectHomedAt('item', 'project', actor))).toMatchObject({ update: false, delete: false });
+    expect(can(student, rowHomedAt('item', 'project', actor))).toMatchObject({ update: false, delete: false });
 
     // Positive controls: the same item homed at the course, and the elevated course staff below.
-    expect(can(student, subjectHomedAt('item', 'course', actor))).toMatchObject({ update: true, delete: true });
-    expect(can([at('course', 'staff')], subjectHomedAt('item', 'project', actor))).toMatchObject({ update: true, delete: true });
+    expect(can(student, rowHomedAt('item', 'course', actor))).toMatchObject({ update: true, delete: true });
+    expect(can([at('course', 'staff')], rowHomedAt('item', 'project', actor))).toMatchObject({ update: true, delete: true });
   });
 
   it("takes either grant when a home-scoped grant on the channel meets an elevated 'own' cell above it", () => {
-    const memberships = [at('course', 'student'), at('organization', 'admin')];
+    const bindings = [at('course', 'student'), at('organization', 'admin')];
 
-    expect(can(memberships, subjectHomedAt('item', 'course', 'other')).update).toBe(true);
-    expect(can(memberships, subjectHomedAt('item', 'project', actor)).update).toBe(true);
-    expect(can(memberships, subjectHomedAt('item', 'project', 'other')).update).toBe(false);
+    expect(can(bindings, rowHomedAt('item', 'course', 'other')).update).toBe(true);
+    expect(can(bindings, rowHomedAt('item', 'project', actor)).update).toBe(true);
+    expect(can(bindings, rowHomedAt('item', 'project', 'other')).update).toBe(false);
   });
 
-  it('counts every grant above for a channel subject, and only an elevated one for the product rows below it', () => {
-    const project = subjectHomedAt('project', 'courseSection', 'other');
-    const item = subjectHomedAt('item', 'project', 'other');
+  it('counts every grant above for a channel row, and only an elevated one for the product rows below it', () => {
+    const project = rowHomedAt('project', 'courseSection', 'other');
+    const item = rowHomedAt('item', 'project', 'other');
 
     expect(can([at('organization', 'admin')], project)).toEqual({ create: true, read: true, update: false, delete: false });
-    expect(can([at('organization', 'admin')], subjectHomedAt('project', 'courseSection', actor)).update).toBe(true);
+    expect(can([at('organization', 'admin')], rowHomedAt('project', 'courseSection', actor)).update).toBe(true);
     expect(can([at('organization', 'admin')], item).read).toBe(true);
 
     expect(can([at('organization', 'member')], project).read).toBe(true);
@@ -229,7 +229,7 @@ describe('home scoping on a deep chain', () => {
         const homes: DeepChannelType[] = channelType === 'project' ? ['project'] : [channelType, 'project'];
         for (const home of homes) {
           for (const createdBy of [actor, 'other']) {
-            const decided = can([at(channelType, role)], subjectHomedAt('item', home, createdBy));
+            const decided = can([at(channelType, role)], rowHomedAt('item', home, createdBy));
             for (const action of appConfig.entityActions) {
               const cell = cellsByRole[role][action] ?? 0;
               const cellAllows = cell === 1 || (cell === 'own' && createdBy === actor);
@@ -254,8 +254,8 @@ describe('roles held together', () => {
   });
 
   it('grants what either role on the channel grants', () => {
-    const memberships = [wideMembership('organization', 'org1', 'admin'), wideMembership('organization', 'org1', 'member')];
-    const { can } = getAllDecisions(policies, memberships, attachmentSubject('att1', 'org1'), { ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'admin'), wideBinding('organization', 'org1', 'member')];
+    const { can } = getAllDecisions(policies, bindings, attachmentRow('att1', 'org1'), { ...wideOverrides });
 
     expect(can).toEqual({ create: true, read: true, update: true, delete: true });
   });
@@ -281,27 +281,27 @@ describe('own permission policy, ownership-scoped access', () => {
   const otherUserId = 'user-other';
 
   it('grants update/delete when member is the creator (own entity)', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: actorId });
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1', { createdBy: actorId });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.update).toBe(true);
     expect(can.delete).toBe(true);
   });
 
   it('grants create/read to member regardless of ownership', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: otherUserId });
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1', { createdBy: otherUserId });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.create).toBe(true);
     expect(can.read).toBe(true);
   });
 
   it('admin gets full access regardless of createdBy', () => {
-    const memberships = [wideMembership('organization', 'org1', 'admin')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: otherUserId });
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'admin')];
+    const row = attachmentRow('att1', 'org1', { createdBy: otherUserId });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.create).toBe(true);
     expect(can.read).toBe(true);
@@ -310,46 +310,46 @@ describe('own permission policy, ownership-scoped access', () => {
   });
 
   it('denies update/delete when member is NOT the creator', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: otherUserId });
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1', { createdBy: otherUserId });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.update).toBe(false);
     expect(can.delete).toBe(false);
   });
 
   it('denies update/delete when actorId is not provided in options', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: actorId });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1', { createdBy: actorId });
     // No actorId in options: own check cannot succeed
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { ...wideOverrides });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { ...wideOverrides });
 
     expect(can.update).toBe(false);
     expect(can.delete).toBe(false);
   });
 
   it('denies update/delete when createdBy is null', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: null });
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1', { createdBy: null });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.update).toBe(false);
     expect(can.delete).toBe(false);
   });
 
   it('denies update/delete when createdBy is undefined (missing)', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subject = attachmentSubject('att1', 'org1');
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const row = attachmentRow('att1', 'org1');
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.update).toBe(false);
     expect(can.delete).toBe(false);
   });
 
   it('denies everything when membership is for wrong org', () => {
-    const memberships = [wideMembership('organization', 'org2', 'member')];
-    const subject = attachmentSubject('att1', 'org1', { createdBy: actorId });
-    const { can } = getAllDecisions(ownPolicies, memberships, subject, { actorId, ...wideOverrides });
+    const bindings = [wideBinding('organization', 'org2', 'member')];
+    const row = attachmentRow('att1', 'org1', { createdBy: actorId });
+    const { can } = getAllDecisions(ownPolicies, bindings, row, { actorId, ...wideOverrides });
 
     expect(can.create).toBe(false);
     expect(can.read).toBe(false);
@@ -358,7 +358,7 @@ describe('own permission policy, ownership-scoped access', () => {
   });
 });
 
-describe('own permission, batch subjects', () => {
+describe('own permission, many rows', () => {
   const { policyMatrix: ownPolicies } = configureWidePermissions(({ entityType, channels }) => {
     switch (entityType) {
       case 'attachment':
@@ -371,14 +371,14 @@ describe('own permission, batch subjects', () => {
   const actorId = 'user-actor';
 
   it('correctly evaluates mixed ownership in batch', () => {
-    const memberships = [wideMembership('organization', 'org1', 'member')];
-    const subjects: SubjectForPermission[] = [
-      attachmentSubject('att-own', 'org1', { createdBy: actorId }),
-      attachmentSubject('att-other', 'org1', { createdBy: 'user-other' }),
-      attachmentSubject('att-null', 'org1', { createdBy: null }),
+    const bindings = [wideBinding('organization', 'org1', 'member')];
+    const rows: RowToCheck[] = [
+      attachmentRow('att-own', 'org1', { createdBy: actorId }),
+      attachmentRow('att-other', 'org1', { createdBy: 'user-other' }),
+      attachmentRow('att-null', 'org1', { createdBy: null }),
     ];
 
-    const results = getAllDecisions(ownPolicies, memberships, subjects, { actorId, ...wideOverrides });
+    const results = getAllDecisions(ownPolicies, bindings, rows, { actorId, ...wideOverrides });
 
     const ownDecision = results.get('att-own')!;
     expect(ownDecision.can.update).toBe(true);
@@ -420,18 +420,18 @@ describe('wide hierarchy, guest role, multi-level ancestors', () => {
   });
 
   it('grants a project guest their configured project-level cell and nothing else', () => {
-    const subject = attachmentSubject('att1', 'org1', { project: 'p1' });
-    const { can } = getAllDecisions(policies, [wideMembership('project', 'p1', 'guest')], subject, { ...wideOverrides });
+    const row = attachmentRow('att1', 'org1', { project: 'p1' });
+    const { can } = getAllDecisions(policies, [wideBinding('project', 'p1', 'guest')], row, { ...wideOverrides });
     expect(can).toEqual({ create: true, read: false, update: false, delete: false });
   });
 
   it('resolves grants from the correct ancestor level (project vs organization)', () => {
-    const subject = attachmentSubject('att1', 'org1', { project: 'p1' });
+    const row = attachmentRow('att1', 'org1', { project: 'p1' });
 
-    const asProjectMember = getAllDecisions(policies, [wideMembership('project', 'p1', 'member')], subject, { ...wideOverrides });
+    const asProjectMember = getAllDecisions(policies, [wideBinding('project', 'p1', 'member')], row, { ...wideOverrides });
     expect(asProjectMember.can.update).toBe(true);
 
-    const asOrgMember = getAllDecisions(policies, [wideMembership('organization', 'org1', 'member')], subject, { ...wideOverrides });
+    const asOrgMember = getAllDecisions(policies, [wideBinding('organization', 'org1', 'member')], row, { ...wideOverrides });
     expect(asOrgMember.can.update).toBe(false);
   });
 });
@@ -454,28 +454,27 @@ describe('grants stay in their channel', () => {
     }
   });
   // Memberships carry their organization, as the app's rows do: it names where the row lives, never a grant there.
-  const adminOf = (channelType: WideChannelType, channelId: string): AccessMembership =>
-    ({ ...wideMembership(channelType, channelId, 'admin'), organizationId: 'org1' }) as AccessMembership;
-  const taskIn = (project: string | null) =>
-    wideSubject({ entityType: 'task', id: `task-${project}`, channelIds: { organization: 'org1', project } });
+  const adminOf = (channelType: WideChannelType, channelId: string): Binding =>
+    ({ ...wideBinding(channelType, channelId, 'admin'), organizationId: 'org1' }) as Binding;
+  const taskIn = (project: string | null) => wideRow({ entityType: 'task', id: `task-${project}`, channelIds: { organization: 'org1', project } });
   const denied = { create: false, read: false, update: false, delete: false };
 
   it.each([
     {
       cell: 'a workspace admin on the project sharing its id',
-      membership: adminOf('workspace', 'p1'),
-      subject: wideSubject({ entityType: 'project', id: 'p1', channelIds: { organization: 'org1' } }),
+      binding: adminOf('workspace', 'p1'),
+      row: wideRow({ entityType: 'project', id: 'p1', channelIds: { organization: 'org1' } }),
     },
-    { cell: 'a workspace admin on a task of the project sharing its id', membership: adminOf('workspace', 'p1'), subject: taskIn('p1') },
-    { cell: 'a project admin on a task of a sibling project', membership: adminOf('project', 'p2'), subject: taskIn('p1') },
+    { cell: 'a workspace admin on a task of the project sharing its id', binding: adminOf('workspace', 'p1'), row: taskIn('p1') },
+    { cell: 'a project admin on a task of a sibling project', binding: adminOf('project', 'p2'), row: taskIn('p1') },
     {
       cell: 'a project admin on the organization above',
-      membership: adminOf('project', 'p1'),
-      subject: wideSubject({ entityType: 'organization', id: 'org1', channelIds: {} }),
+      binding: adminOf('project', 'p1'),
+      row: wideRow({ entityType: 'organization', id: 'org1', channelIds: {} }),
     },
-    { cell: 'a project admin on a task homed at the organization', membership: adminOf('project', 'p1'), subject: taskIn(null) },
-  ])('denies every action to $cell', ({ membership, subject }) => {
-    expect(getAllDecisions(policies, [membership], subject, { ...wideOverrides }).can).toEqual(denied);
+    { cell: 'a project admin on a task homed at the organization', binding: adminOf('project', 'p1'), row: taskIn(null) },
+  ])('denies every action to $cell', ({ binding, row }) => {
+    expect(getAllDecisions(policies, [binding], row, { ...wideOverrides }).can).toEqual(denied);
   });
 
   it('grants the project admin every action on a task of their own project (positive control)', () => {

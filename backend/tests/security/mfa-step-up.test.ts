@@ -6,9 +6,9 @@ import { baseDb as db } from '#/db/db';
 import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
-import { createTotpUser, expectRefusal, mailsTo } from '../helpers';
+import { createTotpUser, expectRefusal, insertPasskey, mailsTo } from '../helpers';
 import { createAppClient } from '../test-client';
-import { clearSecurityTestData, insertPasskey, passkeysOf } from './helpers';
+import { clearSecurityTestData, passkeysOf } from './helpers';
 import { insertStaleSession, insertSteppedUpSession } from './session-helpers';
 
 const mfaRequiredOf = async (userId: string) =>

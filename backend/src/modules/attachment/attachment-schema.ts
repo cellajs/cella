@@ -6,6 +6,7 @@ import { createInsertSchema, createSelectSchema, describeFields } from '#/db/uti
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
+import { shareCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
 import { placementFieldsSchema, validatePlacement } from '#/permissions/product-placement';
 import {
   batchResponseSchema,
@@ -34,6 +35,8 @@ const attachmentFieldDescriptions = {
   publicBucket: 'When true, the file is stored in the public bucket and served from the CDN without a presigned URL.',
   keys: 'Storage object keys per variant, keyed by variant name; only generated variants are present.',
   publishedAt: 'When the file became readable beyond its uploader; null while only an unpublished document holds it.',
+  shared: 'Whether a share link opens the file to whoever holds the link, which no read of the file carries.',
+  shareEndsAt: 'When the share link stops opening the file; null for a share without an end.',
 } as const;
 
 const keysRefinement = { keys: attachmentKeysSchema };
@@ -121,6 +124,7 @@ export const attachmentListQuerySchema = productListQuerySchema({
   orderBy: orderByQuerySchema(attachmentSortKeys.options, 'createdAt desc'),
   /** Narrows the list to the rows homed at or below one channel; omitted or the organization itself reads org-wide. */
   channelId: validUuidSchema.optional(),
+  shared: sharedQuerySchema,
 });
 
 /** Selectable stored-file variants: the cloud variants of the frontend `BlobVariant`. */
@@ -144,3 +148,17 @@ export const attachmentPresignedUrlsBodySchema = z.object({
 });
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
+
+/** The files of a shared row a visitor asks to sign, with the share code they present. */
+export const presignShareUrlsBodySchema = shareCodeBodySchema.extend(attachmentPresignedUrlsBodySchema.shape);
+
+/** What a share link of an attachment shows a visitor: the file, and nothing of where it lives or who keeps it. */
+export const attachmentVisitorViewSchema = z.object({
+  id: validUuidSchema,
+  name: z.string(),
+  filename: z.string(),
+  contentType: z.string(),
+  convertedContentType: z.union([z.string(), z.null()]),
+  size: z.number().int(),
+  variants: z.array(attachmentVariantSchema).openapi({ description: 'The stored files of the attachment a visitor may sign, `original` first.' }),
+});

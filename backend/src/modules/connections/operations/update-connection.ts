@@ -5,7 +5,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { findConnectionById, updateConnection } from '#/modules/connections/connections-queries';
 import type { updateConnectionBodySchema } from '#/modules/connections/connections-schema';
-import { assertClaimValuesFree } from '#/modules/connections/operations/assert-claim-values-free';
+import { requireClaimValuesFree } from '#/modules/connections/operations/require-claim-values-free';
 import { log } from '#/utils/logger';
 
 type UpdateConnectionInput = z.infer<typeof updateConnectionBodySchema>;
@@ -21,7 +21,7 @@ export async function updateConnectionOp(ctx: UserContext, id: string, input: Up
 
   const { name, claimValues, idpEntityIds, status, jitProvisioning, logoUrl } = input;
 
-  if (claimValues) await assertClaimValuesFree(ctx, { federation: existing.federation, claimValues, excludeId: existing.id });
+  if (claimValues) await requireClaimValuesFree(ctx, { federation: existing.federation, claimValues, excludeId: existing.id });
 
   const config =
     idpEntityIds || logoUrl ? { idpEntityIds: idpEntityIds ?? existing.config.idpEntityIds, logoUrl: logoUrl ?? existing.config.logoUrl } : undefined;

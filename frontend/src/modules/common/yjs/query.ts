@@ -2,10 +2,8 @@ import { queryOptions } from '@tanstack/react-query';
 import { fromBase64UrlEncoded, toBase64UrlEncoded } from 'lib0/buffer';
 import { getYjsToken, pullYjsDocument, pushYjsUpdate } from 'sdk';
 import type { ProductEntityType, YjsDocScope } from 'shared';
+import { yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import { ApiError } from '~/lib/api';
-
-/** A token lives five minutes and the relay closes its socket then; refetching at four keeps a fresh one ready for the reconnect. */
-const yjsTokenRefetchMs = 4 * 60 * 1000;
 
 export const yjsTokenKeys = { entity: (entityType: ProductEntityType, entityId: string) => ['yjs', 'token', entityType, entityId] as const };
 
@@ -16,7 +14,16 @@ export const yjsTokenRefusal = (error: unknown) => {
   return error.status === 403 ? 'denied' : null;
 };
 
-/** The Yjs token for one entity, refreshed before it expires. */
+/** A rate limit's `Retry-After`, which an earlier retry would only spend; react-query's own backoff for any other failure. */
+const yjsTokenRetryDelay = (count: number, error: unknown) => {
+  const seconds = error instanceof ApiError && error.status === 429 ? Number(error.retryAfter) : Number.NaN;
+  return seconds > 0 ? seconds * 1000 : Math.min(1000 * 2 ** count, 30_000);
+};
+
+/**
+ * The Yjs token for one entity, refreshed before it expires: the connection sends the fresh token on its open socket,
+ * where it moves the relay's deadline, and a reconnect carries it.
+ */
 export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizationId }: YjsDocScope) =>
   queryOptions({
     queryKey: yjsTokenKeys.entity(entityType, entityId),
@@ -24,12 +31,12 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
       const { token } = await getYjsToken({ path: { tenantId, organizationId }, query: { entityType, entityId }, signal });
       return token;
     },
-    staleTime: yjsTokenRefetchMs,
-    refetchInterval: yjsTokenRefetchMs,
-    refetchIntervalInBackground: true,
-    // Overrides the app-wide `false`: backgrounded tabs throttle the interval, so refetch on focus when stale.
+    // Each connection's renewal timer fetches a fresh token once this has passed.
+    staleTime: yjsTokenRenewMs,
+    // Overrides the app-wide `false`: backgrounded tabs throttle that timer, so refetch on focus when stale.
     refetchOnWindowFocus: true,
     retry: (count, error) => !yjsTokenRefusal(error) && count < 3,
+    retryDelay: yjsTokenRetryDelay,
     // A bearer token, never persisted; no global error toast, since collaborative mode stays disabled on failure.
     meta: { persist: false, suppressGlobalErrorToast: true },
   });

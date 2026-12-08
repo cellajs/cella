@@ -1,5 +1,5 @@
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import type { appConfig, ProductEntityType, ResourceType } from 'shared';
+import { type appConfig, hierarchy, type ProductEntityType, type ResourceType } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables.app';
 import { productTables } from '#/db/product-tables.app';
@@ -33,6 +33,23 @@ export const entityTables = {
   ...resolveTables(productTables),
 } as const satisfies Record<string, ResolvableTable>;
 
+// The engine reads `publishedAt` of every row whose type declares drafts, and a draft column of a type that declares none
+// would read as published: a product type declares drafts exactly when its table carries the column.
+for (const productType of hierarchy.productTypes) {
+  const hasColumn = 'publishedAt' in entityTables[productType];
+  if (hasColumn !== hierarchy.canDraft(productType)) {
+    const fix = hasColumn ? 'declare `drafts: true` on the product in hierarchy-config.ts' : 'spread `publishedColumn` into its table';
+    throw new Error(`[Permission] The ${productType} table and its hierarchy entry disagree on drafts: ${fix}.`);
+  }
+}
+for (const channelType of hierarchy.channelTypes) {
+  if (hierarchy.canDraft(channelType) && !('publishedAt' in entityTables[channelType])) {
+    throw new Error(
+      `[Permission] The ${channelType} channel declares drafts and its table has no publishedAt: spread \`channelPublishedColumn\` into it.`,
+    );
+  }
+}
+
 /** Resource-to-table mapping. */
 export const resourceTables = {
   request: requestsTable,
@@ -49,6 +66,7 @@ export type EntityModel<T extends keyof typeof entityTables> = (typeof entityTab
 
 type AllTrackedTables = typeof entityTables & typeof resourceTables;
 export type TrackedType = keyof AllTrackedTables;
+export type TrackedTable<T extends TrackedType> = AllTrackedTables[T];
 export type TrackedModel<T extends TrackedType> = AllTrackedTables[T]['$inferSelect'];
 
 /** The table of an entity type, typed to that type's own table. */
@@ -76,6 +94,9 @@ export interface PartitionConfig {
  * parity test then checks the same schema the migration converts.
  */
 export type AppPartitionConfig = Omit<PartitionConfig, 'name'> & { table: AnyPgTable };
+
+/** A table privilege the runtime role's grant map (`classifyRlsTables` in the RLS migration) gives. */
+export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
 /** A per-user cap of `appConfig`, such as `maxDevicesPerUser`. */
 export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`>;

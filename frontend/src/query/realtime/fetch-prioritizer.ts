@@ -37,13 +37,11 @@ interface DirtyEntry {
   hasCreates: boolean;
   attempts: number;
   propagations: NonNullable<StreamChange['propagation']>[];
-  /** The `rangeKey` of the newest frame that announced this range: the server takes a key for seconds. */
-  rangeKey?: string;
 }
 
 type EnqueueInput = Pick<
   DirtyEntry,
-  'productType' | 'organizationId' | 'tenantId' | 'channelId' | 'path' | 'afterSeq' | 'untilSeq' | 'hasCreates' | 'rangeKey'
+  'productType' | 'organizationId' | 'tenantId' | 'channelId' | 'path' | 'afterSeq' | 'untilSeq' | 'hasCreates'
 > & {
   spreadWindow?: number | null;
   propagation?: StreamChange['propagation'];
@@ -106,13 +104,11 @@ function enqueueWithTier(input: EnqueueInput, tier: SyncTier): void {
     hasCreates,
     attempts: 0,
     propagations: propagation ? [propagation] : [],
-    rangeKey: input.rangeKey,
   };
 
   const existing = dirty.get(key);
   if (existing) {
     mergeRange(existing, entry);
-    if (entry.rangeKey) existing.rangeKey = entry.rangeKey;
     existing.path = entry.path;
     // More news never postpones.
     existing.dueAt = Math.min(existing.dueAt, dueAt);
@@ -259,8 +255,7 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
   const untilSeq = Math.max(...entries.map((entry) => entry.untilSeq));
   const keys = getEntityQueryKeys(productType);
   const channelId = coveringChannelId(entries);
-  const rangeKey = entries.find((entry) => entry.rangeKey)?.rangeKey;
-  const result = await cacheOps.fetchRangeAndPatch(productType, organizationId, tenantId, { afterSeq, untilSeq }, keys, channelId, rangeKey);
+  const result = await cacheOps.fetchRangeAndPatch(productType, organizationId, tenantId, { afterSeq, untilSeq }, keys, channelId);
 
   // A refusal counts no attempt and marks no list: the range keeps its cursor and reads once the budget has reads left.
   if (result.status === 'limited') {

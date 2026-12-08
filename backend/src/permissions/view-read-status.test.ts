@@ -7,10 +7,11 @@ import {
   deepSubtreeHierarchy,
   deepReadPolicies as policies,
 } from 'shared/testing/deep-fixture';
+import { readGrantsOf } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
-import { resolveViewReadStatus } from './view-read-status';
+import { viewReadStatus } from './view-read-status';
 
 /**
  * Catchup authorization of an organization view: `ok` requires PROOF of unconditional read of every row of the type in
@@ -32,12 +33,8 @@ interface StatusOpts {
 /** Every role is elevated unless a case passes the hierarchy it needs. */
 const statusFor = (opts: StatusOpts) => {
   const hierarchy = opts.hierarchy ?? deepSubtreeHierarchy;
-  return resolveViewReadStatus(
-    { actorId: 'actor', isSystemAdmin: opts.isSystemAdmin ?? false, memberships: opts.memberships ?? [], scopes: null },
-    item,
-    rootId,
-    { policies: policies(opts.read ?? (() => 0), { hierarchy }), publicGrants: {}, hierarchy },
-  );
+  const actor = { bindings: opts.memberships ?? [], isSystemAdmin: opts.isSystemAdmin ?? false };
+  return viewReadStatus(readGrantsOf(policies(opts.read ?? (() => 0), { hierarchy }), actor, item, rootId, { hierarchy }), rootId);
 };
 
 /** A read policy with one granting cell. */
@@ -46,7 +43,13 @@ const only =
   (ct: DeepChannelType, r: string): PolicyCellInput =>
     ct === channelType && r === role ? cell : 0;
 
-describe('resolveViewReadStatus', () => {
+/** A read policy granting every role of one channel: a channel's least role may hold no cell another role lacks. */
+const everyRoleOf =
+  (channelType: DeepChannelType, cell: PolicyCellInput = 1) =>
+  (ct: DeepChannelType): PolicyCellInput =>
+    ct === channelType ? cell : 0;
+
+describe('viewReadStatus', () => {
   it.each<[string, string, StatusOpts]>([
     ['an org-wide unconditional read', 'ok', { read: only('organization', 'admin'), memberships: [membership('organization', rootId, 'admin')] }],
     ['a system admin without a membership', 'ok', { isSystemAdmin: true }],
@@ -59,9 +62,9 @@ describe('resolveViewReadStatus', () => {
     [
       'an organization grant that reaches only the rows homed at the organization',
       'opaque',
-      { read: only('organization', 'member'), memberships: [membership('organization', rootId, 'member')], hierarchy: deepElevatedHierarchy },
+      { read: everyRoleOf('organization'), memberships: [membership('organization', rootId, 'member')], hierarchy: deepElevatedHierarchy },
     ],
-    ['a conditional read', 'opaque', { read: only('organization', 'member', 'own'), memberships: [membership('organization', rootId, 'member')] }],
+    ['a conditional read', 'opaque', { read: everyRoleOf('organization', 'own'), memberships: [membership('organization', rootId, 'member')] }],
     ['no read route', 'forbidden', {}],
   ])('%s answers %s', (_name, expected, opts) => {
     expect(statusFor(opts)).toBe(expected);
@@ -73,7 +76,7 @@ describe('resolveViewReadStatus', () => {
       .organization({ roles: deepChannelRoles.organization, elevated: ['admin'] })
       .product('item', { parent: 'organization' })
       .build();
-    const opts = { read: only('organization', 'member'), memberships: [membership('organization', rootId, 'member')], hierarchy: flatHierarchy };
+    const opts = { read: everyRoleOf('organization'), memberships: [membership('organization', rootId, 'member')], hierarchy: flatHierarchy };
     expect(statusFor(opts)).toBe('ok');
   });
 });

@@ -5,7 +5,8 @@ permissions: {}
 
 # CI runs on pull requests (there is no merge queue) and nightly on main. Its tiers of checks:
 #   • Every PR: lint (with the schema cache-bust gate and what merging owes an operator), frontend-build,
-#     build-services, and docker-images when the image inputs changed. Cheap, for fast feedback.
+#     build-services, and docker-images when the image inputs changed. Cheap, for fast feedback. Once ready for review,
+#     build-services also runs `pnpm test:registry` when the PR changes a service or shared.
 #   • Release PR and an app's upgrade PR, once ready for review: the heavy suites (every test suite, every docker-images
 #     target). Merging the release PR cuts the release + deploy, so gating its merge gates production. On feature PRs
 #     these jobs are skipped.
@@ -17,10 +18,12 @@ permissions: {}
 # A check of a few seconds is a step of a job that runs anyway. GitHub bills each job by the started minute.
 # The required status check is `ci-passed`, the last job, which waits for all the others. The PR title has its
 # own workflow and check (pr-title.yml). Every job installs the workspace through .github/actions/install-workspace.
+# A label set or removed reruns every job, as a push does: a run of fewer jobs would replace the cancelled one and pass
+# `ci-passed` on jobs it skipped. The access path check in lint reads the labels.
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   # 03:17 UTC, on the default branch: the only one GitHub runs a schedule on, and late when it is busy.
   schedule:
     - cron: '17 3 * * *'
@@ -72,12 +75,24 @@ jobs:
         run: pnpm sdk && git diff --exit-code -- sdk/gen
 
       # A new app starts from config.template.ts and the paths cella/create-cella.json names. The write also renders the
-      # app shape, so a moved leaf fails here and not on the release PR. In an app it does nothing.
-      - name: Check the config template matches config.default.ts
-        run: pnpm template:write && git diff --exit-code -- shared/config
+      # app shape, so a moved leaf fails here and not on the release PR. In an app it does nothing. The policy table is
+      # written in every repo.
+      - name: Check the config template and the policy table match the config
+        run: pnpm template:write && pnpm permissions:write && git diff --exit-code -- shared/config
 
       # The steps below judge the change against its base. They run whatever the checks above found, and one push
       # reports every failure.
+
+      # A change to a file that decides access (cella/access-paths.txt, the app's access-paths.app.txt) or a deleted
+      # security or integration test fails here until a person sets the label `access-change`. The job summary lists the
+      # matched files and the diff of the policy table. The labels come from the event payload through the environment.
+      - name: Access paths need the access-change label
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node cella/check-access-paths.ts --base "$BASE_SHA" --head "$HEAD_SHA" --labels "$LABELS"
 
       # Schema cache-bust gate: a breaking OpenAPI change to cached entity shapes
       # must be accompanied by a `clientCacheVersion` bump (shared/config/config.default.ts)
@@ -193,6 +208,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
+          # The registry step compares the PR's merge commit with its first parent, the base it merges into.
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Install the workspace
@@ -216,6 +233,17 @@ jobs:
       # `--tests` also runs the sign-in and connections suites under that config, on the database the boot used.
       - name: Typecheck and run the sign-in tests as a new app
         run: pnpm template:check --tests
+
+      # The suites that iterate the app's own routes, types, tables and policy, under its own config, on the database the
+      # boot migrated. A draft skips them: marking it ready runs them.
+      - name: Run the suites that iterate the app's registries
+        if: ${{ !github.event.pull_request.draft }}
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- backend shared cdc yjs; then
+            echo "No change to a service or shared; skipping the registry suites."
+          else
+            pnpm test:registry
+          fi
 
   # The test suites against PostgreSQL, one job per suite, so the release PR waits for the longest one. Heavy: runs on
   # the release PR, and in an app on the upgrade PR (`cella/upgrade/<stamp>`, the branch `pnpm cella upgrade` opens), where

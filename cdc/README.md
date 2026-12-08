@@ -63,7 +63,7 @@ CDC tracks the tables in the backend's entity and resource table maps and ignore
 
 ### Collect
 
-Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it drop the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush.
+Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it drop the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush. A transaction over the change limit leaves no activities, whoever wrote it: CDC discards it, names it in an incident and rebuilds the books.
 
 ### Record
 
@@ -78,6 +78,8 @@ After the commit CDC hands the changes to the API. Product rows go as one messag
 The API opens each write transaction with a context message: the actor, the proof it acted with, the request and its trace, and where the request came from, as hashes. CDC records that context with each change of the transaction. A change without one records `source: none`, as a write from a console, a migration or the retention procedure does.
 
 A security event, such as a sign-in or a refused request, is a message of its own outside any transaction. CDC records it once, however often it is delivered, and it outlives the rollback of the request it refused.
+
+A context message or a security event is as trustworthy as SQL the runtime role runs: any login can emit one. An activity names the actor its transaction claimed.
 
 ## Internal API socket
 
@@ -111,7 +113,7 @@ Each row names its answers per level.
 | --- | --- | --- | --- |
 | A flush fails, whatever the cause: a connection, a lock or statement timeout, a constraint, a send lost when the API left | | The service stops (`onFailed`) and the subscription loop reads again after a growing delay (`subscribeWithReconnect`) | Still failing at the WAL bound: the slot is dropped (`ensureReplicationSlot`) and the books rebuilt. A CDC process that crash-loops never drops it: each restart starts the failure over (`recordFailure`) |
 | A change can never be processed: refused or unparseable | | The same read again, held there, and unhealthy after a while (`stalled`) | The same drop at the WAL bound |
-| A source transaction over the limit, or one declared bulk by the marker a migration opens with | | | Discarded as it arrives, nothing of it recorded; at its commit the books are rebuilt and every client refetches (`TransactionBuffer`, `rebuildBooks`) |
+| A source transaction over the limit, or one whose first change is the marker row a migration writes | | | Discarded as it arrives, nothing of it recorded; at its commit the books are rebuilt, every client refetches, and the incident names the transaction and its changes per table (`TransactionBuffer`, `rebuildBooks`) |
 | A subscription attempt fails: another CDC process holds the slot during a deploy, the connection is refused, the slot cannot be made, or it was made by hand before its publication | | The loop records the failure and tries again after the same delay (`recordFailure`) | The same drop at the WAL bound |
 | The slot lookup or the drop at the WAL bound fails | | The attempt subscribes without the check (`ensureReplicationSlot` answers `unknown`). Open finding, a second answer: a failed subscribe reads again | |
 | The setup does not match: the publication, its row filters, replica identity, `wal_level` or the role | The check before every subscription refuses to read (`checkReplicationSetup`) | Read again until a person reruns the CDC migration. The WAL bound is not checked meanwhile | |
@@ -126,7 +128,7 @@ Each row names its answers per level.
 | CDC stops inside a rebuild | | | The fence it stored makes the next start rebuild (`rebuildWasInterrupted`) |
 | Clients hold cursors from before a rebuild | | | A new generation: the API ends every stream and clients refetch once (`noteGeneration`) |
 | A stream state protocol 1 never sends: a change outside a transaction, a BEGIN or COMMIT without its position, an update without its old row | | Refused (`TransactionBuffer`, `parseUpdate`), then read again | |
-| A logical message CDC cannot read: a context outside a transaction, a security event inside one, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`refuseMessage`) | | |
+| A logical message CDC cannot read: a context outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`refuseMessage`) | | |
 | A product row names no organization | | Its flush fails (`organizationOf`, `buildProductMessage`) | |
 | A channel delete cascades to its rows | The cascaded deletes are dropped and counted on the channel's delete, which names the users of its memberships (`isCascadedDelete`, `formerMemberIds`); clients hear `channel.deleted` | | None for a discarded transaction: the organization memberships its channel deletes brought along stay |
 | CDC's own write comes back through the WAL, or an update changes no field | Changed fields come from the WAL without `stx`, `seq` and `path`, and an update of only `updatedAt` records nothing (`parseUpdate`). The embedding strip is recognized (`isReferenceStripWrite`) | | |
@@ -161,7 +163,7 @@ These rules apply when you change a tracked table, migrate or run the database:
 - **Drafts on a product table:** add its `publishedAt` column, then rerun the CDC migration.
 - **`REPLICA IDENTITY FULL` is mandatory:** changed fields and a deleted row come from the old row.
 - **Large columns:** CDC strips them from the row data. API code that reads a CDC message must tolerate their absence.
-- **Transaction size:** a migration's writes count as bulk whatever their number: every migration opens with the bulk marker. A backfill you run by hand opens its transaction with the same marker statement (`SELECT pg_logical_emit_message(true, 'sync-bulk', '<label>')`) or stays under CDC's size limit.
+- **Transaction size:** a migration's writes count as bulk whatever their number: every migration first writes a bulk marker row. A backfill you run by hand writes the same row first in its transaction, as the table owner (`INSERT INTO sync_bulk_markers (label) VALUES ('<label>')`), or stays under CDC's size limit.
 - **WAL retention is the recovery margin:** the slot keeps WAL while CDC is down, waits for the API or is stuck on setup. Unbounded, that WAL grows until the disk is full ([Deployment](../cella/docs/DEPLOYMENT.md#overview)).
 - **Database role:** needs `REPLICATION` and a row-level security (RLS) bypass ([Database roles](../cella/docs/MULTI_TENANCY.md#database-roles)).
 - **A hung CDC process cannot hold API writes for long:** server-side timeouts take back its flush's row locks.

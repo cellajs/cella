@@ -116,6 +116,7 @@ vi.mock('i18next', () => ({ default: { t: (k: string) => k }, t: (k: string) => 
 vi.mock('shared', () => ({ appConfig: { yjsUrl: 'http://localhost:1234' } }));
 vi.mock('@tanstack/react-query', () => ({
   hashKey: (key: unknown) => JSON.stringify(key),
+  queryOptions: (options: unknown) => options,
   onlineManager: {
     isOnline: () => online,
     subscribe: (listener: (online: boolean) => void) => {
@@ -127,7 +128,8 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('~/query/query-client', () => ({
   queryClient: {
     invalidateQueries: vi.fn(),
-    query: vi.fn(),
+    // The connection's token renewal, answered from the cache.
+    query: vi.fn(async () => 'token-v1'),
     getQueryCache: () => ({ find: () => ({ getObserversCount: () => 1 }), subscribe: () => () => {} }),
     // Every connection holds its token.
     getQueryState: () => ({ data: 'token-v1', error: null }),

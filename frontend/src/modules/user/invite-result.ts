@@ -6,7 +6,7 @@ import { formatList } from '~/utils/format-list';
 /** What a send answered: the outcomes of what went out, and what did not. */
 export interface InviteResultData {
   outcomes: InviteOutcome[];
-  /** Refused by a system invite: an account holds the address, or it holds an unexpired invitation. */
+  /** Refused: by a system invite, an address an account or an unexpired invitation holds; by a channel's, one invited at a role above the inviter's. */
   rejected: string[];
   /** Left over when a later batch failed. */
   unsent: string[];

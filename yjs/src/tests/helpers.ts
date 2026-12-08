@@ -60,6 +60,7 @@ export function mockSocketContext(overrides: { userId?: string; requested?: YjsD
   return {
     userId: overrides.userId ?? 'user-1',
     requested,
+    expiresAt: Date.now() + 30 * 60 * 1000,
     scope: overrides.scope === undefined ? requested : overrides.scope,
     awaitingReply: false,
   };
@@ -68,7 +69,7 @@ export function mockSocketContext(overrides: { userId?: string; requested?: YjsD
 /** The fake storage's key for a document: its tenant, type and id. */
 export const storageKey = ({ tenantId, entityType, entityId }: YjsDocKey) => `${tenantId}:${entityType}:${entityId}`;
 
-const YMessage = { Sync: 0, Awareness: 1, Generation: 4, Saved: 5, Refusal: 6 } as const;
+const YMessage = { Sync: 0, Awareness: 1, Generation: 4, Saved: 5, Refusal: 6, Renewal: 7 } as const;
 const YSync = { Step1: 0, Step2: 1, Update: 2 } as const;
 
 /** The relay's `Saved` frame: its message type and no body. */
@@ -92,6 +93,13 @@ export function buildSyncUpdate(update: Uint8Array, syncType: number = YSync.Upd
 
 /** A client's reply to the relay's Step1: the update it holds that the relay lacks (an empty one when nothing). */
 export const buildSyncStep2 = (update: Uint8Array = Y.encodeStateAsUpdate(new Y.Doc())) => buildSyncUpdate(update, YSync.Step2);
+
+/** A renewal frame, as the editor sends a fresh token on its open socket. */
+export const buildRenewal = (token: string) =>
+  encoding.encode((encoder) => {
+    encoding.writeVarUint(encoder, YMessage.Renewal);
+    encoding.writeVarString(encoder, token);
+  });
 
 /** The generation a relay frame announces; null for any other frame. */
 export function decodeGeneration(message: Uint8Array): string | null {

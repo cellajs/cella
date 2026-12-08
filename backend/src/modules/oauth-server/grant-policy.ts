@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { UserGrantRefusal } from 'shared/oauth-consent';
 import { baseDb } from '#/db/db';
+import { isActiveConnection } from '#/modules/connections/connections-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -53,6 +54,19 @@ export async function grantRefusal({ userId, clientId, tenantId }: UserGrantSubj
   // Any other id that is not a metadata document URL belonged to a registered app whose row is gone.
   if (!/^https:\/\//i.test(clientId)) return 'app_not_installed';
   return (await allowsUnregisteredClients(tenantId)) ? null : 'unregistered_clients_not_allowed';
+}
+
+/** Why a grant in use does not hold: the grant policy's answer, or its connection's end. */
+export type UsedGrantRefusal = UserGrantRefusal | 'connection_inactive';
+
+/**
+ * The grant policy for a grant in use, asked by the token endpoint and the guards. A grant consented through a
+ * connection ends once that connection is disabled or deleted, as the session that consented does.
+ * @param connectionId - The connection stamped on the grant; null for a sign-in through none.
+ */
+export async function usedGrantRefusal(subject: UserGrantSubject, connectionId: string | null): Promise<UsedGrantRefusal | null> {
+  if (connectionId && !(await isActiveConnection({ var: { db: baseDb } }, { id: connectionId }))) return 'connection_inactive';
+  return grantRefusal(subject);
 }
 
 /**

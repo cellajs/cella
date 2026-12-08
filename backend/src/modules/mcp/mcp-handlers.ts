@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { assertSwitchOn } from '#/middlewares/config-switch';
+import { requireSwitchOn } from '#/middlewares/config-switch';
 import { mcpRoutes } from '#/modules/mcp/mcp-routes';
 import { handleMcpMessage, InsufficientScopeError, isProtocolVersion, type JsonRpcResponse, protocolVersions } from '#/modules/mcp/mcp-server';
 import { getMcpTools } from '#/modules/mcp/mcp-tools';
@@ -38,7 +38,7 @@ const appOrigin = new URL(appConfig.frontendUrl).origin;
  * What the transport refuses before it reads a message: a browser page on another origin (403, against DNS rebinding)
  * and a revision in `MCP-Protocol-Version` this server does not implement (400). A request without either header passes.
  */
-const assertTransport = (ctx: Context<Env>) => {
+const requireAllowedTransport = (ctx: Context<Env>) => {
   const origin = ctx.req.header('origin');
   if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
 
@@ -56,12 +56,12 @@ app.openapi(mcpRoutes.getMcpProtectedResourceMetadata, async (ctx) => {
 
 // The endpoint opens no stream for a GET and holds no session for a DELETE to end; the route documents both answers.
 app.on(['GET', 'DELETE'], '/', (ctx) => {
-  assertSwitchOn({ service: 'mcp' });
+  requireSwitchOn({ service: 'mcp' });
   return ctx.body(null, 405, { Allow: 'POST' });
 });
 
 app.openapi(mcpRoutes.handleMcp, async (ctx) => {
-  assertTransport(ctx);
+  requireAllowedTransport(ctx);
   const body: unknown = ctx.req.valid('json');
   const tools = await getMcpTools();
 

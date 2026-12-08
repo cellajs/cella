@@ -1,4 +1,5 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
+import type { MiddlewareHandler } from 'hono';
 import { appConfig } from 'shared';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Env } from '#/core/context';
@@ -45,14 +46,16 @@ describe('route helpers', () => {
     expect(routes.createThing.operationId).toBe('thingCreate');
   });
 
-  it('puts a route’s scope, or every scope of its list, on the key and the token, never on the session', () => {
-    const scoped = (xScope: Parameters<typeof createXRoute>[0]['xScope']) =>
+  it('puts a route’s scope, or each scope of its list as an alternative, on the key and the token, never on the session', () => {
+    type Config = Parameters<typeof createXRoute>[0];
+    const scoped = (xScope: Config['xScope'], security?: Config['security']) =>
       createXRoute({
         operationId: 'scoped',
         method: 'get',
         path: '/{tenantId}/scoped',
         xGuard: [actorGuard],
         xScope,
+        ...(security && { security }),
         tags: ['things'],
         summary: 'Scoped',
         responses: { 200: json('Thing', itemSchema) },
@@ -62,8 +65,18 @@ describe('route helpers', () => {
       security: [{ cookieAuth: [] }, { apiKey: ['organization:read'] }, { oauth2: ['organization:read'] }],
     });
     expect(scoped(['organization:read', 'user:read'])).toMatchObject({
-      security: [{ cookieAuth: [] }, { apiKey: ['organization:read', 'user:read'] }, { oauth2: ['organization:read', 'user:read'] }],
+      security: [
+        { cookieAuth: [] },
+        { apiKey: ['organization:read'] },
+        { apiKey: ['user:read'] },
+        { oauth2: ['organization:read'] },
+        { oauth2: ['user:read'] },
+      ],
     });
+    // A key or token reaches the route: without a scope it would pass on any key.
+    expect(() => scoped(undefined)).toThrow(/scoped \(get \/\{tenantId\}\/scoped\): an API key or access token reaches it, but it declares no scope/);
+    // The guard decides what reaches the route: security that documents a session alone leaves the key and the token in.
+    expect(() => scoped(undefined, [{ cookieAuth: [] }])).toThrow(/an API key or access token reaches it, but it declares no scope/);
   });
 
   it('documents the error statuses the chain answers with beside the route’s own: validation for a request, the body limit and the media type gate for a body, the read limiter for a read', () => {
@@ -155,21 +168,56 @@ describe('route helpers', () => {
     expect((await app.request('/undocumented/other')).status).toBe(400);
   });
 
-  it('refuses a route at load whose guard reads what no guard before it sets, and names the route', () => {
-    const guarded = (xGuard: XMiddlewareHandler[]) => () =>
+  it('answers a 2xx JSON answer with a member its schema does not declare as a 500 that names it, in tests', async () => {
+    const rowSchema = z.object({ id: z.string(), tags: z.record(z.string(), z.unknown()), extra: z.object({}).catchall(z.unknown()) });
+    const pageSchema = z.object({ results: z.array(z.union([rowSchema, z.object({ id: z.string(), deletedAt: z.string() })])) });
+    const row = { id: 'a', tags: { any: 1 }, extra: { any: 2 } };
+    const bodies = { declared: [row, { id: 'b', deletedAt: 'now' }], whole: [{ ...row, secretHash: 'x' }] };
+    const app = new OpenAPIHono<Env>();
+    app.openapi(
       createXRoute({
-        operationId: 'getOrg',
+        operationId: 'answersRows',
         method: 'get',
-        path: '/{tenantId}/{organizationId}',
-        xGuard,
+        path: '/rows/{kind}',
+        xGuard: [publicGuard],
         tags: ['things'],
-        summary: 'Get org',
-        responses: { 204: { description: 'Done' } },
-      });
+        summary: 'Rows',
+        request: { params: z.object({ kind: z.enum(['declared', 'whole']) }) },
+        responses: { 200: json('Rows', pageSchema) },
+      }),
+      // The cast stands in for a whole-row select, which type-checks with the column on it.
+      (ctx) => ctx.json({ results: bodies[ctx.req.valid('param').kind] as z.infer<typeof pageSchema>['results'] }, 200),
+    );
+    app.onError(appErrorHandler);
+
+    const whole = await app.request('/rows/whole');
+    expect(whole.status).toBe(500);
+    expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/answersRows answered 200 with body\.results\[\]\.secretHash/) });
+    // Positive control: a record, a catchall and a union option that names every member.
+    expect((await app.request('/rows/declared')).status).toBe(200);
+  });
+
+  it('refuses a route at load whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
+    const guarded =
+      (xGuard: XMiddlewareHandler[], path = '/{tenantId}/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
+      () =>
+        createXRoute({
+          operationId: 'getOrg',
+          method: 'get',
+          path,
+          xGuard,
+          xCache,
+          xScope: 'organization:read',
+          tags: ['things'],
+          summary: 'Get org',
+          responses: { 204: { description: 'Done' } },
+        });
+    const tenantCache = xMiddleware({ functionName: 'tenantCache', type: 'x-cache', requires: ['tenant'] }, async (_ctx, next) => next());
 
     expect(guarded([userGuard, orgGuard, tenantGuard])).toThrow(/getOrg \(get \/\{tenantId\}\/\{organizationId\}\): orgGuard reads the tenant/);
-    expect(guarded([tenantGuard, orgGuard])).toThrow(/tenantGuard reads the actor/);
+    expect(guarded([publicGuard, tenantGuard])).toThrow(/tenantGuard reads the actor/);
     expect(guarded([actorGuard, stepUpGuard])).toThrow(/stepUpGuard reads the session/);
+    expect(guarded([userGuard], '/{tenantId}/orgs', [tenantCache])).toThrow(/tenantCache reads the tenant/);
 
     // Positive controls: the chains routes use.
     for (const chain of [
@@ -179,6 +227,55 @@ describe('route helpers', () => {
     ]) {
       expect(guarded(chain)).not.toThrow();
     }
+    expect(guarded([userGuard, tenantGuard], '/{tenantId}/orgs', [tenantCache])).not.toThrow();
+  });
+
+  it('refuses at load a chain whose first guard proves nobody, even on a route whose switch is off', () => {
+    const provesNobody = xMiddleware({ functionName: 'signatureGuard', type: 'x-guard', security: [] }, async (_ctx, next) => next());
+    const guarded = (xGuard: XMiddlewareHandler[]) => () =>
+      createXRoute({
+        operationId: 'listTasks',
+        method: 'get',
+        path: '/tasks',
+        xEnabledBy: { service: 'mcp' },
+        xGuard,
+        tags: ['things'],
+        summary: 'List tasks',
+        responses: { 204: { description: 'Done' } },
+      });
+
+    expect(guarded([])).toThrow(/listTasks \(get \/tasks\): xGuard does not start with a guard that proves who acts/);
+    expect(guarded([provesNobody])).toThrow(/xGuard does not start with a guard that proves who acts/);
+    expect(guarded([provesNobody, userGuard])).toThrow(/xGuard does not start with a guard that proves who acts/);
+
+    // Positive controls: a public route and a signed-in one.
+    expect(guarded([publicGuard])).not.toThrow();
+    expect(guarded([userGuard])).not.toThrow();
+  });
+
+  it('refuses at load a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
+    const cacheHit = xMiddleware({ functionName: 'cacheHit', type: 'x-cache' }, async (_ctx, next) => next());
+    const ownCheck: MiddlewareHandler<Env> = async (_ctx, next) => next();
+    const cached = (path: string, middleware?: MiddlewareHandler<Env>) => () =>
+      createXRoute({
+        operationId: 'getAttachment',
+        method: 'get',
+        path,
+        xCache: [cacheHit],
+        xGuard: [publicGuard],
+        ...(middleware && { middleware }),
+        tags: ['things'],
+        summary: 'Get attachment',
+        responses: { 200: json('Attachment', itemSchema) },
+      });
+
+    expect(cached('/attachments', ownCheck)).toThrow(
+      /getAttachment \(get \/attachments\): xCache answers a cache hit before its own middleware runs.*move that check into xGuard/,
+    );
+    expect(cached('/attachments/{attachmentId}')).toThrow(/before its precondition check \(ETag and If-Match\) runs.*drop xCache/);
+
+    // Positive control: a cached list, as `listAttachments` is.
+    expect(cached('/attachments')).not.toThrow();
   });
 
   it('refuses a route whose config switch is off before its guards, and documents the switch as x-enabled-by', async () => {
@@ -192,7 +289,7 @@ describe('route helpers', () => {
       method: 'get',
       path: '/switched',
       xEnabledBy: { service: 'mcp' },
-      xGuard: [guard],
+      xGuard: [publicGuard, guard],
       tags: ['things'],
       summary: 'Switched',
       responses: { 204: { description: 'Done' } },

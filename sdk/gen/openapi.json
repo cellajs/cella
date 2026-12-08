@@ -17,19 +17,6 @@
         "kind": "metadata"
       },
       {
-        "key": "x-cache",
-        "id": "xCache",
-        "description": "Answers the endpoint may give from memory, ahead of its guards",
-        "required": false,
-        "kind": "middleware",
-        "values": {
-          "sharedRangeAnswers": {
-            "name": "Shared range answers",
-            "description": "The readers of one change frame share the answer to its range fetch for 2 seconds. A request that sends the frame key in `x-range-key` may get that answer without passing the guards: the key came over the stream of a reader with the same read scope and lasts 10 seconds."
-          }
-        }
-      },
-      {
         "key": "x-guard",
         "id": "xGuard",
         "description": "Authorization middleware applied to the endpoint",
@@ -58,11 +45,11 @@
           },
           "stepUpEnrollGuard": {
             "name": "Step-up: new factor",
-            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off."
+            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off. A system administrator proves a factor they hold, and sets up their first with an emailed code."
           },
           "stepUpFactorGuard": {
             "name": "Step-up: second factor",
-            "description": "The user confirms it's them in the last 10 minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first."
+            "description": "The user confirms it's them in the last 10 minutes with a passkey or TOTP code, or an SSO sign-in where the institution confirmed MFA. Someone without a second factor sets one up first. A system administrator proves their own passkey or TOTP."
           },
           "stepUpGuard": {
             "name": "Step-up",
@@ -70,11 +57,11 @@
           },
           "sysAdminGuard": {
             "name": "System admin",
-            "description": "Requires the system admin role and a request from an allowed IP address."
+            "description": "Requires the system admin role, a request from an allowed IP address and an account with a second factor. A write also needs that factor proven on the session in the last 10 minutes."
           },
           "tenantGuard": {
             "name": "Tenant",
-            "description": "Requires membership in this tenant. System admins also pass, and so does the tenant's creator until it has an organization."
+            "description": "Requires membership in this tenant. System admins also pass, on a write with a second factor proven in the last 10 minutes, and so does the tenant's creator until it has an organization."
           },
           "tokenGuard": {
             "name": "Access token",
@@ -92,6 +79,19 @@
         "description": "An anonymous session (an account without an identity, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`",
         "required": false,
         "kind": "metadata"
+      },
+      {
+        "key": "x-cache",
+        "id": "xCache",
+        "description": "Answers the endpoint may give from memory, after its guards and ahead of its rate limiter",
+        "required": false,
+        "kind": "middleware",
+        "values": {
+          "sharedRangeAnswers": {
+            "name": "Shared range answers",
+            "description": "Readers who passed the guards with the same read grants, roles and access scopes share the answer to one range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it spends no read budget."
+          }
+        }
       },
       {
         "key": "x-rate-limiter",
@@ -368,6 +368,15 @@
               "points": 600,
               "duration": 60
             }
+          },
+          "yjsTokenLimiter": {
+            "name": "Yjs tokens",
+            "description": "Token requests for each user, renewals of open documents included.",
+            "policy": {
+              "mode": "limit",
+              "points": 500,
+              "duration": 90
+            }
           }
         }
       },
@@ -472,7 +481,7 @@
     },
     {
       "name": "links",
-      "description": "Share links: `/{code}` names a channel by the code it was given at creation, and `/{code}/t42` a numbered product in it. The routes serve the preview a module declares for it, which unfurls in chats and sends a browser on into the app.",
+      "description": "Share links: a 12-character `/{code}` opens the one product row shared under it, and `/{code}/a7` adds a label that names the row. The routes serve the unfurl of the row's visitor view, which sends a browser on to the share's page in the app.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -772,7 +781,7 @@
         "what": "Pending invitations",
         "period": "invitationDays",
         "days": 120,
-        "anchor": "lastMail",
+        "anchor": "lastChange",
         "job": "retention"
       },
       {
@@ -826,6 +835,14 @@
           "key": "maxPushSubscriptionsPerUser",
           "count": 20
         }
+      },
+      {
+        "table": "sync_bulk_markers",
+        "what": "Markers of transactions the activity history leaves out, such as a migration",
+        "period": "activityDays",
+        "days": 90,
+        "anchor": "creation",
+        "job": "retention"
       },
       {
         "table": "channel_counters",
@@ -1894,9 +1911,6 @@
               }
             ]
           },
-          "public": {
-            "type": "boolean"
-          },
           "seq": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -1906,6 +1920,14 @@
             "type": "integer",
             "minimum": -2147483648,
             "maximum": 2147483647
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether a share link opens the file to whoever holds the link, which no read of the file carries."
+          },
+          "shareEndsAt": {
+            "type": ["string", "null"],
+            "description": "When the share link stops opening the file; null for a share without an end."
           },
           "publicBucket": {
             "type": "boolean",
@@ -1987,9 +2009,10 @@
           "description",
           "deletedAt",
           "deletedBy",
-          "public",
           "seq",
           "number",
+          "shared",
+          "shareEndsAt",
           "publicBucket",
           "bucketName",
           "groupId",
@@ -2031,7 +2054,6 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "public": false,
           "seq": 447,
           "publishedAt": "2024-05-01T22:40:37.374Z",
           "publicBucket": false,
@@ -2045,6 +2067,8 @@
             "original": "uploads/q6i415c5jhblgimw4vp8xlg4/ick_thoroughly_coincide.text"
           },
           "number": 258,
+          "shared": false,
+          "shareEndsAt": null,
           "organizationId": "8fed4f40-cfd7-4da0-a6a8-c118563b74fa"
         },
         "x-tags": ["data", "attachments", "cella"]
@@ -2784,9 +2808,6 @@
               }
             ]
           },
-          "public": {
-            "type": "boolean"
-          },
           "seq": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2907,7 +2928,6 @@
           "description",
           "deletedAt",
           "deletedBy",
-          "public",
           "seq",
           "status",
           "scope",
@@ -2952,7 +2972,6 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "public": false,
           "seq": 206,
           "organizationId": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
           "status": "ready",
@@ -3104,11 +3123,6 @@
             },
             "required": ["embeddedProductType", "update", "remove"],
             "description": "Embedded-product propagation hint for cross-product cache invalidation"
-          },
-          "rangeKey": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Key of the receivers who read the same rows, valid for seconds. Sent in `x-range-key` with the range fetch this frame causes, it lets the fetch take the answer another receiver was just given; absent for a receiver who shares its read scope with no one"
           }
         },
         "required": ["action", "productType", "organizationId", "tenantId", "channelId", "path", "rows", "overflow", "spreadWindow", "propagation"],
@@ -3211,7 +3225,7 @@
         "required": ["url", "width", "height", "contentType"],
         "description": "An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.",
         "example": {
-          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
           "width": 1200,
           "height": 630,
           "contentType": "image/jpeg"
@@ -3859,9 +3873,17 @@
                   },
                   "expires": {
                     "type": "string"
+                  },
+                  "max_size": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_number_of_files": {
+                    "type": "integer",
+                    "minimum": 0
                   }
                 },
-                "required": ["key"]
+                "required": ["key", "max_size", "max_number_of_files"]
               }
             },
             "required": ["auth"],
@@ -3878,7 +3900,9 @@
           "params": {
             "auth": {
               "key": "uploads/kx5n7c1cush46z5cnizlmyd8",
-              "expires": "2025-01-01T04:15:50.483Z"
+              "expires": "2025-01-01T04:15:50.483Z",
+              "max_size": 52429312,
+              "max_number_of_files": 1
             }
           }
         },
@@ -3917,6 +3941,9 @@
           "muted": {
             "type": "boolean"
           },
+          "broughtAlong": {
+            "type": "boolean"
+          },
           "displayOrder": {
             "type": "number",
             "minimum": -140737488355328,
@@ -3927,7 +3954,19 @@
             "format": "uuid"
           }
         },
-        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "hidden", "muted", "displayOrder", "organizationId"],
+        "required": [
+          "id",
+          "tenantId",
+          "channelType",
+          "channelId",
+          "userId",
+          "role",
+          "hidden",
+          "muted",
+          "broughtAlong",
+          "displayOrder",
+          "organizationId"
+        ],
         "description": "A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
         "example": {
           "id": "ee163b99-3dce-4900-a23a-1256a303215e",
@@ -3939,7 +3978,8 @@
           "role": "admin",
           "displayOrder": 38,
           "muted": false,
-          "hidden": false
+          "hidden": false,
+          "broughtAlong": false
         },
         "x-tags": ["embedded", "memberships", "cella"]
       },
@@ -4003,6 +4043,9 @@
           "role": {
             "type": "string",
             "enum": ["admin", "member"]
+          },
+          "broughtAlong": {
+            "type": "boolean"
           },
           "organizationId": {
             "type": "string",
@@ -4135,6 +4178,7 @@
           "channelId",
           "userId",
           "role",
+          "broughtAlong",
           "organizationId",
           "createdAt",
           "createdBy",
@@ -4153,6 +4197,7 @@
           "displayOrder": 93,
           "muted": false,
           "hidden": false,
+          "broughtAlong": false,
           "createdAt": "2024-10-28T10:38:59.996Z",
           "createdBy": {
             "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
@@ -4381,10 +4426,6 @@
             "type": "string",
             "maxLength": 255
           },
-          "code": {
-            "type": "string",
-            "maxLength": 7
-          },
           "thumbnailUrl": {
             "type": ["string", "null"],
             "maxLength": 2048
@@ -4395,9 +4436,6 @@
           },
           "publishedAt": {
             "type": ["string", "null"]
-          },
-          "public": {
-            "type": "boolean"
           },
           "archived": {
             "type": "boolean"
@@ -4532,7 +4570,7 @@
                         "type": "number"
                       }
                     },
-                    "required": ["admin", "member", "pending", "total"]
+                    "required": ["admin", "member", "total"]
                   },
                   "entities": {
                     "type": "object",
@@ -4543,8 +4581,7 @@
                       "bundle": {
                         "type": "number"
                       }
-                    },
-                    "required": ["attachment", "bundle"]
+                    }
                   },
                   "entitiesSelf": {
                     "type": "object",
@@ -4555,8 +4592,7 @@
                       "bundle": {
                         "type": "number"
                       }
-                    },
-                    "required": ["attachment", "bundle"]
+                    }
                   },
                   "activity": {
                     "type": "object",
@@ -4585,11 +4621,10 @@
                         },
                         "required": ["created", "updated"]
                       }
-                    },
-                    "required": ["attachment", "bundle"]
+                    }
                   }
                 },
-                "required": ["membership", "entities", "entitiesSelf", "activity"]
+                "required": ["entities", "entitiesSelf", "activity"]
               },
               "members": {
                 "type": "array",
@@ -4610,11 +4645,9 @@
           "updatedAt",
           "updatedBy",
           "slug",
-          "code",
           "thumbnailUrl",
           "bannerUrl",
           "publishedAt",
-          "public",
           "archived",
           "toolsConfig",
           "path",
@@ -4641,26 +4674,24 @@
           "name": "Spencer, Pouros and Bergnaum",
           "updatedAt": "2024-12-25T15:04:42.969Z",
           "slug": "spencer-pouros-and-bergnaum",
-          "code": "8vuvhag",
           "thumbnailUrl": null,
           "bannerUrl": null,
           "createdBy": null,
           "updatedBy": null,
           "publishedAt": "2024-12-25T15:04:42.969Z",
-          "public": false,
           "archived": false,
           "toolsConfig": {},
           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
           "shortName": "Spencer,",
-          "regionCode": "NZ",
-          "timeZone": "America/Lower_Princes",
+          "regionCode": "TD",
+          "timeZone": "Europe/Vaduz",
           "defaultLanguageCode": "en",
           "languageCodes": ["en"],
           "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-          "color": "#b9e6c9",
+          "color": "#cda6af",
           "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
           "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-          "chatSupport": false,
+          "chatSupport": true,
           "organizationFlags": {},
           "setupConfig": {},
           "included": {
@@ -4674,7 +4705,8 @@
               "role": "member",
               "displayOrder": 18,
               "muted": false,
-              "hidden": false
+              "hidden": false,
+              "broughtAlong": false
             },
             "counts": {
               "membership": {
@@ -4985,10 +5017,10 @@
             "maxLength": 4
           },
           "scopes": {
-            "type": ["array", "null"],
+            "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
             }
           },
           "expiresAt": {
@@ -5725,16 +5757,18 @@
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachments",
         "description": "Returns a paginated list of attachments for the organization.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-tool": {
+          "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
+          "approvalRequired": false,
+          "entity": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-cache": ["sharedRangeAnswers"],
+        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
         "parameters": [
-          {
-            "name": "x-range-key",
-            "in": "header",
-            "description": "The `rangeKey` of the change frame that caused a range read (`afterSeq`, `untilSeq`): the read may then take the answer just given to a reader of the same rows.",
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          },
           {
             "schema": {
               "type": "string",
@@ -5862,19 +5896,19 @@
             "required": false,
             "name": "channelId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "description": "Only the rows a share link opens (true) or only the others (false); both when left out."
+            },
+            "required": false,
+            "description": "Only the rows a share link opens (true) or only the others (false); both when left out.",
+            "name": "shared",
+            "in": "query"
           }
         ],
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-tool": {
-          "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
-          "approvalRequired": false,
-          "entity": "attachment"
-        },
-        "x-cache": ["sharedRangeAnswers"],
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["serviceBurstLimiter", "readLimiter"],
         "responses": {
           "200": {
             "description": "Attachments",
@@ -5911,7 +5945,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 108,
                       "publishedAt": "2024-06-13T07:35:15.527Z",
                       "publicBucket": false,
@@ -5925,6 +5958,8 @@
                         "original": "uploads/sllfn51vpq8cnfsar9hbjwto/finally_wherever_nasalise.php"
                       },
                       "number": 748,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "f54ea01d-336a-43f3-90f2-043315ebed4a"
                     },
                     {
@@ -5956,7 +5991,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 306,
                       "publishedAt": "2024-03-16T09:09:58.231Z",
                       "publicBucket": false,
@@ -5970,6 +6004,8 @@
                         "original": "uploads/rvg8ngqzxmk35ee92ta8rpig/buzzing_brr_hm.rmi"
                       },
                       "number": 3,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "4859fc3d-4ffc-4d93-bda6-f4757fd00cc2"
                     }
                   ],
@@ -6677,7 +6713,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 482,
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
@@ -6691,6 +6726,8 @@
                         "original": "uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml"
                       },
                       "number": 754,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "55b68dde-9bc4-4a07-a5e7-b48057f53a0c"
                     },
                     {
@@ -6722,7 +6759,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 39,
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
@@ -6736,6 +6772,8 @@
                         "original": "uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4"
                       },
                       "number": 820,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
@@ -6808,7 +6846,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 482,
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
@@ -6822,6 +6859,8 @@
                         "original": "uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml"
                       },
                       "number": 754,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "55b68dde-9bc4-4a07-a5e7-b48057f53a0c"
                     },
                     {
@@ -6853,7 +6892,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 39,
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
@@ -6867,6 +6905,8 @@
                         "original": "uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4"
                       },
                       "number": 820,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
@@ -7060,7 +7100,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 482,
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
@@ -7074,6 +7113,8 @@
                         "original": "uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml"
                       },
                       "number": 754,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "55b68dde-9bc4-4a07-a5e7-b48057f53a0c"
                     },
                     {
@@ -7105,7 +7146,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 39,
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
@@ -7119,6 +7159,8 @@
                         "original": "uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4"
                       },
                       "number": 820,
+                      "shared": false,
+                      "shareEndsAt": null,
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
@@ -7187,10 +7229,10 @@
             "cookieAuth": []
           },
           {
-            "apiKey": ["attachment:read"]
+            "apiKey": ["attachment:write"]
           },
           {
-            "oauth2": ["attachment:read"]
+            "oauth2": ["attachment:write"]
           }
         ],
         "operationId": "linkAttachmentKeys",
@@ -7479,19 +7521,33 @@
         }
       }
     },
-    "/public/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls": {
+    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share": {
       "post": {
-        "security": [],
-        "operationId": "presignPublicAttachmentUrls",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "shareAttachment",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Get presigned URLs as a visitor",
-        "description": "Signs download URLs for up to 50 attachment files of the organization that a reader without a sign-in may read: rows whose public flag is set, on an entity type the app opened with publicRead(). Missing and denied ids come back in one rejectedIds list, and the call succeeds even when every item is rejected; an app without public read on attachments rejects every id.",
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["presignedUrlLimiter"],
+        "summary": "Share attachment",
+        "description": "Answers the link that opens this attachment to whoever holds it, beside the attachment as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.",
         "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
           {
             "schema": {
               "type": "string",
@@ -7509,23 +7565,379 @@
             "required": true,
             "name": "organizationId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shareEndsAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64,
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own."
+                  },
+                  "stx": {
+                    "type": "object",
+                    "properties": {
+                      "mutationId": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "description": "Unique mutation ID"
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Tab/instance identifier for echo prevention"
+                      }
+                    },
+                    "required": ["mutationId", "sourceId"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Share link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": "string",
+                      "description": "The link that opens the row to whoever holds it, the same on each share of the row until the share ends."
+                    },
+                    "attachment": {
+                      "$ref": "#/components/schemas/Attachment"
+                    }
+                  },
+                  "required": ["link", "attachment"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "unshareAttachment",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Unshare attachment",
+        "description": "Ends the share of this attachment and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stx": {
+                    "type": "object",
+                    "properties": {
+                      "mutationId": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "description": "Unique mutation ID"
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Tab/instance identifier for echo prevention"
+                      }
+                    },
+                    "required": ["mutationId", "sourceId"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Share ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/public/tenants/{tenantId}/attachments:open-share": {
+      "post": {
+        "security": [],
+        "operationId": "openAttachmentShare",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Open shared attachment",
+        "description": "Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["shareLinkLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
           }
         ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "items": [
-                  {
-                    "attachmentId": "bad021eb-efc6-48ff-835e-959b96d6abdd",
-                    "variant": "thumbnail"
-                  }
-                ]
-              },
               "schema": {
                 "type": "object",
                 "properties": {
+                  "shareCode": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "description": "The code of the share link, from the fragment of the page it opens."
+                  }
+                },
+                "required": ["shareCode"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Shared attachment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "convertedContentType": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["original", "preview", "thumbnail", "converted"]
+                      },
+                      "description": "The stored files of the attachment a visitor may sign, `original` first."
+                    }
+                  },
+                  "required": ["id", "name", "filename", "contentType", "convertedContentType", "size", "variants"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/public/tenants/{tenantId}/attachments:presign-share-urls": {
+      "post": {
+        "security": [],
+        "operationId": "presignAttachmentShareUrls",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Get presigned URLs of a shared attachment",
+        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in rejectedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["shareLinkLimiter", "presignedUrlLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shareCode": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "description": "The code of the share link, from the fragment of the page it opens."
+                  },
                   "items": {
                     "type": "array",
                     "items": {
@@ -7547,7 +7959,7 @@
                     "maxItems": 50
                   }
                 },
-                "required": ["items"]
+                "required": ["shareCode", "items"]
               }
             }
           }
@@ -7557,21 +7969,6 @@
             "description": "Presigned URLs",
             "content": {
               "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
-                      "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml?X-Amz-Signature=…"
-                    },
-                    {
-                      "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
-                      "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4?X-Amz-Signature=…"
-                    }
-                  ],
-                  "rejectedIds": []
-                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -8463,7 +8860,7 @@
         "tags": ["auth", "cella"],
         "summary": "Sign a user out everywhere",
         "description": "Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream bound to them closes, and the person is mailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
-        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -8523,7 +8920,7 @@
         "tags": ["auth", "cella"],
         "summary": "Remove a user's lost factor",
         "description": "Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is mailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
-        "x-guard": ["userGuard", "sysAdminGuard", "stepUpFactorGuard"],
+        "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -11179,7 +11576,7 @@
         "operationId": "listLtiContexts",
         "tags": ["connections", "cella"],
         "summary": "Get LTI contexts",
-        "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels, each with how its last member import ran. Requires permission to update the organization.",
+        "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
         "x-enabled-by": {
           "strategy": "lti"
         },
@@ -11584,7 +11981,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 425,
                       "organizationId": "10af2a4b-700b-463f-920b-c295d29966a0",
                       "status": "ready",
@@ -11644,7 +12040,6 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "public": false,
                       "seq": 179,
                       "organizationId": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
                       "status": "ready",
@@ -12708,7 +13103,7 @@
         "operationId": "checkSlug",
         "tags": ["entities", "cella"],
         "summary": "Check slug availability",
-        "description": "Checks whether a given slug is available for the specified entity type. A slug is unique across all tenants. Primarily used to prevent slug collisions before creating or updating an entity.",
+        "description": "Checks whether a given slug is available for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -12780,16 +13175,16 @@
             "cookieAuth": []
           },
           {
-            "apiKey": []
+            "apiKey": ["organization:write"]
           },
           {
-            "oauth2": []
+            "oauth2": ["organization:write"]
           }
         ],
         "operationId": "archiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Archive channel",
-        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it keep their own state unless `includeDescendants` archives them too. Requires update permission on the channel. The organization is never archived; its tenant is.",
+        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, system admins included, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -12829,7 +13224,7 @@
                   },
                   "includeDescendants": {
                     "type": "boolean",
-                    "description": "Also changes the channels inside it that the caller may update. Off by default."
+                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default."
                   }
                 },
                 "required": ["channelType", "channelId"]
@@ -12904,16 +13299,16 @@
             "cookieAuth": []
           },
           {
-            "apiKey": []
+            "apiKey": ["organization:write"]
           },
           {
-            "oauth2": []
+            "oauth2": ["organization:write"]
           }
         ],
         "operationId": "unarchiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Unarchive channel",
-        "description": "Reopens an archived channel below the organization. The channels inside it keep their own state unless `includeDescendants` unarchives them too. Requires update permission on the channel.",
+        "description": "Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["serviceBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -12953,7 +13348,7 @@
                   },
                   "includeDescendants": {
                     "type": "boolean",
-                    "description": "Also changes the channels inside it that the caller may update. Off by default."
+                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default."
                   }
                 },
                 "required": ["channelType", "channelId"]
@@ -13257,7 +13652,7 @@
         "operationId": "resolveLinkCard",
         "tags": ["link-cards", "cella"],
         "summary": "Resolve a link card",
-        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
+        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the tenant's card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -13320,19 +13715,18 @@
                   "description": "Three teams, one board and a weekly review: what changed after a quarter.",
                   "publisher": "Example",
                   "image": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
                     "width": 1200,
                     "height": 630,
                     "contentType": "image/jpeg"
                   },
                   "icon": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
                     "width": 180,
                     "height": 180,
                     "contentType": "image/png"
                   },
-                  "fetchedAt": "2026-10-21T09:03:11.000Z",
-                  "cached": false
+                  "fetchedAt": "2026-10-21T09:03:11.000Z"
                 },
                 "schema": {
                   "type": "object",
@@ -13383,13 +13777,9 @@
                     "fetchedAt": {
                       "type": "string",
                       "description": "When the API read the page"
-                    },
-                    "cached": {
-                      "type": "boolean",
-                      "description": "Whether the card came from the cache, without reading the page"
                     }
                   },
-                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt", "cached"]
+                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt"]
                 }
               }
             }
@@ -13428,7 +13818,7 @@
         "operationId": "importLinkImage",
         "tags": ["link-cards", "cella"],
         "summary": "Import an image",
-        "description": "Copies an image from another site into the app's public bucket and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
+        "description": "Copies an image from another site into the organization's folder of the app's public bucket, which goes with the organization, and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -13481,7 +13871,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
                   "width": 1200,
                   "height": 630,
                   "contentType": "image/jpeg"
@@ -13519,19 +13909,18 @@
     "/links/{code}": {
       "get": {
         "security": [],
-        "operationId": "previewChannelLink",
+        "operationId": "previewShareLink",
         "tags": ["links", "cella"],
-        "summary": "Preview channel link",
-        "description": "Serves the link preview of the channel a code names and sends a browser on to it: the target of its share link.",
+        "summary": "Preview share link",
+        "description": "Serves the link preview of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "minLength": 7,
-              "maxLength": 7,
-              "pattern": "^[0-9][a-z0-9]{6}$"
+              "maxLength": 12,
+              "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -13546,7 +13935,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "$ref": "#/components/responses/NotFoundError"
+            "description": "Link refused\n\nA code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -13557,19 +13946,18 @@
     "/links/{code}/{key}": {
       "get": {
         "security": [],
-        "operationId": "previewProductLink",
+        "operationId": "previewLabeledShareLink",
         "tags": ["links", "cella"],
-        "summary": "Preview product link",
-        "description": "Serves the link preview of a product named by its number in the channel a code names, such as `t42`, and sends a browser on to it.",
+        "summary": "Preview labeled share link",
+        "description": "Serves the link preview of a share as `/{code}` does. The key is a label, the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "minLength": 7,
-              "maxLength": 7,
-              "pattern": "^[0-9][a-z0-9]{6}$"
+              "maxLength": 12,
+              "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -13594,7 +13982,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "$ref": "#/components/responses/NotFoundError"
+            "description": "Link refused\n\nA code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -15586,7 +15974,25 @@
       "post": {
         "security": [
           {
-            "oauth2": []
+            "oauth2": ["organization:read"]
+          },
+          {
+            "oauth2": ["organization:write"]
+          },
+          {
+            "oauth2": ["attachment:read"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          },
+          {
+            "oauth2": ["bundle:read"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          },
+          {
+            "oauth2": ["user:read"]
           }
         ],
         "operationId": "handleMcp",
@@ -15962,7 +16368,7 @@
         "operationId": "listMyInvitations",
         "tags": ["me", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the pending invitations of the signed-in user, each with its channel.",
+        "description": "Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -16547,7 +16953,7 @@
         "operationId": "listMyMemberships",
         "tags": ["me", "cella"],
         "summary": "Get my memberships",
-        "description": "Returns the memberships of the current user across all channel entities.",
+        "description": "Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -16885,7 +17291,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again (a higher role replaces a lower one), an organization member added at once, or a declined invitation or a member left out. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `rejectedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant mails an address at most once a day: an address it mailed within the day gets no mail and no new link, and the link it holds keeps working. Past the tenant's daily invitation mails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -16977,6 +17383,7 @@
                       "role": "member"
                     }
                   ],
+                  "rejectedEmails": [],
                   "held": false
                 },
                 "schema": {
@@ -17011,6 +17418,9 @@
                             "type": "string",
                             "enum": ["admin", "member"]
                           },
+                          "broughtAlong": {
+                            "type": "boolean"
+                          },
                           "organizationId": {
                             "type": "string",
                             "format": "uuid"
@@ -17027,7 +17437,7 @@
                             "maximum": 140737488355327
                           }
                         },
-                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "broughtAlong", "organizationId"]
                       }
                     },
                     "outcomes": {
@@ -17036,11 +17446,20 @@
                         "$ref": "#/components/schemas/InviteOutcome"
                       }
                     },
+                    "rejectedEmails": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      }
+                    },
                     "held": {
                       "type": "boolean"
                     }
                   },
-                  "required": ["results", "outcomes", "held"]
+                  "required": ["results", "outcomes", "rejectedEmails", "held"]
                 }
               }
             }
@@ -17452,6 +17871,7 @@
                   "displayOrder": 93,
                   "muted": false,
                   "hidden": false,
+                  "broughtAlong": false,
                   "createdAt": "2024-10-28T10:38:59.996Z",
                   "createdBy": {
                     "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
@@ -17687,7 +18107,8 @@
                         "role": "admin",
                         "displayOrder": 10,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       }
                     },
                     {
@@ -17712,7 +18133,8 @@
                         "role": "admin",
                         "displayOrder": 6,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       }
                     }
                   ],
@@ -17761,6 +18183,9 @@
                                     "type": "string",
                                     "enum": ["admin", "member"]
                                   },
+                                  "broughtAlong": {
+                                    "type": "boolean"
+                                  },
                                   "organizationId": {
                                     "type": "string",
                                     "format": "uuid"
@@ -17777,7 +18202,7 @@
                                     "maximum": 140737488355327
                                   }
                                 },
-                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "broughtAlong", "organizationId"]
                               },
                               "counts": {
                                 "type": "object",
@@ -17878,7 +18303,7 @@
         "operationId": "listInvitations",
         "tags": ["memberships", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the held and pending invitations of a channel entity, identified by ID, to every user who may read it and whose roles read its people: the address each went to, its role and its inviter. A row looks the same whether an account holds the address or not.",
+        "description": "Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -18097,7 +18522,7 @@
         "operationId": "resendInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Resend pending invitation",
-        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires update permission on the invited channel; the public auth resend endpoint stays for invitees holding an expired token.",
+        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant mailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation mails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -18161,7 +18586,7 @@
         "operationId": "deleteInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Withdraw pending invitation",
-        "description": "Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires update permission on the invited channel.",
+        "description": "Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires what sending it requires: update permission on the invited channel and the right to hand out its role.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -19070,23 +19495,21 @@
                       "name": "Anderson - Ferry",
                       "updatedAt": "2024-11-21T01:19:53.533Z",
                       "slug": "anderson-ferry",
-                      "code": "0cwpxta",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-11-21T01:19:53.533Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
                       "shortName": "Anderson",
-                      "regionCode": "NC",
-                      "timeZone": "America/Indiana/Marengo",
+                      "regionCode": "BA",
+                      "timeZone": "America/Moncton",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@anderson-ferry.example",
-                      "color": "#eebf5e",
+                      "color": "#dfeb6e",
                       "websiteUrl": "https://anderson-ferry.example",
                       "welcomeText": "Welcome to Anderson - Ferry!",
                       "chatSupport": true,
@@ -19103,7 +19526,8 @@
                           "role": "admin",
                           "displayOrder": 32,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19141,26 +19565,24 @@
                       "name": "Wiegand, Harber and Stark-Abshire",
                       "updatedAt": "2024-10-29T04:35:17.725Z",
                       "slug": "wiegand-harber-and-stark-abshire",
-                      "code": "0sr6ute",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-10-29T04:35:17.725Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "772a771f-c150-465e-9635-46594859fc3d",
                       "shortName": "Wiegand,",
-                      "regionCode": "GN",
-                      "timeZone": "Australia/Eucla",
+                      "regionCode": "AS",
+                      "timeZone": "Europe/Gibraltar",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@wiegand-harber-and-stark-abshire.example",
-                      "color": "#1e01df",
+                      "color": "#a3cb87",
                       "websiteUrl": "https://wiegand-harber-and-stark-abshire.example",
                       "welcomeText": "Welcome to Wiegand, Harber and Stark-Abshire!",
-                      "chatSupport": true,
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
@@ -19174,7 +19596,8 @@
                           "role": "admin",
                           "displayOrder": 94,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19329,26 +19752,24 @@
                       "name": "Conroy, Kerluke and Rowe",
                       "updatedAt": "2024-04-18T21:12:59.543Z",
                       "slug": "conroy-kerluke-and-rowe",
-                      "code": "8lwtksu",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-04-18T21:12:59.543Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
                       "shortName": "Conroy,",
-                      "regionCode": "BH",
-                      "timeZone": "Pacific/Noumea",
+                      "regionCode": "SJ",
+                      "timeZone": "Asia/Kuala_Lumpur",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@conroy-kerluke-and-rowe.example",
-                      "color": "#77b86b",
+                      "color": "#dbcbc1",
                       "websiteUrl": "https://conroy-kerluke-and-rowe.example",
                       "welcomeText": "Welcome to Conroy, Kerluke and Rowe!",
-                      "chatSupport": true,
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
@@ -19362,7 +19783,8 @@
                           "role": "admin",
                           "displayOrder": 45,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19400,26 +19822,24 @@
                       "name": "Lemke, Bode and Reichel-Klocko",
                       "updatedAt": "2024-02-24T16:36:46.247Z",
                       "slug": "lemke-bode-and-reichel-klocko",
-                      "code": "654qw5f",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
                       "updatedBy": null,
                       "publishedAt": "2024-02-24T16:36:46.247Z",
-                      "public": false,
                       "archived": false,
                       "toolsConfig": {},
                       "path": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
                       "shortName": "Lemke,",
-                      "regionCode": "PW",
-                      "timeZone": "Asia/Tokyo",
+                      "regionCode": "NR",
+                      "timeZone": "America/Aruba",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
                       "notificationEmail": "notifications@lemke-bode-and-reichel-klocko.example",
-                      "color": "#6ddad3",
+                      "color": "#2ad39a",
                       "websiteUrl": "https://lemke-bode-and-reichel-klocko.example",
                       "welcomeText": "Welcome to Lemke, Bode and Reichel-Klocko!",
-                      "chatSupport": true,
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
@@ -19433,7 +19853,8 @@
                           "role": "admin",
                           "displayOrder": 44,
                           "muted": false,
-                          "hidden": false
+                          "hidden": false,
+                          "broughtAlong": false
                         },
                         "counts": {
                           "membership": {
@@ -19504,7 +19925,7 @@
                                             "type": "number"
                                           }
                                         },
-                                        "required": ["admin", "member", "pending", "total"]
+                                        "required": ["admin", "member", "total"]
                                       },
                                       "entities": {
                                         "type": "object",
@@ -19515,8 +19936,7 @@
                                           "bundle": {
                                             "type": "number"
                                           }
-                                        },
-                                        "required": ["attachment", "bundle"]
+                                        }
                                       },
                                       "entitiesSelf": {
                                         "type": "object",
@@ -19527,8 +19947,7 @@
                                           "bundle": {
                                             "type": "number"
                                           }
-                                        },
-                                        "required": ["attachment", "bundle"]
+                                        }
                                       },
                                       "activity": {
                                         "type": "object",
@@ -19557,11 +19976,10 @@
                                             },
                                             "required": ["created", "updated"]
                                           }
-                                        },
-                                        "required": ["attachment", "bundle"]
+                                        }
                                       }
                                     },
-                                    "required": ["membership", "entities", "entitiesSelf", "activity"]
+                                    "required": ["entities", "entitiesSelf", "activity"]
                                   },
                                   "members": {
                                     "type": "array",
@@ -19584,26 +20002,24 @@
                           "name": "Spencer, Pouros and Bergnaum",
                           "updatedAt": "2024-12-25T15:04:42.969Z",
                           "slug": "spencer-pouros-and-bergnaum",
-                          "code": "8vuvhag",
                           "thumbnailUrl": null,
                           "bannerUrl": null,
                           "createdBy": null,
                           "updatedBy": null,
                           "publishedAt": "2024-12-25T15:04:42.969Z",
-                          "public": false,
                           "archived": false,
                           "toolsConfig": {},
                           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                           "shortName": "Spencer,",
-                          "regionCode": "NZ",
-                          "timeZone": "America/Lower_Princes",
+                          "regionCode": "TD",
+                          "timeZone": "Europe/Vaduz",
                           "defaultLanguageCode": "en",
                           "languageCodes": ["en"],
                           "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-                          "color": "#b9e6c9",
+                          "color": "#cda6af",
                           "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
                           "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-                          "chatSupport": false,
+                          "chatSupport": true,
                           "organizationFlags": {},
                           "setupConfig": {},
                           "included": {
@@ -19617,7 +20033,8 @@
                               "role": "member",
                               "displayOrder": 18,
                               "muted": false,
-                              "hidden": false
+                              "hidden": false,
+                              "broughtAlong": false
                             },
                             "counts": {
                               "membership": {
@@ -19713,7 +20130,7 @@
         "operationId": "getOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get organization",
-        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead.",
+        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -19885,7 +20302,7 @@
             "application/json": {
               "example": {
                 "name": "Spencer, Pouros and Bergnaum Group",
-                "timeZone": "America/Lower_Princes"
+                "timeZone": "Europe/Vaduz"
               },
               "schema": {
                 "type": "object",
@@ -20035,7 +20452,7 @@
             "application/merge-patch+json": {
               "example": {
                 "name": "Spencer, Pouros and Bergnaum Group",
-                "timeZone": "America/Lower_Princes"
+                "timeZone": "Europe/Vaduz"
               },
               "schema": {
                 "type": "object",
@@ -20289,26 +20706,24 @@
                     "name": "Spencer, Pouros and Bergnaum",
                     "updatedAt": "2024-12-25T15:04:42.969Z",
                     "slug": "spencer-pouros-and-bergnaum",
-                    "code": "8vuvhag",
                     "thumbnailUrl": null,
                     "bannerUrl": null,
                     "createdBy": null,
                     "updatedBy": null,
                     "publishedAt": "2024-12-25T15:04:42.969Z",
-                    "public": false,
                     "archived": false,
                     "toolsConfig": {},
                     "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                     "shortName": "Spencer,",
-                    "regionCode": "NZ",
-                    "timeZone": "America/Lower_Princes",
+                    "regionCode": "TD",
+                    "timeZone": "Europe/Vaduz",
                     "defaultLanguageCode": "en",
                     "languageCodes": ["en"],
                     "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-                    "color": "#b9e6c9",
+                    "color": "#cda6af",
                     "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
                     "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-                    "chatSupport": false,
+                    "chatSupport": true,
                     "organizationFlags": {},
                     "setupConfig": {},
                     "included": {
@@ -20322,7 +20737,8 @@
                         "role": "member",
                         "displayOrder": 18,
                         "muted": false,
-                        "hidden": false
+                        "hidden": false,
+                        "broughtAlong": false
                       },
                       "counts": {
                         "membership": {
@@ -22265,7 +22681,7 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user comes back in `rejectedIds`.",
+        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the caller's own account or another system admin's comes back in `rejectedIds`, and that account stays.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -22401,13 +22817,6 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "languageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "newsletter": {
-                    "type": "boolean"
-                  },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
@@ -22444,13 +22853,6 @@
                     "minLength": 1,
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "languageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "newsletter": {
-                    "type": "boolean"
                   },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
@@ -24637,12 +25039,12 @@
         "operationId": "getYjsToken",
         "tags": ["yjs", "cella"],
         "summary": "Get Yjs token",
-        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after five minutes; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires.",
+        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay worker verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
+        "x-rate-limiter": ["yjsTokenLimiter"],
         "parameters": [
           {
             "schema": {

@@ -6,6 +6,7 @@ import type { OAuthStartContext } from '#/modules/auth/flows/oauth/oauth-schema'
 import { handleOAuthInitiation } from '#/modules/auth/flows/oauth/operations/handle-oauth-initiation';
 import { createFederationAuthorizationUrl } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { findConnectionById } from '#/modules/connections/connections-queries';
+import { connectionServes } from '#/modules/tenants/tenant-serving';
 
 const dbCtx = { var: { db: baseDb } };
 
@@ -16,7 +17,8 @@ export type SsoTarget = { connectionId: string } | { federation: string };
  * Starts an SSO round trip: resolves the federation (and the connection, when the start names one), builds its
  * authorization URL and stores the round trip's state, verifier, nonce and connection in the state cookie.
  * @throws AppError 404 `not_found` for an unknown connection or federation, 403 `sso_not_active` for a connection
- *   that is not active, 400 `invalid_request` for a flow kind SSO does not run, and `getFederation`'s refusal.
+ *   that does not serve (`connectionServes`), 400 `invalid_request` for a flow kind SSO does not run, and
+ *   `getFederation`'s refusal.
  */
 export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
   const { kind } = ctx.req.valid('query');
@@ -33,7 +35,7 @@ export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
       throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
     }
     // Refused here, before the redirect: the federation's own refusal pages never return to the app.
-    if (connection.status !== 'active') throw new AppError(403, 'sso_not_active', 'warn', { meta: { connectionId: connection.id } });
+    if (!(await connectionServes(connection))) throw new AppError(403, 'sso_not_active', 'warn', { meta: { connectionId: connection.id } });
 
     federation = getFederation(connection.federation);
     connectionId = connection.id;

@@ -20,6 +20,7 @@ import { baseDb as db, getAdminDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import type { SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
+import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { DrizzleAdapter } from '#/modules/oauth-server/adapter';
 import { loadSigningJwks } from '#/modules/oauth-server/keystore';
@@ -367,6 +368,36 @@ describe('OAuth grants', async () => {
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
       expect(reasonOf(read.error)).toBe('grant_revoked');
+    });
+
+    it('must not act or refresh via a grant once the connection it was consented through is disabled', async () => {
+      const ctx = await tenantWithApp();
+      const [connection] = await db
+        .insert(connectionsTable)
+        .values({ tenantId: ctx.org.tenantId, kind: 'sso', federation: 'surfconext', name: 'Institution', status: 'active' })
+        .returning({ id: connectionsTable.id });
+
+      // The member consents in a session that came through the connection, where the institution confirmed MFA; the
+      // grant records the connection.
+      const sessionCookie = await createTestSession(ctx.member, { authStrategy: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
+      const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, APP_ID, { ...ctx.member, sessionCookie }));
+      expect(result.status).toBe(200);
+      const access = String(result.body.access_token);
+      // Positive control, which also caches the grant's verdict at the guard.
+      expect((await readAttachments(ctx, access)).response.status).toBe(200);
+
+      await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connection.id));
+      // Stands in for the 15 seconds a process keeps a grant's verdict.
+      invalidateCache.tenant(ctx.org.tenantId);
+
+      const read = await readAttachments(ctx, access);
+      expect(read.response.status).toBe(401);
+      expect(reasonOf(read.error)).toBe('connection_inactive');
+
+      const refused = await refresh(String(result.body.refresh_token));
+      expect(refused.status).toBe(400);
+      expect(refused.body.error).toBe('invalid_grant');
+      expect(await grantRowsOf(ctx.member.id)).toEqual([]);
     });
   });
 

@@ -18,7 +18,7 @@ A person's sign-in rests on three standards:
 | [WebAuthn](https://www.w3.org/TR/webauthn/) | Passkeys, as the first or the second factor | In full |
 | [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) | Authenticator apps (TOTP) | In full |
 
-A service account is how software acts in one tenant: it holds role bindings like a member does. "Create API key" in organization settings makes one, named after the key, as a member of the organization. Creating or managing one takes `update` on the organization. An account keeps working on its own bindings after its creator leaves. The organization's remaining admins see and revoke it and its keys.
+A service account is how software acts in one tenant: it holds role bindings like a member does. "Create API key" in organization settings makes one, named after the key, as a member of the organization. Creating or managing one takes `update` on the organization. A key works only while the person who issued it could still issue it: once they are demoted or leave, it stops, and the organization's remaining admins roll it to keep the software running.
 
 A service account is disabled, never deleted. The rows it wrote keep pointing at it. A row's provenance is its writer actor, and no table carries a provenance column.
 
@@ -61,9 +61,10 @@ A token never travels to another resource server: an MCP tool call runs its REST
 Access scopes narrow a key or token: every entity type with a policy has `<type>:read` and `<type>:write`, and `write` implies `read`. People have `user:read` alone, which only an installed LTI tool can be granted, and a key or token whose scopes leave it out reads no one. A scope masks the actor's bindings in every permission check:
 
 - **Narrowing only:** a key or token holding `attachment:read` reads what its role reads, nothing else.
+- **Route scope:** every route a key or token reaches declares a scope, or a list it takes any one of. A scoped key or token gets the counts of the types its scopes read, and member counts only with `user:read`.
 - **Unknown scope:** fails closed.
-- **No mask:** a session is unmasked, and so is a key issued with `scopes: 'all'`. A key always states its scopes, and a rolled key keeps those of the key it replaces, with its expiry.
-- **REST refusal:** answers as for an actor without the permission, with no `insufficient_scope` challenge.
+- **No mask:** only a session is unmasked. A key issued with `scopes: 'all'` holds every scope there is at issue, and an entity type added later needs a new key. A key always states its scopes, and a rolled key keeps those of the key it replaces, with its expiry.
+- **REST refusal:** a route outside the scopes answers 403 `forbidden` with `reason: 'insufficient_scope'` and the route's `scope`. Any other check answers as for an actor without the permission. Neither carries an `insufficient_scope` challenge.
 - **MCP refusal:** names the scope to step up to.
 - **One list:** the same ids appear in the OpenAPI `oauth2` scheme, discovery documents and the consent screen.
 

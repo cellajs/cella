@@ -7,11 +7,13 @@ import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { loadTenant } from '#/modules/tenants/load-tenant';
+import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { sanitizeBlockMediaUrls } from '#/modules/yjs/helpers/sanitize-block-media';
 import { getYjsMaterializer, type YjsMaterializerContext } from '#/modules/yjs/yjs-materializers';
 import type { YjsMaterializeBody } from '#/modules/yjs/yjs-schema';
+import { membershipActorVars } from '#/permissions/access';
 import { log } from '#/utils/logger';
 
 /** The editors, the tenant and the organization are read on the base pool: the relay calls without a request context. */
@@ -31,7 +33,8 @@ interface MaterializeDescriptionResult {
  * no editor may, or the tenant is suspended or archived, the write is refused (403) and the relay keeps the edits. A server-origin row of the document's log
  * outside `serverRowIds` is an outside write committed after the relay read its window: the write is refused (409), so
  * it never overwrites that write, and the relay retries with a window that holds it. An archived home channel refuses
- * nothing here: the context holds no archived channel ids, so edits in flight when the channel was archived still save.
+ * nothing here: the context states an empty set of archived channel ids. Edits in flight when the channel was archived
+ * still save.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
   const { entityType } = input;
@@ -39,7 +42,9 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   if (!materializer) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: `No Yjs materializer registered for ${entityType}` } });
 
   const gone = () => new AppError(410, 'not_found', 'warn', { entityType, meta: { reason: 'The entity is gone' } });
-  const row = await tenantReadById(input.tenantId, (tx) => resolveEntity({ var: { db: tx } }, { entityType, identifier: input.entityId }));
+  const row = await tenantReadById(input.tenantId, (tx) =>
+    resolveEntity({ var: { db: tx } }, { entityType, identifier: input.entityId, tenantId: input.tenantId }),
+  );
   if (!row || row.tenantId !== input.tenantId) throw gone();
   if (row.organizationId !== input.organizationId) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { reason: 'Organization does not match the entity' } });
@@ -54,14 +59,13 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     findUserModelsByIds(dbCtx, { ids: input.editors }),
     findMembershipsByUserIds(dbCtx, { userIds: input.editors }),
     loadTenant(row.tenantId),
-    resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId }),
+    resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId, tenantId: row.tenantId }),
   ]);
   // The entity row's foreign keys hold both, so a miss is a tenant removed since that read.
   if (!tenant || !organization) throw gone();
-  // As `tenantGuard` refuses every request to a tenant that is not active; the relay keeps the edits and retries.
-  if (tenant.status !== 'active') {
-    throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus: tenant.status } });
-  }
+  // As `tenantGuard` refuses every request to a tenant that serves no one; the relay keeps the edits and retries.
+  const tenantStatus = tenantRefusal(tenant);
+  if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 
   for (const editorId of input.editors) {
     const user = users.find((candidate) => candidate.id === editorId);
@@ -74,13 +78,14 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     const ctx: YjsMaterializerContext = {
       var: {
         user,
-        actor: { kind: 'user', id: user.id, bindings, scopes: null },
-        isSystemAdmin: false,
+        ...membershipActorVars(user.id, bindings),
         db: baseDb,
         tenantId: row.tenantId,
         tenant,
         organizationId: organization.id,
         organization: { ...withOrganizationDefaults(organization), membership },
+        // Stated, since the archive check refuses a write below the organization on a context that names no set.
+        archivedChannelIds: new Set<string>(),
       },
     };
 

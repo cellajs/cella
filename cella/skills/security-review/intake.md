@@ -4,11 +4,11 @@ Three lists name the attacks the classes review. An intake reads every item of a
 
 | List | Items | What an item names | Last read |
 | --- | --- | --- | --- |
-| OWASP cheat sheets | every file in `cheatsheets/` of [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries): 140 on 2026-11-25 | a defence any web application is expected to have | never |
-| Peer advisories | every advisory the [peers](#peers) published on GitHub: 690 on 2026-11-25 | how an app with the same feature was broken | never |
+| OWASP cheat sheets | every file in `cheatsheets/` of [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries): 143 on 2026-12-05 | a defence any web application is expected to have | 2026-12-07: 16 of 143 (the authorization slice), at OWASP/CheatSheetSeries `83c625b11adf` (2026-12-05); 127 unread |
+| Peer advisories | every advisory the [peers](#peers) published on GitHub: 952 of 24 repositories on 2026-12-07 | how an app with the same feature was broken | 2026-12-07: 529 read (an access slice), 489 kept as patterns, in the pattern format, not one row per item; 423 unread |
 | Dependency advisories | every advisory against a direct dependency: 362 on 2026-10-28 | how input breaks a library this stack uses | 2026-10-28 |
 
-The dependency list keeps its [classifier rules](./classes.md#classifier-rules): its row is a class and a version minimum. The rest of this file is about the other two.
+The next intake reads the 127 unread sheets and the 423 unread advisories in the row format below. The dependency list keeps its [classifier rules](./classes.md#classifier-rules): its row is a class and a version minimum. The rest of this file is about the other two.
 
 ## One row per item
 
@@ -57,26 +57,32 @@ Four rules keep the rows comparable:
 
 A peer shares a feature with the template, whatever its language: its advisories count for the feature, not for its code. Classes says where a peer's rows are expected; the reader places each row by reading it.
 
-| Peer | Shares | Classes | Advisories on 2026-11-25 |
+| Peer | Shares | Classes | Advisories on 2026-12-07 |
 | --- | --- | --- | ---: |
 | better-auth/better-auth | sign-in by mailed link, provider sign-in and account linking, organizations with invitations, an authorization server | A1 to A5, B2 | 49 |
-| logto-io/logto | an authorization server, provider connectors, second factors | A3, A4, A5 | 24 |
+| logto-io/logto | an authorization server, provider connectors, second factors | A3, A4, A5 | 36 |
 | nextauthjs/next-auth | provider sign-in, sign-in by mailed link | A1, A4 | 15 |
 | supabase/auth | sign-in by mailed link, provider sign-in, second factors | A1, A3, A4 | 4 |
-| zitadel/zitadel | an authorization server with tenants | A4, A5, B2 | 87 |
-| goauthentik/authentik | an authorization server, provider sign-in | A4, A5 | 47 |
+| zitadel/zitadel | an authorization server with tenants | A4, A5, B2 | 93 |
+| goauthentik/authentik | an authorization server, provider sign-in | A4, A5 | 58 |
 | keycloak/keycloak | the reference authorization server | A4, A5 | 84 |
 | outline/outline | workspaces with roles, documents over a relay, API keys, uploads | A5, B1, B2, B5, C6 | 62 |
-| makeplane/plane | workspaces, projects and roles | B1, B2, B3 | 112 |
+| makeplane/plane | workspaces, projects and roles | B1, B2, B3 | 122 |
 | directus/directus | roles and field access over a database, files | B1, B3, C3, C6 | 83 |
-| payloadcms/payload | access rules per collection and field, uploads | B1, B3, C6 | 56 |
+| payloadcms/payload | access rules per collection and field, uploads | B1, B3, C6 | 62 |
 | twentyhq/twenty | workspaces with roles over Postgres | B1, B2 | 15 |
 | calcom/cal.com | organizations, teams and invitations | B1, B2, D3 | 6 |
 | ueberdosis/hocuspocus | a Yjs relay | B5 | 2 |
 | toeverything/AFFiNE | collaborative documents in workspaces | B1, B5 | 2 |
 | electric-sql/electric | a sync engine over Postgres logical replication | B4, E2 | 3 |
 | modelcontextprotocol/typescript-sdk | the MCP server library | B6 | 10 |
-| modelcontextprotocol/servers | MCP servers | B6 | 29 |
+| modelcontextprotocol/servers | MCP servers | B6 | 69 |
+| nocodb/nocodb | bases with roles over a database, shared views and forms, filters and sorts, files | B1, B3, C3, C6 | 152 |
+| strapi/strapi | roles and field access per content type, relations and filters | B1, B3, C7 | 21 |
+| hasura/graphql-engine | row and column permissions over Postgres, a role taken from session variables | A5, B1, B3 | 4 |
+| PostgREST/postgrest | an HTTP API over Postgres roles and row security | G1, G2 | 0 |
+| appwrite/appwrite | projects, teams with roles, files | B1, B2, C6 | 0 |
+| supabase/supabase | Postgres row security, storage, realtime over logical replication | B4, C6, G1, G2 | 0 |
 
 A peer joins the list when the template gains a feature no peer shares. A peer leaves when two intakes in a row gave it only `n/a` rows.
 
@@ -86,7 +92,7 @@ An app runs the same intake over two things: the rows of [Sheets that do not app
 
 ## Sheets that do not apply
 
-No intake has run. The first one fills this table.
+Each of the 16 sheets read so far names a class. The intake of the other 127 fills this table.
 
 | Sheet | Needs |
 | --- | --- |

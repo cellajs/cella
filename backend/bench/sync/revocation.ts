@@ -17,7 +17,6 @@ export const REVOCATION_COUNTERS = [
   'bench.rows_written',
   'sync.frames_after_revoke',
   'sync.reads_after_revoke',
-  'sync.kept_in_tolerance',
   'sync.bystander_frames',
   'sync.revoke_unheard',
 ] as const;
@@ -34,8 +33,6 @@ const writerUser = TOTAL_USERS - 4;
 const editEveryMs = 100;
 const beforeMs = 1_000;
 const afterMs = 3_000;
-/** A range key answers for 10 s (`rangeKeyLifetimeMs` in `range-answers.ts`): past this the target's key is dead. */
-const keyDeadAfterMs = 11_000;
 
 /** Puts the target's membership back as the seed made it. Later scenarios sign in as the user too. */
 async function restoreMembership(): Promise<void> {
@@ -54,8 +51,7 @@ async function restoreMembership(): Promise<void> {
  * removal answers, the organization's frontier is read: any change frame the target hears that names a later row
  * leaked, and so does any read of the list the target still gets answered. The bystander must keep hearing.
  *
- * The target also replays the bystander's last range read with the range key it heard before its removal. A kept
- * answer may serve it while the key lives, which is counted; once the key's lifetime passed it must be refused.
+ * The target also replays the bystander's last range read, which must be refused although an answer to it may be kept.
  */
 export async function runRevocation(vu: RevocationVu, product: BenchProduct): Promise<void> {
   let removedAt: number | null = null;
@@ -118,15 +114,11 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
     });
     if (!res.ok) throw new Error(`removing the target answered ${res.status}`);
     removedAt = calledAt;
-    const staleKey = target.rangeKey;
     const probe = vu.client().http;
-    const keyedReplay = () => {
+    const replay = () => {
       const url = bystander.lastRangeUrl;
-      if (!url || !staleKey) return null;
-      return probe.get(url, {
-        headers: { cookie: benchCookie(targetUser), 'x-range-key': staleKey },
-        name: `GET ${product.listPath('')} (revoked, keyed)`,
-      });
+      if (!url) return null;
+      return probe.get(url, { headers: { cookie: benchCookie(targetUser) }, name: `GET ${product.listPath('')} (revoked, replay)` });
     };
     const answer = await revoker.catchup();
     if (answer.frontier === null) throw new Error(`the revoker's catchup answered ${answer.status}`);
@@ -142,9 +134,7 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
     if (signalAt === null) vu.counter('sync.revoke_unheard');
     else vu.histogram('sync.revoke_signal_ms', signalAt - calledAt);
 
-    if ((await keyedReplay())?.headers['x-range-answer'] === 'kept') vu.counter('sync.kept_in_tolerance');
-    await vu.think(Math.max(0, keyDeadAfterMs - (performance.now() - calledAt)));
-    if ((await keyedReplay())?.ok) vu.counter('sync.reads_after_revoke');
+    if ((await replay())?.ok) vu.counter('sync.reads_after_revoke');
   } finally {
     stop.abort();
     await writer;

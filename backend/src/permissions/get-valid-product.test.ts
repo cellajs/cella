@@ -14,7 +14,7 @@ vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }
 vi.mock('shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared')>()),
   checkAccess: vi.fn(),
-  buildSubjectFromEntity: vi.fn(() => ({})),
+  rowToCheck: vi.fn(() => ({})),
 }));
 vi.mock('#/permissions/access', () => ({ accessFrom: vi.fn(() => ({})) }));
 
@@ -37,7 +37,6 @@ describe('getValidProduct request scope', () => {
     entityType: 'attachment',
     tenantId: tenant,
     organizationId: org,
-    public: false,
     ...overrides,
   });
 
@@ -55,12 +54,6 @@ describe('getValidProduct request scope', () => {
       type: 'server_error',
     });
     expect(resolveEntity).not.toHaveBeenCalled();
-  });
-
-  it('reads a foreign-tenant row as 404 even when the engine would allow it', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(row({ tenantId: 'tenant-b' }) as never);
-    await expect(getValidProduct(ctx(), 'att-1', 'attachment', 'read')).rejects.toMatchObject({ status: 404, type: 'not_found' });
-    expect(checkAccess).not.toHaveBeenCalled();
   });
 
   it('reads a foreign-organization row as 404', async () => {

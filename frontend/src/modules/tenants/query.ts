@@ -19,6 +19,7 @@ import {
 } from 'sdk';
 import { appConfig, type TenantKind } from 'shared';
 import type { ApiError } from '~/lib/api';
+import { withStepUp } from '~/modules/auth/step-up';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
@@ -88,7 +89,7 @@ export const useTenantUpdateMutation = () => {
 
   return useMutation<Tenant, ApiError, MutationData<UpdateTenantData>>({
     mutationKey: tenantQueryKeys.update,
-    mutationFn: ({ path, body }) => updateTenant({ path, body }),
+    mutationFn: ({ path, body }) => withStepUp(() => updateTenant({ path, body })),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
@@ -114,7 +115,7 @@ export const useConnectionCreateMutation = () => {
 
   return useMutation<Connection, ApiError, MutationData<CreateConnectionData>>({
     mutationKey: connectionQueryKeys.create,
-    mutationFn: ({ path, body }) => createConnection({ path, body }),
+    mutationFn: ({ path, body }) => withStepUp(() => createConnection({ path, body })),
     onSuccess: (_, { path }) => {
       queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
@@ -126,7 +127,7 @@ export const useConnectionUpdateMutation = () => {
 
   return useMutation<Connection, ApiError, MutationData<UpdateConnectionData>>({
     mutationKey: connectionQueryKeys.update,
-    mutationFn: ({ path, body }) => updateConnection({ path, body }),
+    mutationFn: ({ path, body }) => withStepUp(() => updateConnection({ path, body })),
     onSuccess: (_, { path }) => {
       queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
@@ -139,7 +140,7 @@ export const useConnectionDeleteMutation = () => {
   return useMutation<void, ApiError, MutationData<DeleteConnectionData>>({
     mutationKey: connectionQueryKeys.delete,
     mutationFn: async ({ path }) => {
-      await deleteConnection({ path });
+      await withStepUp(() => deleteConnection({ path }));
     },
     onSuccess: (_, { path }) => {
       queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });

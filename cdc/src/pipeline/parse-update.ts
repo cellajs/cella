@@ -19,7 +19,7 @@ const stampedFields = new Set(['stx', 'seq', 'path']);
 
 /**
  * An update as the worker records it: the activity with the fields that differ between the old and the new row, and
- * for a row that left readers behind, by a move or by `public` going false, the permission fields it had. A product's
+ * for a row that moved and left readers behind, the permission fields it had. A product's
  * soft delete is recorded as a `delete` carrying the tombstone, with the row before it as `oldRowData`.
  * @returns null for an update that changed nothing a client holds: no field, only the stamp, the path or `updatedAt`,
  *   a row that was soft-deleted already, or the worker's own strip of an embedding column.
@@ -48,14 +48,12 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
   activity.changes = changesOf(tableMeta, oldRowData, rowData);
 
-  // Move-out: when the location path changes, or `public` goes false and takes the row from readers who had it through
-  // the flag alone, the old row's permission subset lets dispatch tell subscribers who could read it and cannot now.
-  // A channel's own id never changes in an update. Its ancestor path alone tells a move.
+  // Move-out: when the location path changes, the old row's permission subset lets dispatch tell subscribers who could
+  // read it and cannot now. A channel's own id never changes in an update. Its ancestor path alone tells a move.
   const oldLocation = hierarchy.computeProductPath(tableMeta.type, oldRowData);
   const newLocation = hierarchy.computeProductPath(tableMeta.type, rowData);
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
-  const lostPublic = oldRowData.public === true && rowData.public === false;
-  const movedFrom = moved || lostPublic ? pickPermissionRowData(oldRowData) : null;
+  const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 
   // changedFields is computed, so the large columns can go: nothing downstream reads them.
   return {

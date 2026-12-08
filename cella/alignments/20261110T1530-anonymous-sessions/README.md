@@ -23,7 +23,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Add `xAnonymous: true` under `xGuard` on each app route with `userGuard` and no `tenantGuard` that an anonymous session must reach (a read about the account; never an action that binds, mails, connects or pushes); `pnpm --filter backend test -- tests/security/anonymous-gate.test.ts` names the ones still refused.
+1. Add `xAnonymous: true` under `xGuard` on each app route with `userGuard` and no `tenantGuard` that an anonymous session must reach (a read about the account; never an action that binds, mails, connects or pushes); `pnpm --filter backend test -- tests/security/anonymous-guard.test.ts` names the ones still refused.
 2. Copy `data.sql` into a new dated folder under `backend/drizzle` as `migration.sql`.
 3. Remove `addressDomain` from `demo` in `shared/config/config.default.ts`.
 4. Replace every app read of `isDemoAddress` or the address suffix with `user.isAnonymous`, and handle `email: null` where the compiler points.
@@ -32,6 +32,6 @@ No script: manual.
 ## Verify
 
 ```sh
-pnpm --filter backend test -- tests/security/anonymous-gate.test.ts tests/security/demo-tenant.test.ts
+pnpm --filter backend test -- tests/security/anonymous-guard.test.ts tests/security/demo-tenant.test.ts
 pnpm check
 ```

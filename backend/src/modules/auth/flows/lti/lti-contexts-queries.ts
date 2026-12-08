@@ -1,9 +1,10 @@
-import { and, count, eq, exists, getColumns, inArray, ne, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
-import type { DbContext } from '#/core/context';
+import type { DbContext, TenantOrgIdsContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
   type InsertLtiContextModel,
@@ -14,9 +15,11 @@ import {
 } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import type { AccessContext } from '#/permissions/access';
+import { readableChannelsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
-import { getEntityTable } from '#/tables';
+import { type EntityModel, getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
@@ -73,10 +76,11 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
   return row;
 };
 
-/** A membership a launch or an import of an LTI context gave or found, and whether it made it. */
+/** A membership a launch or an import of an LTI context gave or found. */
 export interface LtiAdmission {
   id: string;
-  created: boolean;
+  /** The context gives it now: it made it, or took over one another membership brought along. */
+  given: boolean;
 }
 
 /** The memberships of one user, for a condition on a membership id. */
@@ -93,15 +97,15 @@ interface RecordLtiContextMembershipsOpts {
 }
 
 /**
- * Records that the context gave these memberships of a person it admits, now, as written by `by`: those it made, and
- * those a context recorded before. A membership given another way stays unrecorded. A launch leaves `listed` as it is.
+ * Records that the context gave these memberships of a person it admits, now, as written by `by`: those it gives now,
+ * and those a context recorded before. A membership given another way stays unrecorded. A launch leaves `listed` as it is.
  * Runs under the person's identity lock.
  */
 export const recordLtiContextMemberships = async (ctx: DbContext, { contextId, userId, admissions, listed, by }: RecordLtiContextMembershipsOpts) => {
   const rows = ltiContextMembershipsTable;
-  const found = admissions.filter(({ created }) => !created).map(({ id }) => id);
-  const given = found.length ? await ctx.var.db.selectDistinct({ id: rows.membershipId }).from(rows).where(inArray(rows.membershipId, found)) : [];
-  const ids = [...admissions.filter(({ created }) => created).map(({ id }) => id), ...given.map(({ id }) => id)];
+  const found = admissions.filter(({ given }) => !given).map(({ id }) => id);
+  const recorded = found.length ? await ctx.var.db.selectDistinct({ id: rows.membershipId }).from(rows).where(inArray(rows.membershipId, found)) : [];
+  const ids = [...admissions.filter(({ given }) => given).map(({ id }) => id), ...recorded.map(({ id }) => id)];
   if (!ids.length) return;
   // The application's clock, which the read that ends a row compares with.
   const at = getIsoDate();
@@ -204,17 +208,40 @@ interface FindOrganizationLtiContextsOpts {
 
 /**
  * A page of the LTI contexts mapped to the organization's channels, of one connection of its tenant or of all, each
- * with its channel, and the total.
+ * with its channel, and the total. A context whose channel the caller cannot read is left out of the page and the total
+ * alike: the caller may update the organization, and a channel below it decides its own read.
  */
 export async function findOrganizationLtiContexts(
-  ctx: DbContext,
+  ctx: DbContext & TenantOrgIdsContext & AccessContext,
   { tenantId, organizationId, connectionId, order, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
-  const where = and(
+  const mappedWhere = and(
     eq(ltiContextsTable.tenantId, tenantId),
     eq(ltiContextsTable.organizationId, organizationId),
     connectionId ? eq(ltiContextsTable.connectionId, connectionId) : undefined,
   );
+  const mapped = await ctx.var.db
+    .selectDistinct({ channelType: ltiContextsTable.channelType, channelId: ltiContextsTable.channelId })
+    .from(ltiContextsTable)
+    .where(mappedWhere);
+
+  const channels = await Promise.all(
+    appConfig.channelEntityTypes.map(async (channelType) => {
+      const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
+      if (!ids.length) return [];
+      const table = getEntityTable(channelType);
+      const readable: EntityModel<typeof channelType>[] = await ctx.var.db
+        .select(servedColumns(table))
+        // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
+        .from(table as any)
+        .where(and(readableChannelsWhere(ctx, table), inArray(table.id, ids)));
+      return readable.map((channel) => pick(channel, channelBaseSchema.keyof().options));
+    }),
+  );
+  const byId = new Map(channels.flat().map((channel) => [channel.id, channel]));
+  if (!byId.size) return { items: [], total: 0 };
+
+  const where = and(mappedWhere, inArray(ltiContextsTable.channelId, [...byId.keys()]));
   const orderBy = getOrderColumns({ sort: 'createdAt', order, columns: { createdAt: ltiContextsTable.createdAt }, tieBreaker: ltiContextsTable.id });
   const itemsQuery = ctx.var.db
     .select()
@@ -227,20 +254,6 @@ export async function findOrganizationLtiContexts(
     itemsQuery,
     exactTotal(ctx.var.db.select({ total: count() }).from(ltiContextsTable).where(where)),
   );
-
-  const channels = await Promise.all(
-    appConfig.channelEntityTypes.map(async (channelType) => {
-      const ids = new Set(contexts.flatMap((context) => (context.channelType === channelType ? [context.channelId] : [])));
-      if (!ids.size) return [];
-      const table = getEntityTable(channelType);
-      return ctx.var.db
-        .select(pick(getColumns(table), channelBaseSchema.keyof().options))
-        .from(table)
-        .where(inArray(table.id, [...ids]));
-    }),
-  );
-  const byId = new Map(channels.flat().map((channel) => [channel.id, channel]));
-  // A context goes with its channel, so each finds one; the total counts them alike.
   const items = contexts.flatMap((context) => {
     const channel = byId.get(context.channelId);
     return channel ? [{ context, channel }] : [];

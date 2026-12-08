@@ -246,10 +246,10 @@ BEGIN
       IF child.hi IS NULL THEN
         -- DEFAULT partition: no range to drop, so age out its rows directly
         IF cfg.keep IS NOT NULL THEN
-          EXECUTE format('DELETE FROM %I WHERE %I < now() - $1', child.relname, cfg.col) USING cfg.keep;
+          EXECUTE format('DELETE FROM public.%I WHERE %I < now() - $1', child.relname, cfg.col) USING cfg.keep;
         END IF;
       ELSIF cfg.keep IS NOT NULL AND child.hi < now() - cfg.keep THEN
-        EXECUTE format('DROP TABLE %I', child.relname);
+        EXECUTE format('DROP TABLE public.%I', child.relname);
       ELSE
         lo := greatest(lo, child.hi);
       END IF;
@@ -263,12 +263,12 @@ BEGIN
     WHILE lo < now() + 2 * cfg.step LOOP
       hi := lo + cfg.step;
       part := format('%s_p%s', cfg.tbl, to_char(lo, 'YYYYMMDD'));
-      EXECUTE format('CREATE TEMP TABLE moved (LIKE %I)', cfg.tbl);
-      EXECUTE format('WITH d AS (DELETE FROM %I WHERE %I >= $1 AND %I < $2 RETURNING *) INSERT INTO moved SELECT * FROM d',
+      EXECUTE format('CREATE TEMP TABLE moved (LIKE public.%I)', cfg.tbl);
+      EXECUTE format('WITH d AS (DELETE FROM public.%I WHERE %I >= $1 AND %I < $2 RETURNING *) INSERT INTO pg_temp.moved SELECT * FROM d',
         cfg.tbl || '_default', cfg.col, cfg.col) USING lo, hi;
-      EXECUTE format('CREATE TABLE %I PARTITION OF %I FOR VALUES FROM (%L) TO (%L)', part, cfg.tbl, lo, hi);
-      EXECUTE format('INSERT INTO %I SELECT * FROM moved', cfg.tbl);
-      DROP TABLE moved;
+      EXECUTE format('CREATE TABLE public.%I PARTITION OF public.%I FOR VALUES FROM (%L) TO (%L)', part, cfg.tbl, lo, hi);
+      EXECUTE format('INSERT INTO public.%I SELECT * FROM pg_temp.moved', cfg.tbl);
+      DROP TABLE pg_temp.moved;
       lo := hi;
     END LOOP;
   END LOOP;
@@ -277,7 +277,7 @@ BEGIN
   ${tombstoneTables.map(generateTombstoneSql).join('\n  ')}
 
   -- Plain tables: retention by DELETE
-  ${sweepRules.map((rule) => `DELETE FROM ${rule.table} WHERE ${agedSql(rule)};`).join('\n  ')}
+  ${sweepRules.map((rule) => `DELETE FROM public.${rule.table} WHERE ${agedSql(rule)};`).join('\n  ')}
 END $proc$;`;
 }
 

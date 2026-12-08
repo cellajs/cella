@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { Hono } from 'hono';
 import type { Pool } from 'pg';
 import { appConfig, type ConfigMode } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { describe, expect, it, vi } from 'vitest';
+import type { Env } from '#/core/context';
 import { createPgConnection } from '#/db/create-connection';
+import { getAdminDb, getSeedDb } from '#/db/db';
+import { workDeclared } from '#/lib/jobs';
+import { runWithLogContext } from '#/utils/logger';
+import '#/modules.app'; // composition root: registers the retention job
 import { overrideConfig } from '../../tests/fixtures';
 
 /**
@@ -62,5 +68,27 @@ describe('pool health', () => {
       warn.mockRestore();
       await pool.end();
     }
+  });
+});
+
+// The table owner bypasses RLS: a request never reaches it, while the jobs the API process works under `singleVM` do.
+describe('getAdminDb', () => {
+  it('throws inside a request, the seed connection too', async () => {
+    const app = new Hono<Env>();
+    app.use((ctx, next) => runWithLogContext(ctx, next));
+    app.get('/', (ctx) => {
+      expect(() => getAdminDb('request probe')).toThrow(/refused/);
+      expect(() => getSeedDb()).toThrow(/refused/);
+      return ctx.body(null, 204);
+    });
+    expect((await app.request('/')).status).toBe(204);
+  });
+
+  it('serves the retention job as the jobs worker runs it', async () => {
+    // pg-boss calls a worked handler from a loop the worker starts at boot, outside any request.
+    const work = vi.fn<(name: string, handler: () => Promise<void>) => Promise<void>>(async () => {});
+    await workDeclared({ work } as never);
+    const retention = work.mock.calls.find(([name]) => name === 'retention')?.[1];
+    await expect(retention?.()).resolves.toBeUndefined();
   });
 });

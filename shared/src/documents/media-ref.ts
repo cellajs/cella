@@ -37,8 +37,8 @@ export const isOrganizationKey = (key: string, organizationId: string): boolean 
   return !path.split('/').some(isDotSegment);
 };
 
-/** An asset is an immutable content-hash object at the CDN root: a SHA-256 hex name with a raster extension. */
-const assetPathPattern = /^\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/;
+/** An asset is an immutable content-hash object, a SHA-256 hex name with a raster extension, at the CDN root or in an organization's `link-cards` folder. */
+const assetPathPattern = /^\/(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/link-cards\/)?[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/;
 
 /** An asset URL in canonical form only (origin plus path), so the string checked is the URL a browser requests. */
 const isAssetUrl = (ref: string): boolean => {

@@ -1,13 +1,4 @@
-import {
-  actionToVerb,
-  activityActions,
-  appConfig,
-  buildSubject,
-  buildSubjectFromEntity,
-  type EntityType,
-  hierarchy,
-  type ResourceType,
-} from 'shared';
+import { actionToVerb, activityActions, appConfig, type EntityType, hierarchy, type ResourceType, rowToCheck, rowToCheckFrom } from 'shared';
 import { type ActivityEvent, activityBus, getEventData } from '#/lib/activity-bus';
 import { authEvents } from '#/modules/auth/core';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
@@ -57,7 +48,7 @@ for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
     activityBus.on(`${table}.${actionToVerb(action)}`, async (event) => {
       const { organizationId } = event;
       if (!organizationId) return;
-      const organization = buildSubject('organization', {}, { id: organizationId });
+      const organization = rowToCheckFrom('organization', {}, { id: organizationId });
       const channel = namedChannel(event, table);
       const versions = event.rows === null ? event.signalVersions : undefined;
       for (const { type, namesRow } of signals) {
@@ -76,9 +67,9 @@ function namedChannel(event: ActivityEvent, table: EntityType | ResourceType): {
   const channel = getEventData(event, table);
   if (!channel) return null;
   try {
-    return { id: channel.id, readers: toReaders(buildSubjectFromEntity(table, channel)) };
+    return { id: channel.id, readers: toReaders(rowToCheck(table, channel)) };
   } catch {
-    log.error('Malformed channel event: missing ancestor scope', { entityType: table, subjectId: channel.id });
+    log.error('Malformed channel event: missing ancestor id', { entityType: table, subjectId: channel.id });
     return null;
   }
 }

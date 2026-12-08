@@ -55,9 +55,8 @@ export function ChannelInvitationsCount({ channel }: { channel: EnrichedChannel 
   // The prop is the row the bar was opened with, so an open sheet takes its count from the cached detail
   const counts = countsOf(useCachedDetail(channel)) ?? countsOf(channel);
 
-  if (!counts) return null;
-  const { pending } = counts.membership;
-  if (pending < 1) return null;
+  const pending = counts?.membership?.pending;
+  if (!pending) return null;
 
   return (
     <>

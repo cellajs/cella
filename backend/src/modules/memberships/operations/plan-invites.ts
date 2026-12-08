@@ -7,7 +7,7 @@ import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/m
 import type { UserModel } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { assertReadsPeople } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/visible-people';
 import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
@@ -23,7 +23,7 @@ export type PlannedAddress =
   | { email: string; outcome: 'add'; userId: string }
   | { email: string; outcome: 'resend'; invitation: StoredInvitation }
   | { email: string; outcome: 'declined'; invitation: StoredInvitation }
-  | { email: string; outcome: 'member'; role: EntityRole };
+  | { email: string; outcome: 'member'; userId: string; role: EntityRole };
 
 interface PlanInvitesInput {
   /** Trimmed and lowercased, as the body schema leaves them; a repeat is planned once. */
@@ -61,7 +61,8 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
     if (!account) return { email, outcome: 'invite', userId: null };
 
     const isListedAddress = account.primaryEmail === email;
-    if (account.membershipId && account.membershipRole && isListedAddress) return { email, outcome: 'member', role: account.membershipRole };
+    if (account.membershipId && account.membershipRole && isListedAddress)
+      return { email, outcome: 'member', userId: account.userId, role: account.membershipRole };
 
     // An organization member the inviter sees, invited below the organization by their listed address, joins at once,
     // unless the channel is a draft that holds the role: then nobody joins before its publish. An inviter who reads this
@@ -90,7 +91,7 @@ export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
  */
 export async function checkInvitesOp(ctx: UserContext, { emails, channelId, channelType }: CheckInvitesInput) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
-  assertReadsPeople(ctx, channelType, entity);
+  requirePeopleRead(ctx, channelType, entity);
 
   const plan = await planInvites(ctx, { emails, entity, channelType, held: true });
   return { outcomes: plan.map((item) => toInviteOutcome(item.outcome === 'add' ? { ...item, outcome: 'invite' } : item)) };
