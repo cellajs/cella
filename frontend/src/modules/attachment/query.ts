@@ -1,6 +1,5 @@
 import type { QueryCacheNotifyEvent, UseMutationOptions } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
-import i18n from 'i18next';
 import { useSyncExternalStore } from 'react';
 import {
   type Attachment,
@@ -33,29 +32,28 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { isPassedEndRefusal, shareMarkKeys } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { writeRows } from '~/query/basic/apply-entity-to-lists';
-import { cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 import { createProductKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
 import { detailSeed, findInCache } from '~/query/basic/find-in-list-cache';
 import { liveItems, tokenPaging } from '~/query/basic/infinite-query-options';
-import { invalidateIfLastMutation, removePendingMutations } from '~/query/basic/invalidation-helpers';
+import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
 import { resolveQueryOrgTenantIds } from '~/query/basic/org-tenant-ids';
 import { syncStaleTime } from '~/query/basic/sync-stale-state';
 import { syncedListOptions } from '~/query/basic/synced-list-options';
 import type { OrgRoutableItemData } from '~/query/basic/types';
 import { registerVariablesVersion } from '~/query/offline/mutation-variables';
-import { prepareProductDelete } from '~/query/offline/prepare-delete';
 import { withVariablesFrom } from '~/query/offline/prepared-mutation';
-import { productUpdateOptions, productUpdateVariables, withQueuedEdits, writeAnsweredRow } from '~/query/offline/product-update';
-import { createStxForCreate, createStxForDelete } from '~/query/offline/stx-utils';
+import { removeCreatedRows, writeCreatedRows } from '~/query/offline/product-create';
+import { productDeleteOptions, productDeleteVariables } from '~/query/offline/product-delete';
+import { productUpdateOptions, productUpdateVariables, writeAnsweredRow } from '~/query/offline/product-update';
+import { createStxForCreate } from '~/query/offline/stx-utils';
 import { queryClient } from '~/query/query-client';
-import type { ListFilters } from '~/query/types';
+import type { ListFilters, QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
@@ -167,7 +165,6 @@ export const useGroupAttachments = (tenantId: string | undefined, organizationId
 
 type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
-type DeleteData = Awaited<ReturnType<typeof deleteAttachmentsMutationFn>>;
 
 /** Shared by the live hook and the offline-replay defaults: callbacks derive the org key from durable variables, since onMutate does not re-run on replay. */
 export const attachmentCreateOptions: UseMutationOptions<
@@ -185,16 +182,16 @@ export const attachmentCreateOptions: UseMutationOptions<
     writeRows(optimisticAttachments, canonicalListKey(organizationId));
     return { optimisticAttachments };
   },
-  onError: (error, variables, context) => {
+  onError: (error, { organizationId }, context) => {
     handleError('create', error);
-    if (context?.optimisticAttachments) cacheRemove(keys.list.org(variables.organizationId), context.optimisticAttachments);
+    removeCreatedRows('attachment', organizationId, context?.optimisticAttachments);
   },
-  onSuccess: (result, variables, context) => {
-    const orgKey = keys.list.org(variables.organizationId);
-    if (context?.optimisticAttachments) cacheRemove(orgKey, context.optimisticAttachments);
-    const stored = result.results.map((row) => withQueuedEdits(keys.update, row));
-    writeRows(stored, canonicalListKey(variables.organizationId));
-  },
+  onSuccess: ({ results }, { organizationId }, context) =>
+    writeCreatedRows('attachment', organizationId, {
+      stored: results,
+      optimistic: context?.optimisticAttachments,
+      spanningList: canonicalListKey(organizationId),
+    }),
   onSettled: (_data, error, variables) => {
     if (error) invalidateOrgLists(variables.organizationId);
   },
@@ -207,42 +204,7 @@ const attachmentUpdateOptions = productUpdateOptions({
   batchable: (ops) => !('description' in ops),
 });
 
-export const attachmentDeleteOptions: UseMutationOptions<DeleteData, ApiError, DeleteAttachmentVars, { deletedAttachments: Attachment[] }> = {
-  mutationKey: keys.delete,
-  scope: { id: 'attachment' },
-  mutationFn: deleteAttachmentsMutationFn,
-  meta: { suppressGlobalErrorToast: true },
-  onMutate: ({ organizationId, rows }) => {
-    const attachmentIds = rows.map((row) => row.id);
-    removePendingMutations(keys.update, attachmentIds);
-    cacheRemove(keys.list.org(organizationId), rows);
-    removeDetailQueriesById(keys.detail.base, attachmentIds);
-    return { deletedAttachments: rows };
-  },
-  onError: (error, variables, context) => {
-    handleError('delete', error);
-    if (context?.deletedAttachments) writeRows(context.deletedAttachments, canonicalListKey(variables.organizationId));
-  },
-  onSuccess: (result, variables) => {
-    const rejectedIds = result?.rejectedIds ?? [];
-    const rejectedSet = new Set(rejectedIds);
-    // A replayed create or a list read may have put a row back while the delete waited, and its own echo fetches nothing.
-    const deleted = variables.rows.filter((row) => !rejectedSet.has(row.id));
-    cacheRemove(keys.list.org(variables.organizationId), deleted);
-    removeDetailQueriesById(
-      keys.detail.base,
-      deleted.map(({ id }) => id),
-    );
-    if (rejectedIds.length === 0) return;
-    const rejectedAttachments = variables.rows.filter((row) => rejectedSet.has(row.id));
-    writeRows(rejectedAttachments, canonicalListKey(variables.organizationId));
-    toaster.info(i18n.t('c:resources_delete_denied', { count: rejectedIds.length, total: variables.rows.length }));
-  },
-  onSettled: (data, error, variables) => {
-    // A row put back is as the delete held it: remote changes were kept from the cache while it was pending.
-    if (error || data?.rejectedIds?.length) invalidateOrgLists(variables.organizationId);
-  },
-};
+export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn, spanningList: canonicalListKey });
 
 export const useAttachmentCreateMutation = (tenantId: string, organizationId: string) => {
   const mutation = useMutation(attachmentCreateOptions);
@@ -314,17 +276,9 @@ export const useSharedAttachmentUrls = (
     refetchOnWindowFocus: true,
   });
 
-/** A row whose create never left the device leaves the cache without a request (`prepareProductDelete`), and its stored file with it. */
-export const prepareAttachmentDelete = (
-  { tenantId, organizationId }: { tenantId: string; organizationId: string },
-  attachments: Attachment[],
-): DeleteAttachmentVars | null => {
-  const variables = prepareProductDelete(keys, keys.list.org(organizationId), attachments, (rows) => ({
-    tenantId,
-    organizationId,
-    rows,
-    stx: createStxForDelete(),
-  }));
+/** A row whose create never left the device leaves the cache without a request (`productDeleteVariables`), and its stored file with it. */
+export const prepareAttachmentDelete = (context: QueryOrgContext, attachments: Attachment[]): DeleteAttachmentVars | null => {
+  const variables = productDeleteVariables(context, attachments);
   const sentIds = new Set(variables?.rows.map(({ id }) => id));
   removeStoredFiles(attachments.flatMap(({ id }) => (sentIds.has(id) ? [] : [id])));
   return variables;

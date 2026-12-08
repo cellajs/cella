@@ -243,7 +243,6 @@ describe('StreamManager leader promotion', () => {
 
     // Regression: the promoted tab must open a real SSE, not early-return on the stale 'live' state.
     expect(FakeEventSource.instances).toHaveLength(1);
-    expect(h.manager.isConnected()).toBe(true);
 
     // And it drives through catchup to a genuine SSE-backed live state.
     h.es.emit('offset');

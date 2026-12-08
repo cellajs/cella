@@ -23,7 +23,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// changeListData writes through the module-singleton queryClient, so tests use that instance.
+// The list writers write through the module-singleton queryClient, so tests use that instance.
 const { queryClient } = await import('~/query/query-client');
 const { spliceEntitiesIntoListCaches } = await import('~/query/basic/apply-entity-to-lists');
 

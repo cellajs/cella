@@ -89,7 +89,7 @@ function changeListItems(data: BaseQueryItem<ItemData>, items: ItemData[], actio
 }
 
 /** A paged list takes new rows in the createdAt order its key names, newest first by default; a flat list prepends them. */
-export function changeListData(queryKey: QueryKey, items: ItemData[], action: QueryDataAction): void {
+function changeListData(queryKey: QueryKey, items: ItemData[], action: QueryDataAction): void {
   writeKeepingMark<BaseQueryItem<ItemData>>(
     queryKey,
     (data) => data && changeListItems(data, items, action, isInfiniteQueryData(data) ? getQueryKeySortOrder(queryKey) : undefined),

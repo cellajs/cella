@@ -11,7 +11,8 @@ import { queryClient } from '~/query/query-client';
 /** Patch stale embedded-product references across every host column productEmbeddings declares for the changed product. */
 export function propagateEmbeddings(hint: NonNullable<StreamChange['propagation']>): void {
   const { embeddedProductType, update, remove } = hint;
-  if (update.length === 0 && remove.length === 0) return;
+  const embeddings = appConfig.productEmbeddings.filter((embedding) => embedding.embeddedProductType === embeddedProductType);
+  if (embeddings.length === 0 || (update.length === 0 && remove.length === 0)) return;
 
   const updateSet = new Set(update);
   const removeSet = new Set(remove);
@@ -23,10 +24,7 @@ export function propagateEmbeddings(hint: NonNullable<StreamChange['propagation'
     if (data) freshEmbedded.set(id, data);
   }
 
-  for (const embedding of appConfig.productEmbeddings) {
-    if (embedding.embeddedProductType !== embeddedProductType) continue;
-    patchHostCaches(embedding.hostProductType, embedding.hostColumn, updateSet, removeSet, freshEmbedded);
-  }
+  for (const { hostProductType, hostColumn } of embeddings) patchHostCaches(hostProductType, hostColumn, updateSet, removeSet, freshEmbedded);
 }
 
 /** Patch one host product's cached lists and details for a single embedded column. */
@@ -53,13 +51,13 @@ function patchHostCaches(
   }
 }
 
-/** Optimistic propagation for mutation hooks, so the actor's cache updates without waiting on the stream. For updates the fresh embedded copy must already be cached. */
+/** Optimistic propagation for the write steps: the actor's cache updates without waiting on the stream. An update's fresh row must already be cached. */
 export function propagateEmbeddedProduct(embeddedProductType: ProductEntityType, ids: string[], kind: 'update' | 'remove'): void {
   propagateEmbeddings({ embeddedProductType, update: kind === 'update' ? ids : [], remove: kind === 'remove' ? ids : [] });
 }
 
 /**
- * Rollback path for optimistic removals: propagation can strip an embedded copy but cannot re-insert one, so a failed delete recovers host data through a refetch.
+ * The hosts of an embedded product read again: propagation cannot put back a copy it stripped, nor replace a copy with an older row.
  * @public
  */
 export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType, organizationId: string): void {

@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { cancelKeepingMark, changeListData, removeDetailQueriesOnceUnobserved } from '~/query/basic/cache-mutations';
+import { cancelKeepingMark, removeDetailQueriesOnceUnobserved, writeListChanges } from '~/query/basic/cache-mutations';
 import { queryClient } from '~/query/query-client';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
@@ -15,14 +15,14 @@ describe('a list marked for a refetch stays marked', () => {
 
   it('through a patch of a row the list does not hold, which writes nothing', async () => {
     await markedList();
-    changeListData(key, [{ id: 'b' }], 'update');
+    writeListChanges(key, { remove: [], update: [{ id: 'b' }], create: [] });
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, dataUpdatedAt: 1000 });
   });
 
   it('through a patch of a row it holds', async () => {
     await markedList();
     const renamed = { id: 'a', name: 'renamed' };
-    changeListData(key, [renamed], 'update');
+    writeListChanges(key, { remove: [], update: [renamed], create: [] });
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, data: { results: [renamed] } });
   });
 
@@ -30,7 +30,7 @@ describe('a list marked for a refetch stays marked', () => {
     await markedList();
     const refetch = queryClient.query({ queryKey: key, queryFn: () => new Promise(() => {}) });
     const renamed = { id: 'a', name: 'renamed' };
-    changeListData(key, [renamed], 'update');
+    writeListChanges(key, { remove: [], update: [renamed], create: [] });
     await cancelKeepingMark(['task', 'list', 'org-1']);
     await refetch;
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, fetchStatus: 'idle' });

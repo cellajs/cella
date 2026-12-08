@@ -123,7 +123,7 @@ class StreamManager {
     onLeaderMessage((message) => this.followLeader(message));
   }
 
-  isConnected(): boolean {
+  private isConnected(): boolean {
     return this.eventSource?.readyState === EventSource.OPEN;
   }
 

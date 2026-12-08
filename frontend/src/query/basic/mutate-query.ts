@@ -2,7 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';
 import type { ItemData } from '~/query/basic/types';
 import { queryClient } from '~/query/query-client';
-import type { BaseQueryItem, BaseQueryResponse, InfiniteQueryData, PageParam, QueryData } from '~/query/types';
+import type { BaseQueryItem, InfiniteQueryData, QueryData } from '~/query/types';
 
 /**
  * The rows of a list. A row a later page repeats shows once, where the earlier page has it: a row that entered the list
@@ -55,7 +55,3 @@ export function mapListItems<TItem>(
   });
   return changed ? { ...data, pages } : data;
 }
-
-/** Matches every query whose key starts with `queryKey`. */
-export const getSimilarQueries = <TItem, TPageParam = PageParam>(queryKey: QueryKey): BaseQueryResponse<TItem, TPageParam>[] =>
-  queryClient.getQueriesData<BaseQueryItem<TItem, TPageParam>>({ queryKey });

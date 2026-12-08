@@ -20,7 +20,7 @@ import type {
 import { getCurrentUser } from '~/modules/user/user-store';
 import { cancelKeepingMark } from '~/query/basic/cache-mutations';
 import { invalidateOnMembershipChange } from '~/query/basic/invalidation-helpers';
-import { forEachListQuery, getQueryItems, getSimilarQueries, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
+import { forEachListQuery, getQueryItems, isInfiniteQueryData, mapListItems } from '~/query/basic/mutate-query';
 import { findMembership, getCachedMemberships } from '~/query/enrichment/helpers';
 import { queryClient } from '~/query/query-client';
 import { noteAnsweredMembership } from '~/query/realtime/membership-ops';
@@ -86,8 +86,7 @@ const restoreMemberLists = (previousLists: MemberListSnapshot[] = []) => {
 
 /** What an invite or a withdrawal changes: the channel's pending rows, what a check answers, and its members. */
 const invalidateInvites = ({ id: channelId, entityType: channelType, organizationId }: EnrichedChannel) => {
-  const entityPendingTableQueries = getSimilarQueries(memberQueryKeys.list.similarPending({ channelId, channelType }));
-  for (const [queryKey] of entityPendingTableQueries) queryClient.invalidateQueries({ queryKey, refetchType: 'all' });
+  queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
   queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
   invalidateOnMembershipChange(channelType, channelId, organizationId);
 };

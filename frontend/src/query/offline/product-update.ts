@@ -14,6 +14,7 @@ import { queuedUpdateOf, type UpdateVariables } from '~/query/offline/mutation-v
 import { createStxForUpdate } from '~/query/offline/stx-utils';
 import { type AnswerFields, mergeServerResponse } from '~/query/offline/update-success-utils';
 import { queryClient } from '~/query/query-client';
+import { invalidateEmbeddingHosts, propagateEmbeddedProduct } from '~/query/realtime/propagation';
 import type { QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
@@ -47,10 +48,12 @@ export function withQueuedEdits<TRow extends ItemData>(updateKey: readonly unkno
   }, row);
 }
 
-/** Writes an edit's ops into the cached row, stamped now; returns the row as it was, undefined when none is cached. */
+/** Writes an edit's ops into the cached row and its embedded copies, stamped now; returns the row as it was, if cached. */
 export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType, id: string, ops: object): TRow | undefined {
   const previous = findInCache<TRow>(entityType, id);
-  if (previous) writeRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
+  if (!previous) return previous;
+  writeRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
+  propagateEmbeddedProduct(entityType, [id], 'update');
   return previous;
 }
 
@@ -58,13 +61,17 @@ export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType,
 export function restoreRow(previous: ProductRow): boolean {
   if (!findInCache(previous.entityType, previous.id)) return false;
   writeRows([previous]);
+  // Embedded copies hold the edit under a newer stamp than the restored row: the hosts read again.
+  invalidateEmbeddingHosts(previous.entityType, previous.organizationId);
   return true;
 }
 
-/** Writes the row a write answered over the cached one (`mergeServerResponse`); a row the cache no longer holds stays out. */
+/** Writes the row a write answered over the cached one (`mergeServerResponse`) and its embedded copies; an uncached row stays out. */
 export function writeAnsweredRow<TRow extends ProductRow>(answered: TRow, fields: AnswerFields): void {
   const cached = findInCache<TRow>(answered.entityType, answered.id);
-  if (cached) writeRows([mergeServerResponse({ ...fields, cached, serverEntity: answered })]);
+  if (!cached) return;
+  writeRows([mergeServerResponse({ ...fields, cached, serverEntity: answered })]);
+  propagateEmbeddedProduct(answered.entityType, [answered.id], 'update');
 }
 
 /** A product's update mutation for its live hook and its offline-replay defaults, composed of the three steps above. */

@@ -25,6 +25,7 @@ export function makeQueueEntry(overrides: Partial<DownloadQueueEntry> = {}): Dow
 export function makeAttachment(overrides: Record<string, unknown> = {}) {
   return {
     id: 'att-1',
+    entityType: 'attachment',
     organizationId: 'org-1',
     contentType: 'image/png',
     size: 1024,
