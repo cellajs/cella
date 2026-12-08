@@ -11557,7 +11557,7 @@
         "operationId": "listLtiContexts",
         "tags": ["connections", "cella"],
         "summary": "Get LTI contexts",
-        "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels, each with how its last member import ran. Requires permission to update the organization.",
+        "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
         "x-enabled-by": {
           "strategy": "lti"
         },

@@ -1,7 +1,7 @@
-import { and, count, eq, exists, getColumns, inArray, ne, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
-import type { DbContext } from '#/core/context';
+import type { DbContext, ScopeContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
@@ -14,6 +14,8 @@ import {
 } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import type { AccessContext } from '#/permissions/access';
+import { listReadableChannels } from '#/permissions/list-readable-channels';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { getEntityTable } from '#/tables';
@@ -204,17 +206,36 @@ interface FindOrganizationLtiContextsOpts {
 
 /**
  * A page of the LTI contexts mapped to the organization's channels, of one connection of its tenant or of all, each
- * with its channel, and the total.
+ * with its channel, and the total. A context whose channel the caller cannot read is left out of the page and the total
+ * alike: the caller may update the organization, and a channel below it decides its own read.
  */
 export async function findOrganizationLtiContexts(
-  ctx: DbContext,
+  ctx: DbContext & ScopeContext & AccessContext,
   { tenantId, organizationId, connectionId, order, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
-  const where = and(
+  const mappedWhere = and(
     eq(ltiContextsTable.tenantId, tenantId),
     eq(ltiContextsTable.organizationId, organizationId),
     connectionId ? eq(ltiContextsTable.connectionId, connectionId) : undefined,
   );
+  const mapped = await ctx.var.db
+    .selectDistinct({ channelType: ltiContextsTable.channelType, channelId: ltiContextsTable.channelId })
+    .from(ltiContextsTable)
+    .where(mappedWhere);
+
+  const channels = await Promise.all(
+    appConfig.channelEntityTypes.map(async (channelType) => {
+      const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
+      if (!ids.length) return [];
+      const table = getEntityTable(channelType);
+      const { items } = await listReadableChannels(ctx, channelType, inArray(table.id, ids), { includeArchived: true, offset: 0, limit: ids.length });
+      return items.map((channel) => pick(channel, channelBaseSchema.keyof().options));
+    }),
+  );
+  const byId = new Map(channels.flat().map((channel) => [channel.id, channel]));
+  if (!byId.size) return { items: [], total: 0 };
+
+  const where = and(mappedWhere, inArray(ltiContextsTable.channelId, [...byId.keys()]));
   const orderBy = getOrderColumns({ sort: 'createdAt', order, columns: { createdAt: ltiContextsTable.createdAt }, tieBreaker: ltiContextsTable.id });
   const itemsQuery = ctx.var.db
     .select()
@@ -227,20 +248,6 @@ export async function findOrganizationLtiContexts(
     itemsQuery,
     exactTotal(ctx.var.db.select({ total: count() }).from(ltiContextsTable).where(where)),
   );
-
-  const channels = await Promise.all(
-    appConfig.channelEntityTypes.map(async (channelType) => {
-      const ids = new Set(contexts.flatMap((context) => (context.channelType === channelType ? [context.channelId] : [])));
-      if (!ids.size) return [];
-      const table = getEntityTable(channelType);
-      return ctx.var.db
-        .select(pick(getColumns(table), channelBaseSchema.keyof().options))
-        .from(table)
-        .where(inArray(table.id, [...ids]));
-    }),
-  );
-  const byId = new Map(channels.flat().map((channel) => [channel.id, channel]));
-  // A context goes with its channel, so each finds one; the total counts them alike.
   const items = contexts.flatMap((context) => {
     const channel = byId.get(context.channelId);
     return channel ? [{ context, channel }] : [];

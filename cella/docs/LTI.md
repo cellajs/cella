@@ -271,7 +271,7 @@ An account an import made for someone who never launched is deleted after a rete
 
 The import writes as a service account of the connection, which no admin manages. Deleting the connection disables it, and it stays out of the admins' reach: no admin turns it on again or gives it an API key.
 
-Under LTI connections, each connection lists its LTI contexts, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
+Under LTI connections, each connection lists its LTI contexts whose channel you can read, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
 
 - A connection whose key does not decrypt, such as after the app's encryption key changed, which registers again.
 - An address the platform names that the app refuses.
