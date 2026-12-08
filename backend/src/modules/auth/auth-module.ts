@@ -48,7 +48,6 @@ defineBackendModule({
     { type: 'auth.factor_removed', category: 'auth', details: ['factor'] },
     { type: 'auth.step_up', category: 'auth', details: ['via', 'limiter', 'status', 'lockedOut'] },
   ],
-  // An LTI platform's login initiation and launch, cross-site form posts by design: a one-use nonce and the value the
-  // frame keeps hold them.
+  // LTI login and launch are cross-site posts by design; a one-use nonce and the value the frame keeps prove them.
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path) }],
 });

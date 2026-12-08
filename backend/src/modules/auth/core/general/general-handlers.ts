@@ -65,7 +65,7 @@ app.openapi(authGeneralRoutes.getTokenData, async (ctx) => {
 app.openapi(authGeneralRoutes.acceptInvitationToken, async (ctx) => {
   const tokenRecord = await readBoundToken(ctx, 'invitation');
 
-  // The answer deletes the invitation's tokens; the spend also clears this browser's cookie.
+  // Accepting deletes the invitation's tokens; spending the cookie token also clears this browser's cookie.
   const entity = await acceptInvitationTokenOp(ctx, tokenRecord);
   await spendCookieToken(ctx, 'invitation');
 
@@ -75,7 +75,7 @@ app.openapi(authGeneralRoutes.acceptInvitationToken, async (ctx) => {
 app.openapi(authGeneralRoutes.confirmInvitationAddress, async (ctx) => {
   const tokenRecord = await readBoundToken(ctx, 'invitation');
 
-  // The new link replaces this browser's token, whose cookie then names nothing.
+  // The new link replaces this browser's token: afterwards the browser's cookie names no token.
   await confirmInvitationAddressOp(ctx, tokenRecord);
 
   return ctx.body(null, 204);

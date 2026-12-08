@@ -4,7 +4,7 @@ import type { BundleModel } from '#/modules/bundle/bundle-db';
 
 type BundlePlace = Pick<BundleModel, 'id' | 'tenantId' | 'organizationId' | 'createdBy'>;
 
-/** The object key of a volume's zip, under its creator's upload prefix in the organization: the stored-file cleanup deletes only such keys. */
+/** A volume zip's key sits under its creator's upload prefix: the stored-file cleanup deletes only such keys. */
 export const bundleVolumeKey = (bundle: BundlePlace, volume: number) =>
   `${bundle.organizationId}/${bundle.createdBy}/bundles/${bundle.id}/volume-${volume}.zip`;
 
@@ -15,5 +15,5 @@ export const bundleNotifyUrl = (bundle: BundlePlace, volume: number, token: stri
   return url.href;
 };
 
-/** The name a volume's zip saves under: the bundle's name and the volume number, as one safe file name. */
+/** The file name a volume's zip saves under. */
 export const bundleVolumeFileName = (name: string, volume: number) => safeFileName(`${name}-${volume}.zip`);

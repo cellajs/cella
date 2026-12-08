@@ -3,8 +3,7 @@ import { readLtiKeySet } from '#/lib/lti-key-set';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 
 /**
- * Whether the platform of `connection` signed `token`, with RS256 and a key of the set its configuration named. The
- * set comes through the guarded fetch.
+ * Whether the platform of `connection` signed `token` with RS256 and a key from its configured key set.
  * @returns False for a signature, algorithm or key that fails.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be read, and what `guardedFetch` throws.
  */

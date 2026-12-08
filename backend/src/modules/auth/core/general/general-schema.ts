@@ -8,7 +8,6 @@ export const emailBodySchema = z.object({ email: validEmailSchema });
 export const authHealthSchema = z.object({
   restrictedMode: z.boolean(),
   retryAfter: z.number().optional(),
-  // A federation the generic entrance offers: configured here, with at least one institution connected.
   federations: z.array(federationRefSchema).describe('Federations with a connected institution, for the "sign in with your institution" entrance'),
   emailEnabled: z.boolean().describe('Whether the server has an email key: without one no email goes out'),
 });
@@ -20,7 +19,7 @@ export const tokenWithDataSchema = z.object({
   /** The invited organization's active SSO connection, so the invitee is offered their institution first. */
   ssoConnectionId: z.string().optional(),
   inviterName: z.string().optional().describe('Name of the user who sent an invitation, for a system invitation too'),
-  /** What the invitation grants, so a signed-in visitor can confirm it before accepting as their own account. */
+  /** What the invitation assigns, for a signed-in visitor to confirm before accepting with their own account. */
   invitation: z
     .object({
       channelType: z.enum(appConfig.channelEntityTypes),
@@ -29,7 +28,7 @@ export const tokenWithDataSchema = z.object({
       organizationId: z.string(),
       channelId: z.string(),
       channelName: z.string(),
-      /** The organization of a channel below it; absent for an organization. */
+      /** The parent organization's name; absent when the channel is an organization. */
       organizationName: z.string().optional(),
       role: z.enum(roles.all),
     })

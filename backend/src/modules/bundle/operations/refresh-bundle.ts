@@ -10,17 +10,11 @@ import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 import { failIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
 import { log } from '#/utils/logger';
 
-/**
- * How long a volume may pack, and a building bundle may wait for its next volume to start, before it fails: a browser
- * that died mid-upload leaves its Assembly waiting for hours, and one that died between two starts leaves no job at all.
- */
+/** How long a volume may pack, or wait for its start in a building bundle, before it fails: a browser may have died. */
 const bundleIdleMs = 60 * 60 * 1000;
 
 /**
- * Asks Transloadit how each volume still uploading stands and settles it as its callback would, cancelling an Assembly
- * past `bundleIdleMs`, then fails the volumes that never started. The settle runs as the server: the creator who asked
- * is told when it ends.
- * @returns The bundle as it is now.
+ * Settles each uploading volume as its callback would, running as the server: the creator who asked is notified.
  * @throws AppError 404 for a bundle that is not the caller's.
  */
 export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {

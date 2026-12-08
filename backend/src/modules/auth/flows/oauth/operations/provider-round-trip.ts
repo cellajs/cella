@@ -21,17 +21,15 @@ import { handleOAuthInitiation } from '#/modules/auth/flows/oauth/operations/han
 interface OAuthProviderEntry {
   client: typeof githubAuth;
   scopes: string[];
-  /** The provider's profile from what the code exchange returned. */
   fetchUser: (grant: ProviderGrant) => Promise<TransformedUser>;
 }
 
-/** An OIDC provider's profile: the claims its client verified, which a grant without them cannot give. */
 const verifiedProfile = async ({ claims }: ProviderGrant) => {
   if (!claims) throw new OAuthCodeExchangeError(new Error('id_token claims missing'));
   return transformSocialUserData(claims);
 };
 
-// `openid` is required for Google and Microsoft so the token endpoint returns an id_token, which carries the nonce validated on callback.
+// Google and Microsoft need `openid` for an id_token, which carries the nonce the callback validates.
 const oauthProviders = {
   github: {
     client: githubAuth,
@@ -66,8 +64,7 @@ export const startOAuth = async (ctx: OAuthStartContext, provider: BaseOAuthProv
 };
 
 /**
- * Resumes the round trip `state` names: exchanges the code with the stored verifier (and nonce), reads the provider's
- * profile and hands it to the flow the state cookie holds.
+ * Resumes the round trip `state` names: exchanges the code, reads the profile and runs the flow its cookie holds.
  * @throws AppError 400 `oauth_failed` when the provider answered an error, 401 `invalid_state` without a matching state
  *   cookie, 401 `invalid_credentials` when the provider refuses the code, 401 `oauth_failed` when the exchange or the
  *   profile read fails otherwise, and what the flow throws.
@@ -82,8 +79,7 @@ export const finishOAuth = async (ctx: OAuthCallbackContext, provider: BaseOAuth
 
   if (error || !code) throw new AppError(400, 'oauth_failed', 'error', { meta: { strategy } });
 
-  // The cookie `state` names is the CSRF check. It must come from this provider's start, with the verifier that start
-  // stored: the verifier binds the code to this browser.
+  // The cookie must come from this provider's start and hold its verifier, which binds the code to this browser.
   if (!cookiePayload || cookiePayload.provider !== provider || !cookiePayload.codeVerifier) {
     throw new AppError(401, 'invalid_state', 'error', { meta: { strategy } });
   }

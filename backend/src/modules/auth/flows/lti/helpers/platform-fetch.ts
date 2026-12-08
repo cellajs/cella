@@ -1,4 +1,4 @@
 import type { GuardedFetchInit } from '#/lib/guarded-fetch';
 
-/** Tests answer from a fake platform; production reaches the platform through the guarded fetch's own. */
+/** Tests point `resolve` and `transport` at a fake platform; production leaves both to the guarded fetch. */
 export type PlatformFetchOptions = Pick<GuardedFetchInit, 'resolve' | 'transport'>;

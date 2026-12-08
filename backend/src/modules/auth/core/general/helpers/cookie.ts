@@ -9,15 +9,12 @@ import { isTokenKind, type LinkTokenKind, type TokenPolicy, tokenPolicies } from
 import { safeEqual } from '#/utils/safe-equal';
 import type { TimeSpan } from '#/utils/time-span';
 
-/**
- * Cookie signing secrets from `COOKIE_SECRET`, one or a comma-separated list: the first signs, any verifies, so a new
- * secret can be rolled out ahead of retiring the old one. The authorization server's cookies use the same list.
- */
+/** Comma-separated `COOKIE_SECRET`: the first secret signs and any secret verifies, which allows a rotation. */
 export const cookieSecrets = env.COOKIE_SECRET.split(',')
   .map((secret) => secret.trim())
   .filter(Boolean);
 
-// Development runs plain http://localhost, where Secure (and so __Host-) cookies are rejected; every other mode is https.
+// Development runs plain http://localhost, where Secure and `__Host-` cookies are rejected.
 const secure = appConfig.mode !== 'development';
 
 // `__Host-` locks cookies to the app host: Secure, root path, no Domain attribute.
@@ -37,9 +34,8 @@ export type CookieName =
   | 'oauth-state';
 
 /**
- * Cookies read on a navigation another site started stay SameSite Lax: the OAuth state, plus the device id and the
- * magic-link request marker, which the OAuth callback and emailed links must see to recognize the browser. A token
- * kind's own cookie follows its policy. All others, sessions included, are same-origin only.
+ * Cookies read on a navigation another site starts stay SameSite Lax, and a token kind's cookie follows its policy.
+ * All others but the embedded browser key, sessions included, are same-origin only.
  */
 const laxCookies = new Set<CookieName>(['oauth-state', 'device-id', 'magic-requested']);
 const isLaxCookie = (name: CookieName) => {
@@ -53,17 +49,14 @@ const versionedCookieName = (name: CookieName) => `${appConfig.slug}-${name}-${a
 /** Effective wire name: hono prepends `__Host-` when the prefix option is active. */
 export const authCookieName = (name: CookieName) => `${prefix === 'host' ? '__Host-' : ''}${versionedCookieName(name)}`;
 
-/** The MAC covers the cookie's name and expiry with its content: a value signed for one cookie never reads as another. */
+/** Covers the cookie's name and expiry too: a value signed for one cookie never reads as another. */
 const cookieMac = (secret: string, versionedName: string, expiresAt: number, content: string) =>
   createHmac('sha256', secret).update(`${versionedName}\n${expiresAt}\n${content}`).digest('base64url');
 
-/**
- * The signed wire value `<content>.<expiresAt>.<mac>`, in every mode: which cookie it is, what it holds and until when
- * are all covered, so a value handed out for one purpose, or kept past its max age, reads as nothing.
- */
+/** `<content>.<expiresAt>.<mac>` in every mode: the value opens only as this cookie and only before its max age. */
 export const sealAuthCookie = (name: CookieName, content: string, maxAgeSeconds: number) => {
   const versionedName = versionedCookieName(name);
-  // Whole seconds: the expiry sits between dots in the sealed value, so a fraction would read back as another number.
+  // Whole seconds: a fraction adds a dot to the sealed value and reads back as another number.
   const expiresAt = Math.floor(Date.now() / 1000 + maxAgeSeconds);
   return `${content}.${expiresAt}.${cookieMac(cookieSecrets[0], versionedName, expiresAt, content)}`;
 };
@@ -84,19 +77,15 @@ const openAuthCookie = (name: CookieName, sealed: string): string | undefined =>
   return macMatches ? content : undefined;
 };
 
-/**
- * The attributes a cookie is set and deleted with. The browser key of embedded sessions lives in another site's frame.
- * SameSite None lets the frame send it; Partitioned (CHIPS) keeps it per top-level site, only where a launch set it.
- * Both need Secure, which a browser also grants plain `http://localhost` in development.
- */
+/** The embedded browser key is sent from a frame on another site. Browsers accept its Secure flag on localhost. */
 const cookieAttributes = (name: CookieName) => {
   if (name === 'embedded-browser-key') return { secure: true, sameSite: 'none', partitioned: true } as const;
   return { secure, sameSite: isLaxCookie(name) ? 'lax' : 'strict' } as const;
 };
 
-/** Sets a signed auth cookie, with the attributes `cookieAttributes` gives its name. */
+/** Sets a signed auth cookie. */
 export const setAuthCookie = (ctx: Context<Env>, name: CookieName, content: string, timeSpan: TimeSpan) => {
-  // A lifetime measured from a stored expiry has milliseconds; the cookie and its seal both take whole seconds.
+  // A lifetime from a stored expiry has milliseconds; the cookie and its seal take whole seconds.
   const maxAge = Math.floor(timeSpan.seconds());
   const options = { path: '/', prefix, httpOnly: true, maxAge, ...cookieAttributes(name) } satisfies CookieOptions;
   setCookie(ctx, versionedCookieName(name), sealAuthCookie(name, content, maxAge), options);
@@ -108,6 +97,6 @@ export const getAuthCookie = (ctx: Context, name: CookieName) => {
   return sealed ? openAuthCookie(name, sealed) : undefined;
 };
 
-/** Deletes an auth cookie: the attributes must mirror the set ones (prefix implies Path=/, Secure, no Domain), or the browser keeps it. */
+/** Deletes an auth cookie; the browser keeps it unless the attributes match the ones it was set with. */
 export const deleteAuthCookie = (ctx: Context, name: CookieName) =>
   deleteCookie(ctx, versionedCookieName(name), { path: '/', prefix, httpOnly: true, ...cookieAttributes(name) });

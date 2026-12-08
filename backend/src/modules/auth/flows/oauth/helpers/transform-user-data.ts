@@ -3,12 +3,12 @@ import slugify from 'slugify';
 import type { GithubUserEmailProps, GithubUserProps } from '#/modules/auth/flows/oauth/helpers/providers';
 import { slugFromEmail } from '#/utils/slug';
 
-/** A provider's profile in the shape a sign-up or connect reads; the address is lower-cased and trimmed. */
+/** A provider's profile, its address lower-cased and trimmed. */
 export type TransformedUser = {
   id: string;
   slug: string;
   email: string;
-  /** Set when the provider hosts the address's mailbox, so its sign-in proves the inbox: a verified flag records a check made once. */
+  /** True when the provider hosts the mailbox: its sign-in proves the inbox, which `emailVerified` alone does not. */
   provesAddress?: boolean;
   name: string;
   emailVerified: boolean;
@@ -16,7 +16,7 @@ export type TransformedUser = {
   familyName: string;
 };
 
-/** The claims a Google or Microsoft sign-in verified, as its client returns them; Microsoft may name the names without an underscore. */
+/** The claims a Google or Microsoft sign-in verified; Microsoft may send the name claims without an underscore. */
 type SocialClaims = Pick<UserInfoResponse, 'sub' | 'name' | 'given_name' | 'family_name' | 'email' | 'email_verified'> & {
   /** The Google Workspace domain of the account; absent for a consumer account. */
   hd?: JsonValue;
@@ -39,7 +39,7 @@ export const transformSocialUserData = (user: SocialClaims): TransformedUser => 
     id: user.sub,
     slug: slugFromEmail(normalizedEmail),
     email: normalizedEmail,
-    // Google hosts Gmail and Workspace (`hd`) mailboxes; for any other address its flag dates from the account's creation.
+    // Google hosts Gmail and Workspace (`hd`) mailboxes; for other addresses its flag dates from account creation.
     provesAddress: emailVerified && (normalizedEmail.endsWith('@gmail.com') || !!user.hd),
     name,
     emailVerified,
@@ -68,7 +68,6 @@ export const transformGithubUserData = (user: GithubUserProps, emails: GithubUse
   };
 };
 
-/** GitHub has one name string: the first word is the given name, everything after it the family name ("de Vries"). */
 const splitFullName = (name: string) => {
   const [givenName = '', ...rest] = name.trim().split(/\s+/);
   return { givenName, familyName: rest.join(' ') };

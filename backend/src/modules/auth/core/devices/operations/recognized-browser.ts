@@ -5,13 +5,11 @@ import { findDevicesByEmail } from '#/modules/auth/core/devices/devices-queries'
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
 
-/** Device rows are read on the base pool, whatever the route's context holds. */
+/** Device rows are read on the base pool, regardless of the route's `ctx.var.db`. */
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Whether this browser has signed in to the account that holds `email`: it carries the signed device-id cookie that
- * sign-in sets, and the account has a devices row for it. Only such a browser learns that the address has an account.
- * Without the cookie nothing is looked up.
+ * Whether this browser signed in to the account of `email` before; only such a browser learns the account exists.
  * @param email - The normalized address.
  */
 export const isRecognizedBrowser = async (ctx: Context<Env>, email: string): Promise<boolean> => {

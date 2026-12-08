@@ -9,7 +9,7 @@ import {
   providerDeadline,
 } from '#/modules/auth/flows/oauth/helpers/code-flow';
 
-/** Thrown when the provider rejects the authorization response or code exchange (bad, expired, or replayed code). */
+/** Thrown when the provider refuses the code, or its response or tokens fail verification. */
 export class OAuthCodeExchangeError extends Error {
   constructor(cause: Error) {
     super(cause.message, { cause });
@@ -17,14 +17,14 @@ export class OAuthCodeExchangeError extends Error {
   }
 }
 
-/** What a code exchange yields: the access token and, for an OIDC provider, the claims of the sign-in. */
+/** What a code exchange yields; `claims` only for an OIDC provider. */
 export interface ProviderGrant {
   accessToken: string;
   /** The userinfo claims with the id_token's over them, so the subject and the address are the id_token's. */
   claims?: oauth.UserInfoResponse;
 }
 
-/** Per-flow values minted at initiation and echoed back on the callback via the state cookie; only an OIDC provider takes a nonce. */
+/** Per-flow values minted at the start and kept in the state cookie; only an OIDC provider takes a nonce. */
 export type OAuthFlowContext = { codeVerifier: string; nonce?: string };
 
 type ProviderSetup = {
@@ -38,10 +38,7 @@ type ProviderSetup = {
   resolveIssuerFromIdToken?: boolean;
 };
 
-/**
- * Resolves the effective Entra ID issuer for multi-tenant sign-in: 'common', 'organizations' and 'consumers' are not real issuers, since
- * the id_token `iss` claim embeds the user's tenant id. Claim and signature validation run against the resolved issuer.
- */
+/** Entra's multi-tenant aliases are not real issuers: the id_token's `iss` embeds the user's tenant id. */
 const resolveEntraIssuer = async (response: Response, as: oauth.AuthorizationServer): Promise<oauth.AuthorizationServer> => {
   const body = (await response
     .clone()
@@ -58,31 +55,25 @@ const resolveEntraIssuer = async (response: Response, as: oauth.AuthorizationSer
   }
 };
 
-/** Creates a per-provider OAuth client: authorization-URL building and code exchange on `oauth4webapi`. */
 const createProviderClient = ({ as, clientId, clientSecret, redirectUri, oidc, resolveIssuerFromIdToken }: ProviderSetup) => {
   const client: oauth.Client = { client_id: clientId };
 
   return {
     /** False without a client id and secret in the environment: the provider would refuse the round trip. */
     configured: Boolean(clientId && clientSecret),
-    /** An OIDC provider: its round trip carries a nonce, which the id_token must echo. */
+    /** True for an OIDC provider, whose round trip carries a nonce that the id_token must echo. */
     oidc,
 
-    /** Builds the provider authorization URL with state, scopes, the PKCE challenge and, for an OIDC provider, the nonce. */
     createAuthorizationURL(state: string, scopes: string[], { codeVerifier, nonce }: OAuthFlowContext): Promise<URL> {
       return authorizationUrl(as.authorization_endpoint, { clientId, redirectUri, scopes, state, codeVerifier, nonce });
     },
 
-    /**
-     * Exchanges the authorization code for tokens with the PKCE verifier. OIDC providers also get id_token claim
-     * validation, `nonce` binding and a signature check against the provider JWKS, then userinfo, refused unless its
-     * `sub` is the id_token's (OIDC Core §5.3.2).
-     */
+    /** Exchanges the code; OIDC userinfo is refused unless its `sub` is the id_token's (OIDC Core 5.3.2). */
     async validateAuthorizationCode(response: AuthorizationResponse, { codeVerifier, nonce }: OAuthFlowContext): Promise<ProviderGrant> {
       try {
-        // Created lazily: ClientSecretPost rejects empty secrets, which can be absent at module load (CI openapi generation, deployments without this provider)
+        // Created lazily: `ClientSecretPost` rejects an empty secret, which a deployment without this provider has.
         const clientAuth = oauth.ClientSecretPost(clientSecret);
-        // A multi-tenant alias learns its tenant's issuer from the id_token: its response `iss` is compared once that is known.
+        // A multi-tenant alias learns its issuer from the id_token: the callback's `iss` is checked after the exchange.
         const params = authorizationResponseParams({ ...response, iss: resolveIssuerFromIdToken ? undefined : response.iss });
         const callbackParams = oauth.validateAuthResponse(as, client, params, response.state);
         const tokenResponse = await oauth.authorizationCodeGrantRequest(as, client, clientAuth, callbackParams, redirectUri, codeVerifier, {
@@ -143,7 +134,6 @@ export const googleAuth = createProviderClient({
   oidc: true,
 });
 
-// Use 'common' if no tenant is specified; 'common'/'organizations'/'consumers' are multi-tenant aliases
 const entraTenant = env.MICROSOFT_TENANT_ID || 'common';
 const entraIsMultiTenant = ['common', 'organizations', 'consumers'].includes(entraTenant);
 

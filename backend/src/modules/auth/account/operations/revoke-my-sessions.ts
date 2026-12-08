@@ -4,10 +4,7 @@ import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-s
 import { requireStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
 
 /**
- * Revokes the user's own sessions by id. Revoking the session behind this request is a sign-out and needs nothing
- * more; ending any other session needs this one stepped up for `account`, so a copied cookie cannot end each new
- * sign-in of the owner. Rows stay for the sessions list; connections bound to them close through `revokeSessions`.
- * Ids of sessions the user does not hold, or that ended already, come back rejected.
+ * Revokes the user's own sessions; a step-up for other sessions keeps a copied cookie from ending each new sign-in.
  * @throws AppError 403 `step_up_required` when other ids are named and this session is not stepped up.
  */
 export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {

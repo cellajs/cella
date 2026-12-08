@@ -10,14 +10,7 @@ import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
-/**
- * Why the last member import of a context stopped short, in fixed words: the connection holds no key that decrypts for
- * its row and must register again, the app refused an address the platform names, the platform refused the scope, the
- * token or the member list, the import failed and is tried again or was tried for the last time, the platform listed
- * more people than an import reads, it listed rows the app cannot read (`unreadable_members`), the tenant's member
- * limit left people out, the app's role mapping gave some people no role and left them out (`no_role`), or the
- * connection, the tenant or the channel is not active.
- */
+/** Why the last member import of a context stopped short. */
 export const ltiImportIssues = [
   'register_again',
   'address_refused',
@@ -34,12 +27,7 @@ export const ltiImportIssues = [
 ] as const;
 export type LtiImportIssue = (typeof ltiImportIssues)[number];
 
-/**
- * An LTI context of a platform, such as a course, and the channel it became: one row per tenant, issuer and context, written by
- * the launch that maps it and by the member import that reads its people. A new registration of the same platform in
- * the tenant takes the row over: its launches find the channel again. It goes with its channel (the organization
- * foreign key and the channel id columns below it). A tenant table read through queries, outside RLS like memberships.
- */
+/** An LTI context of a platform and the channel it maps to; a tenant table outside RLS, like memberships. */
 export const ltiContextsTable = snakeCase.table(
   'lti_contexts',
   {
@@ -58,7 +46,7 @@ export const ltiContextsTable = snakeCase.table(
     title: varchar({ length: maxLength.field }),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
-    /** Where the platform lists the context's members (NRPS), from the last launch that named one the app trusts; null before. */
+    /** The context's NRPS member list address, from the last launch that named a trusted address; null before. */
     membershipsUrl: varchar({ length: maxLength.url }),
     /** When the last member import ran; null before the first. */
     importRanAt: isoTimestamp(),
@@ -70,7 +58,7 @@ export const ltiContextsTable = snakeCase.table(
     ...auditColumns(),
   },
   (table) => [
-    // LTI Core 1.3 (5.4.1) recommends a context id unique per issuer, which keeps a context under two deployments one channel.
+    // Unique per issuer (LTI Core 1.3, 5.4.1): a context under two deployments maps to one channel.
     uniqueIndex('lti_contexts_tenant_id_issuer_context_id_idx').on(table.tenantId, table.issuer, table.contextId),
     index('lti_contexts_connection_id_idx').on(table.connectionId),
     index('lti_contexts_channel_id_idx').on(table.channelId),
@@ -84,11 +72,8 @@ export type LtiContextModel = typeof ltiContextsTable.$inferSelect;
 export type InsertLtiContextModel = typeof ltiContextsTable.$inferInsert;
 
 /**
- * The memberships an LTI context gave: the seat and the channel's membership a launch or an import of the context
- * made, and one another context gave that this one admits too. A membership with no row, such as one given by an
- * invitation or a parent's that came along, is never ended by a list. A row goes with its context or its membership.
- * `updatedAt`, or `createdAt` before a second write, is when a launch or an import of the context last admitted the
- * person: a complete read ends only the rows not written since it began.
+ * The memberships an LTI context gave; a membership without a row here is never ended by a member list.
+ * `updatedAt` (else `createdAt`) is the last admission: a complete read ends only rows admitted before it began.
  */
 export const ltiContextMembershipsTable = snakeCase.table(
   'lti_context_memberships',
@@ -99,10 +84,7 @@ export const ltiContextMembershipsTable = snakeCase.table(
     membershipId: uuid()
       .notNull()
       .references(() => membershipsTable.id, { onDelete: 'cascade' }),
-    /**
-     * An import of the context's member list admitted the person: only then may a later list end the membership. A
-     * launch alone leaves it false, as for someone who may change the channel without being a member the list names.
-     */
+    /** True once an import of the member list admitted the person: only then may a later list end the membership. */
     listed: boolean().notNull().default(false),
     ...auditColumns(),
   },

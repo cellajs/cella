@@ -8,8 +8,8 @@ import type { StepUpProof } from '#/modules/auth/core/strategies';
 import { newHashedToken } from '#/utils/hash-token';
 
 /**
- * Stamps this request's session stepped up by `via` and hands this browser the step-up cookie the stamp counts with,
- * for the step-up window: a copy of the session cookie made before the proof lacks it.
+ * Stamps this request's session stepped up by `via` and sets the step-up cookie the stamp counts with.
+ * A copy of the session cookie made before the proof lacks the step-up cookie.
  * @returns Whether the session was stamped; false once it ended.
  */
 export const stampStepUp = async (ctx: Context<Env>, via: StepUpProof): Promise<boolean> => {

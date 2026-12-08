@@ -9,15 +9,15 @@ import { bundleRequestRefused, bundleStateRefused, bundleUnavailable } from '#/m
 import { bundleVolumeFileName } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
 
-/** Long enough to start the download; a browser that needs it again asks again. */
+/** Long enough to start the download; a browser that needs the link again asks for a new one. */
 const downloadLinkSeconds = 5 * 60;
 
 /**
- * Signs a link to one volume's zip of a ready bundle, which saves under the bundle's name and the volume number, and
- * records the download as a security event.
- * @throws AppError 404 for a bundle that is not the caller's; 409 `bundle_state` unless it is ready, and past its
- * `expiresAt` though the nightly expiry has not ended it yet; 400 `invalid_request` for a volume it does not have; 503
- * `bundle_unavailable` without object storage keys.
+ * Signs a link to one volume's zip of a ready bundle.
+ * @throws AppError 404 for a bundle that is not the caller's.
+ * @throws AppError 409 `bundle_state` for a bundle not ready, or past `expiresAt` while the nightly expiry has not run.
+ * @throws AppError 400 `invalid_request` for a volume the bundle does not have.
+ * @throws AppError 503 `bundle_unavailable` without object storage keys.
  */
 export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volume }: z.infer<typeof bundleDownloadBodySchema>) {
   if (!isObjectStorageConfigured()) throw bundleUnavailable();

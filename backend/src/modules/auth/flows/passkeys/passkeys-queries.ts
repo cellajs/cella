@@ -5,7 +5,7 @@ import { type InsertPasskeyModel, passkeysTable } from '#/modules/auth/flows/pas
 import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
-/** Every column but the credential, its counter and the portability columns an export reads: what a response carries of a passkey. */
+/** Columns a response carries of a passkey: not the credential, its counter or the columns an export reads. */
 const {
   credentialId: _credentialId,
   publicKey: _publicKey,
@@ -19,14 +19,14 @@ const {
   ...passkeyColumns
 } = getColumns(passkeysTable);
 
-/** The credential ids of the user's passkeys and their transports, which a challenge for the user names to the browser. */
+/** Credential ids and transports of the user's passkeys. */
 export const findPasskeyCredentialsByUser = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db
     .select({ credentialId: passkeysTable.credentialId, transports: passkeysTable.transports })
     .from(passkeysTable)
     .where(eq(passkeysTable.userId, userId));
 
-/** The user's passkeys as a response carries them ({@link passkeyColumns}), for the account page. */
+/** The user's passkeys as a response carries them. */
 export const findPasskeysByUser = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db.select(passkeyColumns).from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
@@ -36,7 +36,7 @@ interface FindPasskeyByCredentialIdOpts {
   userId?: string;
 }
 
-/** The passkey a credential id names, public key and counter included: for verifying an assertion, never for a response. */
+/** The passkey a credential id names, public key and counter included: never for a response. */
 export const findPasskeyByCredentialId = async (ctx: DbContext, { credentialId, userId }: FindPasskeyByCredentialIdOpts) => {
   const [passkey] = await ctx.var.db
     .select()
@@ -46,10 +46,7 @@ export const findPasskeyByCredentialId = async (ctx: DbContext, { credentialId, 
   return passkey;
 };
 
-/**
- * Stores a passkey and returns it as a response carries it ({@link passkeyColumns}); undefined when its credential id is
- * registered already, to this account or another.
- */
+/** Stores a passkey, returning its response columns; undefined when any account holds its credential id. */
 export const insertPasskey = async (ctx: DbContext, { values }: { values: InsertPasskeyModel }) => {
   const [newPasskey] = await ctx.var.db
     .insert(passkeysTable)
@@ -62,14 +59,13 @@ export const insertPasskey = async (ctx: DbContext, { values }: { values: Insert
 interface UpdatePasskeyCounterOpts {
   id: string;
   counter: number;
-  /** The handle the authenticator holds for the credential, as its assertion reports it; fills a passkey registered before handles were stored. */
+  /** The handle the assertion reports; stored only when the passkey has none. */
   userHandle?: string;
 }
 
 /**
- * Stores the new signature counter, and the moment of this use, only while the stored counter is still lower (or both
- * are 0, for an authenticator without a counter); undefined otherwise, so of two copies of one authenticator answering
- * at once, one fails. A handle the assertion reports is kept when none was stored.
+ * Stores the counter and the moment of use only when the counter advances or stays 0; undefined otherwise.
+ * Of two copies of one authenticator answering at once, one fails.
  */
 export const updatePasskeyCounter = async (ctx: DbContext, { id, counter, userHandle }: UpdatePasskeyCounterOpts) => {
   const counterAdvances = counter > 0 ? lt(passkeysTable.counter, counter) : eq(passkeysTable.counter, 0);
@@ -81,7 +77,7 @@ export const updatePasskeyCounter = async (ctx: DbContext, { id, counter, userHa
   return stored;
 };
 
-/** Deletes every passkey of the user, for an administrator's recovery; the number removed. */
+/** Deletes every passkey of the user; returns the number removed. */
 export const deletePasskeysByUser = async (ctx: DbContext, { userId }: { userId: string }) => {
   const deleted = await ctx.var.db.delete(passkeysTable).where(eq(passkeysTable.userId, userId)).returning({ id: passkeysTable.id });
   return deleted.length;

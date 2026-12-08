@@ -4,10 +4,7 @@ import { federationKeys } from '#/modules/auth/core/federations/federation-keys'
 import { isFederationKey } from '#/modules/auth/core/federations/federations';
 import { maxLength } from '#/schemas';
 
-/**
- * A federation key of this app's config, bounded before the lookup. With `type` set the docs show the metadata alone: a
- * string and, when the app declares federations, their enum.
- */
+/** A federation key of the app's config; `type` keeps the docs to a string and the enum of declared federations. */
 export const federationKeySchema = z
   .string()
   .max(maxLength.field)

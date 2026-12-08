@@ -11,8 +11,7 @@ import { findOpenableMagicLink, holdMagicLinkOutsideItsBrowser, readHeldMagicLin
 import { claimMagicLinkHolder } from '#/modules/auth/flows/magic/operations/magic-sign-up';
 import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magic-link';
 
-// What opening a magic link does. Only a magic link belongs to a sign-in method: the method's switch is checked here,
-// per token kind.
+// Of the link kinds, only `magic` belongs to a sign-in method: its handler checks the method's switch.
 registerLinkHandler('magic', async (ctx, rawToken) => {
   requireSwitchOn({ strategy: 'magic' });
   const held = await holdMagicLinkOutsideItsBrowser(ctx, rawToken);

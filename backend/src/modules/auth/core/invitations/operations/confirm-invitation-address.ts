@@ -11,12 +11,11 @@ import { log } from '#/utils/logger';
 import { invitationAddressEmail } from '../../../../../../emails';
 
 /**
- * Mails the invited address a new link to the invitation, linked to the signed-in account, for an account that does not
- * hold that address. The new link replaces every older one, so a link forwarded earlier stops working. Opened by this
- * account, it lets `acceptInvitationTokenOp` accept the invitation; the address stays off the account.
- * @throws AppError 403 `anonymous_account` for an account without a proven address, which binds no invitation; 409
- *   `user_mismatch` for a token linked to another account or an address another account holds, 400 `invalid_request`
- *   when the account holds the address already, 404 `not_found` for an invitation no longer pending.
+ * Mails the invited address a new invitation link linked to the signed-in account; every older link stops working.
+ * @throws AppError 403 `anonymous_account` for an account without a proven address, which binds no invitation.
+ * @throws AppError 409 `user_mismatch` for a token linked to another account or an address another account holds.
+ * @throws AppError 400 `invalid_request` when the account holds the address already.
+ * @throws AppError 404 `not_found` for an invitation no longer pending.
  */
 export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: TokenRecord) {
   const { invitationId, email, userId, createdBy } = tokenRecord;
@@ -32,7 +31,7 @@ export async function confirmInvitationAddressOp(ctx: UserContext, tokenRecord: 
   const reissued = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
 
-    // The locked row is the invitation's anchor: a concurrent answer, rejection or resend waits for this one.
+    // The row lock makes a concurrent answer, rejection or resend of the invitation wait for this transaction.
     const invitation = await findPendingInvitation(txCtx, { id: invitationId, forUpdate: true });
     if (!invitation) return null;
 

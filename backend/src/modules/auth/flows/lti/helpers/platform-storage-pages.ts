@@ -8,36 +8,25 @@ import { anyFrameAncestor, protocolPage, refusalPage } from '#/lib/protocol-page
 /** Where the launch page posts the launch and the stored value, same-origin. */
 const ltiFinishUrl = () => `${appConfig.backendAuthUrl}/lti/finish`;
 
-/**
- * Where a login keeps its value and a launch reads it back: the frame's own `sessionStorage` first, then platform
- * storage (1EdTech LTI postMessage Storage, draft 0.1, with the OIDC login profile), one `lti.put_data` or
- * `lti.get_data` to the frame `lti_storage_target` names, at the origin of the platform's authorization endpoint,
- * which alone may answer.
- */
+/** A put or get of the launch value: `sessionStorage` first, then platform storage (LTI postMessage Storage 0.1). */
 export interface StorageExchange {
   subject: 'lti.put_data' | 'lti.get_data';
   /** `_parent`, or the name of a frame of the parent; absent when the platform named none. */
   target?: string;
-  /** The origin of the platform's authorization endpoint: the message goes there, and only an answer from there counts. */
+  /** The authorization endpoint's origin: the only origin the message goes to and takes an answer from. */
   origin: string;
-  /** The origin of the platform's own pages its connection recorded, when it did: Canvas frames the LTI tool there. */
+  /** The platform's page origin, when the connection recorded it; Canvas frames the LTI tool from that origin. */
   pageOrigin?: string;
   key: string;
   /** The value to put; absent for a get. */
   value?: string;
   /** For a put: where the browser goes once the platform stored the value. */
   next?: string;
-  /** For a get: the fields the page posts to `ltiFinishUrl` with the value it read back, as `storage_value`. */
+  /** For a get: the fields the page posts to `ltiFinishUrl`, beside the read value in `storage_value`. */
   fields?: Record<string, string>;
 }
 
-/**
- * Outside a frame it shows the unframed text and does nothing else. In a frame it keeps or reads the value in the
- * frame's own `sessionStorage` first: a put holds once it reads back, and a get takes the value out. Where that keeps
- * nothing, it sends the platform storage message and waits for its `.response` from the platform's origin with the
- * same `message_id`. A put then moves on to `next`; a get posts the form with the value. No frame to ask, an error
- * answer, a wrong key or no answer within ten seconds shows the refusal text.
- */
+/** Outside a frame the script only shows the unframed text. */
 const storageScript = `const output = document.getElementById('status');
 const data = JSON.parse(output.dataset.exchange);
 const put = data.value !== undefined;
@@ -90,11 +79,7 @@ else {
   else platformStorage();
 }`;
 
-/**
- * The login page, which keeps the nonce's value, or the launch page, which reads it back (`storageScript`). Only the
- * connection's own platform may frame it, from its authorization origin and its page origin: a page another
- * connection's platform frames from could otherwise run this platform's launch inside itself.
- */
+/** The login or launch storage page, which only the connection's own platform may frame. */
 export const storagePage = (ctx: Context<Env>, exchange: StorageExchange) => {
   const data = JSON.stringify({
     ...exchange,
@@ -115,8 +100,5 @@ export const storagePage = (ctx: Context<Env>, exchange: StorageExchange) => {
   return protocolPage(ctx, { body, script: storageScript, frameAncestors, formAction: "'self'" });
 };
 
-/**
- * A refused launch step: the error's translated title and text. Any platform may frame it, one the app no longer knows
- * too: it holds no script, form or session, and an unknown issuer would get the same page anywhere.
- */
+/** A refused launch step's page, which any platform may frame: it holds no script, form or session. */
 export const launchStepRefusalPage = (ctx: Context<Env>, err: unknown) => refusalPage(ctx, err, anyFrameAncestor);

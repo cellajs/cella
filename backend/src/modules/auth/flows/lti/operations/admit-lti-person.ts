@@ -26,11 +26,8 @@ import { capFederationRole, roleCells } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 /**
- * Refuses an organization role that a membership of a channel below the organization brings along, when it is
- * elevated or grants anything at the organization on `user` or on a channel type below it: a launch there opens that
- * channel and nothing else of the organization. A product homed at the organization itself is not judged: that stays
- * the app's choice. The API runs it at boot with `lti` on, and a template test runs it when a mode of the app turns
- * `lti` on.
+ * Refuses a brought-along organization role that is elevated or grants anything on `user` or on the channels below.
+ * A launch in a channel below the organization opens that channel and nothing else of the organization.
  * @throws Error naming the channel type, its role, the organization role and each cell that grants.
  */
 export const validateBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
@@ -53,20 +50,16 @@ export const validateBroughtAlongRolesOpenNothing = (entityHierarchy: EntityHier
   }
 };
 
-/** A person's organization membership, when they hold a seat. */
+/** A person's organization membership. */
 type Seat = Pick<MembershipModel, 'id' | 'role' | 'broughtAlong'>;
 
-/** Who a platform names, as the connection's tenant knows them: its `lti` identity and its organization seat. */
 interface LtiPersonOpts {
   connection: LtiConnection;
   organization: OrganizationModel;
   person: LtiPerson;
 }
 
-/**
- * The `lti` identity of a person a platform names (the connection's tenant, the platform's issuer and `sub`), under the
- * lock that a launch and an import of them both take, and their seat in the organization.
- */
+/** Reads a person's `lti` identity and seat under the lock that a launch and an import of them both take. */
 const lockLtiPerson = async (ctx: DbContext, { connection, organization, person }: LtiPersonOpts) => {
   const key = { kind: 'lti', tenantId: connection.tenantId, provider: connection.issuer, subject: person.sub } as const;
   await lockIdentityKey(ctx, key);
@@ -77,10 +70,6 @@ const lockLtiPerson = async (ctx: DbContext, { connection, organization, person 
 
 type LtiIdentity = NonNullable<Awaited<ReturnType<typeof lockLtiPerson>>['identity']>;
 
-/**
- * Keeps the email the platform released on the identity while the app asks for one (`ltiKeptEmail`), else clears it,
- * records a launch's sign-in there, the proof that verifies it, and names the account.
- */
 const updateLtiPerson = async (
   ctx: DbContext,
   identity: LtiIdentity,
@@ -97,13 +86,12 @@ interface AdmitLtiPersonOpts extends LtiPersonOpts {
   memberQuota: RestrictionCap;
   /** When a launch signed the person in; absent for an import. */
   signedInAt?: string;
-  /** Who names an account (`nameLtiAccount`): the connection's service account for an import, the person for a launch. */
+  /** Who writes the account's name: the connection's service account for an import; defaults to the person. */
   by?: ActorId;
 }
 
 /**
- * The account of a person a platform names, found by their `lti` identity (`lockLtiPerson`) or made
- * (`createLtiAccount`). A person who holds no seat needs a free one under the tenant's member limit (`hasFreeSeats`).
+ * Finds or creates the account of a person a platform names, by their `lti` identity.
  * @returns The account and its seat; undefined when the person needs a seat and none is left, with nothing written.
  */
 export const admitLtiPerson = async (
@@ -118,9 +106,7 @@ export const admitLtiPerson = async (
 };
 
 /**
- * The account of a person the tenant's tie to the platform knows as a member of the organization: an `lti` identity of
- * the tenant and issuer, from an earlier launch in a context or an import, whose account holds a seat. A launch without
- * a context signs only them in: it records the sign-in and writes no membership, role or seat.
+ * Signs in a person whose `lti` identity's account holds a seat, writing no membership, role or seat.
  * @returns The account; undefined for anyone else, with nothing written.
  */
 export const signInKnownLtiMember = async (ctx: DbContext, opts: LtiPersonOpts & { signedInAt: string }) => {
@@ -130,11 +116,7 @@ export const signInKnownLtiMember = async (ctx: DbContext, opts: LtiPersonOpts &
   return identity.userId;
 };
 
-/**
- * The role the app-owned `ltiContextRole` maps a person to in a channel of `channelType`, null for none. An answer that
- * is no role of that type, such as a course role's name for the organization, gives its least privileged role and a
- * warning.
- */
+/** An answer of `ltiContextRole` that is no role of `channelType` falls back to that type's least privileged role. */
 export const ltiRoleIn = (channelType: ChannelEntityType, facts: Omit<LtiRoleFacts, 'channelType'>): MembershipModel['role'] | null => {
   const role = ltiContextRole({ ...facts, channelType });
   if (role === null) return null;
@@ -146,7 +128,7 @@ export const ltiRoleIn = (channelType: ChannelEntityType, facts: Omit<LtiRoleFac
 
 interface ApplyLtiRoleOpts {
   organization: OrganizationModel;
-  /** The context's row: it records the memberships it gives (`recordLtiContextMemberships`). */
+  /** The context's row, which records the memberships the context gives. */
   contextId: string;
   /** True for an import, whose list holds the person; false for a launch. */
   listed: boolean;
@@ -160,16 +142,9 @@ interface ApplyLtiRoleOpts {
 }
 
 /**
- * Gives a person the role a launch or an import maps them to in the context's channel, and records the seat and the
- * channel's membership as the context's where it made them or a context recorded them. A parent membership the
- * channel's brings along gets no record: it ends with the last membership under it that brings it along
- * (`endBroughtAlongMemberships`). A launch or an import of the parent's own context takes it over at any role: it
- * clears the mark and records the row as the context's. A role in a channel below the organization
- * follows the platform up and down. An organization role only goes up, and never to one that administers anything
- * (`capFederationRole`): a platform's administrator administers the platform, not this organization. A person without
- * a seat is seated first at such a role: the channel's membership then brings along no organization membership above
- * it. The menu parent's membership it brings along is lowered the same way: a context gives its own channel to manage,
- * and none above it.
+ * Gives a person their mapped role in the context's channel and records the memberships the context gives.
+ * An organization role only goes up, and never to a role that administers anything in the organization.
+ * A person without a seat is seated first: the channel's membership then brings along no organization membership.
  */
 export const applyLtiRole = async (ctx: DbContext, { organization, contextId, listed, channel, userId, seat, role, by }: ApplyLtiRoleOpts) => {
   const organizationRole = capFederationRole(

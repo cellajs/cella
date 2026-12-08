@@ -6,9 +6,8 @@ import { findConnectionById, findKeyedLtiConnectionIds, lockConnection, updateCo
 import { log } from '#/utils/logger';
 
 /**
- * Takes one LTI connection's keys a rotation step on when one is due, written as the connection's service account. The
- * row stays locked from its read to its write: of two rotations at once, the second reads what the first wrote and
- * finds no step due. A next key, once published, is never replaced.
+ * Rotates one LTI connection's keys when a step is due, with the row locked from read to write.
+ * A published next key is never replaced: of two rotations at once, the second finds no step due.
  */
 const rotateConnectionKeys = (id: string) =>
   baseDb.transaction(async (tx) => {
@@ -24,7 +23,7 @@ const rotateConnectionKeys = (id: string) =>
     log.info('LTI connection keys rotated', { connectionId: id });
   });
 
-/** The key rotation of every registered LTI connection, a cron job: a connection whose step fails is logged, and the others go on. */
+/** Rotates the keys of every registered LTI connection; a connection whose rotation fails is logged, the rest go on. */
 export async function rotateLtiConnectionKeys() {
   for (const id of await findKeyedLtiConnectionIds({ var: { db: baseDb } })) {
     await rotateConnectionKeys(id).catch((err: unknown) => log.error('LTI connection key rotation failed', { connectionId: id, err }));

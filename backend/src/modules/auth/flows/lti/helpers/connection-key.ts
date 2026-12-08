@@ -10,17 +10,13 @@ const alg = 'RS256';
 /** How old a connection's newest key grows before a rotation publishes the next key beside it. */
 export const keyRotationPeriod = new TimeSpan(90, 'd');
 
-/**
- * How long a next key is published before it signs, and how long the key it replaces stays published once it signs:
- * far beyond the five minutes the key set lets a platform keep it, and the import that signs with the key it read at
- * its start.
- */
+/** How long a next key is published before it signs, and the old key after: far beyond the 5-minute key set cache. */
 export const keyOverlap = new TimeSpan(7, 'd');
 
-/** A purpose per connection: a private key copied onto another row fails to decrypt there, and that row holds no key. */
+/** Per connection: a private key copied onto another row fails to decrypt and reads as no key. */
 const encryptionPurpose = (connectionId: string) => `lti-connection-key:${connectionId}`;
 
-/** One key of a connection: its private JWK with `kid`, `alg` and `use`, and the moment it was minted and published. */
+/** A private JWK with `kid`, `alg` and `use`, minted and published at `mintedAt`. */
 interface ConnectionKey {
   jwk: JWK;
   /** An ISO 8601 moment in UTC. */
@@ -37,17 +33,10 @@ const newKey = async (): Promise<ConnectionKey> => {
 
 const encryptKeys = (connectionId: string, keys: ConnectionKey[]) => encryptData(JSON.stringify(keys), encryptionPurpose(connectionId));
 
-/**
- * A new RS256 key pair for the LTI connection `connectionId`, encrypted as `connections.privateJwk` holds its keys.
- * Each connection signs with its own key: a platform verifies the app's client assertions against the key set of that
- * registration alone.
- */
+/** A new RS256 key, encrypted for `connections.privateJwk`; each connection signs with its own key. */
 export const mintConnectionKey = async (connectionId: string) => encryptKeys(connectionId, [await newKey()]);
 
-/**
- * The keys a connection holds, oldest first: one, and two during a rotation. Empty for keys that do not decrypt for its
- * row, which is logged as an error once per read: a changed encryption key in the configuration also causes it.
- */
+/** A connection's keys, oldest first; empty, with an error logged, when they fail to decrypt for its row. */
 const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
   if (!privateJwk) return [];
   try {
@@ -60,16 +49,13 @@ const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
 
 const ageMs = ({ mintedAt }: ConnectionKey) => Date.now() - Date.parse(mintedAt);
 
-/** The public halves of a connection's keys, as its key set serves them; empty for a connection without keys that decrypt. */
+/** The public halves of a connection's keys, for its key set; empty when no key decrypts. */
 export const connectionPublicJwks = (connection: KeyHolder) =>
   keysOf(connection).flatMap(({ jwk: { kty, n, e, kid } }) =>
     kty === 'RSA' && n && e && kid ? [{ kty: 'RSA' as const, n, e, kid, alg: 'RS256' as const, use: 'sig' as const }] : [],
   );
 
-/**
- * The key that signs now, ready to sign RS256, with its `kid`: the newest once it was published for `keyOverlap`,
- * else the oldest, which is a new connection's only key. Null for a connection without keys that decrypt.
- */
+/** The key that signs now: the newest once published for `keyOverlap`, else the oldest; null when no key decrypts. */
 export const connectionSigningKey = async (connection: KeyHolder) => {
   const keys = keysOf(connection);
   const newest = keys.at(-1);
@@ -78,9 +64,8 @@ export const connectionSigningKey = async (connection: KeyHolder) => {
 };
 
 /**
- * A connection's keys one rotation step on, encrypted for its row. The key the newest replaced goes once the newest
- * signed for `keyOverlap`, and a lone key older than `keyRotationPeriod` gets a next key beside it.
- * @returns Null when no step is due, and for a connection without keys that decrypt.
+ * A connection's keys one rotation step on: the replaced key goes once the newest has signed for `keyOverlap`.
+ * @returns Null when no step is due, and when no key decrypts.
  */
 export const rotatedConnectionKeys = async (connection: KeyHolder) => {
   const keys = keysOf(connection);

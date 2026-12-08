@@ -100,8 +100,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     request: { params: bundleParamSchema, body: jsonBody(bundleDownloadBodySchema, { volume: 1 }) },
     responses: { 200: json('Download link', bundleDownloadSchema), ...errors(409) },
   }),
-  // On the collection, the bundle in the query: a custom method at `/{bundleId}` is held to the entity's preconditions, and
-  // the conditional-writes suite asks it to answer a stale If-Match with 412. The webhook has no session and no If-Match.
+  // On the collection: a custom method at `/{bundleId}` answers a stale If-Match with 412, and the webhook sends none.
   notifyBundle: xRoute({
     method: 'post',
     path: '/~notify',

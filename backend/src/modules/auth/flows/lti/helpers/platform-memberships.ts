@@ -11,24 +11,23 @@ import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 
-/** How a member read reaches the platform, and the signal that ends it, within a page too. */
+/** Fetch options of a member read, and a `signal` that aborts the read, also mid-page. */
 export type ReadLtiMembersOptions = PlatformFetchOptions & { signal?: AbortSignal };
 
-/** The members one page asks for (`limit`): a page of long rows stays under the guarded fetch's size cap. */
+/** Page size (`limit`): a page of long rows stays under the guarded fetch's size cap. */
 const membersPageSize = 50;
 
-/** The most pages one import reads. The platform's list goes on unread past it. */
+/** The most pages one import reads; the platform's later pages stay unread. */
 export const maxMembersPages = 40;
 
-/** The most people one import reads: a platform may answer a page with more members than it asked for. */
+/** The most people one import reads: a platform may answer a page with more members than `limit` asks for. */
 const maxMembers = maxMembersPages * membersPageSize;
 
 /** How long a client assertion is good for: one token request. */
 const assertionLifetimeSeconds = 60;
 
 /**
- * A membership address a verified launch named, or the next page it links to, when the app reads it: an address the
- * guarded fetch takes, and a next page on the origin and path of the first.
+ * A membership address the guarded fetch takes; a next page must also keep the first page's origin and path.
  * @returns Undefined for any other address.
  */
 const trustedMembershipsUrl = (address: string, first?: URL) => {
@@ -40,15 +39,15 @@ const trustedMembershipsUrl = (address: string, first?: URL) => {
 
 const serviceVersionSchema = z.string().max(maxLength.field);
 
-/** A launch's NRPS claim (Names and Role Provisioning Services 2.0, section 3.6.1.1); a single version reads as a list of one. */
+/** A launch's NRPS claim (NRPS 2.0, section 3.6.1.1); a single version reads as a list of one. */
 const namesRoleServiceSchema = z.object({
   context_memberships_url: z.string().max(maxLength.url),
   service_versions: z.union([serviceVersionSchema, z.array(serviceVersionSchema).max(20)]).optional(),
 });
 
 /**
- * The membership address a verified launch names in its NRPS claim, when the claim offers the version the import
- * reads, or names none, and the guarded fetch takes the address. Only a launch of its connection writes it.
+ * A verified launch's NRPS membership address, when its claim offers the version the import reads or names none.
+ * Only a launch through the context's connection stores the address.
  */
 export const launchMembershipsUrl = (claims: JWTPayload): string | undefined => {
   const claim = namesRoleServiceSchema.safeParse(claims[ltiClaims.namesRoleService]).data;
@@ -62,10 +61,8 @@ const readFailed = (reason: string, connection: LtiConnection) =>
 type SigningKey = NonNullable<Awaited<ReturnType<typeof connectionSigningKey>>>;
 
 /**
- * A client assertion for the connection's registration (`private_key_jwt`), signed with the connection's own key: a
- * platform verifies it against that registration's key set alone. Its audience is what the platform's configuration
- * names, its authorization server, else its token endpoint: an opaque value, never read as an address. It goes as an
- * array of one (Security Framework 1.1, section 4.1.1), which Canvas and Moodle take.
+ * A `private_key_jwt` client assertion; its audience is an opaque value, never read as an address.
+ * The audience goes as an array of one (Security Framework 1.1, section 4.1.1), which Canvas and Moodle take.
  */
 const signClientAssertion = ({ clientId, config }: LtiConnection, { kid, key }: SigningKey) =>
   new SignJWT({})
@@ -91,9 +88,7 @@ const oauthErrorSchema = z.object({ error: z.string().max(maxLength.field) });
 type TokenOutcome = { accessToken: string } | { refusal: LtiImportIssue };
 
 /**
- * A token for the NRPS scope from the connection's token endpoint by `client_credentials`, which names no resource, as
- * LTI tools ask. An OAuth error is the platform's answer and a refusal: `invalid_scope`, the scope not granted, is a
- * normal state.
+ * A `client_credentials` token for the NRPS scope, or a refusal when the platform answers an OAuth error.
  * @throws AppError 400 `outbound_request_failed` for any other answer, and what `guardedFetch` throws.
  */
 const platformToken = async (connection: LtiConnection, signingKey: SigningKey, options: PlatformFetchOptions): Promise<TokenOutcome> => {
@@ -118,17 +113,14 @@ const platformToken = async (connection: LtiConnection, signingKey: SigningKey, 
   return { accessToken: token.access_token };
 };
 
-/**
- * A member of a platform's membership container as the import reads it (NRPS 2.0, section 2.2): the claims a launch
- * reads. A context role by its short name, as NRPS and Sakai send it, reads as its full URI.
- */
+/** A member of a membership container (NRPS 2.0, section 2.2); NRPS and Sakai send a role by its short name. */
 const memberSchema = z.object({
   user_id: ltiIdSchema,
   roles: z
     .array(z.string().max(maxLength.url))
     .max(100)
     .transform((roles) => roles.map(lisRoleUri)),
-  /** NRPS takes a member that names none as `Active`. */
+  /** NRPS reads an absent status as `Active`. */
   status: z.string().max(maxLength.field).optional(),
   name: profileClaim,
   given_name: profileClaim,
@@ -140,7 +132,7 @@ export type LtiMember = z.infer<typeof memberSchema>;
 
 const membershipContainerSchema = z.object({ members: z.array(z.unknown()) });
 
-/** The target of a `Link` header's `rel="next"` (RFC 8288), resolved against the page it came with; undefined without one. */
+/** A `Link` header's `rel="next"` target (RFC 8288), resolved against `page`; undefined without one. */
 const nextLink = (header: string | null, page: URL) => {
   for (const [, target, params] of (header ?? '').matchAll(/<([^>]*)>([^,]*)/g)) {
     const rel = /;\s*rel\s*=\s*"?([^";]*)"?/i.exec(params)?.[1];
@@ -154,7 +146,6 @@ type MembersOutcome = { people: LtiMember[]; issue: 'too_many_members' | 'unread
 /** Whether a membership address asks for part of the list, by role or by resource link (NRPS 2.0, section 2.4.1). */
 export const isFilteredMembershipsUrl = (address: string) => ['role', 'rlid'].some((name) => new URL(address).searchParams.has(name));
 
-/** The pages of a context's membership container from `first`, read with one token of the connection. */
 const readMemberPages = async (
   connection: LtiConnection,
   signingKey: SigningKey,
@@ -176,7 +167,7 @@ const readMemberPages = async (
       signal,
     });
 
-    // A client error is the platform's refusal, such as Sakai's 400 for a missing scope; a timeout or a throttle is not.
+    // A 4xx is the platform's refusal, such as Sakai's 400 for a missing scope; a timeout or a throttle is not.
     if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return { refusal: 'members_refused' };
     const container = response.status === 200 && membershipContainerSchema.safeParse(parseJson(response.text)).data;
     if (!container) throw readFailed('members_page', connection);
@@ -199,17 +190,10 @@ const readMemberPages = async (
 };
 
 /**
- * The members of an LTI context at a platform, read by NRPS 2.0 page by page with one token of the connection, which a
- * client assertion signed with the connection's own key gets. Every request goes through the guarded fetch, and each
- * page lies at the membership address a launch of the connection named (`trustedMembershipsUrl`). A connection whose
- * key does not decrypt signs and sends nothing. A member that fails validation, names a test user or is not active is
- * left out, and a person listed twice counts once. A client error but 408 and 429 is the platform's refusal. The read
- * stops at `maxMembersPages` pages, `maxMembers` people or an aborted `signal`.
- * @returns The people, with `too_many_members` when the platform lists more, else `unreadable_members` when a row
- *   failed validation; or the refusal of the token or the list, `address_refused` for an address the app does not
- *   reach, or `register_again` for a connection whose key does not decrypt.
- * @throws AppError 400 `outbound_request_failed` for an answer that is neither a page nor a refusal, or a platform
- *   that does not answer.
+ * The active members of an LTI context by NRPS 2.0, test users and rows that fail validation left out.
+ * Every request goes through the guarded fetch, to the membership address a launch of the connection named.
+ * @returns The people, with an issue when the read left some out, or the refusal of the key, address, token or list.
+ * @throws AppError 400 `outbound_request_failed` for an answer that is neither a page nor a refusal, or no answer.
  */
 export const readLtiMembers = async (
   connection: LtiConnection,
