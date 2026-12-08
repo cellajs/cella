@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { isRecord } from 'shared/utils/as-record';
 import { AppError } from '#/core/error';
+import { assertListReadThroughBuilders } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
-import { assertListReadThroughBuilders } from '#/permissions/list-read-check';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { seqRangeOf } from '#/utils/seq-range';
 

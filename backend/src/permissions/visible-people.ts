@@ -5,8 +5,7 @@ import { AppError } from '#/core/error';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
+import { readScopeOf, readScopeWhere } from '#/permissions/read-scope';
 
 /**
  * Predicate on `membershipsTable`: the rows the caller may read, in `organizationIds`, else in every organization it
@@ -15,7 +14,7 @@ import { buildCollectionReadWhere } from '#/permissions/row-predicates';
 export const readableMembershipsWhere = (access: Access<ActorBinding>, organizationIds?: string[]): SQL => {
   const bound = 'visitor' in access ? [] : access.memberships.map((membership) => membership.organizationId);
   const clauses = [...new Set(organizationIds ?? bound)].map((organizationId) =>
-    buildCollectionReadWhere(resolveCollectionReadFilter(access, 'user', organizationId), membershipsTable, access, organizationId),
+    readScopeWhere(readScopeOf(access, 'user', organizationId), membershipsTable, 'user', access, organizationId),
   );
   return or(...clauses) ?? sql`false`;
 };

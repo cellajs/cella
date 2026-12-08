@@ -9,7 +9,7 @@ Use when an app needs a new kind of data: a **channel** (a place people join, wi
 roles) or a **product** (content inside a channel). The hierarchy entry does most of the work: from
 it the template derives the id columns, RLS, the CDC publication, the permission rules, counters, live
 updates and the offline queue. Your operations apply those rules through `getValidProduct`, `getValidChannel` and
-the list reads, `readableRowsWhere` and `listReadableChannels`. What you write is the module and a few registrations. Copy the
+the list read, `readableRowsWhere`. What you write is the module and a few registrations. Copy the
 reference module, keep its order of checks, and leave out what the new entity does not need.
 
 ## 1. Settle the design

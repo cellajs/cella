@@ -1,6 +1,6 @@
 import type { Access, ProductEntityType } from 'shared';
 import type { ActorBinding } from '#/core/context';
-import { hasNoReadScope, type ReadRules, resolveCollectionReadFilter } from '#/permissions/collection-scope';
+import { type ReadRules, readScopeOf, readsNothing, readsWholeChannel } from '#/permissions/read-scope';
 import type { StreamCatchupResponse } from '#/schemas/stream-schemas';
 
 /** Catchup disclosure of an organization's frontier: `ok` proves full read coverage, `opaque` allows rows but no number, `forbidden` no route. */
@@ -13,8 +13,8 @@ export function resolveViewReadStatus(
   organizationId: string,
   rules?: ReadRules,
 ): ViewReadStatus {
-  const filter = resolveCollectionReadFilter(access, entityType, organizationId, undefined, rules);
-  // Only an org-wide unconditional read proves the frontier: a grant below the organization or a row condition reads part of it.
-  if (filter.orgWide) return 'ok';
-  return hasNoReadScope(filter) ? 'forbidden' : 'opaque';
+  const scope = readScopeOf(access, entityType, organizationId, rules);
+  // Only a read of the whole organization proves the frontier: a scope below it, home-only or with a row condition reads part of it.
+  if (readsWholeChannel(scope, { organization: organizationId })) return 'ok';
+  return readsNothing(scope) ? 'forbidden' : 'opaque';
 }

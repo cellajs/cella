@@ -4,11 +4,9 @@ import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEnt
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppError } from '#/core/error';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { resolveCollectionReadFilter } from './collection-scope';
-import { buildCollectionReadWhere } from './row-predicates';
+import { productRowsWhere, readScopeOf } from './read-scope';
 
 const seedDb = getSeedDb();
 
@@ -145,11 +143,11 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_app_matrix_rows`);
 });
 
-// The hierarchies only apps declare: intermediate, home-scoped and conditional read scopes arise from them alone.
-describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: compiled SQL ≍ engine', (fixture) => {
+// The hierarchies only apps declare: intermediate, home-only and conditional read scopes arise from them alone.
+describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the scope as SQL ≍ engine', (fixture) => {
   const { hierarchy } = fixture;
 
-  it.each(hierarchy.productTypes)('agrees on every %s row, and a narrowed list never reads more than the engine', async (product) => {
+  it.each(hierarchy.productTypes)('agrees on every %s row', async (product) => {
     const rows = rowsOf(hierarchy, product);
     await seedDb.execute(sql`delete from test_app_matrix_rows`);
     await seedDb.insert(table).values(
@@ -161,7 +159,6 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: comp
       })),
     );
 
-    const parent = hierarchy.getOrderedAncestors(product)[0] ?? 'organization';
     const random = mulberry32(0xa995 + product.length);
 
     for (let i = 0; i < 100; i++) {
@@ -183,29 +180,13 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: comp
         return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, options).can.read;
       });
 
-      const sqlIds = async (requested?: { homeChannelId: string }) => {
-        const filter = resolveCollectionReadFilter(access, product as ProductEntityType, rootId, requested, rules);
-        const where = buildCollectionReadWhere(filter, table, access, rootId);
-        return (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
-      };
+      const scope = readScopeOf(access, product as ProductEntityType, rootId, rules);
+      const where = productRowsWhere(scope, table, product, access, rootId, rules).listed;
+      const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
 
-      expect(await sqlIds(), label).toEqual(engineRows.map(({ id }) => id).sort());
+      expect(sqlIds, label).toEqual(engineRows.map(({ id }) => id).sort());
       // A visitor without a code reads no row, shared or not, of a type with a visitor view or without one.
       if ('visitor' in access) expect(engineRows, label).toEqual([]);
-
-      if (parent === 'organization') continue;
-      for (const homeChannelId of [...idsAt(parent), `${parent}-unknown`]) {
-        const readable = new Set(engineRows.filter((row) => row.chain[parent] === homeChannelId).map(({ id }) => id));
-        // A home channel outside the readable scope answers 404, which reads nothing.
-        const narrowed = await sqlIds({ homeChannelId }).catch((error: unknown) => {
-          if (error instanceof AppError && error.status === 404) return [];
-          throw error;
-        });
-        expect(
-          narrowed.filter((id) => !readable.has(id)),
-          `${label}; narrowed to ${homeChannelId}`,
-        ).toEqual([]);
-      }
     }
   });
 });

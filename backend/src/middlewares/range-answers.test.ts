@@ -12,15 +12,15 @@ const state = vi.hoisted(() => ({ writes: 0 }));
 vi.mock('#/db/tenant-context', async (importOriginal) => ({ ...(await importOriginal<object>()), tenantWriteCount: () => state.writes }));
 
 // Two admins and a member read every row, and an author reads the rows it wrote.
-const filters: Record<string, object> = {
-  admin1: { orgWide: true, scopes: [] },
-  admin2: { orgWide: true, scopes: [] },
-  member: { orgWide: true, scopes: [] },
-  author: { orgWide: false, scopes: [{ channelType: 'organization', channelIds: ['org-1'], condition: 'own' }] },
+const scopes: Record<string, unknown> = {
+  admin1: 'all',
+  admin2: 'all',
+  member: 'all',
+  author: [{ channelType: 'organization', channelIds: new Set(['org-1']), condition: 'own', homeOnly: false }],
 };
-vi.mock('#/permissions/collection-scope', async (importOriginal) => ({
+vi.mock('#/permissions/read-scope', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveCollectionReadFilter: (access: { actorId: string }) => filters[access.actorId],
+  readScopeOf: (access: { actorId: string }) => scopes[access.actorId],
 }));
 
 const adminRole = hierarchy.getMostPrivilegedRole('organization');

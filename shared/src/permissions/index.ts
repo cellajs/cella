@@ -13,7 +13,7 @@ export {
   type PermissionResult,
   scopeAllows,
 } from './check-access.ts';
-export { buildPolicyIndex, type PolicyIndex } from './engine/check.ts';
+export { type ActionScope, buildPolicyIndex, type PolicyIndex, resolveScopes } from './engine/check.ts';
 export { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 export { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
 export type { AccessMembership, AncestorChannelIds, ChannelIdColumns, SubjectForPermission } from './engine/types.ts';

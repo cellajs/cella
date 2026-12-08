@@ -8,7 +8,7 @@ import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 // and to the engine behind it.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { getDecisionsForAccesses } = await import('shared/permissions/engine/resolve-access');
+  const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
   const checkAccessFanout = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
     getDecisionsForAccesses(

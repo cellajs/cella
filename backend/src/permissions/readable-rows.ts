@@ -1,52 +1,71 @@
-import { and, eq, type SQL } from 'drizzle-orm';
-import { appConfig, hierarchy, type ProductEntityType } from 'shared';
+import { and, eq, getColumns, type SQL, sql } from 'drizzle-orm';
+import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { ActorContext, ScopeContext } from '#/core/context';
+import { recordListRead } from '#/core/list-read-check';
 import { bindingColumnOf } from '#/db/binding-columns';
 import { publishedRowsPredicate } from '#/db/utils/published-predicate';
 import { requestScope, requestScopeWhere } from '#/db/utils/request-scope';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
 import { getValidProduct } from '#/permissions/get-valid-product';
-import { recordListRead } from '#/permissions/list-read-check';
-import { buildCollectionReadWhere, buildOwnDraftsWhere } from '#/permissions/row-predicates';
+import { productRowsWhere, readableChannelsWhere, readScopeOf, readsWholeChannel } from '#/permissions/read-scope';
 import { type entityTables, getEntityTable } from '#/tables';
 
 /** A product type's table. */
 export type ProductTable = (typeof entityTables)[ProductEntityType];
 
-/** @throws Error for a table no product type registers: a read builder reads product tables alone. */
-const productTypeOf = (table: ProductTable): ProductEntityType => {
-  const entityType = hierarchy.productTypes.find((type) => getEntityTable(type) === table);
-  if (!entityType) throw new Error('[Permission] A read builder was given a table no product type registers.');
+/** A channel type's table. */
+export type ChannelTable = (typeof entityTables)[ChannelEntityType];
+
+/** The rows of a product table the caller may list, and what it reads beside them. */
+interface ReadableProductRows {
+  /** The request's tenant and organization, the caller's read scope, published rows only and no bound row. */
+  where: SQL;
+  /** The caller's own drafts among the rows the same scope reads, which no list holds: none for a visitor or a table without drafts. */
+  ownDrafts: SQL;
+  /** Whether the caller reads every row of the organization. */
+  orgWide: boolean;
+}
+
+/** @throws Error for a table no product or channel type registers: a read builder reads entity tables alone. */
+const entityTypeOf = (table: ProductTable | ChannelTable): ProductEntityType | ChannelEntityType => {
+  const entityType = [...hierarchy.productTypes, ...hierarchy.channelTypes].find((type) => getEntityTable(type) === table);
+  if (!entityType) throw new Error('[Permission] A read builder was given a table no product or channel type registers.');
   return entityType;
 };
 
 /**
- * The rows of a product table the caller may list in the request's organization, as one predicate: the request's
- * tenant and organization, the caller's read scope, published rows only and no bound row. The type is read off the table,
- * so filter, table and organization never disagree. `orgWide` says the caller reads every row of the organization.
- * `ownDrafts` holds the caller's own drafts among the rows the same scope reads, which no list holds and the engine
- * reads beside it: none for a visitor or a table without drafts.
- * @param requested - Home-channel narrowing from the request (`resolveCollectionReadFilter`).
- * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`; 404 for a requested channel outside the scope.
+ * The rows of an entity table the caller may list, as SQL: what the single-row read (`getValidProduct`,
+ * `getValidChannel`) admits, for every row at once. The type is read off the table, so scope and table never disagree.
+ * A product table reads inside the request's organization, without drafts and bound rows. A channel table reads inside
+ * the request's tenant where the route has one, with the draft channels the caller reads; archived channels are among
+ * them, which a list narrows away itself. Narrow the rows further with conditions of your own beside `where`.
+ * @throws AppError 500 for a product table on a route without `tenantGuard` and `orgGuard`.
  */
-export const readableRowsWhere = (
-  ctx: ScopeContext & AccessContext,
-  table: ProductTable,
-  requested?: { homeChannelId?: string; homeChannelIds?: string[] },
-): { where: SQL; ownDrafts: SQL; orgWide: boolean } => {
-  const entityType = productTypeOf(table);
-  const { organizationId } = requestScope(ctx, entityType);
-  const scopeWhere = requestScopeWhere(ctx, table, entityType);
+export function readableRowsWhere(ctx: ScopeContext & AccessContext, table: ProductTable): ReadableProductRows;
+export function readableRowsWhere(ctx: ScopeContext & AccessContext, table: ChannelTable): { where: SQL };
+export function readableRowsWhere(ctx: ScopeContext & AccessContext, table: ProductTable | ChannelTable): ReadableProductRows | { where: SQL } {
+  const entityType = entityTypeOf(table);
   const access = accessFrom(ctx);
-  const filter = resolveCollectionReadFilter(access, entityType, organizationId, requested);
   recordListRead(entityType);
+
+  if (hierarchy.isChannel(entityType)) {
+    const { tenantId } = ctx.var;
+    // A list across tenants has no tenant of its own; a route inside one reads only its rows, as `getValidChannel` does.
+    const inTenant = tenantId ? eq(getColumns(table).tenantId, tenantId) : undefined;
+    return { where: and(inTenant, readableChannelsWhere(access, table, entityType)) ?? sql`true` };
+  }
+
+  const { organizationId } = requestScope(ctx, entityType);
+  // Cast: a table that is no channel type's is a product type's.
+  const inRequest = requestScopeWhere(ctx, table as ProductTable, entityType);
+  const scope = readScopeOf(access, entityType, organizationId);
+  const { listed, ownDrafts } = productRowsWhere(scope, table, entityType, access, organizationId);
   return {
-    where: and(scopeWhere, buildCollectionReadWhere(filter, table, access, organizationId)) ?? scopeWhere,
-    ownDrafts: and(scopeWhere, buildOwnDraftsWhere(filter, table, access, organizationId)) ?? scopeWhere,
-    orgWide: filter.orgWide,
+    where: and(inRequest, listed) ?? inRequest,
+    ownDrafts: and(inRequest, ownDrafts) ?? inRequest,
+    orgWide: readsWholeChannel(scope, { organization: organizationId }),
   };
-};
+}
 
 /**
  * The published rows of `boundType` bound to one host row, which the caller reads: a bound row reads where its host reads.

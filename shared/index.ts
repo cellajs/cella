@@ -35,6 +35,7 @@ export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty, recordFromKeys, typedEntries } from './src/config-builder/utils.ts';
 export type {
   AccessMembership,
+  ActionScope,
   AncestorChannelIds,
   ChannelIdColumns,
   HierarchyOverrides,
@@ -72,6 +73,7 @@ export {
   policyMatrix,
   type RoleGrant,
   resolveHierarchy,
+  resolveScopes,
   scopeAllows,
   validateAncestorScope,
   visitorViews,

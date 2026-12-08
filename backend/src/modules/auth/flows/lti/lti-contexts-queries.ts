@@ -4,6 +4,7 @@ import { appConfig } from 'shared';
 import type { DbContext, ScopeContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
   type InsertLtiContextModel,
@@ -15,10 +16,10 @@ import {
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import type { AccessContext } from '#/permissions/access';
-import { listReadableChannels } from '#/permissions/list-readable-channels';
+import { readableRowsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
-import { getEntityTable } from '#/tables';
+import { type EntityModel, getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
@@ -229,8 +230,12 @@ export async function findOrganizationLtiContexts(
       const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
       if (!ids.length) return [];
       const table = getEntityTable(channelType);
-      const { items } = await listReadableChannels(ctx, channelType, inArray(table.id, ids), { includeArchived: true, offset: 0, limit: ids.length });
-      return items.map((channel) => pick(channel, channelBaseSchema.keyof().options));
+      const readable: EntityModel<typeof channelType>[] = await ctx.var.db
+        .select(servedColumns(table))
+        // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
+        .from(table as any)
+        .where(and(readableRowsWhere(ctx, table).where, inArray(table.id, ids)));
+      return readable.map((channel) => pick(channel, channelBaseSchema.keyof().options));
     }),
   );
   const byId = new Map(channels.flat().map((channel) => [channel.id, channel]));

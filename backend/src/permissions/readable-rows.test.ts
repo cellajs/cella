@@ -1,8 +1,9 @@
-import { and, asc, eq, getColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   type Access,
   hierarchy as appHierarchy,
+  type ChannelEntityType,
   type EntityHierarchy,
   entityIdColumnKey,
   entityIdColumnName,
@@ -20,7 +21,8 @@ import { type OrganizationModel, organizationsTable } from '#/modules/organizati
 import { adminDb, createTestOrganization } from '../../tests/helpers';
 import { clearSecurityTestData } from '../../tests/security/helpers';
 import { getValidChannel } from './get-valid-channel';
-import { channelCandidatesWhere, listReadableChannels } from './list-readable-channels';
+import { readableChannelsWhere } from './read-scope';
+import { readableRowsWhere } from './readable-rows';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -42,6 +44,7 @@ const table = pgTable('test_channel_list_rows', {
   id: varchar('id').primaryKey(),
   setKey: varchar('set_key').notNull(),
   publishedAt: varchar('published_at'),
+  createdBy: varchar('created_by'),
   ...Object.fromEntries(levels.map((level) => [entityIdColumnKey(level), varchar(entityIdColumnName(level))])),
 });
 
@@ -88,19 +91,23 @@ beforeAll(async () => {
   await seedDb.execute(sql`drop table if exists test_channel_list_rows`);
   const levelColumns = levels.map((level) => sql`, ${sql.identifier(entityIdColumnName(level))} varchar`);
   await seedDb.execute(
-    sql`create table test_channel_list_rows (id varchar primary key, set_key varchar not null, published_at varchar${sql.join(levelColumns)})`,
+    sql`create table test_channel_list_rows (id varchar primary key, set_key varchar not null, published_at varchar, created_by varchar${sql.join(levelColumns)})`,
   );
   await seedDb
     .insert(table)
-    .values(sets.flatMap(({ setKey, rows }) => rows.map((row) => ({ id: row.id, setKey, publishedAt: row.publishedAt, ...columnsOf(row) }))));
+    .values(
+      sets.flatMap(({ setKey, rows }) =>
+        rows.map((row) => ({ id: row.id, setKey, publishedAt: row.publishedAt, createdBy: row.createdBy, ...columnsOf(row) })),
+      ),
+    );
 });
 
 afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_channel_list_rows`);
 });
 
-// A list keeps the candidates the single read (the engine, its draft rule included) admits: it equals that read when no admitted row
-// falls outside them, for each role at the type or above it, a system admin and a caller without a membership.
+// The list's SQL holds the rows the single read (the engine, its draft rule included) admits and no other, for each role at
+// the type or above it, a system admin and a caller without a membership.
 describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, policies, channelType, rows }) => {
   const membershipIdsAt = (level: string) => {
     if (level === channelType) return rows.slice(0, 4).map(({ id }) => id);
@@ -134,14 +141,17 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
       return getAllDecisions(policies, memberships, subject, options).can.read;
     };
 
-    const candidates = await seedDb
+    const listed = await seedDb
       .select({ id: table.id })
       .from(table)
-      .where(and(eq(table.setKey, setKey), channelCandidatesWhere(access, channelType, getColumns(table), hierarchy)));
-    const candidateIds = new Set(candidates.map(({ id }) => id));
+      .where(and(eq(table.setKey, setKey), readableChannelsWhere(access, table, channelType as ChannelEntityType, { policies, hierarchy })));
 
-    const single = rows.filter(reads).map(({ id }) => id);
-    expect(rows.filter((row) => candidateIds.has(row.id) && reads(row)).map(({ id }) => id)).toEqual(single);
+    expect(listed.map(({ id }) => id).sort()).toEqual(
+      rows
+        .filter(reads)
+        .map(({ id }) => id)
+        .sort(),
+    );
   });
 });
 
@@ -156,33 +166,33 @@ interface ListCase {
   label: string;
   isSystemAdmin: boolean;
   role: string | null;
+  /** The scope mask of an API key or access token; unset for a session. */
+  scopes?: [];
   /** Lists inside this organization's tenant, as a route behind `tenantGuard` does. */
   tenantOf?: OrganizationKey;
   includeArchived?: boolean;
-  /** Narrows the candidates to these organizations through `candidateWhere`. */
+  /** Narrows the list to these organizations, as a search or a filter does. */
   keep?: OrganizationKey[];
-  offset?: number;
-  limit?: number;
 }
 
 const accesses = [
   ...appHierarchy.getRoles('organization').map((role) => ({ label: role, isSystemAdmin: false, role })),
   { label: 'non-member', isSystemAdmin: false, role: null },
   { label: 'system admin', isSystemAdmin: true, role: null },
+  { label: 'key without organization:read', isSystemAdmin: false, role: appHierarchy.getMostPrivilegedRole('organization'), scopes: [] as [] },
 ];
 const variants: Omit<ListCase, 'label' | 'isSystemAdmin' | 'role'>[] = [
   {},
   { tenantOf: 'live' },
   { includeArchived: true },
   { keep: ['draft', 'foreign', 'second'] },
-  { offset: 2, limit: 2 },
 ];
 const listCases: ListCase[] = accesses.flatMap((access) =>
   variants.map((variant) => ({ ...access, ...variant, label: `${access.label} ${JSON.stringify(variant)}` })),
 );
 
-// On the organizations table itself: a page and its total hold the rows a single read admits, after the list's
-// tenant, archive and candidate filters, for each organization role, a non-member and a system admin.
+// On the organizations table itself: a list holds the rows a single read admits, after its tenant, archive and
+// narrowing filters, for each organization role, a non-member, a system admin and a key whose mask leaves the type out.
 describe('organization list ≍ single read', () => {
   const organizations = {} as Record<OrganizationKey, OrganizationModel>;
 
@@ -211,18 +221,23 @@ describe('organization list ≍ single read', () => {
       },
     );
 
-  it.each(listCases)('$label', async ({ isSystemAdmin, role, tenantOf, includeArchived = false, keep, offset = 0, limit = 10 }) => {
+  it.each(listCases)('$label', async ({ isSystemAdmin, role, scopes = null, tenantOf, includeArchived = false, keep }) => {
     const memberships = role ? memberOf.map((key) => actorMembership('organization', organizations[key].id, role, organizations[key].id)) : [];
-    const vars = { db: baseDb, actor: { id: 'actor', bindings: memberships, scopes: null }, isSystemAdmin };
+    const vars = { db: baseDb, actor: { id: 'actor', bindings: memberships, scopes }, isSystemAdmin };
     const tenantId = tenantOf && organizations[tenantOf].tenantId;
     const keptIds = keep?.map((key) => organizations[key].id);
 
-    const listed = await listReadableChannels({ var: { ...vars, tenantId } }, 'organization', keptIds && inArray(organizationsTable.id, keptIds), {
-      orderBy: [asc(organizationsTable.name)],
-      includeArchived,
-      offset,
-      limit,
-    });
+    const listed = await adminDb
+      .select({ id: organizationsTable.id })
+      .from(organizationsTable)
+      .where(
+        and(
+          readableRowsWhere({ var: { ...vars, tenantId } }, organizationsTable).where,
+          includeArchived ? undefined : eq(organizationsTable.archived, false),
+          keptIds && inArray(organizationsTable.id, keptIds),
+        ),
+      )
+      .orderBy(asc(organizationsTable.name), asc(organizationsTable.id));
 
     const rows = await adminDb
       .select({ id: organizationsTable.id, tenantId: organizationsTable.tenantId, archived: organizationsTable.archived })
@@ -234,6 +249,6 @@ describe('organization list ≍ single read', () => {
       if (await readsAlone({ ...vars, tenantId: row.tenantId }, row.id)) read.push(row.id);
     }
 
-    expect({ ids: listed.items.map(({ id }) => id), total: listed.total }).toEqual({ ids: read.slice(offset, offset + limit), total: read.length });
+    expect(listed.map(({ id }) => id)).toEqual(read);
   });
 });

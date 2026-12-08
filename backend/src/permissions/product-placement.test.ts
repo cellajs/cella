@@ -1,12 +1,8 @@
-import { PgDialect, pgTable, varchar } from 'drizzle-orm/pg-core';
-import { type Access, type ChannelEntityType, type EntityHierarchy, entityIdColumnName, hierarchy, type ProductEntityType } from 'shared';
+import { type ChannelEntityType, type EntityHierarchy, hierarchy, type ProductEntityType } from 'shared';
 import { makeDeepHierarchy } from 'shared/testing/deep-fixture';
 import { describe, expect, it, vi } from 'vitest';
-import type { ActorBinding, OrgContext } from '#/core/context';
-import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
+import type { OrgContext } from '#/core/context';
 import { placementFieldsSchema, resolvePlacement, validatePlacement } from '#/permissions/product-placement';
-import { buildCollectionReadWhere } from '#/permissions/row-predicates';
 import type { EntityModel } from '#/tables';
 
 // The deep fixture's product and hierarchy are typed apart from the app's config, as its other suites cast them.
@@ -121,31 +117,5 @@ describe('resolvePlacement', () => {
     const placed = await resolvePlacement(ctx, item, {}, row, { hierarchy: anyDepth, resolveHome });
     expect(placed).toEqual({ columns: { projectId: null, courseSectionId: null, courseId: null }, home: null });
     expect(seen).toEqual([]);
-  });
-});
-
-describe('the home column of a collection read', () => {
-  const table = pgTable('test_home_column_rows', {
-    organizationId: varchar('organization_id'),
-    courseId: varchar('course_id'),
-    courseSectionId: varchar('course_section_id'),
-    projectId: varchar('project_id'),
-  });
-  const sysadmin: Access<ActorBinding> = { actorId: 'u1', isSystemAdmin: true, memberships: [], scopes: null };
-  /** A list narrowed to one home channel, as a placement-filtered read asks for it. */
-  const compiled = (entityType: ProductEntityType, from: typeof table | typeof attachmentsTable, homeHierarchy?: EntityHierarchy) => {
-    const filter = resolveCollectionReadFilter(sysadmin, entityType, 'org1', { homeChannelId: 'p1' }, { hierarchy: homeHierarchy });
-    return new PgDialect().sqlToQuery(buildCollectionReadWhere(filter, from, sysadmin, 'org1')).sql;
-  };
-
-  it('is the declared parent column, whether or not that ancestor is nullable', () => {
-    // The scope resolver collects home grants at the parent level in both hierarchies, so the predicate compares there.
-    expect(compiled(item, table, anyDepth)).toContain('"project_id" in');
-    expect(compiled(item, table, strict)).toContain('"project_id" in');
-  });
-
-  it('is the parent column of the app attachment table', () => {
-    const parent: string = hierarchy.getParent('attachment') ?? 'organization';
-    expect(compiled('attachment', attachmentsTable)).toContain(`"${entityIdColumnName(parent)}" in`);
   });
 });

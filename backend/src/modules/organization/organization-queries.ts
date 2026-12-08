@@ -4,6 +4,8 @@ import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy, type TenantKind } from 'shared';
 import type { ActorContext, DbContext, UserContext } from '#/core/context';
 import { preconditionWhere } from '#/core/preconditions';
+import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -14,7 +16,7 @@ import type { organizationListQuerySchema } from '#/modules/organization/organiz
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { tenantOfKind } from '#/modules/tenants/tenants-queries';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
-import { listReadableChannels } from '#/permissions/list-readable-channels';
+import { readableRowsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
 import type { PageWindow } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
@@ -130,8 +132,8 @@ interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationLi
 }
 
 /**
- * A page of the organizations the caller reads (`listReadableChannels`), in the list's order, and their total. A deleted
- * tenant's organization is listed only `acrossTenants`.
+ * A page of the live organizations the caller reads (`readableRowsWhere`), in the list's order, and their total. A
+ * deleted tenant's organization is listed only `acrossTenants`.
  */
 export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
   const { acrossTenants, memberUserId, organizationIds, menuUserId, q, sort, order, tenantKinds } = opts;
@@ -141,7 +143,9 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
   const membershipOf = (userId: string) =>
     and(eq(membershipsTable.channelType, entityType), eq(membershipsTable.channelId, organizationsTable.id), eq(membershipsTable.userId, userId));
 
-  const candidateWhere = and(
+  const where = and(
+    readableRowsWhere(ctx, organizationsTable).where,
+    eq(organizationsTable.archived, false),
     acrossTenants ? undefined : inUndeletedTenant(organizationsTable.tenantId),
     searchFilter([organizationsTable.name], q),
     organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
@@ -157,6 +161,13 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
     tieBreaker: organizationsTable.id,
   });
 
-  const { items, total } = await listReadableChannels(ctx, entityType, candidateWhere, { orderBy, ...page });
+  const itemsQuery = db
+    .select(servedColumns(organizationsTable))
+    .from(organizationsTable)
+    .where(where)
+    .orderBy(...orderBy)
+    .limit(page.limit)
+    .offset(page.offset);
+  const { items, total } = await resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(organizationsTable).where(where)));
   return { items: items.map(withOrganizationDefaults), total };
 };

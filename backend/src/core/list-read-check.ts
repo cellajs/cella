@@ -16,8 +16,9 @@ export const recordListRead = (entityType: string): void => {
 
 /**
  * Refuses a list page whose items carry a product or channel `entityType` that its request read through no builder
- * (`readableRowsWhere`, `boundRowsWhere`, `listReadableChannels`): the authoring check `readListPage` runs in
- * development and tests. A page of projections without `entityType` escapes it.
+ * (`readableRowsWhere`, `boundRowsWhere`): the authoring check `readListPage` runs in development and tests. It tells
+ * that a builder ran for the type, never that the query used its SQL, and a page of projections without `entityType`
+ * escapes it.
  * @throws AppError 500 `server_error` naming the type and its builder.
  */
 export const assertListReadThroughBuilders = (items: unknown[]): void => {
@@ -28,8 +29,8 @@ export const assertListReadThroughBuilders = (items: unknown[]): void => {
     const entityType = isRecord(item) ? item.entityType : undefined;
     if (typeof entityType !== 'string' || built?.has(entityType)) continue;
     if (!hierarchy.isProduct(entityType) && !hierarchy.isChannel(entityType)) continue;
-    const builder = hierarchy.isProduct(entityType) ? 'readableRowsWhere or boundRowsWhere' : 'listReadableChannels';
-    const message = `A list answered ${entityType} rows its request read through no read builder: read them through ${builder} (backend/src/permissions).`;
+    const builder = hierarchy.isProduct(entityType) ? 'readableRowsWhere or boundRowsWhere' : 'readableRowsWhere';
+    const message = `A list answered ${entityType} rows its request read through no read builder: read them through ${builder} (backend/src/permissions/readable-rows).`;
     throw new AppError(500, 'server_error', 'error', { entityType, message });
   }
 };

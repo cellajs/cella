@@ -30,8 +30,7 @@ import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-s
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
-import { type CollectionReadFilter, resolveCollectionReadFilter } from './collection-scope';
-import { buildCollectionReadWhere, buildOwnDraftsWhere } from './row-predicates';
+import { productRowsWhere, type ReadScope, readScopeOf } from './read-scope';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -206,15 +205,17 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
   return readable;
 };
 
-/** What the engine reads of a filter in SQL: the list's rows and the actor's own drafts beside them. */
-const engineRowsWhere = (filter: CollectionReadFilter, access: Access) =>
-  or(buildCollectionReadWhere(filter, parityTable, access, rootId), buildOwnDraftsWhere(filter, parityTable, access, rootId));
+/** What the engine reads of a scope in SQL: the list's rows and the actor's own drafts beside them. */
+const engineRowsWhere = (scope: ReadScope, access: Access) => {
+  const { listed, ownDrafts } = productRowsWhere(scope, parityTable, 'attachment', access, rootId);
+  return or(listed, ownDrafts);
+};
 
-/** Path 2: the compiled SQL predicate executed against Postgres. */
+/** Path 2: the same scope as SQL, executed against Postgres. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
   const access = scenarioAccess(scenario);
-  const filter = resolveCollectionReadFilter(access, 'attachment', rootId, undefined, { policies: scenario.policies });
-  const where = engineRowsWhere(filter, access);
+  const scope = readScopeOf(access, 'attachment', rootId, { policies: scenario.policies });
+  const where = engineRowsWhere(scope, access);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
 };
@@ -249,7 +250,7 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_rows`);
 });
 
-describe('row-condition parity: engine check ⊆⊇ compiled SQL', () => {
+describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
   it('agrees on every row across random policies, memberships and actors', async () => {
     const random = mulberry32(0xa11ce);
 
@@ -265,51 +266,12 @@ describe('row-condition parity: engine check ⊆⊇ compiled SQL', () => {
       expect(fromSql, label).toEqual(fromEngine);
     }
   });
-
-  // Explicit home-channel narrowing needs a nested channel, so an org-only app has nothing to narrow into.
-  describe.runIf(homeType !== null)('home-channel narrowing', () => {
-    it('explicitly requested home-channel narrows conditional scopes the same way', async () => {
-      const random = mulberry32(0xbee5);
-
-      for (let i = 0; i < 100; i++) {
-        const scenario = randomScenario(random);
-        const requestedHomeChannel = pick(random, homeInstances);
-
-        const access = scenarioAccess(scenario);
-        let filter: ReturnType<typeof resolveCollectionReadFilter>;
-        try {
-          filter = resolveCollectionReadFilter(
-            access,
-            'attachment',
-            rootId,
-            { homeChannelId: requestedHomeChannel },
-            { policies: scenario.policies },
-          );
-        } catch {
-          // 404: no scope at all for the requested home-channel, so the engine must read no row of it.
-          const fromEngine = engineReadableIds(scenario);
-          for (const row of parityRows.filter((r) => r.homeChannelId === requestedHomeChannel)) {
-            expect(fromEngine.has(row.id), `seed 0xbee5 scenario ${i} row ${row.id}`).toBe(false);
-          }
-          continue;
-        }
-
-        const where = engineRowsWhere(filter, access);
-        const fromSqlAll = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
-
-        // Narrowed SQL result == engine-readable rows of the requested home-channel.
-        const fromEngine = engineReadableIds(scenario);
-        const expected = new Set(parityRows.filter((r) => r.homeChannelId === requestedHomeChannel && fromEngine.has(r.id)).map((r) => r.id));
-        expect(fromSqlAll, `seed 0xbee5 scenario ${i} home-channel ${requestedHomeChannel}`).toEqual(expected);
-      }
-    });
-  });
 });
 
-// The shared deep fixture exercises intermediate ancestor grants; engine and scope compiler both take its hierarchy.
+// The shared deep fixture exercises intermediate ancestor grants; engine and SQL both take its hierarchy.
 const deepItem = 'item' as unknown as ProductEntityType;
 
-// Column keys follow the `${channelType}Id` fallback `buildCollectionReadWhere` uses for levels absent from `appConfig.entityIdColumnKeys`.
+// Column keys follow the `${channelType}Id` fallback `readScopeWhere` uses for levels absent from `appConfig.entityIdColumnKeys`.
 const deepParityTable = pgTable('test_permission_parity_deep_rows', {
   id: varchar('id').primaryKey(),
   organizationId: varchar('organization_id').notNull(),
@@ -423,11 +385,9 @@ const deepAccess = (scenario: DeepScenario): Access<MembershipBaseModel> =>
 
 const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Promise<Set<string>> => {
   const access = deepAccess(scenario);
-  const filter = resolveCollectionReadFilter(access, scenario.entityType ?? deepItem, rootId, undefined, {
-    policies: scenario.policies,
-    hierarchy: deepHierarchy,
-  });
-  const where = buildCollectionReadWhere(filter, deepParityTable, access, rootId);
+  const entityType = scenario.entityType ?? deepItem;
+  const rules = { policies: scenario.policies, hierarchy: deepHierarchy };
+  const where = productRowsWhere(readScopeOf(access, entityType, rootId, rules), deepParityTable, entityType, access, rootId, rules).listed;
   const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
   return new Set(rows.map((r) => r.id));
 };
@@ -456,17 +416,17 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_deep_rows`);
 });
 
-// A consumer that pushes the predicate alone still stops at the organization, and a filter without scopes reads nothing.
+// A consumer that pushes this SQL alone still stops at the organization, and an empty scope reads nothing.
 describe('the bounds of a collection read', () => {
   const reader: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: false, memberships: [], scopes: null };
-  const idsFor = async (filter: CollectionReadFilter) => {
-    const where = buildCollectionReadWhere(filter, deepParityTable, reader, rootId);
+  const idsFor = async (scope: ReadScope) => {
+    const where = productRowsWhere(scope, deepParityTable, deepItem, reader, rootId, { hierarchy: deepSubtreeHierarchy }).listed;
     return new Set((await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where)).map((r) => r.id));
   };
 
-  it("reads no row without a scope, and only the organization's rows org-wide", async () => {
-    expect(await idsFor({ orgWide: false, scopes: [] })).toEqual(new Set());
-    expect(await idsFor({ orgWide: true, scopes: [] })).toEqual(new Set(deepRows.map((r) => r.id)));
+  it("reads no row without a scope, and only the organization's rows with all of them", async () => {
+    expect(await idsFor([])).toEqual(new Set());
+    expect(await idsFor('all')).toEqual(new Set(deepRows.map((r) => r.id)));
   });
 });
 
@@ -484,23 +444,6 @@ describe('deep-chain parity: intermediate ancestor grants agree between engine a
       const fromSql = await deepSqlReadableIds(scenario, deepSubtreeHierarchy);
       expect(fromSql, label).toEqual(fromEngine);
     }
-  });
-
-  // Sysadmin widens who can read, never what a placement-filtered list returns: the bypass keeps `requested` narrowing.
-  it('an explicitly requested home-channel narrows a sysadmin read like any other', async () => {
-    const sysadmin: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: true, memberships: [], scopes: null };
-    const sqlIdsFor = async (requested: { homeChannelId?: string; homeChannelIds?: string[] }) => {
-      const rules = { policies: deepPolicies(() => 0), hierarchy: deepSubtreeHierarchy };
-      const filter = resolveCollectionReadFilter(sysadmin, deepItem, rootId, requested, rules);
-      const where = buildCollectionReadWhere(filter, deepParityTable, sysadmin, rootId);
-      const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
-      return new Set(rows.map((r) => r.id));
-    };
-    const homedAt = (...projectIds: string[]) =>
-      new Set(deepRows.filter((r) => r.projectId !== null && projectIds.includes(r.projectId)).map((r) => r.id));
-
-    expect(await sqlIdsFor({ homeChannelId: 'p1' })).toEqual(homedAt('p1'));
-    expect(await sqlIdsFor({ homeChannelIds: ['p1', 'p2'] })).toEqual(homedAt('p1', 'p2'));
   });
 });
 
@@ -617,8 +560,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
 
       const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, memberships, scopes: null };
 
-      const filter = resolveCollectionReadFilter(access, 'attachment', rootId);
-      const where = engineRowsWhere(filter, access);
+      const where = engineRowsWhere(readScopeOf(access, 'attachment', rootId), access);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
       for (const row of parityRows) {

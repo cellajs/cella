@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Access, ProductEntityType } from 'shared';
 import type { ActorBinding } from '#/core/context';
-import { resolveCollectionReadFilter } from '#/permissions/collection-scope';
+import { readScopeOf, readsNothing } from '#/permissions/read-scope';
 
 /** Read classes of unmasked access, by its memberships array: a membership change replaces the array. */
 const readClasses = new WeakMap<readonly ActorBinding[], Map<string, string | null>>();
@@ -19,13 +19,13 @@ export function readClassOf(access: Access<ActorBinding>, entityType: ProductEnt
   const known = classes?.get(memoKey);
   if (known !== undefined) return known;
 
-  const { orgWide, scopes } = resolveCollectionReadFilter(access, entityType, organizationId);
-  const personal = scopes.some(({ condition }) => condition === 'own');
+  const scope = readScopeOf(access, entityType, organizationId);
+  const personal = scope !== 'all' && scope.some(({ condition }) => condition === 'own');
   const roles = access.memberships
     .filter((binding) => binding.organizationId === organizationId)
     .map(({ channelType, channelId, role }) => `${channelType}:${channelId}:${role}`);
   const parts = [String(access.isSystemAdmin === true), access.scopes?.toSorted().join() ?? 'unmasked', roles.sort().join('|')];
-  const readClass = (!orgWide && scopes.length === 0) || personal ? null : createHash('sha256').update(parts.join('\n')).digest('base64url');
+  const readClass = readsNothing(scope) || personal ? null : createHash('sha256').update(parts.join('\n')).digest('base64url');
 
   if (classes) readClasses.set(access.memberships, classes.set(memoKey, readClass));
   return readClass;

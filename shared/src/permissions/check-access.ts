@@ -3,8 +3,7 @@ import type { EntityActionType, EntityType } from '../../types.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import type { AccessScope } from './access-scopes.ts';
 import { bindingOf, boundHostIdOf, unboundSubject } from './bound-rows.ts';
-import { getAllDecisions, hidesProductDraft } from './engine/check.ts';
-import { type EngineAccess, getDecisionsForAccesses } from './engine/resolve-access.ts';
+import { type EngineAccess, getAllDecisions, getDecisionsForAccesses, hidesProductDraft } from './engine/check.ts';
 import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { mayGrantRole, type RoleGrant } from './engine/role-grant.ts';
 import type { AccessMembership, PermissionCheckOptions, SubjectForPermission } from './engine/types.ts';
@@ -184,7 +183,7 @@ export const checkAccessBatch = <T extends AccessMembership>(
 /**
  * Many actors, one row: stream fan-out and notifications. A bound row is decided as `checkAccess` decides it, through
  * `host`. An access whose memberships the engine cannot read is denied alone.
- * @returns Whether each access may take the action, in their order. @see resolve-access.ts
+ * @returns Whether each access may take the action, in their order.
  */
 export const checkAccessFanout = (
   accesses: Access[],

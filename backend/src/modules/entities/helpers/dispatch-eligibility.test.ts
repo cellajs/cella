@@ -12,7 +12,7 @@ vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { appConfig, hierarchy } = shared;
   const { configurePolicyMatrix } = await import('shared/testing/policies');
-  const { getDecisionsForAccesses } = await import('shared/permissions/engine/resolve-access');
+  const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
   const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
     if (entityType !== 'attachment') return;
     channels.organization[hierarchy.getMostPrivilegedRole('organization')]({ read: 1 });
