@@ -31,7 +31,7 @@ type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
  * `liveBundlesPerCreator`; 409 `resource_already_exists` when the id names a row that is not the caller's live bundle.
  */
 export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInput) {
-  const { stx, volumeCount, ...input } = bundleContract.normalizeCreateItem(rawInput);
+  const [{ stx, volumeCount, ...input }] = await bundleContract.normalizeCreateItems(ctx, [rawInput]);
   const { organization } = ctx.var;
 
   const [replayed] = await checkIdempotency(ctx, bundlesTable, [input.id]);

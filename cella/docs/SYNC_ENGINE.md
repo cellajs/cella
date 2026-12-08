@@ -168,7 +168,7 @@ Unseen tracks counts of rows that are recent, published and not yet seen. An exa
 
 A product can reference other products through an id array column. The **host** row holds the ids and each referenced row is **embedded**. Declare the relationship in `appConfig.productEmbeddings` and the sync engine handles the rest.
 
-Host and embedded rows sync independently. An embedded row's change patches its copies inside cached host rows. A host write keeps only the ids of live rows in its organization.
+Host and embedded rows sync independently. An embedded row's change patches its copies inside cached host rows. A host write keeps only the ids of live rows in its organization that its writer reads. A host never shows a row's fields to a writer who cannot read that row.
 
 The embedding's `lifecycle` decides what a deletion does:
 

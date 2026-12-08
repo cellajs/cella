@@ -83,7 +83,7 @@ and the renderers.
   `blockFields` names the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `lens:check` fails a product without its contract ([Schema evolution](../../docs/SCHEMA_EVOLUTION.md)).
 - `operations/`, one file per operation:
-  - **Create** (`create-attachments.ts`): normalize each item with `<name>Contract.normalizeCreateItem`.
+  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
     `checkIdempotency(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
     per item `assertBlockFields`, `resolvePlacement` (its `columns` on the row) and
     `canCreateEntity(ctx, buildSubjectFromEntity('<name>', row))`, all inside the `tenantContext` of
@@ -308,7 +308,7 @@ exist need a data migration that gives them the new id column.
   `productViewCountJoin(<table>.id)` for a list, `productViewCountSchema` for the response field
   (`backend/src/modules/entities/`). Never query `product_counters` yourself.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
-  ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). A host write keeps only the ids `filterExistingProductIds` returns.
+  ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveUpdateOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
 - **Tables that are no entity**: register them in `backend/src/db/product-tables.app.ts`:
   `appRlsTables` for a table that holds a tenant's rows, with a `tenant_id` and the tenant policy,

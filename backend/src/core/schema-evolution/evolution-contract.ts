@@ -1,9 +1,12 @@
 import type { z } from '@hono/zod-openapi';
-import type { ChannelEntityType, ProductEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
+import type { ActorContext } from '#/core/context';
 import { normalizeBody, normalizeCreateItem, widenBodySchema } from '#/core/schema-evolution/lens-seam';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
+import { isArrayDelta } from '#/core/stx/array-delta';
 import { resolveServerUpdateOps, resolveUpdateOps } from '#/core/stx/resolve-update';
 import { shareColumns } from '#/db/utils/share-columns';
+import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 import { assertBlockMediaUrls } from '#/utils/validate-block-media';
 
@@ -26,6 +29,44 @@ const assertNoShareColumns = (entityType: ProductEntityType, body: string, field
   }
 };
 
+/** A body key a host type names embedded ids under: its id array `hostColumn`, or `<hostColumn>Id` for a single reference. */
+type EmbeddedIdKey = { key: string; embeddedProductType: ProductEntityType };
+
+const embeddedIdKeys = (entityType: ProductEntityType): EmbeddedIdKey[] =>
+  appConfig.productEmbeddings
+    .filter(({ hostProductType }) => hostProductType === entityType)
+    .flatMap(({ embeddedProductType, hostColumn }) => [hostColumn, `${hostColumn}Id`].map((key) => ({ key, embeddedProductType })));
+
+/** The ids a host value adds: a single reference, an id array, or an array delta's `add`. */
+const namedIds = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.filter((id) => typeof id === 'string');
+  return isArrayDelta(value) ? value.add : [];
+};
+
+/** `value` with only the ids of `kept`: a single reference not kept becomes null. */
+const keepIds = (value: unknown, kept: Set<string>): unknown => {
+  if (typeof value === 'string') return kept.has(value) ? value : null;
+  if (Array.isArray(value)) return value.filter((id) => kept.has(id));
+  return isArrayDelta(value) ? { ...value, add: value.add.filter((id) => kept.has(id)) } : value;
+};
+
+/**
+ * `items` without the embedded ids the writer does not read (`filterExistingProductIds`), one read per key for the
+ * batch. An id the stored row already holds stays: the writer leaves it as another writer put it.
+ */
+const keepReadableEmbeddedIds = async <V extends AnyRecord>(ctx: ActorContext, keys: EmbeddedIdKey[], items: V[], stored: AnyRecord = {}) => {
+  let kept = items;
+  for (const { key, embeddedProductType } of keys) {
+    const held = new Set(namedIds(stored[key]));
+    const ids = [...new Set(kept.flatMap((item) => namedIds(item[key])))].filter((id) => !held.has(id));
+    if (ids.length === 0) continue;
+    const readable = new Set([...held, ...(await filterExistingProductIds(ctx, { entityType: embeddedProductType, ids }))]);
+    kept = kept.map((item) => (key in item ? Object.assign({ ...item }, { [key]: keepIds(item[key], readable) }) : item));
+  }
+  return kept;
+};
+
 /** One registration point per entity type for version-tolerant create and update body schemas. */
 export const evolutionContract = {
   product<CS extends z.ZodRawShape, U extends z.ZodRawShape, B extends (keyof CS & string) | (keyof U & string) = never>(
@@ -40,6 +81,7 @@ export const evolutionContract = {
     assertNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
     assertNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
     const blockFields = options.blockFields ?? [];
+    const embeddedKeys = embeddedIdKeys(entityType);
     return {
       entityType,
       /** One create item with its `stx`; the module bounds the request array with `.array().min().max()`. */
@@ -47,9 +89,18 @@ export const evolutionContract = {
       updateBodySchema: createUpdateSchema(entityType, options.updateOps),
       /** One row of a batch update, which takes no block field: one block document may fill a whole request body. */
       updateItemSchema: createUpdateItemSchema(entityType, omitKeys(options.updateOps, blockFields)),
-      normalizeCreateItem: <T extends { stx: StxBase }>(item: T): T => normalizeCreateItem(entityType, item),
-      resolveUpdateOps: <T extends AnyRecord>(entity: AnyRecord & { stx: StxBase }, rawOps: T, rawStx: StxBase) =>
-        resolveUpdateOps(entityType, entity, rawOps, rawStx),
+      /** The create items in the current shape, without the embedded ids the writer does not read. */
+      normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> =>
+        keepReadableEmbeddedIds(
+          ctx,
+          embeddedKeys,
+          items.map((item) => normalizeCreateItem(entityType, item)),
+        ),
+      /** {@link resolveUpdateOps} of the ops without the embedded ids the writer adds and does not read. */
+      resolveUpdateOps: async <T extends AnyRecord>(ctx: ActorContext, entity: AnyRecord & { stx: StxBase }, rawOps: T, rawStx: StxBase) => {
+        const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [rawOps], entity);
+        return resolveUpdateOps(entityType, entity, ops, rawStx);
+      },
       resolveServerUpdateOps: <T extends AnyRecord>(entity: AnyRecord & { stx: StxBase }, rawOps: T) =>
         resolveServerUpdateOps(entityType, entity, rawOps),
       /** Refuses (400) a create item or update ops whose `blockFields` reference media outside `organizationId`. */

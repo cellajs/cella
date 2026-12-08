@@ -15,7 +15,7 @@ import {
 } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { resolveChannelInScope } from '#/permissions/get-valid-channel';
+import { getValidChannel } from '#/permissions/get-valid-channel';
 import { validUuidSchema } from '#/schemas';
 import type { EntityModel } from '#/tables';
 
@@ -97,12 +97,14 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
   /** Refuses a row without a home id where the hierarchy would let it live in the organization. */
   requireChannel?: boolean;
   /**
-   * Looks the home channel up, the organization included. The default checks existence and request scope and no
-   * permission, since the create check on the placed row decides whether the actor may write there; pass a lookup
-   * with a read check for a product whose home must be readable.
+   * Looks the home channel up, the organization included. The default reads it as the caller (`getValidChannel`): a
+   * home the caller cannot read answers the 404 of one that does not exist. The create check on the placed row then
+   * decides whether the caller may write there.
    */
   resolveHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
 }
+
+const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => (await getValidChannel(ctx, id, type, 'read')).entity;
 
 /**
  * What a row being created or moved takes from its home, and the channel it lives in: the home id of `input`,
@@ -112,13 +114,14 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
  *
  * A move resolves the new home the same way; run the create check on the row with the new columns before writing them.
  * @throws AppError 400 `ambiguous_placement` or `home_required` for an input {@link validatePlacement} refuses, so the
- * columns hold what their type says without the schema check; 404 `not_found` for a home that does not exist in the request scope.
+ * columns hold what their type says without the schema check; 404 `not_found` for a home that does not exist in the request
+ * scope or that the caller cannot read, alike.
  */
 export const resolvePlacement = async <T extends ProductEntityType>(
   ctx: OrgContext,
   entityType: T,
   input: Record<string, unknown>,
-  { hierarchy = appHierarchy, requireChannel, resolveHome = resolveChannelInScope }: ResolvePlacementOptions = {},
+  { hierarchy = appHierarchy, requireChannel, resolveHome = resolveReadableHome }: ResolvePlacementOptions = {},
 ): Promise<{ columns: ResolvedPlacement<T>; home: PlacementHome | null }> => {
   const issue = validatePlacement(entityType, input, { hierarchy, requireChannel });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });

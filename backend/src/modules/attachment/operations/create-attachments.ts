@@ -33,7 +33,7 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
  * uploader's prefix; 400 `missing_object` for a key that names no stored object.
  */
 export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttachmentsInput) {
-  const input = rawInput.map((item) => attachmentContract.normalizeCreateItem(item));
+  const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
 
   const ids = input.map((item) => item.id);

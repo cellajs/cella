@@ -25,7 +25,8 @@ const asInserted = (subject: SubjectForPermission, actorId: string | undefined):
  * never falls back to a broader scope. Synchronous: the archive check reads the ids `orgGuard` put on the context.
  * @param host - For a bound row, the host row it names as the caller loaded it (`findBoundHosts`): without it the
  *   create is refused.
- * @throws AppError 403 `forbidden` when the placement denies the create.
+ * @throws AppError 403 `forbidden` when the placement denies the create. A caller who cannot read the home channel never
+ *   gets here: `resolvePlacement` answers 404 for that home.
  * @throws AppError 403 `channel_archived` when the channel the new row would be homed in, or one above it, is archived.
  * @throws AppError 409 when the subject names another organization than the request.
  * @throws AppError 500 for a subject below the organization on a context without `orgGuard`.
