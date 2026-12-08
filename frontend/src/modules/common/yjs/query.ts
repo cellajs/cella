@@ -2,10 +2,14 @@ import { queryOptions } from '@tanstack/react-query';
 import { fromBase64UrlEncoded, toBase64UrlEncoded } from 'lib0/buffer';
 import { getYjsToken, pullYjsDocument, pushYjsUpdate } from 'sdk';
 import type { ProductEntityType, YjsDocScope } from 'shared';
+import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { ApiError } from '~/lib/api';
 
-/** A token lives five minutes and the relay closes its socket then; refetching at four keeps a fresh one ready for the reconnect. */
-const yjsTokenRefetchMs = 4 * 60 * 1000;
+/**
+ * Refetched 20 seconds before the token expires, which leaves room for retries: the connection sends the fresh token on
+ * its open socket, where it moves the relay's deadline, and a reconnect carries it.
+ */
+const yjsTokenRefetchMs = yjsTokenTtlMs - 20 * 1000;
 
 export const yjsTokenKeys = { entity: (entityType: ProductEntityType, entityId: string) => ['yjs', 'token', entityType, entityId] as const };
 

@@ -256,7 +256,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 **The system-admin bypass applies to collection reads too**. **Any grant the single-row path honours must appear in lists and over SSE**.
 
-When an actor loses access during a Yjs session, the socket closes as its short-lived token expires, and a reconnect is authorized again.
+When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within a minute, and a reconnect is authorized again.
 
 Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization that is bound to no host. If you add an `own` read cell, scope them yourself, or they count rows a viewer cannot list.
 
