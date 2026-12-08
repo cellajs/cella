@@ -1,12 +1,12 @@
 import {
   type Access,
-  buildSubject,
-  buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
   checkRoleAssignment,
   hierarchy,
   type RoleAssignment,
+  rowToCheck,
+  rowToCheckFrom,
 } from 'shared';
 import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -27,7 +27,7 @@ import { readsPeople, requirePeopleRead } from '#/permissions/visible-people';
 export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssignment): void => {
   if (checkRoleAssignment(accessFrom(ctx), assignment)) return;
   throw new AppError(403, 'forbidden', 'warn', {
-    entityType: assignment.subject.entityType,
+    entityType: assignment.channel.entityType,
     meta: { reason: 'role_exceeds_actor', role: assignment.role },
   });
 };
@@ -78,8 +78,8 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
   if (roles.some((role) => !declared.includes(role))) throw new AppError(400, 'invalid_role', 'warn', { entityType: channelType });
 
   requirePeopleRead(stored, channelType, entity);
-  const subject = buildSubjectFromEntity(channelType, entity);
-  for (const role of roles) requireRoleAssignment(stored, { subject, role, action });
+  const row = rowToCheck(channelType, entity);
+  for (const role of roles) requireRoleAssignment(stored, { channel: row, role, action });
   return { entity, stored };
 };
 
@@ -89,11 +89,11 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
  * of the invitation's sender.
  */
 export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEntityType, entity: MembershipEntity, role: string): boolean => {
-  const subject = buildSubjectFromEntity(channelType, entity);
-  if (!checkAccess(access, 'update', subject).allowed || !readsPeople(access, channelType, entity)) return false;
+  const row = rowToCheck(channelType, entity);
+  if (!checkAccess(access, 'update', row).allowed || !readsPeople(access, channelType, entity)) return false;
   const along = membershipsBroughtAlong(entity, role, findMenuParent(channelType)).map((membership) => ({
-    subject: buildSubject(membership.channelType, channelIdColumnsOf(entity), { id: membership.channelId }),
+    channel: rowToCheckFrom(membership.channelType, channelIdColumnsOf(entity), { id: membership.channelId }),
     role: membership.role,
   }));
-  return [{ subject, role }, ...along].every((assignment) => checkRoleAssignment(access, { ...assignment, action: 'update' }));
+  return [{ channel: row, role }, ...along].every((assignment) => checkRoleAssignment(access, { ...assignment, action: 'update' }));
 };

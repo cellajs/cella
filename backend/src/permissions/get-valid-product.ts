@@ -1,4 +1,4 @@
-import { boundHostIdOf, buildSubjectFromEntity, checkAccess, type EntityActionType, type ProductEntityType } from 'shared';
+import { boundHostIdOf, checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions } from '#/core/preconditions';
@@ -52,18 +52,18 @@ export const getValidProduct = async <K extends ProductEntityType>(
   if (!entity || entity.organizationId !== organizationId) throw notFound();
 
   // The entity doubles as `row`, so row conditions evaluate from real row data.
-  const subject = buildSubjectFromEntity(entityType, entity);
+  const row = rowToCheck(entityType, entity);
   const access = accessFrom(ctx);
 
   // A bound row is decided through its host row, read here.
-  const hostId = boundHostIdOf(subject);
-  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [subject]))).get(hostId) ?? null) : null;
-  const allows = (asked: EntityActionType) => checkAccess(access, asked, subject, host).allowed;
+  const hostId = boundHostIdOf(row);
+  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [row]))).get(hostId) ?? null) : null;
+  const allows = (asked: EntityActionType) => checkAccess(access, asked, row, host).allowed;
 
   // A row the caller may not read reads as missing too: a 403 would confirm the id. 403 is for an action denied on a
   // row the caller reads.
   if (!allows('read')) throw notFound();
-  if (!ignoreArchive) requireUnarchived(ctx, action, subject);
+  if (!ignoreArchive) requireUnarchived(ctx, action, row);
   if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }

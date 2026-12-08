@@ -18,7 +18,7 @@ import {
   scopeAllows,
 } from 'shared';
 import type { ActorBinding } from '#/core/context';
-import { bindingColumnOf } from '#/db/binding-columns';
+import { hostColumnOf } from '#/db/host-columns';
 import { ownDraftsWhere, publishedWhere } from '#/db/utils/draft-rows';
 
 /**
@@ -45,7 +45,7 @@ export const readGrantsOf = (access: Access<ActorBinding>, entityType: EntityTyp
   if (access.isSystemAdmin) return 'all';
   const inOrganization = ({ channelType, channelId, organizationId: id }: ActorBinding) =>
     (channelType === 'organization' ? channelId : id) === organizationId;
-  const memberships = organizationId === undefined ? access.memberships : access.memberships.filter(inOrganization);
+  const memberships = organizationId === undefined ? access.bindings : access.bindings.filter(inOrganization);
   return grantsOf(rules.policies ?? policyMatrix, memberships, entityType, rules).read;
 };
 
@@ -144,8 +144,8 @@ export const readGrantsWhere = (
 export const productRowsWhere = (...granted: Parameters<typeof readGrantsWhere>): { listed: SQL; ownDrafts: SQL } => {
   const [, table, , access] = granted;
   const where = readGrantsWhere(...granted);
-  const bindingColumn = bindingColumnOf(table);
-  const unbound = (bindingColumn && and(where, isNull(bindingColumn))) ?? where;
+  const hostColumn = hostColumnOf(table);
+  const unbound = (hostColumn && and(where, isNull(hostColumn))) ?? where;
   const ownDrafts = 'visitor' in access ? undefined : ownDraftsWhere(table, access.actorId);
   return {
     listed: and(unbound, publishedWhere(table)) ?? sql`false`,
@@ -164,11 +164,11 @@ export const readableChannelsWhere = (access: Access<ActorBinding>, table: AnyPg
   if (access.isSystemAdmin) return undefined;
 
   const { hierarchy } = resolveHierarchy(rules);
-  const grants = grantsOf(rules.policies ?? policyMatrix, access.memberships, channelType, rules);
+  const grants = grantsOf(rules.policies ?? policyMatrix, access.bindings, channelType, rules);
   const read = grantsWhere(grants.read, table, channelType, access, hierarchy);
   if (!hierarchy.canDraft(channelType)) return read;
 
-  const memberOf = access.memberships.flatMap((membership) => (membership.channelType === channelType ? [membership.channelId] : []));
+  const memberOf = access.bindings.flatMap((membership) => (membership.channelType === channelType ? [membership.channelId] : []));
   const shownDraft = or(
     isNotNull(columnOf(table, 'publishedAt', 'draft rule')),
     memberOf.length ? inArray(columnOf(table, 'id', 'draft rule'), memberOf) : undefined,

@@ -1,4 +1,4 @@
-import { type ActivityAction, appConfig, boundHostIdOf, buildSubjectFromEntity, checkAccessPerActor, type ProductEntityType } from 'shared';
+import { type ActivityAction, appConfig, boundHostIdOf, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
 import { deriveDocument } from 'shared/documents/derive-description-core';
 import { buildNotificationLink } from 'shared/notification-link';
 import { baseDb } from '#/db/db';
@@ -162,25 +162,25 @@ async function filterByReadAccess(
   const accessByUser = await getUserAccess(dbCtx, { userIds: candidates.map((candidate) => candidate.userId) });
   const known = candidates.flatMap((candidate) => {
     const access = accessByUser.get(candidate.userId);
-    const belongs = access?.isSystemAdmin || access?.memberships.some((membership) => membership.organizationId === row.organizationId);
+    const belongs = access?.isSystemAdmin || access?.bindings.some((membership) => membership.organizationId === row.organizationId);
     return access && belongs ? [{ candidate, access }] : [];
   });
 
   const accesses = known.map(({ access }) => access);
-  const subject = buildSubjectFromEntity(entityType, row);
+  const toCheck = rowToCheck(entityType, row);
   // A bound row notifies the readers of its host row.
-  const hostId = boundHostIdOf(subject);
+  const hostId = boundHostIdOf(toCheck);
   const host = hostId
-    ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx, tenantId } }, [subject]))).get(hostId) ?? null)
+    ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx, tenantId } }, [toCheck]))).get(hostId) ?? null)
     : null;
-  const decisions = checkAccessPerActor(accesses, 'read', subject, host);
+  const decisions = checkAccessPerActor(accesses, 'read', toCheck, host);
 
   return known.flatMap(({ candidate, access }, index) => {
     if (!decisions[index]) return [];
     // A mention is addressed to the user, so a muted membership never silences it.
     if (candidate.kind === 'mention') return [candidate];
 
-    const muted = access.memberships.some((membership) => membership.channelId === channelId && membership.muted);
+    const muted = access.bindings.some((membership) => membership.channelId === channelId && membership.muted);
     return muted ? [] : [candidate];
   });
 }

@@ -1,4 +1,4 @@
-import { type Access, buildPeopleSubject, buildSubjectFromEntity, type ChannelEntityType, checkAccess, hierarchy } from 'shared';
+import { type Access, type ChannelEntityType, checkAccess, hierarchy, peopleToCheck, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import type { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
 import { type ChannelRow, channelIdsAt, readGrantsOf, readsWholeChannel } from '#/permissions/read-grants';
@@ -20,9 +20,9 @@ export const countsAsSeenBy = (access: Access<ActorBinding>, channelType: Channe
       .filter((type) => readsWholeChannel(readGrantsOf(access, type, idAt.organization ?? undefined), idAt)),
   );
   const readableOf = <V>(record: Partial<Record<string, V>>) => Object.fromEntries(Object.entries(record).filter(([type]) => readable.has(type)));
-  const readsPeople = checkAccess(access, 'read', buildPeopleSubject(channelType, channel)).allowed;
+  const readsPeople = checkAccess(access, 'read', peopleToCheck(channelType, channel)).allowed;
   const { pending, ...members } = counts.membership;
-  const listsInvitations = readsPeople && checkAccess(access, 'update', buildSubjectFromEntity(channelType, channel)).allowed;
+  const listsInvitations = readsPeople && checkAccess(access, 'update', rowToCheck(channelType, channel)).allowed;
 
   return {
     ...(readsPeople && { membership: listsInvitations ? { ...members, pending } : members }),

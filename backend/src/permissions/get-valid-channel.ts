@@ -1,5 +1,5 @@
 import type { ChannelEntityType, EntityActionType } from 'shared';
-import { buildSubjectFromEntity, checkAccess } from 'shared';
+import { checkAccess, rowToCheck } from 'shared';
 import type { ActorBinding, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { checkPreconditions, type PreconditionContext } from '#/core/preconditions';
@@ -56,14 +56,14 @@ export const getValidChannel = async <T extends ChannelEntityType>(
 ): Promise<ValidChannelResult<T>> => {
   const entity = await resolveChannelInTenant(ctx, entityId, entityType, lookup);
 
-  const subject = buildSubjectFromEntity(entityType, entity);
+  const row = rowToCheck(entityType, entity);
   const access = accessFrom(ctx);
-  const read = checkAccess(access, 'read', subject);
+  const read = checkAccess(access, 'read', row);
   // A context without an actor (a public route) is a visitor here, as it is to `accessFrom`: it holds no grant.
   if (!read.allowed) throw new AppError(404, 'not_found', 'warn', { entityType });
-  if (!ignoreArchive) requireUnarchived(ctx, action, subject);
+  if (!ignoreArchive) requireUnarchived(ctx, action, row);
 
-  const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, subject);
+  const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, row);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   checkPreconditions(ctx, entityType, entity);
 

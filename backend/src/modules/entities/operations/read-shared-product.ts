@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { type Access, buildSubjectFromEntity, checkAccess, type ProductEntityType } from 'shared';
+import { type Access, checkAccess, type ProductEntityType, rowToCheck } from 'shared';
 import { isSwitchOn } from 'shared/config-switch';
 import type { TenantDbContext } from '#/core/context';
 import { shareTableOf } from '#/modules/entities/operations/share-product';
@@ -26,6 +26,6 @@ export async function readSharedRow(
   const rowId = row?.id;
   if (typeof rowId !== 'string') return undefined;
 
-  const opened = checkAccess(access, 'read', buildSubjectFromEntity(entityType, { ...row, id: rowId })).allowed;
+  const opened = checkAccess(access, 'read', rowToCheck(entityType, { ...row, id: rowId })).allowed;
   return opened ? { ...row, id: rowId } : undefined;
 }

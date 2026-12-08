@@ -2,7 +2,7 @@ import { and, eq, getColumns, type SQL, sql } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { ActorContext, TenantOrgIdsContext } from '#/core/context';
 import { recordListRead } from '#/core/list-read-check';
-import { bindingColumnOf } from '#/db/binding-columns';
+import { hostColumnOf } from '#/db/host-columns';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import { requestOrganization, requestOrganizationWhere } from '#/db/utils/request-organization';
 import { type AccessContext, accessFrom } from '#/permissions/access';
@@ -79,11 +79,11 @@ export function readableRowsWhere(
 export const boundRowsWhere = async (ctx: ActorContext, boundType: ProductEntityType, hostId: string): Promise<SQL> => {
   const binding = appConfig.productBindings.find(({ boundProductType }) => boundProductType === boundType);
   const table = getEntityTable(boundType);
-  const bindingColumn = bindingColumnOf(table);
-  if (!binding || !bindingColumn) throw new Error(`[Permission] boundRowsWhere: no product binding names "${boundType}".`);
+  const hostColumn = hostColumnOf(table);
+  if (!binding || !hostColumn) throw new Error(`[Permission] boundRowsWhere: no product binding names "${boundType}".`);
 
   const { entity: host } = await getValidProduct(ctx, hostId, binding.hostProductType, 'read');
   recordListRead(boundType);
   const inRequest = requestOrganizationWhere(ctx, table, boundType);
-  return and(inRequest, eq(bindingColumn, host.id), publishedWhere(table)) ?? inRequest;
+  return and(inRequest, eq(hostColumn, host.id), publishedWhere(table)) ?? inRequest;
 };

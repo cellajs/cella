@@ -2,7 +2,7 @@ import { appConfig, type ChannelEntityType, type EntityRole, hierarchy } from 's
 import { describe, expect, it } from 'vitest';
 import { configurePolicyMatrix } from '../../testing/policies.ts';
 import { getAllDecisions } from './check.ts';
-import type { SubjectForPermission } from './types.ts';
+import type { RowToCheck } from './types.ts';
 
 /** A plain member's organization role, the default one: `member` in cella; apps with other vocabularies run this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');
@@ -51,7 +51,7 @@ const createMemberships = (count: number): TestMembership[] =>
     projectId: null,
   }));
 
-const createSubjects = (count: number): SubjectForPermission[] =>
+const createRows = (count: number): RowToCheck[] =>
   Array.from({ length: count }, (_, i) => ({
     entityType: 'attachment' as const,
     id: `attachment${i}`,
@@ -74,19 +74,19 @@ const measureAverage = (fn: () => void, runs = 10): number => {
 // Repeated single checks on a stable array reuse the memoized membership index (the dispatch fan-out
 // path), so they must beat fresh-array checks (avg of 10 runs).
 describe('Permission batch performance', () => {
-  const memberships = createMemberships(50);
-  const subjects = createSubjects(100);
+  const bindings = createMemberships(50);
+  const rows = createRows(100);
 
   it('repeated single checks on a stable array reuse the membership index (memoized)', () => {
     // Warm: the SAME array every call (dispatch subscriber / repeated API reads) → index built
     // once by the memo, then reused.
     const warmTime = measureAverage(() => {
-      for (const subject of subjects) getAllDecisions(policies, memberships, subject);
+      for (const row of rows) getAllDecisions(policies, bindings, row);
     });
 
     // Cold: a FRESH array every call → memo miss, index rebuilt each time.
     const coldTime = measureAverage(() => {
-      for (const subject of subjects) getAllDecisions(policies, createMemberships(50), subject);
+      for (const row of rows) getAllDecisions(policies, createMemberships(50), row);
     });
 
     const speedup = coldTime / warmTime;

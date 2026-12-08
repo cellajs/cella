@@ -18,7 +18,7 @@ import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio'
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
-import { useCanGrantRole } from '~/modules/entities/use-can';
+import { useCanAssignRole } from '~/modules/entities/use-can';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { ApiKeyTile, isEndedKey, KeylessAccountTile, keyEndedAt } from '~/modules/service-accounts/api-key-tile';
 import { apiKeysQueryOptions, serviceAccountsQueryOptions, useCreateServiceAccountMutation } from '~/modules/service-accounts/query';
@@ -49,7 +49,7 @@ interface CreateApiKeyFormProps {
 /** Creating a key makes a service account named after it, bound to this organization with the role its maker picks. */
 function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormProps) {
   const { t } = useTranslation();
-  const canGrantRole = useCanGrantRole();
+  const canGrantRole = useCanAssignRole();
   const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
 
   // The backend caps the role at the maker's own; the form offers no role it would refuse.

@@ -1,5 +1,5 @@
 import { inArray, or, type SQL, sql } from 'drizzle-orm';
-import { type Access, buildPeopleSubject, type ChannelEntityType, type ChannelIdColumns, checkAccess } from 'shared';
+import { type Access, type ChannelEntityType, type ChannelIdColumns, checkAccess, peopleToCheck } from 'shared';
 import type { ActorBinding, DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -12,7 +12,7 @@ import { readGrantsOf, readGrantsWhere } from '#/permissions/read-grants';
  * holds a binding in. A person is visible to the caller when one of their rows matches.
  */
 export const readableMembershipsWhere = (access: Access<ActorBinding>, organizationIds?: string[]): SQL => {
-  const bound = 'visitor' in access ? [] : access.memberships.map((membership) => membership.organizationId);
+  const bound = 'visitor' in access ? [] : access.bindings.map((membership) => membership.organizationId);
   const clauses = [...new Set(organizationIds ?? bound)].map((organizationId) =>
     readGrantsWhere(readGrantsOf(access, 'user', organizationId), membershipsTable, 'user', access, organizationId),
   );
@@ -31,7 +31,7 @@ export const visibleUsersWhere = (ctx: DbContext, { access, userId }: { access: 
 
 /** Whether the access reads the membership rows of a channel. */
 export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) =>
-  checkAccess(access, 'read', buildPeopleSubject(channelType, channel)).allowed;
+  checkAccess(access, 'read', peopleToCheck(channelType, channel)).allowed;
 
 /**
  * Refuses what lists or invites a channel's people (members, invitations) to a caller whose roles do not read the

@@ -1,5 +1,5 @@
 import type { Access } from 'shared';
-import { buildSubjectFromEntity, checkAccessPerRow } from 'shared';
+import { checkAccessPerRow, rowToCheck } from 'shared';
 import { tenantReadById } from '#/db/tenant-context';
 import type { NotificationModel } from '#/modules/notification/notification-db';
 import { getNotificationSource, groupByTenantAndType, loadSubjectRows } from '#/modules/notification/notification-sources';
@@ -18,12 +18,12 @@ export async function findReadableSubjectIds(access: Access, refs: NotificationR
   for (const { tenantId, productType, ids } of groupByTenantAndType(refs.map((ref) => ({ ...ref, id: ref.subjectId })))) {
     const source = getNotificationSource(productType);
     if (!source) continue;
-    const { subjects, hosts } = await tenantReadById(tenantId, async (tx) => {
+    const { subjects: rows, hosts } = await tenantReadById(tenantId, async (tx) => {
       const rows = await loadSubjectRows(source, tx, ids);
-      const subjects = rows.map((row) => buildSubjectFromEntity(source.entityType, row));
-      return { subjects, hosts: await findBoundHosts({ var: { db: tx, tenantId } }, subjects) };
+      const toCheck = rows.map((row) => rowToCheck(source.entityType, row));
+      return { subjects: toCheck, hosts: await findBoundHosts({ var: { db: tx, tenantId } }, toCheck) };
     });
-    const results = checkAccessPerRow(access, 'read', subjects, hosts);
+    const results = checkAccessPerRow(access, 'read', rows, hosts);
     for (const [id, { allowed }] of results) if (allowed) readable.add(id);
   }
   return readable;

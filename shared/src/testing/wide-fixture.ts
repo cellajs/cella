@@ -2,12 +2,12 @@ import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
 import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
 import {
-  type AccessMembership,
+  type Binding,
   configurePermissions,
   type PermissionsConfigResult,
   type PolicyCallback,
   type PolicyCellInput,
-  type SubjectForPermission,
+  type RowToCheck,
 } from '../permissions/index.ts';
 
 // Wide entity/role vocabulary typed independently of any app config so the tests that
@@ -68,13 +68,13 @@ export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionsConfigResult =>
   configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
 
-export const wideMembership = (channelType: WideChannelType, channelId: string, role: WideRole): AccessMembership =>
-  ({ channelType, channelId, role }) as unknown as AccessMembership;
+export const wideBinding = (channelType: WideChannelType, channelId: string, role: WideRole): Binding =>
+  ({ channelType, channelId, role }) as unknown as Binding;
 
-export const wideSubject = (input: {
+export const wideRow = (input: {
   entityType: WideEntityType;
   id?: string;
   createdBy?: string | null;
   channelIds: Partial<Record<WideChannelType, string | null>>;
-  row?: Record<string, unknown>;
-}): SubjectForPermission => ({ ...input }) as unknown as SubjectForPermission;
+  fields?: Record<string, unknown>;
+}): RowToCheck => ({ ...input }) as unknown as RowToCheck;

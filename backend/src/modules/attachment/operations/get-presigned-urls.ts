@@ -1,13 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import {
-  type Access,
-  appConfig,
-  buildSubjectFromEntity,
-  checkAccessPerRow,
-  isUnpublishedDraft,
-  type ProductEntityType,
-  type SubjectForPermission,
-} from 'shared';
+import { type Access, appConfig, checkAccessPerRow, isUnpublishedDraft, type ProductEntityType, type RowToCheck, rowToCheck } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';
 import type { ActorBinding, ActorContext, TenantDbContext } from '#/core/context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
@@ -38,10 +30,10 @@ interface PresignedUrlsResult {
 export function readableAttachmentIds(
   access: Access<ActorBinding>,
   rows: AttachmentModel[],
-  hosts: ReadonlyMap<string, SubjectForPermission> = new Map(),
+  hosts: ReadonlyMap<string, RowToCheck> = new Map(),
 ): Set<string> {
-  const subjects = rows.map((row) => buildSubjectFromEntity('attachment', row));
-  const results = checkAccessPerRow(access, 'read', subjects, hosts);
+  const toCheck = rows.map((row) => rowToCheck('attachment', row));
+  const results = checkAccessPerRow(access, 'read', toCheck, hosts);
   return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 

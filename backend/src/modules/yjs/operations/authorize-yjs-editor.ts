@@ -1,5 +1,5 @@
 import type { ProductEntityType } from 'shared';
-import { buildSubjectFromEntity, checkAccess, type YjsDocScope } from 'shared';
+import { checkAccess, rowToCheck, type YjsDocScope } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { onBackendModuleRegister } from '#/lib/module';
@@ -55,9 +55,9 @@ export async function authorizeYjsEditor(ctx: OrgContext, { entityType, entityId
   const { entity } = await getValidProduct(ctx, entityId, entityType, 'update');
 
   const access = accessFrom(ctx);
-  const subject = buildSubjectFromEntity(entityType, entity);
+  const row = rowToCheck(entityType, entity);
   const editable = editableChecks.get(entityType);
-  if ('visitor' in access || !checkAccess(withoutSystemAdmin(access), 'update', subject).allowed || (editable && !(await editable(ctx, entity)))) {
+  if ('visitor' in access || !checkAccess(withoutSystemAdmin(access), 'update', row).allowed || (editable && !(await editable(ctx, entity)))) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
   }
 

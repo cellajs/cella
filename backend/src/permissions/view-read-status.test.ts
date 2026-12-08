@@ -33,7 +33,7 @@ interface StatusOpts {
 const statusFor = (opts: StatusOpts) => {
   const hierarchy = opts.hierarchy ?? deepSubtreeHierarchy;
   return resolveViewReadStatus(
-    { actorId: 'actor', isSystemAdmin: opts.isSystemAdmin ?? false, memberships: opts.memberships ?? [], scopes: null },
+    { actorId: 'actor', isSystemAdmin: opts.isSystemAdmin ?? false, bindings: opts.memberships ?? [], scopes: null },
     item,
     rootId,
     { policies: policies(opts.read ?? (() => 0), { hierarchy }), hierarchy },

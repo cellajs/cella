@@ -1,6 +1,6 @@
 # Permissions
 
-This document explains Cella's contextual RBAC: how the permission engine answers **may this actor perform this action on this subject?** in every route, list, stream and control.
+This document explains Cella's contextual RBAC: how the permission engine answers **may this actor perform this action on this row?** in every route, list, stream and control.
 
 ### TL;DR
 
@@ -21,7 +21,7 @@ Creator-only rules compare the user with the row's `createdBy` value.
 | **Elevated role** | A role whose grants on products and people also reach the rows homed below its channel. |
 | **Actor** | Who acts: a user or a service account. |
 | **Binding** | A role on a channel, whoever holds it: a membership for a user, a stored binding for a service account. |
-| **Subject** | What is acted on: entity type, optional id, its ancestor channel ids, optionally the row. |
+| **Row to check** | What is acted on: entity type, optional id, its ancestor channel ids, optionally the row's fields. |
 | **Policy cell** | `0` denies, `1` allows, and a row-condition name such as `'own'` allows on qualifying rows. |
 | **Action** | `create`, `read`, `update`, `delete`. |
 | **Access scope** | The mask an API key or access token puts over its actor's bindings. |
@@ -181,12 +181,12 @@ You may name a `defaultRole` for a channel: the role the invite and API key form
 The **`checkAccess*` family** is what every tier calls:
 
 ```ts
-checkAccess(access, action, subject); // → PermissionResult: the request-path check
-checkAccessPerRow(access, action, subjects); // → Map of PermissionResult by subject id: one actor, many rows (list splitting)
-checkAccessPerActor(accesses, action, subject); // → boolean[]: many actors, one row (stream fan-out)
+checkAccess(access, action, row); // → PermissionResult: the request-path check
+checkAccessPerRow(access, action, rows); // → Map of PermissionResult by row id: one actor, many rows (list splitting)
+checkAccessPerActor(accesses, action, row); // → boolean[]: many actors, one row (stream fan-out)
 ```
 
-Each ancestor channel id of a subject is **tri-state**:
+Each ancestor channel id of a row to check is **tri-state**:
 
 - a channel id
 - `null`: explicitly not under that ancestor

@@ -1,4 +1,4 @@
-import { type Access, type AccessScope, appConfig, buildSubject, type ChannelEntityType, checkAccess, hierarchy, isProduct } from 'shared';
+import { type Access, type AccessScope, appConfig, type ChannelEntityType, checkAccess, hierarchy, isProduct, rowToCheckFrom } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { describe, expect, it } from 'vitest';
 import type { ActorBinding } from '#/core/context';
@@ -16,7 +16,7 @@ const channelRowOf = (channelType: ChannelEntityType) => ({
 });
 
 /**
- * Every home a row of `productType` can have under the channel, as the id columns of its subject: at or above the
+ * Every home a row of `productType` can have under the channel, as the id columns of its row to check: at or above the
  * channel the channel's ids, between the channel and the home an id no one holds a grant on, below the home null.
  */
 const placementsUnder = (productType: string, channelType: ChannelEntityType) => {
@@ -53,13 +53,13 @@ describe('Channel counts as a reader sees them', () => {
       actorId: 'reader',
       isSystemAdmin: false,
       scopes,
-      memberships: [actorMembership(level, idOf[level], role, idOf.organization)],
+      bindings: [actorMembership(level, idOf[level], role, idOf.organization)],
     };
     const seen = countsAsSeenBy(access, channelType, channel, zeroChannelCounts(channelType));
 
     for (const productType of hierarchy.getOrderedDescendants(channelType).filter((type) => isProduct(type))) {
       const readsAll = placementsUnder(productType, channelType).every(
-        (columns) => checkAccess(access, 'read', buildSubject(productType, columns, { createdBy: 'another-actor' })).allowed,
+        (columns) => checkAccess(access, 'read', rowToCheckFrom(productType, columns, { createdBy: 'another-actor' })).allowed,
       );
       const present = [seen.entities, seen.entitiesSelf, seen.activity].map((record) => productType in record);
       expect({ productType, present }).toEqual({ productType, present: [readsAll, readsAll, readsAll] });

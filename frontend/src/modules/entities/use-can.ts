@@ -3,11 +3,7 @@ import type { ActorRef, MembershipBase } from 'sdk';
 import {
   type Access,
   archiveCloses,
-  bindingOf,
   boundHostIdOf,
-  buildPeopleSubject,
-  buildSubject,
-  buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
   checkRoleAssignment,
@@ -15,7 +11,11 @@ import {
   type EntityType,
   hierarchy,
   type ProductEntityType,
-  type SubjectForPermission,
+  peopleToCheck,
+  productBindingOf,
+  type RowToCheck,
+  rowToCheck,
+  rowToCheckFrom,
 } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -40,16 +40,16 @@ const newRowId = 'new';
  * that channel.
  * @throws MissingAncestorError when the row lacks an ancestor id column
  */
-export const canSubject = (entityType: EntityType, row: CanRow): SubjectForPermission | null => {
+export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | null => {
   const columns = asRecord(row);
-  if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? buildPeopleSubject(row.entityType, { ...columns, id: row.id }) : null;
+  if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? peopleToCheck(row.entityType, { ...columns, id: row.id }) : null;
   // A base shape and an optimistic row carry no `publishedAt`, which `served` reads as published.
   if (row.entityType === entityType) {
-    return { ...buildSubjectFromEntity(entityType, { ...columns, id: row.id, createdBy: row.createdBy?.id ?? null }), served: true };
+    return { ...rowToCheck(entityType, { ...columns, id: row.id, createdBy: row.createdBy?.id ?? null }), served: true };
   }
 
   const ancestorIds = hierarchy.ancestorIdsHomedAt(entityType, row.entityType, columns);
-  return ancestorIds && buildSubject(entityType, ancestorIds, { id: newRowId });
+  return ancestorIds && rowToCheckFrom(entityType, ancestorIds, { id: newRowId });
 };
 
 /**
@@ -71,21 +71,21 @@ export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
  * answer without the archive rule, for route guards and code outside React.
  */
 export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
-  const subject = canSubject(entityType, row);
-  if (!subject) return false;
-  const hostId = boundHostIdOf(subject);
-  if (!hostId) return checkAccess(access, action, subject).allowed;
+  const toCheck = toCheckFor(entityType, row);
+  if (!toCheck) return false;
+  const hostId = boundHostIdOf(toCheck);
+  if (!hostId) return checkAccess(access, action, toCheck).allowed;
 
   // A bound row is decided through its cached host row; without one the answer is no, and the server decides.
-  const hostType = bindingOf(subject.entityType)?.hostProductType;
+  const hostType = productBindingOf(toCheck.entityType)?.hostProductType;
   const hostRow = hostType && hierarchy.isProduct(hostType) ? findInCache<CanRow>(hostType, hostId) : undefined;
-  const host = hostRow ? canSubject(hostRow.entityType, hostRow) : null;
-  return checkAccess(access, action, subject, host).allowed;
+  const host = hostRow ? toCheckFor(hostRow.entityType, hostRow) : null;
+  return checkAccess(access, action, toCheck, host).allowed;
 };
 
 /** The signed-in user's access over their memberships; no user is a visitor. */
 export const userAccess = (user: { id: string } | null, isSystemAdmin: boolean, memberships: MembershipBase[]): Access =>
-  user ? { actorId: user.id, isSystemAdmin, scopes: null, memberships } : { visitor: true };
+  user ? { actorId: user.id, isSystemAdmin, scopes: null, bindings: memberships } : { visitor: true };
 
 /**
  * Asks the permission engine what the user may do, by their memberships in `meKeys.memberships`; the backend decides.
@@ -101,18 +101,18 @@ export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignore
   return (action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
     if (!access || !canAccess(access, action, entityType, row)) return false;
     if (ignoreArchive) return true;
-    const subject = canSubject(entityType, row);
-    return !!subject && !archiveCloses(action, subject, archivedChannelIds(row));
+    const toCheck = toCheckFor(entityType, row);
+    return !!toCheck && !archiveCloses(action, toCheck, archivedChannelIds(row));
   };
 }
 
-/** Whether the user may hand out `role` on the channel `row`: the ceiling the backend checks on a grant (`requireRoleAssignment`). */
-export function useCanGrantRole() {
+/** Whether the user may hand out `role` on the channel `row`: the ceiling the backend checks on an assignment (`requireRoleAssignment`). */
+export function useCanAssignRole() {
   const access = useUserAccess();
 
   return (role: string, row: CanRow & { entityType: ChannelEntityType }): boolean => {
-    const subject = canSubject(row.entityType, row);
-    return !!access && !!subject && checkRoleAssignment(access, { subject, role, action: 'update' });
+    const toCheck = toCheckFor(row.entityType, row);
+    return !!access && !!toCheck && checkRoleAssignment(access, { channel: toCheck, role, action: 'update' });
   };
 }
 

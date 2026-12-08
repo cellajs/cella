@@ -53,7 +53,7 @@ const projectEvent = (action: 'update' | 'delete', id: string, version: number) 
   }) as unknown as ActivityEvent; // A fixture of the fields the listener reads, not a whole activity row.
 
 /** The readers of one project, the audience its signals go to. */
-const readersOf = (id: string) => ({ kind: 'readers', action: 'read', subject: expect.objectContaining({ entityType: 'project', id }) });
+const readersOf = (id: string) => ({ kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'project', id }) });
 
 describe('entities listeners: a channel below the organization is updated or deleted', () => {
   it('names each channel to its own readers only, never to every reader of the organization, with the version its change gave the signal', async () => {
@@ -100,7 +100,7 @@ describe("entities listeners: an organization's own row changes", () => {
     expect(vi.mocked(sendSignal).mock.calls).toEqual([
       [
         'channel.updated',
-        { kind: 'readers', action: 'read', subject: expect.objectContaining({ entityType: 'organization', id: org }) },
+        { kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'organization', id: org }) },
         { organizationId: org, subjectId: org, version: 4 },
       ],
     ]);

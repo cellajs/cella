@@ -1,4 +1,4 @@
-import type { ChannelEntityType, EntityType, SubjectForPermission } from 'shared';
+import type { ChannelEntityType, EntityType, RowToCheck } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding } from '#/core/context';
 import { lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
@@ -31,13 +31,13 @@ vi.mock('shared', async (importOriginal) => {
     hierarchy: nested,
     isChannel: nested.isChannel,
     isProduct: nested.isProduct,
-    buildSubjectFromEntity: (entityType: string, entity: Record<string, unknown> & { id: string }) => ({
+    rowToCheck: (entityType: string, entity: Record<string, unknown> & { id: string }) => ({
       entityType,
       id: entity.id,
       channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
     }),
-    checkAccess: (access: { memberships: ActorBinding[]; actorId: string }, action: 'read' | 'update', subject: SubjectForPermission) => {
-      const { can, membership } = getAllDecisions(policies, access.memberships, subject, {
+    checkAccess: (access: { bindings: ActorBinding[]; actorId: string }, action: 'read' | 'update', row: RowToCheck) => {
+      const { can, membership } = getAllDecisions(policies, access.bindings, row, {
         hierarchy: nested,
         actorId: access.actorId,
       });

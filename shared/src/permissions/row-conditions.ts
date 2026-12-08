@@ -1,4 +1,4 @@
-import type { SubjectForPermission } from './engine/types.ts';
+import type { RowToCheck } from './engine/types.ts';
 
 /**
  * Closed vocabulary shared by JS, SQL and frontend enforcement. `own` requires the actor to match
@@ -13,10 +13,10 @@ export type ConditionActor = { actorId?: string; shareCode?: string };
 export type RowForCondition = { createdBy?: string | null } & Record<string, unknown>;
 
 /**
- * The row a subject's conditions read: `createdBy` comes from the subject, other fields from its `row`. The single-row
+ * The row the conditions read: `createdBy` comes from the row to check, the other fields from its `fields`. The single-row
  * path and the fan-out both read this row, so actors the fan-out groups by it get the decision the single path makes.
  */
-export const conditionRowOf = (subject: SubjectForPermission): RowForCondition => ({ ...subject.row, createdBy: subject.createdBy });
+export const conditionRowOf = (row: RowToCheck): RowForCondition => ({ ...row.fields, createdBy: row.createdBy });
 
 /** Whether a policy cell is a row condition name. */
 export const isRowCondition = (value: unknown): value is RowConditionName => value === 'own' || value === 'shared';

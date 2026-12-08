@@ -6,7 +6,8 @@
  * (`MODULES`): a quoted path that ends in its base name, and the base name with its `.ts` extension in prose.
  * `inventory` lists the same without writing. A second run changes nothing.
  *
- * It renames no property: `memberships` of an `Access` and `row` of a `RowToCheck` are the compiler's to find.
+ * It renames no property: `memberships` of an `Access`, `row` of a `RowToCheck` and `subject` of a role assignment or a
+ * readers audience are the compiler's to find, and the README's to name where a cast hides them.
  *
  * Usage (from the repo root):
  *   pnpm exec tsx cella/alignments/<id>/plain-names.ts inventory backend frontend shared
@@ -57,6 +58,7 @@ const GROUPS: Record<string, Group> = {
       RoleGrant: 'RoleAssignment',
       mayGrantRole: 'mayAssignRole',
       checkRoleGrant: 'checkRoleAssignment',
+      useCanGrantRole: 'useCanAssignRole',
     },
     modules: {
       'published-predicate': 'draft-rows',
@@ -129,10 +131,12 @@ const GROUPS: Record<string, Group> = {
       buildSubject: 'rowToCheckFrom',
       buildPeopleSubject: 'peopleToCheck',
       unboundSubject: 'unboundRow',
+      canSubject: 'toCheckFor',
       validateSubject: 'validateRowToCheck',
       AccessMembership: 'Binding',
       bindingOf: 'productBindingOf',
       bindingColumnOf: 'hostColumnOf',
+      bindingTables: 'productBindingTables',
     },
     modules: {
       'build-subject': 'row-to-check',

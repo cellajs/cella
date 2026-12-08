@@ -1,4 +1,4 @@
-import { buildSubjectFromEntity } from 'shared';
+import { rowToCheck } from 'shared';
 import type { UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { requireKeyIssuer } from '#/modules/service-accounts/operations/get-managed-service-account';
@@ -19,7 +19,7 @@ export async function createServiceAccountOp(ctx: UserContext, input: CreateServ
   const creatorId = ctx.var.actor.id;
 
   const { entity } = await getValidChannel(ctx, organizationId, 'organization', 'update');
-  requireRoleAssignment(ctx, { subject: buildSubjectFromEntity('organization', entity), role: input.role, action: 'update' });
+  requireRoleAssignment(ctx, { channel: rowToCheck('organization', entity), role: input.role, action: 'update' });
   if (input.apiKey) requireKeyIssuer(ctx, entity, input.role);
 
   requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(ctx, { tenantId }));

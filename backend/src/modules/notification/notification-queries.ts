@@ -237,7 +237,7 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
       scopes: null,
       actorId: userId,
       isSystemAdmin: adminIds.has(userId),
-      memberships: byUser.get(userId) ?? [],
+      bindings: byUser.get(userId) ?? [],
     });
   }
 

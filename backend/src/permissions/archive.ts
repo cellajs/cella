@@ -1,4 +1,4 @@
-import { archiveCloses, buildSubjectFromEntity, type EntityActionType, type SubjectForPermission } from 'shared';
+import { archiveCloses, type EntityActionType, type RowToCheck, rowToCheck } from 'shared';
 import type { DbContext, Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { MembershipEntity } from '#/lib/module';
@@ -22,19 +22,19 @@ const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
 })();
 
 /**
- * Whether an archived channel `subject` acts in or below refuses `action`: the bulk split's form of {@link requireUnarchived}.
+ * Whether an archived channel `row` lies in or below refuses `action`: the bulk split's form of {@link requireUnarchived}.
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
-export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): boolean =>
-  archiveCloses(action, subject, ctx.var.archivedChannelIds ?? unguardedArchive);
+export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, row: RowToCheck): boolean =>
+  archiveCloses(action, row, ctx.var.archivedChannelIds ?? unguardedArchive);
 
 /**
  * Refuses a write in or below an archived channel, ahead of the engine and to system admins too.
- * @throws AppError 403 `channel_archived` when a channel `subject` acts in or below is archived (`archiveCloses`).
+ * @throws AppError 403 `channel_archived` when a channel `row` lies in or below is archived (`archiveCloses`).
  * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
  */
-export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType, subject: SubjectForPermission): void => {
-  if (archiveClosesFor(ctx, action, subject)) throw new AppError(403, 'channel_archived', 'warn', { entityType: subject.entityType });
+export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType, row: RowToCheck): void => {
+  if (archiveClosesFor(ctx, action, row)) throw new AppError(403, 'channel_archived', 'warn', { entityType: row.entityType });
 };
 
 /**
@@ -44,5 +44,5 @@ export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType,
 export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipEntity): Promise<boolean> => {
   const { organizationId } = channelIdColumnsOf(channel);
   const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });
-  return archiveClosesFor({ var: { archivedChannelIds } }, 'update', buildSubjectFromEntity(channel.entityType, channel));
+  return archiveClosesFor({ var: { archivedChannelIds } }, 'update', rowToCheck(channel.entityType, channel));
 };

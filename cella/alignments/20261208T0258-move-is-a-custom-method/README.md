@@ -23,7 +23,7 @@ No script: manual.
 
 ## Manual steps
 
-1. In each create operation, pass the row's values to `resolvePlacement(placeCtx, '<name>', item, values)`, spread its `columns` into the insert and delete the `canCreateEntity(ctx, buildSubjectFromEntity('<name>', row))` after it; a bound row passes its host as `{ host }`.
+1. In each create operation, pass the row's values to `resolvePlacement(placeCtx, '<name>', item, values)`, spread its `columns` into the insert and delete the `canCreateEntity(ctx, rowToCheck('<name>', row))` after it; a bound row passes its host as `{ host }`.
 2. raak: take `projectId` out of `taskContract.updateOps` in `backend/src/modules/task/task-schema.ts`.
 3. raak: add `POST /tasks/{taskId}/~move` with a body of `placementFieldsSchema('task')`, an optional `primaryLabelId` and `stx`; its operation calls `moveProductOp(ctx, 'task', taskId, body, moveValues)`.
 4. raak: move the primary label pick and the `assignedTo` and `labels` rewrite of `operations/update-task.ts:55-98` into that `moveValues`, and delete `isProjectMove` with its `resolvePlacement` and `canCreateEntity` calls from `writeTaskUpdate`.

@@ -7,14 +7,14 @@ grep: archiveCloses, archivedChannelIds, isHomeArchived, includeDescendants, cha
 
 # An archived channel closes everything below it
 
-`archiveCloses` (`shared/src/permissions/archive-closes.ts`) refuses a write when any channel above the subject is
-archived, for a channel subject too, and the relay's `isUnderArchive` and the frontend's `archivedChannelIds` follow.
+`archiveCloses` (`shared/src/permissions/archive-closes.ts`) refuses a write when any channel above the row is
+archived, for a channel row too, and the relay's `isUnderArchive` and the frontend's `archivedChannelIds` follow.
 `includeDescendants` now sets only the children's own flag, which lists read. An app check that reads one row's
 `archived` to close a write reads every ancestor instead.
 
 ## What & why
 
-The veto stopped at the subject's deepest non-null ancestor and never read a channel's ancestors, so archiving a course
+The veto stopped at the row's deepest non-null ancestor and never read a channel's ancestors, so archiving a course
 without its sections left them writable, against the docs' "every create inside it". Now a section under an archived
 course refuses updates, deletes and creates, an invitation into it waits, an LTI launch or import seats nobody new in
 it, and the relay refuses its documents. A channel's own delete still passes, a member's removal and leave pass in it

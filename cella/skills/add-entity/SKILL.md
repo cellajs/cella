@@ -240,7 +240,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   slugs with `checkSlugsAvailable(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;
-  `canCreateEntity(ctx, buildSubject('<name>', { organizationId, <parent>Id }))` (the organization
+  `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
   skips it). One transaction inserts the rows, dispatches `<name>.created` and inserts the creator's
   membership with `insertMemberships` (role `hierarchy.getMostPrivilegedRole('<name>')`). Run it in
   `tenantContext` when a `<name>.created` handler writes product rows, whose tenant policy hides every

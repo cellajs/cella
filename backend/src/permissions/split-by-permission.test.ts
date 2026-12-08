@@ -13,7 +13,7 @@ vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntities: vi.fn()
 vi.mock('shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared')>()),
   checkAccessPerRow: vi.fn(),
-  buildSubjectFromEntity: vi.fn(() => ({})),
+  rowToCheck: vi.fn(() => ({})),
 }));
 
 const tenant = 'tenant-a';

@@ -1,11 +1,11 @@
-import type { AncestorChannelIds, SubjectForPermission } from 'shared';
+import type { AncestorChannelIds, RowToCheck } from 'shared';
 import { hierarchy, MissingAncestorError, validateAncestorIds } from 'shared';
 import { describe, expect, it } from 'vitest';
 
-const buildRawSubject = (
-  entityType: SubjectForPermission['entityType'],
+const rawRowToCheck = (
+  entityType: RowToCheck['entityType'],
   overrides?: Partial<Record<keyof AncestorChannelIds, string | null | undefined>>,
-): SubjectForPermission => {
+): RowToCheck => {
   const ancestors = hierarchy.getOrderedAncestors(entityType);
   const channelIds: Partial<Record<keyof AncestorChannelIds, string | null | undefined>> = {};
   for (const ancestor of ancestors) {
@@ -23,16 +23,16 @@ describe('shared validateAncestorIds', () => {
   const firstAncestor = hierarchy.getOrderedAncestors(productWithAncestors)[0];
 
   it('passes when all ancestor IDs are present', () => {
-    expect(() => validateAncestorIds(buildRawSubject(productWithAncestors))).not.toThrow();
+    expect(() => validateAncestorIds(rawRowToCheck(productWithAncestors))).not.toThrow();
   });
 
   it('passes when an ancestor ID is explicitly null (intentionally unscoped)', () => {
-    expect(() => validateAncestorIds(buildRawSubject(productWithAncestors, { [firstAncestor]: null }))).not.toThrow();
+    expect(() => validateAncestorIds(rawRowToCheck(productWithAncestors, { [firstAncestor]: null }))).not.toThrow();
   });
 
   it('throws MissingAncestorError when an ancestor ID is undefined', () => {
     try {
-      validateAncestorIds(buildRawSubject(productWithAncestors, { [firstAncestor]: undefined }));
+      validateAncestorIds(rawRowToCheck(productWithAncestors, { [firstAncestor]: undefined }));
       expect.unreachable('Expected MissingAncestorError to be thrown');
     } catch (e) {
       expect(e).toBeInstanceOf(MissingAncestorError);

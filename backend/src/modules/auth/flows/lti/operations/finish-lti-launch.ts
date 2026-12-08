@@ -1,7 +1,7 @@
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
-import { appConfig, buildSubject, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap } from 'shared';
+import { appConfig, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap, rowToCheckFrom } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
 import { generateId } from 'shared/utils/entity-id';
@@ -51,10 +51,10 @@ const dbCtx = { var: { db: baseDb } };
 export const setsUpLtiContext = (organizationId: string, channelType: ChannelEntityType, role: MembershipModel['role']) => {
   const channelId = generateId();
   const ancestors = Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((type) => [appConfig.entityIdColumnKeys[type], null]));
-  const subject = buildSubject(channelType, { ...ancestors, organizationId }, { id: channelId });
+  const row = rowToCheckFrom(channelType, { ...ancestors, organizationId }, { id: channelId });
   // The person may have no account yet: a fresh id stands in, and no row condition reads it.
   const access = accessFrom({ var: membershipActorVars(generateId(), [{ channelType, channelId, organizationId, role }]) });
-  return checkAccess(access, 'update', subject).allowed;
+  return checkAccess(access, 'update', row).allowed;
 };
 
 /** Where a launch's context leads: a channel the app has, or a context whose channel of `channelType` this launch creates. */

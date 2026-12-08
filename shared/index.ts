@@ -34,8 +34,8 @@ export type {
 export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty, recordFromKeys, typedEntries } from './src/config-builder/utils.ts';
 export type {
-  AccessMembership,
   AncestorChannelIds,
+  Binding,
   ChannelIdColumns,
   Grant,
   HierarchyOverrides,
@@ -44,7 +44,7 @@ export type {
   PolicyIndex,
   PolicyMatrix,
   RowConditionName,
-  SubjectForPermission,
+  RowToCheck,
   VisitorViews,
 } from './src/permissions/index.ts';
 export {
@@ -54,12 +54,8 @@ export {
   accessScopes,
   allActionsAllowed,
   archiveCloses,
-  bindingOf,
   boundHostIdOf,
-  buildPeopleSubject,
   buildPolicyIndex,
-  buildSubject,
-  buildSubjectFromEntity,
   checkAccess,
   checkAccessPerActor,
   checkAccessPerRow,
@@ -71,9 +67,13 @@ export {
   MissingAncestorError,
   mayAssignRole,
   type PermissionResult,
+  peopleToCheck,
   policyMatrix,
+  productBindingOf,
   type RoleAssignment,
   resolveHierarchy,
+  rowToCheck,
+  rowToCheckFrom,
   scopeAllows,
   validateAncestorIds,
   visitorViews,

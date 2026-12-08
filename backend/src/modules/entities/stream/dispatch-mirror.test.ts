@@ -33,8 +33,8 @@ const fakeSubscriber = (memberships: MembershipBaseModel[], userId: string, orga
 };
 
 /**
- * Rows and events must carry the full ancestor scope: `null`, not absent, for contexts the row
- * is not homed under, or `buildSubject` fail-closes with MissingAncestorError.
+ * Rows and events must carry every ancestor id: `null`, not absent, for contexts the row
+ * is not homed under, or `rowToCheckFrom` fail-closes with MissingAncestorError.
  */
 const nullAncestorScopes = Object.fromEntries(
   appConfig.channelEntityTypes

@@ -1,6 +1,6 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { UploadTemplateId } from 'shared';
-import { buildSubject, checkAccessPerRow, isSwitchOn } from 'shared';
+import { checkAccessPerRow, isSwitchOn, rowToCheckFrom } from 'shared';
 import { isSystemUploadTemplate, maxFilesPerUpload, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -54,7 +54,7 @@ const requireUploadAllowed = async (ctx: UserContext, organizationId?: string) =
   // A membership row holds its channel's id and the ids above it: the scope of an attachment homed in that channel.
   const homes = ctx.var.memberships
     .filter((membership) => membership.organizationId === organizationId)
-    .map((membership) => buildSubject('attachment', membership));
+    .map((membership) => rowToCheckFrom('attachment', membership));
   const results = checkAccessPerRow(accessFrom(ctx), 'create', homes);
   if ([...results.values()].some(({ allowed }) => allowed) || (await actsAsSystemAdmin(ctx))) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });

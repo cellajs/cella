@@ -68,7 +68,7 @@ The stream carries two kinds of frame ('announcements'): `change` or `signal`.
 | --- | --- | --- |
 | About | A `product` row | A fact of a registered type, such as `membership.changed` or `channel.deleted` |
 | Made by | CDC, from a committed row | API code after its commit, or CDC from a tracked table |
-| Sent to | Subscribers who may read the row | One user, or the readers of a subject |
+| Sent to | Subscribers who may read the row | One user, or the readers of a row |
 | Missed while away | Catchup fetches the sequence gap | Catchup compares a **versioned** signal's version and runs its handler once. An **ephemeral** one is gone |
 
 A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them.
@@ -194,11 +194,11 @@ The template has no route or hook for bound rows. An app lists them by host, fro
 
 The client keys the list by the host's id and `boundVersion`: a new version on the cached host refetches it. The new key starts from the rows of the one before, or a row a mutation still holds drops from the list until it settles. The host's `seq` would miss a change: a tab's own write of the host can replace the frame of a touch, and its response carries the `seq` from before that touch.
 
-A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the binding column to null: the API checks both at load. `pnpm generate` writes the triggers and the verify migration asserts them. To remove a binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it reads is gone.
+A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the host column to null: the API checks both at load. `pnpm generate` writes the triggers and the verify migration asserts them. To remove a binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it reads is gone.
 
 A binding declared over a table that holds rows changes which of them the books count. Its migration rebuilds the books at its commit, under the config CDC runs then ([What happens when](#what-happens-when)). If CDC still ran the release without the binding, run `pnpm sync:rebuild` once it runs the one that declares it. Every client then reads its synced lists again.
 
-A row whose binding column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
+A row whose host column names a host already reads only when that host is of the declared type, in the row's organization and home channel. Any other row reads for nobody, system admins included: check the rows before the binding goes in.
 
 ## Writes
 

@@ -1,4 +1,4 @@
-import { type Access, buildSubjectFromEntity, checkAccess, checkRoleAssignment, hierarchy } from 'shared';
+import { type Access, checkAccess, checkRoleAssignment, hierarchy, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
@@ -19,11 +19,7 @@ export function organizationRole({ bindings }: Pick<ServiceAccountModel, 'bindin
  * organization and could grant the role there. A management route asks it of its caller, and `apiKeyRefusal` of a
  * key's issuer at every use of the key.
  */
-export const mayManageServiceAccount = (
-  access: Access<ActorBinding>,
-  organization: Parameters<typeof buildSubjectFromEntity>[1],
-  role: string,
-): boolean => {
-  const subject = buildSubjectFromEntity('organization', organization);
-  return checkAccess(access, 'update', subject).allowed && checkRoleAssignment(access, { subject, role, action: 'update' });
+export const mayManageServiceAccount = (access: Access<ActorBinding>, organization: Parameters<typeof rowToCheck>[1], role: string): boolean => {
+  const row = rowToCheck('organization', organization);
+  return checkAccess(access, 'update', row).allowed && checkRoleAssignment(access, { channel: row, role, action: 'update' });
 };

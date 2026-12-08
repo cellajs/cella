@@ -1,13 +1,13 @@
-import { type AccessMembership, createEntityHierarchy, hierarchy, mayAssignRole } from 'shared';
+import { type Binding, createEntityHierarchy, hierarchy, mayAssignRole } from 'shared';
 import { getAllDecisions } from 'shared/testing/policies';
 import {
   configureWidePermissions,
   makeWideHierarchy,
   type WideRole,
-  wideMembership,
+  wideBinding,
   wideOverrides,
   wideRoles,
-  wideSubject,
+  wideRow,
 } from 'shared/testing/wide-fixture';
 import { describe, expect, it } from 'vitest';
 import { membershipsBroughtAlong, resolveAssociatedMembershipRole, resolveOrganizationMembershipRole } from './membership-helpers';
@@ -62,19 +62,19 @@ describe("must not create an organization or parent-channel role above the invit
 
   const project = { entityType: 'project', id: 'project-1', organizationId: 'org-1', workspaceId: 'workspace-1' };
   const menuParent = { channelType: 'workspace', carryRole: true } as const;
-  const organization = (role: 'admin' | 'member') => wideMembership('organization', project.organizationId, role);
-  const workspace = (role: WideRole) => wideMembership('workspace', project.workspaceId, role);
-  const inProject = (role: WideRole) => wideMembership('project', project.id, role);
+  const organization = (role: 'admin' | 'member') => wideBinding('organization', project.organizationId, role);
+  const workspace = (role: WideRole) => wideBinding('workspace', project.workspaceId, role);
+  const inProject = (role: WideRole) => wideBinding('project', project.id, role);
 
   /** The channels on which an invitation to the project at `role` hands out a role the inviter may not grant. */
-  const refusedOn = (inviter: AccessMembership[], role: WideRole, isSystemAdmin = false) =>
+  const refusedOn = (inviter: Binding[], role: WideRole, isSystemAdmin = false) =>
     [{ channelType: 'project' as const, channelId: project.id, role }, ...membershipsBroughtAlong(project, role, menuParent, hierarchy)]
       .filter((grant) => {
         const channelIds = grant.channelType === 'organization' ? {} : { organization: project.organizationId };
-        const subject = wideSubject({ entityType: grant.channelType, id: grant.channelId, channelIds });
+        const row = wideRow({ entityType: grant.channelType, id: grant.channelId, channelIds });
         const options = { ...wideOverrides, hierarchy, isSystemAdmin };
-        const allows = (memberships: AccessMembership[]) => getAllDecisions(policyMatrix, memberships, subject, options).can.update;
-        return !mayAssignRole(inviter, { subject, role: grant.role, action: 'update' }, allows, options);
+        const allows = (memberships: Binding[]) => getAllDecisions(policyMatrix, memberships, row, options).can.update;
+        return !mayAssignRole(inviter, { channel: row, role: grant.role, action: 'update' }, allows, options);
       })
       .map(({ channelType }) => channelType);
 
@@ -103,11 +103,11 @@ describe("must not create an organization or parent-channel role above the invit
  */
 describe('must not hand out the default role through the least role every inviter may give', () => {
   const startsAtMember = createEntityHierarchy(wideRoles).user().organization({ roles: wideRoles.all, defaultRole: 'member' }).build();
-  const subject = wideSubject({ entityType: 'organization', id: 'org-1', channelIds: {} });
+  const row = wideRow({ entityType: 'organization', id: 'org-1', channelIds: {} });
   // The inviter's own membership is all they hold: nothing reaches the organization from above.
   const noAncestorGrant = () => false;
   const mayGrant = (role: WideRole, inviterRole: WideRole) =>
-    mayAssignRole([wideMembership('organization', 'org-1', inviterRole)], { subject, role, action: 'update' }, noAncestorGrant, {
+    mayAssignRole([wideBinding('organization', 'org-1', inviterRole)], { channel: row, role, action: 'update' }, noAncestorGrant, {
       hierarchy: startsAtMember,
     });
 

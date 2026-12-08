@@ -1,7 +1,7 @@
-import { appConfig, buildSubject, buildSubjectFromEntity, hierarchy, MissingAncestorError } from 'shared';
+import { appConfig, hierarchy, MissingAncestorError, rowToCheck, rowToCheckFrom } from 'shared';
 import { describe, expect, it } from 'vitest';
 
-describe('shared buildSubject', () => {
+describe('shared rowToCheckFrom', () => {
   const productWithAncestors = hierarchy.productTypes.find((t) => hierarchy.getOrderedAncestors(t).length > 0);
 
   if (!productWithAncestors) throw new Error('No product entity types with ancestors found: hierarchy config may be empty');
@@ -11,31 +11,31 @@ describe('shared buildSubject', () => {
 
   const fullAncestorChannelIds = () => Object.fromEntries(ancestorIdKeys.map((key) => [key, `test-${key}`]));
 
-  it('returns a subject with entityType and generated id', () => {
-    const subject = buildSubject(productWithAncestors, fullAncestorChannelIds());
-    expect(subject.entityType).toBe(productWithAncestors);
-    expect(typeof subject.id).toBe('string');
+  it('returns a row to check with entityType and generated id', () => {
+    const row = rowToCheckFrom(productWithAncestors, fullAncestorChannelIds());
+    expect(row.entityType).toBe(productWithAncestors);
+    expect(typeof row.id).toBe('string');
   });
 
   it('extracts ancestor channel IDs from the input columns', () => {
-    const subject = buildSubject(productWithAncestors, fullAncestorChannelIds());
+    const row = rowToCheckFrom(productWithAncestors, fullAncestorChannelIds());
     for (const key of ancestorIdKeys) {
       const ancestor = ancestors[ancestorIdKeys.indexOf(key)];
-      expect(subject.channelIds[ancestor]).toBe(`test-${key}`);
+      expect(row.channelIds[ancestor]).toBe(`test-${key}`);
     }
   });
 
   it('allows null ancestor IDs (explicit unscoped)', () => {
     const ancestorChannelIds: Record<string, string | null> = fullAncestorChannelIds();
     for (const key of ancestorIdKeys) ancestorChannelIds[key] = null;
-    expect(() => buildSubject(productWithAncestors, ancestorChannelIds)).not.toThrow();
+    expect(() => rowToCheckFrom(productWithAncestors, ancestorChannelIds)).not.toThrow();
   });
 
   it('throws MissingAncestorError when a required ancestor ID is missing (undefined)', () => {
     const ancestorChannelIds = fullAncestorChannelIds();
     delete ancestorChannelIds[ancestorIdKeys[0]];
     try {
-      buildSubject(productWithAncestors, ancestorChannelIds);
+      rowToCheckFrom(productWithAncestors, ancestorChannelIds);
       expect.unreachable('Expected MissingAncestorError to be thrown');
     } catch (e) {
       expect(e).toBeInstanceOf(MissingAncestorError);
@@ -44,9 +44,9 @@ describe('shared buildSubject', () => {
   });
 });
 
-// Single-row enforcement requires the resolved row on its subject. Missing row data
+// Single-row enforcement requires the resolved row in `fields`. Missing row data
 // makes row-derived grants fail closed without an explicit error.
-describe('buildSubjectFromEntity: carries the row', () => {
+describe('rowToCheck: carries the row', () => {
   const product = hierarchy.productTypes.find((t) => hierarchy.getOrderedAncestors(t).length > 0);
   if (!product) throw new Error('No product entity types with ancestors found');
 
@@ -55,10 +55,10 @@ describe('buildSubjectFromEntity: carries the row', () => {
   const entity = { ...ancestorIds, id: 'e1', createdBy: 'u1', shareCode: 'code-1', name: 'irrelevant' };
 
   it('passes the row through, so row-derived rules can evaluate', () => {
-    const subject = buildSubjectFromEntity(product, entity);
+    const row = rowToCheck(product, entity);
 
-    expect(subject.row).toBeDefined();
-    expect(subject.row?.shareCode).toBe('code-1');
-    expect(subject.createdBy).toBe('u1');
+    expect(row.fields).toBeDefined();
+    expect(row.fields?.shareCode).toBe('code-1');
+    expect(row.createdBy).toBe('u1');
   });
 });

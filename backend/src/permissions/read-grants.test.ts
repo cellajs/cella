@@ -11,7 +11,7 @@ import {
   type PolicyCellInput,
   type PolicyMatrix,
   type ProductEntityType,
-  type SubjectForPermission,
+  type RowToCheck,
   toColumnName,
 } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
@@ -144,7 +144,7 @@ interface Scenario {
 const scenarioAccess = (scenario: Scenario): Access<MembershipBaseModel> =>
   scenario.userId === undefined
     ? { visitor: true }
-    : { actorId: scenario.userId, isSystemAdmin: scenario.isSystemAdmin, memberships: scenario.memberships, scopes: null };
+    : { actorId: scenario.userId, isSystemAdmin: scenario.isSystemAdmin, bindings: scenario.memberships, scopes: null };
 
 const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBaseModel =>
   mockMembershipBase(`mem-${channelType}-${channelId}-${role}`, {
@@ -183,20 +183,20 @@ const randomScenario = (random: () => number): Scenario => {
   };
 };
 
-const rowSubject = (row: ParityRow): SubjectForPermission => ({
+const rowToCheckOf = (row: ParityRow): RowToCheck => ({
   entityType: 'attachment',
   id: row.id,
   createdBy: row.createdBy,
   channelIds: { [root]: rootId, ...(homeType && row.homeChannelId !== null ? { [homeType]: row.homeChannelId } : {}) },
   // Row data every row-derived rule reads: `'own'` via createdBy, and no host.
-  row: { createdBy: row.createdBy, ...liveRowColumns('attachment'), publishedAt: row.publishedAt },
+  fields: { createdBy: row.createdBy, ...liveRowColumns('attachment'), publishedAt: row.publishedAt },
 });
 
 /** Path 1: the engine's per-row read decision. */
 const engineReadableIds = (scenario: Scenario): Set<string> => {
   const readable = new Set<string>();
   for (const row of parityRows) {
-    const { can } = getAllDecisions(scenario.policies, scenario.memberships, rowSubject(row), {
+    const { can } = getAllDecisions(scenario.policies, scenario.memberships, rowToCheckOf(row), {
       actorId: scenario.userId,
       isSystemAdmin: scenario.isSystemAdmin,
     });
@@ -357,18 +357,18 @@ const randomDeepScenario = (random: () => number, entityType: ProductEntityType 
   return { policies, memberships: userId === undefined ? [] : memberships, userId, entityType };
 };
 
-const deepRowSubject = (row: DeepParityRow, entityType: ProductEntityType | 'user' = deepItem): SubjectForPermission =>
+const deepRowToCheckOf = (row: DeepParityRow, entityType: ProductEntityType | 'user' = deepItem): RowToCheck =>
   ({
     entityType,
     id: row.id,
     createdBy: row.createdBy,
     channelIds: { organization: rootId, course: row.courseId, courseSection: row.courseSectionId, project: row.projectId },
-  }) as unknown as SubjectForPermission;
+  }) as unknown as RowToCheck;
 
 const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Set<string> => {
   const readable = new Set<string>();
   for (const row of deepRows) {
-    const { can } = getAllDecisions(scenario.policies, scenario.memberships, deepRowSubject(row, scenario.entityType), {
+    const { can } = getAllDecisions(scenario.policies, scenario.memberships, deepRowToCheckOf(row, scenario.entityType), {
       actorId: scenario.userId,
       hierarchy: deepHierarchy,
     });
@@ -381,7 +381,7 @@ const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHier
 const deepAccess = (scenario: DeepScenario): Access<MembershipBaseModel> =>
   scenario.userId === undefined
     ? { visitor: true }
-    : { actorId: scenario.userId, isSystemAdmin: false, memberships: scenario.memberships, scopes: null };
+    : { actorId: scenario.userId, isSystemAdmin: false, bindings: scenario.memberships, scopes: null };
 
 const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Promise<Set<string>> => {
   const access = deepAccess(scenario);
@@ -418,7 +418,7 @@ afterAll(async () => {
 
 // A consumer that pushes this SQL alone still stops at the organization, and an empty scope reads nothing.
 describe('the bounds of a collection read', () => {
-  const reader: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: false, memberships: [], scopes: null };
+  const reader: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: false, bindings: [], scopes: null };
   const idsFor = async (scope: ReadGrants) => {
     const where = productRowsWhere(scope, deepParityTable, deepItem, reader, rootId, { hierarchy: deepSubtreeHierarchy }).listed;
     return new Set((await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where)).map((r) => r.id));
@@ -524,7 +524,7 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
 
 /** Channel id columns as they appear on an activity event (and its row). */
 // Intermediate nullable ancestors ride as null, exactly as a real row carries them;
-// buildSubject's validateAncestorIds requires every ancestor key present on chains deeper than 2.
+// rowToCheckFrom's validateAncestorIds requires every ancestor key present on chains deeper than 2.
 const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
   [appConfig.entityIdColumnKeys[root]]: rootId,
   ...Object.fromEntries(
@@ -558,15 +558,15 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
         .join(', ')}; user: ${userId}; sysadmin: ${isSystemAdmin})`;
 
-      const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, memberships, scopes: null };
+      const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, bindings: memberships, scopes: null };
 
       const where = engineRowsWhere(readGrantsOf(access, 'attachment', rootId), access);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
       for (const row of parityRows) {
-        // Same subject shape dispatch builds: ancestor scope + the row itself
-        const subject = rowSubject(row);
-        const engineAllowed = checkAccess(access, 'read', subject).allowed;
+        // The shape dispatch builds: the ancestor ids and the row itself
+        const toCheck = rowToCheckOf(row);
+        const engineAllowed = checkAccess(access, 'read', toCheck).allowed;
         const dispatchAllowed = canReceiveProductEvent({ userId, isSystemAdmin, memberships }, dispatchEvent(row), dispatchRow(row));
 
         // A draft stays out of sync: the stream sends it to no one, its author included.
@@ -592,7 +592,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         const draft = { ...dispatchRow(row), publishedAt: null };
         const published = { ...draft, publishedAt: '2026-07-06T12:00:00Z' };
 
-        const engineAllowed = checkAccess({ actorId: userId, isSystemAdmin, memberships, scopes: null }, 'read', rowSubject(row)).allowed;
+        const engineAllowed = checkAccess({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }, 'read', rowToCheckOf(row)).allowed;
         // A published row dispatches exactly like the engine decides; the same row as a draft never dispatches.
         expect(canReceiveProductEvent(subscriber, event, published), `${label} → row ${row.id} published`).toBe(engineAllowed);
         expect(canReceiveProductEvent(subscriber, event, draft), `${label} → row ${row.id} draft`).toBe(false);

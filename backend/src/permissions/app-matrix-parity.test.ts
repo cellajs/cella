@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
-import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, SubjectForPermission, VisitorViews } from 'shared';
+import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, RowToCheck, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -119,7 +119,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
   const anonymous = random() < 0.08;
   const access: Access<MembershipBaseModel> = anonymous
     ? { visitor: true }
-    : { actorId: pick(random, users), isSystemAdmin: random() < 0.08, memberships, scopes: null };
+    : { actorId: pick(random, users), isSystemAdmin: random() < 0.08, bindings: memberships, scopes: null };
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
     policies,
@@ -167,17 +167,17 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
       const actor = 'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
 
       const engineRows = rows.filter((row) => {
-        // The fixture's entity types are not the app's: its subject is cast, and no binding of the app's applies.
+        // The fixture's entity types are not the app's: its row to check is cast, and no product binding of the app's applies.
         const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
-        const subject = {
+        const toCheck = {
           entityType: product,
           id: row.id,
           createdBy: row.createdBy,
           channelIds: row.chain,
-          row: shareRow,
-        } as unknown as SubjectForPermission;
+          fields: shareRow,
+        } as unknown as RowToCheck;
         const options = { ...actor, visitorViews, hierarchy, productBindings: [] };
-        return getAllDecisions(policies, 'visitor' in access ? [] : access.memberships, subject, options).can.read;
+        return getAllDecisions(policies, 'visitor' in access ? [] : access.bindings, toCheck, options).can.read;
       });
 
       const scope = readGrantsOf(access, product as ProductEntityType, rootId, rules);

@@ -23,9 +23,9 @@ vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   return {
     ...actual,
-    archiveCloses: (...[action, subject, archivedIds, overrides]: Parameters<typeof actual.archiveCloses>) =>
-      actual.archiveCloses(action, subject, archivedIds, overrides) ||
-      (action !== 'read' && actual.hierarchy.isProduct(subject.entityType) && archivedIds.has(subject.channelIds.organization ?? '')),
+    archiveCloses: (...[action, row, archivedIds, overrides]: Parameters<typeof actual.archiveCloses>) =>
+      actual.archiveCloses(action, row, archivedIds, overrides) ||
+      (action !== 'read' && actual.hierarchy.isProduct(row.entityType) && archivedIds.has(row.channelIds.organization ?? '')),
   };
 });
 

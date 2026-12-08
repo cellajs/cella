@@ -2,13 +2,13 @@ import type { SSEStreamingApi } from 'hono/streaming';
 import {
   type Access,
   appConfig,
-  bindingOf,
-  buildSubject,
   type ChannelIdColumns,
   checkAccessPerActor,
   type EntityActionType,
   isUnpublishedDraft,
-  type SubjectForPermission,
+  productBindingOf,
+  type RowToCheck,
+  rowToCheckFrom,
 } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import { asRecord } from 'shared/utils/as-record';
@@ -56,46 +56,46 @@ function rowScopedEvent(event: StreamProductEvent, rowData: PermissionRowData): 
  */
 function decisionKey(entityType: string, rowData: PermissionRowData): string {
   const place = channelColumns.filter((columnKey) => columnKey in rowData).map((columnKey) => [columnKey, rowData[columnKey]]);
-  const column = bindingOf(entityType)?.column;
+  const column = productBindingOf(entityType)?.column;
   const host = column ? (asRecord(rowData)[column] ?? (column in rowData ? null : false)) : null;
   return JSON.stringify([place, isUnpublishedDraft(rowData), host]);
 }
 
-/** The subject a reader of one row needs access to. Returns `null`, fail-closed, on an unpublished draft or a malformed ancestor scope. */
-function rowReadSubject(event: StreamProductEvent, row: PermissionRowData): SubjectForPermission | null {
+/** The row to check for a reader of one row. Returns `null`, fail-closed, on an unpublished draft or a row that lacks an ancestor id. */
+function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToCheck | null {
   if (isUnpublishedDraft(row)) return null;
 
   const scoped = rowScopedEvent(event, row);
   try {
-    return buildSubject(scoped.entityType, scoped, { id: row.id, createdBy: row.createdBy ?? undefined, row });
+    return rowToCheckFrom(scoped.entityType, scoped, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row });
   } catch {
-    log.error('Malformed stream event: missing ancestor scope', { entityType: scoped.entityType, subjectId: row.id });
+    log.error('Malformed stream event: missing ancestor id', { entityType: scoped.entityType, subjectId: row.id });
     return null;
   }
 }
 
 /** Stream subscribers hold sessions: never a key or token mask. */
 function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
-  return subscribers.map(({ userId, isSystemAdmin, memberships }) => ({ actorId: userId, isSystemAdmin, memberships, scopes: null }));
+  return subscribers.map(({ userId, isSystemAdmin, memberships }) => ({ actorId: userId, isSystemAdmin, bindings: memberships, scopes: null }));
 }
 
 /** The decisions of `accessDecisions` for accesses built once. */
-function decide(accesses: Access[], action: EntityActionType, subject: SubjectForPermission): boolean[] {
+function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] {
   try {
-    return checkAccessPerActor(accesses, action, subject);
+    return checkAccessPerActor(accesses, action, row);
   } catch {
-    log.error('Stream access decision failed; denying all', { entityType: subject.entityType, subjectId: subject.id, action });
+    log.error('Stream access decision failed; denying all', { entityType: row.entityType, subjectId: row.id, action });
     return accesses.map(() => false);
   }
 }
 
 /**
- * Whether each subscriber may take an action on a subject, in one fan-out check that mirrors the API; an invalid
+ * Whether each subscriber may take an action on a row, in one check per actor that mirrors the API; an invalid
  * membership denies only its own subscriber, and a check that fails denies all.
  * @returns One decision per subscriber, in their order.
  */
-export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, subject: SubjectForPermission): boolean[] {
-  return decide(accessesOf(subscribers), action, subject);
+export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
+  return decide(accessesOf(subscribers), action, row);
 }
 
 /**
@@ -105,9 +105,9 @@ export function accessDecisions(subscribers: readonly SubscriberAccess[], action
  * @returns One decision per access, in their order.
  */
 function rowReadDecisions(accesses: Access[], event: StreamProductEvent, row: PermissionRowData): boolean[] {
-  const subject = rowReadSubject(event, row);
-  if (!subject) return accesses.map(() => false);
-  return decide(accesses, 'read', subject);
+  const toCheck = rowToCheckOf(event, row);
+  if (!toCheck) return accesses.map(() => false);
+  return decide(accesses, 'read', toCheck);
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   entityIdColumnName,
   type PolicyMatrix,
   policyMatrix,
-  type SubjectForPermission,
+  type RowToCheck,
 } from 'shared';
 import { coursesMatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { getAllDecisions } from 'shared/testing/policies';
@@ -126,19 +126,19 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
   ];
 
   it.each(cases)('$label', async ({ isSystemAdmin, memberships }) => {
-    const access: Access<MembershipBaseModel> = { actorId: 'actor', isSystemAdmin, memberships, scopes: null };
+    const access: Access<MembershipBaseModel> = { actorId: 'actor', isSystemAdmin, bindings: memberships, scopes: null };
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
-      // The fixtures' channel types are not the app's: the subject is cast, and no binding applies to a channel.
-      const subject = {
+      // The fixtures' channel types are not the app's: the row to check is cast, and no product binding applies to a channel.
+      const toCheck = {
         entityType: channelType,
         id: row.id,
         createdBy: row.createdBy,
         channelIds: row.chain,
-        row: columns,
-      } as unknown as SubjectForPermission;
+        fields: columns,
+      } as unknown as RowToCheck;
       const options = { actorId: 'actor', isSystemAdmin, visitorViews: {}, hierarchy, productBindings: [] };
-      return getAllDecisions(policies, memberships, subject, options).can.read;
+      return getAllDecisions(policies, memberships, toCheck, options).can.read;
     };
 
     const listed = await seedDb

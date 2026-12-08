@@ -27,7 +27,7 @@ export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
     ? {
         actorId: ctx.var.actor.id,
         isSystemAdmin: ctx.var.isSystemAdmin === true,
-        memberships: ctx.var.actor.bindings,
+        bindings: ctx.var.actor.bindings,
         scopes: ctx.var.actor.scopes,
       }
     : { visitor: true, ...(ctx.var.shareCode && { shareCode: ctx.var.shareCode }) };

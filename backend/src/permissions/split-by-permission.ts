@@ -1,11 +1,4 @@
-import {
-  boundHostIdOf,
-  buildSubjectFromEntity,
-  type ChannelEntityType,
-  checkAccessPerRow,
-  type EntityActionType,
-  type ProductEntityType,
-} from 'shared';
+import { boundHostIdOf, type ChannelEntityType, checkAccessPerRow, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-context';
@@ -54,18 +47,16 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
 
   // Each entity doubles as `row`, so row conditions evaluate from real row data.
-  const subjects = entities.map((entity) => buildSubjectFromEntity(entityType, entity));
+  const rows = entities.map((entity) => rowToCheck(entityType, entity));
   const access = accessFrom(ctx);
-  const hosts = subjects.some((subject) => boundHostIdOf(subject))
-    ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, subjects))
-    : new Map();
+  const hosts = rows.some((row) => boundHostIdOf(row)) ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, rows)) : new Map();
   const actions = action === 'read' ? [action] : (['read', action] as const);
-  const decisions = actions.map((asked) => checkAccessPerRow(access, asked, subjects, hosts));
+  const decisions = actions.map((asked) => checkAccessPerRow(access, asked, rows, hosts));
 
   // A uuid column matches an id in any letter case, so a requested id is compared in the case the row stores.
   const allowed = new Set(
     entities
-      .filter((entity, i) => !archiveClosesFor(ctx, action, subjects[i]) && decisions.every((results) => results.get(entity.id)?.allowed))
+      .filter((entity, i) => !archiveClosesFor(ctx, action, rows[i]) && decisions.every((results) => results.get(entity.id)?.allowed))
       .map((entity) => entity.id),
   );
   const allowedIds: string[] = [];

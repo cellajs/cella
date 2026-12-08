@@ -2,7 +2,6 @@ import type { z } from '@hono/zod-openapi';
 import { t } from 'i18next';
 import {
   hierarchy as appHierarchy,
-  buildSubjectFromEntity,
   type ChannelEntityType,
   checkAccess,
   type EntityHierarchy,
@@ -13,8 +12,9 @@ import {
   type HomeChannelType,
   type NullableAncestorType,
   type ProductEntityType,
+  type RowToCheck,
   resolveHierarchy,
-  type SubjectForPermission,
+  rowToCheck,
 } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
@@ -105,7 +105,7 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
   /** Refuses a row without a home id where the hierarchy would let it live in the organization. */
   requireChannel?: boolean;
   /** For a bound row, the host row it names as the caller loaded it (`findBoundHosts`): the create check decides through it. */
-  host?: SubjectForPermission | null;
+  host?: RowToCheck | null;
   /**
    * Looks the home channel up, the organization included. The default reads it as the caller's actor: a home the actor
    * cannot read answers the 404 of one that does not exist.
@@ -119,7 +119,7 @@ interface ResolvePlacementOptions extends HierarchyOverrides {
  */
 const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => {
   const entity = await resolveChannelInTenant(ctx, id, type);
-  const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', buildSubjectFromEntity(type, entity));
+  const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', rowToCheck(type, entity));
   if (!allowed) throw new AppError(404, 'not_found', 'warn', { entityType: type });
   return entity;
 };
@@ -160,7 +160,7 @@ export const resolvePlacement = async <T extends ProductEntityType>(
     }
   }
 
-  canCreateEntity(ctx, buildSubjectFromEntity(entityType, { ...row, ...stamped }), host);
+  canCreateEntity(ctx, rowToCheck(entityType, { ...row, ...stamped }), host);
   // Cast: the columns are built per hierarchy level at runtime, which the mapped type cannot follow.
   return { columns: stamped as ResolvedPlacement<T>, home };
 };

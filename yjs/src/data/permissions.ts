@@ -1,13 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
 import {
-  type AccessMembership,
   appConfig,
-  bindingOf,
-  buildSubjectFromEntity,
+  type Binding,
   type ChannelIdColumns,
   checkAccess,
   hierarchy,
   type ProductEntityType,
+  productBindingOf,
+  rowToCheck,
   toColumnName,
   toTableName,
   type YjsDocScope,
@@ -19,14 +19,14 @@ import { getTableColumnNames } from '#/modules/yjs/yjs-queries';
 import { withRlsTx } from './db';
 
 /** The user's memberships in the tenant, for the permission engine. */
-async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; tenantId: string }): Promise<AccessMembership[]> {
+async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; tenantId: string }): Promise<Binding[]> {
   return tx
     .select({ channelType: membershipsTable.channelType, channelId: membershipsTable.channelId, role: membershipsTable.role })
     .from(membershipsTable)
     .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)));
 }
 
-/** Entity row carrying just the ancestor scope and ownership columns the permission engine needs. */
+/** Entity row carrying just the ancestor id and ownership columns the permission engine needs. */
 type EntityScopeRow = Partial<ChannelIdColumns> & {
   id: string;
   tenantId: string;
@@ -51,8 +51,8 @@ async function findEntityScope(tx: Tx, entityType: ProductEntityType, entityId: 
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
   }
-  // A row of a bound type whose binding column is not read is refused: a bound row is not edited through the relay.
-  const binding = bindingOf(entityType);
+  // A row of a bound type whose host column is not read is refused: a bound row is not edited through the relay.
+  const binding = productBindingOf(entityType);
   if (binding) candidateKeys.push(binding.column);
   const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
 
@@ -92,7 +92,7 @@ export type DocumentAuthorization = { scope: YjsDocScope } | 'denied' | 'deleted
  *   homed in or below an archived channel, or a row the user may not update, deleted or not. The close code tells no
  *   one without access that an entity exists.
  *
- * @throws MissingAncestorError if the resolved entity is missing a required ancestor scope.
+ * @throws MissingAncestorError if the resolved entity is missing a required ancestor id.
  */
 export async function authorizeDocument(userId: string, requested: YjsDocScope): Promise<DocumentAuthorization> {
   const { entityType } = requested;
@@ -112,11 +112,11 @@ export async function authorizeDocument(userId: string, requested: YjsDocScope):
       // An archived channel closes the products homed in it or below, as `archiveCloses` does for the API.
       if (await isUnderArchive(tx, entityType, entity)) return 'denied';
 
-      // The row itself goes into the subject: without it, every row-derived grant ('own') fails closed.
-      const subject = buildSubjectFromEntity(entityType, entity);
+      // The row itself goes in as `fields`: without it, every row-derived grant ('own') fails closed.
+      const row = rowToCheck(entityType, entity);
 
       // Collaborative editing confers no system-admin bypass, matching the backend materialize endpoint.
-      const { allowed } = checkAccess({ actorId: userId, isSystemAdmin: false, memberships, scopes: null }, 'update', subject);
+      const { allowed } = checkAccess({ actorId: userId, isSystemAdmin: false, bindings: memberships, scopes: null }, 'update', row);
       if (!allowed) return 'denied';
       if (entity.deletedAt) return 'deleted';
 

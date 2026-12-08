@@ -1,5 +1,5 @@
 import type { EntityHierarchy, ProductEntityType } from 'shared';
-import { wideHierarchy, wideMembership } from 'shared/testing/wide-fixture';
+import { wideBinding, wideHierarchy } from 'shared/testing/wide-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrgContext } from '#/core/context';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -9,7 +9,7 @@ import { resolvePlacement } from '#/permissions/product-placement';
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { getAllDecisions } = await import('shared/testing/policies');
-  const { configureWidePermissions, wideOverrides, wideSubject } = await import('shared/testing/wide-fixture');
+  const { configureWidePermissions, wideOverrides, wideRow } = await import('shared/testing/wide-fixture');
   const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
     if (entityType === 'project') {
       channels.project.admin({ read: 1, update: 1 });
@@ -22,22 +22,17 @@ vi.mock('shared', async (importOriginal) => {
       channels.project.guest({ read: 1 });
     }
   });
-  const buildSubjectFromEntity = (entityType: 'project' | 'task', row: Record<string, unknown> & { id: string }) => {
+  const rowToCheck = (entityType: 'project' | 'task', row: Record<string, unknown> & { id: string }) => {
     const ancestors = wideOverrides.hierarchy?.getOrderedAncestors(entityType) ?? [];
     const channelIds = Object.fromEntries(ancestors.map((type) => [type, row[shared.entityIdColumnKey(type)] ?? null]));
-    return wideSubject({ entityType, id: row.id, row, channelIds });
+    return wideRow({ entityType, id: row.id, fields: row, channelIds });
   };
-  const checkAccess = (
-    access: import('shared').Access,
-    action: import('shared').EntityActionType,
-    subject: import('shared').SubjectForPermission,
-  ) => {
-    const memberships = 'visitor' in access ? [] : access.memberships;
-    const allowed =
-      getAllDecisions(policyMatrix, memberships, subject, wideOverrides).can[action] && shared.scopeAllows(access, subject.entityType, action);
+  const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => {
+    const memberships = 'visitor' in access ? [] : access.bindings;
+    const allowed = getAllDecisions(policyMatrix, memberships, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
     return { allowed, membership: null };
   };
-  return { ...shared, buildSubjectFromEntity, checkAccess };
+  return { ...shared, rowToCheck, checkAccess };
 });
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));
 
@@ -57,7 +52,7 @@ const cleo = {
     tenantId: 'tenant-1',
     organization: { id: org },
     organizationId: org,
-    actor: { id: 'cleo', bindings: [wideMembership('project', p1, 'member'), wideMembership('project', p2, 'guest')], scopes: null },
+    actor: { id: 'cleo', bindings: [wideBinding('project', p1, 'member'), wideBinding('project', p2, 'guest')], scopes: null },
     isSystemAdmin: false,
     archivedChannelIds: new Set<string>(),
   },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
-import { configureWidePermissions, wideEntityTypes, wideHierarchy, wideMembership, wideOverrides, wideSubject } from '../testing/wide-fixture.ts';
+import { configureWidePermissions, wideBinding, wideEntityTypes, wideHierarchy, wideOverrides, wideRow } from '../testing/wide-fixture.ts';
 import { getAllDecisions } from './engine/check.ts';
 import { configurePermissions } from './policy-matrix.ts';
 import type { PolicyCallback, PolicyCellInput } from './types.ts';
@@ -22,8 +22,8 @@ describe('missing policy rows', () => {
 
     const decision = getAllDecisions(
       policyMatrix,
-      [wideMembership('organization', 'org1', 'member')],
-      wideSubject({ entityType: 'attachment', channelIds: { organization: 'org1', project: 'project1' } }),
+      [wideBinding('organization', 'org1', 'member')],
+      wideRow({ entityType: 'attachment', channelIds: { organization: 'org1', project: 'project1' } }),
       { ...wideOverrides },
     );
 

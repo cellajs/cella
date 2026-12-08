@@ -1,4 +1,4 @@
-import { type Access, appConfig, type EntityActionType, type SubjectForPermission } from 'shared';
+import { type Access, appConfig, type EntityActionType, type RowToCheck } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/dispatch-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
@@ -10,14 +10,14 @@ vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
-  const checkAccessPerActor = (accesses: Access[], action: EntityActionType, subject: SubjectForPermission) =>
+  const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck) =>
     getDecisionsForAccesses(
       shared.policyMatrix,
-      accesses.map((access) => ('visitor' in access ? { memberships: [] } : access)),
-      subject,
+      accesses.map((access) => ('visitor' in access ? { bindings: [] } : access)),
+      row,
       { productBindings },
     ).map((can) => can[action]);
-  return { ...shared, checkAccessPerActor, bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings) };
+  return { ...shared, checkAccessPerActor, productBindingOf: (entityType: string) => shared.productBindingOf(entityType, productBindings) };
 });
 
 const nullAncestors = Object.fromEntries(

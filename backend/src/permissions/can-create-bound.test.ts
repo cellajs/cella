@@ -1,4 +1,4 @@
-import { appConfig, buildSubjectFromEntity, hierarchy } from 'shared';
+import { appConfig, hierarchy, rowToCheck } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorContext } from '#/core/context';
 import { canCreateEntity } from '#/permissions/can-create';
@@ -10,7 +10,7 @@ vi.mock('shared', async (importOriginal) => {
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
   return {
     ...shared,
-    bindingOf: (entityType: string) => shared.bindingOf(entityType, productBindings),
+    productBindingOf: (entityType: string) => shared.productBindingOf(entityType, productBindings),
     checkAccess: checksUnderBindings(productBindings).checkAccess,
   };
 });
@@ -27,7 +27,7 @@ const atOrganization = (entityType: 'attachment' | 'bundle') =>
       .map((type) => [appConfig.entityIdColumnKeys[type], null]),
   );
 const insert = (row: Record<string, unknown>) =>
-  buildSubjectFromEntity('attachment', {
+  rowToCheck('attachment', {
     id: 'att-1',
     organizationId: 'org-1',
     createdBy: 'author',
@@ -35,7 +35,7 @@ const insert = (row: Record<string, unknown>) =>
     ...atOrganization('attachment'),
     ...row,
   });
-const bundle = buildSubjectFromEntity('bundle', {
+const bundle = rowToCheck('bundle', {
   id: 'bundle-1',
   organizationId: 'org-1',
   createdBy: 'author',
@@ -44,7 +44,7 @@ const bundle = buildSubjectFromEntity('bundle', {
 });
 
 describe('the create of a row of a bound type', () => {
-  it('is a create of an unbound row when the insert leaves the binding column out, as the insert writes it null', () => {
+  it('is a create of an unbound row when the insert leaves the host column out, as the insert writes it null', () => {
     expect(() => canCreateEntity(ctx, insert({}))).not.toThrow();
   });
 

@@ -14,7 +14,7 @@ vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }
 vi.mock('shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared')>()),
   checkAccess: vi.fn(),
-  buildSubjectFromEntity: vi.fn(() => ({})),
+  rowToCheck: vi.fn(() => ({})),
 }));
 vi.mock('#/permissions/access', () => ({ accessFrom: vi.fn(() => ({})) }));
 

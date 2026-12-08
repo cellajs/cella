@@ -14,19 +14,19 @@ const readClasses = new WeakMap<readonly ActorBinding[], Map<string, string | nu
  */
 export function readClassOf(access: Access<ActorBinding>, entityType: ProductEntityType, organizationId: string): string | null {
   if ('visitor' in access) return null;
-  const classes = access.scopes === null ? (readClasses.get(access.memberships) ?? new Map<string, string | null>()) : null;
+  const classes = access.scopes === null ? (readClasses.get(access.bindings) ?? new Map<string, string | null>()) : null;
   const memoKey = `${access.isSystemAdmin}|${organizationId}|${entityType}`;
   const known = classes?.get(memoKey);
   if (known !== undefined) return known;
 
   const grants = readGrantsOf(access, entityType, organizationId);
   const personal = grants !== 'all' && grants.some(({ condition }) => condition === 'own');
-  const roles = access.memberships
+  const roles = access.bindings
     .filter((binding) => binding.organizationId === organizationId)
     .map(({ channelType, channelId, role }) => `${channelType}:${channelId}:${role}`);
   const parts = [String(access.isSystemAdmin === true), access.scopes?.toSorted().join() ?? 'unmasked', roles.sort().join('|')];
   const readClass = readsNothing(grants) || personal ? null : createHash('sha256').update(parts.join('\n')).digest('base64url');
 
-  if (classes) readClasses.set(access.memberships, classes.set(memoKey, readClass));
+  if (classes) readClasses.set(access.bindings, classes.set(memoKey, readClass));
   return readClass;
 }

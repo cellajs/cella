@@ -32,7 +32,7 @@ describe('the touch of a bound host', () => {
         const touch = boundHostTrigger({
           tableName: 'bound_test_rows',
           hostTableName: 'bound_test_hosts',
-          bindingColumn: 'host_id',
+          hostColumn: 'host_id',
           boundVersionColumn: 'bound_version',
           publishedColumn: 'published_at',
         });

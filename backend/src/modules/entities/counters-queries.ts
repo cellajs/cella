@@ -1,8 +1,8 @@
 import { count, getTableName, sql } from 'drizzle-orm';
 import { appConfig, type EntityType, entityIdColumnName, hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
-import { bindingColumnOf } from '#/db/binding-columns';
 import type { DbOrTx } from '#/db/db';
+import { hostColumnOf } from '#/db/host-columns';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
@@ -21,8 +21,8 @@ const andPublished = (entityType: EntityType, alias: string) =>
 
 /** CDC never counts or stamps a bound row, so recalculation must exclude them to agree. */
 const andUnbound = (entityType: EntityType, alias: string) => {
-  const bindingColumn = bindingColumnOf(getEntityTable(entityType));
-  return bindingColumn ? ` AND ${alias}.${bindingColumn.name} IS NULL` : '';
+  const hostColumn = hostColumnOf(getEntityTable(entityType));
+  return hostColumn ? ` AND ${alias}.${hostColumn.name} IS NULL` : '';
 };
 
 const countPair = (key: string, from: string, where: string) => `'${key}', COALESCE((SELECT COUNT(*) FROM ${from} WHERE ${where}), 0)`;

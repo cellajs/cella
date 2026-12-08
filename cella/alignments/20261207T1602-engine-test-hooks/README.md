@@ -31,7 +31,7 @@ No script: manual.
 ## Manual steps
 
 1. Import `getAllDecisions` from `shared/testing/policies` in a test; production code calls `checkAccess` or its siblings.
-2. Replace `checkAccess(access, action, subject, host, bindings)` in a test with `checksUnderBindings(bindings).checkAccess(access, action, subject, host)`, and the same for the batch and fan-out checks.
+2. Replace `checkAccess(access, action, row, host, productBindings)` in a test with `checksUnderBindings(productBindings).checkAccess(access, action, row, host)`, and the same for the per-row and per-actor checks.
 3. Where app code builds an `Access` object literal, take it from `accessFrom(ctx)`, or `withoutSystemAdmin(access)` for a check that grants a system admin nothing.
 
 ## Verify

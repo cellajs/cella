@@ -4,10 +4,10 @@ import { appConfig, hierarchy } from 'shared';
 import { getEntityTable } from '#/tables';
 
 /** One product binding's tables and columns; `publishedColumn` is the bound table's, for a type whose rows can be drafts. */
-interface BindingTables {
+interface ProductBindingTables {
   boundTable: AnyPgTable;
   hostTable: AnyPgTable;
-  bindingColumn: PgColumn;
+  hostColumn: PgColumn;
   versionColumn: PgColumn;
   publishedColumn?: PgColumn;
 }
@@ -18,14 +18,14 @@ interface BindingTables {
  * sets the column to null would unbind rows, which the touch refuses.
  * @throws Error naming the binding
  */
-export const bindingTables: BindingTables[] = (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => {
+export const productBindingTables: ProductBindingTables[] = (appConfig.productBindings ?? []).map(({ boundProductType, hostProductType, column }) => {
   if (!hierarchy.isProduct(boundProductType) || !hierarchy.isProduct(hostProductType)) {
     throw new Error(`[Permission] productBindings: "${boundProductType}" and "${hostProductType}" must both be product types.`);
   }
   const boundTable: AnyPgTable = getEntityTable(boundProductType);
-  const bindingColumn: PgColumn | undefined = getColumns(boundTable)[column];
-  if (!bindingColumn) throw new Error(`[Permission] productBindings: the ${boundProductType} table has no "${column}" column.`);
-  if (getTableConfig(boundTable).foreignKeys.some((key) => key.onDelete === 'set null' && key.reference().columns.includes(bindingColumn))) {
+  const hostColumn: PgColumn | undefined = getColumns(boundTable)[column];
+  if (!hostColumn) throw new Error(`[Permission] productBindings: the ${boundProductType} table has no "${column}" column.`);
+  if (getTableConfig(boundTable).foreignKeys.some((key) => key.onDelete === 'set null' && key.reference().columns.includes(hostColumn))) {
     throw new Error(
       `[Permission] productBindings: the foreign key on ${boundProductType}.${column} sets it to null, and a bound row is never unbound.`,
     );
@@ -38,9 +38,9 @@ export const bindingTables: BindingTables[] = (appConfig.productBindings ?? []).
     );
   }
   const publishedColumn: PgColumn | undefined = getColumns(boundTable).publishedAt;
-  return { boundTable, hostTable, bindingColumn, versionColumn, publishedColumn };
+  return { boundTable, hostTable, hostColumn, versionColumn, publishedColumn };
 });
 
 /** The column a table's rows name their host in, undefined for the table of a type no binding names. */
-export const bindingColumnOf = (table: AnyPgTable): PgColumn | undefined =>
-  bindingTables.find(({ boundTable }) => boundTable === table)?.bindingColumn;
+export const hostColumnOf = (table: AnyPgTable): PgColumn | undefined =>
+  productBindingTables.find(({ boundTable }) => boundTable === table)?.hostColumn;

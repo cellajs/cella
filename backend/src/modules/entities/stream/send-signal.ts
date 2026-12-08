@@ -10,11 +10,11 @@ import { log } from '#/utils/logger';
 /** The open streams an audience names. */
 function audienceSubscribers(audience: Audience): StreamSubscriber[] {
   if (audience.kind === 'user') return streamSubscriberManager.getByTopic(userTopic(audience.userId));
-  const { subject, action } = audience;
-  const organizationId = subject.entityType === 'organization' ? subject.id : subject.channelIds.organization;
+  const { row, action } = audience;
+  const organizationId = row.entityType === 'organization' ? row.id : row.channelIds.organization;
   if (!organizationId) return [];
   const subscribers = streamSubscriberManager.getByTopic(organizationTopic(organizationId));
-  const decisions = accessDecisions(subscribers, action, subject);
+  const decisions = accessDecisions(subscribers, action, row);
   return subscribers.filter((_, index) => decisions[index]);
 }
 
@@ -39,8 +39,8 @@ export async function sendSignal(
 
   const signal: StreamSignal = { type, organizationId: about.organizationId ?? null, subjectId: about.subjectId ?? null };
   if (about.version !== undefined) signal.version = about.version;
-  if (audience.kind === 'readers' && audience.subject.entityType === 'organization' && audience.subject.id) {
-    signal.spreadWindow = computeSpreadWindow(audience.subject.id);
+  if (audience.kind === 'readers' && audience.row.entityType === 'organization' && audience.row.id) {
+    signal.spreadWindow = computeSpreadWindow(audience.row.id);
   }
   await sendToSubscribers(subscribers, { event: 'signal', data: signal });
 }

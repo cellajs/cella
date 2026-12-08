@@ -1,4 +1,4 @@
-import { appConfig, buildSubjectFromEntity, checkAccess, type ProductEntityType, visitorViews } from 'shared';
+import { appConfig, checkAccess, type ProductEntityType, rowToCheck, visitorViews } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { describe, expect, it } from 'vitest';
 import { generateMockEntityChannelIdColumns } from '#/mocks';
@@ -11,7 +11,7 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
   const code = '4k2v9q7m1x0b';
   const now = new Date();
   const row = (fields: Record<string, unknown> = {}) =>
-    buildSubjectFromEntity(entityType, {
+    rowToCheck(entityType, {
       id: generateId(),
       ...generateMockEntityChannelIdColumns(entityType),
       createdBy: generateId(),
@@ -25,9 +25,9 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
   const visitor = (shareCode?: string) => accessFrom({ var: { shareCode } });
 
   it('opens the row to a visitor who presents its code, for read alone', () => {
-    const subject = row({ shareEndsAt: new Date(now.getTime() + 60_000).toISOString() });
-    expect(checkAccess(visitor(code), 'read', subject).allowed).toBe(true);
-    for (const action of ['update', 'delete'] as const) expect(checkAccess(visitor(code), action, subject).allowed, action).toBe(false);
+    const toCheck = row({ shareEndsAt: new Date(now.getTime() + 60_000).toISOString() });
+    expect(checkAccess(visitor(code), 'read', toCheck).allowed).toBe(true);
+    for (const action of ['update', 'delete'] as const) expect(checkAccess(visitor(code), action, toCheck).allowed, action).toBe(false);
   });
 
   it.each([
@@ -37,8 +37,8 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
     ['a passed end', row({ shareEndsAt: new Date(now.getTime() - 1000).toISOString() }), code],
     ['a deleted row', row({ deletedAt: now.toISOString() }), code],
     ['an unpublished draft', row({ publishedAt: null }), code],
-  ])('refuses a visitor with %s', (_case, subject, presented) => {
-    expect(checkAccess(visitor(presented), 'read', subject).allowed).toBe(false);
+  ])('refuses a visitor with %s', (_case, toCheck, presented) => {
+    expect(checkAccess(visitor(presented), 'read', toCheck).allowed).toBe(false);
   });
 
   it("never widens a signed-in actor's read, whatever code its request presents", () => {

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { buildPeopleSubject, checkAccess, hierarchy } from 'shared';
+import { checkAccess, hierarchy, peopleToCheck } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { withActorRefs } from '#/modules/actors/actor-refs';
@@ -78,7 +78,7 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
   const memberPreviews = includeMembers
     ? await findMemberPreviewsByChannels(ctx, {
         channelType: entityType,
-        channelIds: organizations.filter((org) => checkAccess(access, 'read', buildPeopleSubject(entityType, org)).allowed).map((org) => org.id),
+        channelIds: organizations.filter((org) => checkAccess(access, 'read', peopleToCheck(entityType, org)).allowed).map((org) => org.id),
         role: hierarchy.getMostPrivilegedRole(entityType),
         limit: 3,
       })

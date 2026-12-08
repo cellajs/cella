@@ -9,14 +9,14 @@ export type ChannelIdColumns = EntityIdColumns<ChannelEntityType, string | null>
 export type AncestorChannelIds = Partial<Record<ChannelEntityType, string | null>>;
 
 /** Tier models may carry extra fields; these are the ones the engine reads. */
-export interface AccessMembership {
+export interface Binding {
   channelType: ChannelEntityType;
   channelId: string;
   role: EntityRole;
 }
 
-export type SubjectForPermission = {
-  /** `user`: a person seen through one membership row, its ancestor ids those of the row's channel. @see build-subject.ts */
+export type RowToCheck = {
+  /** `user`: a person seen through one membership row, its ancestor ids those of the row's channel. @see row-to-check.ts */
   entityType: EntityType;
   id?: string;
   /** Creator ID used by the built-in `own` condition. */
@@ -27,7 +27,7 @@ export type SubjectForPermission = {
    * dispatch reach the same decision.
    * @see row-conditions.ts
    */
-  row?: Record<string, unknown>;
+  fields?: Record<string, unknown>;
   /**
    * Set by a client for a row the server answered with: a shape without `publishedAt` then reads as published, since
    * the server serves a draft only to whoever reads it. Absent on the server, where such a row throws.
@@ -35,9 +35,9 @@ export type SubjectForPermission = {
   served?: true;
 };
 
-export interface PermissionDecision<T extends AccessMembership = AccessMembership> {
+export interface PermissionDecision<T extends Binding = Binding> {
   can: Record<EntityActionType, boolean>;
-  /** The actor's first membership on the subject's primary channel, null without one. */
+  /** The actor's first binding on the row's primary channel, a user's membership row; null without one. */
   membership: T | null;
 }
 

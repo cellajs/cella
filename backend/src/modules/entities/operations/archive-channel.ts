@@ -1,5 +1,5 @@
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { buildSubjectFromEntity, type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel } from 'shared';
+import { type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel, rowToCheck } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 import { updateStamps } from '#/db/utils/stamps';
@@ -54,8 +54,8 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
         .where(and(insideChannel, ne(table.archived, archived)));
       if (!rows.length) continue;
 
-      const subjects = rows.map((row) => buildSubjectFromEntity(descendantType, row));
-      const [reads, updates] = [checkAccessPerRow(access, 'read', subjects), checkAccessPerRow(access, 'update', subjects)];
+      const toCheck = rows.map((row) => rowToCheck(descendantType, row));
+      const [reads, updates] = [checkAccessPerRow(access, 'read', toCheck), checkAccessPerRow(access, 'update', toCheck)];
       const allowedIds: string[] = [];
       for (const row of rows) {
         if (updates.get(row.id)?.allowed) allowedIds.push(row.id);

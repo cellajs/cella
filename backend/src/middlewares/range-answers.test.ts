@@ -158,7 +158,7 @@ describe('sharedRangeAnswers', () => {
 
 describe('readClassOf', () => {
   const access = (actorId: string, scopes: string[] | null = null) =>
-    ({ actorId, isSystemAdmin: false, memberships: bindingsOf(actorId), scopes }) as never;
+    ({ actorId, isSystemAdmin: false, bindings: bindingsOf(actorId), scopes }) as never;
 
   it('puts readers of the same rows and roles in one class, and a reader of another role in another', () => {
     expect(readClassOf(access('admin1'), 'attachment', 'org-1')).toBe(readClassOf(access('admin2'), 'attachment', 'org-1'));

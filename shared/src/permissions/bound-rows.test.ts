@@ -4,7 +4,7 @@ import type { ProductBinding } from '../config-builder/types.ts';
 import { checksUnderBindings } from '../testing/policies.ts';
 import type { Access } from './check-access.ts';
 import { getAllDecisions } from './engine/check.ts';
-import type { AccessMembership, SubjectForPermission } from './engine/types.ts';
+import type { Binding, RowToCheck } from './engine/types.ts';
 
 // The template's own matrix: admins read and write every attachment, while a bundle reads for its creator alone. A
 // file bound to a bundle must then read for that creator alone, whatever the attachment cells grant.
@@ -12,45 +12,45 @@ const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProduc
 const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
 const channelIds = { organization: 'org1' };
 
-const member = (userId: string, role: 'admin' | 'member'): AccessMembership =>
-  ({ channelType: 'organization', channelId: 'org1', organizationId: 'org1', role, userId }) as AccessMembership;
+const member = (userId: string, role: 'admin' | 'member'): Binding =>
+  ({ channelType: 'organization', channelId: 'org1', organizationId: 'org1', role, userId }) as Binding;
 type MemberAccess = Exclude<Access, { visitor: true }>;
-const access = (userId: string, role: 'admin' | 'member'): MemberAccess => ({ actorId: userId, memberships: [member(userId, role)], scopes: null });
+const access = (userId: string, role: 'admin' | 'member'): MemberAccess => ({ actorId: userId, bindings: [member(userId, role)], scopes: null });
 
 const author = access('author', 'admin');
 const otherAdmin = access('other', 'admin');
 const plainMember = access('plain', 'member');
-const systemAdmin: MemberAccess = { actorId: 'sys', isSystemAdmin: true, memberships: [], scopes: null };
+const systemAdmin: MemberAccess = { actorId: 'sys', isSystemAdmin: true, bindings: [], scopes: null };
 
-const host = (overrides: Record<string, unknown> = {}): SubjectForPermission => ({
+const host = (overrides: Record<string, unknown> = {}): RowToCheck => ({
   entityType: 'bundle',
   id: 'b1',
   createdBy: 'author',
   channelIds,
-  row: { id: 'b1', createdBy: 'author', publishedAt: '2026-12-01T00:00:00.000Z', ...overrides },
+  fields: { id: 'b1', createdBy: 'author', publishedAt: '2026-12-01T00:00:00.000Z', ...overrides },
 });
-const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'plain'): SubjectForPermission => ({
+const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'plain'): RowToCheck => ({
   entityType: 'attachment',
   id: 'a1',
   createdBy,
   channelIds,
-  row: { createdBy, publishedAt: '2026-12-01T00:00:00.000Z', ...row },
+  fields: { createdBy, publishedAt: '2026-12-01T00:00:00.000Z', ...row },
 });
 
 describe('a bound row asked about directly', () => {
-  it('is refused for every role, a system admin included, and for row data without the binding column or with no id in it', () => {
+  it('is refused for every role, a system admin included, and for row data without the host column or with no id in it', () => {
     for (const asked of [author, otherAdmin, plainMember, systemAdmin]) {
       const options = { productBindings: bindings, actorId: asked.actorId, isSystemAdmin: asked.isSystemAdmin };
-      expect(getAllDecisions(policyMatrix, asked.memberships, file(), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked.memberships, file({}), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked.memberships, file({ bundleId: 42 }), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked.bindings, file(), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked.bindings, file({}), options).can.read).toBe(false);
+      expect(getAllDecisions(policyMatrix, asked.bindings, file({ bundleId: 42 }), options).can.read).toBe(false);
     }
   });
 
-  it('is not one when it names no host, or when the subject is a row not written yet', () => {
+  it('is not one when it names no host, or when the row is not written yet', () => {
     const options = { productBindings: bindings, actorId: 'author' };
-    expect(getAllDecisions(policyMatrix, author.memberships, file({ bundleId: null }), options).can.read).toBe(true);
-    expect(getAllDecisions(policyMatrix, author.memberships, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
+    expect(getAllDecisions(policyMatrix, author.bindings, file({ bundleId: null }), options).can.read).toBe(true);
+    expect(getAllDecisions(policyMatrix, author.bindings, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
   });
 });
 
