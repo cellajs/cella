@@ -224,14 +224,16 @@ describe("the tenant's sign-in policy", async () => {
       (await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } })).data;
 
     expect(await listed({ authStrategy: 'passkey' })).toMatchObject({ results: [], totalSize: 0 });
+
+    // Read before the federation session below exists: a new app's session schema names no federation.
+    const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'passkey' }) } });
+    const institutions = (account.data as { institutions: { connectionId: string }[] }).institutions;
+    expect(institutions.map(({ connectionId }) => connectionId)).toEqual([connection.id]);
+
     // Positive control: through the tenant's own connection.
     expect(await listed({ authStrategy: 'surfconext', connectionId: connection.id })).toMatchObject({
       results: [{ organizationId: organization.id }],
     });
-
-    const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'passkey' }) } });
-    const institutions = (account.data as { institutions: { connectionId: string }[] }).institutions;
-    expect(institutions.map(({ connectionId }) => connectionId)).toEqual([connection.id]);
   });
 
   it('must not seat a person by an invitation while the policy refuses their sign-in', async () => {
