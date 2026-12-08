@@ -54,9 +54,10 @@ export type SecurityRequirement = Record<string, string[]>;
  */
 export type GuardContext = 'actor' | 'public' | 'session' | 'tenant' | 'organization';
 
-/** A middleware marked by `xMiddleware`: its extension type, the statuses it refuses with and, for a guard, what it accepts, sets and reads. */
+/** A middleware marked by `xMiddleware`: the statuses it refuses with, the context it reads and, for a guard, what it accepts and sets. */
 export type XMiddlewareHandler<E extends Env = Env> = MiddlewareHandler<E> & {
-  __extensionType: ExtensionType;
+  /** Unset on a middleware `createXRoute` derives from a route's declaration: no list names it. */
+  __extensionType?: ExtensionType;
   __description?: string;
   __errors?: readonly ErrorCode[];
   __security?: SecurityRequirement[];
@@ -95,7 +96,7 @@ export const toolAction = (method: string): EntityActionType => (method.toUpperC
 export type XRouteProps = {
   /**
    * The scope a scoped API key or access token needs on a route whose guards accept one, or any one scope of a list: it
-   * fills that route's security requirements, and the scope gate refuses a key or token that covers none of them. A
+   * fills that route's security requirements, and `scopeGuard` refuses a key or token that covers none of them. A
    * route a key or token reaches without it fails at load. An MCP tool route leaves it out: its scope follows from `xTool`.
    */
   xScope?: AccessScope | readonly AccessScope[];

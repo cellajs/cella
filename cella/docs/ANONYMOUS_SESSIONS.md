@@ -27,7 +27,7 @@ The template ships one flow that mints an anonymous account, the demo ([Multi-te
 
 Only a server flow calls these. Your flow decides the name, the expiry and what the account is a member of. `createDemo` (`tenants/operations/create-demo.ts`) is the worked example: one transaction builds the account, a tenant of kind `demo`, its organization and the membership, then the app's `onDemoCreated` hooks run.
 
-An LTI launch's first arrival is made with `insertAnonymousUser` too, beside an `lti` identity that signs it in again. It has no proven address either: the API serves it with `isAnonymous`, and the gate below refuses its embedded session, of method `lti`, as it refuses an anonymous one.
+An LTI launch's first arrival is made with `insertAnonymousUser` too, beside an `lti` identity that signs it in again. It has no proven address either: the API serves it with `isAnonymous`, and the rule below refuses its embedded session, of method `lti`, as it refuses an anonymous one.
 
 ## What the API serves
 

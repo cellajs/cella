@@ -15,13 +15,13 @@ const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
 type Operation = { operationId?: string; 'x-guard'?: string[]; 'x-anonymous'?: boolean; 'x-enabled-by'?: unknown };
 type UserLevelOperation = { operationId: string; method: string; path: string; admits: boolean; switched: boolean };
 
-/** What the switch gate answers, before any guard, for a route whose switch is off in the test config. */
+/** What the config switch answers, before any guard, for a route whose switch is off in the test config. */
 const switchedOff = new Set(['route_not_found', 'forbidden_strategy', 'unsupported_oauth']);
 
-/** Every operation that authenticates a session and binds it to no tenant, read from the app's own document: the gate's domain. */
+/** Every operation that authenticates a session and binds it to no tenant, read from the app's own document: the guard's domain. */
 const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
   const { baseApp } = await import('#/routes');
-  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'gate', version: '0' } });
+  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guard', version: '0' } });
   return Object.entries(paths).flatMap(([path, item]) =>
     httpMethods.flatMap((method) => {
       const operation = item?.[method] as Operation | undefined;
@@ -39,7 +39,7 @@ const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
  * that admit it. The table is the API itself: a new user-level route refuses such a session until it carries
  * `xAnonymous`, and a route that carries it must let one through.
  */
-describe('Anonymous gate', async () => {
+describe('Anonymous guard', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
 
@@ -53,7 +53,7 @@ describe('Anonymous gate', async () => {
 
     const wrong: string[] = [];
     for (const { operationId, method, path, admits, switched } of operations) {
-      // Any value stands in for a path param: the gate runs before validation. A stream is aborted once its status is in.
+      // Any value stands in for a path param: the guard runs before validation. A stream is aborted once its status is in.
       const controller = new AbortController();
       const response = await baseApp.request(path.replace(/\{[^}]+\}/g, 'any'), { method: method.toUpperCase(), headers, signal: controller.signal });
       const refused = response.status === 400 || response.status === 403 || response.status === 404;

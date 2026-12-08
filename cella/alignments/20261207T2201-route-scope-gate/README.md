@@ -8,7 +8,7 @@ grep: xScope, xTool, actorGuard, serviceGuard, tokenGuard, toOrganizationRespons
 # A route's declared scope is enforced at the route
 
 `createXRoute` refuses at load a route that an API key or access token reaches (`actorGuard`, `serviceGuard`,
-`tokenGuard`, `ltiToolGuard`) without `xScope` or `xTool`, and places a scope gate after the guard that sets the actor:
+`tokenGuard`, `ltiToolGuard`) without `xScope` or `xTool`, and places `scopeGuard` after the guard that sets the actor:
 a scoped key or token that covers none of the route's scopes answers 403 `forbidden` with `reason: 'insufficient_scope'`.
 An `xScope` list means any one of its scopes. A scoped key or token gets an organization without `included.counts`.
 
@@ -16,7 +16,7 @@ An `xScope` list means any one of its scopes. A scoped key or token gets an orga
 
 `xScope` filled the OpenAPI security and nothing else, so a route that counted rows with its own SQL served a key of
 any scope, `~link-keys` took a read key for a write, and `include=counts` served member and product counts to an
-`organization:read` key. `scopeGate` in `backend/src/middlewares/scope-gate.ts` enforces the declaration.
+`organization:read` key. `scopeGuard` in `backend/src/middlewares/guard/scope-guard.ts` enforces the declaration.
 
 ## Blast radius
 

@@ -292,7 +292,7 @@ describe('Read sweep of every route that names a row', async () => {
             const body = JSON.parse(text || '{}') as ErrorResponse;
             return {
               status: response.status,
-              // A 401 refuses a proof the route does not take, and the scope gate a key outside the route's scopes: both before any row.
+              // A 401 refuses a proof the route does not take, and `scopeGuard` a key outside the route's scopes: both before any row.
               beforeAnyRow: response.status === 401 || (response.status === 403 && body.reason === 'insufficient_scope'),
               refusal: JSON.stringify(refusalOf(body)),
               leaked: leaks(text, url),

@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { stepUpFactorGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
+import { sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockPendingSystemInvitesResponse, mockSystemInviteResponse } from '#/modules/system/system-mocks';
 import { inviteBodySchema, sendNewsletterBodySchema, systemInviteResponseSchema, systemUserUpdateBodySchema } from '#/modules/system/system-schema';
@@ -11,7 +11,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
   inviteUsers: xRoute({
     method: 'post',
     path: '/users/~invite',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [spamLimiter, bulkPointsLimiter],
     summary: 'Invite to system',
     description: 'Invites one or more users to the system via email. Can be used to onboard system level users or admins.',
@@ -29,7 +29,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
   batchDeleteUsers: xRoute({
     method: 'post',
     path: '/users/~batch-delete',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete users',
     description:
@@ -40,7 +40,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
   updateUser: xRoute({
     method: 'patch',
     path: '/users/{userId}',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update user',
     description: 'Updates a user identified by ID.',
@@ -50,7 +50,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
   sendNewsletter: xRoute({
     method: 'post',
     path: '/system/~send-newsletter',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Newsletter to members',
     description: 'Sends a newsletter to members of one or more specified organizations.',

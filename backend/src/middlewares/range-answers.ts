@@ -70,14 +70,15 @@ export const sharedRangeAnswers = (entityType: ProductEntityType) =>
     {
       functionName: 'sharedRangeAnswers',
       type: 'x-cache',
+      requires: ['tenant', 'organization'],
       name: 'Shared range answers',
       description: `Readers who passed the guards with the same read scope, roles and scope mask share the answer to one range fetch (\`afterSeq\`, \`untilSeq\`) for ${rangeAnswerLifetimeMs / 1000} seconds. A request that takes it spends no read budget.`,
     },
     async (ctx, next) => {
       const { afterSeq, untilSeq } = ctx.req.query();
       const tenantId = ctx.var.tenantId;
-      const organizationId = ctx.var.organization?.id;
-      if (!afterSeq || !untilSeq || !tenantId || !organizationId) return next();
+      const organizationId = ctx.var.organization.id;
+      if (!afterSeq || !untilSeq) return next();
       const readClass = readClassOf(accessFrom(ctx), entityType, organizationId);
       if (readClass === null) return next();
 

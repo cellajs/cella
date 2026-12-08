@@ -1,5 +1,5 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { publicGuard, stepUpFactorGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
+import { publicGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { isNoBot } from '#/middlewares/is-no-bot';
 import { bulkPointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockPaginatedRequestsResponse } from '#/modules/requests/requests-mocks';
@@ -31,7 +31,7 @@ export const requestRoutes = createXRoutes(['requests', 'cella'], {
   batchDeleteRequests: xRoute({
     method: 'post',
     path: '/~batch-delete',
-    xGuard: [userGuard, sysAdminGuard, stepUpFactorGuard],
+    xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete requests',
     description: 'Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `rejectedIds`.',
