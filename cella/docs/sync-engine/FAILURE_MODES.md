@@ -74,7 +74,7 @@ A second answer at one level is marked as an open finding to remove. A failure n
 | The books are rebuilt | | | The API ends every stream with `resync`. Each client resets its cursors and signal versions, runs each versioned signal's handler once and refetches once at its share of a spread (`adoptGeneration`) |
 | A device was away longer than the activity window | | | It resets its cursors and refetches at once (`startOverIfAway`) |
 | A create or update reaches the API after its row left the table | The API sends no frame for it (`dispatchChange`) | | |
-| A frame or signal of a type the bundle does not know | Skipped (`readFrame`, `handleStreamSignal`) | | |
+| A frame or signal of a type the release does not know | Skipped (`readFrame`, `handleStreamSignal`) | | |
 
 ### Shared answers
 
