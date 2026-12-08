@@ -41,8 +41,8 @@ export const invitationsTable = snakeCase.table(
     mailedAt: isoTimestamp(),
     /**
      * The inviter who made the row, credited in its mails and its membership. The sender an accept asks again is
-     * `updatedBy`, the last manager whose request mailed, raised or released it, and this inviter until then: an
-     * invitee's bind and resend from its link leave it.
+     * `updatedBy`, the last manager who resent it or invited its address again, and this inviter until then: a bind, an
+     * invitee's resend from its link and a publish's release leave it, and `updatedAt` with it.
      */
     createdBy: uuid()
       .notNull()

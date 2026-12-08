@@ -321,6 +321,29 @@ describe('Role grants above the actor', async () => {
       expect((await fromAdmin.accept()).response.status).toBe(200);
       expect((await orgMembershipOf(fromAdmin.invitee.id, shared.org.id)).role).toBe(adminRole);
     });
+
+    it("must not revive a demoted sender's invitation at its role when another admin invites its address at a lower one", async () => {
+      const shared = await fixture('revived');
+      const invitee = await createTestUser(`revived-${nanoid(6).toLowerCase()}@security-test.com`);
+      const { inactiveMembership } = await createInvitation({
+        organization: shared.org,
+        email: invitee.email,
+        createdBy: shared.admin.id,
+        role: adminRole,
+        boundTo: invitee.id,
+      });
+      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
+
+      const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
+      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], rejectedEmails: [] });
+      const accepted = await call(acceptInvitation, {
+        path: { invitationId: inactiveMembership.id },
+        headers: headers({ sessionCookie: await createTestSession(invitee) }),
+      });
+
+      expect(accepted.response.status).toBe(200);
+      expect((await orgMembershipOf(invitee.id, shared.org.id)).role).toBe(memberRole);
+    });
   });
 
   describe('a role the configuration no longer declares', () => {

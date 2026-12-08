@@ -164,8 +164,8 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent, raised or released it. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again.
-- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles and their account's system power, lapses: its accept answers as for a missing one and deletes it. Removing a member deletes their open invitations in that channel and below.
+- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent it, resent it or invited its address again. A publish that releases it makes nobody its sender. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
+- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles and their account's system power, lapses: its accept answers as for a missing one, and the accept, the invitee's list and the resend from its link delete it. Removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** a system admin, or an elevated role above the channel.

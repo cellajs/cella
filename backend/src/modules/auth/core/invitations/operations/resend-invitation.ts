@@ -4,6 +4,7 @@ import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationToken, type TokenRecord } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
+import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { mailWithinCaps } from '#/modules/memberships/operations/mail-invitations';
 import { sendInvitationMails } from '#/modules/memberships/operations/send-invitation-mails';
 import { stampWaitlistRequestMailed } from '#/modules/requests/requests-queries';
@@ -15,9 +16,10 @@ import { log } from '#/utils/logger';
 /**
  * Re-sends the invitation one of its token ids names, for an invitee whose link expired; the id comes from that link,
  * so nothing else is asked. A pending membership invitation goes out as its inviter's resend does, within its tenant's
- * caps and in its organization's language; a held one has no link to name it. A system invitation whose address no
- * account holds gets one fresh link. Anything else sends nothing, and so does a tenant past its day or one the tenant
- * guard would refuse, so every id gets the same answer.
+ * caps and in its organization's language, and one whose sender may no longer send it lapses as at its accept; a held
+ * one has no link to name it. A system invitation whose address no account holds gets one fresh link. Every id gets
+ * the same answer: anything else sends nothing, and neither does a tenant past its day or one the tenant guard would
+ * refuse.
  */
 export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string): Promise<void> {
   const token = await findInvitationToken(ctx, { id: tokenId });
@@ -27,11 +29,13 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
   const invitation = await findPendingInvitation(ctx, { id: token.invitationId });
   if (!invitation) return;
 
-  const [tenant, organization] = await Promise.all([
+  const [tenant, organization, channel] = await Promise.all([
     loadTenant(invitation.tenantId),
     resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId }),
+    resolveEntity(ctx, { entityType: invitation.channelType, identifier: invitation.channelId, tenantId: invitation.tenantId }),
   ]);
-  if (!tenant || tenantRefusal(tenant) || !organization) return;
+  if (!tenant || tenantRefusal(tenant) || !organization || !channel) return;
+  if (!(await dropLapsedInvitations(ctx, [{ invitation, channel }])).length) return;
 
   const tenantCtx = { var: { db: ctx.var.db, tenantId: tenant.id, tenant } };
   await mailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {

@@ -26,7 +26,7 @@ interface MailInvitationsOpts {
   ids: string[];
   /** Whose default language an address without an account reads, and whose name a mail about a channel below it gives. */
   organization: { defaultLanguageCode: string; name: string };
-  /** The manager whose request sends the mails, stamped as the rows' sender; none for an invitee's own resend. */
+  /** The manager whose request sends the mails, stamped as the rows' sender; none for a publish or an invitee's own resend. */
   by?: UserId;
 }
 
@@ -110,20 +110,18 @@ export async function mailWithinCaps(ctx: DbContext & InvitationMailsContext, { 
 interface MailHeldInvitationsOpts extends Pick<MailInvitationsOpts, 'organization'> {
   /** A published channel and its descendants. */
   channelIds: string[];
-  /** Who published. */
-  by: UserId;
 }
 
 /**
  * Mails the invitations held while their channel was a draft. Their release to pending is the claim, so of two publish
- * calls only one mails them, and one whose mail fails waits as pending for a resend. Their mails counted toward the
- * tenant's day when they were made, so no cap is taken here.
+ * calls only one mails them, and one whose mail fails waits as pending for a resend. No cap is taken here: their mails
+ * counted toward the tenant's day when they were made. Each keeps its sender: the publish vouches for none.
  */
-export async function mailHeldInvitations(ctx: DbContext & InvitationMailsContext, { channelIds, organization, by }: MailHeldInvitationsOpts) {
-  const released = await releaseHeldInvitations(ctx, { channelIds, by });
+export async function mailHeldInvitations(ctx: DbContext & InvitationMailsContext, { channelIds, organization }: MailHeldInvitationsOpts) {
+  const released = await releaseHeldInvitations(ctx, { channelIds });
   if (!released.length) return [];
 
-  const mailed = await mailWithinCaps(ctx, { invitations: released, organization, by, taken: nothingTaken() });
+  const mailed = await mailWithinCaps(ctx, { invitations: released, organization, taken: nothingTaken() });
   log.info('Held invitations mailed', { count: mailed.length, released: released.length });
   return mailed;
 }

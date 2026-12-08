@@ -60,7 +60,7 @@ describe('Resend an invitation', async () => {
   /** A membership invitation whose emailed link expired, the state in which the invitee asks for a new one. */
   const expiredInvitation = async () => {
     const organization = await createTestOrganization();
-    const inviter = await createTestUser('inviter@example.com');
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
     const invitation = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const [token] = await db
       .update(tokensTable)
@@ -176,7 +176,7 @@ describe('Resend an invitation', async () => {
       .update(tenantsTable)
       .set({ restrictions: { ...restrictions, rateLimits: { ...restrictions.rateLimits, invitationEmailsPerDay: 1 } } })
       .where(eq(tenantsTable.id, organization.tenantId));
-    const inviter = await createTestUser('inviter@example.com');
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
     const first = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const second = await createInvitation({ organization, email: 'second-invitee@example.com', createdBy: inviter.id });
 
@@ -217,7 +217,7 @@ describe('Resend an invitation', async () => {
     });
     await deleted;
 
-    // Inviting the address again reminds it: the plan still reads the row the answer has not committed.
+    // Inviting the address again names it again: the plan still reads the row the answer has not committed.
     const reminder = call(inviteMembers, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
@@ -226,16 +226,14 @@ describe('Resend an invitation', async () => {
     });
     await vi.waitFor(async () => {
       const { rows } = await db.execute<{ waiting: number }>(
-        sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%from "invitations"%for update%'`,
+        sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike 'update "invitations"%'`,
       );
       expect(rows[0].waiting).toBe(1);
     });
     release();
     await answer;
 
-    const { response, data } = await reminder;
-    expect(response.status).toBe(200);
-    expect(data).toMatchObject({ outcomes: [{ email: invitedEmail, outcome: 'resend' }] });
+    await expectRefusal(await reminder, 409, 'write_conflict');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
     expect(await invitationTokensOf(invitedEmail)).toHaveLength(0);
   });

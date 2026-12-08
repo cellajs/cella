@@ -4,7 +4,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { MembershipEntity } from '#/lib/module';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { deleteInvitationTokens, findSystemPowerHolders } from '#/modules/auth/core';
+import { deleteInvitationTokens } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import {
@@ -15,13 +15,12 @@ import {
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
 import { clearBroughtAlong, lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
+import { findLapsedInvitations, invitationSenderId } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
-import { accessFrom } from '#/permissions/access';
 import { isJoinArchived } from '#/permissions/archive';
-import { mayInvite } from '#/permissions/role-grant';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
@@ -40,18 +39,14 @@ interface HandleMembershipInvitationOpts {
 }
 
 /**
- * Whether the invitation's sender may still invite at its role (`mayInvite`), judged without a request: their
- * memberships in the organization as stored, locked with the invitee's until the accept commits, and system power as
- * their account holds it (`findSystemPowerHolders`). A sender whose account is gone may not.
+ * Whether the invitation's sender may still invite at its role (`findLapsedInvitations`), judged by their memberships in
+ * the organization as stored, locked with the invitee's until the accept commits.
  */
 const senderMayInvite = async (ctx: DbContext, invitation: InvitationModel, entity: MembershipEntity, inviteeId: string) => {
-  const senderId = invitation.updatedAt === null ? invitation.createdBy : invitation.updatedBy;
-  if (!senderId) return false;
-  const locked = await lockMembershipsOfUsers(ctx, { userIds: [senderId, inviteeId], organizationId: invitation.organizationId });
-  const bindings = locked.filter((binding) => binding.userId === senderId);
-  const [power] = await findSystemPowerHolders(ctx, { userIds: [senderId] });
-  const access = accessFrom({ var: { actor: { id: senderId, bindings, scopes: null }, isSystemAdmin: power !== undefined } });
-  return mayInvite(access, invitation.channelType, entity, invitation.role);
+  const senderId = invitationSenderId(invitation);
+  const userIds = senderId ? [senderId, inviteeId] : [inviteeId];
+  const locked = await lockMembershipsOfUsers(ctx, { userIds, organizationId: invitation.organizationId });
+  return !(await findLapsedInvitations(ctx, [{ invitation, channel: entity }], locked)).length;
 };
 
 /**
