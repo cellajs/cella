@@ -25,12 +25,13 @@ vi.mock('shared', async (importOriginal) => {
 
 // The list writers write through the module-singleton queryClient, so tests use that instance.
 const { queryClient } = await import('~/query/query-client');
-const { spliceEntitiesIntoListCaches } = await import('~/query/basic/apply-entity-to-lists');
+const { overwriteRows, spliceEntitiesIntoListCaches } = await import('~/query/basic/apply-entity-to-lists');
 
 const orgId = 'org-1';
 
 const { registerEntityQueryKeys } = await import('~/query/basic/entity-query-registry');
-registerEntityQueryKeys(createProductKeys('attachment'));
+const keys = createProductKeys('attachment');
+registerEntityQueryKeys(keys);
 
 const homeKey = ['attachment', 'list', orgId, orgId];
 const filteredKey = ['attachment', 'list', orgId, { q: 'foo' }];
@@ -65,5 +66,23 @@ describe('spliceEntitiesIntoListCaches: canonical-home policy', () => {
     expect(home()).toMatchObject({ results: [{ id: 'a', name: 'new' }], totalSize: 1 });
     expect(filtered()?.pages[0]).toMatchObject({ results: [{ id: 'a', name: 'new' }], totalSize: 1 });
     expect(updated.seen).toEqual(new Set(['a']));
+  });
+});
+
+// An edit that entered its row's home list put a draft on its board, and a moved row in two homes.
+describe('overwriteRows', () => {
+  afterEach(() => queryClient.clear());
+
+  it('writes a row over the copies the lists and a cached detail hold, and enters no list or detail that lacks it', () => {
+    queryClient.setQueryData(homeKey, { results: [], totalSize: 0 });
+    queryClient.setQueryData(filteredKey, { pages: [{ results: [row('a', { name: 'old' })], totalSize: 1 }], pageParams: [{ page: 0 }] });
+    queryClient.setQueryData(keys.detail.byId('a'), row('a', { name: 'old' }));
+
+    overwriteRows([row('a', { name: 'new' }), row('b')]);
+
+    expect(queryClient.getQueryData(homeKey)).toEqual({ results: [], totalSize: 0 });
+    expect(queryClient.getQueryData<{ pages: { results: ItemData[] }[] }>(filteredKey)?.pages[0].results).toMatchObject([{ id: 'a', name: 'new' }]);
+    expect(queryClient.getQueryData(keys.detail.byId('a'))).toMatchObject({ name: 'new' });
+    expect(queryClient.getQueryData(keys.detail.byId('b'))).toBeUndefined();
   });
 });

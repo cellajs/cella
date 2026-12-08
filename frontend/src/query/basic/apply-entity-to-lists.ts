@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { appConfig, type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { type ListChanges, writeKeepingMark, writeListChanges } from '~/query/basic/cache-mutations';
+import { cacheUpdate, type ListChanges, writeKeepingMark, writeListChanges } from '~/query/basic/cache-mutations';
 import { isFilterSegment } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/basic/mutate-query';
@@ -84,6 +84,18 @@ export function spliceEntitiesIntoListCaches(
   }
 
   return result;
+}
+
+/**
+ * Writes rows over the copies the organization's lists and a cached detail hold. A row enters no list here: an edit
+ * leaves it where the lists hold it, also when it names another parent.
+ */
+export function overwriteRows(rows: OrgRoutableItemData[]): void {
+  for (const row of rows) {
+    const keys = getEntityQueryKeys(row.entityType);
+    cacheUpdate(keys.list.org(row.organizationId), [row]);
+    writeKeepingMark<ItemData>(keys.detail.byId(row.id), (cached) => cached && row);
+  }
 }
 
 /** Puts into one list the rows it lacks. */

@@ -3,7 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
 import type { ApiError } from '~/lib/api';
-import { writeRows } from '~/query/basic/apply-entity-to-lists';
+import { overwriteRows } from '~/query/basic/apply-entity-to-lists';
 import { cancelKeepingMark } from '~/query/basic/cache-mutations';
 import type { EntityKeys } from '~/query/basic/create-query-keys';
 import { findInCache } from '~/query/basic/find-in-list-cache';
@@ -52,7 +52,7 @@ export function withQueuedEdits<TRow extends ItemData>(updateKey: readonly unkno
 export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType, id: string, ops: object): TRow | undefined {
   const previous = findInCache<TRow>(entityType, id);
   if (!previous) return previous;
-  writeRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
+  overwriteRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
   propagateEmbeddedProduct(entityType, [id], 'update');
   return previous;
 }
@@ -60,7 +60,7 @@ export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType,
 /** Puts back the row an edit replaced; false when the row left the cache meanwhile, which a rollback must not undo. */
 export function restoreRow(previous: ProductRow): boolean {
   if (!findInCache(previous.entityType, previous.id)) return false;
-  writeRows([previous]);
+  overwriteRows([previous]);
   // Embedded copies hold the edit under a newer stamp than the restored row: the hosts read again.
   invalidateEmbeddingHosts(previous.entityType, previous.organizationId);
   return true;
@@ -70,7 +70,7 @@ export function restoreRow(previous: ProductRow): boolean {
 export function writeAnsweredRow<TRow extends ProductRow>(answered: TRow, fields: AnswerFields): void {
   const cached = findInCache<TRow>(answered.entityType, answered.id);
   if (!cached) return;
-  writeRows([mergeServerResponse({ ...fields, cached, serverEntity: answered })]);
+  overwriteRows([mergeServerResponse({ ...fields, cached, serverEntity: answered })]);
   propagateEmbeddedProduct(answered.entityType, [answered.id], 'update');
 }
 

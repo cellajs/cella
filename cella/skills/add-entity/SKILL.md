@@ -167,9 +167,11 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     and the detail options, which spread `detailSeed('<name>', id)`. Each fetch spreads `page` into its
     query and ends in `.then(liveItems)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/basic/synced-list-options`): a list
-    read keeps rows with a pending mutation as cached, runs on when the screen that started it leaves,
-    and stays fresh for as long as sync does, with no `staleTime` of its own. The canonical one also
-    passes its scope, `organizationId` and `tenantId`, and its read merges the changes it overlapped.
+    read keeps rows with a pending mutation as cached and runs on when the screen that started it
+    leaves. The canonical one also passes its scope, `organizationId` and `tenantId`: its read merges
+    the changes it overlapped, and it stays fresh for as long as sync does, with no `staleTime` of its
+    own. The other list names `staleTime: syncStaleTime`, or a time of its own where its rows bring no
+    change frame, as bound rows do.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
     (`~/query/offline/mutation-variables`), with the stx built when the edit is made and passed in the

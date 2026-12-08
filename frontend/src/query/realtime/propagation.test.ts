@@ -125,11 +125,14 @@ describe('the write steps of an embedded product', () => {
     updatedAt,
   });
   const hostCopies = () => queryClient.getQueryData<{ results: { labels: ItemData[] }[] }>(flatKey)?.results[0].labels;
-  const hostsInvalidated = () => queryClient.getQueryState(flatKey)?.isInvalidated;
+  // A host's detail holds the same copies as its lists.
+  const hostDetailKey = taskKeys.detail.byId('t1');
+  const hostsInvalidated = () => [flatKey, hostDetailKey].every((key) => queryClient.getQueryState(key)?.isInvalidated);
 
   beforeEach(() => {
     queryClient.setQueryData(labelKeys.list.home(org, project), { results: [labelRow('old', '2026-01-01')], totalSize: 1 });
     queryClient.setQueryData(flatKey, { results: [{ id: 't1', labels: [labelRow('old', '2026-01-01')] }], totalSize: 1 });
+    queryClient.setQueryData(hostDetailKey, { id: 't1', organizationId: org, labels: [labelRow('old', '2026-01-01')] });
   });
 
   it('writes an update and its answer into the host copies, and reads the hosts again after a rollback', () => {

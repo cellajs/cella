@@ -1,6 +1,6 @@
 import type { StreamChange } from 'sdk';
 import { appConfig, type ProductEntityType } from 'shared';
-import { asRecord } from 'shared/utils/as-record';
+import { asRecord, isRecord } from 'shared/utils/as-record';
 import { writeKeepingMark } from '~/query/basic/cache-mutations';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { findInCache } from '~/query/basic/find-in-list-cache';
@@ -66,6 +66,11 @@ export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType,
     if (!hasEntityQueryKeys(embedding.hostProductType)) continue;
     const keys = getEntityQueryKeys(embedding.hostProductType);
     queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId) });
+    // A host's detail holds the same copies under a key that names no organization.
+    queryClient.invalidateQueries({
+      queryKey: keys.detail.base,
+      predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === organizationId,
+    });
   }
 }
 

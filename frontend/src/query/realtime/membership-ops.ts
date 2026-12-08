@@ -99,14 +99,21 @@ export function invalidateMemberships(): void {
 
 /**
  * Refetches the user's memberships where shown, else marks them.
- * @returns Whether the role of `membershipId` then differs from the cached one, as for a gained or a lost membership.
- *   True also without a fresh read, as offline: the role is unknown.
+ * @returns The organizations where a role then differs from the cached one, a gained and a lost membership included.
+ *   One read may bring the changes of several signals: every membership is compared, not the signal's alone. Without
+ *   a fresh read, as offline, the roles are unknown and `organizationId` alone is answered.
  */
-export async function refetchMembershipsForRole(membershipId: string): Promise<boolean> {
-  const roleOf = () => getCachedMemberships()?.find(({ id }) => id === membershipId)?.role;
-  const roleBefore = roleOf();
+export async function refetchMembershipRoles(organizationId: string): Promise<Set<string>> {
+  const roles = () => new Map((getCachedMemberships() ?? []).map((membership) => [membership.id, membership]));
+  const before = roles();
   await queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
-  return queryClient.getQueryState(meKeys.memberships)?.isInvalidated !== false || roleOf() !== roleBefore;
+  if (queryClient.getQueryState(meKeys.memberships)?.isInvalidated !== false) return new Set([organizationId]);
+
+  const after = roles();
+  const changed = new Set<string>();
+  for (const [id, membership] of before) if (after.get(id)?.role !== membership.role) changed.add(membership.organizationId);
+  for (const [id, membership] of after) if (!before.has(id)) changed.add(membership.organizationId);
+  return changed;
 }
 
 /** `query` deduplicates against an in-flight listMyMemberships, which invalidateQueries would not, avoiding a redundant fetch on app init. */

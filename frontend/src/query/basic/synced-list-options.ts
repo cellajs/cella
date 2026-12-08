@@ -246,8 +246,9 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
 const refetchOnMount = true;
 
 /**
- * A synced product list's options, as the module builds them, with the sync engine's read rules and `syncStaleTime` where
- * they name no `staleTime`; a canonical list passes its `scope`.
+ * A synced product list's options, as the module builds them, with the sync engine's read rules. A canonical list passes
+ * its `scope`, and is fresh for as long as sync is (`syncStaleTime`) unless it names a `staleTime`. Any other list names
+ * its own: sync keeps no list fresh whose rows bring no change frame, as those of a bound row.
  */
 export function syncedListOptions<T extends ListOptions<T>>(options: T, scope?: SyncedListScope): T;
 export function syncedListOptions<T extends PagedListOptions<T>>(options: T): T;
@@ -256,7 +257,7 @@ export function syncedListOptions(options: AnyListOptions, scope?: SyncedListSco
   // A key that names no product has no cursor or queued writes for the sync rules to read.
   const entityType = productTypeOf(queryKey);
   if (!entityType) return options;
-  const synced = { staleTime: syncStaleTime, ...options };
+  const synced = scope ? { staleTime: syncStaleTime, ...options } : { ...options };
 
   if ('getNextPageParam' in options) {
     const { queryFn: readPage } = options;
