@@ -42,6 +42,13 @@ for (const productType of hierarchy.productTypes) {
     throw new Error(`[Permission] The ${productType} table and its hierarchy entry disagree on drafts: ${fix}.`);
   }
 }
+for (const channelType of hierarchy.channelTypes) {
+  if (hierarchy.canDraft(channelType) && !('publishedAt' in entityTables[channelType])) {
+    throw new Error(
+      `[Permission] The ${channelType} channel declares drafts and its table has no publishedAt: spread \`channelPublishedColumn\` into it.`,
+    );
+  }
+}
 
 /** Resource-to-table mapping. */
 export const resourceTables = {

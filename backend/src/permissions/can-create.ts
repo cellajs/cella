@@ -1,8 +1,23 @@
-import { bindingOf, checkAccess, type SubjectForPermission } from 'shared';
+import { bindingOf, checkAccess, hierarchy, type SubjectForPermission } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { accessFrom } from '#/permissions/access';
 import { assertNotArchived } from '#/permissions/archive';
+import { getIsoDate } from '#/utils/iso-date';
+
+/**
+ * The subject as the insert writes it: a binding column the values leave out is null (the new row is not bound), a
+ * product's `publishedAt` is null (a draft), a channel's is now (its column default), and the writer is the caller.
+ */
+const asInserted = (subject: SubjectForPermission, actorId: string | undefined): SubjectForPermission => {
+  const { entityType, row } = subject;
+  if (!row) return subject;
+  const column = bindingOf(entityType)?.column;
+  const defaults: Record<string, unknown> = {};
+  if (column && !(column in row)) defaults[column] = null;
+  if (hierarchy.canDraft(entityType) && row.publishedAt === undefined) defaults.publishedAt = hierarchy.isProduct(entityType) ? null : getIsoDate();
+  return { ...subject, createdBy: subject.createdBy ?? actorId, row: { ...row, ...defaults } };
+};
 
 /**
  * Create check for a product or channel entity, separate from read/update/delete because the row does not exist yet.
@@ -18,9 +33,7 @@ import { assertNotArchived } from '#/permissions/archive';
 export const canCreateEntity = (ctx: ActorContext, subject: SubjectForPermission, host?: SubjectForPermission | null) => {
   const { entityType } = subject;
   const access = accessFrom(ctx);
-  // The insert writes a binding column it leaves out as null: the new row is not bound.
-  const column = bindingOf(entityType)?.column;
-  const inserted = column && subject.row && !(column in subject.row) ? { ...subject, row: { ...subject.row, [column]: null } } : subject;
+  const inserted = asInserted(subject, 'visitor' in access ? undefined : access.actorId);
   const { allowed } = checkAccess(access, 'create', inserted, host);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType });
   // After the grant check: a caller that may not create here learns nothing of the channel's state.
