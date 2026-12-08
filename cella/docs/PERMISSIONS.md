@@ -85,7 +85,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | REST after a tenant's status or sign-in policy change | At the write in its process, 10 s in another | `invalidateCache.tenant` |
 | REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
 | An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
-| An API key | At the revoke in its process, 10 s in another | `invalidateCache.serviceAccount` |
+| An API key | At the revoke in its process, 10 s in another, and 10 s after its issuer's membership change | `invalidateCache.serviceAccount` |
 | An access token, a JWT of an hour | The grant is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
 | A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
 | A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |

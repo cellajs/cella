@@ -115,19 +115,19 @@ const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
 };
 
 /**
- * A service account's token: the key it was minted with and its account, read in one statement at every use, so a
- * revoked or expired key or a disabled account stops it at the next request in every process.
+ * A service account's token stops at its next request in every process once its key is revoked or expired, its account
+ * disabled or its issuer without standing: the key, its account and its issuer's memberships are read at every use.
  */
 const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service' }>) => {
   const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
   if (!found) throw unauthorized('invalid_api_key');
-  const refusal = apiKeyRefusal(found.apiKey, found.account);
+  const refusal = apiKeyRefusal(found);
   if (refusal) throw unauthorized(refusal);
   updateLastSeenAt(found.account.id);
   return found.account;
 };
 
-/** The key and its account in one read, cached by hash; a revoke, roll, or disable invalidates the account's keys. */
+/** The key, its account and its issuer's memberships, cached by hash; a revoke, roll, or disable invalidates the account's keys. */
 const resolveApiKey = (hash: string) => loadCachedApiKey(hash, () => findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash } }));
 
 /** A secret key runs as its service account, masked by the key's scopes. */
@@ -137,7 +137,7 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
 
   const resolved = await resolveApiKey(parsed.hash);
   if (!resolved) throw unauthorized('invalid_api_key');
-  const refusal = apiKeyRefusal(resolved.apiKey, resolved.account);
+  const refusal = apiKeyRefusal(resolved);
   if (refusal) throw unauthorized(refusal);
   const { apiKey, account } = resolved;
   updateLastSeenAt(account.id);

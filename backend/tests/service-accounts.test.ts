@@ -14,7 +14,9 @@ import {
 import { appConfig, type OrganizationRole } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { dropCachedApiKeys } from '#/middlewares/guard/api-key-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -23,7 +25,7 @@ import { hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
 import { createTestOrganization, type ErrorResponse, expectRefusal, membersOf, rawJsonRequest } from './helpers';
 import { bearerHeaders } from './oauth-helpers';
-import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
+import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
 import { createAppClient } from './test-client';
 
 afterEach(async () => await clearSecurityTestData());
@@ -225,6 +227,39 @@ describe('Service accounts and API keys', async () => {
 
     const live = await read(await issueKey({ expiresAt: new Date(Date.now() + halfAnHour).toISOString() }));
     expect(live.response.status).toBe(200);
+  });
+
+  it('stops a key once its issuer may no longer issue it, until another admin rolls it', async () => {
+    const ada = await issueKey({ role: adminRole });
+    const rename = (key: string) =>
+      call(updateOrganization, {
+        path: { tenantId: ada.org.tenantId, organizationId: ada.org.id },
+        body: { name: `Renamed ${nanoid(4)}` },
+        headers: bearerHeaders(key),
+      });
+    expect((await rename(ada.key)).response.status).toBe(200);
+
+    // The organization keeps an admin through Ada's demotion.
+    const ben = await createFactorOrgUser(call, ada.org.tenantId, ada.org.id, `admin-${nanoid(8)}`, adminRole);
+    const { id } = await orgMembershipOf(ada.user.id, ada.org.id);
+    await db.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
+    // Stands in for the 10 seconds another process keeps a key.
+    dropCachedApiKeys(ada.account.id);
+    const demoted = await rename(ada.key);
+    expect({ status: demoted.response.status, reason: (demoted.error as ErrorResponse).reason }).toEqual({ status: 401, reason: 'invalid_api_key' });
+
+    await db.delete(membershipsTable).where(eq(membershipsTable.id, id));
+    dropCachedApiKeys(ada.account.id);
+    expect((await rename(ada.key)).response.status).toBe(401);
+
+    const rolled = await call(createApiKey, {
+      path: { tenantId: ada.org.tenantId, organizationId: ada.org.id, serviceAccountId: ada.account.id },
+      body: { name: 'deploy v2', rollFrom: ada.apiKey.id, rollOverlapDays: 1 },
+      headers: { ...defaultHeaders, Cookie: ben.sessionCookie },
+    });
+    expect(rolled.response.status).toBe(201);
+    expect((await rename((rolled.data as { secret: string }).secret)).response.status).toBe(200);
+    expect((await rename(ada.key)).response.status).toBe(401);
   });
 
   it('refuses a key of a disabled account', async () => {

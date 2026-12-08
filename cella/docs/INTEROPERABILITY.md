@@ -18,7 +18,7 @@ A person's sign-in rests on three standards:
 | [WebAuthn](https://www.w3.org/TR/webauthn/) | Passkeys, as the first or the second factor | In full |
 | [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) | Authenticator apps (TOTP) | In full |
 
-A service account is how software acts in one tenant: it holds role bindings like a member does. "Create API key" in organization settings makes one, named after the key, as a member of the organization. Creating or managing one takes `update` on the organization. An account keeps working on its own bindings after its creator leaves. The organization's remaining admins see and revoke it and its keys.
+A service account is how software acts in one tenant: it holds role bindings like a member does. "Create API key" in organization settings makes one, named after the key, as a member of the organization. Creating or managing one takes `update` on the organization. A key works only while the person who issued it could still issue it: once they are demoted or leave, it stops, and the organization's remaining admins roll it to keep the software running.
 
 A service account is disabled, never deleted. The rows it wrote keep pointing at it. A row's provenance is its writer actor, and no table carries a provenance column.
 

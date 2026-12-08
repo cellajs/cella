@@ -316,7 +316,7 @@ export async function createProvider(): Promise<Provider> {
     if (clientKindOf(this) === 'service') {
       // Read here, not from the cached client: a disabled account stops minting the moment it is disabled.
       const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash: presented }, actorId: this.clientId });
-      if (!found || apiKeyRefusal(found.apiKey, found.account)) return false;
+      if (!found || apiKeyRefusal(found)) return false;
       const { apiKey, account } = found;
       const ctx = Provider.ctx;
       if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes, tenantId: account.tenantId });

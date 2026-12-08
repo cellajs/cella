@@ -1,14 +1,16 @@
 import { TTLCache } from '#/lib/ttl-cache';
 import type { ApiKeyModel } from '#/modules/service-accounts/api-keys-db';
+import type { KeyWithIssuer } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
-/** A key and its account as the guard resolves them together; keyed by the key hash. */
-export interface ApiKeyCacheEntry {
+/** A key and what `apiKeyRefusal` reads with it, as the guard resolves them together; keyed by the key hash. */
+export interface ApiKeyCacheEntry extends KeyWithIssuer {
   apiKey: ApiKeyModel;
   account: ServiceAccountModel;
 }
 
-// 10 seconds, as the session cache: a revoke or disable drops the account's keys in its own process, another holds them that long.
+// 10 seconds, as the session cache: a revoke or disable drops the account's keys in its own process, another holds them
+// that long. An issuer's membership change counts within that long in every process.
 const apiKeyCache = new TTLCache<ApiKeyCacheEntry>({ maxSize: 5000, defaultTtl: 10_000 });
 
 /**
