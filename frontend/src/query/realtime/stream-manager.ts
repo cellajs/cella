@@ -34,8 +34,8 @@ import { settleWithin } from '~/utils/wait-for';
 
 const streamName = 'Stream';
 /**
- * An EventSource sets no header: an embedded page sends its session token in the query. The address stays out of
- * history and logs, and the token counts only beside the browser key cookie.
+ * EventSource sets no header: an embedded page sends its session token in the query.
+ * The URL stays out of history and logs, and the token counts only beside the browser key cookie.
  */
 const streamUrl = () =>
   `${appConfig.backendUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
@@ -44,14 +44,13 @@ const circuitCooldownMs = 60_000;
 const initialBackoffMs = 5_000;
 const maxBackoffMs = 30_000;
 const backoffFactor = 2;
-/** A random share of this is added to each reconnect delay, so streams that dropped together do not reconnect together. */
+/** Each reconnect delay gets a random share of this: streams that dropped together do not reconnect together. */
 const reconnectJitterMs = 2_000;
-/** A connection that stayed up this long starts the backoff from the beginning when it fails: a flapping one keeps backing off. */
+/** Uptime after which a failure resets the backoff: a flapping connection keeps backing off. */
 const minUptimeMs = 10_000;
 const healthUrl = `${appConfig.backendUrl}/auth/health`;
-/** Live changes buffered while catchup runs. */
 const changeBufferCap = 500;
-/** A catchup, request and processing together, that takes longer fails: three in a row open the circuit for its cooldown. */
+/** Covers a catchup's request and processing together: a slower catchup fails. */
 const catchupTimeoutMs = 60_000;
 /** No event for this long, pings included: the open stream is dead. */
 const streamSilenceMs = 2.5 * streamPingMs;
@@ -85,11 +84,10 @@ const createStreamStore = () =>
     ),
   );
 
-/** The gate a restored queue awaits before it replays against reconciled cache state. */
+/** A restored queue waits on this gate to replay against reconciled cache state. */
 let initialCatchupResolve: (() => void) | null = null;
 let initialCatchupGate: Promise<void>;
 
-/** Closes the gate unless it is closed: at page load, and for a user's database bound later, whose restored queue waits for that user's first catchup. */
 function closeInitialCatchupGate() {
   if (initialCatchupResolve) return;
   initialCatchupGate = new Promise<void>((resolve) => {
@@ -98,34 +96,29 @@ function closeInitialCatchupGate() {
 }
 closeInitialCatchupGate();
 
-/** Opens the gate; any later call does nothing. */
 function resolveInitialCatchupGate() {
   initialCatchupResolve?.();
   initialCatchupResolve = null;
 }
 
-/**
- * One catchup round: the views of the cached memberships, the answer posted to the follower tabs, then processed.
- * @param signal - Aborts once the round outlasts its bound: a late answer then reaches neither the followers nor this tab's cache.
- */
+/** @param signal - Aborted past the round's bound: a late answer reaches neither followers nor this tab's cache. */
 async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   declareViewsFromMemberships();
   const views = syncStore.getState().getCatchupViews(getRegisteredProductEntityTypes());
   const response = await catchUpMyStream({ body: { views: views.length > 0 ? views : undefined }, signal });
   signal.throwIfAborted();
-  // Passed on before the leader processes it: followers fetch their gaps alongside the leader, and get the answer when its processing
-  // fails. A follower's own catchup, or a tab that gave leadership up while the request was in flight (a public page), posts nothing.
+  // Posted before processing: followers fetch their gaps in parallel and get the answer even if processing fails.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
   await processStreamCatchup(response);
 }
 
-/** Mirrors the health of live delivery into the basic layer without a circular import: either fact enables time-based freshness. */
+/** Hands live-delivery health to the basic layer without a circular import. */
 function applySyncHealth(health: SyncHealth): void {
   setSyncStreamHealthy(health.streamHealthy);
   setSyncWorkerAway(health.workerAway);
 }
 
-/** A frame this bundle cannot read, such as one a newer server or leader tab sends with a product type this bundle lacks, is dropped. */
+/** Drops a frame this bundle cannot read: a newer server or leader tab may send a product type unknown here. */
 function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal'): T | null {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
@@ -133,17 +126,13 @@ function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'si
   return null;
 }
 
-/** Owns the app's one SSE connection, held by the leader tab: catchup, reconnect, backoff and the circuit breaker. */
+/** Owns the app's one SSE connection, held by the leader tab. */
 class StreamManager {
   private eventSource: EventSource | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private abortController: AbortController | null = null;
   private consecutiveFailures = 0;
-  /**
-   * Open after repeated failures: no reconnect until the cooldown ends and a health check passes. A `permanent` one,
-   * opened by a refused session, gets no cooldown check and no back-online reconnect: a tab that becomes visible or a
-   * forced reconnect (`reconnect`) looks again.
-   */
+  /** A `permanent` circuit (a refused session) has no cooldown check: only a visible tab or `reconnect` retries. */
   private circuit: { openedAt: number; permanent: boolean } | null = null;
   private currentBackoff = initialBackoffMs;
   private connectedAt: number | null = null;
@@ -154,12 +143,12 @@ class StreamManager {
   private silenceTimeout: ReturnType<typeof setTimeout> | null = null;
   /** Time of the last event of any kind on the open EventSource. */
   private lastEventAt = 0;
-  /** What the stream last said of the server's CDC worker. A stream that is down says nothing new, and the first ping of the next one does. */
+  /** Whether the last ping reported CDC away: a down stream keeps the value until the next stream's first ping. */
   private workerAway = false;
 
   /**
-   * Changes arriving between SSE open and catchup completion, drained in arrival order so a change committed while
-   * catchup reads is not lost; `overflowed` once more arrived than it holds, and null while changes apply as they arrive.
+   * Holds changes during catchup and drains them in order, losing none; null while changes apply on arrival.
+   * `overflowed` once more arrived than it holds.
    */
   private buffer: StreamChange[] | 'overflowed' | null = null;
 
@@ -174,7 +163,7 @@ class StreamManager {
     return this.eventSource?.readyState === EventSource.OPEN;
   }
 
-  /** Subscribe before catchup and buffer live events, so a change in the registration window reaches either the snapshot or the buffer. */
+  /** Subscribes before catchup: a change in the registration window reaches either the snapshot or the buffer. */
   async connect() {
     // Idempotent, cleaned up in disconnect.
     this.startVisibilityReconnect();
@@ -204,7 +193,7 @@ class StreamManager {
     if (!isLeader()) {
       console.debug(`[${streamName}] Not leader, listening to broadcasts only`);
       this.store.getState().setState('live');
-      // Writes that wait for a catchup go ahead at once. The follower's own catchup reads what it missed before it listened.
+      // Paused writes go ahead at once; the follower's own catchup reads what it missed before it listened.
       resolveInitialCatchupGate();
       void this.boundedCatchup().catch((error) => console.warn(`[${streamName}] A follower's catchup failed:`, error));
       return;
@@ -214,7 +203,7 @@ class StreamManager {
     this.connectSSE(signal);
   }
 
-  /** What the leader posted, which the coordinator hands this tab only while it follows. */
+  /** The coordinator delivers the leader's messages only while this tab follows. */
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
@@ -234,7 +223,6 @@ class StreamManager {
     }
   }
 
-  /** Catch up while buffering, then drain in arrival order and go live. One buffer overflow runs catchup again; a second throws. */
   private async runCatchupCycle(signal: AbortSignal, eventSource: EventSource) {
     try {
       this.store.getState().setState('catching-up');
@@ -247,7 +235,7 @@ class StreamManager {
 
         if (this.buffer !== 'overflowed') break;
         if (round >= 1) throw new Error('Change buffer overflowed twice during catchup');
-        // A second catchup reads after every dropped change, so it covers them.
+        // A second catchup reads after every dropped change: no dropped change is lost.
         this.buffer = [];
         console.debug(`[${streamName}] Change buffer overflowed, re-running catchup`);
       }
@@ -255,12 +243,12 @@ class StreamManager {
       // Release paused mutations before draining; drain is idempotent ingestion.
       resolveInitialCatchupGate();
 
-      // Drain is synchronous, so no change interleaves; arrivals after this point process directly.
+      // The drain is synchronous: no change interleaves, and later arrivals apply directly.
       const buffered = this.buffer ?? [];
       this.buffer = null;
       for (const change of buffered) this.applyChange(change);
 
-      // Backoff itself resets only after minUptimeMs of uptime, checked in handleStreamFailure.
+      // The backoff resets only after `minUptimeMs` of uptime, in `handleStreamFailure`.
       this.consecutiveFailures = 0;
       this.connectedAt = Date.now();
       this.store.getState().setState('live');
@@ -272,7 +260,7 @@ class StreamManager {
     }
   }
 
-  /** The catchup of one round, failed and aborted once it takes longer than `catchupTimeoutMs`, so the gate paused writes wait on cannot stay closed. */
+  /** Fails past `catchupTimeoutMs`: the gate paused writes wait on cannot stay closed. */
   private async boundedCatchup(): Promise<void> {
     const round = new AbortController();
     const catchup = fetchAndProcessCatchup(round.signal);
@@ -290,7 +278,7 @@ class StreamManager {
     reportCriticalError('realtime.catchup_failed', error, { stream: streamName, consecutive_failures: this.consecutiveFailures });
     this.store.getState().setState('error');
 
-    // Open the gate on failure too, so paused mutations are not stuck forever.
+    // The gate opens on failure too: paused mutations never stay stuck.
     resolveInitialCatchupGate();
 
     if (isPermanentError || this.consecutiveFailures >= maxFailures) {
@@ -302,9 +290,9 @@ class StreamManager {
   }
 
   private applyChange(change: StreamChange) {
-    // Followers get a change when the leader applies it: one buffered during catchup reaches them after the catchup answer, in the leader's order.
+    // Posted on apply: a buffered change reaches followers after the catchup answer, in the leader's order.
     postToFollowers({ type: 'stream-change', change });
-    // Logged and dropped here, as a follower does: a throw would fail the catchup's drain and close the stream.
+    // A throw would fail the catchup's drain and close the stream.
     try {
       handleStreamChange(change);
     } catch (error) {
@@ -372,7 +360,7 @@ class StreamManager {
       void this.runCatchupCycle(signal, eventSource);
     });
 
-    // The server's keepalive shows that the stream is alive, and carries the one standing fact the server has to tell.
+    // The keepalive proves the stream alive and carries the server's one standing fact: whether CDC is away.
     eventSource.addEventListener('ping', (event) => {
       noteActivity();
       this.workerAway = event.data === workerAwayPing;
@@ -385,7 +373,7 @@ class StreamManager {
       noteActivity();
       try {
         const payload = zStreamError.safeParse(JSON.parse(event.data)).data;
-        // Any other end fails the stream as a transport error does, so a server that keeps ending it before catchup opens the circuit.
+        // Any other end counts as a stream failure: repeated ends before catchup open the circuit.
         if (!payload || !finalStreamErrorCodes.has(payload.code)) {
           return this.handleStreamFailure(`Server stream error: ${payload?.code ?? event.data}`);
         }
@@ -398,7 +386,7 @@ class StreamManager {
       }
     });
 
-    // The server's `error` frame reaches `onerror` too, after its listener counted it, and a closed stream fails no more.
+    // A server `error` frame also reaches `onerror` after its listener ran, and a closed stream fails no more.
     eventSource.onerror = (event) => {
       if (event instanceof MessageEvent || this.eventSource !== eventSource) return;
       this.handleStreamFailure('SSE error');
@@ -409,7 +397,7 @@ class StreamManager {
     this.watchForSilence(eventSource, streamSilenceMs);
   }
 
-  /** One path for a stream that failed, by a transport error or by silence: count it, close it, then open the circuit or reconnect after the backoff. */
+  /** The one path for a stream that failed, by a transport error or by silence. */
   private handleStreamFailure(reason: string) {
     this.consecutiveFailures++;
     console.debug(`[${streamName}] ${reason}`);
@@ -429,7 +417,7 @@ class StreamManager {
     this.scheduleReconnect();
   }
 
-  /** Fails a stream no event arrived on for streamSilenceMs: a browser keeps a connection open whose server is gone, and reports no error. */
+  /** Fails a silent stream: a browser keeps a connection to a vanished server open and reports no error. */
   private watchForSilence(eventSource: EventSource, delay: number) {
     this.silenceTimeout = setTimeout(() => {
       this.silenceTimeout = null;
@@ -438,13 +426,13 @@ class StreamManager {
       const remaining = this.lastEventAt + streamSilenceMs - Date.now();
       if (remaining > 0) return this.watchForSilence(eventSource, remaining);
 
-      // A silent stream is also how a link that drops packets shows itself: the probe decides whether the app goes offline.
+      // Silence can also mean a lossy link: the probe decides whether the app goes offline.
       void reportNetworkFailure();
       this.handleStreamFailure(`No event for ${streamSilenceMs / 1000}s, closing the silent stream`);
     }, delay);
   }
 
-  /** The one place a stream is closed: its silence watchdog stops with it, so no timer outlives a stream. */
+  /** The one place a stream closes, with its silence watchdog: no timer outlives a stream. */
   private closeEventSource() {
     if (this.silenceTimeout) {
       clearTimeout(this.silenceTimeout);
@@ -457,7 +445,7 @@ class StreamManager {
   private openCircuit(reason: string, permanent = false) {
     this.circuit = { openedAt: Date.now(), permanent };
     console.warn(`[${streamName}] Circuit breaker opened:`, reason);
-    // The stream stopped reconnecting until the cooldown ends: paused mutations replay through the API, which arbitrates them by their `replayed` stx.
+    // The stream waits out the cooldown: paused mutations replay, and the API arbitrates them by their `replayed` stx.
     resolveInitialCatchupGate();
 
     // Cancel the pending reconnect so it cannot fire while the circuit is open.
@@ -468,7 +456,7 @@ class StreamManager {
     this.scheduleCooldownCheck(circuitCooldownMs);
   }
 
-  /** A tab that stays visible, or a hidden leader whose followers are in view, hears no visibilitychange: the end of the cooldown runs the same health-gated attempt. */
+  /** A tab that stays visible or a leader that stays hidden hears no `visibilitychange`: the timer retries. */
   private scheduleCooldownCheck(delay: number) {
     if (this.circuit?.permanent) return;
     if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout);
@@ -492,7 +480,7 @@ class StreamManager {
     }, delay);
   }
 
-  /** Reconnect gated by circuit breaker and health check; visibility and leader handlers use this path, `reconnect()` forces. */
+  /** Gated by the circuit's cooldown and a health check; `reconnect()` skips both. */
   private async attemptReconnect() {
     if (!this.circuit) {
       this.connect();
@@ -512,7 +500,7 @@ class StreamManager {
 
     console.debug(`[${streamName}] Circuit cooldown elapsed, checking health`);
 
-    // A disconnect or a forced reconnect while the check runs ends this connect cycle, and the answer with it.
+    // A disconnect or a forced reconnect during the check ends this connect cycle, and the check's answer goes unused.
     const cycle = this.abortController;
     try {
       const healthy = await fetch(healthUrl).then(
@@ -525,7 +513,7 @@ class StreamManager {
         this.reconnect();
         return;
       }
-      // A sign-in clears the circuit without ending this cycle: a check that fails after it extends no circuit.
+      // A sign-in clears the circuit without ending this cycle: a check failing after the sign-in extends no circuit.
       if (this.circuit) this.circuit.openedAt = Date.now();
       this.scheduleCooldownCheck(circuitCooldownMs);
       console.debug(`[${streamName}] Health check failed or unreachable, extending cooldown`);
@@ -569,7 +557,7 @@ class StreamManager {
     this.leaderUnsubscribe = null;
   }
 
-  /** Back online: reconnect now, past the backoff and an open circuit, as queries and paused mutations resume. */
+  /** Back online: reconnect past the backoff and an open circuit, together with queries and paused mutations. */
   private startOnlineReconnect() {
     if (this.onlineUnsubscribe) return;
     let wasOnline = onlineManager.isOnline();
@@ -593,7 +581,7 @@ class StreamManager {
     resolveInitialCatchupGate();
   }
 
-  /** Closes the stream and its reconnect handlers, and leaves the gate to the caller. */
+  /** Leaves the gate to the caller. */
   private stop() {
     this.stopVisibilityReconnect();
     this.stopLeaderReconnect();
@@ -614,7 +602,7 @@ class StreamManager {
     this.store.getState().setState('disconnected');
   }
 
-  /** Clears the circuit and the backoff; call when the auth state changes. */
+  /** Call when the auth state changes. */
   resetCircuitBreaker() {
     this.consecutiveFailures = 0;
     this.circuit = null;
@@ -622,14 +610,14 @@ class StreamManager {
     this.currentBackoff = initialBackoffMs;
   }
 
-  /** The connect that follows opens the gate, on its catchup, its failure or an open circuit, or at once in a follower. */
+  /** The connect that follows opens the gate: on catchup, failure, an open circuit, or at once in a follower. */
   reconnect() {
     this.resetCircuitBreaker();
     this.stop();
     this.connect();
   }
 
-  /** Takes the health of live delivery from this tab's own stream and tells the follower tabs when it changed. Of the stream only the `error` state counts: each reconnect runs a catchup. */
+  /** Only the stream's `error` state counts as unhealthy: each reconnect runs a catchup. */
   private publishSyncHealth(): void {
     if (!isLeader()) return;
     const health: SyncHealth = { streamHealthy: this.store.getState().state !== 'error', workerAway: this.workerAway };
@@ -640,13 +628,10 @@ class StreamManager {
 
 export const streamManager = new StreamManager();
 
-/**
- * Resolves once a leader's catchup completes after page load or a sign-in, or fails; at once in a follower tab; and when
- * the stream gives up or disconnects. A reconnect opens nothing itself. Safe to call before any stream connects.
- */
+/** Resolves when a leader's catchup after load or sign-in ends, at once in a follower, and when the stream stops. */
 export const waitForActiveCatchup = (): Promise<void> => initialCatchupGate;
 
-/** Resumes a restored queue after catchup so replays read reconciled data; no blanket invalidation, since that would refetch every cached list. */
+/** Resumes after catchup to replay against reconciled data: a blanket invalidation would refetch every cached list. */
 export function resumeRestoredMutations(): void {
   void waitForActiveCatchup().then(() => queryClient.resumePausedMutations());
 }

@@ -28,7 +28,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
       data-slot="sheet-overlay"
       className={cn(
         'bg-overlay fixed inset-0 z-113 transition-opacity transition-discrete duration-300',
-        // As the drawer overlay: `starting:` is the enter of a kept sheet, which Base UI gives no data-starting-style
+        // `starting:` animates the enter of a kept-mounted sheet, which gets no data-starting-style from Base UI
         'data-closed:opacity-0 data-ending-style:opacity-0 data-starting-style:opacity-0 starting:opacity-0',
         className,
       )}
@@ -37,7 +37,6 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   );
 }
 
-// Travels in from its edge as a transition; under reduced motion it appears in place
 const sheetSideVariants = cva('fixed z-114 transition-transform transition-discrete duration-300 ease-out', {
   variants: {
     side: {
@@ -65,7 +64,6 @@ export function SheetContent({
   overlay?: boolean;
   container?: HTMLElement | null;
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
-  /** Passed to the Base UI portal: the closed popup stays in the DOM, hidden. */
   keepMounted?: boolean;
 }) {
   const content = (
@@ -73,7 +71,7 @@ export function SheetContent({
       data-slot="sheet-content"
       data-sheet-layer
       className={cn(
-        // The sheet's color sits on the popup, which a bounce of the scroll area reveals. A caller sets `--sheet-bg`, not a fill on its content.
+        // Color a sheet through `--sheet-bg`: a bounce of the scroll area reveals the popup behind the content.
         'flex flex-col bg-(--sheet-bg) shadow-lg [--sheet-bg:var(--background)] focus-visible:outline-hidden',
         container ? 'relative size-full' : sheetSideVariants({ side }),
         className,
@@ -102,7 +100,6 @@ export function SheetContent({
   );
 }
 
-/** The title bar of a sheet: the title, anything placed after it and a close button, on one row. */
 export function SheetHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStuck(ref, !!sticky);

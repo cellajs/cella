@@ -6,11 +6,7 @@ import type { LeaderMessage } from '~/query/realtime/tab-coordinator';
 vi.mock('shared/schema-evolution', () => ({ currentSchemaVersion: 1 }));
 vi.mock('~/query/schema-version-guard', () => ({ markBundleStale: vi.fn() }));
 
-/**
- * Minimal Web Locks fake: one named lock with a FIFO waiter queue. `ifAvailable` grants-or-nulls
- * immediately; a signalled request queues until the lock frees and rejects with AbortError if the
- * signal fires first. A granted lock is held until the callback's returned promise settles.
- */
+/** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
 class FakeLocks {
   private held = new Set<string>();
   private queues = new Map<string, Array<() => void>>();
@@ -67,7 +63,7 @@ class FakeLocks {
 }
 
 class FakeBroadcastChannel {
-  /** The channel the coordinator opened: it opens one and keeps it. */
+  /** The one channel the coordinator opens and keeps. */
   static opened: FakeBroadcastChannel | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   posted: unknown[] = [];
@@ -81,7 +77,7 @@ class FakeBroadcastChannel {
 }
 
 const leaderLockName = `${appConfig.slug}-tab-leader`;
-/** What another tab posted, as this tab receives it. */
+/** Delivers what another tab posted to this tab's channel handler. */
 const receive = (message: unknown) => FakeBroadcastChannel.opened?.onmessage?.({ data: message } as MessageEvent);
 
 const fakeLocks = new FakeLocks();
@@ -118,7 +114,7 @@ describe('tab coordinator leadership', () => {
   });
 
   it('promotes a follower when the leader releases on leaving the app', async () => {
-    // Another tab is leader (it is in the app, holding the stream).
+    // Another tab leads and holds the stream.
     let releaseOther: () => void = () => {};
     const otherHold = new Promise<void>((resolve) => {
       releaseOther = resolve;
@@ -126,7 +122,7 @@ describe('tab coordinator leadership', () => {
     fakeLocks.request(leaderLockName, () => otherHold);
 
     await initTabCoordinator();
-    expect(isLeader()).toBe(false); // follower: listening to broadcasts only
+    expect(isLeader()).toBe(false);
 
     // The leader navigates to a public route and releases leadership.
     releaseOther();
@@ -165,14 +161,14 @@ describe('what the leader tells the other tabs', () => {
     const received: unknown[] = [];
     onLeaderMessage((message) => received.push(message));
 
-    // This tab leads, and posts: what another tab posts it ignores, since it acts on its own stream.
+    // This tab leads: it ignores what other tabs post and acts on its own stream.
     await initTabCoordinator();
     for (const message of messages) postToFollowers(message);
     const posted = FakeBroadcastChannel.opened?.posted.slice(-messages.length) ?? [];
     for (const message of posted) receive(message);
     expect(received).toEqual([]);
 
-    // Another tab leads now: this one follows, has no stream, and hears what was posted.
+    // Another tab leads now: this tab follows without a stream and hears what was posted.
     releaseTabLeadership();
     await tick();
     fakeLocks.request(leaderLockName, () => new Promise<void>(() => {}));
@@ -226,7 +222,7 @@ describe('what the leader tells the other tabs', () => {
     postToFollowers({ type: 'sync-health', health: up });
     const posts = healthPosts().length;
 
-    // Another tab leads and tells of a failed stream, which this one, following, now holds.
+    // Another tab leads and posts a failed stream to this tab, which now follows.
     releaseTabLeadership();
     await tick();
     let releaseOther: () => void = () => {};
@@ -234,7 +230,7 @@ describe('what the leader tells the other tabs', () => {
     await initTabCoordinator();
     receive({ type: 'sync-health', health: down });
 
-    // That tab closes: this one leads again, and its stream says what it said as leader before.
+    // That tab closes: this tab leads again, and its stream reports the same health it posted before.
     releaseOther();
     await tick();
     expect(isLeader()).toBe(true);

@@ -45,5 +45,4 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the card. */
 export const Default: Story = {};

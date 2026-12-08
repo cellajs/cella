@@ -5,7 +5,7 @@ import { CodeBlock, CodeBlockActions, CodeBlockContent } from '~/modules/ui/code
 const code = `const organization = await createOrganization({ name: 'Acme' });
 console.info(organization.id);`;
 
-/** Frame, copy button and `pre` for code, terminal output and logs. Highlighting stays with the caller, as build-time or client-side Shiki output. */
+/** A frame and copy button around a `pre`; highlighting is up to the caller. */
 const meta: Meta = { title: 'ui/CodeBlock', component: CodeBlock, tags: ['autodocs'] } satisfies Meta;
 
 export default meta;

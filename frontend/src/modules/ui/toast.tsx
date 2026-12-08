@@ -5,12 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** Screen edge the toast stack grows from. */
 export type ToastPosition = 'top' | 'bottom';
 
-/** What a toast carries besides its text. */
 export interface ToastData {
-  /** Leaves out the close X: the action or a swipe ends the toast. */
+  /** Without the close X, the action or a swipe ends the toast. */
   hideClose?: boolean;
 }
 
@@ -22,7 +20,7 @@ const toastIcons: Record<string, ReactNode> = {
   loading: <LoaderCircleIcon className="animate-spin" />,
 };
 
-// `--toast-dir` (1 for bottom, -1 for top, set on the viewport) flips every vertical offset, so one class list serves both edges.
+// `--toast-dir` flips every vertical offset below: the viewport sets it to 1 at the bottom and -1 at the top.
 const toastRootClassName = cn(
   'group/toast focus-effect bg-popover text-popover-foreground shadow-floating pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-lg will-change-transform select-none',
   'group-data-[position=top]/toast-viewport:top-0 group-data-[position=top]/toast-viewport:bottom-auto group-data-[position=top]/toast-viewport:origin-top',
@@ -80,7 +78,7 @@ function ToastList({ position }: { position: ToastPosition }) {
   ));
 }
 
-/** Stacks the toasts of `toastManager`, each with its `type` icon, a close button and an optional action; ported from the shadcn base toast. */
+/** Stacks the toasts of `toastManager`; ported from the shadcn base toast. */
 export function Toaster({ children, position = 'bottom', ...props }: ToastPrimitive.Provider.Props & { position?: ToastPosition }) {
   return (
     <ToastPrimitive.Provider {...props}>

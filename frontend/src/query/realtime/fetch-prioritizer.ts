@@ -16,12 +16,12 @@ import { getSyncTier, isViewingChannel, type SyncTier, tierBackground } from '~/
 import { syncStore } from '~/query/realtime/sync-store';
 import { getRouter } from '~/routes/-router-instance';
 
-/** Spread window of a range that carries none from the server, such as a catchup gap. */
+/** Spread window of a range that carries none from the server. */
 const defaultSpreadWindowMs = 15_000;
 /** Transient fetch errors retry with exponential backoff before falling back to invalidation. */
 const maxFlushAttempts = 3;
 const retryBaseMs = 2_000;
-/** Re-check delay while offline, where a fetch would fail; catchup reconciles on reconnect. */
+/** Re-check delay while offline; catchup reconciles on reconnect. */
 const offlineRecheckMs = 5_000;
 
 interface DirtyEntry {
@@ -48,7 +48,7 @@ type EnqueueInput = Pick<
 };
 
 const dirty = new Map<string, DirtyEntry>();
-/** Reads running per product type and organization, by `groupOf`: no range read of a group starts while it has one. */
+/** Running reads per `groupOf` key: no range read of a group starts while the group has a read running. */
 const busyGroups = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let holdTimer: ReturnType<typeof setTimeout> | null = null;
@@ -58,22 +58,21 @@ const entryKey = (productType: ProductEntityType, organizationId: string, channe
   `${productType}:${channelId ?? organizationId}`;
 const groupOf = ({ productType, organizationId }: Pick<DirtyEntry, 'productType' | 'organizationId'>) => `${productType}:${organizationId}`;
 
-/** This client's stable slot in a server spread window for one scope; 0 in a window of 0. */
+/** This client's stable slot in a server spread window for one scope. */
 export function spreadSlot(scopeKey: string, windowMs: number): number {
   return windowMs > 0 ? hashSpread(`${sourceId}:${scopeKey}`) % windowMs : 0;
 }
 
-/** The negotiated delay: client tier bounds the server-spread slot. */
 function negotiatedDelay(tier: SyncTier, channelViewKey: string, windowMs: number): number {
   return Math.min(Math.max(tier.min, spreadSlot(channelViewKey, windowMs)), tier.max);
 }
 
-/** Enqueue an announced seq range for lazy fetching; a muted or hidden scope waits until it is opened. */
+/** A muted or hidden scope's range waits until the scope is opened. */
 export function enqueueRange(input: EnqueueInput): void {
   enqueueWithTier(input, getSyncTier(input.organizationId, input.channelId));
 }
 
-/** Enqueue catchup gaps, including muted views in spread background work so persisted caches converge. */
+/** Muted views read on the background tier: their persisted caches converge too. */
 export function enqueueCatchupRange(input: EnqueueInput): void {
   const tier = getSyncTier(input.organizationId, input.channelId);
   enqueueWithTier(input, tier.min === Number.POSITIVE_INFINITY ? tierBackground : tier);
@@ -86,11 +85,11 @@ function enqueueWithTier(input: EnqueueInput, tier: SyncTier): void {
   const caughtUp = syncStore.getState().getScopeSeq(organizationId, channelId, productType);
   if (untilSeq <= caughtUp) return;
 
-  // Anchoring after the caught-up position heals missed-change gaps and trims already-ingested overlap; with no baseline, trust the change's own range.
+  // Anchoring after the caught-up position heals missed-change gaps and trims already-ingested overlap.
   const anchoredAfter = caughtUp > 0 ? caughtUp : afterSeq;
 
   const key = entryKey(productType, organizationId, channelId);
-  // The on-open tier gives an infinite delay: the entry waits for promoteLiveChannels.
+  // The on-open tier gives an infinite delay: the entry waits for `promoteLiveChannels`.
   const dueAt = Date.now() + negotiatedDelay(tier, key, input.spreadWindow ?? defaultSpreadWindowMs);
   const entry: DirtyEntry = {
     productType,
@@ -120,7 +119,7 @@ function enqueueWithTier(input: EnqueueInput, tier: SyncTier): void {
   armTimer();
 }
 
-/** Attach a catchup propagation hint to the pending org range of the hint's embedded product, so it runs after the fetch that ingests the fresh embedded rows. False when nothing is pending for that scope; the caller then propagates at once. */
+/** The hint runs after the fetch of the fresh embedded rows; false when no org range is pending. */
 export function attachPendingPropagation(
   productType: ProductEntityType,
   organizationId: string,
@@ -132,16 +131,13 @@ export function attachPendingPropagation(
   return true;
 }
 
-/** Flush every dirty scope now except those waiting to be opened (tab hiding, tests). */
+/** Flushes every dirty scope now, except those waiting to be opened. */
 export function flushAllNow(): Promise<void> {
   for (const entry of dirty.values()) if (entry.dueAt !== Number.POSITIVE_INFINITY) entry.dueAt = 0;
   return flushDue();
 }
 
-/**
- * Flush one foreground catchup view before mutation replay; a single failed attempt invalidates and advances. It reads
- * beside a running read of its group, and leaves the view queued while the read budget is spent.
- */
+/** Flushes a foreground catchup view before mutation replay; a single failed attempt invalidates and advances. */
 export async function flushChannelViewNow(
   productType: ProductEntityType,
   organizationId: string,
@@ -155,7 +151,7 @@ export async function flushChannelViewNow(
   return excludingRangeReads(productType, organizationId, () => flushGroup([{ ...entry, attempts: maxFlushAttempts - 1 }]));
 }
 
-/** Runs `read` while no range read of its product type and organization starts: one read at a time keeps their patches in order. */
+/** No range read of the group starts while `read` runs: one read at a time keeps their patches in order. */
 export async function excludingRangeReads<T>(productType: ProductEntityType, organizationId: string, read: () => Promise<T>): Promise<T> {
   const group = groupOf({ productType, organizationId });
   busyGroups.set(group, (busyGroups.get(group) ?? 0) + 1);
@@ -169,7 +165,7 @@ export async function excludingRangeReads<T>(productType: ProductEntityType, org
   }
 }
 
-/** Clear all pending work. Called when a catchup reset the cursors: the pending ranges name positions of another history. */
+/** Once a catchup resets the cursors, pending ranges name positions of another history. */
 export function resetFetchPrioritizer(): void {
   dirty.clear();
   if (timer) {
@@ -178,7 +174,6 @@ export function resetFetchPrioritizer(): void {
   }
 }
 
-/** When an entry may read: its tier's due time, not before the read budget has reads left, and never while its group reads. */
 function readableAt(entry: DirtyEntry, now: number): number {
   if (busyGroups.has(groupOf(entry))) return Number.POSITIVE_INFINITY;
   // The budget is one per user: a refused read holds every group.
@@ -190,7 +185,7 @@ function armTimer(): void {
   const now = Date.now();
   let earliest = Number.POSITIVE_INFINITY;
   for (const entry of dirty.values()) earliest = Math.min(earliest, readableAt(entry, now));
-  // Nothing is due before an open or before its group's read ends: a timeout past 2^31-1 ms would fire at once.
+  // No entry is due until an open or a group's read end: a timeout past 2^31-1 ms would fire at once.
   if (earliest === Number.POSITIVE_INFINITY) return;
 
   const delay = Math.max(0, earliest - now);
@@ -203,11 +198,11 @@ function armTimer(): void {
 
 async function flushDue(): Promise<void> {
   const now = Date.now();
-  // Covering fetch: all due channels of one (productType, org) share one bounded fetch, and rows route to their home lists during patching.
+  // All due channels of one group share one bounded fetch; patching routes rows to their home lists.
   const groups = new Map<string, DirtyEntry[]>();
   for (const [key, entry] of dirty) {
     if (readableAt(entry, now) > now) continue;
-    // In-flight ranges leave the map; changes that arrive meanwhile wait there for the next read.
+    // In-flight ranges leave `dirty`; changes that arrive meanwhile wait in `dirty` for the next read.
     dirty.delete(key);
     const group = groups.get(groupOf(entry));
     if (group) group.push(entry);
@@ -219,7 +214,7 @@ async function flushDue(): Promise<void> {
   armTimer();
 }
 
-/** The deepest channel every due path lies under, for one narrowed range fetch; undefined when only the organization covers them all. */
+/** Deepest channel all due paths share; undefined when only the organization covers them. */
 function coveringChannelId(entries: DirtyEntry[]): string | undefined {
   let common = pathSegments(entries[0].path);
   for (const { path } of entries.slice(1)) {
@@ -228,11 +223,10 @@ function coveringChannelId(entries: DirtyEntry[]): string | undefined {
     while (i < common.length && common[i] === segments[i]) i++;
     common = common.slice(0, i);
   }
-  // The first segment is the organization, whose read is the unnarrowed one.
+  // The first segment is the organization, whose read is not narrowed.
   return common.length > 1 ? common.at(-1) : undefined;
 }
 
-/** Flush one covering group: fetch the merged range once, then settle every entry from it. */
 async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'requeued'> {
   const { productType, organizationId } = due[0];
   const tenantId = due.find((entry) => entry.tenantId)?.tenantId ?? null;
@@ -242,7 +236,7 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
     return 'requeued';
   }
 
-  // A read that waited behind another starts where that one ended, and an entry whose range the cursor passed reads nothing.
+  // A read that waited for its group starts at the current cursor; an entry the cursor passed reads nothing.
   const entries: DirtyEntry[] = [];
   for (const entry of due) {
     const caughtUp = syncStore.getState().getScopeSeq(organizationId, entry.channelId, productType);
@@ -269,13 +263,14 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
     return 'requeued';
   }
 
-  // Each due channel advances to the shared upper bound, also past a range not delivered whole: its refetch mark recovers it, and no later catchup fetches it again.
+  // Cursors advance even past a range not delivered whole: the refetch mark recovers its rows.
+  // No later catchup fetches that range again.
   for (const entry of entries) syncStore.getState().setScopeSeq(organizationId, entry.channelId, productType, untilSeq);
 
   // The org id is the fallback home for rows without ancestor ids.
   if (result.status === 'ok') publishSyncedRows({ productType, organizationId, rows: result.items });
 
-  // Overflow, unsupported, exhausted retries, or fewer rows than announced: a row changed again since, one this reader may not read, or one deleted with its channel.
+  // A failed read, or fewer rows than announced: a row changed again, is unreadable here, or left with its channel.
   const undelivered = result.status !== 'ok' || result.reachedSeq < untilSeq;
   if (undelivered) {
     invalidateUndelivered(
@@ -286,7 +281,7 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
     );
   }
 
-  // Propagate after source data settled (fresh rows on ok, invalidated list otherwise).
+  // Propagate after the source data settled.
   for (const entry of entries) {
     for (const propagation of entry.propagations) propagateEmbeddings(propagation);
   }
@@ -294,10 +289,7 @@ async function flushGroup(due: DirtyEntry[]): Promise<'ok' | 'fallback' | 'reque
   return undelivered ? 'fallback' : 'ok';
 }
 
-/**
- * Rows of a scope the client cannot fetch one by one: the refetch mark recovers its lists, at once on screen, else when
- * opened or read by the background fill, and `recountUnseen` asks for an exact unseen recount.
- */
+/** For rows the client cannot fetch one by one: lists on screen refetch at once, the others when opened. */
 export function invalidateUndelivered(
   productType: ProductEntityType,
   organizationId: string,
@@ -309,7 +301,7 @@ export function invalidateUndelivered(
   if (recountUnseen) invalidateUnseenCounts(productType);
 }
 
-/** Once the read budget has reads left, the product queries on screen whose read it refused read again. */
+/** Refetches the product queries on screen that a rate limit refused, once the read budget has reads left. */
 export function refetchRefusedAfterHold(): void {
   if (holdTimer) clearTimeout(holdTimer);
   holdTimer = setTimeout(
@@ -329,13 +321,13 @@ export function refetchRefusedAfterHold(): void {
 function requeue(entry: DirtyEntry, delayMs: number): void {
   const key = entryKey(entry.productType, entry.organizationId, entry.channelId);
   const existing = dirty.get(key);
-  // A newer change re-enqueued this channel view mid-flight: merge this range back into it.
+  // A newer change re-enqueued this channel view mid-flight.
   if (existing) mergeRange(existing, entry);
   else dirty.set(key, { ...entry, dueAt: Date.now() + delayMs });
   armTimer();
 }
 
-/** Widens a pending entry by another range of the same scope; the pending entry keeps its own due time. */
+/** The pending entry keeps its own due time. */
 function mergeRange(into: DirtyEntry, from: Pick<DirtyEntry, 'afterSeq' | 'untilSeq' | 'hasCreates' | 'propagations'>): void {
   into.afterSeq = Math.min(into.afterSeq, from.afterSeq);
   into.untilSeq = Math.max(into.untilSeq, from.untilSeq);
@@ -343,10 +335,7 @@ function mergeRange(into: DirtyEntry, from: Pick<DirtyEntry, 'afterSeq' | 'until
   into.propagations.push(...from.propagations);
 }
 
-/**
- * Flush pending ranges whose scope moved onto the live tier for catch-up on open. A scope that waited to be opened and is
- * opened on the background tier, in a hidden tab or on a low read budget, reads on that tier.
- */
+/** Flushes scopes moved to the live tier; a scope that waited to be opened also reads on the background tier. */
 function promoteLiveChannels(): void {
   const now = Date.now();
   let changed = false;
@@ -370,16 +359,15 @@ function installListeners(): void {
     else promoteLiveChannels();
   });
 
-  // Back online: retry what accumulated while offline.
   onlineManager.subscribe((online) => {
     if (online) armTimer();
   });
 
-  // A mounting view puts its pending scope on the live tier; this also covers panels opened without navigation and changes that arrive just before mount.
+  // A mounting view promotes its scope: this covers panels opened without navigation and changes just before mount.
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === 'observerAdded' && dirty.size > 0) promoteLiveChannels();
   });
 
-  // Navigation flushes pending scopes and route context promotes org-level scopes.
+  // Route context promotes org-level scopes on navigation.
   getRouter().subscribe('onLoad', promoteLiveChannels);
 }

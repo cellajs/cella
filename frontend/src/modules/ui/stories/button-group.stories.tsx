@@ -20,7 +20,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Default horizontal button group with multiple buttons. */
 export const Default: Story = {
   render: () => (
     <ButtonGroup>
@@ -31,7 +30,6 @@ export const Default: Story = {
   ),
 };
 
-/** Vertical button group for stacked actions. */
 export const Vertical: Story = {
   render: () => (
     <ButtonGroup orientation="vertical">
@@ -42,7 +40,6 @@ export const Vertical: Story = {
   ),
 };
 
-/** Button group with different button variants. */
 export const MixedVariants: Story = {
   render: () => (
     <ButtonGroup>
@@ -53,7 +50,6 @@ export const MixedVariants: Story = {
   ),
 };
 
-/** Button group with icons for enhanced visual communication. */
 export const WithIcons: Story = {
   render: () => (
     <ButtonGroup>
@@ -73,7 +69,6 @@ export const WithIcons: Story = {
   ),
 };
 
-/** Button group with text sections and separators. */
 export const WithTextAndSeparators: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
@@ -96,7 +91,6 @@ export const WithTextAndSeparators: Story = {
   ),
 };
 
-/** Button group with select dropdown integration. */
 export const WithSelect: Story = {
   render: () => (
     <ButtonGroup>
@@ -117,7 +111,6 @@ export const WithSelect: Story = {
   ),
 };
 
-/** Button group with disabled states. */
 export const DisabledStates: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
@@ -142,7 +135,6 @@ export const DisabledStates: Story = {
   ),
 };
 
-/** Button group with different sizes. */
 export const DifferentSizes: Story = {
   render: () => (
     <div className="flex flex-col gap-4">

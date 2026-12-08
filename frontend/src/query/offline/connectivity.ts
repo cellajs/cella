@@ -6,15 +6,11 @@ import { waitFor } from '~/utils/wait-for';
 const healthUrl = `${appConfig.backendUrl}/health`;
 const probeTimeoutMs = 5000;
 
-/**
- * Re-probe a failed attempt before declaring offline. A mobile PWA's network radio sleeps while it is backgrounded, and the
- * first fetches after resume fail at once until it reconnects. An attempt that timed out is not repeated: a link that
- * drops packets answers the next one no sooner, and each repeat kept the app waiting another five seconds.
- */
+/** A mobile PWA's radio sleeps in the background: the first fetches after resume fail at once until it reconnects. */
 const probeRetries = 2;
 const probeRetryDelayMs = 750;
 
-/** Waits between re-checks while offline, the last one repeating: an outage met on resume mostly ends within seconds. */
+/** Waits between re-checks, the last one repeating: an outage met on resume mostly ends within seconds. */
 const recheckDelaysMs = [1000, 2000, 5000];
 
 let probing = false;
@@ -23,12 +19,12 @@ let reachableAt = 0;
 let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 let recheckCount = 0;
 
-/** Whether `/health` answers within `timeoutMs`; reports nothing to the onlineManager. */
+/** Reports nothing to the `onlineManager`. */
 export async function isReachable(timeoutMs = probeTimeoutMs): Promise<boolean> {
   try {
     const response = await fetch(healthUrl, {
       method: 'HEAD',
-      // no-store bypasses the browser cache so the request reaches the network; a CDN-cached 204 still proves the path to the edge works.
+      // Skips the browser cache to reach the network; a CDN-cached 204 still proves the path to the edge works.
       cache: 'no-store',
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -38,11 +34,7 @@ export async function isReachable(timeoutMs = probeTimeoutMs): Promise<boolean> 
   }
 }
 
-/**
- * A request got no response: probe `/health` and take the app offline once every attempt fails, which pauses queries
- * and mutations through `onlineManager`. A failure while offline or while a probe runs adds nothing, and a response
- * that arrives while the probe runs overrules it.
- */
+/** Goes offline once every probe attempt fails, unless a response arrived while the probe ran. */
 export async function reportNetworkFailure(): Promise<void> {
   if (probing || !onlineManager.isOnline()) return;
   probing = true;
@@ -60,7 +52,7 @@ export async function reportNetworkFailure(): Promise<void> {
   }
 }
 
-/** The API answered or sent a stream event; while the browser reports no network the answer may predate its `offline` event and proves nothing. */
+/** While the browser reports no network, an answer may predate its `offline` event and proves nothing. */
 export function reportReachable(): void {
   if (!navigator.onLine) return;
   reachableAt = Date.now();
@@ -72,7 +64,7 @@ function clearRecheck() {
   recheckTimer = null;
 }
 
-/** Re-checks only while a visible tab is offline and the browser reports a network; its `online` event ends the other outages. */
+/** No re-check while the browser reports no network: its `online` event ends that outage. */
 function scheduleRecheck() {
   clearRecheck();
   if (onlineManager.isOnline() || document.hidden || !navigator.onLine) return;
@@ -81,7 +73,6 @@ function scheduleRecheck() {
   recheckTimer = setTimeout(recheckNow, delay);
 }
 
-/** Probe once now and bring the app online if the API answers, else keep re-checking; resolves whether the API answered. */
 export async function recheckNow(): Promise<boolean> {
   clearRecheck();
   const reachable = await isReachable();
@@ -90,7 +81,7 @@ export async function recheckNow(): Promise<boolean> {
   return reachable;
 }
 
-/** Re-checks while the app is offline, and at once when the tab becomes visible; returns the stop function. */
+/** Re-checks while the app is offline, and at once when the tab becomes visible. */
 export function startConnectivity(): () => void {
   const unsubscribe = onlineManager.subscribe((online) => {
     recheckCount = 0;

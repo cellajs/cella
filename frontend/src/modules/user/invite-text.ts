@@ -1,20 +1,17 @@
 import { zInviteMembersBody } from 'sdk/zod.gen';
 
-/** True for exactly the addresses an invite submit accepts, so everything added to the list passes the form. */
+/** True for exactly the addresses an invite submit accepts: everything added to the list passes the form. */
 export const isInviteEmail = (value: string) => zInviteMembersBody.shape.emails.element.safeParse(value).success;
 
-// Bounded on both sides, so a character no address may hold fails it whole: jöhn@x.com never reads as hn@x.com, nor a@x.xn--p1ai as a@x.xn.
+// Bounded on both sides: a character no address may hold fails the whole match (jöhn@x.com never reads as hn@x.com).
 const addressPattern = /(?<![^\s<(:"[])[A-Z0-9._%+'-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9_-])/gi;
 
-/**
- * Reads any text as invite addresses: each line or comma- or semicolon-separated part gives the addresses in it,
- * lowercased and without repeats, and a part with none stays as `unparsed` so the form can name it.
- */
+/** Splits text into lowercased, unique addresses; a part with no address goes to `unparsed` for the form to name. */
 export const parseInviteText = (text: string) => {
   const emails = new Set<string>();
   const unparsed = new Set<string>();
 
-  // A display name goes first: the comma in "Doe, Jane" <jane@x.com> separates nothing.
+  // Quoted display names are removed first: the comma in "Doe, Jane" <jane@x.com> separates nothing.
   for (const part of text.replace(/"[^"\n]*"(?=\s*<)/g, ' ').split(/[\n\r,;]+/)) {
     const trimmed = part.trim();
     if (!trimmed) continue;

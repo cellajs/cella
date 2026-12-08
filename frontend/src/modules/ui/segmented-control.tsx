@@ -23,7 +23,7 @@ const trackVariants = cva(
 export const segmentClassName =
   'focus-effect active:press relative inline-flex min-w-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-(--segment-px) font-medium text-muted-foreground transition-colors hover:text-foreground not-data-checked:not-aria-[current=page]:hover:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50 data-checked:text-foreground aria-[current=page]:text-foreground';
 
-/** Follows the active segment through attribute changes, so a caller's selection state never has to reach it. */
+/** Finds the active segment in the DOM: a caller's selection state never has to reach the pill. */
 function SegmentedPill() {
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -65,7 +65,7 @@ function SegmentedPill() {
   );
 }
 
-/** One exclusive choice among a few short options, on one line. A selection cannot be cleared; arrow keys move it. */
+/** One exclusive choice that cannot be cleared; arrow keys move the selection. */
 export function SegmentedControl<Value>({
   className,
   size,
@@ -84,7 +84,7 @@ export function SegmentedControlItem({ className, ...props }: Radio.Root.Props) 
   return <Radio.Root data-slot="segmented-control-item" className={cn(segmentClassName, className)} {...props} />;
 }
 
-/** The same control among the rows of a dropdown menu: arrow keys walk on to the other rows and Enter picks, where a radio group would keep them and change the choice. */
+/** In a dropdown menu, arrow keys move between the menu's rows and only Enter changes the choice. */
 export function SegmentedMenuGroup({ className, size, children, ...props }: MenuPrimitive.RadioGroup.Props & VariantProps<typeof trackVariants>) {
   return (
     <MenuPrimitive.RadioGroup data-slot="segmented-menu-group" className={cn(trackVariants({ size }), className)} {...props}>
@@ -104,7 +104,7 @@ export function SegmentedMenuItem({ className, ...props }: MenuPrimitive.RadioIt
   );
 }
 
-/** The same control for options that are routes: each child is a `<Link>` with `segmentClassName`, its active one `aria-current="page"`. */
+/** For routes: each child is a `<Link>` with `segmentClassName`, the active child with `aria-current="page"`. */
 export function SegmentedNav({ className, size, children, ...props }: ComponentProps<'nav'> & VariantProps<typeof trackVariants>) {
   return (
     <nav data-slot="segmented-nav" className={cn(trackVariants({ size }), className)} {...props}>

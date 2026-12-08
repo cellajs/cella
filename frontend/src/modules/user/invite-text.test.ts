@@ -68,7 +68,6 @@ const rejected = [
 const submits = (email: string) =>
   zInviteUsersBody.safeParse({ emails: [email] }).success && zInviteMembersBody.shape.emails.safeParse([email]).success;
 
-// The form and the submit answer alike: what parses as an address is what a submit accepts.
 describe('parseInviteText against the submit rule', () => {
   it.each(accepted)('accepts %s', (email) => {
     expect(parseInviteText(email).emails).toEqual([email.toLowerCase()]);

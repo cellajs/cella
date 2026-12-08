@@ -8,24 +8,22 @@ import { queryClient } from '~/query/query-client';
 import { rewriteUrlToSlug } from '~/utils/rewrite-url-to-slug';
 
 type ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> = {
-  /** Route param value, either the entity's id or its slug. */
   idOrSlug: string;
   tenantId: string;
-  /** Looks up a cached entity by id or slug (list cache), scoped to tenant. */
+  /** Finds the entity in a list cache. */
   findInCache: (idOrSlug: string, tenantId: string) => T | undefined;
   detailQueryOptions: (id: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
-  /** Fetches the entity by slug when it isn't resolvable from cache; an id in the param reads the detail query by id. */
+  /** Called only when no list cache holds the entity and the param is not an id. */
   fetchBySlug: () => Promise<T>;
-  /** Default true: skip the id-based read while offline, resolving to undefined. False always reads and waits for reconnection. */
+  /** Default true: offline, takes the cached detail without running its query. */
   readRequiresOnline?: boolean;
-  /** Revalidate a stale cached entry in the background, for fresh navigations. An entry this call seeds revalidates always. */
+  /** Refetches a stale cached entry in the background; an entry this call seeded refetches even when false. */
   revalidateIfStale?: boolean;
   params: TParams;
-  /** Builds the slug-based param overrides for `rewriteUrlToSlug` once the entity resolves. */
   buildSlugOverrides: (entity: T) => Partial<Record<keyof TParams, string>>;
 };
 
-/** Resolves an id-or-slug route param from the list cache, the detail cache it seeds, or a fetch by id or slug; redirects to /home when nothing resolves, else rewrites the URL to the slug. */
+/** Rewrites the URL to the resolved channel's slug, and redirects to /home when the param resolves to nothing. */
 export async function resolveChannelBySlug<
   T extends { id: string; slug: string },
   TParams extends Record<string, string>,
@@ -52,28 +50,25 @@ export async function resolveChannelBySlug<
   if (cached) {
     const options = detailQueryOptions(cached.id);
 
-    // The list row seeds the detail so the cache-first read below returns at once. A list row is no detail (no counts), so
-    // the seed is stamped never fetched and revalidated below whatever the navigation.
+    // Seeds the detail for an instant read, stamped never fetched: a list row lacks the detail's counts.
     const seeded = !queryClient.getQueryData<T>(options.queryKey);
     if (seeded) writeKeepingMark<T>(queryClient, options.queryKey, () => cached, { updatedAt: 0 });
 
-    // `staleTime: 'static'` returns a cached entry at once whatever its age; the plain read refetches a stale one behind the
-    // resolved navigation, online only, so an offline entry never leaves the detail query in an error state.
+    // The plain `query(options)` refetch runs online only: offline, it would leave the detail query in an error state.
     if (readRequiresOnline && !isOnline) {
       entity = queryClient.getQueryData<T>(options.queryKey);
     } else {
       const read = await queryClient.query({ ...options, staleTime: 'static' });
-      // The list row that matched the URL and the detail name two slugs: one is behind a rename, and a rewrite to the older
-      // slug points at a slug the channel gave up. The server's row decides.
+      // The list row and the cached detail can name two slugs after a rename: the server's row decides.
       const slugsDisagree = isOnline && read.slug !== cached.slug;
       entity = slugsDisagree ? await queryClient.query({ ...options, staleTime: 0 }) : read;
       if (!slugsDisagree && (revalidateIfStale || seeded) && isOnline) void queryClient.query(options).catch(() => {});
     }
   } else if (isOnline && isUuid(idOrSlug)) {
-    // A link that travels by id (a notification, an accepted invitation) names a channel the lists may not hold yet
+    // A link by id may name a channel no list holds yet
     entity = await queryClient.query(detailQueryOptions(idOrSlug));
   } else if (isOnline) {
-    // Fetched through the query cache for its error handling; a key per call and gcTime 0 leave no slug-keyed entry behind.
+    // Runs through the query cache for its error handling, and leaves no slug-keyed entry behind.
     const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn: fetchBySlug, gcTime: 0 });
     writeKeepingMark<T>(queryClient, detailQueryOptions(fetched.id).queryKey, () => fetched);
     entity = fetched;

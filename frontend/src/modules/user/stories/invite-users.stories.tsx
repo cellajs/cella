@@ -5,7 +5,7 @@ import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { draftStore } from '~/modules/common/form-draft/draft-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
-// Registers the organization query keys a membership invite updates, as the app does at boot.
+// Registers the organization query keys that a membership invite updates; the app does this at boot.
 import '~/modules/organization/query';
 import { InviteUsers } from '~/modules/user/invite-users';
 import { withApp } from '~/stories/with-app';
@@ -23,14 +23,9 @@ const channel = {
   bannerUrl: null,
 } as EnrichedChannel;
 
-/** Invite requests the stories sent, as the API received them. */
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
 
-/**
- * The invite forms: one address at a time or a pasted text block, sent as a system invite without a channel and as
- * a membership invite with one. The API knows the addresses in `parameters.known` as members or invited before; the
- * form checks addresses as they are added, and only the sends are recorded.
- */
+/** The invite forms; `parameters.known` maps an address to the mocked check's outcome, `member` or `resend`. */
 const meta = {
   title: 'user/InviteUsers',
   component: InviteUsers,
@@ -84,7 +79,7 @@ type Story = StoryObj<typeof meta>;
 
 const playTags = ['!dev', '!autodocs'];
 
-/** A tile summary whose count changed rolls in from opacity 0, so the check waits until it shows. */
+/** A changed tile summary rolls in from opacity 0: the check waits until the summary is visible. */
 const expectSummaryShown = (canvasElement: HTMLElement, text: string) => waitFor(() => expect(within(canvasElement).getByText(text)).toBeVisible());
 
 export const Chooser: Story = { args: { channel } };
@@ -198,7 +193,7 @@ export const ShouldSendMembershipInvite: Story = {
 
     await expect(canvas.getByText('Join as')).toBeInTheDocument();
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}b@x.com{Enter}');
-    // The member is checked and left out of what goes out
+    // The check puts the member in the left-out tile; the request still carries the address
     await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_out', { count: 1 }));
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
 

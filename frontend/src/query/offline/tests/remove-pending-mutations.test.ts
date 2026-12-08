@@ -2,11 +2,7 @@ import { MutationObserver, onlineManager, QueryClient } from '@tanstack/react-qu
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removePendingMutations } from '~/query/basic/invalidation-helpers';
 
-/**
- * removePendingMutations must not evict an ACTIVE (in-flight) update: eviction drops it from the
- * scope queue (without cancelling its request), letting a same-scope delete start alongside it.
- * Only QUEUED (offline-parked) updates are removed.
- */
+/** Evicting an in-flight update leaves its request running but lets a same-scope delete start alongside it. */
 describe('removePendingMutations: preserves active updates for scope serialization', () => {
   let queryClient: QueryClient;
   const updateKey = ['attachment', 'update'] as const;

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { Calendar } from '~/modules/ui/calendar';
 
-/** A date picker component built on react-day-picker with customizable styling and behavior. */
+/** A date picker built on react-day-picker. */
 const meta = {
   title: 'ui/Calendar',
   component: Calendar,
@@ -22,7 +22,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Default single date selection calendar. */
 export const Default: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -47,7 +46,7 @@ export const WithDropdowns: Story = {
   },
 };
 
-/** Calendar with disabled dates (past dates disabled). */
+/** Past dates are disabled. */
 export const WithDisabledDates: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -66,7 +65,6 @@ export const WithDisabledDates: Story = {
   },
 };
 
-/** Calendar with hidden outside days. */
 export const HiddenOutsideDays: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -83,7 +81,6 @@ export const HiddenOutsideDays: Story = {
   },
 };
 
-/** Multiple months view for extended date selection. */
 export const MultipleMonths: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -100,7 +97,6 @@ export const MultipleMonths: Story = {
   },
 };
 
-/** Calendar with different button variants. */
 export const DifferentButtonVariants: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -145,7 +141,6 @@ export const DifferentButtonVariants: Story = {
   },
 };
 
-/** Calendar with week numbers. */
 export const WithWeekNumbers: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -162,7 +157,7 @@ export const WithWeekNumbers: Story = {
   },
 };
 
-/** Calendar with fixed week starts. */
+/** Shows six weeks in every month. */
 export const FixedWeeks: Story = {
   render: function Render(args) {
     const [date, setDate] = useState<Date | undefined>(new Date());
@@ -172,7 +167,6 @@ export const FixedWeeks: Story = {
   },
 };
 
-/** Disabled calendar state. */
 export const Disabled: Story = {
   render: function Render(args) {
     const [date] = useState<Date | undefined>(new Date());

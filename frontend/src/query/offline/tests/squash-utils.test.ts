@@ -3,19 +3,18 @@ import type { StxBase } from 'sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removePausedCreates, squashIntoPendingCreate, squashPendingMutation } from '~/query/offline/squash-utils';
 
-/** Build a minimal stx carrying the given field timestamps. */
 function stxWith(fieldTimestamps: Record<string, string> = {}): StxBase {
   return { mutationId: `mut-${Object.keys(fieldTimestamps).join('-') || 'x'}`, sourceId: 'test', fieldTimestamps };
 }
 
-/** Creates a queued, offline-parked mutation. Coalescing only runs while offline, so the client stays offline until afterEach restores it. */
+/** Leaves the client offline, where coalescing runs, until `afterEach` restores it. */
 function queuePausedMutation(queryClient: QueryClient, mutationKey: readonly unknown[], variables: Record<string, unknown>): void {
   onlineManager.setOnline(false);
   const observer = new MutationObserver(queryClient, { mutationKey, mutationFn: async (_vars: Record<string, unknown>) => ({}) });
   observer.mutate(variables).catch(() => {});
 }
 
-/** Creates an in-flight (pending, not paused) mutation that never resolves. networkMode 'always' keeps it active while the client is offline, modelling a request on the wire. */
+/** A request on the wire: `networkMode` 'always' keeps it running while the client is offline. */
 function queueInFlightMutation(queryClient: QueryClient, mutationKey: readonly unknown[], variables: Record<string, unknown>): () => void {
   let resolve: () => void;
   const neverResolve = new Promise<Record<string, unknown>>((r) => {
@@ -30,10 +29,7 @@ function queueInFlightMutation(queryClient: QueryClient, mutationKey: readonly u
   return () => resolve();
 }
 
-/**
- * Creates a mutation whose request left and whose response never came: it fails as a dropped fetch does and parks for
- * its retry, as the app's `offlineFirst` mutations do. A create after it in `scope` waits unsent.
- */
+/** A request that left with no answer, parked for its retry; a create after it in `scope` waits unsent. */
 async function queueAttemptedMutation(queryClient: QueryClient, mutationKey: readonly unknown[], variables: Record<string, unknown>, scope: string) {
   onlineManager.setOnline(false);
   const observer = new MutationObserver(queryClient, {
@@ -50,7 +46,7 @@ async function queueAttemptedMutation(queryClient: QueryClient, mutationKey: rea
   await vi.waitFor(() => expect(observer.getCurrentResult().isPaused).toBe(true));
 }
 
-// Only paused mutations participate in squashing and pending-create coalescing: in-flight requests are on the wire and must be left alone.
+// Only paused mutations are squashed or coalesced: a request on the wire is left alone.
 describe('offline coalescing', () => {
   let queryClient: QueryClient;
   const updateKey = ['task', 'update'] as const;
@@ -90,7 +86,7 @@ describe('offline coalescing', () => {
   });
 
   it('keeps the intent time of each field the new edit does not touch, and takes its own for the fields it changes (LWW by intent time)', () => {
-    // A queued edit set `name` and `description` at t1, the new one changes `description` at t2: the merged request must keep name@t1, or an older name edit could beat a newer one.
+    // The merged request must keep name@t1, or an older name edit could beat a newer one.
     queuePausedMutation(queryClient, updateKey, {
       id: 'entity-1',
       ops: { name: 'Old name', description: 'Old' },
@@ -164,7 +160,7 @@ describe('offline coalescing', () => {
     const create = { data: [{ id: 'entity-1', name: 'Original' }] };
     queuePausedMutation(queryClient, createKey, create);
     queuePausedMutation(queryClient, updateKey, { id: 'entity-2', ops: { name: 'Old' } });
-    onlineManager.setOnline(true); // back online before coalescing
+    onlineManager.setOnline(true);
 
     // Each queued mutation replays as its own scope-serialized request.
     expect(squashPendingMutation(queryClient, updateKey, 'entity-2', { status: 'done' }, stxWith()).ops).toEqual({ status: 'done' });
@@ -183,7 +179,7 @@ describe('offline coalescing', () => {
       .mutate(unsent)
       .catch(() => {});
 
-    // The replay of a committed create is answered with the stored row: an edit folded into it would be lost, and a cancelled create leaves the row on the server.
+    // The create may have committed: a folded edit is lost, and a cancelled create leaves the row on the server.
     expect(squashIntoPendingCreate(queryClient, createKey, 'entity-1', { name: 'Renamed' }, creatable)).toBe(false);
     expect(removePausedCreates(queryClient, createKey, ['entity-1'])).toEqual([]);
     expect(sent).toEqual({ data: [{ id: 'entity-1', name: 'Original' }] });

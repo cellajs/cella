@@ -15,11 +15,7 @@ function hasAncestorSlugsChanged(a: AncestorSlugs | null, b: AncestorSlugs | nul
   return aKeys.some((type) => a[type] !== b[type]);
 }
 
-/**
- * Reads each ancestor id from the row's id columns, which a channel row always carries, as the permission engine refuses
- * one without them. Reads a pre-built index, falling back to the ancestor id when a slug is not indexed; rewriteUrlToSlug
- * corrects the URL later.
- */
+/** An unindexed ancestor's id stands in for its slug: `rewriteUrlToSlug` corrects the URL later. */
 export function enrichWithAncestorSlugs(item: EnrichableChannel, entityType: ChannelEntityType, slugIndex: SlugIndex): EnrichableChannel {
   const ancestors = hierarchy.resolveNonNullAncestors(entityType, asRecord(item));
   if (ancestors.length === 0) return item;

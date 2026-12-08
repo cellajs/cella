@@ -4,10 +4,9 @@ import { isArrayDelta, mergeArrayDeltas } from '~/query/offline/array-delta';
 import { isQueued, isUnsent } from '~/query/offline/mutation-queue';
 import { createRowsOf, queuedUpdateOf } from '~/query/offline/mutation-variables';
 
-/** Only offline-paused mutations may be coalesced or cancelled; online intent stays separate and scope-serialized for backend idempotency and LWW handling. */
+/** Online, every intent stays a separate scope-serialized request for backend idempotency and LWW. */
 const canCoalesce = (): boolean => !onlineManager.isOnline();
 
-/** Scalar fields take `newer`'s value; an AWSet delta both objects carry merges through mergeArrayDeltas. */
 function mergeOps<TOps extends object>(older: Record<string, unknown>, newer: TOps): Record<string, unknown> & TOps {
   const merged = { ...older, ...newer };
   for (const [key, value] of Object.entries(newer)) {
@@ -17,7 +16,6 @@ function mergeOps<TOps extends object>(older: Record<string, unknown>, newer: TO
   return merged;
 }
 
-/** Merged ops plus an stx whose field timestamps keep each inherited field's original intent time and carry the incoming edit's timestamps for the fields it changed. */
 type SquashedUpdate<TOps extends object> = { ops: TOps; stx: StxBase };
 
 /** Merge queued offline entity updates while preserving inherited LWW timestamps and AWSet intent. */
@@ -51,7 +49,7 @@ export function squashPendingMutation<TOps extends object>(
   return { ops, stx };
 }
 
-/** Cancels the unsent creates of deleted rows, so the deletion stays cache-only. A delete of a row whose create was attempted, or of any row online, is sent after that create. */
+/** Cancels deleted rows' unsent creates: those deletes stay cache-only; any other delete is sent after its create. */
 export function removePausedCreates(queryClient: QueryClient, createMutationKey: readonly unknown[], ids: string[]): string[] {
   if (!canCoalesce()) return [];
 
@@ -74,9 +72,8 @@ export function removePausedCreates(queryClient: QueryClient, createMutationKey:
 }
 
 /**
- * Folds scalar updates into a matching unsent create. An edit of a row whose create was attempted, any online edit and a relative array delta, which cannot merge into a create's full array, stay updates.
- * @param creatableKeys - The keys a create row takes: the keys of the create body's item schema. An edit that names any other key is not folded, since the server would drop that key from the create and no request would carry the edit: it stays an update, queued behind the create.
- * @returns Whether the edit was folded; false leaves it to the caller to issue the update.
+ * A relative array delta stays an update: a create carries full arrays.
+ * @param creatableKeys - The create item schema's keys; an edit of other keys stays an update: a create drops them.
  */
 export function squashIntoPendingCreate<TOps extends object>(
   queryClient: QueryClient,

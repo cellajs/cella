@@ -23,8 +23,7 @@ it("another tab's delete closes and unbinds this tab's database for good, while 
   expect(getLocalUserDb()).toBe(db);
   expect(await db.kv.get('k')).toEqual({ key: 'k', value: 'v' });
 
-  // A hard sign-out there deletes it. The delete only resolves once this tab's connection closes, so a hang here means
-  // the versionchange handler did not close it.
+  // The newer tab's hard sign-out deletes the database; a hang means the versionchange handler kept this tab connected.
   await newerTab.delete();
 
   expect(getLocalUserDb()).toBeNull();

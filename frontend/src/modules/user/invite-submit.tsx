@@ -18,14 +18,9 @@ import type { InviteCheck } from '~/modules/user/use-invite-check';
 import type { InviteList, InvitePerson } from '~/modules/user/use-invite-list';
 import { formResolver } from '~/utils/form-resolver';
 
-/** The invite dialog's id, which the form marks as unsaved and closes by. */
 export const inviteDialogId = 'invite-users';
 
-/**
- * The invite body with no limit on addresses, since they go out in batches, plus the text a list held that is no address,
- * the text on its way in (what the email field holds, and a paste nobody asked to check yet) and who an address was
- * picked as, so a restored draft still shows the person.
- */
+/** Drops the body's limit on addresses, which go out in batches, and adds the list's fields for a restored draft. */
 const inviteFormSchema = zInviteMembersBody.extend({
   emails: z.array(zInviteMembersBody.shape.emails.element).min(1),
   unparsed: z.array(z.string()),
@@ -38,11 +33,10 @@ type InviteFormValues = z.infer<typeof inviteFormSchema>;
 
 export type InviteRole = InviteFormValues['role'];
 
-/** The target channel's default role; without an entity type, the organization's. */
 const defaultInviteRole = (entityType?: ChannelEntityType): InviteFormValues['role'] =>
   hierarchy.getDefaultRole(entityType ?? 'organization') as InviteFormValues['role'];
 
-/** The form every invite mode of one channel shares, so a switch of mode keeps the addresses. */
+/** One form for every invite mode of a channel: switching mode keeps the addresses. */
 export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntityType) =>
   useFormWithDraft<InviteFormValues>(`invite-users${entityId ? `-${entityId}` : ''}`, {
     formContainerId: inviteDialogId,
@@ -54,7 +48,6 @@ export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntity
 
 export type InviteForm = ReturnType<typeof useInviteFormDraft>;
 
-/** What each mode's field works on: the list it adds to, and what an invite would do with it. */
 export interface InviteFieldProps {
   channel?: EnrichedChannel;
   check: InviteCheck;
@@ -64,7 +57,7 @@ export interface InviteFieldProps {
   onToEmail: () => void;
 }
 
-/** What a send that stopped part way did, kept beside the addresses it could not send. */
+/** The result of a send that stopped part way. */
 export interface InviteReport {
   text: string;
   anySent: boolean;
@@ -72,24 +65,24 @@ export interface InviteReport {
 }
 
 interface UseInviteSubmitOptions {
-  /** Without one the form sends a system invite. */
+  /** Without a channel, the form sends a system invite. */
   channel?: EnrichedChannel;
-  /** The addresses the list shows as left out, which the report does not name again. */
+  /** Addresses the list shows as left out; the report does not name them again. */
   shownOut: string[];
-  /** After a send that left nothing to send again, which a toast reports. */
+  /** After a send that left nothing unsent. */
   onDone: () => void;
   /** After a send that stopped part way: what it could not send stays in the form, beside the report. */
   onPartial: (report: InviteReport) => void;
 }
 
-/** Sends the form as a membership invite to `channel`, or as a system invite without one, then says what happened. */
+/** Sends a membership invite to `channel`, or a system invite when `channel` is absent. */
 export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInviteSubmitOptions) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   const report = (result: InviteResultData) => {
     const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel?.name);
-    // The form stays, and its alert and tiles already say what waits for a publish
+    // A partial send keeps the form, whose alert and tiles already say what waits for a publish
     const { unsent } = result;
     if (unsent.length) return onPartial({ text: [title, t('c:invite_result_unsent')].join(' · '), anySent, unsent });
 

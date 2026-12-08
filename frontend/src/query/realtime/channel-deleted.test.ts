@@ -4,7 +4,6 @@ import type { ChannelEntityType, ProductEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// An app's shape: tasks below a project, steps below a section inside it, notes at the organization.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -85,7 +84,7 @@ const notes: QueryKey = noteKeys.list.home('org-1');
 const sections: QueryKey = sectionKeys.list.org('org-1');
 const steps: QueryKey = stepKeys.list.org('org-1');
 
-/** What an org admin outside project p1 holds: p1's tasks in its home list, an org-wide list and a detail, and p2 beside it. */
+/** An org admin's cache, with a membership in p1: p1's tasks in lists and a detail, p2's beside them. */
 function seedCache() {
   queryClient.setQueryData(homeOfP1, list([task('t1', 'p1'), task('t2', 'p1')]));
   queryClient.setQueryData(homeOfP2, list([task('t3', 'p2')]));
@@ -140,7 +139,7 @@ describe('channel.deleted', () => {
     expect(idsOf(homeOfP2)).toEqual(['t3']);
     expect(announced.toSorted()).toEqual(['delete:st1', 'delete:t1', 'delete:t2']);
 
-    // Rows below it that were never cached still count in the server's lists: each one refetches when opened.
+    // Rows below the project that were never cached still count in the server's lists: each list refetches when opened.
     for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isMarked(key)).toBe(true);
     expect(isMarked(notes)).toBe(false);
     expect(isMarked(seenKeys.unseenCounts)).toBe(true);
@@ -174,7 +173,7 @@ describe('channel.deleted', () => {
 
   it('missed while away, must not refetch a list when a start-over refetch is due', () => {
     seedCache();
-    // A new generation: every client runs its versioned signals once, and refetches its synced cache at its share of the spread.
+    // A new generation runs every versioned signal once and makes the start-over refetch due.
     syncStore.getState().adoptGeneration(1, 0);
     syncStore.getState().adoptGeneration(2, 10_000);
 

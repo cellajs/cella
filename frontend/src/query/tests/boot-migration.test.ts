@@ -11,7 +11,6 @@ vi.mock('shared', () => {
   };
 });
 
-// Lens engine mock: bundle is at schema v1 with a single attachment rename name → title.
 vi.mock('shared/schema-evolution', () => ({
   currentSchemaVersion: 1,
   migrateCachedEntity: vi.fn(async (_entityType: string, entity: Record<string, unknown>) => {
@@ -59,7 +58,6 @@ const queuedMutation = (variables: Record<string, unknown>) => ({
   },
 });
 
-/** Seed an old-shape attachment cache at a given persisted schema ordinal, with the queue a closed tab left. */
 async function seedCache(schemaVersion: number) {
   const db = getLocalUserDb()!;
   await db.meta.put({ key: 'rq', timestamp: Date.now(), clientCacheVersion: 1, schemaVersion, bundledQueries: [] });
@@ -102,7 +100,7 @@ describe('persister lens boot migration', () => {
     expect(attachmentQuery!.state.data).toEqual([{ id: 'a1', title: 'pic' }]);
     expect(restored!.clientState.mutations[0].state.variables).toEqual({ title: 'offline edit' });
 
-    // Pointer advanced on disk, a second restore runs no migration.
+    // The pointer advanced on disk: a second restore runs no migration.
     const meta = await getLocalUserDb()!.meta.get('rq');
     expect(meta!.schemaVersion).toBe(1);
     vi.mocked(migrateCachedEntity).mockClear();
@@ -116,7 +114,6 @@ describe('persister lens boot migration', () => {
       await persister.persistClient({ timestamp: 999, buster: '', clientState: { queries: [], mutations: [] } });
       await persister.flush();
     };
-    /** The pointer on disk, and whether the attempted write reached it. */
     const onDisk = async () => {
       const meta = await db.meta.get('rq');
       return { schemaVersion: meta?.schemaVersion, written: meta?.timestamp === 999 };
@@ -129,7 +126,7 @@ describe('persister lens boot migration', () => {
     expect(await onDisk()).toEqual({ schemaVersion: 5, written: false });
     expect(await db.queries.count()).toBe(1);
 
-    // A newer tab migrates the store forward after this bundle booted on it, and the broadcast is lost: the write checks the disk.
+    // A newer tab migrates the store after this bundle booted, and its broadcast is lost: the write checks the disk.
     resetBundleStale();
     await seedCache(1);
     await persister.restoreClient();

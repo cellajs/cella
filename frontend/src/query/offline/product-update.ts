@@ -20,18 +20,16 @@ type ProductRow = ItemData & { entityType: ProductEntityType; stx?: unknown; upd
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   entityType: ProductEntityType;
   keys: ProductKeys;
-  /** Passed to `mergeServerResponse`: per field, the columns the server stamps when it stores that field. */
+  /** Per field, the columns the server stamps when it stores that field. */
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
 }
 
-/** Writes an edit into the cached row of the org lists and the detail. */
 const patchCachedRow = (queryClient: QueryClient, keys: ProductKeys, organizationId: string, row: ItemData, ops: object) => {
   const patched = { ...row, ...ops, updatedAt: new Date().toISOString() };
   cacheUpdate(keys.list.org(organizationId), [patched]);
   writeKeepingMark(queryClient, keys.detail.byId(row.id), () => patched);
 };
 
-/** A product's update mutation, for its live hook and its offline-replay defaults: the edit shows at once, an error rolls it back unless the row was deleted meanwhile, and the stored row comes back through `mergeServerResponse`. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>(
   queryClient: QueryClient,
   { entityType, keys, derivedKeys, single, many, batchable }: ProductUpdateConfig<TOps, TRow>,
@@ -72,7 +70,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   };
 }
 
-/** The prepare step of a product's update: an edit of a row whose create has not left the device folds into that create when `creatableKeys` (the create item schema's keys) names each field it changes; any other edit takes its stx now and squashes into the row's queued update. */
+/** @param creatableKeys - The keys of the create body's item schema. */
 export function prepareProductUpdate<TOps extends object>(
   queryClient: QueryClient,
   keys: ProductKeys,

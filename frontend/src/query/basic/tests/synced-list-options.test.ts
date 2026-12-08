@@ -14,7 +14,7 @@ vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
 
 type Row = { id: string; name: string; seq: number; organizationId: string; deletedAt: string | null };
 
-// The registry only needs an EntityType-shaped string; 'attachment' exists in every config.
+// 'attachment' exists in every app's config.
 const keys = createEntityKeys<{ q: string }>('attachment');
 const scope = { organizationId: 'org-1', tenantId: 'tenant-1' };
 const homeKey = keys.list.home(scope.organizationId);
@@ -43,7 +43,7 @@ function heldRead() {
   return { read, started, answer: (data: QueryData<Row>) => answer(data) };
 }
 
-/** A mutation of the row that stays pending, as an edit in flight or queued offline, until the returned function settles it. */
+/** A mutation that stays pending until the returned function settles it. */
 function pendingMutation(operation: string, variables: object) {
   let answer = () => {};
   const answered = new Promise<void>((resolve) => (answer = resolve));
@@ -63,8 +63,8 @@ afterEach(() => {
   rangeRows = [];
 });
 
-// A full read that changes overlapped overwrote them, and the cursor had moved past: a rename showed the old name and a deleted row came back.
-// A fresh profile's first catchup declares no view, so its whole first session reads at cursor 0.
+// A full read overwrote the changes it overlapped: a rename showed the old name and a deleted row came back.
+// A fresh profile's first catchup declares no view: its whole first session reads at cursor 0.
 describe('a canonical list read that changes overlapped', () => {
   it.each([
     ['in a first session', 0],
@@ -76,7 +76,6 @@ describe('a canonical list read that changes overlapped', () => {
     const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), scope), staleTime: 0 });
     await started;
 
-    // The stream's range while the read runs: a rename, a delete and a create, with the cursor moved past them.
     rangeRows = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
     syncStore.getState().setOrgSeq(scope.organizationId, 'attachment', 4);
     answer(list(row('a', 'old'), row('b', 'b')));
@@ -85,8 +84,7 @@ describe('a canonical list read that changes overlapped', () => {
   });
 });
 
-// A refetch of a marked list replaced an optimistic row until its mutation settled: offline a queued edit showed the server value, a queued
-// upload was missing and a queued delete was back.
+// A refetch replaced optimistic rows until their mutations settled: queued edits, uploads and deletes were undone.
 describe('a list read that ends while rows have pending mutations', () => {
   it('keeps each such row as the cache holds it', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'mine'), row('uploaded', 'queued upload'), row('other', 'cached')));
@@ -100,7 +98,7 @@ describe('a list read that ends while rows have pending mutations', () => {
     expect(names(result)).toEqual(['edited:mine', 'other:server', 'uploaded:queued upload']);
   });
 
-  // A refetch that an own edit's settle overtook put the server's older row back, and an own echo moves no cursor to repair it.
+  // A refetch that ran while the user's edit settled put the old row back; the echo moves no cursor to repair it.
   it('keeps the stored row of a mutation that settled while the read ran', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'mine')));
     const settle = pendingMutation('update', { id: 'edited', ops: { name: 'mine' } });
@@ -116,12 +114,10 @@ describe('a list read that ends while rows have pending mutations', () => {
   });
 });
 
-// A paged list read while rows of its first page had a pending delete: the emptied page ended the list, and a page that hid rows
-// offset the next one short, so a row showed twice.
+// A first page with pending deletes ended the list once emptied, and shifted the next page to repeat a row.
 describe('a paged list read while rows of it have a pending delete', () => {
   it('hides them and pages by the token the server sent, before and after the delete settles', async () => {
     let server = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => row(id, id));
-    // The server's token names the last row it sent, and the next page starts after it.
     const readPage = async (pageToken: string): Promise<QueryData<Row>> => {
       const start = pageToken ? server.findIndex(({ id }) => id === pageToken) + 1 : 0;
       const results = server.slice(start, start + 2);
@@ -149,8 +145,7 @@ describe('a paged list read while rows of it have a pending delete', () => {
   });
 });
 
-// The paged list consumed the query's abort signal, so the last observer leaving mid-refetch cancelled it with revert: the read was
-// discarded and the list kept the unmarked state of its last patch.
+// A read on the query's signal was cancelled when its last observer left: the list kept its last patch, unmarked.
 describe('a paged list whose last observer leaves while it reads', () => {
   it('caches its read', async () => {
     const { read, started, answer } = heldRead();

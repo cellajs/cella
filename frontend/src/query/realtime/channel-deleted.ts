@@ -14,11 +14,9 @@ import { invalidateEmbeddingHosts } from '~/query/realtime/propagation';
 import { publishChangeEvent } from '~/query/realtime/sync-events';
 import { syncStore } from '~/query/realtime/sync-store';
 
-/** The product types a channel below the organization may hold: those with an ancestor under it. */
 const productTypesBelowChannels = () =>
   getRegisteredProductEntityTypes().filter((type) => hierarchy.getOrderedAncestors(type).some((ancestor) => ancestor !== 'organization'));
 
-/** Removes the cached rows of `entityType` at or inside `channelId` from its lists and details, and returns them. */
 function removeAtOrInside(entityType: EntityType, channelId: string): ItemData[] {
   const keys = getEntityQueryKeys(entityType);
   const found = new Map<string, ItemData>();
@@ -36,11 +34,7 @@ function removeAtOrInside(entityType: EntityType, channelId: string): ItemData[]
   return [...found.values()];
 }
 
-/**
- * Drops the cached channels at or inside a deleted channel and the product rows below them, each product announced as
- * a delete. The whole subtree goes in this one pass: a cascade sends one signal, for its root.
- * @returns The ids of the channels it dropped.
- */
+/** Drops the whole subtree in one pass: a cascade sends one signal, for its root. */
 function dropChannel(organizationId: string, channelId: string): Set<string> {
   for (const productType of productTypesBelowChannels()) {
     for (const row of removeAtOrInside(productType, channelId)) {
@@ -58,9 +52,8 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
 }
 
 /**
- * Drops what is cached at and below a deleted channel, then marks the organization's lists of every type a channel
- * holds, which also count rows never cached. Missed while away, it names no channel: only the marks run, and none
- * when a start-over refetch is due, which loads every synced list.
+ * Drops what is cached at and below a deleted channel, then marks the org's lists: they count rows never cached.
+ * Missed while away, it names no channel and marks no list while a start-over refetch is due.
  */
 export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal): void {
   if (!organizationId) return;
