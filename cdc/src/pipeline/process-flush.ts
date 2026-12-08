@@ -125,11 +125,7 @@ export async function processFlush(transactions: PendingItem[][]): Promise<void>
     if (productTypeOf(event)) continue;
     const { rowData, movedFrom } = event.result;
     await withSpan(cdcSpanNames.processWal, cdcAttrs({ lsn: event.lsn, tag: activity.action, table: activity.tableName }), async (traceContext) =>
-      sendMessageToApi(activity, rowData, traceContext, {
-        movedFrom,
-        signalVersions: signalVersions.get(event),
-        formerMemberIds: event.formerMemberIds,
-      }),
+      sendMessageToApi(activity, rowData, traceContext, { movedFrom, signalVersions: signalVersions.get(event) }),
     );
   }
 
