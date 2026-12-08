@@ -5,16 +5,13 @@ import { type SlotToolsConfig, stackSlotConfigs, type ToolsConfig } from 'shared
 import type { ActorContext, DbContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 
-/** A channel row as its inherited layer reads it: its id, its ancestor id columns and its own arrangement. */
+/** A channel row with its ancestor id columns. */
 type ArrangedRow = { id: string; toolsConfig?: ToolsConfig } & Record<string, unknown>;
 
-/** `orgGuard`'s organization, where it ran, saves reading the one ancestor every row of the request shares. */
+/** When `orgGuard` ran, its organization saves reading the ancestor every row of the request shares. */
 type InheritedLayerContext = DbContext & { var: Pick<ActorContext['var'], 'organization'> };
 
-/**
- * The ancestor ids the rows' inherited layers read and `known` lacks, per ancestor type, each id once however many rows
- * share it. A row without an id at a level skips that level.
- */
+/** Per ancestor type, the ancestor ids the rows name and `known` lacks. */
 export function ancestorIdsToRead(
   entityType: string,
   rows: readonly ArrangedRow[],
@@ -34,10 +31,7 @@ export function ancestorIdsToRead(
   return toRead;
 }
 
-/**
- * One row's inherited layer: per slot the row may store, its ancestors' arrangements stacked organization first. Sparse:
- * a slot no ancestor arranges is absent, and so is an ancestor missing from `configs`.
- */
+/** Per slot the row may store, its ancestors' arrangements stacked organization first; unarranged slots are absent. */
 export function inheritedLayer(
   entityType: string,
   row: ArrangedRow,
@@ -62,10 +56,8 @@ export function inheritedLayer(
 }
 
 /**
- * The inherited layer of each row of `entityType`, by row id: what the channels above it store for its slots, which a
- * response carries as `included.inheritedToolsConfig` since its reader may read none of those channels. It never holds
- * an ancestor's arrangement of the ancestor's own pages. One statement over the ancestor tables reads every ancestor
- * the rows name, and none runs when `orgGuard`'s organization is the only one.
+ * Each row's inherited layer, by row id: a response carries it since a reader can lack access to the ancestors.
+ * It never holds an ancestor's arrangement of the ancestor's own pages.
  * @public
  */
 export async function getInheritedToolsConfigs(
@@ -91,9 +83,7 @@ export async function getInheritedToolsConfigs(
 }
 
 /**
- * A row's arrangement of `slot` with the layer the channels above it store under its own, for a server rule that reads
- * an arrangement, such as a create that a hidden tab refuses. The app's `surfaces` are not in it. Undefined when no
- * layer arranges the slot.
+ * The row's own arrangement of `slot` stacked over its ancestors' layer; the app's `surfaces` are not applied.
  * @public
  */
 export async function getStackedSlotConfig(

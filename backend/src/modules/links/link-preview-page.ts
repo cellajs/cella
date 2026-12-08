@@ -2,13 +2,12 @@ import { html, raw } from 'hono/html';
 import { appConfig } from 'shared';
 import type { ShareUnfurl } from '#/modules/entities/visitor-view';
 
-/** A JavaScript string literal of `value` that ends no script element: `<` goes in as its escape. */
+/** A JavaScript string literal of `value` that cannot close a script element: `<` is escaped. */
 const scriptString = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c');
 
 /**
- * The page a share link answers with: Open Graph tags from the row's visitor view for a chat's unfurl, and a script
- * that sends a browser on to the app page of the share. Neither the page nor where it leads sends the code on as a
- * `Referer`, and no search engine keeps it.
+ * A share link's page: an unfurl for chats and a script that sends a browser to the share's app page.
+ * Neither this page nor the app page it opens sends the code on as a `Referer`, and no search engine indexes this page.
  * @param link - The share link itself, the page's canonical address.
  */
 export const sharedRowPage = ({ title, description, image = '/thumbnail.jpg' }: ShareUnfurl, link: string, redirectUrl: string) => html`
@@ -35,10 +34,7 @@ export const sharedRowPage = ({ title, description, image = '/thumbnail.jpg' }: 
   </html>
 `;
 
-/**
- * The one answer of a share link that opens nothing, whatever the reason: the same bytes for a code that never
- * existed, an ended share and a row a visitor may not read. It sends a browser on to the app's error page.
- */
+/** The one page every refused share link answers: an unknown code, an ended share or a row a visitor may not read. */
 export const shareNotFoundPage = html`
   <!DOCTYPE html>
   <html lang="${appConfig.defaultLanguageCode}">

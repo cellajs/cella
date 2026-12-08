@@ -17,16 +17,16 @@ import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { pick } from '#/utils/pick';
 
-/** Every column an answer may carry: all but the private key. */
+/** Every column but the private key. */
 const connectionColumns = servedColumns(connectionsTable);
 
 interface FindConnectionsByTenantOpts {
   tenantId: string;
-  /** Narrows to one kind; every kind when left out. */
+  /** Every kind when left out. */
   kind?: ConnectionKind;
 }
 
-/** The tenant's connections, oldest first, without their private keys; an LTI one still registering is left out. */
+/** The tenant's connections, oldest first, without private keys; a `pending` LTI connection is left out. */
 export const findConnectionsByTenant = async (ctx: DbContext, { tenantId, kind }: FindConnectionsByTenantOpts): Promise<ServedConnection[]> =>
   ctx.var.db
     .select(connectionColumns)
@@ -42,7 +42,7 @@ export const findConnectionsByTenant = async (ctx: DbContext, { tenantId, kind }
 
 interface FindConnectionByIdOpts {
   id: string;
-  /** Narrows to one tenant's connection, for the tenant-scoped routes. */
+  /** Any tenant's connection when left out. */
   tenantId?: string;
 }
 
@@ -56,7 +56,7 @@ export const findConnectionById = async (ctx: DbContext, { id, tenantId }: FindC
   return row;
 };
 
-/** Whether the connection exists and is active: what a grant consented through it rests on, as its session does. */
+/** Whether the connection exists and is active; a session or an OAuth grant that came through it needs both. */
 export const isActiveConnection = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> => {
   const [row] = await ctx.var.db
     .select({ id: connectionsTable.id })
@@ -66,7 +66,7 @@ export const isActiveConnection = async (ctx: DbContext, { id }: { id: string })
   return !!row;
 };
 
-/** A connection with the organization its tenant holds (null before the organization exists): what the entry page shows. */
+/** A connection with its tenant's organization, null before the organization exists. */
 export const findConnectionEntry = async (ctx: DbContext, { id }: { id: string }) => {
   const [row] = await ctx.var.db
     .select({ connection: connectionsTable, organization: pick(organizationsTable, ['id', 'name', 'slug', 'thumbnailUrl']) })
@@ -83,7 +83,7 @@ interface FindActiveSsoConnectionByClaimOpts {
   claimValue: string;
 }
 
-/** The active SSO connection of a tenant that serves, which accepts the asserted institution value, for a sign-in that started without one. */
+/** The active SSO connection of a serving tenant that accepts the asserted claim value. */
 export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) => {
   const [row] = await ctx.var.db
     .select()
@@ -126,15 +126,14 @@ export const findConnectionsClaiming = async (ctx: DbContext, { federation, clai
 export const countLtiConnections = (ctx: DbContext, { tenantId }: { tenantId: string }) =>
   ctx.var.db.$count(connectionsTable, and(eq(connectionsTable.tenantId, tenantId), eq(connectionsTable.kind, 'lti')));
 
-/** Inserts a connection; the unique indexes refuse a second SSO connection of a tenant and a second LTI registration of one client. */
+/** Inserts a connection; refused for a tenant's second SSO connection or a client's second LTI registration. */
 export const insertConnection = async (ctx: DbContext, { values }: { values: InsertConnectionModel }): Promise<ServedConnection> => {
   const [row] = await ctx.var.db.insert(connectionsTable).values(values).returning(connectionColumns);
   return row;
 };
 
 /**
- * Locks a connection's row until the caller's transaction ends, leaving rows that reference it free to be written:
- * what hangs off one connection is made one transaction after the other, and a delete waits for it.
+ * Locks the row until the transaction ends, one writer per connection at a time; rows that reference it stay writable.
  * @returns False when no such connection exists, also once a delete committed.
  */
 export const lockConnection = async (ctx: DbContext, { id }: { id: string }) => {
@@ -143,8 +142,7 @@ export const lockConnection = async (ctx: DbContext, { id }: { id: string }) => 
 };
 
 /**
- * Holds a connection's row against its delete until the caller's transaction ends, and against nothing else: a delete
- * waits for the write under way, and none follows it.
+ * Blocks the connection's delete, and nothing else, until the caller's transaction ends.
  * @returns False when no such connection exists, also once a delete committed.
  */
 export const holdConnection = async (ctx: DbContext, { id }: { id: string }) => {
@@ -153,9 +151,7 @@ export const holdConnection = async (ctx: DbContext, { id }: { id: string }) => 
 };
 
 /**
- * A tenant's connection by id, its row locked for its delete until the caller's transaction ends. The lock waits for
- * every write that references the row, a session's or an identity's included; each one after it waits for the
- * transaction and then finds the row gone.
+ * Locks a tenant's connection for delete: writes that reference it finish first, and later ones find it gone.
  * @returns Undefined when the tenant holds no such connection.
  */
 export const lockConnectionForDelete = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
@@ -175,7 +171,7 @@ interface UpdateConnectionOpts {
   >;
 }
 
-/** Writes `values` to one tenant's connection; the updated row without its private key, or undefined when the tenant holds no such connection. */
+/** Updates a tenant's connection; returns it without its private key, or undefined when none matches. */
 export const updateConnection = async (ctx: DbContext, { id, tenantId, values }: UpdateConnectionOpts) => {
   const [row] = await ctx.var.db
     .update(connectionsTable)
@@ -185,7 +181,7 @@ export const updateConnection = async (ctx: DbContext, { id, tenantId, values }:
   return row;
 };
 
-/** The ids of the registered LTI connections, whichever tenant holds them: what the key rotation walks. */
+/** The ids of the registered LTI connections across all tenants. */
 export const findKeyedLtiConnectionIds = async (ctx: DbContext) => {
   const rows = await ctx.var.db
     .select({ id: connectionsTable.id })
@@ -194,7 +190,7 @@ export const findKeyedLtiConnectionIds = async (ctx: DbContext) => {
   return rows.map(({ id }) => id);
 };
 
-/** Writes an LTI connection's keys, encrypted for its row as `connection-key.ts` encrypts them. */
+/** Writes an LTI connection's keys, already encrypted for its row by `connection-key.ts`. */
 export const updateConnectionKeys = (ctx: DbContext, { id, privateJwk, by }: { id: string; privateJwk: string; by: ServiceAccountId }) =>
   ctx.var.db
     .update(connectionsTable)
@@ -210,7 +206,7 @@ export const deleteConnection = async (ctx: DbContext, { id, tenantId }: { id: s
   return row;
 };
 
-/** The tenant's SSO connection (one per tenant), whatever its status; undefined when none. */
+/** The tenant's SSO connection in any status; undefined when none. */
 export const findSsoConnectionByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
   const [row] = await ctx.var.db
     .select()
@@ -220,10 +216,7 @@ export const findSsoConnectionByTenant = async (ctx: DbContext, { tenantId }: { 
   return row;
 };
 
-/**
- * The active SSO connections of tenants that serve, among these tenants' and these connections: the institutions a
- * member could connect their account to, and those an identity of theirs came through.
- */
+/** The active SSO connections of serving tenants, matched by `tenantIds` or by `connectionIds`. */
 export const findInstitutionConnections = async (ctx: DbContext, { tenantIds, connectionIds }: { tenantIds: string[]; connectionIds: string[] }) => {
   if (!tenantIds.length && !connectionIds.length) return [];
   return ctx.var.db
@@ -239,7 +232,7 @@ export const findInstitutionConnections = async (ctx: DbContext, { tenantIds, co
     );
 };
 
-/** The federations with at least one active connection of a tenant that serves: the generic entrance shows a button per federation. */
+/** The federations with at least one active SSO connection of a serving tenant. */
 export const findActiveSsoFederations = async (ctx: DbContext) => {
   const rows = await ctx.var.db
     .selectDistinct({ federation: connectionsTable.federation })
@@ -248,10 +241,7 @@ export const findActiveSsoFederations = async (ctx: DbContext) => {
   return rows.map(({ federation }) => federation);
 };
 
-/**
- * The tenant's connection the user holds an identity through, if any: the fact that binds them to the tenant's
- * sign-in policy. Externals without such an identity are not bound.
- */
+/** The tenant's connection behind the user's SSO identity; only such users fall under the tenant's sign-in policy. */
 export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }: { userId: string; tenantId: string }) => {
   const [row] = await ctx.var.db
     .select({ id: connectionsTable.id })
@@ -263,10 +253,8 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
 };
 
 /**
- * The connection and tenant policy that govern an address proven through a federation: the ledger row's proof
- * names the federation, the account's identity through it names the connection, the connection's tenant holds the
- * policy. Undefined for an address proven any other way, and while the connection is not active or its tenant serves
- * no one (`connectionServes`).
+ * The connection and tenant policy that govern an address proven through a federation.
+ * @returns Undefined for an address proven another way, an inactive connection or a tenant that serves no one.
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
   const [row] = await ctx.var.db
@@ -285,11 +273,11 @@ export const findAddressGovernance = async (ctx: DbContext, { email }: { email: 
 
 interface FindActiveLtiConnectionsOpts {
   issuer: string;
-  /** Narrows to the connections of these client ids; every connection of the issuer when left out. */
+  /** Every connection of the issuer when left out. */
   clientIds?: string[];
 }
 
-/** The active LTI connections of a platform's issuer, whichever tenant that serves holds them: what a launch is checked against. */
+/** The active LTI connections of a platform's issuer across serving tenants. */
 export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientIds }: FindActiveLtiConnectionsOpts) => {
   const rows = await ctx.var.db
     .select()
@@ -307,7 +295,7 @@ export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientI
   return rows.filter(isLtiConnection);
 };
 
-/** The LTI connection that holds a platform's issuer and client id, whichever tenant holds it; undefined when none does. */
+/** The LTI connection of a platform's issuer and client id in any tenant; undefined when none matches. */
 export const findLtiConnectionByClient = async (ctx: DbContext, { issuer, clientId }: { issuer: string; clientId: string }) => {
   const [row] = await ctx.var.db
     .select({ id: connectionsTable.id, tenantId: connectionsTable.tenantId })

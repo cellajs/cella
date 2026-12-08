@@ -9,16 +9,12 @@ import { countsAsSeenBy } from './channel-counts';
 const idOf = Object.fromEntries(appConfig.channelEntityTypes.map((type) => [type, generateId()]));
 const keyOf: Record<string, string> = appConfig.entityIdColumnKeys;
 
-/** A channel of the type with every channel above it, each on its own id. */
 const channelRowOf = (channelType: ChannelEntityType) => ({
   id: idOf[channelType],
   ...Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((level) => [keyOf[level], idOf[level]])),
 });
 
-/**
- * Every home a row of `productType` can have under the channel, as the id columns of its row to check: at or above the
- * channel the channel's ids, between the channel and the home an id no one holds a grant on, below the home null.
- */
+/** Each home a `productType` row can have under the channel: ungranted ids down to the home, null below it. */
 const placementsUnder = (productType: string, channelType: ChannelEntityType) => {
   const ancestors = hierarchy.getOrderedAncestors(productType);
   const below = ancestors.slice(0, ancestors.indexOf(channelType));
@@ -42,10 +38,7 @@ const cases = appConfig.channelEntityTypes.flatMap((channelType) =>
   ),
 );
 
-/**
- * A precomputed count takes no row filter: a type's key may reach only a reader the engine lets read every row of the
- * type under the channel, wherever below it the row is homed and whoever wrote it. Runs on the app's hierarchy and matrix.
- */
+/** Counts take no row filter: a type's counts reach only a reader of every row of that type under the channel. */
 describe('Channel counts as a reader sees them', () => {
   it.each(cases)('$channelType counts for a $level $role (scopes $scopes)', ({ channelType, level, role, scopes }) => {
     const channel = channelRowOf(channelType);

@@ -12,7 +12,6 @@ const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLook
 
   if (baseSlug.length >= minSlugLength && (await isFree(baseSlug))) return baseSlug;
 
-  // A name that leaves no slug characters takes the entity type, kebab-cased, as its base.
   const kebabType = lookup.entityType.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   const withSuffix = `${baseSlug || kebabType}-${nanoid(6)}`;
   if (await isFree(withSuffix)) return withSuffix;
@@ -22,12 +21,8 @@ const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLook
 };
 
 /**
- * Picks the slugs of rows whose slug the server chooses: each name slugified, with a random suffix when that slug is
- * taken or too short to be one. A name may be any base, such as a slug built from other slugs. Resolved one at a time
- * against the slugs given out earlier in the same call, which the database does not hold yet, so equal names in one
- * batch end up with different slugs. A slug that another request takes between this check and the insert still fails
- * on the unique index.
- * @param names - The names of the batch, in insert order.
+ * Slugifies each name, with a random suffix when the slug is too short, stored or given out earlier in this call.
+ * A slug another request takes between this check and the insert still fails on the unique index.
  * @param lookup - The channel type and its tenant, or `user`, whose rows the slugs must be free among.
  * @returns One slug per name, in the same order, each passing `validSlugSchema`.
  */

@@ -6,8 +6,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
 /**
- * Creates a one-use registration link for the organization's tenant, for a caller who may update the organization.
- * It is answered once and stored only as a hash: whoever opens it registers a platform's connection for the tenant.
+ * Creates a one-use LTI registration link for the organization's tenant, answered once and stored only as a hash.
  * @throws AppError 403 `lti_connection_limit` while the tenant holds its quota of LTI connections.
  */
 export async function createLtiRegistrationLinkOp(ctx: UserContext) {

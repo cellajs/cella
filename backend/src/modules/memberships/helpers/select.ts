@@ -16,13 +16,10 @@ const membershipBaseKeys = membershipBaseSchema.keyof().options;
 /** The memberships table's `MembershipBase` columns, for a select or a returning. */
 export const membershipBaseSelect: MembershipBaseSelect = pick(getColumns(membershipsTable), membershipBaseKeys);
 
-/** The `MembershipBase` fields of a membership row, by the schema's keys, so an app's extra channel id columns come along. */
+/** A membership row's `MembershipBase` fields, by the schema's keys: an app's extra channel id columns come along. */
 export const toMembershipBase = (membership: MembershipBaseModel): MembershipBaseModel => pick(membership, membershipBaseKeys);
 
-/**
- * A membership as the user `viewerId` may see it. Hide, mute and menu order are each member's own view of a channel,
- * so a response keeps them on the viewer's own membership and leaves them out of anyone else's.
- */
+/** A membership as `viewerId` may see it; hide, mute and menu order are left out unless it is the viewer's own. */
 export const membershipAsSeenBy = <M extends Pick<MembershipBaseModel, 'userId' | PersonalViewKey>>(
   membership: M,
   viewerId: string,
@@ -33,5 +30,5 @@ export const membershipAsSeenBy = <M extends Pick<MembershipBaseModel, 'userId' 
   return seen;
 };
 
-/** A user's binding is its membership row; a service account's binding is not. Narrows `actor.bindings` elements. */
+/** Whether an `actor.bindings` element is a user's membership row; a service account's binding is not. */
 export const isMembershipRow = (grant: ActorBinding): grant is MembershipBaseModel => 'userId' in grant;

@@ -93,7 +93,7 @@ export const ltiResourceLinkHandlers = resourceLinks;
 
 const launches = new OpenAPIHono<Env>();
 
-// A refused record answers a page too: the frame shows the outcome either way.
+// A 401 answers a refusal page too: the frame shows the outcome either way.
 launches.openapi(ltiLaunchRoutes.initiateLtiLaunchLogin, async (ctx) => {
   try {
     return autoPostPage(ctx, await initiateLtiLoginOp(ctx.req.valid('query').token));

@@ -8,7 +8,7 @@ import { findLtiInstallations, type LtiInstallationRecord } from '#/modules/lti-
 import type { listLtiInstallationsQuerySchema } from '#/modules/lti-platform/lti-platform-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
-/** An installation as the routes answer it, its writers still ids: the side row's stamps, the registration's terms. */
+/** An installation as the routes answer it, with its writers still ids. */
 export const toLtiInstallation = ({ account, installation, client }: LtiInstallationRecord) => ({
   id: account.id,
   clientId: client.id,
@@ -35,7 +35,7 @@ export const toLtiInstallation = ({ account, installation, client }: LtiInstalla
   updatedBy: installation.updatedBy,
 });
 
-/** The LTI installations of the organization's tenant with their registrations, for a caller who may update the organization. */
+/** The LTI installations of the organization's tenant, for a caller who may update the organization. */
 export async function getLtiInstallationsOp(ctx: UserContext, { orderBy }: z.infer<typeof listLtiInstallationsQuerySchema>) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
   const records = await findLtiInstallations(ctx, { tenantId: ctx.var.tenantId, order: orderBy.order });

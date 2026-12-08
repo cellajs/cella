@@ -21,10 +21,7 @@ const dbCtx = { var: { db: baseDb } };
 
 const requestParam = z.string().max(maxLength.url).optional();
 
-/**
- * The OIDC authentication request of a launch (1EdTech Security Framework 1.0, section 5.1.1.2), as GET query or POST
- * form. `resubmitted` is the platform's own: its page sets it when it sends the request on (`resubmission`).
- */
+/** A launch's OIDC authentication request (1EdTech Security Framework 5.1.1.2); `resubmission` adds `resubmitted`. */
 const authenticationRequestSchema = z.object({
   scope: requestParam,
   response_type: requestParam,
@@ -46,22 +43,19 @@ class LaunchError extends Error {
   constructor(
     readonly error: string,
     readonly description: string,
-    /** What the log records, where it says more than the LTI tool may hear. */
+    /** Logged, never sent: it may say more than the LTI tool may hear. */
     readonly reason = description,
   ) {
     super(description);
   }
 }
 
-/**
- * The answer to a launch no record matches. A browser without a session hears the same: whether a visitor is signed in
- * is nothing a client learns by sending them here.
- */
+/** Sent alike for no matching record and no session: a client never learns whether a visitor is signed in. */
 const noLaunchMatches = 'no launch matches the hints';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The checks of section 5.1.1.2 a request passes before its launch record is read, in the order the spec lists them. */
+/** The section 5.1.1.2 checks in the spec's order; they run before the launch record is read. */
 const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
   if (!request.scope?.split(' ').includes('openid')) throw new LaunchError('invalid_scope', 'scope must be openid');
   if (request.response_type !== 'id_token') throw new LaunchError('unsupported_response_type', 'response_type must be id_token');
@@ -80,11 +74,7 @@ interface LaunchRecordRef {
   sessionId: string;
 }
 
-/**
- * Spends the launch record the hints name, when the session that started it presents it, and finds what it launches:
- * a resource link of an installation of the requesting client, in the record's tenant. A spent, expired or foreign
- * record finds nothing, and so does one another session presents, which stays for its own.
- */
+/** Spends the launch record only for the session that started it; for another session the record stays unspent. */
 const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }: LaunchRecordRef) => {
   const record = await spendHandoffToken({ kind: 'lti-launch', rawToken: messageHint, id: loginHint, sessionId }).catch((err) => {
     if (err instanceof AppError && err.status === 401) return null;
@@ -99,7 +89,7 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
 
 type LaunchTarget = NonNullable<Awaited<ReturnType<typeof findLtiLaunchTarget>>>;
 
-/** Who launches, checked at this moment: the tab opens (`ltiTabClosure`), and the person may open it. */
+/** Checks again at launch time that the tab opens and that the person may open it. */
 const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
   const { resourceLink } = target;
   const { tenantId, organizationId } = resourceLink;
@@ -119,11 +109,7 @@ const requireLaunchAllowed = async ({ personId, target }: { personId: string; ta
   return { person, ...launcher };
 };
 
-/**
- * The claims of a resource link launch (LTI Core 1.3, sections 5.3 and 5.4), without the times the signer sets. The
- * context is the resource link's own channel when it is one (`linkContext`). The NRPS claim goes only with a context,
- * to an LTI tool an admin granted the access scope the NRPS scope stands for.
- */
+/** The claims of a resource link launch (LTI Core 1.3, sections 5.3 and 5.4); the signer adds the times. */
 const launchClaims = async ({ nonce, target, personId }: { nonce: string; target: LaunchTarget; personId: string }) => {
   const { account, installation, client, resourceLink } = target;
   const { person, memberships, channel } = await requireLaunchAllowed({ personId, target });
@@ -156,10 +142,7 @@ const launchClaims = async ({ nonce, target, personId }: { nonce: string; target
   };
 };
 
-/**
- * The platform's page that sends an authentication request on to the launch endpoint, as a form post from the app's
- * origin. A navigation another site starts carries no session cookie, and the post this page makes does.
- */
+/** Posts the request again from the app's origin: a navigation another site starts carries no session cookie. */
 const resubmission = (request: AuthenticationRequest) => {
   const action = ltiIssuerUrl('authorization');
   const fields = Object.fromEntries(Object.entries(request).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
@@ -167,13 +150,10 @@ const resubmission = (request: AuthenticationRequest) => {
 };
 
 /**
- * The launch endpoint (1EdTech Security Framework 1.0, section 5.1.1): checks the authentication request an LTI tool
- * sends the browser with, spends its launch record and answers the page that posts the signed ID token to the LTI tool.
- * It signs only for the browser session that started the launch (section 5.1.1.3), whose person the record names, and
- * the checks of the start run again now. A request without the session cookie is answered with the `resubmission`
- * page once; with no session then, or another session than the record's, it fails with `login_required`, as `prompt`
- * none asks. Any refusal is posted back to the request's `redirect_uri` as an error with its `state`, unless no address
- * of the LTI tool may hear it.
+ * The launch endpoint (1EdTech Security Framework 5.1.1): answers a page that posts the ID token to the LTI tool.
+ * It signs only for the browser session that started the launch (section 5.1.1.3).
+ * A request without a session cookie gets the `resubmission` page once, then fails with `login_required`.
+ * A refusal goes back to `redirect_uri` as an error with its `state`, save the 400 no address of the LTI tool may hear.
  * @param sessionId - The app session the request presents, null without one.
  * @throws AppError 400 `lti_launch_refused` for a request without a known LTI `client_id` or with a `redirect_uri`
  *   that client did not register, refused in place.

@@ -6,8 +6,7 @@ import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../../tests/fixtures';
 
-// The template reads no row by `own`. Here the plain member's organization role, the default one, reads only the attachments
-// it wrote: the sweep then reaches the decision `readerFrames` takes again for a row's author.
+// The template grants no `own` read: the mock adds an `own` read to reach the author re-check in `readerFrames`.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { appConfig, hierarchy } = shared;
@@ -27,10 +26,7 @@ vi.mock('shared', async (importOriginal) => {
   return { ...shared, checkAccessPerActor };
 });
 
-/**
- * `readerFrames` must agree with `canReceiveProductEvent` on every (subscriber, row): veto
- * propagation, rows decided once for alike ones, and per-subscriber isolation.
- */
+/** `readerFrames` must agree with `canReceiveProductEvent` on every (subscriber, row). */
 const orgs = ['org-el-a', 'org-el-b', 'org-el-c'];
 const users = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5'];
 
@@ -59,9 +55,8 @@ const attachmentRow = (id: string, organizationId: string, extra: Record<string,
   ...extra,
 });
 
-/** A product event as the bus delivers it: its rows, each with the activity of its write and its permission fields. */
 const attachmentEvent = (organizationId: string, rows: Record<string, unknown>[]): StreamProductEvent =>
-  // A fixture: the cast covers the widened `type` string and the untyped channel columns `nullAncestorScopes` spreads.
+  // The cast covers the widened `type` string and the untyped channel columns of `nullAncestorScopes`.
   ({
     type: 'attachment.created',
     action: 'create',
@@ -76,24 +71,21 @@ const attachmentEvent = (organizationId: string, rows: Record<string, unknown>[]
     trace: null,
   }) as unknown as StreamProductEvent;
 
-/** The rows the dispatch names to each subscriber, in their order; none for a subscriber in no frame. */
 const batchRows = (subscribers: SubscriberAccess[], event: StreamProductEvent) => {
   const named = new Map<SubscriberAccess, StreamProductEvent['rows']>();
   for (const { rows, readers } of readerFrames(subscribers, event)) for (const reader of readers) named.set(reader, rows);
   return subscribers.map((subscriber) => named.get(subscriber) ?? []);
 };
 
-/** Whether the dispatch names any row of the event to each subscriber. */
 const batchDecisions = (subscribers: SubscriberAccess[], event: StreamProductEvent): boolean[] =>
   batchRows(subscribers, event).map((rows) => rows.length > 0);
 
-/** The per-subscriber evaluation: independent batch-of-1 checks, no cross-subscriber sharing. */
 const singleRows = (subscriber: SubscriberAccess, event: StreamProductEvent) =>
   event.rows.filter(({ rowData }) => canReceiveProductEvent(subscriber, event, rowData));
 
 describe('dispatch batch eligibility: deterministic splits', () => {
   it('a malformed membership denies its holder without poisoning others in the SAME batch call', () => {
-    // Org members hold read:'own': the row must be authored by the reader to be readable.
+    // Members read by `own`: only the row's author, user-1, reads it.
     const event = attachmentEvent(orgs[0], [attachmentRow('att-1', orgs[0], { createdBy: 'user-1' })]);
 
     const clean: SubscriberAccess = { userId: 'user-1', isSystemAdmin: false, memberships: [membership(orgs[0], memberRole, 'user-1')] };
@@ -104,7 +96,7 @@ describe('dispatch batch eligibility: deterministic splits', () => {
       memberships: [membership(orgs[0], memberRole, 'user-2'), membership(orgs[1], memberRole, 'user-2', true)],
     };
 
-    // broken comes first: were classes shared naively, its deny would leak onto clean.
+    // `broken` comes first: a naively shared class would leak its deny onto `clean`.
     expect(batchDecisions([broken, clean], event)).toEqual([false, true]);
     expect(singleRows(clean, event)).toHaveLength(1);
     expect(singleRows(broken, event)).toEqual([]);

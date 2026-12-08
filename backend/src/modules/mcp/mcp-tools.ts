@@ -15,7 +15,7 @@ export interface McpToolDescriptor {
   _meta: { scope: string; approvalRequired: boolean };
 }
 
-/** What a tool call answers: the route's JSON body, or the type and message of the error it answered with. */
+/** The route's JSON body, or the type and detail of the error the route answered with. */
 export type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
 
 /** A route exposed to MCP clients: named and described by the route, run by the route's own handler. */
@@ -28,31 +28,24 @@ export interface McpTool {
   /** The route's config switch (`x-enabled-by`): while it is off the server lists no such tool. */
   enabledBy?: ConfigSwitch;
   descriptor: McpToolDescriptor;
-  /**
-   * Validates the arguments against the route's own schemas (a `ZodError` refuses them), rebuilds the sync
-   * transaction, and sends the request through the app as the caller, so the route's guards, limiters and cache apply.
-   */
+  /** Runs the route as the caller, through its guards, limiters and cache; bad arguments throw a `ZodError`. */
   call: (ctx: Context<Env>, args: unknown) => Promise<McpToolOutcome>;
 }
 
 /** Route parameters the MCP endpoint already resolved; never model input. */
 const routeParams = ['tenantId', 'organizationId'];
 
-/** Request headers a tool call carries over from the MCP request: the caller's token and the client address. */
 const forwardedHeaders = ['authorization', 'x-forwarded-for'];
 
 const isZodObject = (schema: unknown): schema is z.ZodObject<z.ZodRawShape> => schema instanceof z.ZodObject;
 
-/** Path param values `new URL` resolves or collapses, so the call would run another route than its tool's. */
+/** Path param values `new URL` resolves or collapses: the call would run another route than its tool's. */
 const unroutableSegments = new Set(['', '.', '..']);
 
-/** The standard method a batch custom method (`/~batch-delete`) runs per item: its tool's hints follow that method. */
+/** A batch custom method's tool takes its hints from the standard method it runs per item. */
 const batchedMethods: Record<string, string> = { 'batch-create': 'POST', 'batch-update': 'PATCH', 'batch-delete': 'DELETE' };
 
-/**
- * The sync transaction (`stx`) is trusted server metadata, never model input: `modelSchema` leaves it out of what the
- * model sees, `withServerStx` puts a server-built one back before the route's own schema validates the body.
- */
+/** `stx` is never model input: the server builds one before the route's schema validates the body. */
 function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
   if (isZodObject(schema) && 'stx' in schema.shape) {
     // Rebuilt from the shape (`.omit()` refuses refined objects); the route's own schema still validates the call.
@@ -79,17 +72,14 @@ function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (
   return { modelSchema: schema, withServerStx: (value) => value };
 }
 
-/**
- * JSON Schema for `tools/list`, the input side of the route's schemas (an integer query param is an integer, which the
- * call writes into the query string); unknown keys are refused so a model cannot smuggle fields past the operation.
- */
+/** JSON Schema for `tools/list` from the route's input schemas; an object sets `additionalProperties: false`. */
 function toInputSchema(schema: z.ZodType): Record<string, unknown> {
   const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
   if (json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
   return json;
 }
 
-/** The route's answer as a tool outcome; a server error reaches the model without its internals, in every mode. */
+/** The route's answer as a tool outcome; the model never sees a server error's internals, in any mode. */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: payload };
@@ -151,7 +141,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       const rawQuery = pick(queryKeys);
       const rawBody = modelBody ? modelBody.withServerStx(bodyKey ? rest[bodyKey] : rest) : undefined;
 
-      // Each part validates against the route's own schema before the request is sent, so the model gets every issue.
+      // Each part validates against the route's own schema before the request is sent: the model gets every issue.
       params.parse(rawParams);
       query.parse(rawQuery);
       if (body) body.parse(rawBody);
@@ -159,7 +149,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       if (unroutable)
         throw new z.ZodError([{ code: 'custom', path: [unroutable], message: 'Not an id: empty, "." or ".."', input: rawParams[unroutable] }]);
 
-      // The route parses the raw values again, as it parses any client's.
+      // The route parses the raw values again, like any client's.
       const values: Record<string, unknown> = { ...rawParams, tenantId: ctx.var.tenantId, organizationId: ctx.var.organizationId };
       const path = route.path.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(values[key] ?? '')));
       const search = new URLSearchParams();
@@ -181,11 +171,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   };
 }
 
-/**
- * One tool per route carrying `xTool` (`x-tool` in the spec), read from the app's OpenAPI registry, where every
- * mounted route has its full path, operationId and request schemas. Calls go through `app`, so pass the app the
- * routes are mounted on.
- */
+/** One tool per route carrying `xTool`; pass the app the routes are mounted on, since calls go through it. */
 export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
   const tools: McpTool[] = [];
   for (const definition of app.openAPIRegistry.definitions) {
@@ -202,10 +188,7 @@ export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
 
 let appTools: Promise<readonly McpTool[]> | undefined;
 
-/**
- * The tools of every module route, built once from the app the module routes are mounted on. Imported on first use:
- * `#/routes` imports every module, this one included. The MCP worker mounts them there without serving them.
- */
+/** The tools of every module route, built once; `#/routes` is imported on first use because it imports this module. */
 export function getMcpTools(): Promise<readonly McpTool[]> {
   appTools ??= import('#/routes')
     .then(({ baseApp }) => buildMcpTools(baseApp))

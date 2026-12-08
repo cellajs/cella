@@ -7,11 +7,7 @@ interface DigestStatic {
   daily: boolean;
 }
 
-/**
- * `sectionsHtml` is pre-rendered per recipient because the mailer renders one HTML body per
- * language and fills the rest through Brevo placeholders, which are strings only. It is a declared
- * HTML param: `renderSectionsHtml` escapes every user-derived fragment, and Brevo prints it as is.
- */
+/** `sectionsHtml` is HTML Brevo prints as is; `renderSectionsHtml` and `describeDigestRow` escape its user text. */
 type DigestRecipient = EmailRecipient & { name: string; sectionsHtml: string; unsubscribeLink: string };
 
 /** The daily or weekly digest: a recipient's unread notifications in sections per channel. */

@@ -56,7 +56,7 @@ export const uploadTokenQuerySchema = z.object({ organizationId: validUuidSchema
 
 export const updateMeBodySchema = userUpdateBodySchema.extend({ userFlags: mergePatchSchema(userFlagsSchema).optional() });
 
-/** The path of one of the caller's pending invitations, named by its own id. */
+/** The path of one of the caller's pending invitations. */
 export const myInvitationParamSchema = z.object({ invitationId: validIdSchema });
 
 export const mePendingInvitationSchema = z.object({

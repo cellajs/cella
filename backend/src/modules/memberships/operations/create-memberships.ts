@@ -26,10 +26,7 @@ type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.inf
 
 type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
 
-/**
- * Refuses an inviter who may not hand out `role` on the channel (`requireMemberManagement`, which locks the members of
- * `userIds`), or may not invite at it (`mayInvite`), which adds the roles an accept brings along above the channel.
- */
+/** Also locks the members of `userIds`; `mayInvite` covers the roles an accept brings along above the channel. */
 const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<typeof channelRefSchema>, role: EntityRole, userIds?: string[]) => {
   const managed = await requireMemberManagement(ctx, channel, [role], 'update', { userIds });
   if (!mayInvite(accessFrom(managed.stored), channel.channelType, managed.entity, role))
@@ -38,12 +35,9 @@ const requireInviteAllowed = async (ctx: ManageMembersContext, channel: z.infer<
 };
 
 /**
- * Invites each address as its plan says, for an inviter who may update the channel and read its people: a new
- * invitation, the earlier one sent again at this invite's role and status with the inviter as its sender, an
- * organization member added at once, a member kept at their role as a direct one, or a declined invitation left out.
+ * Invites each address as its plan says, for an inviter who may update the channel and read its people.
  * An earlier invitation at a role the inviter may not hand out is left out as rejected.
- * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done. Returns
- * what happened to each address.
+ * An address the tenant mailed in the last day gets no mail; past the tenant's daily mails nothing is done.
  */
 export async function createMembershipsOp(ctx: UserContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization, tenantId } = ctx.var;
@@ -58,8 +52,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const planned = <O extends PlannedAddress['outcome']>(outcome: O) => plan.filter((item): item is Planned<O> => item.outcome === outcome);
   const invites = planned('invite');
   const adds = planned('add');
-  // An invitation goes out again only from someone who may hand out the role it holds: a new link retires the old one.
-  // It then takes this invite's role and status, which `requireInviteAllowed` checked: the inviter vouches for what they asked.
+  // Only an inviter who may hand out the invitation's current role resends it: a new link retires the old one.
   const row = rowToCheck(channelType, entity);
   const mayResend = ({ invitation }: Planned<'resend'>) =>
     checkRoleAssignment(accessFrom(stored), { channel: row, role: invitation.role, action: 'update' });
@@ -67,7 +60,6 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   const rejectedEmails = planned('resend')
     .filter((item) => !mayResend(item))
     .map(({ email }) => email);
-  // Seats: new invitations and, at the organization, members added at once. A resend and a member take none.
   const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
 
   // A held invitation is mailed once at its channel's publish, so it counts toward the tenant's day now.
@@ -76,11 +68,10 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
   // Outside the transaction: the caps' store waits for a pool connection, which must not happen under the quota lock.
   const taken = await takeInvitationMails(ctx, { mailNow, mailAtPublish: held ? invites.length : 0 });
 
-  // One transaction: the seats are counted under the lock a launch and an import count under, and what a module writes
-  // for a membership (`membershipColumns`) commits with it.
+  // Seats count under the lock a launch and an import take; `membershipColumns` writes commit in this transaction.
   const writing = db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    // Locked with the actor in one statement, in id order: the lock `insertMemberships` takes again then waits for nothing.
+    // Locks `written` and the actor in one statement, in id order: the second lock in `insertMemberships` never waits.
     const written = [...adds, ...planned('member')].map(({ userId }) => userId);
     await requireInviteAllowed({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, role, written);
     const seats = {
@@ -96,7 +87,7 @@ export async function createMembershipsOp(ctx: UserContext, { emails, role, chan
     const createdMemberships = await insertMemberships(txCtx, {
       items: adds.map(({ userId }) => ({ userId, role, entity: { ...entity, tenantId }, createdBy: user.id })),
     });
-    // A member invited again holds the membership on purpose: one another brought along no longer ends with it.
+    // A member invited again now holds the membership on purpose: `endBroughtAlongMemberships` no longer ends it.
     await clearBroughtAlong(txCtx, { userIds: planned('member').map(({ userId }) => userId), channelId: entity.id, by: user.id });
     const inserted = await insertInvitations(txCtx, {
       invitations: invites.map(({ email, userId }): typeof invitationsTable.$inferInsert => ({

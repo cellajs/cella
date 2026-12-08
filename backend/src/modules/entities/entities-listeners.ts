@@ -10,14 +10,13 @@ import { versionedSignalsOf } from '#/modules/entities/stream/versioned-signals'
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 
-// Activity bus listeners: product events reach authenticated SSE subscribers as changes, membership events as signals.
 for (const entityType of appConfig.productEntityTypes) {
   for (const action of ['created', 'updated', 'deleted'] as const) {
     activityBus.on(`${entityType}.${action}`, (event) => bundleChange(event));
   }
 }
 
-// Closes the streams bound to ended sessions, each with the code that tells the client whether to reconnect.
+// The close reason tells the client whether to reconnect.
 authEvents.on('session.revoked', async ({ userId, sessionIds, reason }) => {
   const ended = streamSubscriberManager
     .getByTopic(userTopic(userId))
@@ -38,9 +37,8 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
   });
 }
 
-// The live half of a versioned signal: its audience hears of it now, a client that misses it gets the version at catchup.
-// A signal a recorded change names no version for went with another change of its flush (`flushSignals`). Registered
-// after the membership listeners, so a reader's memberships are current when it is decided.
+// Live half of versioned signals; a type absent from `signalVersions` went out with another change of its flush.
+// Registered after the membership listeners: a reader's memberships are current when its signal is decided.
 for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   for (const action of activityActions) {
     const signals = versionedSignalsOf(table, action);
@@ -61,7 +59,7 @@ for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   }
 }
 
-/** The channel row an event is about and the readers of it, who alone may learn of it; null for any other row, fail-closed. */
+/** The event's channel row and its readers, who alone may learn of it; null for any other or malformed row. */
 function namedChannel(event: ActivityEvent, table: EntityType | ResourceType): { id: string; readers: Audience } | null {
   if (event.rows !== null || !hierarchy.isChannel(table)) return null;
   const channel = getEventData(event, table);

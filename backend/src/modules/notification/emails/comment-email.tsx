@@ -10,10 +10,7 @@ interface CommentStatic {
   reply: boolean;
 }
 
-/**
- * Instant email for a comment or reply notification. Off unless the app sets `has.commentEmails` and
- * the recipient turns comment emails on; a mention on the same subject is mailed as a mention.
- */
+/** Instant comment or reply email; off unless `has.commentEmails` is set and the recipient turns comment emails on. */
 export const commentEmail = defineEmailTemplate<CommentStatic, SubjectEmailRecipient>()({
   translate(lng, { actorName, channelName, reply }, param = plainParam) {
     const key = reply ? 'reply' : 'comment';

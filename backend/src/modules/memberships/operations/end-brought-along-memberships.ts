@@ -6,7 +6,6 @@ import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** Each channel type below the organization that `menuStructure` nests others under, with those types. */
 const menuParentTypes = (sections: readonly MenuSection[]): MenuParentTypes[] => {
   const parents = new Map<MenuSection['entityType'], MenuParentTypes>();
   for (const { entityType, subentityType } of sections) {
@@ -20,11 +19,8 @@ const menuParentTypes = (sections: readonly MenuSection[]): MenuParentTypes[] =>
 };
 
 /**
- * Ends each membership of these users in the organization that another brought along (`broughtAlong`) once they hold
- * none left that brings it: a membership of a menu child under it, for a menu parent's; any other in the organization,
- * for the organization's. A row given directly, or one whose mark a role change cleared, stays, and so does the
- * organization's last admin, unmarked. Each person ends in a transaction of their own: a failure leaves the others'
- * ends standing and is logged. Run after the commit that ended a membership below: safe to repeat.
+ * Ends the users' `broughtAlong` memberships nothing they hold brings along; the organization's last admin stays.
+ * Run after the commit that ended a membership below; safe to repeat.
  * @returns The ids of the memberships that ended.
  */
 export const endBroughtAlongMemberships = async (

@@ -8,7 +8,7 @@ import { channelArchiveBodySchema, checkSlugBodySchema } from '#/modules/entitie
 import { batchResponseSchema, streamCatchupBodySchema, streamCatchupResponseSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
 
-/** A key or token that archives a channel writes some channel type; the engine checks the type of the channel it names. */
+/** Update scope on any channel type passes here; the engine checks the type of the channel the body names. */
 const channelWriteScopes = appConfig.channelEntityTypes.map((type) => accessScopes.required(type, 'update'));
 
 export const entityRoutes = createXRoutes(['entities', 'cella'], {

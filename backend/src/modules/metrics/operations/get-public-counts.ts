@@ -10,10 +10,7 @@ type PublicCounts = z.infer<typeof publicCountsSchema>;
 
 const publicCountsCache = new TTLCache<PublicCounts>({ maxSize: 1, defaultTtl: new TimeSpan(1, 'm').milliseconds() });
 
-/**
- * The count of users and of every channel type in tenants of a counted kind (`appConfig.tenantKinds`), counted at most
- * once a minute per process; concurrent cold reads share one count.
- */
+/** Public counts, computed at most once a minute per process; concurrent cold reads share one count. */
 export async function getPublicCountsOp(ctx: DbContext) {
   return publicCountsCache.load('publicCounts', async () => {
     const countEntries = await Promise.all(

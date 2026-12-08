@@ -11,13 +11,9 @@ import { bearerChallenge, protectedResourceMetadata } from '#/modules/oauth-serv
 
 const app = new OpenAPIHono<Env>();
 
-/**
- * The JSON-RPC code of a call outside the token's scopes: an application's own, outside the range JSON-RPC reserves
- * (-32768 to -32000), whose codes MCP defines, -32002 among them for a missing resource.
- */
+/** Outside the range JSON-RPC reserves (-32768 to -32000), where MCP defines its own codes. */
 const insufficientScopeCode = -31403;
 
-/** The JSON-RPC error of a call outside the token's scopes, naming the scope to ask for. */
 const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
   ({
     jsonrpc: '2.0',
@@ -25,7 +21,7 @@ const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
     error: { code: insufficientScopeCode, message: 'insufficient_scope', data: { scope } },
   }) satisfies JsonRpcResponse;
 
-/** Step-up (RFC 6750 §3.1): the challenge names the missing scopes, so the client re-authorizes with them and retries. */
+/** The step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
 const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organizationId: string }, scopes: string[]) =>
   bearerChallenge(
     { face: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },
@@ -34,16 +30,13 @@ const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organi
 
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 
-/**
- * What the transport refuses before it reads a message: a browser page on another origin (403, against DNS rebinding)
- * and a revision in `MCP-Protocol-Version` this server does not implement (400). A request without either header passes.
- */
+/** Refuses a page on another origin (403, against DNS rebinding) and an unimplemented protocol revision (400). */
 const requireAllowedTransport = (ctx: Context<Env>) => {
   const origin = ctx.req.header('origin');
   if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
 
   const version = ctx.req.header('mcp-protocol-version');
-  // A problem body, no JSON-RPC error: a client that tried the stateless revision reads it as an older server and sends `initialize`.
+  // A problem body: a stateless-revision client takes it for an older server's answer and sends `initialize`.
   if (version !== undefined && !isProtocolVersion(version)) {
     throw new AppError(400, 'invalid_request', 'info', { meta: { reason: 'unsupported_protocol_version', supported: [...protocolVersions] } });
   }
@@ -54,7 +47,7 @@ app.openapi(mcpRoutes.getMcpProtectedResourceMetadata, async (ctx) => {
   return ctx.json(protectedResourceMetadata({ face: 'mcp', tenantId: tenantId.toLowerCase(), organizationId }), 200);
 });
 
-// The endpoint opens no stream for a GET and holds no session for a DELETE to end; the route documents both answers.
+// The endpoint opens no stream (GET) and holds no session to end (DELETE).
 app.on(['GET', 'DELETE'], '/', (ctx) => {
   requireSwitchOn({ service: 'mcp' });
   return ctx.body(null, 405, { Allow: 'POST' });
@@ -65,9 +58,8 @@ app.openapi(mcpRoutes.handleMcp, async (ctx) => {
   const body: unknown = ctx.req.valid('json');
   const tools = await getMcpTools();
 
-  // A JSON-RPC batch answers each call, notifications aside. A call outside the token's scopes gets its own error and
-  // the others keep their results: answered as one 403, a client retrying the batch would run the earlier calls twice.
-  // The 200 still carries the challenge, so a client that steps up on the header does so for a batch too.
+  // A scope error stays per call: one 403 for the batch would make a retrying client run the earlier calls twice.
+  // The 200 still carries the challenge for a client that steps up on the header.
   if (Array.isArray(body) && body.length > 0) {
     const responses: JsonRpcResponse[] = [];
     const missingScopes: string[] = [];

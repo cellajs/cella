@@ -6,10 +6,7 @@ import type { StreamErrorPayload } from '#/schemas';
 import { log } from '#/utils/logger';
 import { withinTimeout } from '#/utils/within-timeout';
 
-/**
- * Why the server closes a stream: its session was revoked, went with its user, is gone or expired; its access must be
- * computed again; or the sync books moved.
- */
+/** Why the server closes a stream. */
 export type EndingReason =
   | SessionRevocationReason
   | 'user_deleted'
@@ -26,7 +23,7 @@ export type EndingReason =
 
 const revoked: StreamErrorPayload = { code: 'unauthorized', message: 'Session revoked' };
 
-/** What a closing stream hears: `session_replaced` reconnects with the newer session, `unauthorized` ends it for good. */
+/** `session_replaced` makes the client reconnect with the newer session; `unauthorized` ends the stream for good. */
 const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   sign_out: revoked,
   other_session: revoked,
@@ -47,13 +44,11 @@ const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   resync: { code: 'resync', message: 'Sync books were rebuilt' },
 };
 
-/** How long a close waits for the client to take its error event. */
 const errorWriteTimeoutMs = 1000;
 
 /**
- * Tells the client why its stream ends, then ends it; without this the stream stays live until the client leaves. A
- * client that stopped reading never takes the error. The close waits for it at most a second. The stream still
- * answers 200, never a 204: a stock EventSource would stop at the 401 its one reconnect gets.
+ * A client that stopped reading never takes the error: the error write times out before the abort.
+ * The stream still answers 200, never a 204: a stock EventSource stops at the 401 its one reconnect gets.
  */
 async function closeStream(subscriber: StreamSubscriber, reason: EndingReason): Promise<void> {
   streamSubscriberManager.unregister(subscriber.id);
@@ -61,7 +56,7 @@ async function closeStream(subscriber: StreamSubscriber, reason: EndingReason): 
   subscriber.stream.abort();
 }
 
-/** Closes streams side by side, so a client that stopped reading holds up none of the others. */
+/** Closes streams in parallel: a client that stopped reading holds up none of the others. */
 export async function closeStreams(closings: { subscriber: StreamSubscriber; reason: EndingReason }[]): Promise<void> {
   await Promise.allSettled(
     closings.map(({ subscriber, reason }) =>
@@ -70,10 +65,6 @@ export async function closeStreams(closings: { subscriber: StreamSubscriber; rea
   );
 }
 
-/**
- * Closes the open streams `filter` picks, all for one reason.
- * @returns How many streams it closed.
- */
 async function closeStreamsWhere(filter: (subscriber: StreamSubscriber) => boolean, reason: EndingReason): Promise<number> {
   const closings = streamSubscriberManager
     .all()
@@ -83,11 +74,7 @@ async function closeStreamsWhere(filter: (subscriber: StreamSubscriber) => boole
   return closings.length;
 }
 
-/**
- * Closes the streams that hold any of `organizationIds`: which memberships count changed without a membership write, as
- * when the tenant is deleted, restored or changes its sign-in policy. Each client reconnects, and its catchup reads the
- * memberships again.
- */
+/** Closes the streams of `organizationIds` when the memberships that apply change without a membership write. */
 export async function closeOrganizationStreams(
   organizationIds: string[],
   reason: 'tenant_status_changed' | 'admission_changed' = 'tenant_status_changed',
@@ -95,10 +82,7 @@ export async function closeOrganizationStreams(
   await closeStreamsWhere((subscriber) => organizationIds.some((id) => subscriber.organizationIds.has(id)), reason);
 }
 
-/**
- * Closes every stream with `resync`: the CDC worker corrected or rebuilt its books. Each client reconnects, and the
- * catch-up of the new connection brings the generation that makes it refetch.
- */
+/** Closes every stream with `resync`: on reconnect, the catch-up makes each client refetch. */
 export async function resyncStreams(): Promise<void> {
   const closed = await closeStreamsWhere(() => true, 'resync');
   if (closed > 0) log.info('Closed every stream for a resync', { closed });

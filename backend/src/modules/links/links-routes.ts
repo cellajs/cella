@@ -4,7 +4,7 @@ import { createXRoutes, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
 import { shareLinkLimiter } from '#/middlewares/rate-limiter/limiters';
 
-// A row's share code; a code of any other length opens nothing and answers as a share refusal
+// A shorter code passes and answers the share refusal; a longer one fails validation
 const codeSchema = z.string().max(shareCodeLength).regex(shareCodePattern);
 // A letter and a number up to the int column's ten digits
 const keySchema = z

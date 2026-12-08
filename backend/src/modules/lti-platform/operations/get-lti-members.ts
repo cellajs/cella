@@ -19,14 +19,9 @@ type LtiMember = z.infer<typeof ltiMembershipContainerSchema>['members'][number]
 const maxBatches = 10;
 
 /**
- * A page of the members of a channel where an installed LTI tool has a tab that is on, as an NRPS membership
- * container, for its own token. That tab binds it to the channel (`ltiToolGuard`); whom it sees there is what that
- * binding reads (`requirePeopleRead`), masked by the token, and of them the people its access reads
- * (`readableMembershipsWhere`). Each member carries the person's id, their LTI context roles from their membership
- * there (`ltiRolesIn`), as a launch decides them, and the personal claims a launch would carry. People come in order
- * of id from after `after`. With `role`, a page holds the members with that role among at most `maxBatches` batches,
- * and may hold fewer than `limit` while more follow.
- * @param search The query the page was read with, which its address in the container keeps.
+ * A page of the channel's members the tab's binding reads, masked by the token, as an NRPS membership container.
+ * With `role`, a page reads at most `maxBatches` batches and may hold fewer than `limit` while more members follow.
+ * @param search The query the page was read with, kept in the container's `id`.
  * @returns The container, and the address of the next page while the channel lists more.
  * @throws AppError 404 `not_found` with the channel's `entityType` for a channel that is gone; 403 `forbidden`
  *   (`entityType: 'user'`) when the binding or the token's scopes read no people there; 400 `lti_rlid_unsupported` for

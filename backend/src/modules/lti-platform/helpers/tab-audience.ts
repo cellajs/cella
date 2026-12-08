@@ -10,10 +10,8 @@ interface TabOpener {
 }
 
 /**
- * Whether a tab of `audience` in a channel opens for a person: `members` takes a membership row in that channel itself,
- * which power over it from elsewhere never replaces; `editors` takes update on it, as the permission engine decides.
- * An audience the code does not know opens for nobody. The one check the tab list, the start of a launch and the
- * launch itself make, beside whether the tab opens at all (`ltiTabClosure`).
+ * Whether a tab opens for a person; for `members`, no power from elsewhere replaces a membership in the channel.
+ * An audience the code does not know opens for nobody.
  */
 export const opensFor = (
   audience: LtiAudience,

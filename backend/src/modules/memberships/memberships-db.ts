@@ -14,10 +14,7 @@ import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/**
- * Active memberships of users in the organization and the channels below it; `tenantId` is half of the organization
- * foreign key. The id columns of the channels below the organization and their indexes come from the hierarchy.
- */
+/** Memberships of users in an organization and its channels; `tenantId` is half of the organization foreign key. */
 export const membershipsTable = snakeCase.table(
   'memberships',
   {
@@ -34,7 +31,7 @@ export const membershipsTable = snakeCase.table(
     role: varchar({ enum: roles.all }).notNull(),
     hidden: boolean().default(false).notNull(),
     muted: boolean().default(false).notNull(),
-    /** Set on a row `insertMemberships` brings along, which ends with the last membership that brings it (`endBroughtAlongMemberships`); a role change or an accepted invitation to its channel clears it. */
+    /** The row ends with the last membership that brings it along; a role change or accepted invite clears the flag. */
     broughtAlong: boolean().default(false).notNull(),
     displayOrder: doublePrecision().notNull(),
     organizationId: uuid().notNull(),
@@ -48,7 +45,7 @@ export const membershipsTable = snakeCase.table(
     index('memberships_tenant_id_idx').on(table.tenantId),
     index('memberships_channel_org_role_idx').on(table.channelType, table.organizationId, table.role),
     ...membershipChannelIndexes('memberships', table),
-    // Composite index for application-layer membership lookups (orgGuard, permission checks)
+    // For the membership lookups of `orgGuard` and the permission checks.
     index('memberships_org_user_tenant_idx').on(table.organizationId, table.userId, table.tenantId),
     unique('memberships_unique_channel').on(table.tenantId, table.userId, table.channelId),
     organizationForeignKey(table),

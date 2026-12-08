@@ -3,7 +3,7 @@ import { activityBus, getEventData } from '#/lib/activity-bus';
 import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
 import { log } from '#/utils/logger';
 
-// Off the CDC stream, after the commit: of two removals that commit together, the later check sees both.
+// Runs from the CDC stream, after the commit: of two removals committed together, the later check sees both.
 const endBroughtAlong = async (organizationId: string, userIds: string[]) => {
   try {
     await endBroughtAlongMemberships({ organizationId, userIds });
@@ -18,7 +18,7 @@ activityBus.on('membership.deleted', async (event) => {
   await endBroughtAlong(membership.organizationId, [membership.userId]);
 });
 
-// The memberships a channel's delete takes along send no event: the channel's own names their users.
+// Memberships deleted with their channel send no event of their own: the channel's event names their users.
 for (const channelType of appConfig.channelEntityTypes.filter((type) => hierarchy.getParent(type) !== null)) {
   activityBus.on(`${channelType}.deleted`, async (event) => {
     if (!event.organizationId || !event.formerMemberIds?.length) return;

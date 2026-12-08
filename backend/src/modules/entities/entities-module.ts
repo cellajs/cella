@@ -14,12 +14,11 @@ defineBackendModule({
   jobs: [
     // Hourly, at the three-quarter offset clear of the digest's tick.
     { name: 'deleted-storage-cleanup', cron: '45 * * * *', run: () => clearDeletedStorage() },
-    // A first run on a database that never ran it may remove a large backlog.
+    // A database's first retention run may remove a large backlog.
     { name: 'retention', cron: '15 3 * * *', run: () => runRetention(), expireInSeconds: 4 * 60 * 60 },
   ],
   routes: [{ path: '/', app: entityHandlers }],
-  // `channel.deleted` and `channel.updated`: sent by the entities stream listeners to a channel's readers when its row is
-  // deleted or updated, an archive included (`versionedSignalsOf`). An organization's own row sends no `channel.deleted`.
+  // Sent to a channel's readers when its row is updated (an archive too) or deleted, except an organization's delete.
   signals: [
     { type: 'channel.deleted', audiences: ['readers'] },
     { type: 'channel.updated', audiences: ['readers'] },

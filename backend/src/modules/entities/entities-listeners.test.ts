@@ -26,7 +26,6 @@ defineBackendModule({
 const membership = (role: EntityRole, userId: string): MembershipBaseModel =>
   ({ id: `mem-${org}-${userId}`, userId, channelType: 'organization', channelId: org, organizationId: org, role }) as unknown as MembershipBaseModel;
 
-/** A subscriber whose stream records what it was sent and whether it was ended. */
 const fakeSubscriber = (userId: string) => {
   const sent: { event?: string; data: string }[] = [];
   let ended = false;
@@ -43,7 +42,7 @@ const fakeSubscriber = (userId: string) => {
   return { subscriber, sent, isEnded: () => ended };
 };
 
-/** A membership event as the CDC worker sends it: one row, with the organization its row holds. */
+/** A membership event in the shape CDC sends. */
 const membershipEvent = (action: 'create' | 'delete', userId: string): ActivityEvent =>
   ({
     id: `activity-${action}-${userId}`,
@@ -82,7 +81,7 @@ describe('entities listeners: a membership change on open streams', () => {
     activityBus.emit(membershipEvent('delete', 'removed-user'));
     await settle();
 
-    // The stream's own copy of the memberships is what every later change is checked against.
+    // Every later change is checked against the stream's own copy of the memberships.
     expect(removed.subscriber.memberships).toEqual([]);
     expect(staying.subscriber.memberships).toHaveLength(1);
     // The user hears of their own membership; the organization's remaining readers hear that its member lists changed.
@@ -105,7 +104,7 @@ describe('entities listeners: a membership change on open streams', () => {
   });
 });
 
-// A row names every ancestor its product can have, null where it has none: an app may home the product below the organization.
+// Every deeper ancestor column is null: an app may home the product below the organization.
 const noDeeperAncestors = Object.fromEntries(
   appConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [appConfig.entityIdColumnKeys[type], null]),
 );
@@ -118,7 +117,7 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** A product change as the socket hands it to the bus: its rows, each with the activity of its write. */
+/** A product change in the shape the CDC socket hands to the bus. */
 const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]): ActivityEvent =>
   ({
     type: `attachment.${action}d`,
@@ -141,7 +140,6 @@ const adminReader = (userId: string) => {
   return reader;
 };
 
-/** Each change frame a stream was sent: its action and, per row, its id and seq. */
 const framesOf = (sent: { event?: string; data: string }[]) =>
   sent
     .filter(({ event }) => event === 'change')
@@ -153,7 +151,7 @@ const framesOf = (sent: { event?: string; data: string }[]) =>
 describe('entities listeners: a product change on open streams', () => {
   it('tells a reader the update, and the loss of each row a move took out of its reach', async () => {
     const reader = fakeSubscriber('reader-user');
-    // Read by the role alone, whatever the app grants a member: the difference below comes from the draft veto.
+    // Admin reads by role in every app config: only the draft veto makes the second row differ.
     reader.subscriber.memberships = [membership('admin', 'reader-user')];
 
     activityBus.emit(
@@ -165,7 +163,6 @@ describe('entities listeners: a product change on open streams', () => {
     );
     await settle();
 
-    // The update names the row the reader still reads; the lost one arrives as its own removal.
     expect(reader.sent.map((message) => JSON.parse(message.data))).toEqual([
       expect.objectContaining({ action: 'update', rows: [expect.objectContaining({ subjectId: 'att-kept', seq: 4 })] }),
       expect.objectContaining({ action: 'moveOut', rows: [expect.objectContaining({ subjectId: 'att-lost', seq: 6 })] }),

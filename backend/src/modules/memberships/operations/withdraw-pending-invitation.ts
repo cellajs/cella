@@ -6,17 +6,14 @@ import { countedRole, requireMemberManagement } from '#/permissions/role-assignm
 import { log } from '#/utils/logger';
 
 /**
- * Withdraws an invitation, named by the pending row's own id: the row and its links go, and it frees its seat. The
- * caller needs to manage members at its role on the invited channel (`requireMemberManagement`). A missing, foreign or
- * declined row is 404: a decline is the invitee's answer, and its row keeps the address from being invited again until
- * the sweep removes it.
+ * Withdraws an invitation and its links. A missing, foreign or declined row is 404; a decline is the invitee's answer.
  * @throws AppError 409 `write_conflict` when the invitation went or changed role after the check read it.
  */
 export async function withdrawPendingInvitationOp(ctx: UserContext, id: string) {
   const invitation = await findInvitationInOrg(ctx, { id });
   if (!invitation || invitation.status === 'declined') throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation' } });
 
-  // Withdrawing removes a row, as removing a member does, so an archived channel allows it.
+  // Withdrawing removes a row, like removing a member: an archived channel allows it.
   const channel = { channelId: invitation.channelId, channelType: invitation.channelType };
   await writeTransaction(ctx, async (txCtx) => {
     const role = countedRole(invitation.channelType, invitation.role);

@@ -8,10 +8,7 @@ interface MentionStatic {
   channelName: string;
 }
 
-/**
- * Instant email for a direct mention: the one activity email that is on by default, because a
- * mention is addressed to you while ambient comment activity is not.
- */
+/** Instant email for a direct mention, the one activity email on by default: a mention addresses the recipient. */
 export const mentionEmail = defineEmailTemplate<MentionStatic, SubjectEmailRecipient>()({
   translate(lng, { actorName, channelName }, param = plainParam) {
     return {

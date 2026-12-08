@@ -10,20 +10,16 @@ import { getIsoDate } from '#/utils/iso-date';
 
 type LinkCard = z.infer<typeof linkCardSchema>;
 
-/**
- * One process's cards by tenant and URL, read again after an hour; a failure is answered again for five minutes. A
- * tenant never hears from another's cache: neither a card nor how fast it comes.
- */
+/** Keyed by tenant and URL: no tenant learns a card, or how fast one comes, from another tenant's cache. */
 const cards = new TTLCache<LinkCard>({ maxSize: 2000, defaultTtl: 60 * 60 * 1000 });
 const failures = new TTLCache<AppError>({ maxSize: 2000, defaultTtl: 5 * 60 * 1000 });
 
-/** The whole card, its image and icon included: what is not copied by then stays null. */
+/** Time for the whole card; an image or icon not copied within it stays null. */
 const cardBudgetMs = 12_000;
 
 /** A page's head sits in its first kilobytes; a page past this cap is not read at all. */
 const pageMaxBytes = 1024 * 1024;
 
-/** Reads the page, then copies its image and icon into the organization's folder in parallel; without S3 keys the card is text alone. */
 const readCard = async (url: string, organizationId: string): Promise<LinkCard> => {
   const budget = AbortSignal.timeout(cardBudgetMs);
   const page = await fetchLink(url, { accept: 'text/html,application/xhtml+xml', maxBytes: pageMaxBytes });
@@ -50,9 +46,8 @@ const readCard = async (url: string, organizationId: string): Promise<LinkCard> 
 };
 
 /**
- * The card of a page, from the tenant's cache in this process or read now (`readCard`); callers of one tenant asking
- * for one URL at once share a read.
- * @param url A URL the request schema accepted; its fragment is dropped.
+ * A page's card, cached per tenant or read now; callers of one tenant and URL at once share a read, except on refresh.
+ * @param url A URL the request schema accepted.
  * @param scope The request's tenant, whose cache answers, and organization, whose folder a read copies its images into.
  * @param refresh Reads the page again past a cached card or failure, and caches the new answer.
  * @throws AppError 400 `link_card_unavailable` or what `guardedFetch` throws, the same for five minutes.

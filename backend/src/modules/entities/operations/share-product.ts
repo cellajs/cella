@@ -23,7 +23,6 @@ import { log } from '#/utils/logger';
 
 const codeCharacters = '0123456789abcdefghijklmnopqrstuvwxyz';
 
-/** A share code: a digit, then eleven of `[a-z0-9]`, each drawn uniformly from the cryptographic source. */
 const generateShareCode = (): string => {
   let code = String(randomInt(10));
   while (code.length < shareCodeLength) code += codeCharacters[randomInt(codeCharacters.length)];
@@ -32,7 +31,7 @@ const generateShareCode = (): string => {
 
 /**
  * The table of a product type with a visitor view.
- * @throws Error for a type without one, or whose table lacks the share columns: its share route is an authoring mistake.
+ * @throws Error for a type without a visitor view or the share columns: its share route is an authoring mistake.
  */
 export const shareTableOf = (entityType: ProductEntityType): ShareTable => {
   const table = getEntityTable(entityType);
@@ -56,15 +55,13 @@ const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) =
   return { shareCode: textOrNull(stored?.shareCode), sharedBy: textOrNull(stored?.sharedBy), shareEndsAt: textOrNull(stored?.shareEndsAt) };
 };
 
-/** A row a share wrote, as an update answers it: less its unserved columns, its writers as references. */
 const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
 /**
- * Shares a product row the caller may update, in a tenant whose kind shares: its link opens the row to a visitor who
- * holds it. A second call while the share lasts answers the same link, and `shareEndsAt` moves its end when given. A
- * share whose end has passed is over: the call makes a new link, without an end unless `shareEndsAt` gives one.
+ * Shares a product row the caller may update; until the share ends, every call answers the same link.
  * @returns The link, and the row under the type's name as the write left it.
- * @throws AppError 404 when the caller cannot read the row; 403 when it may not update it, or its tenant shares nothing.
+ * @throws AppError 404 when the caller cannot read the row.
+ * @throws AppError 403 when the caller may not update the row, or its tenant shares nothing.
  */
 export async function shareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof shareBodySchema>) {
   const table = shareTableOf(entityType);
@@ -87,7 +84,6 @@ export async function shareProductOp(ctx: ActorContext, entityType: ProductEntit
   return { link, [entityType]: await servedShareRow(ctx, table, row) };
 }
 
-/** Whether the caller may update the row, as `getValidProduct` decides it whether or not its home is archived. */
 const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: string) =>
   getValidProduct(txCtx, id, entityType, 'update', { ignoreArchive: true }).then(
     () => true,
@@ -98,10 +94,9 @@ const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: strin
   );
 
 /**
- * Ends the share of a product row: the link opens it no more. An updater of the row, its sharer and an admin of its
- * organization may end it, in an archived channel too; a row not shared is left as stored.
- * @returns The row as the write left it.
- * @throws AppError 404 when the caller cannot read the row; 403 when it is none of the three.
+ * Ends a row's share: the row's updaters, the sharer and organization admins may end it, in an archived channel too.
+ * @returns The row as the write left it, or as stored when the row was not shared.
+ * @throws AppError 404 when the caller cannot read the row; 403 when the caller is none of the three.
  */
 export async function unshareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof unshareBodySchema>) {
   const table = shareTableOf(entityType);

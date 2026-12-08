@@ -9,11 +9,7 @@ import { accessFrom } from '#/permissions/access';
 import { viewReadStatus } from '#/permissions/view-read-status';
 import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
 
-/**
- * Answers each declared view from its organization's counter row: authorization runs first, `ok` carries the
- * organization's frontier of the type, `opaque` and `forbidden` no number. The per-org `organizations` block carries
- * the versions of the versioned signals and embedding propagation hints.
- */
+/** Answers each declared view from its organization's counter row; only an `ok` view carries the frontier. */
 export async function streamCatchupOp(ctx: UserContext, { views = [] }: z.infer<typeof streamCatchupBodySchema>): Promise<StreamCatchupResponse> {
   const access = accessFrom(ctx);
   // A tenant that refuses the session now gets no organization entry.

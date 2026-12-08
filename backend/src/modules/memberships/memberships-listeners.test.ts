@@ -19,7 +19,7 @@ vi.mock('#/modules/memberships/operations/end-brought-along-memberships', () => 
 
 const org = 'org-brought-along';
 
-/** A delete as the CDC worker hands it to the API, with the fields the listeners read. */
+/** A delete in the shape CDC hands to the API. */
 const deleted = (entityType: string | null, rowData: Record<string, unknown>, formerMemberIds?: string[]) =>
   ({
     id: `activity-${String(rowData.id)}`,
