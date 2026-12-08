@@ -1,14 +1,13 @@
 import { hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import type { LtiMember } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import type { LtiContextModel } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextPeopleBefore, releaseLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { holdConnection } from '#/modules/connections/connections-queries';
-import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteLoneOrganizationMembership, deleteMembershipsByIds } from '#/modules/memberships/memberships-queries';
+import { afterMembershipsRemoved } from '#/modules/memberships/operations/delete-memberships';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { lockIdentityKey } from '#/modules/user/identities-queries';
 import { administersNothing } from '#/permissions/federation-roles';
@@ -74,10 +73,7 @@ export const endUnlistedLtiMemberships = async (target: ListedContext, { listed,
     signal?.throwIfAborted();
     const ended = await baseDb.transaction((tx) => endPersonLtiMemberships({ var: { db: tx } }, target, person, before));
     if (ended === 'connection_gone') return ended;
-    if (!ended.length) continue;
-    // The ended memberships leave the person's open streams in this process at the commit, ahead of the CDC delivery.
-    updateStreamMemberships(person.userId, ended);
-    invalidateCache.user(person.userId);
+    afterMembershipsRemoved(ended.map((id) => ({ id, userId: person.userId })));
   }
   return 'done';
 };

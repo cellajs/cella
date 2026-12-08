@@ -1,7 +1,7 @@
 import { type MenuSection, menuSections } from 'shared';
 import { baseDb } from '#/db/db';
-import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteUnheldBroughtAlongMemberships, type MenuParentTypes } from '#/modules/memberships/memberships-queries';
+import { afterMembershipsRemoved } from '#/modules/memberships/operations/delete-memberships';
 import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
@@ -41,7 +41,7 @@ export const endBroughtAlongMemberships = async (
     }
   }
 
-  for (const userId of new Set(ended.map((membership) => membership.userId))) invalidateCache.user(userId);
+  afterMembershipsRemoved(ended);
   if (ended.length) log.info('Brought-along memberships ended', { organizationId, count: ended.length });
   return ended.map(({ id }) => id);
 };
