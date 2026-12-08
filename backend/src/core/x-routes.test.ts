@@ -1,4 +1,5 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
+import type { MiddlewareHandler } from 'hono';
 import { appConfig } from 'shared';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Env } from '#/core/context';
@@ -214,6 +215,31 @@ describe('route helpers', () => {
     // Positive controls: a public route and a signed-in one.
     expect(guarded([publicGuard])).not.toThrow();
     expect(guarded([userGuard])).not.toThrow();
+  });
+
+  it('refuses at load a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
+    const cacheHit = xMiddleware({ functionName: 'cacheHit', type: 'x-cache' }, async (_ctx, next) => next());
+    const ownCheck: MiddlewareHandler<Env> = async (_ctx, next) => next();
+    const cached = (path: string, middleware?: MiddlewareHandler<Env>) => () =>
+      createXRoute({
+        operationId: 'getAttachment',
+        method: 'get',
+        path,
+        xCache: [cacheHit],
+        xGuard: [publicGuard],
+        ...(middleware && { middleware }),
+        tags: ['things'],
+        summary: 'Get attachment',
+        responses: { 200: json('Attachment', itemSchema) },
+      });
+
+    expect(cached('/attachments', ownCheck)).toThrow(
+      /getAttachment \(get \/attachments\): xCache answers a cache hit before its own middleware runs.*move that check into xGuard/,
+    );
+    expect(cached('/attachments/{attachmentId}')).toThrow(/before its precondition check \(ETag and If-Match\) runs.*drop xCache/);
+
+    // Positive control: a cached list, as `listAttachments` is.
+    expect(cached('/attachments')).not.toThrow();
   });
 
   it('refuses a route whose config switch is off before its guards, and documents the switch as x-enabled-by', async () => {

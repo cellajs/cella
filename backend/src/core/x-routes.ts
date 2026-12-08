@@ -219,7 +219,8 @@ const chainErrors = (config: RouteOptions, xMiddlewares: XMiddlewareHandler[], p
  * session (`xAnonymous`, documented as `x-anonymous`) and the scope gate of a route a key or token reaches, `xCache`, `xRateLimiter`, the preconditions of a route for one
  * channel or product (`preconditionTarget`: entity tags and `If-Match`, unless the app names the route in
  * `appGateExceptions`), the route's own `middleware`, then validation and the handler. A route that is off answers before any guard shows
- * how it authenticates: the switch needs no caller.
+ * how it authenticates: the switch needs no caller. A cache hit answers ahead of the route's own `middleware`, its
+ * preconditions and validation. A route that declares `xCache` beside either of the first two is refused at load.
  * `middleware` runs after the guards and may read the actor.
  * A GET route that declares no limiter takes `readLimiter`, and a limiter a guard runs itself (`limiters`) is
  * documented on every route that lists the guard.
@@ -241,6 +242,13 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const extensionMiddleware = collectExtensionMiddleware(limited);
   const existing = [config.middleware ?? []].flat();
   const target = Object.hasOwn(appGateExceptions.routesWithoutPreconditions, config.operationId) ? undefined : preconditionTarget(config);
+  if (config.xCache?.length && (existing.length > 0 || target)) {
+    const [skipped, fix] =
+      existing.length > 0
+        ? ['its own middleware', 'move that check into xGuard, which runs ahead of xCache, or drop xCache']
+        : ['its precondition check (ETag and If-Match)', 'drop xCache from a route for one entity'];
+    throw new Error(`[routes] ${route}: xCache answers a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
+  }
 
   // The operation name first, then the error page, so every refusal finds both, the switch gate's included.
   const operation = [operationMiddleware(config.operationId)];
