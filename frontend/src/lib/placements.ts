@@ -9,7 +9,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import type { MeUser } from '~/modules/me/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 
-/** `archive`: update a channel even when archived. `people`: read the channel's people. `create:<product>`: create that product in the channel. */
+/** `archive` updates a channel even when archived, and `people` reads the channel's people. */
 export type PlacementGrant = EntityActionType | 'archive' | 'people' | `create:${ProductEntityType}`;
 
 /** Fields of a placed tab or tool; route tabs reuse them in `staticData.navTab`. */
@@ -27,7 +27,7 @@ export interface PlacementDescriptor {
   requires?: PlacementGrant;
   /** Context-role pairs that may see this placement. A UI condition, never data authorization. */
   visibleTo?: ContextRole[];
-  /** Channel-stored config cannot hide a locked placement (reorder still works); the app's `surfaces` entry still can. */
+  /** Channel-stored config cannot hide a locked placement; the app's `surfaces` entry still can. */
   locked?: boolean;
 }
 
@@ -105,7 +105,7 @@ function assertContextRoles(tool: Tool): void {
   }
 }
 
-/** A tab that data adds to a channel's bar. `id` is the `$tool` param and its key in the stored order; a channel cannot hide the tab. */
+/** A tab that data adds to a channel's bar; `id` is its `$tool` param and its key in the stored order. */
 export interface DataTab {
   id: string;
   title: string;
@@ -169,11 +169,11 @@ export interface ResolvePlacementOptions {
 /** A channel row's layer and, below the organization, the layer of the channels above it. */
 export interface ArrangedChannel {
   toolsConfig?: ToolsConfig;
-  /** Open to other fields: the organization's `included` has no `inheritedToolsConfig` and shares no field with this type. */
+  /** Open to other fields: the organization's `included` shares no field with this type. */
   included?: { inheritedToolsConfig?: ToolsConfig; [field: string]: unknown };
 }
 
-/** The inherited layer with the row's layer on top; a row that lacks the inherited layer uses its layer alone until refetched. */
+/** The inherited layer with the row's layer on top. */
 export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): SlotToolsConfig | undefined =>
   stackSlotConfigs(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
 

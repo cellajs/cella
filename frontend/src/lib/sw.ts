@@ -14,7 +14,7 @@ declare const __BACKEND_URL__: string;
 declare const __FRONTEND_URL__: string;
 declare const __APP_MODE__: ConfigMode;
 
-// The server redirects a share link to its preview, and the cached shell's framing policy would keep an embedded page out of an LTI frame.
+// A share link redirects on the server, and the cached shell's framing policy would block an embedded page.
 const navigationDenylist = [
   /\.(?:txt|md|json)$/i,
   new RegExp(shareLinkPath),
@@ -25,8 +25,8 @@ const navigationDenylist = [
 
 const docsFiles = new Set(['/static/openapi.json', '/static/types.gen.ts', '/static/zod.gen.ts']);
 
-// A worker on a host other than `frontendUrl` answers every visit from its precache, and a redirect of its script never evicts it.
-// That host answers its script request with this file (cella-cli:src/infra/resources/loadbalancer.ts), which takes over and leaves.
+// A worker on a host other than `frontendUrl` answers from its precache, and a redirect of its script never evicts it.
+// Such a host answers the script request with this file (cella-cli loadbalancer.ts), which takes over and leaves.
 if (canonicalOriginUrl(self.location, __FRONTEND_URL__, __APP_MODE__)) {
   self.addEventListener('install', () => self.skipWaiting());
   self.addEventListener('activate', (event) => event.waitUntil(leaveHost()));
@@ -64,7 +64,7 @@ async function leaveHost(): Promise<void> {
   );
 }
 
-// English only: the payload carries ids and a kind, never localized text; the app shows the localized inbox when opened.
+// English only: the payload carries ids and a kind, never localized text.
 const pushTitles: Record<string, string> = { mention: 'You were mentioned', reply: 'New reply', comment: 'New comment' };
 
 self.addEventListener('push', (event) => {
@@ -79,7 +79,7 @@ self.addEventListener('push', (event) => {
 });
 
 async function handleNotificationPush(data: NotificationPushPayload): Promise<void> {
-  // Visible notification first (userVisibleOnly contract), collapsed per channel by tag: a burst edits one toast in place.
+  // Shown first for the `userVisibleOnly` contract; the tag collapses a burst per channel into one toast.
   await self.registration.showNotification(pushTitles[data.kind] ?? 'New notification', {
     tag: `notif-${data.channelId}`,
     data: { activityId: data.activityId, url: data.url },

@@ -21,7 +21,7 @@ const provider = new TracerProvider({
 trace.setGlobalTracerProvider(provider);
 context.setGlobalContextManager(new StackContextManager().enable());
 
-// Without the monitoring SDK, API requests still carry the page's trace. The `backendUrl` check covers tests that mock `appConfig` partially.
+// Without the monitoring SDK, API requests still carry the page's trace; `backendUrl` is unset in some test mocks.
 if (!monitoringEnabled && appConfig.backendUrl) {
   propagation.setGlobalPropagator(new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()] }));
   const backendOrigin = new RegExp(`^${escapeRegExp(appConfig.backendUrl)}(/|$)`);

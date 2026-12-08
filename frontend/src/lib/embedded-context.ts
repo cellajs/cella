@@ -4,10 +4,10 @@ import { embeddedHandoffKey } from 'shared/embedded-session';
 /** Whether an LTI platform shows this document in its frame. Fixed at load, before any store or database opens. */
 export const isEmbedded = typeof location !== 'undefined' && location.pathname.startsWith('/embed/');
 
-/** Prefix of storage, database, lock and `BroadcastChannel` names: an embedded frame can share its origin with a tab of another session. */
+/** Name prefix for storage and locks: an embedded frame can share its origin with another session's tab. */
 export const sharedNamePrefix = isEmbedded ? `embedded-${appConfig.slug}` : appConfig.slug;
 
-/** Keeps the code out of history and reloads. Navigation timing still holds the first address, which `scrubUrl` redacts in telemetry. */
+/** Keeps the code out of history and reloads; `scrubUrl` redacts the first address that navigation timing keeps. */
 const takeHandoffCode = () => {
   const code = new URLSearchParams(location.hash.slice(1)).get(embeddedHandoffKey);
   if (code) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
@@ -16,7 +16,7 @@ const takeHandoffCode = () => {
 
 let handoffCode = isEmbedded ? takeHandoffCode() : null;
 
-/** Memory only: another app frame on the platform's page shares this document's storage and cookies. A reload needs a new launch. */
+/** Memory only: another app frame on the platform's page shares this document's storage and cookies. */
 let sessionToken: string | null = null;
 
 export const embeddedSessionToken = () => sessionToken ?? '';

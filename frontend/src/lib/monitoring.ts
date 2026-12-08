@@ -25,7 +25,7 @@ import { boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { useUserStore } from '~/modules/user/user-store';
 
-/** Only development and tunnel read `VITE_MONITORING_DSN`: a build machine's variable never redirects a deployed page. */
+/** A build machine's `VITE_MONITORING_DSN` never redirects a deployed page. */
 const dsn = (appConfig.mode === 'development' || appConfig.mode === 'tunnel' ? env.VITE_MONITORING_DSN : undefined) ?? monitoringDsn;
 
 export const monitoringEnabled = !!dsn && !memoryBoot;
@@ -87,7 +87,7 @@ export const arrivalOf = (referrer: string, page: Pick<Location, 'hostname' | 's
   return arrival;
 };
 
-/** Sends the visible seconds as the session's duration on each hide; the SDK's own session updates carry no duration. */
+/** Sends the visible seconds as the session's duration on each hide: the SDK's session updates carry none. */
 const trackVisibleTime = () => {
   let visibleMs = 0;
   let shownAt = document.visibilityState === 'visible' ? performance.now() : undefined;
@@ -144,7 +144,7 @@ if (monitoringEnabled) {
       breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : scrubBreadcrumb(breadcrumb),
   });
 
-  // The backend's request span records the page's session; the SDK appends its own `baggage` entries after the session entry.
+  // The backend's request span records the page's session; the SDK's `baggage` entries follow the session entry.
   client.interceptors.request.use((request) => {
     setSessionBaggage(request.headers);
     return request;
@@ -179,7 +179,7 @@ export const trackPageViews = (router: AnyRouter) => {
   });
 };
 
-/** Reports an ok response that fails the spec check; the global query error handler shows only network errors and `ApiError`s. */
+/** Reports an ok response that fails the spec check, which the global query error handler never shows. */
 export const reportRejectedResponse = (error: unknown, path: string, status: number) => {
   console.error('[api] response does not match the spec', { path, status }, error);
   if (monitoringEnabled) captureException(error, { contexts: { api: { path, status } } });

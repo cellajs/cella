@@ -42,7 +42,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** A bug that shipped: `throw notFound()` in a component reached the root's `onCaughtError` and was reported as a crash. */
+/** A bug that shipped: a `throw notFound()` in a component was reported as a crash. */
 describe('reportReactError', () => {
   it.each([
     ['notFound()', notFound()],

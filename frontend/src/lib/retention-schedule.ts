@@ -29,7 +29,7 @@ export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
 /** Days the longest-kept copy outlives what it copies: database backups and earlier file versions alike. */
 export const copyDays = Math.max(0, ...copies.map(({ days }) => days));
 
-/** Hours from a rule's anchor until its row is gone: the period, a partition's width and the wait for the job's next run. */
+/** Hours from a rule's anchor until its row is gone. */
 export const hoursUntilRemoved = ({ days, job, granularityDays = 0 }: RetentionRule & Pick<RetentionRecord, 'granularityDays'>) =>
   (days + granularityDays) * 24 + jobs[job].everyHours;
 

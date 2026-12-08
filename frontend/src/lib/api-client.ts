@@ -9,7 +9,7 @@ import { recordReportedBudgets } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
 
-/** For a response without the API's error body, e.g. a proxy's page. A 4xx gets no `type`: its status describes the error. */
+/** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
   const type = gatewayStatuses.has(status) ? 'service_unavailable' : status >= 500 ? 'server_error' : undefined;
   return new ApiError({ status: status as ApiErrorInit['status'], type, severity: status >= 500 ? 'error' : 'warn' });
@@ -25,16 +25,16 @@ const failedResponseError = async (response: Response) => {
 /** A request pending this long starts the connectivity probe: a lossy link hangs requests without failing them. */
 const responseWaitMs = 3000;
 
-/** A request sent offline fails after this wait: a boot that reads uncached data would wait up to `readLimitMs` per read. */
+/** A request sent offline fails after this wait, kept short for a boot that reads uncached data. */
 const offlineResponseWaitMs = 1000;
 
-/** A read pending this long fails as unreachable, even when the probe reaches the API: the read's own connection can hang. */
+/** A read pending this long fails as unreachable: its connection can hang while the probe reaches the API. */
 const readLimitMs = 30_000;
 
-/** A write's upload counts toward this limit. A cut-off write may have been applied; its replay by `stx` finds it done. */
+/** Includes the upload; a cut-off write may have been applied, and its replay by `stx` finds it done. */
 const writeLimitMs = 60_000;
 
-/** A JSON body still arriving this long after its headers fails as unreachable; other bodies, e.g. a stream, have no limit. */
+/** A JSON body still arriving this long after its headers fails as unreachable; other bodies have no limit. */
 const jsonBodyLimitMs = 30_000;
 
 /** Requests still waiting for a response or a JSON body. */
@@ -47,12 +47,12 @@ onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
 });
 
-/** Fetch for every API request: reports what each response says about the service and throws a failed response as an `ApiError`. */
+/** Reports what each response says about the service and throws a failed response as an `ApiError`. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel's FetchInstrumentation drops `init` when the input is a `Request`.
   const request = new Request(input, { ...init, credentials: 'include' });
   request.headers.set('x-client-version', String(currentSchemaVersion));
-  // The token is empty before the handoff. With this header the API reads only the embedded session, bound to the browser key cookie.
+  // With this header the API reads only the embedded session; the token stays empty until the handoff.
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
   const unreachable = new AbortController();
   const slowResponse = onlineManager.isOnline()
@@ -75,7 +75,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
       response = new Response(await response.arrayBuffer(), { status, statusText, headers });
     }
   } catch (error) {
-    // No response or a cut-off body: probe connectivity. An abort by `unreachable` throws its reason, not the body read's error.
+    // An abort by `unreachable` throws its reason, not the body read's error.
     const failure = unreachable.signal.aborted ? unreachable.signal.reason : error;
     if (failure instanceof TypeError) void reportNetworkFailure();
     throw failure;

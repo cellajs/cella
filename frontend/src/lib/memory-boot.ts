@@ -5,7 +5,7 @@ import { appMemoryBoot } from '~/lib/memory-boot.app';
 export interface MemoryBoot {
   /** Start path of the in-memory router: the address bar and the Back button stay the page's. */
   path: string;
-  /** Loads a `fetch` that answers API requests in the browser, before the first request; absent, requests go to the API. */
+  /** Loads a `fetch` that answers API requests in the browser; absent, requests go to the API. */
   loadFetch?: () => Promise<typeof fetch>;
 }
 

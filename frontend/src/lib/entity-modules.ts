@@ -18,9 +18,9 @@ export interface ChannelModuleConfig {
   entityType: ChannelEntityType;
   /** Without it, the channel stays out of the menu sheet. */
   menuSection?: Omit<MenuSectionOptions, 'entityType'>;
-  /** Wrap the factory in an arrow: in a Vite HMR import cycle, a direct reference throws "Cannot access X before initialization". */
+  /** Wrap the factory in an arrow: a direct reference throws in a Vite HMR import cycle. */
   listQuery?: (params: ChannelListParams) => QueryOptionsWithKey;
-  /** Where a product homed in this channel opens when the app shows it on another channel's page; undefined opens this channel's page. */
+  /** Where a product homed here opens from another channel's page; undefined opens this channel's page. */
   productRoute?: (location: ProductLocation) => ChannelRoute | undefined;
   /** Hides the member-count column in the members table until a user shows it. */
   hiddenMemberCount?: boolean;
@@ -38,7 +38,7 @@ export interface ProductModuleConfig {
   memberStatIcon?: IconComponent;
   /** Hides the member-count column in the members table until a user shows it. */
   hiddenMemberCount?: boolean;
-  /** Search param that opens a row on its list page. Declare it in that page's `validateSearch` too, or the router strips it. */
+  /** Search param that opens a row on its list page; the page's `validateSearch` must declare it too. */
   deepLinkParam?: string;
   /** Product that shows this product on screen; a deep link opens the host at the notification's context id. */
   deepLinkHost?: ProductEntityType;
@@ -79,7 +79,7 @@ export const getMenuSection = (entityType: ChannelEntityType): MenuSectionOption
 
 export const getChannelListQuery = (entityType: ChannelEntityType): ChannelListQuery | undefined => getChannelListQueries()[entityType];
 
-/** In `appConfig.channelEntityTypes` order. Modules register before first render: a caller with one hook per entry keeps its hook count. */
+/** In `appConfig.channelEntityTypes` order, fixed before first render: a caller may run one hook per entry. */
 export function getChannelListQueries(): ChannelListQueryMap {
   if (listQueries) return listQueries;
   const map: ChannelListQueryMap = {};

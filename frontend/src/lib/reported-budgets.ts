@@ -23,7 +23,7 @@ const parseMembers = (field: string | null) => {
   return members;
 };
 
-/** Reads the `RateLimit` and `RateLimit-Policy` fields of the IETF httpapi draft. A refusal reports only the refusing limiter, at zero. */
+/** Reads the IETF httpapi draft's rate limit fields; a refusal reports only the refusing limiter, at zero. */
 export const recordReportedBudgets = (response: Response) => {
   const { headers } = response;
   const left = headers.get('ratelimit');
@@ -44,5 +44,5 @@ export const msUntilBudget = (policy: string, share: number) => {
   return msLeft;
 };
 
-/** True for a 429 of the read budget, which the API client records before it throws; false for a 429 of a route's limiter. */
+/** True for a 429 of the read budget, false for a 429 of a route's limiter. */
 export const isReadBudgetRefusal = (error: unknown) => isRateLimited(error) && msUntilBudget('read', 0) > 0;

@@ -33,7 +33,7 @@ describe('reported budgets', () => {
     expect(msUntilBudget('points', 0.3)).toBe(60_000);
   });
 
-  // Booking every refused GET on the read budget would hold every range read, and the refused list would refetch in a loop.
+  // Booking every refused GET on the read budget would make the refused list refetch in a loop.
   it('must not hold reads back via a GET that a limiter of its own refused, while the read budget holds them on its own refusal', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     report('"read";r=900;t=60', '"read";q=1000;w=300');
