@@ -94,6 +94,7 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
     .select({
       ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authStrategy', 'connectionId']),
       connectionTenantId: connectionsTable.tenantId,
+      connectionStatus: connectionsTable.status,
     })
     .from(sessionsTable)
     .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))

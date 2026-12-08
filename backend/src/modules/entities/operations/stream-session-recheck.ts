@@ -26,6 +26,8 @@ function staleSessionReason(subscriber: StreamSubscriber, session: SessionState 
   // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
   const refusal = sessionRefusal(session);
   if (refusal) return session.revocationReason ?? refusal;
+  // A session through a connection acts while the connection is active, as `resolveSession` decides a request.
+  if (session.connectionId && session.connectionStatus !== 'active') return 'connection_inactive';
   // The stream reads as system admin while the user holds system power and it connected from an allowed address.
   if (subscriber.isSystemAdmin !== (subscriber.systemAccessAllowed && systemAdmins.has(subscriber.userId))) {
     return subscriber.isSystemAdmin ? 'system_role_removed' : 'system_role_granted';
@@ -70,8 +72,8 @@ export async function membershipsChangedSince(subscriber: StreamSubscriber, conn
 /**
  * Reads the session behind every open stream again and closes each stream that must end: its session expired, was
  * revoked between its session check and its registration (the revoke closes only the streams registered by then) or
- * went with its user, or system power was lost or gained since the stream connected (the role, or the account's last
- * factor). A stream whose session the tenants now admit to other organizations than the stream registered on closes
+ * went with its user, its connection is no longer active, or system power was lost or gained since the stream connected
+ * (the role, or the account's last factor). A stream whose session the tenants now admit to other organizations than the stream registered on closes
  * too: a demo ended by the clock, a sign-in policy refuses the session since an identity was connected, or another
  * process changed a tenant. The client reconnects on `access_changed`.
  */

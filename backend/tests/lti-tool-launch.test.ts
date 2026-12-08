@@ -57,7 +57,7 @@ import {
   type TestOauthServer,
 } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
-import { expectStillOpen, readStream } from './security/session-helpers';
+import { expectClosedWith, expectStillOpen, readStream } from './security/session-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
@@ -500,6 +500,11 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     await recheckStreamSessions();
     expectStillOpen(userId, stream);
+
+    // Attack: a session of a disabled connection answers 401 on a request, and its open stream kept delivering.
+    await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connected.connection.id));
+    await recheckStreamSessions();
+    await expectClosedWith(stream, 'access_changed');
   });
 
   // Attack: a token in a query is easier to carry off than a header. Only the event stream, which an EventSource opens
