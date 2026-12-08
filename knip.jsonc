@@ -40,6 +40,8 @@
         "src/utils/extract-keywords.ts",
         // Opt-in draft lifecycle: no cella table declares `publishedAt`, apps add the column with this helper.
         "src/db/utils/published-column.ts",
+        // Unused by cella itself: an app whose product rows change channel calls it from its `~move` route.
+        "src/modules/entities/operations/move-product.ts",
         // `pnpm cella bench` runs bench/run.ts, which imports every scenarios/*.ts; data-setup imports every *.bench.ts.
         "bench/run.ts",
         "bench/scenarios/*.ts",

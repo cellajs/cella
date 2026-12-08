@@ -7,7 +7,10 @@ export async function checkSlugAvailable(ctx: DbContext, slug: string, lookup: S
   return !(await slugTaken(ctx, { ...lookup, slug }));
 }
 
-/** Returns a Map of slug to availability; true means free. */
+/**
+ * Returns a Map of slug to availability; true means free.
+ * @public
+ */
 export async function checkSlugsAvailable(ctx: DbContext, slugs: string[], lookup: SlugLookup) {
   const checks = slugs.map(async (slug) => [slug, await checkSlugAvailable(ctx, slug, lookup)] as const);
   return new Map(await Promise.all(checks));

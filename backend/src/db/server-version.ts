@@ -2,7 +2,7 @@
  * The oldest PostgreSQL release, as `server_version_num`, that a release migrates and the test setup runs on: 17.12.
  * `backend/db/Dockerfile` pins the same release.
  */
-export const minimumServerVersionNum = 170_012;
+const minimumServerVersionNum = 170_012;
 
 const releaseName = (versionNum: number) => `${Math.floor(versionNum / 10_000)}.${versionNum % 10_000}`;
 

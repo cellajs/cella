@@ -61,6 +61,7 @@ export const ownDraftsWhere = (ctx: ScopeContext & AccessContext, table: Product
  * The published rows of `boundType` bound to one host row, which the caller reads: a bound row reads where its host reads.
  * @throws Error when no product binding names `boundType`.
  * @throws AppError 404 when the caller may not read the host (`getValidProduct`).
+ * @public
  */
 export const boundRowsWhere = async (ctx: ActorContext, boundType: ProductEntityType, hostId: string): Promise<SQL> => {
   const binding = appConfig.productBindings.find(({ boundProductType }) => boundProductType === boundType);
