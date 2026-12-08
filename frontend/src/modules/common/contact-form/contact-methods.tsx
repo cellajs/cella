@@ -19,13 +19,12 @@ export interface ContactMethod {
   /** Link text as a translation key; wins over `text`. */
   textKey?: TKey;
   text?: string;
-  /** The address whose street is `text`; a row adds its other lines. */
+  /** The address whose street is `text`; the row adds its city and region lines. */
   address?: CompanyAddress;
 }
 
 const { address, email, phone, scheduleCallUrl } = appConfig.company;
 
-/** The ways to reach the company that its config fills in. */
 export const contactMethods: ContactMethod[] = [];
 
 if (address?.directionsUrl)
@@ -34,13 +33,9 @@ contactMethods.push({ icon: MailIcon, title: 'c:email', link: `mailto:${email}`,
 if (scheduleCallUrl) contactMethods.push({ icon: CalendarCheckIcon, title: 'c:book', link: scheduleCallUrl, textKey: 'c:schedule_call' });
 if (phone) contactMethods.push({ icon: PhoneCallIcon, title: 'c:call', link: `tel:${phone}`, text: phone });
 
-/** A link to a web page opens a tab and shows an arrow; a mail or phone link hands over to an app. */
 export const isWebPage = (link: string) => link.startsWith('http');
 
-/**
- * Keeps a link from opening when its click ends a drag that selected its text. Pair it with `draggable={false}` and
- * `select-text`: without the class, Chromium extends a selection that starts in a link to the end of the page.
- */
+/** Pair with `draggable={false}` and `select-text`: without the class, Chromium selects from a link to the page end. */
 export const cancelSelectingClick = (event: MouseEvent) => {
   if (window.getSelection()?.isCollapsed === false) event.preventDefault();
 };
@@ -99,7 +94,6 @@ function ContactMethodRow({ method }: { method: ContactMethod }) {
   );
 }
 
-/** The contact methods as framed rows, where each link covers its row and a copy button sits above it. */
 export function ContactMethodRows({ className }: { className?: string }) {
   return (
     <ul className={cn('rounded-lg border', className)}>

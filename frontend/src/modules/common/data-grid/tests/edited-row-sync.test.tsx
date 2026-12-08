@@ -45,7 +45,7 @@ it('a row synced in above the edited row leaves the editor open on that row with
   expect(editor?.value).toBe('Typed');
   expect(editor?.closest('[role="row"]')?.getAttribute('aria-rowindex')).toBe('4');
 
-  // The rows above leave: the edited row is the only one left, past where its index pointed.
+  // The rows above leave: the edited row's old index now points past the last row.
   renderGrid([edited]);
   const editorAfterRemoval = container.querySelector('input');
   expect(editorAfterRemoval?.value).toBe('Typed');

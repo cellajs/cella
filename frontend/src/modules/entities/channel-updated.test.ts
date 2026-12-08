@@ -4,7 +4,6 @@ import type { ChannelEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// The app's config with a project below the organization, as an app that has channels below it declares.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -23,7 +22,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// The catchup's read of the memberships is the network's.
+// The catchup reads the memberships from the network.
 vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/me/memberships-cache')>()),
   fetchMemberships: vi.fn(),
@@ -58,7 +57,7 @@ const organizationList = organizationKeys.list.base;
 
 const unsubscribes: (() => void)[] = [];
 
-/** A list mounted, as on screen, once its first read landed: a refetch then sends a request of its own. */
+/** Waits for the first read: a refetch after it sends a request of its own. */
 const observeList = async (queryKey: QueryKey) => {
   const listFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
   unsubscribes.push(new QueryObserver(queryClient, { queryKey, queryFn: listFetch, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {}));
@@ -66,7 +65,6 @@ const observeList = async (queryKey: QueryKey) => {
   return listFetch;
 };
 
-/** A live `channel.updated` of org-1 that names `subjectId`. */
 const updated = (subjectId: string, version: number, spreadWindow?: number): StreamSignal => ({
   type: 'channel.updated',
   organizationId: 'org-1',

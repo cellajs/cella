@@ -10,13 +10,12 @@ import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/repo
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 
-/** The error for a response without the API's error body, as a proxy or load balancer sends one; a 4xx gets no type, so its status describes it. */
+/** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
   const type = gatewayStatuses.has(status) ? 'service_unavailable' : status >= 500 ? 'server_error' : undefined;
   return new ApiError({ status: status as ApiErrorInit['status'], type, severity: status >= 500 ? 'error' : 'warn' });
 };
 
-/** The error of a failed response: its API error body, or {@link apiErrorFromStatus} for a body without a type. One that says the service is down raises the down alert. */
 const failedResponseError = async (response: Response) => {
   const body: ApiErrorInit | null = await response.json().catch(() => null);
   const error = body?.type ? new ApiError(body) : apiErrorFromStatus(response.status);
@@ -24,38 +23,25 @@ const failedResponseError = async (response: Response) => {
   return error;
 };
 
-/**
- * A request without a response by then starts the connectivity probe: a link that drops packets leaves requests
- * waiting. A slow answer that starts a probe of a reachable API costs one HEAD.
- */
+/** A request pending this long starts the connectivity probe: a lossy link hangs requests without failing them. */
 const responseWaitMs = 3000;
 
-/**
- * The wait of a request sent while the app is offline, which then fails: on a link that drops packets it would hang
- * until `readLimitMs`, and a boot that reads what it never cached waits on each read in turn. An answer by then still
- * counts, and brings the app back online.
- */
+/** A request sent offline fails after this wait, kept short for a boot that reads uncached data. */
 const offlineResponseWaitMs = 1000;
 
-/**
- * A read without a response by then fails as unreachable, whatever the probe found: the API answers while this request's
- * own connection does not.
- */
+/** A read pending this long fails as unreachable: its connection can hang while the probe reaches the API. */
 const readLimitMs = 30_000;
 
-/**
- * A write without a response by then fails as unreachable, as a read does: its upload is part of the wait. One cut off
- * may have been applied, and its replay by `stx` finds it done.
- */
+/** Includes the upload; a cut-off write may have been applied, and its replay by `stx` finds it done. */
 const writeLimitMs = 60_000;
 
-/** A JSON body that has not arrived by then, counted from its headers, fails as unreachable. Other bodies, such as a stream, take their time. */
+/** A JSON body still arriving this long after its headers fails as unreachable; other bodies have no limit. */
 const jsonBodyLimitMs = 30_000;
 
-/** One abort per request still waiting for its response or its JSON body. */
+/** Requests still waiting for a response or a JSON body. */
 const waitingRequests = new Set<AbortController>();
 
-/** Fails a waiting request as a network error: a write then pauses and is stored for replay, a read stops waiting. */
+/** Aborts with a network error: a write pauses and is stored for replay, a read stops waiting. */
 const abortUnreachable = (controller: AbortController) => controller.abort(new NetworkError('Failed to fetch: the API is unreachable'));
 
 onlineManager.subscribe((online) => {
@@ -85,14 +71,14 @@ const send = async (request: Request): Promise<Response> => {
     if (!['GET', 'HEAD'].includes(request.method)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
     clearTimeout(noResponse);
-    // A JSON body is read here, under its own limit: its reader then reads it from memory.
+    // A JSON body is read here to enforce `jsonBodyLimitMs`, and parsed later from memory.
     if (response.body && response.headers.get('content-type')?.includes('json')) {
       noBody = setTimeout(() => abortUnreachable(unreachable), jsonBodyLimitMs);
       const { status, statusText, headers } = response;
       response = new Response(await response.arrayBuffer(), { status, statusText, headers });
     }
   } catch (error) {
-    // No HTTP response or a body cut off: probe connectivity. An abort of ours fails with its reason, whatever a body read threw.
+    // An abort by `unreachable` throws its reason, not the body read's error.
     let failure: unknown = unreachable.signal.aborted ? unreachable.signal.reason : error;
     if (failure instanceof TypeError) failure = new NetworkError(failure.message, { cause: failure });
     if (failure instanceof NetworkError) void reportNetworkFailure();
@@ -103,7 +89,7 @@ const send = async (request: Request): Promise<Response> => {
     clearTimeout(noBody);
     waitingRequests.delete(unreachable);
   }
-  // A gateway answering for an absent API proves nothing, as the probe also reads it.
+  // A gateway status does not prove the API is reachable; the connectivity probe reads it the same way.
   if (!gatewayStatuses.has(response.status)) reportReachable();
   // Below 500 the API itself answered: the service is back. A 5xx leaves a raised alert as it is.
   if (response.status < 500) alertStore.getState().setDownAlert(false);
@@ -120,8 +106,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
   request.headers.set('x-client-version', String(currentSchemaVersion));
-  // An embedded page names its session by the token in its memory, empty before the handoff: the API then reads that
-  // session alone, bound to the browser key cookie, and never the app's own.
+  // With this header the API reads only the embedded session; the token stays empty until the handoff.
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
   const isRead = request.method === 'GET';
 
@@ -137,7 +122,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   }
 };
 
-/** Runtime config for the generated API client (SDK output in /sdk/gen/): {@link https://heyapi.dev/openapi-ts/get-started} */
+/** Runtime config the generated SDK client reads: {@link https://heyapi.dev/openapi-ts/get-started} */
 export const createClientConfig: CreateClientConfig = (baseConfig) => ({
   ...baseConfig,
   baseUrl: appConfig.backendUrl,

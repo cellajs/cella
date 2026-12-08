@@ -25,7 +25,7 @@ import type { ListFilters, MutationData } from '~/query/types';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
-/** The list's params as the system route holds them: the account sets as a list, which the request turns into `includeAnonymous`. */
+/** Route params: `accounts` replaces `includeAnonymous`, which the request derives from it. */
 type UsersListParams = Omit<UserFilters, 'includeAnonymous'> & { accounts?: (typeof accountSetValues)[number][]; limit?: number };
 
 const keys = { ...createEntityKeys<UserFilters>('user'), pendingSystemInvites: ['user', 'pendingSystemInvites'] as const };
@@ -35,7 +35,7 @@ export const userQueryKeys = keys;
 export const userQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
-    // include=mfa: the profile header shows the MFA setting to whoever the API returns it to
+    // include=mfa: the profile header shows the MFA setting whenever the API returns it.
     queryFn: ({ signal }) => getUser({ path: { userId: id }, query: { include: 'mfa' }, signal }),
     placeholderData: () => findInCache<User>('user', id),
   });
@@ -72,7 +72,7 @@ const useUserUpdateMutation = () => {
   });
 };
 
-/** Saves a user's profile: the signed-in user's through `/me`, which also updates the user store, anyone else's as an admin. */
+/** Saves the signed-in user's profile through `/me`, and anyone else's as an admin. */
 export const useUpdateUser = (userId: string) => {
   const isSelf = useUserStore((state) => state.user?.id === userId);
   const selfMutation = useUpdateSelfMutation();

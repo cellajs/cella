@@ -17,14 +17,13 @@ import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Puts a `size-8` icon and the text after it on the columns of a `MenuSheetItem`, in a row at the menu's own inset: `px-3`, `size-8` and `gap-4` match the item's `mx-3 size-8` avatar box and `gap-1`. */
+/** Aligns a `size-8` icon and text with a `MenuSheetItem`; `px-3 gap-4` matches its `mx-3` avatar box and `gap-1`. */
 export const menuColumnsClass = tw('gap-4 px-3');
 
 interface MenuSheetItemProps {
   item: UserMenuItem;
-  /** A submenu row: smaller, joined to its parent by a connector. */
   isSubitem: boolean;
-  /** Shown in place of what the row counts itself: an organization row on the organizations page shows what its rail button does. */
+  /** Replaces the row's own unseen count. */
   unseenCount?: number;
 }
 

@@ -72,7 +72,7 @@ describe('resolvePlacementList', () => {
   });
 });
 
-// A write that could not read some tabs keeps their stored ids: in their stored order, as near their neighbours as the move allows.
+// A write that could not read some tabs keeps their stored ids, as near their neighbours as the move allows.
 describe('keepUnshownIds', () => {
   it.each([
     ['nothing moved', ['a', 'x', 'b'], ['a', 'b'], ['a', 'x', 'b']],

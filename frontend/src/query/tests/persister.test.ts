@@ -23,8 +23,7 @@ vi.mock('~/query/cache-migration', async (importOriginal) => {
   };
 });
 
-// The persister reads its tab id from sessionStorage when it loads, and registers its page-hide flush on the window the
-// env stubs. The env's navigator has no locks API, so a tab's liveness falls back to the age of its record.
+// The env's navigator has no locks API: a tab's liveness falls back to the age of its record.
 vi.stubGlobal('document', { addEventListener: vi.fn(), visibilityState: 'visible' });
 const addWindowListener = vi.fn();
 Object.assign(window, { addEventListener: addWindowListener });
@@ -45,7 +44,7 @@ const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
 const { syncStore } = await import('~/query/sync/sync-store');
 
-/** What a browser runs on pagehide: every listener the modules registered for it, taken now since the harness clears a mock's calls before each test. */
+/** Collected at load: the harness clears a mock's calls before each test. */
 const pageHideListeners: (() => void)[] = addWindowListener.mock.calls.filter(([type]) => type === 'pagehide').map(([, listener]) => listener);
 
 type StoredMutation = DehydratedState['mutations'][number];
@@ -56,7 +55,6 @@ const thisTabId = () => sessionStorageMap.get(`${appConfig.slug}-tab-session-id`
 const tabRecords = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();
 const storedQuery = async (queryKey: unknown[]) => getLocalUserDb()!.queries.get(`rq:${JSON.stringify(queryKey)}`);
 
-/** A write as the store holds it: paused, since it met an outage, and stamped with the version of its variables. */
 const storedWrite = (mutationKey: unknown[], variables: unknown): StoredMutation => ({
   mutationKey,
   meta: { variablesVersion: 1 },
@@ -73,7 +71,7 @@ const storedWrite = (mutationKey: unknown[], variables: unknown): StoredMutation
   },
 });
 
-/** Queues a write in a client's mutation cache as one that met an outage: paused, with the meta its module gives it. */
+/** Queues a write that an outage paused, with the `meta` its module gives it. */
 const queueWrite = (client: QueryClient, mutationKey: unknown[], variables: unknown, meta?: QueryMeta) =>
   client.getMutationCache().build(client, { mutationKey, meta }, storedWrite(mutationKey, variables).state);
 
@@ -97,8 +95,7 @@ afterEach(async () => {
   await sweepLocalUserDbs(() => []);
 });
 
-// The filter every save passes through, fed the app's own query options, so a query that must stay out of the local
-// database is checked as declared and not as restated here.
+// Uses the app's own query options: a query that must stay out of the local database is checked as declared.
 describe('the queries the persister saves', () => {
   it('must not persist the Yjs token, the pending magic link, token data or a TOTP key, while an ordinary query persists', async () => {
     const client = new QueryClient();
@@ -133,8 +130,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect(reloaded.getQueryData(['me'])).toEqual({ name: 'user' });
   });
 
-  // A toast rule in `meta` is a function, which the store refuses: the write failed whole, product rows and queued writes
-  // included, for every session that read a list (0.40.0).
+  // A toast rule in `meta` is a function the store refuses: the whole write failed, queued writes included (0.40.0).
   it('stores the cache when a list, a probe or a queued write carries a toast rule, as the organization list, the health probe and the organization create do', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const client = await reload();
@@ -253,7 +249,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect(keys.map((key) => reloaded.getQueryState(key)?.isInvalidated)).toEqual([true, true]);
   });
 
-  // A failed refetch dropped the stored copy: one offline cold boot lost the memberships, and the next showed the root error page.
+  // A failed refetch dropped the stored copy, and the next offline cold boot showed the root error page.
   it('keeps the last data of a query whose refetch got no response, restored marked, and drops it on a 404', async () => {
     const client = await reload();
     const offlineKey = ['me', 'memberships'];
@@ -318,7 +314,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'offline edit' }]);
     queueWrite(client, [productType, 'update'], { id: 'p1', ops: { name: 'offline edit' } });
-    // The clock stops short of the throttle, and real timers drop the throttled write: only one that skips it can store the queue.
+    // Fake time stops short of the throttle and real timers drop its write: only an unthrottled write stores the queue.
     await vi.advanceTimersByTimeAsync(999);
     vi.useRealTimers();
 
@@ -343,7 +339,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await vi.waitFor(async () => expect(await storedVariables()).toEqual([{ id: 'p1', ops: { name: 'folded edit' } }]), { timeout: 500 });
   });
 
-  // The cursor reached disk 250 ms after the patch and the rows up to 1 s after: a tab killed between skipped that range at its next catchup.
+  // The cursor reached disk before its rows: a tab killed between skipped that range at its next catchup.
   it('stores a sync cursor only after the cache write that holds its rows', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const client = await reload();
@@ -358,7 +354,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect(await getLocalUserDb()!.queries.count()).toBe(1);
   });
 
-  // A failed write settled the wait as a stored one did: the cursor reached disk, its rows never did, and no catchup fetched them.
+  // A failed write still settled the wait: the cursor reached disk without its rows, and no catchup fetched them.
   it('keeps a sync cursor off disk while the cache write that holds its rows fails', async () => {
     const db = getLocalUserDb()!;
     const client = await reload();
@@ -400,7 +396,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
 });
 
 describe('the queued writes of every tab', () => {
-  // A queue in the shared meta record let one tab's write overwrite another tab's queue: each tab writes its own record.
+  // A queue in the shared meta record let a tab's write overwrite another tab's queue: each tab writes its own record.
   it('restores every queued write once: no tab overwrites the queue of another, or takes over one still open', async () => {
     const client = await reload();
     queueWrite(client, [productType, 'update'], { id: 'own' });

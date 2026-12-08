@@ -67,7 +67,7 @@ export function NotificationsSheet() {
 
 interface NotificationRowProps {
   notification: ListNotificationsResponse['results'][number];
-  /** A row homed in the organization marks it only for someone in more than one. */
+  /** Marks rows homed in an organization with its avatar; true for a reader in more than one organization. */
   showOrganization: boolean;
   onOpen: (body: { ids?: string[] }) => void;
 }
@@ -78,7 +78,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   const route = getProductRoute(notification);
 
   const openNotification = (event: MouseEvent) => {
-    // No id: the bars open this sheet as `navSheetId`, the floating-nav menu header as `notifications-sheet` over the menu sheet.
+    // No id: this sheet opens as `navSheetId` from the bars, and as `notifications-sheet` over the menu sheet.
     if (!isModifiedClick(event) && !navigationStore.getState().keepNavOpen) {
       sheeter.getState().remove();
       navigationStore.getState().setNavSheetOpen(null);
@@ -87,7 +87,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   };
 
   const { actor, channel, organization, subjectName } = notification;
-  // A subject homed in the organization names no channel; the avatar's mark names the organization where it helps
+  // A subject homed in the organization names no channel
   const hasChannel = notification.channelType !== 'organization';
   const mark = hasChannel ? channel : showOrganization && organization;
   const content = (
@@ -102,7 +102,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
           />
         )}
       </span>
-      {/* One `c:notification.<kind>` sentence per vocabulary kind, and one without its channel; apps add theirs to common.app.json */}
+      {/* Each vocabulary kind has both keys; an app adds the keys of its own kinds to common.app.json */}
       <span className="group-data-read/notification:text-muted-foreground min-w-0 text-sm wrap-break-word">
         {t(hasChannel ? `c:notification.${notification.kind}` : `c:notification.${notification.kind}.no_channel`, {
           actor: actor?.givenName || actor?.name || t('c:someone'),
@@ -121,8 +121,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
 
   return (
     <li>
-      {/* Unread rows carry the full accent: accent/30 barely shows on the card in light mode */}
-      {/* After the page-top hint: a product's own page may name a section by its hash */}
+      {/* `route` spreads after `pageTopHashNav`: a product's own page may name a section by its hash */}
       <Link
         {...pageTopHashNav}
         {...route}

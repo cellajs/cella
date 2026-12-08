@@ -4,7 +4,7 @@ import { formatCount } from '~/utils/format-count';
 const variantClasses = {
   primary: 'bg-primary text-primary-foreground',
   brand: 'bg-brand text-brand-foreground',
-  // For a count of rows the person put out of the way, such as hidden or archived ones
+  // For rows the person put out of the way, e.g. hidden or archived
   muted: 'bg-muted text-muted-foreground',
   destructive: 'bg-destructive text-destructive-foreground',
 };
@@ -15,7 +15,7 @@ interface CountBadgeProps {
   className?: string;
 }
 
-/** A 16px counter pill, compact from a thousand up (1.2k); the caller decides when it shows and where it sits. */
+/** Compact from a thousand up (1.2k); the caller decides when the badge shows. */
 export function CountBadge({ count, variant = 'brand', className }: CountBadgeProps) {
   return (
     <span

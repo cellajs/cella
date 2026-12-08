@@ -16,7 +16,7 @@ interface ViewToggleProps<T extends string> {
   className?: string;
 }
 
-/** Switches the page's `view` search param; the route validates it and strips its default from the URL. */
+/** The route validates the `view` search param and strips its default from the URL. */
 export function ViewToggle<T extends string>({ modes, className }: ViewToggleProps<T>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ export function ViewToggle<T extends string>({ modes, className }: ViewTogglePro
   const active = modes.find((mode) => mode.value === view) ?? modes[0];
 
   const handleValueChange = (value: T) => {
-    // Each route types its own `view` values, which a mode of any toggle cannot name
+    // Each route types its own `view` values, which this generic toggle cannot name
     const update: Record<string, string> = { view: value };
     navigate({ to: '.', resetScroll: false, search: (prev) => ({ ...prev, ...update }) });
   };

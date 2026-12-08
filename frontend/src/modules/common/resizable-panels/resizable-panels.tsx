@@ -52,7 +52,7 @@ function clearCursorOverride() {
   }
 }
 
-/** Panel content the other collapse state lacks: fades out with a resize hint, and fades in when its panel opens. For `fade="marked"` panels. */
+/** Content the other collapse state lacks: fades out with a resize hint, and fades in when its panel opens. */
 export const hintFadeOut = tw('in-data-opening:mount-fade opacity-(--content-opacity,1) in-data-gliding:transition-opacity');
 
 /** Content only the collapsed state shows, previewed in the expanded panel: fades in with a collapse hint. */
@@ -109,15 +109,15 @@ function clearResizeHint(element: HTMLElement) {
   curtain.style.removeProperty('--hint-y');
 }
 
-/** How long a toggle glides the widths (T6), the `duration-200` on `ResizablePanel`. */
+/** How long a toggle glides the widths (T6): matches the `duration-200` on `ResizablePanel`. */
 export const panelGlideDuration = 200;
 
-// The glide plus the render after the report that swaps a panel's content in
+// The glide, plus time for the render that swaps a panel's content after `onCollapseChange`
 const swapWindowMs = panelGlideDuration + 100;
 
 const openingTimers = new WeakMap<HTMLElement, number>();
 
-// The window outlasts the render that swaps in the expanded content, so hintFadeOut content mounts while it is set
+// `data-opening` outlasts the render that swaps in the expanded content: `hintFadeOut` content mounts with it set
 function markOpening(element: HTMLElement) {
   clearTimeout(openingTimers.get(element));
   element.setAttribute('data-opening', '');
@@ -127,7 +127,7 @@ function markOpening(element: HTMLElement) {
   );
 }
 
-// The consumer swaps in its collapsed content on the report: until it has, the open content stays faded at its open width
+// The open content stays faded at its open width until the collapsed content swaps in
 function releaseAfterSwap(element: HTMLElement) {
   const release = () => {
     observer.disconnect();
@@ -153,13 +153,12 @@ interface ResizablePanelGroupProps {
   id: string;
   /** Widths as { panelId: pixels }, read whenever a panel registers */
   defaultLayout?: Record<string, number>;
-  /** Fired after drag ends or keyboard resize, with the final { panelId: pixels } layout */
+  /** Fires with the final { panelId: pixels } layout after a drag, a key step, a toggle or a refit */
   onLayoutChanged?: (layout: Record<string, number>) => void;
-  /** Fires with a collapsible panel's state when it registers and on each change; collapsed is width <= collapsedWidth */
+  /** Fires with a collapsible panel's state when the panel registers and on each change */
   onCollapseChange?: (panelId: string, collapsed: boolean) => void;
-  /** Called after mount */
   onReady?: (api: PanelGroupApi) => void;
-  /** The row always fits its parent, closing panels when there are too many, and `onLayoutChanged` reports what the user chose (F rules). Fixed for the group's lifetime. */
+  /** Set once: the row fits its parent by closing panels, and `onLayoutChanged` reports the user's choice (F rules). */
   mustFit?: boolean;
   className?: string;
   children: ReactNode;
@@ -205,7 +204,7 @@ export function ResizablePanelGroup({
     updateSeparatorAria();
   };
 
-  // In a glide a closing panel reports at its end, so its open content stays mounted and fades while the edge covers it
+  // A closing panel reports at the glide's end, keeping its open content mounted and faded while the edge covers it
   const reportCollapse = (panel: PanelEntry, collapsed: boolean) => {
     const closing = glideRef.current?.closing;
     if (closing && collapsed) {
@@ -268,7 +267,6 @@ export function ResizablePanelGroup({
     if (width > panel.collapsedWidth) expandedWidthsRef.current[panel.id] = width;
   };
 
-  // Covers a pending resize save too
   const saveLayout = () => {
     clearTimeout(resizeSaveRef.current);
     onLayoutChangedRef.current?.(getWidths());
@@ -280,7 +278,6 @@ export function ResizablePanelGroup({
     resizeSaveRef.current = window.setTimeout(saveLayout, resizeSaveDelay);
   };
 
-  // Writes the widths, refits the container and reports the settled layout
   const commitLayout = () => {
     applyWidths();
     updateContainerWidth();
@@ -334,7 +331,7 @@ export function ResizablePanelGroup({
     onLayoutChangedRef.current?.(layout);
   };
 
-  // A drag or key leaves the row as the user set it, so that becomes the choice; a panel the fit closed stays out of it
+  // A drag or key makes the rendered widths the user's choice, except for a panel the fit closed
   const chooseRendered = () => {
     for (const panel of panelsRef.current) {
       if (!isCollapsed(panel)) {
@@ -398,7 +395,7 @@ export function ResizablePanelGroup({
 
   const getWidths = (): Record<string, number> => Object.fromEntries(panelsRef.current.map((panel) => [panel.id, widthOf(panel)]));
 
-  // Mode detection (G6). Measures the parent: updateContainerWidth() can set min-width on the container.
+  // Measures the parent (G6): `updateContainerWidth()` can set a min-width on the container
   const isAutoFill = (container: HTMLElement) => {
     if (mustFitRef.current) return true;
     const parentWidth = (container.parentElement ?? container).getBoundingClientRect().width;
@@ -410,7 +407,7 @@ export function ResizablePanelGroup({
     return !container || isAutoFill(container);
   };
 
-  // `toLimit` is Home/End: as far as the victim goes, closed if it can, in a glide (T6). An arrow stops at its minWidth.
+  // `toLimit` is Home/End: the victim goes to its limit in a glide (T6), collapsed if collapsible
   const applyKeyboardStep = (separatorIndex: number, delta: number, toLimit = false) => {
     sortPanels();
     if (toLimit) return glide(() => stepKeyboard(separatorIndex, delta, true));
@@ -550,8 +547,7 @@ export function ResizablePanelGroup({
     if (width > entry.collapsedWidth) expandedWidthsRef.current[entry.id] = width;
   };
 
-  // Panels record themselves in a layout effect, which runs before the group's `useLatestRef` refs update, and one commit
-  // can change several. So the first paint is right, everything that reads those refs waits for this one microtask.
+  // Waits a microtask, which still precedes the first paint: panels register before the `useLatestRef` refs update
   const schedulePanelChange = () => {
     if (panelChangePendingRef.current) return;
     panelChangePendingRef.current = true;
@@ -605,7 +601,6 @@ export function ResizablePanelGroup({
       if (!left) continue;
       const right = panelsRef.current[index + 1];
       const leftWidth = widthOf(left);
-      // The most the left panel takes from its right neighbour: the neighbour shrinks to its collapsed or minimum width
       const maxWidth = right ? leftWidth + widthOf(right) - (right.collapsible ? right.collapsedWidth : right.minWidth) : leftWidth;
       element.setAttribute('aria-controls', right ? `${left.element.id} ${right.element.id}` : left.element.id);
       element.setAttribute('aria-valuemin', `${left.collapsible ? left.collapsedWidth : left.minWidth}`);
@@ -621,7 +616,7 @@ export function ResizablePanelGroup({
   const getSeparatorSpace = () => {
     let separatorSpace = 0;
     for (const separator of separatorsRef.current.values()) {
-      // A removed panel's separator stays registered until its own cleanup, and a detached element's margins parse to NaN
+      // A removed panel's separator stays registered until its cleanup, and a detached element's margins parse to NaN
       if (!separator.isConnected) continue;
       const style = getComputedStyle(separator);
       separatorSpace += separator.getBoundingClientRect().width + Number.parseFloat(style.marginLeft) + Number.parseFloat(style.marginRight);
@@ -773,8 +768,7 @@ export function ResizablePanelGroup({
     };
   }, []);
 
-  // Panels and separators re-register whenever this value changes, which re-measures and aborts a running drag.
-  // The functions only touch refs, so the first render's copies stay valid and the value follows `id` alone.
+  // These functions only touch refs, which keeps first-render copies valid; a new context value aborts a drag
   const [actions] = useState(() => ({
     registerPanel,
     unregisterPanel,
@@ -875,7 +869,7 @@ export function ResizableSeparator({ index, className, 'aria-label': ariaLabel }
     event.preventDefault();
     separatorRef.current.setPointerCapture(event.pointerId);
     separatorRef.current.setAttribute('data-separator', 'drag');
-    // It is under the pointer already. On a window-scrolled page it can reach past the fold, and a plain focus would scroll to show all of it.
+    // A separator on a window-scrolled page can reach past the fold: a plain focus would scroll to show all of it
     separatorRef.current.focus({ preventScroll: true });
     context.startDrag(index, event.clientX, event.pointerId);
   };
@@ -896,7 +890,7 @@ export function ResizableSeparator({ index, className, 'aria-label': ariaLabel }
       // The bar stands upright between two side-by-side panels and moves left and right
       aria-orientation="vertical"
       tabIndex={0}
-      // Consumers draw focus in the bar's own color: a ring has no room between panels. outline-hidden keeps the forced-colors outline.
+      // Callers draw focus in the bar's color: a ring has no room. `outline-hidden` keeps the forced-colors outline.
       className={cn('shrink-0 cursor-col-resize touch-none outline-hidden select-none', className)}
       style={{
         // Thins and fades while the curtain's leading edge widens to take its place (G4)

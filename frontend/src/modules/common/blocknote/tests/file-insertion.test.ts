@@ -49,7 +49,7 @@ const rowOf = (id: string, file: File) =>
 const createEditor = () => BlockNoteEditor.create({ schema: customSchema, _headless: true });
 const mediaProps = (editor: ReturnType<typeof createEditor>) => editor.document.filter(isMediaBlock).map(({ props }) => props);
 
-/** A mounted editor whose pasted content past `maxLines` lines becomes a file; it keeps the heading levels the editor offers by default. */
+/** An editor that turns a paste past `maxLines` lines into a file, with the editor's default heading levels. */
 const createPastingEditor = (maxLines = 2) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
@@ -62,20 +62,19 @@ const createPastingEditor = (maxLines = 2) => {
 
 type CustomBlocks = ReturnType<typeof createPastingEditor>['document'];
 
-/** What "Put in" does with a text file's content once it is read (`media-actions.tsx`); false where it is refused. */
+/** What "Put in" (`media-actions.tsx`) does with a text file's read content; false when refused. */
 const putIn = (editor: ReturnType<typeof createPastingEditor>, id: string, format: Parameters<typeof blocksForText>[1], text: string) => {
   const blocks = blocksForText(editor, format, text);
   return !!blocks && changeWithinLimit(editor, [replaceBlock(id, blocks)]);
 };
 
-/** An upload that waits until the test refuses it. */
 const heldUploads = () => {
   const refusals: (() => void)[] = [];
   uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => refusals.push(() => reject(new Error('refused')))));
   return refusals;
 };
 
-/** A first row of `width` cells, then `rows` rows of one: 1 KB of HTML that the editor fills to `rows + 1` times `width` cells. */
+/** A first row of `width` cells, then `rows` rows of one; the editor fills the table to `(rows + 1) * width` cells. */
 const raggedTable = (width: number, rows: number) => {
   const html = `<table><tr>${Array.from({ length: width }, (_, cell) => `<td>h${cell}</td>`).join('')}</tr>${Array.from({ length: rows }, (_, row) => `<tr><td>r${row}</td></tr>`).join('')}</table>`;
   const text = [Array.from({ length: width }, (_, cell) => `h${cell}`).join('\t'), ...Array.from({ length: rows }, (_, row) => `r${row}`)].join('\n');
@@ -110,7 +109,7 @@ describe('insertFiles', () => {
 
     const inserted = insertFiles(editor, files, { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'private-attachment', persist } });
 
-    // Each file is in the document at once, by name.
+    // Each file is in the document right away, by name.
     expect(mediaProps(editor).map(({ name }) => name)).toEqual(['notes.txt', 'data.bin']);
     await vi.waitFor(() => expect(persist).toHaveBeenCalled());
     expect(mediaProps(editor).map(({ attachmentId, url }) => attachmentId || url)).toEqual(['', '']);
@@ -194,8 +193,7 @@ describe('insertFiles', () => {
     expect(mediaProps(editor).map(({ name, attachmentId }) => [name, attachmentId])).toEqual([['a.ts', rowIds[0]]]);
   });
 
-  // In a collaborative editor the Yjs undo restores the selection it finds: one on a file block that the undo or redo removes threw in
-  // y-prosemirror, and the stored document then differed from the screen.
+  // A Yjs undo or redo threw in y-prosemirror when the selection it restored was on the file block it removed.
   it('must not throw on undo or redo around a pasted file in a collaborative editor', async () => {
     const doc = new Doc();
     const editor = BlockNoteEditor.create(
@@ -303,7 +301,7 @@ describe('what a failed or waiting upload puts in', () => {
     ['three lines of code, into a document that holds all of the limit but them', 'code', 1, false],
   ] as [string, keyof typeof inserts, number, boolean][])('%s', async (_name, kind, past, fits) => {
     uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
-    // What the document weighs with the result in, measured by putting it in
+    // Puts the result in once to measure the document's bytes with it
     const alone = await afterFailure(kind, 1);
     expect(alone.wentIn).toBe(true);
 
@@ -345,8 +343,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect(parse).not.toHaveBeenCalled();
   });
 
-  // A pasted table whose first row spans -1 columns makes BlockNote's parse throw: its failed upload kept the file block
-  // without a file and rejected unhandled, and the form's stored document threw on every change
+  // A pasted table with a column span of -1 makes BlockNote's parse throw: its failed upload kept an empty file block
   it.each(['-1', '2.5'])('must not keep a block nor throw where the pasted table cannot be parsed as written: a column span of %s', async (span) => {
     const editor = paddedEditor(1);
     const refusals = heldUploads();
@@ -360,8 +357,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect(editor.document.map(({ type }) => type)).toEqual(['paragraph', 'table', 'paragraph']);
   });
 
-  // 2 KB of HTML table that the editor filled to 6,401 cells made a description of 1,062,459 request bytes, and 3 KB a
-  // Yjs update past what the relay takes: the description then refused every later edit
+  // 2 KB of table HTML that the editor filled to 6,401 cells made the description refuse every later edit
   it('must not put in a table past the limit as the editor fills it, though its cells as pasted pass', async () => {
     const { html, text } = raggedTable(30, 30);
     const editor = paddedEditor(800_000);
@@ -373,7 +369,7 @@ describe('what a failed or waiting upload puts in', () => {
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
     expect([tableCells(editor.document), documentRequestBytes(JSON.stringify(editor.document)) <= maxDocumentRequestBytes]).toEqual([[], true]);
 
-    // The same table as raw HTML in a Markdown file is past the document limit once filled, one of 80 by 81 past the cell limit
+    // In a Markdown file, the same table is past the document limit once filled, an 80 by 81 table past the cell limit
     editor.replaceBlocks(editor.document, [
       { type: 'paragraph', content: 'x'.repeat(800_000) },
       { type: 'file', props: { name: 'Report.md', url: 'id' } },
@@ -384,8 +380,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect([putIn(editor, file, { type: 'markdown' }, `# Report\n\n${wide}\n`), editor.getBlock(file)?.type]).toEqual([false, 'file']);
   });
 
-  // The rule measures the document the editor holds once its own plugins have run: a short row filled, a word linked, a
-  // heading moved to a level the editor offers. What it stores must be what was measured.
+  // The rule measures the document after the editor's plugins run: a short row filled, a word linked, a heading moved
   const table = raggedTable(30, 30);
   const url = `https://example.org/${'a'.repeat(2000)}\nsecond line\nthird line`;
   const notes = '# Notes\n\n#### Deep\n\n- one\n- **two**\n\nend';
@@ -422,7 +417,7 @@ describe('what a failed or waiting upload puts in', () => {
     },
   );
 
-  // A measure that reached the Yjs document would send what the relay refuses, the very edit the limit keeps out
+  // A measure that reached the Yjs document would send an edit the relay refuses
   it('must not touch a collaborative document where Put in is refused: no Yjs update, undo step or view update', () => {
     const doc = new Doc();
     const editor = BlockNoteEditor.create(
@@ -442,7 +437,7 @@ describe('what a failed or waiting upload puts in', () => {
     doc.on('update', updates);
     const updateState = vi.spyOn(editor.prosemirrorView as NonNullable<typeof editor.prosemirrorView>, 'updateState');
 
-    // 860 KB as it reads, 920 KB once the editor makes the URL a link
+    // 860 KB of text, 920 KB once the editor makes the URL a link
     const file = editor.document[1].id;
     expect(putIn(editor, file, { type: 'text' }, `https://example.org/${'a'.repeat(60_000)}\nsecond line\nthird line`)).toBe(false);
     expect({
@@ -476,7 +471,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect(!!withinDocumentLimit(documentState(editor.prosemirrorState), [replaceBlock(editor.document[0].id, [nestedIn(levels, leaf)])])).toBe(fits);
   });
 
-  // A failed upload of a 630 B HTML list nested 70 deep went in, and the server refused that description's every later edit
+  // A 630 B HTML list nested 70 deep went in after its upload failed, and the server refused every later edit
   it.each([
     [62, 62],
     [63, 1],
@@ -492,8 +487,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect([levelsOf(editor.document), editor.document]).toEqual([left, draft]);
   });
 
-  // HTML copied from a document's own blocks names their ids: pasted back as a file whose upload failed, it left 70 blocks
-  // sharing an id with another, in the editor and in the stored description
+  // HTML copied from the document's blocks names their ids: a failed paste of it left blocks sharing an id
   it('must not give a failed paste the ids of blocks already in the document', async () => {
     uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
     const editor = createPastingEditor();
@@ -523,7 +517,7 @@ describe('a paste in the mounted editor', () => {
     root = createRoot(container);
   });
 
-  /** The app's editor, pasted content past `maxLines` lines becoming a file. */
+  /** Renders the app's editor, which turns a paste past `maxLines` lines into a file. */
   const renderEditor = async (collaboration?: Parameters<typeof BlockNote>[0]['collaboration'], maxLines = 2, defaultValue?: string) => {
     await act(async () =>
       root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, media, pastedTextMaxLines: maxLines, collaboration, defaultValue })),
@@ -549,9 +543,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () => root.unmount());
   });
 
-  // Pasted as Markdown's HTML, ProseMirror's own parse kept no block after a list item holding a second block, made each
-  // line break an empty line, moved that block out of its item and nested one item of a flat checklist under the other.
-  // Tiptap's paste rules then read the parsed text as Markdown again: stars became italics, a link took the next line's break
+  // ProseMirror's parse of the Markdown's HTML, and Tiptap's paste rules after it, lost or reshaped each of these
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['a list item with a wrapped line', '# Notes\n\n- Decided to ship the beta\n  next week, pending QA.\n- Ana owns the release notes.\n\nNext: retro on Friday.'],
@@ -578,8 +570,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () => root.unmount());
   });
 
-  // BlockNote's own paste of plain text ran Tiptap's mark paste rules, looser than Markdown: `x = a * b * c` lost both stars
-  // and made b italic. The link paste rule stays: a pasted address still becomes a link
+  // BlockNote's plain-text paste ran Tiptap's mark paste rules, looser than Markdown; the link paste rule stays
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['spaced stars stay as typed', 'x = a * b * c', [{ type: 'text', text: 'x = a * b * c', styles: {} }]],
@@ -591,8 +582,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () => root.unmount());
   });
 
-  // A Markdown table pasted over a selection from a paragraph into a table's cell filled that table's cells from the cell
-  // and left the selection in place: prosemirror-tables reads only the selection's head
+  // prosemirror-tables reads only the selection's head, which this test puts in a table cell
   it("must not fill a table's cells from a Markdown table pasted over a selection that starts outside it", async () => {
     const table = { type: 'table', content: { type: 'tableContent', headerRows: 1, rows: [{ cells: ['H1', 'H2'] }, { cells: ['c1', 'c2'] }] } };
     const editor = await renderEditor(undefined, 40, JSON.stringify([{ type: 'paragraph', content: 'Hello world' }, table]));
@@ -622,8 +612,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () => root.unmount());
   });
 
-  // An editor closed or left while its paste uploaded kept a block without a file, and the pasted text was gone. A block React
-  // draws, made in React's commit, would render through flushSync, which React refuses there.
+  // A block React draws, made during React's commit, would render through flushSync, which React refuses in a commit.
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['code', code, 'a.ts', ['codeBlock', 'paragraph']],
@@ -751,7 +740,7 @@ describe("the form's document while a paste waits for its upload", () => {
     });
   });
 
-  /** The app's editor bound to a form field as a create form binds it: an emptied document gives the field's blank value. */
+  /** The app's editor bound to a field like a create form's: an emptied document sets the field blank. */
   const renderFormEditor = async (writes: string[]) => {
     const { blocknoteHasContent } = await import('~/modules/common/blocknote/helpers/blocknote-has-content');
     const form = { value: '', cancel: () => {} };
@@ -764,7 +753,7 @@ describe("the form's document while a paste waits for its upload", () => {
         form.value = blocknoteHasContent(strBlocks) ? strBlocks : '';
         setValue(form.value);
       };
-      // As a create form's Cancel
+      // Mirrors a create form's Cancel
       form.cancel = () => {
         contentApi.current?.discardPendingWrite();
         form.value = '';

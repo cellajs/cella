@@ -24,10 +24,8 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-/** The default form of the alert. */
 export const Default: Story = {};
 
-/** Use the `destructive` alert to indicate a destructive action. */
 export const Destructive: Story = {
   render: (args) => (
     <Alert {...args}>
@@ -39,7 +37,6 @@ export const Destructive: Story = {
   args: { variant: 'destructive' },
 };
 
-/** Every variant. */
 export const VariantMatrix: Story = {
   parameters: { controls: { disable: true } },
   render: () => (

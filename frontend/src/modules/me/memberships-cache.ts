@@ -8,7 +8,6 @@ export const getCachedMemberships = (): MembershipBase[] | null => queryClient.g
 export const findMembership = (memberships: MembershipBase[], entityId: string): MembershipBase | null =>
   memberships.find((membership) => membership.channelId === entityId) ?? null;
 
-/** useMenu rebuilds on this. */
 export function invalidateMemberships(): void {
   queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
 }
@@ -32,7 +31,7 @@ export async function refetchMembershipRoles(organizationId: string): Promise<Se
   return changed;
 }
 
-/** `query` deduplicates against an in-flight listMyMemberships, which invalidateQueries would not, avoiding a redundant fetch on app init. */
+/** `query` joins an in-flight `listMyMemberships` read, unlike `invalidateQueries`: no second fetch on app init. */
 export function fetchMemberships(): Promise<unknown> {
   // A catchup within the stale time of the route loader's read fetches nothing.
   return queryClient.query({ ...myMembershipsQueryOptions(), staleTime: defaultStaleTime });

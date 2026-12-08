@@ -26,7 +26,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// Sub-org channels are absent from the route context, so viewing detection uses the query cache.
+// Sub-org channels are absent from the route context: viewing detection reads the query cache.
 let routeMatches: { context?: Record<string, unknown> }[] = [];
 vi.mock('~/routes/-router-instance', () => ({
   getRouter: () => ({ state: { matches: routeMatches } }),
@@ -39,12 +39,12 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { isPathOnScreen } = await import('~/query/sync/on-screen');
 
-// The synthetic 'task' type exists only in this file's shared mock, hence the casts.
+// The synthetic 'task' type exists only in this file's mock of `shared`, hence the cast.
 const task = 'task' as EntityType;
 const taskKeys = createEntityKeys(task);
 registerEntityQueryKeys(taskKeys);
 
-/** Mount a headless observer matching the signal produced by a component rendering this query. */
+/** Stands in for a component that renders this query. */
 function observe(queryKey: readonly unknown[]): () => void {
   const observer = new QueryObserver(queryClient, { queryKey: [...queryKey], queryFn: async () => [] });
   return observer.subscribe(() => {});

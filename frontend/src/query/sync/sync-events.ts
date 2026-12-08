@@ -25,11 +25,10 @@ export interface MissedRows {
 
 type Handler<T> = (event: T) => void;
 
-/** One kind of in-process event: `publish` reaches every handler that `subscribe` registered, and `name` labels a failing handler's log line. */
 function createEmitter<T>(name: string) {
   const handlers = new Set<Handler<T>>();
 
-  /** A throwing handler is logged and skipped, so one bad subscriber cannot break the sync flow. */
+  /** A throwing handler is logged and skipped: one bad subscriber cannot break the sync flow. */
   const publish = (event: T): void => {
     for (const handler of handlers) {
       try {

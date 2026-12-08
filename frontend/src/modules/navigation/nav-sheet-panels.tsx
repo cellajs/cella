@@ -24,10 +24,7 @@ interface NavSheetPanelProps {
   children: ReactNode;
 }
 
-/**
- * A panel whose body renders hidden while it is closed. A lazy tool is then in place before it opens, and the collapse
- * animates to the body's full height. A hidden body runs no effects, so it polls nothing.
- */
+/** The closed body renders hidden: a lazy tool loads before the panel opens, and the hidden body polls nothing. */
 function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
   const { t } = useTranslation();
   const navSheetPanel = useNavigationStore((state) => state.navSheetPanel);
@@ -35,7 +32,7 @@ function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
 
   const isOpen = navSheetPanel === id;
 
-  // Stays visible until the collapse ends, so the body shows while the panel closes and the indicator waits for it
+  // Stays true until the collapse ends: the body shows during the collapse and the indicator only after the collapse
   const [isBodyVisible, setIsBodyVisible] = useState(isOpen);
   if (isOpen && !isBodyVisible) setIsBodyVisible(true);
 
@@ -61,7 +58,7 @@ function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
         onAnimationComplete={() => {
           if (!isOpen) setIsBodyVisible(false);
         }}
-        // The 4px either side holds the focus ring (offset plus ring) of full-width rows, which the clip would cut
+        // The 4px either side holds the focus ring of full-width rows, which the clip would cut
         className="-mx-1 overflow-hidden px-1"
       >
         <Activity mode={isBodyVisible ? 'visible' : 'hidden'}>{children}</Activity>
@@ -70,7 +67,7 @@ function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
   );
 }
 
-/** A phone's panel: a row that opens the panel's content in a bottom drawer over the menu, which stays as it was. */
+/** On a phone, opens the panel's content in a bottom drawer and leaves the menu under it as it was. */
 function NavSheetPanelRow({ id, label, indicator, children }: NavSheetPanelProps) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -94,10 +91,9 @@ function NavSheetPanelRow({ id, label, indicator, children }: NavSheetPanelProps
   );
 }
 
-/** Same length as the panel collapse, so the bar and the panel under it arrive together. */
+/** Matches the panel collapse: the bar and the panel under it arrive together. */
 const pinGlideTiming: KeyframeAnimationOptions = { duration: collapseMotion.transition.duration * 1000, easing: 'ease-in-out' };
 
-/** The panels at the end of a nav sheet: rows that open bottom drawers on a phone, a bar that expands over the sheet from `sm` up. */
 export function NavSheetPanels() {
   const isMobile = useBreakpointBelow('sm', false);
 
@@ -126,9 +122,7 @@ function NavSheetPanelBar() {
   const glideRef = useRef<Animation | null>(null);
   const paintedTopRef = useRef<number | null>(null);
 
-  // In a menu longer than the screen, the bar's place at its end lies lower than the sheet's bottom edge, where it pins.
-  // Pinning and unpinning glide over that distance with a transform, on the compositor. The store
-  // write comes before React's commit, so the listener reads where the bar is painted, a running glide included.
+  // The store write runs before React's commit: this listener reads where the bar is painted, a running glide included.
   useEffect(
     () =>
       navigationStore.subscribe((state, prev) => {
@@ -149,14 +143,14 @@ function NavSheetPanelBar() {
   }, [hasOpenPanel]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    // An open hover card takes the Escape first; the next one closes the panel
+    // An open hover card takes the first Escape; the next Escape closes the panel
     if (event.key === 'Escape' && hasOpenPanel && !isHoverContentOpen()) {
       event.stopPropagation();
       toggleNavSheetPanel(navSheetPanel);
     }
   };
 
-  // A press the card did not mark closes the panel; React dispatches a portaled hover card's press through the card first
+  // Closes on a press outside the bar's card; React dispatches a portaled hover card's press through that card first.
   const insidePressRef = useRef<PointerEvent | null>(null);
   useEventListener(
     'pointerdown',
@@ -182,7 +176,7 @@ function NavSheetPanelBar() {
             insidePressRef.current = event.nativeEvent;
           }}
         >
-          {/* An open panel lifts the bar over the sheet, which needs no line then */}
+          {/* A bar lifted over the sheet by an open panel needs no divider */}
           {!hasOpenPanel && <NavSheetDivider className="absolute inset-x-0 top-0" />}
           <NavSheetPanel id="preferences" label="c:preferences" indicator={<PreferencesIndicators />}>
             <PreferencesContent />

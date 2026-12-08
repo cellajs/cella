@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-/** Grows a textarea with its content; `value` re-measures after a change made from code, such as a form reset. */
+/** A new `value` re-measures after a change made from code. */
 export const useAutoResize = (autoResize: boolean, value: unknown) => {
   const areaRef = useRef<HTMLTextAreaElement>(null);
 

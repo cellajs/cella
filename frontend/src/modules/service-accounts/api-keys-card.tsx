@@ -37,7 +37,7 @@ const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
-/** A key as the create response carries it: the one time it comes with its plaintext. */
+/** A key from the create response, the only response that carries its plaintext. */
 type CreatedApiKey = NonNullable<CreateServiceAccountResponse['apiKey']>;
 
 interface CreateApiKeyFormProps {
@@ -46,7 +46,6 @@ interface CreateApiKeyFormProps {
   onCreated: (apiKey: CreatedApiKey) => void;
 }
 
-/** Creating a key makes a service account named after it, bound to this organization with the role its maker picks. */
 function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormProps) {
   const { t } = useTranslation();
   const canGrantRole = useCanAssignRole();
@@ -62,7 +61,7 @@ function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormPro
 
   const onSubmit = (values: FormValues) => {
     const name = values.name.trim();
-    // Awaited on the promise, which settles even when the dialog closed mid-request: the plaintext always reaches the card.
+    // The `mutateAsync` promise settles even when the dialog closed mid-request: the plaintext always reaches the card.
     create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
       ({ apiKey }) => {
         if (apiKey) onCreated(apiKey);
@@ -104,17 +103,16 @@ function CreateApiKeyForm({ organization, path, onCreated }: CreateApiKeyFormPro
   );
 }
 
-/** A live key with its account, or an account without one. */
+/** A live key with its account, or an account without a live key. */
 interface ActiveItem {
   /** The key's id, or the account's when it has no live key. */
   id: string;
   account: ServiceAccount;
   apiKey?: ApiKey;
-  /** The account's newest live key, which shows the account's last use. */
+  /** True on the account's newest live key, which shows the account's last use. */
   showActivity?: boolean;
 }
 
-/** The organization's API keys, live ones first; Add API key opens the create dialog. */
 export function ApiKeysCard({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
   const path = { tenantId: organization.tenantId, organizationId: organization.id };
@@ -124,7 +122,7 @@ export function ApiKeysCard({ organization }: { organization: EnrichedOrganizati
   const addButtonRef = useRef<HTMLButtonElement>(null);
   // Plaintext by key id, in component state only: it never enters the query cache, which persists.
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  // The open tile, a key or account id; a created key opens with its secret
+  // Open tile: a key id or an account id.
   const [openTile, setOpenTile] = useState<string[]>([]);
 
   // Keys arrive newest first, per account

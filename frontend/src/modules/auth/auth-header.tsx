@@ -13,7 +13,6 @@ interface AuthHeaderProps {
   children?: ReactNode;
 }
 
-/** The title block of every auth page and step, with the page's one heading. */
 export function AuthHeader({ title, image, description, children }: AuthHeaderProps) {
   return (
     <header className="flex flex-col items-center gap-3 text-center">

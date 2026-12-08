@@ -15,8 +15,7 @@ const update = (id: string, name: string): UpdateVariables<Ops> => ({
   stx: { mutationId: `m-${name}`, sourceId: 'tab-1', fieldTimestamps: { name: '1710500000123:0000:abcde' } },
 });
 
-// Pins what the sender rests on in query-core: a scope keeps the updates queued behind a running one pending in the
-// order they were issued, shows them to its `mutationFn`, and runs each next in that order.
+// The sender relies on a query-core scope keeping queued updates in issue order and showing them to `mutationFn`.
 describe('sendQueuedUpdates', () => {
   it('sends the updates queued behind one as a batch, in scope order, and settles each with its own row', async () => {
     const client = new QueryClient();

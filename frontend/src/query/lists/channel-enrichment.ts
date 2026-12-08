@@ -8,7 +8,6 @@ import { isPagedList } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 import { objectKeys } from '~/utils/object-keys';
 
-/** A cached channel row, in a list page or a detail, as the enrichers read and write it. */
 type EnrichableChannel = { id: string; slug: string } & ChannelEnrichment;
 
 interface EnrichableListData {
@@ -26,11 +25,7 @@ function hasAncestorSlugsChanged(a: AncestorSlugs | null, b: AncestorSlugs | nul
   return aKeys.some((type) => a[type] !== b[type]);
 }
 
-/**
- * Reads each ancestor id from the row's id columns, which a channel row always carries, as the permission engine refuses
- * one without them. Reads a pre-built index, falling back to the ancestor id when a slug is not indexed; rewriteUrlToSlug
- * corrects the URL later.
- */
+/** An unindexed ancestor's id stands in for its slug: `rewriteUrlToSlug` corrects the URL later. */
 function enrichWithAncestorSlugs(item: EnrichableChannel, entityType: ChannelEntityType, slugIndex: SlugIndex): EnrichableChannel {
   const ancestors = hierarchy.resolveNonNullAncestors(entityType, asRecord(item));
   if (ancestors.length === 0) return item;
@@ -43,7 +38,7 @@ function enrichWithAncestorSlugs(item: EnrichableChannel, entityType: ChannelEnt
   return { ...item, ancestorSlugs: slugs };
 }
 
-/** Re-entrancy guard: keeps the subscriber from reacting to its own cache writes. */
+/** Keeps the subscriber from reacting to its own cache writes. */
 let isEnriching = false;
 
 const getRegisteredChannelTypes = (): ChannelEntityType[] => getRegisteredEntityTypes().filter(isChannel);
@@ -79,7 +74,6 @@ function buildSlugMap(entityType: ChannelEntityType): Map<string, string> {
   return slugMap;
 }
 
-/** Sets isEnriching so the cache subscriber ignores this write. */
 function setCacheData(queryKey: Query['queryKey'], data: unknown) {
   isEnriching = true;
   try {
@@ -107,14 +101,13 @@ function enrichEntityType(entityType: ChannelEntityType, slugIndex: SlugIndex) {
   }
 }
 
-/** Indexes every ancestor of this entity type, so enrichWithAncestorSlugs resolves slugs whichever type triggered enrichment. */
 function ensureAncestorSlugs(entityType: ChannelEntityType, slugIndex: SlugIndex) {
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     if (!slugIndex.has(ancestor)) slugIndex.set(ancestor, buildSlugMap(ancestor));
   }
 }
 
-/** Enrich one entity type, then the child types that read its slugs as ancestors; one slug index serves them all, since enrichment never changes the ids and slugs it indexes. */
+/** One slug index serves every type: enrichment never changes the ids and slugs it indexes. */
 function enrichTypeAndChildren(entityType: ChannelEntityType) {
   const childTypes = getRegisteredChannelTypes().filter((childType) => childType !== entityType && hierarchy.hasAncestor(childType, entityType));
 

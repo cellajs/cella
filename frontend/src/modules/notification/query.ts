@@ -21,7 +21,7 @@ import { queryClient } from '~/query/query-client';
 
 export const notificationKeys = { list: ['me', 'notifications'] as const, preferences: ['me', 'notification-preferences'] as const };
 
-/** Each fetch replaces the cached list whole; the `notification.*` signals invalidate it, and the stale time and window focus cover a tab that missed one. */
+/** The stale time and the window-focus refetch cover a tab that missed a `notification.*` signal. */
 export const notificationsQueryOptions = () =>
   queryOptions({
     queryKey: notificationKeys.list,
@@ -32,7 +32,7 @@ export const notificationsQueryOptions = () =>
 
 export const invalidateNotifications = () => queryClient.invalidateQueries({ queryKey: notificationKeys.list });
 
-/** Marks the cached rows read at once and sets the unread count only on mark-all (0), since the server counts rows past the page; the `onSettled` refetch brings its count and rolls back a failure. */
+/** Sets `unreadCount` only on mark-all: the server counts rows past the page. The refetch undoes a failure. */
 export const useMarkNotificationsReadMutation = () =>
   useMutation({
     mutationFn: (body: MarkNotificationsReadData['body']) => markNotificationsRead({ body }),
@@ -68,7 +68,7 @@ export const useUpdateNotificationPreferencesMutation = () =>
     onSuccess: (updated) => queryClient.setQueryData(notificationPreferencesQueryOptions().queryKey, updated),
   });
 
-/** Turns one email category off, or back on, with the token of an unsubscribe link; no session needed. */
+/** Toggles one email category with an unsubscribe link's token; needs no session. */
 export const useEmailCategoryMutation = () =>
   useMutation<void, ApiError, { query: UnsubscribeNotificationsData['query']; enabled: boolean }>({
     mutationKey: ['me', 'email-category'],
@@ -78,7 +78,6 @@ export const useEmailCategoryMutation = () =>
     },
   });
 
-// Imperative push-subscription calls for use-push-subscription.ts; not queries, so no cache keys.
 export const fetchPushVapid = () => getPushVapid();
 export const registerPushSubscription = (body: CreatePushSubscriptionData['body']) => createPushSubscription({ body });
 export const unregisterPushSubscription = (endpoint: string) => removePushSubscription({ body: { endpoint } });

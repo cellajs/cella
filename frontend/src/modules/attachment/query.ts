@@ -66,7 +66,7 @@ export const attachmentQueryKeys = keys;
 
 const handleError = createResourceError('attachment');
 
-/** Marks the organization's lists for a refetch; the active ones refetch now unless another attachment mutation is pending. */
+/** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
 type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
@@ -95,10 +95,7 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   );
 };
 
-/**
- * Where attachments live below the organization, a row enters its channel's home list, so the org-wide list spans homes:
- * it takes a filtered key, which live sync invalidates and refetches (`create-query-keys.ts`).
- */
+/** When attachments can home below the organization, the org-wide list takes a filtered key that sync refetches. */
 const orgListSpansHomes = hierarchy.possibleHomeChannels('attachment').some((type) => type !== 'organization');
 
 const canonicalListKey = (organizationId: string) =>
@@ -132,14 +129,12 @@ const subscribeToAttachments = (onChange: () => void) =>
     if (event.query.queryKey[0] === 'attachment' && changesCachedRows(event)) onChange();
   });
 
-/** The stored key of a cached attachment's file variant, current as its row reaches or changes in the cache. */
 export const useCachedAttachmentKey = (attachmentId: string | undefined, variant: keyof Attachment['keys']) =>
   useSyncExternalStore(subscribeToAttachments, () => (attachmentId ? (findAttachmentInCache(attachmentId)?.keys[variant] ?? null) : null));
 
-/** A cached attachment, current as it changes in the cache; undefined while none is cached. */
 export const useCachedAttachment = (attachmentId: string) => useSyncExternalStore(subscribeToAttachments, () => findAttachmentInCache(attachmentId));
 
-/** An attachment by id from the cache, else from the permission-checked endpoint; null when it is gone or denied. */
+/** Reads the cache first; null when the attachment is gone or denied. */
 export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>
   queryClient
     .query({
@@ -215,11 +210,7 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ tenantId, organizationId }, id, ops));
 };
 
-/**
- * `~share` and `~unshare` need the server: they never pause, queue or replay, and take no mutation defaults.
- * `gcTime: 0` drops a share from the mutation cache, its link with it, once its control unmounts. A refused end shows
- * in the control as an ended share.
- */
+/** Shares need the server and never queue; `gcTime: 0` drops a share's link once its control unmounts. */
 const shareMutationOptions = {
   networkMode: 'always',
   retry: false,
@@ -227,7 +218,7 @@ const shareMutationOptions = {
   meta: { suppressGlobalErrorToast: isPassedEndRefusal },
 } as const;
 
-/** Shares an attachment; the answer's link is the caller's to keep. */
+/** The answer's link is the caller's to keep. */
 export const useAttachmentShareMutation = () =>
   useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
@@ -242,7 +233,6 @@ export const useAttachmentUnshareMutation = () =>
     onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareMarkKeys }),
   });
 
-/** A visitor's read of the file a share code opens, through the share's own route alone. */
 export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>
   useQuery({
     ...useVisitorQueryOptions('attachment'),
@@ -250,10 +240,9 @@ export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** Signs again before a URL signed under a share expires, which it does after 15 minutes at most: the newest waits for a download and for a renderer whose URL fails. */
+/** A URL signed under a share expires after 15 minutes at most. */
 const shareResignMs = 10 * 60 * 1000;
 
-/** URLs of a shared file's variants, signed by the share's own route alone, again while the page is visible and on its return to view. */
 export const useSharedAttachmentUrls = (
   { tenantId, shareCode }: VisitorViewProps,
   attachmentId: string,
@@ -285,7 +274,7 @@ export const useAttachmentDeleteMutation = (tenantId: string, organizationId: st
   return withVariablesFrom(mutation, (attachments: Attachment[]) => prepareAttachmentDelete({ tenantId, organizationId }, attachments));
 };
 
-// Mutation defaults (offline persistence): set when the module loads, before the cache restore hydrates a queued mutation.
+// Set when the module loads, before the cache restore hydrates a queued mutation.
 queryClient.setQueryDefaults(keys.detail.base, {
   queryFn: ({ queryKey }) => {
     const id = queryKey[2] as string;
@@ -308,7 +297,7 @@ registerVariablesVersion(keys.create, 2, (variables) => {
   return { ...variables, data };
 });
 
-// A placeholder turns into its file once a row with stored keys reaches the cache: from sync, a create or a key link.
+// A placeholder turns into its file once a row with stored keys reaches the cache.
 queryClient.getQueryCache().subscribe((event) => {
   if (event.type !== 'updated' || event.query.queryKey[0] !== 'attachment' || !hasPendingUploads()) return;
   clearStoredUploads((id) => {

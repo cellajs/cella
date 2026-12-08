@@ -1,10 +1,10 @@
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { DocRenderMode } from '~/modules/page/content';
 
-/** Whether the Vite development server can persist page edits to MDX source files. */
+/** Only the Vite dev server persists page edits to the MDX source files. */
 export const canEditDocs = import.meta.env.DEV;
 
-/** Editable frontmatter fields, as the pages table sends them to the dev write-back endpoint (vite/docs-editor.ts). */
+/** Frontmatter edits the dev write-back endpoint (vite/docs-editor.ts) accepts. */
 export interface DocEditOps {
   title?: string;
   renderMode?: DocRenderMode;
@@ -13,7 +13,6 @@ export interface DocEditOps {
   parentId?: string | null;
 }
 
-/** Persists a page edit through the dev-server endpoint: rewrites frontmatter and moves the file on a `parentId` change. No-op outside dev. */
 export async function editDocPage(slug: string, ops: DocEditOps): Promise<void> {
   if (!canEditDocs) return;
   try {

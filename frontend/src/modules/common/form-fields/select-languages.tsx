@@ -11,7 +11,6 @@ import { SelectDrawerRows } from '~/modules/common/form-fields/select-drawer';
 interface SelectLanguagesProps {
   value: Language[];
   onChange: (value: Language[]) => void;
-  /** The trigger's id, for a label's `htmlFor`: a click on that label opens the list. */
   id?: string;
 }
 

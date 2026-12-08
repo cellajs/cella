@@ -18,9 +18,8 @@ type SelectParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFiel
   clearable?: boolean;
 };
 
-/** Channels the user can pick as a parent; shares its cache with the picker's own list query. */
 export function useParentChannels(parentType: ChannelEntityType, organizationId?: string, enabled = true) {
-  // No user filter: a list endpoint answers with the caller's channels, and `memberUserId` would narrow those to their own memberships
+  // No `memberUserId`: the endpoint answers with the caller's channels, and that filter narrows them to memberships.
   const listQuery = getChannelListQuery(parentType);
   if (!listQuery) throw new Error(`Channel '${parentType}' declares no list query to pick a parent from`);
   const query = useInfiniteQuery({ ...listQuery({ organizationId }), enabled });

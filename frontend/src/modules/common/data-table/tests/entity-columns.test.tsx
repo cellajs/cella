@@ -21,7 +21,6 @@ const { exportDate, exportToCsv } = await import('~/lib/export');
 
 type Column = { key: string; renderHeaderCell?: () => ReactNode } & Record<string, unknown>;
 
-/** Runs a column hook inside a render and returns its columns. */
 function columnsOf(useHook: () => unknown): Column[] {
   let result: unknown;
   function Probe() {
@@ -43,7 +42,6 @@ const column = (columns: Column[], key: string) => {
   return found;
 };
 
-/** The markup of the column's own header, for a column that renders one. */
 const headerMarkup = (col: Column) => renderToStaticMarkup(createElement(Fragment, null, col.renderHeaderCell?.()));
 
 const created = '2026-05-04T10:00:00.000Z';
@@ -61,7 +59,6 @@ describe('row actions column', () => {
 });
 
 describe('csv export', () => {
-  /** The lines of the CSV file an export of these columns and rows downloads. */
   async function csvLines(columns: Column[], rows: Record<string, unknown>[]) {
     let file: Blob | undefined;
     vi.stubGlobal('document', { activeElement: null, createElement: () => ({ click: () => {} }) });
@@ -77,13 +74,11 @@ describe('csv export', () => {
   // The export writes dates with a comma in them, so the cell is quoted.
   const dateCell = (value: string | number) => `"${exportDate(value)}"`;
 
-  // Count columns follow the hierarchy and the members config, so an app's own entities keep these tests valid.
-  // Organizations show the last channel and the first product below them, as organizations-columns does.
+  // Count columns derive from the hierarchy and config: the tests stay valid for an app's own entities.
   const orgDescendants = hierarchy.getOrderedDescendants('organization');
   const lastChannel = orgDescendants.filter((type) => isChannel(type)).at(-1);
   const firstProduct = orgDescendants.find((type) => !isChannel(type));
   const orgCountTypes = orgDescendants.filter((type) => type === lastChannel || type === firstProduct);
-  // Members show the stat product types, then the sub-channels, minus the hidden ones.
   const statTypes: readonly string[] = appConfig.memberStatProductTypes;
   const memberCountTypes = [...statTypes, ...orgDescendants.filter((type) => isChannel(type) && type !== 'organization')].filter(
     (type) => !isMemberCountHidden(type),
@@ -91,7 +86,7 @@ describe('csv export', () => {
   const cells = (types: readonly string[], cell: (type: string) => string) => types.map(cell).join(',');
 
   it('organizations: visible columns with names as text, the role, counts and dates, and a dash when missing', async () => {
-    // One count column per organization role, in the hierarchy's order; each role gets its own count.
+    // One count column per organization role, in the hierarchy's order, each with a distinct count.
     const orgRoles: readonly string[] = hierarchy.getRoles('organization');
     const roleCount = (role: string) => orgRoles.indexOf(role) + 2;
     // The table reads the caller's role from their memberships.

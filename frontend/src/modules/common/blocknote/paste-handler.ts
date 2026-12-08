@@ -31,12 +31,12 @@ type EditorOptions = BlockNoteEditorOptions<
 
 export type PasteContext = Parameters<NonNullable<EditorOptions['pasteHandler']>>[0];
 
-// Pasted text in code is the code, as BlockNote's default paste decides.
+// Text pasted into code stays code: BlockNote's default paste handles it
 const inCode = (editor: CustomBlockNoteEditor) =>
   editor.transact((tr) => !!tr.selection.$from.parent.type.spec.code && !!tr.selection.$to.parent.type.spec.code);
 
 const addedLines = (editor: CustomBlockNoteEditor, content: InsertedContent, max: number) => {
-  // As listed: BlockNote builds the rows a merged cell covers, and throws on some of them inline
+  // Counts `listedRows`: BlockNote builds the rows a merged cell covers, and throws on some of them inline
   if (content.type === 'table') return content.listedRows;
   const { block } = editor.getTextCursorPosition();
   const blockElement = editor.domElement?.querySelector<HTMLElement>(`[data-id="${block.id}"] .bn-block-content`);
@@ -50,19 +50,19 @@ const startsOutsideHeadTable = ({ $head, anchor }: Selection) => {
   return false;
 };
 
-// ProseMirror's paste minus HTML: its parse reshapes lists, and an export builds pasted media in the page, which fetches them
+// ProseMirror's paste without HTML: its parse reshapes lists, and an export would fetch pasted media in the page
 const pasteBlocks = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks, event: PasteContext['event']) => {
   const view = editor.prosemirrorView;
   if (!view) return;
   const fragment = Fragment.from(blocks.map((block) => blockToNode(block, view.state.schema)));
-  // Text joins the text around the caret; a table or a code block stays whole, as in a paste of their HTML
+  // Text joins the text around the caret; a table or a code block stays whole, like a paste of their HTML
   const openDepth = (side: 'firstChild' | 'lastChild') => {
     let depth = 0;
     for (let node = fragment[side]; node && !node.isLeaf && !node.type.spec.isolating && !node.type.spec.code; node = node[side]) depth += 1;
     return depth;
   };
   const oneTable = fragment.childCount === 1 && fragment.firstChild?.firstChild?.type.spec.tableRole === 'table';
-  // prosemirror-tables takes an open table for cells to fill from the selection's head alone; from outside that table it goes in closed
+  // prosemirror-tables fills cells from the head alone; an anchor outside the head's table gets a closed slice
   let slice =
     oneTable && startsOutsideHeadTable(view.state.selection)
       ? new Slice(fragment, 0, 0)
@@ -71,7 +71,7 @@ const pasteBlocks = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks, even
     slice = transform(slice, view, false);
   });
   if (view.someProp('handlePaste', (handle) => handle(view, event, slice))) return;
-  // No `uiEvent` meta, which ProseMirror's own paste sets: it runs Tiptap's paste rules over text the Markdown parse already read
+  // No `uiEvent` meta: it would run Tiptap's paste rules over text the Markdown parse already read
   view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true));
 };
 
@@ -93,15 +93,14 @@ const pasteInline = (
     case 'html': {
       const html = normalizeOfficeHTML(content.html);
       const repaired = repairTables(html);
-      // BlockNote's default pastes the plain text as Markdown once it holds a mark as loose as `2*3*4` or `a_b_c`, and
-      // a clipboard's own Markdown before its HTML
+      // BlockNote's default prefers Markdown over HTML for loose marks like `2*3*4` and for a clipboard's own Markdown
       if (repaired === html || event.clipboardData?.types.includes('text/markdown'))
         return defaultPasteHandler({ prioritizeMarkdownOverHTML: false });
       editor.pasteHTML(repaired);
       return true;
     }
     case 'text':
-      // One line goes in as BlockNote reads it, its Markdown marks included; more lines go in as they are, a paragraph each.
+      // One line keeps BlockNote's Markdown reading; more lines go in as they are, a paragraph each
       return content.text.trim().includes('\n')
         ? defaultPasteHandler({ prioritizeMarkdownOverHTML: false, plainTextAsMarkdown: false })
         : defaultPasteHandler();
@@ -118,7 +117,7 @@ const pasteFormattedAsFiles = (editor: CustomBlockNoteEditor, html: string, medi
   };
   const attachmentAt = (url: string) => attachmentAtAddress(url, media.organizationId);
   const { file, format, text } = formattedTextFile(editor, html, { organizationId: media.organizationId, bringIn, attachmentAt });
-  // A failed upload puts in what the file reads back as, measured on it; a picture after it as its name
+  // A failed upload puts in the blocks the file's text reads back as; a failed picture puts in its name
   const fallback = (made: File) =>
     made === file ? blocksForText(editor, format, text, media) : [mediaLine({ type: 'image', props: { name: made.name } })];
   void insertFiles(editor, [file, ...pictures], media, { fallback });
@@ -131,7 +130,7 @@ const pasteAsFiles = (editor: CustomBlockNoteEditor, content: InsertedContent, m
       fallback: () => withinPutInLimits(source, () => blocksForPaste(editor, content, media)),
     });
   }
-  // The file names a `blob:` picture as not copied where it cannot be read: it is written once they all are
+  // Writes the file after reading every `blob:` picture; the file names an unreadable picture as not copied
   const reading = readPastedBlobs(content.html);
   if (!reading) return pasteFormattedAsFiles(editor, content.html, media, new Map());
   void reading.then((read) => pasteFormattedAsFiles(editor, content.html, media, read)).catch((error) => console.error('Paste failed:', error));
@@ -158,10 +157,8 @@ const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'],
 };
 
 /**
- * The editor's paste: up to `maxLines` lines go in as blocks of their kind, more as one
- * file of its own type where `media` keeps attachment rows, whose blocks go in after all within `putInLimits` if its
- * upload fails. A throw puts in the paste without what failed (`pastePlain`), the browser's paste being prevented
- * already, only while the document is unchanged: after a change it would paste twice.
+ * Pastes up to `maxLines` lines as blocks and more as one file where `media` keeps attachment rows.
+ * A throw falls back to `pastePlain` only while the document is unchanged: after a change it would paste twice.
  */
 export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, media: AttachmentMedia | undefined, maxLines: number) => {
   const before = editor.prosemirrorState.doc;
@@ -171,7 +168,7 @@ export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext
     const content = classifyPaste(data);
     if (content.type === 'internal' || content.type === 'none') return defaultPasteHandler();
 
-    // Text past the room left goes in as a file where one fits: inline, the document guard refuses it. `insertFiles` checks the real file's room again
+    // Text past the room goes in as a file: the document guard refuses it inline. `insertFiles` rechecks the real file.
     const room = documentRoom(editor);
     const text = content.type === 'table' ? content.rows.flat().join('') : content.text;
     const pastLimits = text.replace(/\s+/g, '').length > room || addedLines(editor, content, maxLines) > maxLines;

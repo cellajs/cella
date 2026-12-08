@@ -96,7 +96,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
     },
     onSuccess: (answer, { organizationId, rows }) => {
       const rejected = new Set(answer?.rejectedIds);
-      // A replayed create or a list read may have put a row back while the delete waited, and its own echo fetches nothing.
+      // A replayed create or a list read may restore a row while the delete waits; the delete's echo fetches nothing.
       removeDeletedRows(
         entityType,
         organizationId,
@@ -112,7 +112,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
       toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: rows.length }));
     },
     onSettled: (answer, error, { organizationId }) => {
-      // A row put back is as the delete held it: remote changes were kept from the cache while it was pending.
+      // A restored row is as the delete held it: remote changes did not reach the cache while the delete was pending.
       if (error || answer?.rejectedIds?.length) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },
   };

@@ -29,7 +29,6 @@ import { Button } from '~/modules/ui/button';
 import { userStore, useUserStore } from '~/modules/user/user-store';
 import { queryClient } from '~/query/query-client';
 
-// Warn after this delay that the backend is slow to answer.
 const healthSlowMs = 5000;
 
 export function AuthenticatePage() {
@@ -70,8 +69,7 @@ export function AuthenticatePage() {
   const alternativesStep = step === 'checkEmail' && !appConfig.has.selfRegistration ? 'signIn' : step;
   const oauth = useOAuthAlternatives(alternativesStep);
 
-  // Opened offline, the guard could not ask whether the browser holds a session: back online it asks, and leaves as the
-  // guard would. The first request after a reconnect can fail with the network still changing; a 401 is an answer.
+  // Opened offline, the guard missed the session check: it runs on reconnect, with retries while the network settles.
   useEffect(() => {
     if (tokenId) return;
     return onlineManager.subscribe((online) => {
@@ -86,17 +84,15 @@ export function AuthenticatePage() {
   }, [tokenId, redirect]);
 
   useEffect(() => {
-    // The link-sent and waitlist steps stay until the visitor leaves them.
     if (step === 'magicLinkSent' || step === 'waitlist') return;
 
     if (lastUser?.email && !tokenId) return setStep('signIn', lastUser.email);
 
-    // An invitation pins the flow to its own step, unless the visitor chose to answer it with another account.
     if (!tokenData?.email || inviteOtherAccount) return;
     setStep('invitation', tokenData.email);
   }, [tokenData, lastUser, step, inviteOtherAccount]);
 
-  // Signed in, but the token is spent, expired or not a membership invitation: nothing to confirm, so leave the auth pages.
+  // Signed in, but the token is spent, expired or no membership invitation: nothing to confirm.
   const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData?.invitationId;
   useEffect(() => {
     if (!nothingToConfirm) return;
@@ -119,10 +115,9 @@ export function AuthenticatePage() {
     );
   }
 
-  // Signed in and holding a membership invitation: the confirm step accepts it as this account.
   if (signedInUser && tokenData?.invitationId) return <AcceptInvitationStep tokenData={tokenData} user={signedInUser} />;
 
-  // The steps that sign in or up; the invitation step lays out its own ways in.
+  // The invitation step lays out its own ways in.
   const isSigningIn = ['checkEmail', 'signIn'].includes(step);
   const invitation = inviteOtherAccount ? tokenData?.invitation : undefined;
 

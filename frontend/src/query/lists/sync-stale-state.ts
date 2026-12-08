@@ -1,4 +1,4 @@
-/** StaleTime while the sync engine owns freshness: Infinity, since `'static'` would also ignore the invalidations catchup reconciles with. */
+/** Infinity: `'static'` would also ignore the invalidations catchup reconciles with. */
 const syncTrustedStaleTime = Number.POSITIVE_INFINITY;
 
 const syncFallbackStaleTime = 5 * 60 * 1000;

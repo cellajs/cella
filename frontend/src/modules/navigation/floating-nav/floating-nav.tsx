@@ -7,7 +7,7 @@ import { useNavigationStore } from '~/modules/navigation/navigation-store';
 
 interface FloatingNavProps {
   items: FloatingNavItem[];
-  /** A change shows the buttons again, e.g. a page key or sidebar state. */
+  /** A change shows the buttons again. */
   resetTrigger?: unknown;
 }
 
@@ -23,9 +23,8 @@ export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
     if (resetTrigger !== undefined) reset();
   }, [resetTrigger, reset]);
 
-  // Hold a labelled button on screen while its label collapses, so the text animates out before the button drops away.
-  // Decided in render from the values before: a scroll down from the top collapses the label and hides the buttons at
-  // once, and a label that expanded off-screen never flashes its button.
+  // A scroll down from the top collapses the label and hides the buttons at once: hold the button until the text goes.
+  // A label that expanded off-screen never flashes its button: the hold starts only if the buttons showed before.
   const hasExpandedLabel = items.some((item) => item.label && item.labelVisible);
   const [previous, setPrevious] = useState({ hasExpandedLabel, showButtons });
   const [isLabelCollapsing, setIsLabelCollapsing] = useState(false);
@@ -42,7 +41,7 @@ export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
 
   const isActive = isMobile && items.some((item) => item.visible !== false);
 
-  // The active flag reaches CSS through the body class (app-layout, menu sheet header) and React through the store (bottom bar)
+  // CSS reads `isActive` through the body class, React through the store
   useBodyClass({ 'floating-nav': isActive });
   useEffect(() => {
     setFloatingNavActive(isActive);

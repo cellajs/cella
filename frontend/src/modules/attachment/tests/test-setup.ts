@@ -1,6 +1,5 @@
 import type { DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
 
-/** Shared mock appConfig for attachment tests */
 export const mockAttachmentAppConfig = {
   slug: 'test',
   localBlobStorage: {
@@ -16,12 +15,10 @@ export const mockAttachmentAppConfig = {
   },
 };
 
-/** Factory for DownloadQueueEntry test data */
 export function makeQueueEntry(overrides: Partial<DownloadQueueEntry> = {}): DownloadQueueEntry {
   return { id: 'att-1', organizationId: 'org-1', priority: 1, status: 'pending', queuedAt: new Date(), attempts: 0, ...overrides };
 }
 
-/** Factory for attachment-like objects */
 export function makeAttachment(overrides: Record<string, unknown> = {}) {
   return {
     id: 'att-1',

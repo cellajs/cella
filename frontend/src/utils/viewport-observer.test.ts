@@ -12,7 +12,7 @@ const flushFrames = () => {
 describe('initViewportObserver', () => {
   it('ignores browser chrome lag below keyboard size', () => {
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
-    // A visual viewport the test resizes; `innerHeight` stays at jsdom's 768.
+    // `innerHeight` stays at jsdom's 768.
     const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
     vi.stubGlobal('visualViewport', viewport);
     initViewportObserver();

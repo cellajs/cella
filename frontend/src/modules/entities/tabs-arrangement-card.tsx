@@ -23,7 +23,7 @@ import { tw } from '~/utils/tw';
 
 interface TabRow {
   id: string;
-  /** Translated, so module-scope renderers can use it. */
+  /** Translated: module-scope renderers use it as is. */
   name: string;
   /** Translated; absent when the tab declares none. */
   description?: string;
@@ -31,30 +31,27 @@ interface TabRow {
   locked?: boolean;
   /** Switched on: a declared tab by the row's own hidden ids, an LTI tool's tab by its resource link. */
   visible: boolean;
-  /** A declared tab a channel above hides: it stays off and its switch is disabled, whatever the row's own ids say. */
+  /** Hidden by a channel above: the switch stays off and disabled, even when the row's own ids show the tab. */
   hiddenAbove?: boolean;
-  /** An LTI tool's tab: its switch places it and switches it on and off, and the channel's hidden ids never name it. */
+  /** An LTI tool's tab; the channel's hidden ids never name it. */
   lti?: LtiTabRow;
 }
 
 type ChannelTabsSlot = `${ChannelEntityType}.tabs`;
 
-/** An LTI tool never placed in the channel: its row lists after the others and takes no place in the stored order. */
+/** An LTI tool never placed in the channel; its row lists last and stays out of the stored order. */
 const isUnplaced = (row: TabRow) => !!row.lti && !row.lti.tab.resourceLink;
 
-// Content stays on the row's first line, so nothing shifts while a description unfolds
+// Content stays on the row's first line: nothing shifts while a description unfolds
 const firstLineCellClass = tw('grid grid-rows-(--rdg-row-height) content-start justify-center');
 
 const renderRowDragPreview = (row: TabRow) => <RowDragPreview name={row.name} />;
 
 interface TabsArrangementCardProps {
   entity: EnrichedChannel & ArrangedChannel & { toolsConfig: ToolsConfig };
-  /**
-   * The tabs slot it arranges, the entity's own by default: the tabs of the layout route that declares it as `tabsSlot`.
-   * A slot of a channel type below the entity arranges the tabs of every row of that type inside it.
-   */
+  /** A slot of a channel type below the entity arranges the tabs of every row of that type inside it. */
   slot?: ChannelTabsSlot;
-  /** Writes the arrangement and returns the write's promise, such as a `mutateAsync`, which reports its own failure. */
+  /** Returns the write's promise; the write reports its own failure. */
   onPersist: (toolsConfig: ToolsConfig) => Promise<unknown>;
 }
 
@@ -64,17 +61,13 @@ interface ResolvedCardProps extends Omit<TabsArrangementCardProps, 'slot'> {
   routeId: string;
 }
 
-/**
- * Orders and hides the tabs of a channel's slot in its `toolsConfig`, listed ungated so the viewer's grants hide none,
- * and in its own slot places and switches the tabs of the tenant's LTI tools among them; UI only, never authorization.
- * A tab a channel above hides shows off, and the card stores only the row's own hidden ids.
- */
+/** UI only, never authorization: lists the tabs ungated and stores only the row's own hidden ids. */
 export function TabsArrangementCard(props: TabsArrangementCardProps) {
   const slot = props.slot ?? `${props.entity.entityType}.tabs`;
   const routeId = getTabsRouteId(slot) ?? '';
-  // The card places LTI tabs only on a layout with a `$tool` route, and only in its own slot: a row below places its own
+  // Places LTI tabs only in the entity's own slot on a layout with a `$tool` route: a row below places its own
   const placesLtiTabs = appConfig.has.ltiPlatform && slot === `${props.entity.entityType}.tabs` && hostsDataTabs(routeId);
-  // Without LTI rows the card cannot tell a stored LTI tab id from a stale one: a write keeps them all
+  // Without LTI rows the card cannot tell a stored LTI tab id from a stale one: a write keeps every stored id
   return placesLtiTabs ? (
     <LtiTabsArrangement {...props} slot={slot} routeId={routeId} />
   ) : (
@@ -100,7 +93,7 @@ function LtiTabsArrangement(props: ResolvedCardProps) {
 }
 
 interface TabsArrangementProps extends ResolvedCardProps {
-  /** The LTI tools' rows, and whether they were read: until then, a write keeps the stored ids the card does not show. */
+  /** Until `read`, a write keeps the stored ids the card does not show. */
   lti: { rows: LtiTabRow[]; read: boolean };
   children?: ReactNode;
 }
@@ -110,14 +103,13 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
   const isMobile = useBreakpointBelow('sm');
   const hiddenAboveIdPrefix = useId();
 
-  // A slot of a type below the entity, such as an organization's arrangement of every project's tabs
   const typeBelow = slot === `${entity.entityType}.tabs` ? undefined : appConfig.channelEntityTypes.find((type) => slot === `${type}.tabs`);
   const slotConfig = entity.toolsConfig[slot];
   const inherited = entity.included?.inheritedToolsConfig?.[slot];
   const hidden = new Set(slotConfig?.hidden ?? []);
   const hiddenAboveIds = new Set(inherited?.hidden ?? []);
 
-  // Draft order applied at drop time so the reorder does not wait on the mutation round-trip. A new persisted order drops it.
+  // Draft order applies at drop time: the reorder does not wait on the mutation round-trip.
   const persistedOrderKey = (slotConfig?.order ?? []).join();
   const [draft, setDraft] = useState<{ order: string[]; persistedOrderKey: string } | null>(null);
   const draftOrder = draft?.persistedOrderKey === persistedOrderKey ? draft.order : null;
@@ -158,7 +150,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
 
   const hiddenAboveId = (row: TabRow) => `${hiddenAboveIdPrefix}-${row.id}`;
 
-  // The ids a write stores: never an LTI tool's that is not placed
+  // A write never stores the id of an unplaced LTI tool
   const orderOf = (ids: string[]) => {
     const stored = ids.filter((id) => !rows.some((row) => row.id === id && isUnplaced(row)));
     return lti.read ? stored : keepUnshownIds(slotConfig?.order ?? [], stored);
@@ -185,7 +177,6 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
     reorder(ids);
   };
 
-  // The same reorder one place at a time, from the grip's arrow keys or its menu
   const moveRow = (fromIdx: number, step: -1 | 1) => {
     if (fromIdx + step >= movable) return;
     const ids = rows.map((row) => row.id);
@@ -211,9 +202,9 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
       key: 'label',
       name: t('c:resource_name', { resource: t('c:tab') }),
       minWidth: isMobile ? 132 : 160,
-      // Rows take their height from this cell, so a description wraps where a fixed row would truncate it
+      // Rows take their height from this cell: a description wraps where a fixed row would truncate it
       wrapText: true,
-      // 1.5rem is the help toggle's height: the name stays where a centred row has it as the description unfolds
+      // 1.5rem is the help toggle's height: the name keeps its centred place while the description unfolds
       cellClass: (row) =>
         cn('flex-col items-stretch justify-center py-2', row.description && 'justify-start pt-[calc((var(--rdg-row-height)-1.5rem)/2)] pb-3'),
       renderCell: ({ row, tabIndex }) => {

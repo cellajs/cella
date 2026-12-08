@@ -7,7 +7,7 @@ import type { QueryMeta } from '~/query/query-meta';
 import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
 import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
-// Lazy import breaks the cycle query-client -> on-error -> end-session -> query-client; a static import makes HMR re-evaluation hit a TDZ error on `onError`.
+// A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
   import('~/query/on-error').then(({ onError }) => onError(error, meta));
 
@@ -17,23 +17,18 @@ onReadsHeld((heldMs) => {
   void handleError(refusal, undefined);
 });
 
-/** How long a query counts as fresh while online. */
 export const defaultStaleTime = 30 * 1000;
-/** Offline, no query goes stale by age; `Infinity` and not `'static'`, so an invalidated query still refetches. */
+/** Not `'static'`: an invalidated query still refetches. */
 const offlineStaleTime = Number.POSITIVE_INFINITY;
 const defaultGcTime = 7 * 24 * 60 * 60 * 1000;
 
-/** Sets `replayed` on the stx of a mutation's variables. */
 function flagReplay(variables: unknown): void {
   if (isRecord(variables) && isRecord(variables.stx)) variables.stx.replayed = true;
 }
 
 /**
- * Flags a mutation as a replay when it pauses offline or is restored paused from the persisted cache, and, through
- * `applyOnlineState`, when the device goes offline while it waits: the request its `mutationFn` sends on resume is
- * arbitrated by intent time and retried through a gateway's outage. A live edit that waits online behind another of
- * its scope stays unflagged, so the server orders it by arrival. The flag is part of the variables, so it persists
- * with the mutation and no module sets it.
+ * A replay is arbitrated by intent time and retried through a gateway's outage.
+ * An edit that waits online behind another of its scope stays unflagged: the server orders it by arrival.
  */
 function flagReplays(client: QueryClient): void {
   client.getMutationCache().subscribe((event) => {
@@ -51,7 +46,7 @@ function retryReplays(client: QueryClient): void {
   });
 }
 
-/** The app's one query client, kept across HMR so the cache survives a module update. */
+/** Kept across HMR: the cache survives a module update. */
 export const queryClient: QueryClient =
   import.meta.hot?.data?.queryClient ??
   new QueryClient({
@@ -74,7 +69,7 @@ export const queryClient: QueryClient =
         retry: false,
       },
       mutations: {
-        // Connectivity failures reach an offline retry boundary and persist for replay; server errors do not retry, so the toast and rollback run at once.
+        // A connectivity failure persists for replay; a server error toasts and rolls back at once, without a retry.
         networkMode: 'offlineFirst',
         retry: mutationRetry,
         retryDelay: mutationRetryDelay,
@@ -82,11 +77,7 @@ export const queryClient: QueryClient =
     },
   });
 
-/**
- * Offline, every mutation waiting to run becomes a replay. Back online, every query but the synced product ones is marked
- * and the mounted ones refetch in the background: a product list is the sync engine's, whose catchup fetches what a
- * dropped stream missed.
- */
+/** Back online, product lists are left to the sync engine: its catchup fetches what a dropped stream missed. */
 function applyOnlineState(online: boolean): void {
   console.info(`[Offline] Network: ${online ? 'online' : 'offline'}`);
   if (online) {
@@ -101,7 +92,7 @@ if (!import.meta.hot?.data?.listenersAttached) {
   flagReplays(queryClient);
   retryReplays(queryClient);
   onlineManager.subscribe(applyOnlineState);
-  // The onlineManager starts online, then follows the browser's online and offline events: seed it with what the browser reports now.
+  // `onlineManager` starts online before any browser event: seed it with what the browser reports now.
   onlineManager.setOnline(navigator.onLine);
 }
 

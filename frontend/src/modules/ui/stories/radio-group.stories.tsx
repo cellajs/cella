@@ -3,10 +3,7 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 import { Label } from '~/modules/ui/label';
 import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
 
-/**
- * A set of checkable buttons, known as radio buttons, where no more than one of
- * the buttons can be checked at a time.
- */
+/** A set of radio buttons, of which at most one is checked at a time. */
 const meta = {
   title: 'ui/RadioGroup',
   component: RadioGroup,
@@ -29,7 +26,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the radio group. */
 export const Default: Story = {};
 
 export const ShouldToggleRadio: Story = {

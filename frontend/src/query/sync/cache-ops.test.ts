@@ -2,9 +2,7 @@ import '~/query/tests/query-client-env';
 import type { ProductEntityType } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Synthetic sub-org hierarchy as a real builder instance: 'task' is a product homed at the
-// `project` channel so home-list placement (deepest non-null ancestor) is exercised; base
-// cella only has org-homed attachments. 'comment' is an org-homed product listed per `itemId`.
+// 'task' is homed at a `project` channel to exercise home-list placement; the template only has org-homed attachments.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -83,7 +81,6 @@ describe('realtime cache ops', () => {
     const ids = (key: readonly unknown[]) => queryClient.getQueryData<{ results: { id: string }[] }>(key)?.results.map((item) => item.id);
     expect(ids(keys.list.home('org-1', 'project-1'))).toEqual(['task-1']);
     expect(ids(keys.list.home('org-1'))).toEqual(['task-2']);
-    // A sibling channel's list holds rows homed elsewhere: no splice.
     expect(ids(keys.list.home('org-1', 'project-2'))).toEqual([]);
   });
 
@@ -143,8 +140,7 @@ describe('realtime cache ops', () => {
     expect(queryClient.getQueryState(filteredKey)?.isInvalidated).toBe(false);
   });
 
-  // The caller invalidates and leaves the cursor where it was: a cut-short range, or an ordinary page from a server that
-  // ignored the range (no deleted rows), would move it past rows this client never received.
+  // The caller invalidates and keeps its cursor: a cut-short or ignored range would move it past rows never received.
   const renamed = (id: string, seq: number) => ({ id, organizationId: 'org-1', name: 'renamed', seq });
   it.each([
     [
@@ -215,7 +211,6 @@ describe('filtered list refetch for a new row', () => {
   const newComment = { id: 'comment-2', organizationId: 'org-1', itemId: 'item-1' };
   const listKey = (filters: Record<string, unknown>) => [...commentKeys.list.org('org-1'), filters];
 
-  // Comment lists are declared to hold only rows whose itemId equals the filter's.
   function registerComments(items: { id: string; organizationId: string; itemId?: string }[]) {
     registerEntityQueryKeys(commentKeys, async () => ({ results: items, totalSize: items.length }));
     registerEqualityFilterKeys(comment, ['itemId']);
@@ -250,7 +245,7 @@ describe('filtered list refetch for a new row', () => {
     expect(isInvalidated(lists.otherItemSorted)).toBe(false);
     expect(isInvalidated(lists.sameItem)).toBe(true);
     expect(isInvalidated({ itemId: 'item-3' })).toBe(true);
-    // Filters combine with AND: another item rules the row out whatever the search or other filters say
+    // Filters combine with AND: a list of another item excludes the row despite a search or another filter.
     expect(isInvalidated(lists.otherItemSearch)).toBe(false);
     expect(isInvalidated(lists.otherItemUndeclared)).toBe(false);
     expect(isInvalidated(lists.sameItemSearch)).toBe(true);

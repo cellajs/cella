@@ -22,7 +22,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the popover. */
 export const Default: Story = {};
 
 export const ShouldOpenClose: Story = {

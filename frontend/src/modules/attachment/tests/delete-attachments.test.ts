@@ -11,7 +11,7 @@ const { shown, mutation } = vi.hoisted(() => ({
 }));
 
 vi.mock('~/modules/attachment/query', () => ({ useAttachmentDeleteMutation: () => mutation }));
-// The buttons are left out: the test presses delete by calling the handler the form was given.
+// The mock renders no buttons: the test presses delete through the form's `onDelete`.
 vi.mock('~/modules/common/delete-form', () => ({
   DeleteForm: (props: DeleteFormProps) => {
     shown.form = props;

@@ -4,13 +4,10 @@ import type { MediaPlayerProps } from '~/modules/attachment/render/attachment-re
 import { Spinner } from '~/modules/common/spinner';
 import { cn } from '~/utils/cn';
 
-/** The largest text file the viewer shows; a larger one is left to the download. */
+/** A text file past this size is left to the download. */
 const maxTextBytes = 512 * 1024;
 
-/**
- * A text file as text: plain text, Markdown, CSV, JSON. Throws for a file it cannot read and for one past
- * `maxTextBytes`, which the viewer's error boundary answers with the download.
- */
+/** Throws when the file is unreadable or past `maxTextBytes`; the viewer's error boundary offers the download. */
 export function RenderText({ src, className }: MediaPlayerProps) {
   const [loaded, setLoaded] = useState<{ src: string; text: string | null } | null>(null);
 

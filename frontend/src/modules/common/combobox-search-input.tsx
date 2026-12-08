@@ -5,18 +5,17 @@ import { cn } from '~/utils/cn';
 
 interface ComboboxSearchInputProps extends Omit<ComboboxPrimitive.Input.Props, 'value' | 'size'> {
   value: string;
-  /** Brightens the search icon; a field with chips sets it. */
+  /** Brightens the search icon. */
   hasSearch?: boolean;
-  /** `lg` draws the search icon at size-5, for a field with large text. */
+  /** `lg` draws the search icon at size-5. */
   size?: 'default' | 'lg';
   wrapClassName?: string;
   isSearching?: boolean;
   spinnerDelay?: number;
-  /** Draws the placeholder cut short with an ellipsis, which a focused input's own placeholder never gets. */
+  /** Truncates the placeholder with an ellipsis, which a focused input's native placeholder never gets. */
   truncatePlaceholder?: boolean;
 }
 
-/** Search-styled combobox input for the command palette and dropdowner. */
 export function ComboboxSearchInput({
   className,
   size = 'default',
@@ -31,7 +30,7 @@ export function ComboboxSearchInput({
   ...props
 }: ComboboxSearchInputProps) {
   const inputClassName = cn(
-    // text-md is at least 16px on phones: iOS zooms into a focused field below that.
+    // text-md is at least 16px on phones: iOS zooms into a focused field with smaller text.
     'text-md placeholder:text-faint-foreground flex h-10 w-full rounded-md bg-transparent py-3 outline-hidden disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm [&::-webkit-search-cancel-button]:hidden',
     className,
   );
@@ -66,7 +65,6 @@ export function ComboboxSearchInput({
       {truncatePlaceholder ? (
         <div className="relative flex min-w-0 flex-1 items-center">
           {input}
-          {/* The input's own classes, so the text sits where its placeholder would */}
           {!value && (
             <span aria-hidden="true" className={cn(inputClassName, 'text-faint-foreground pointer-events-none absolute inset-0 block truncate')}>
               {placeholder}

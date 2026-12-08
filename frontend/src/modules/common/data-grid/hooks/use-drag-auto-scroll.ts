@@ -2,7 +2,7 @@ import { autoScrollForElements, autoScrollWindowForElements } from '@atlaskit/pr
 import { type RefObject, useEffect } from 'react';
 import { getScrollParent } from '~/utils/scroll-parent';
 
-/** Auto-scrolls the grid's vertical scroll parent or the window during a drag; `.rdg` itself scrolls only horizontally. */
+/** Auto-scrolls the grid's scroll parent or the window during a drag: `.rdg` scrolls only horizontally. */
 export function useDragAutoScroll(gridRef: RefObject<HTMLDivElement | null>, enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;

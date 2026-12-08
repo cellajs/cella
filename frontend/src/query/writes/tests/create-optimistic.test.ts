@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { getSchemaDefaults } from '~/query/writes/create-optimistic';
 
-/**
- * The default walker reads zod's `def` payloads, whose field names are the library's to change.
- * One schema holds every node the walker reads, so a zod upgrade that renames a payload field fails
- * here. A silent failure would degrade every optimistic entity to nulls.
- */
+/** A zod upgrade that renames a `def` field the walker reads would default every optimistic entity to null. */
 describe('getSchemaDefaults', () => {
   it('defaults every zod node the walker reads', () => {
     const defaults: Record<string, unknown> = getSchemaDefaults(

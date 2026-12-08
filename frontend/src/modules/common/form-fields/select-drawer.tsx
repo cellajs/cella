@@ -4,10 +4,9 @@ import { Button } from '~/modules/ui/button';
 import { Drawer, DrawerContent, DrawerHeader, DrawerLead, DrawerRowGroup, DrawerTitle } from '~/modules/ui/drawer';
 import { cn } from '~/utils/cn';
 
-/** `group` heads the option's group; consecutive options with one heading form a group. */
+/** Consecutive options with the same `group` share one heading. */
 export type SelectDrawerOption<TValue extends string> = { value: TValue; label: ReactNode; group?: string };
 
-/** Consecutive options under one heading, in their given order. */
 export function groupRuns<TOption extends { group?: string }>(options: readonly TOption[]) {
   const runs: { group?: string; options: TOption[] }[] = [];
   for (const option of options) {
@@ -24,7 +23,6 @@ interface SelectDrawerRowsProps<TValue extends string> {
   onSelect: (value: TValue) => void;
 }
 
-/** Option rows on a bottom sheet, a check on each selected one: the rows of a single or multiple select below `sm`. */
 export function SelectDrawerRows<TValue extends string>({ options, selected, onSelect }: SelectDrawerRowsProps<TValue>) {
   const rows = (runOptions: readonly SelectDrawerOption<TValue>[]) =>
     runOptions.map((option) => {
@@ -59,12 +57,12 @@ interface SelectDrawerProps<TValue extends string> extends Pick<SelectDrawerRows
   title: ReactNode;
   /** Names the sheet for screen readers only. */
   titleHidden?: boolean;
-  /** Names what the choice applies to, such as a table row, in place of the visible title. */
+  /** Names what the choice applies to, in place of the visible title. */
   lead?: ReactNode;
   value: TValue | undefined;
 }
 
-/** A single select as a bottom sheet; the caller closes it on select. */
+/** The caller closes the sheet on select. */
 export function SelectDrawer<TValue extends string>({
   open,
   onOpenChange,
@@ -83,7 +81,7 @@ export function SelectDrawer<TValue extends string>({
         <DrawerHeader className={cn(!headerShown && 'sr-only')}>
           <DrawerTitle>{title}</DrawerTitle>
         </DrawerHeader>
-        {/* The dropdowner drawer's inset, so a select sheet and a menu sheet start their rows at one height */}
+        {/* Matches the dropdowner drawer's inset: a select sheet and a menu sheet start their rows at one height */}
         <div className="flex flex-col gap-2 p-4 pb-[calc(1rem+var(--bottom-inset))]">
           {lead && <DrawerLead className="line-clamp-2">{lead}</DrawerLead>}
           <SelectDrawerRows options={options} selected={value === undefined ? [] : [value]} onSelect={onSelect} />

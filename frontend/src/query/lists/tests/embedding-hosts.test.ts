@@ -3,8 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RowBase } from '~/query/lists/types';
 
-// Synthetic app: 'label' is a product embedded on the 'task' product, both homed at 'project'.
-// Base cella configures no embeddings, so the relationship only exists in this file's mock.
+// Synthetic app with an embedding: the template configures none.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -39,7 +38,7 @@ const { productDeleteOptions } = await import('~/query/writes/product-delete');
 const { removeCreatedRows, writeCreatedRows } = await import('~/query/writes/product-create');
 const { createStxForDelete } = await import('~/query/writes/stx');
 
-// The synthetic 'label' and 'task' types exist only in this file's shared mock, hence the casts.
+// The synthetic 'label' and 'task' types exist only in this file's mock of `shared`, hence the casts.
 const labelType = 'label' as ProductEntityType;
 const taskType = 'task' as ProductEntityType;
 const org = 'org-1';

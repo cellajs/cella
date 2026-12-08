@@ -3,10 +3,10 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { ApiError } from '~/lib/api';
 import type { ColumnOrColumnGroup as GridColumnOrColumnGroup } from '~/modules/common/data-grid';
 
-/** Grid columns narrowed to keyed entries for table chrome; the grid filters hidden entries. */
+/** Grid columns with a required `key`; the grid filters out hidden entries. */
 export type ColumnOrColumnGroup<TData> = GridColumnOrColumnGroup<TData> & {
   key: string;
-  /** The cell a CSV export writes; without it the export writes the row field named by the key. */
+  /** The CSV cell; without it the export writes the row field named by `key`. */
   exportValue?: (row: TData) => string | number | null | undefined;
 };
 

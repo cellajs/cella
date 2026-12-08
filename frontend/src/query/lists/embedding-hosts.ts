@@ -8,7 +8,7 @@ import { forEachListQuery, mapListRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
-/** Patch stale embedded-product references across every host column productEmbeddings declares for the changed product. */
+/** Patches stale embedded references in every host column that `productEmbeddings` declares for this product. */
 export function patchEmbeddingHosts(hint: NonNullable<StreamChange['propagation']>): void {
   const { embeddedProductType, update, remove } = hint;
   const embeddings = appConfig.productEmbeddings.filter((embedding) => embedding.embeddedProductType === embeddedProductType);
@@ -27,7 +27,6 @@ export function patchEmbeddingHosts(hint: NonNullable<StreamChange['propagation'
   for (const { hostProductType, hostColumn } of embeddings) patchHostCaches(hostProductType, hostColumn, updateSet, removeSet, freshEmbedded);
 }
 
-/** Patch one host product's cached lists and details for a single embedded column. */
 function patchHostCaches(
   hostProductType: ProductEntityType,
   hostColumn: string,
@@ -74,7 +73,6 @@ export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType,
   }
 }
 
-/** Patch an array of host items, returning the same reference if no changes. */
 function patchItems(
   items: RowBase[],
   hostColumn: string,
@@ -91,13 +89,13 @@ function patchItems(
   return mutated ? result : items;
 }
 
-/** A fresh embedded copy replaces a cached one without a stamp or with an older one. Same age or older keeps the cached copy, so a concurrent edit is not undone. */
+/** A cached copy of the same age stays: replacing it could undo a concurrent edit. */
 function isFresher(cached: { updatedAt?: string }, fresh: RowBase): boolean {
   const freshUpdatedAt = asRecord(fresh).updatedAt;
   return !cached.updatedAt || (!!freshUpdatedAt && freshUpdatedAt > cached.updatedAt);
 }
 
-/** Patch a single host product's embedded column. Returns same reference if unchanged. */
+/** Returns `host` itself when nothing changes. */
 function patchSingleHost(
   host: RowBase,
   hostColumn: string,
@@ -108,7 +106,7 @@ function patchSingleHost(
   const record = asRecord(host);
   const embedded = record[hostColumn];
 
-  // Plain id-array column: only removals are patchable, updates carry no embedded copy to refresh.
+  // An id-array column holds no copy to refresh: only a removal patches it.
   if (Array.isArray(embedded) && embedded.every((item) => typeof item === 'string')) {
     const ids: string[] = embedded;
     if (!ids.some((id) => removeSet.has(id))) return host;
@@ -129,7 +127,7 @@ function patchSingleHost(
         return fresh;
       });
 
-    // Every copy kept returns the host itself: a rewrite would mark its query fresh with unchanged data
+    // With nothing changed, the host itself returns: a rewrite would mark its query fresh with unchanged data.
     if (!replaced && patched.length === embedded.length) return host;
     return { ...host, [hostColumn]: patched };
   }

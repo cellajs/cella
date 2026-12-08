@@ -5,13 +5,10 @@ import type { TKey } from '~/lib/i18n-locales';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { DrawerLeadContext } from '~/modules/ui/drawer';
 
-// A confirmation spells out this many names and counts the rest, so a large selection keeps its question short
+// Names past this many are counted: a large selection keeps its question short
 const maxListedNames = 3;
 
-/**
- * The first three names and a count of the rest, as list parts: "a, b, c, and 37 more". `t` and `language` come from the
- * render, so the React Compiler's memo of the list follows a language change; the i18n singleton is invisible to it.
- */
+/** Takes `t` and `language` from the render: the React Compiler's memo cannot see the i18n singleton's language. */
 function listParts(names: string[], t: TFunction, language: string | undefined) {
   const listed = names.slice(0, maxListedNames);
   const rest = names.length - listed.length;
@@ -21,7 +18,6 @@ function listParts(names: string[], t: TFunction, language: string | undefined) 
 
 type ListParts = ReturnType<typeof listParts>;
 
-/** A name on one line, cut in the middle when it overflows the line. In a drawer's lead it wraps with the sentence. */
 function CutName({ text }: { text: string }) {
   // A box that cannot wrap moves to the next line whole when the words before it leave too little room
   if (use(DrawerLeadContext)) return <strong className="text-foreground font-semibold wrap-break-word">{text}</strong>;
@@ -37,12 +33,11 @@ function CutName({ text }: { text: string }) {
 interface StrongProps {
   /** Keyed by a list's interpolated text. */
   lists: Map<string, ListParts>;
-  /** The interpolated `name`. */
   name?: string;
   children?: ReactNode;
 }
 
-/** Marks what the sentence names; a list of names marks each one apart, so the list wraps between names. */
+/** A list of names marks each name apart: the list wraps between names. */
 function Strong({ lists, name, children }: StrongProps) {
   const nodes = Children.toArray(children);
   const text = nodes.every((node) => typeof node === 'string') ? nodes.join('') : undefined;
@@ -66,10 +61,7 @@ interface NamedTextProps {
   values?: Record<string, string | number | string[]>;
 }
 
-/**
- * A sentence whose translation marks what it names with `<strong>`. `name` and listed names stay on one line, cut in the
- * middle, except in a drawer's lead, where they wrap; anything else marked keeps to one line while it fits.
- */
+/** `name` and listed names are cut in the middle, except in a drawer's lead, where they wrap. */
 export function NamedText({ i18nKey, name, values = {} }: NamedTextProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;

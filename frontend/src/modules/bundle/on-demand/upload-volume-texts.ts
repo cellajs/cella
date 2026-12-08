@@ -2,10 +2,9 @@ import type { StartBundleVolumeResponse } from 'sdk';
 import type { BundleTextEntry } from 'shared/bundle/entries';
 import { defaultOptions, Upload } from 'tus-js-client';
 
-/** Where one volume's text entries go: the packing job the volume's start created. */
 type VolumeUploadTarget = Pick<StartBundleVolumeResponse, 'tusUrl' | 'assemblyUrl'>;
 
-/** An upload that failed after its attempts; `cause` is the last attempt's error. */
+/** `cause` is the last attempt's error, or the error that refused a target outside Transloadit. */
 export class TextUploadError extends Error {
   path: string;
 
@@ -20,13 +19,13 @@ const parallelUploads = 4;
 const attemptsPerEntry = 3;
 // tus-js-client waits on a request with no answer forever: an attempt without progress for this long starts again
 const stallMs = 30_000;
-// Once every byte is sent, the packer may take a while to answer the last request: that wait is no stall
+// Once every byte is sent, the packer may take a while to answer the last request: that wait does not count as a stall
 const answerMs = 120_000;
 const stallCheckMs = 5_000;
 
 class StalledError extends Error {}
 
-/** Whether a URL the server answered is Transloadit's: the organization's text goes there and nowhere else. */
+/** Whether a URL the server answered is Transloadit's, the only place the organization's text may go. */
 const isPackerUrl = (value: string) => {
   try {
     const { protocol, hostname } = new URL(value);
@@ -36,10 +35,7 @@ const isPackerUrl = (value: string) => {
   }
 };
 
-/**
- * One attempt of one entry. `upload.url` holds the upload it created, which a later attempt resumes: an upload that has
- * all its bytes then completes, and never joins the packing job a second time.
- */
+/** A later attempt resumes `upload.url`: a fully sent upload completes and never joins the packing job twice. */
 function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: AbortSignal, upload: { url: string | null }) {
   return new Promise<void>((resolve, reject) => {
     let lastActivity = Date.now();
@@ -50,7 +46,7 @@ function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: 
       ...(upload.url && { uploadUrl: upload.url }),
       metadata: { assembly_url: target.assemblyUrl, fieldname: 'file', filename: entry.path.split('/').pop() ?? 'file', path: entry.path },
       retryDelays: [1000, 3000, 10_000, 20_000],
-      // Transloadit answers a burst of uploads with 429: that waits and goes again, as a server error does
+      // Transloadit answers a burst of uploads with 429, which retries like a server error
       onShouldRetry: (error, attempt, options) =>
         error.originalResponse?.getStatus() === 429 || !!defaultOptions.onShouldRetry?.(error, attempt, options),
       // Resumed through `uploadUrl` within this run only: a stored fingerprint would outlive the job
@@ -105,10 +101,7 @@ async function uploadEntry(target: VolumeUploadTarget, entry: BundleTextEntry, s
   throw new TextUploadError(entry.path, lastError);
 }
 
-/**
- * Uploads a volume's text entries into its packing job with tus, a few at a time; the first that fails stops the rest.
- * @throws TextUploadError for an entry that failed every attempt or a target outside Transloadit; the signal's reason once it aborts.
- */
+/** @throws TextUploadError for an entry that failed every attempt or a target outside Transloadit. */
 export async function uploadVolumeTexts(
   target: VolumeUploadTarget,
   entries: readonly BundleTextEntry[],

@@ -2,10 +2,10 @@ import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/
 import { reportNetworkFailure } from '~/query/connectivity';
 import { hasStx, isReplayed } from '~/query/writes/mutation-variables';
 
-/** Sized to outlast connectivity probing and reach a TanStack offline boundary, which pauses and persists the mutation before the budget settles. */
+/** Outlasts the connectivity probe: the mutation pauses offline and is persisted before the retries run out. */
 const maxNetworkRetries = 3;
 
-/** Retries only connectivity failures, so offline-first mutations enter the persisted queue. TanStack starts `failureCount` at zero. */
+/** Retries only network failures, for offline-first mutations to enter the persisted queue. */
 export const mutationRetry = (failureCount: number, error: unknown): boolean => isNetworkError(error) && failureCount < maxNetworkRetries;
 
 /**

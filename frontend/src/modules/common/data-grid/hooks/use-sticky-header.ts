@@ -2,11 +2,7 @@ import { type RefObject, useLayoutEffect } from 'react';
 import { stackOffset, stackOffsetCss } from '~/modules/common/sticky-box';
 import { getScrollParent } from '~/utils/scroll-parent';
 
-/**
- * Pins measured header cells with fixed positioning below the sticky stack (the bars `StickyBox` publishes), syncing
- * horizontal offsets in animation frames. Only a grid the window scrolls is pinned: fixed cells measure from the
- * viewport, which is not the pin line of a sheet, drawer or dialog that scrolls its own content.
- */
+/** Pins the header of a window-scrolled grid only: fixed cells measure from the viewport, not a sheet or dialog. */
 export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, headerRowHeight: number, enabled: boolean) {
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -18,7 +14,7 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
     let resizeRafId = 0;
     let resizeSettleTimer = 0;
     let isSticky = false;
-    // Grid bounds of the last horizontal sync: vertical scrolling leaves them unchanged, so it skips the per-cell writes.
+    // Grid bounds at the last horizontal sync; while they hold, vertical scrolling skips the per-cell writes.
     let syncedLeft = Number.NaN;
     let syncedRight = Number.NaN;
     let headerCells: HTMLElement[] = [];
@@ -69,10 +65,9 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
         const w = Number.parseFloat(cell.style.width);
         cell.style.left = `${currentLeft}px`;
 
-        // Hide cells that are fully outside the grid's visible bounds
         const cellRight = currentLeft + w;
         cell.style.visibility = cellRight <= gridLeft || currentLeft >= gridRight ? 'hidden' : '';
-        // A fixed cell the grid's edge cuts is clipped there, as the body's cells are
+        // Clips a fixed cell at the grid's edges, like the body's cells.
         const cutLeft = Math.max(0, gridLeft - currentLeft);
         const cutRight = Math.max(0, cellRight - gridRight);
         cell.style.clipPath = cutLeft || cutRight ? `inset(0 ${cutRight}px 0 ${cutLeft}px)` : '';
@@ -81,7 +76,6 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
       }
     }
 
-    /** Re-measure widths from measuring cells and apply to fixed header cells */
     function syncWidths() {
       if (!isSticky || headerCells.length === 0) return;
       const measuringCells = grid!.querySelectorAll<HTMLElement>('[data-measuring-cell-key]');
@@ -124,7 +118,7 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
       if (!isSticky) return;
       cancelAnimationFrame(resizeRafId);
       resizeRafId = requestAnimationFrame(syncWidths);
-      // Trailing settle: guarantee final sync after resize activity stops
+      // Guarantees a final sync after resizing stops.
       clearTimeout(resizeSettleTimer);
       resizeSettleTimer = window.setTimeout(syncWidths, 150);
     };
@@ -132,10 +126,8 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
     window.addEventListener('scroll', onScrollVertical, { passive: true });
     window.addEventListener('resize', onScrollVertical, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
-    // Track horizontal scroll on the grid itself (it has overflow-x: auto)
     grid.addEventListener('scroll', onScrollHorizontal, { passive: true });
 
-    // Watch measuring cells for width changes (triggered by column resize)
     const resizeObserver = new ResizeObserver(onResize);
     for (const mc of grid.querySelectorAll('[data-measuring-cell-key]')) resizeObserver.observe(mc);
 

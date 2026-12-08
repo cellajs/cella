@@ -33,14 +33,13 @@ export function listRows(data: unknown): unknown[] {
     });
 }
 
-/** Visits every flat or paged list cached under `prefix`. */
 export function forEachListQuery<TItem = RowBase>(prefix: QueryKey, visit: (queryKey: QueryKey, data: ListData<TItem>) => void): void {
   for (const [queryKey, data] of queryClient.getQueriesData({ queryKey: prefix })) {
     if (isListPage<TItem>(data) || isPagedList<TItem>(data)) visit(queryKey, data);
   }
 }
 
-/** Maps items page by page and adds `totalDelta` to every total; a page whose items come back as the same array keeps its object, and so does unchanged data. */
+/** Keeps the page object when `mapItems` returns the same array, and the data object when no page changed. */
 export function mapListRows<TItem>(data: ListData<TItem>, mapItems: (items: TItem[], pageIndex: number) => TItem[], totalDelta = 0): ListData<TItem> {
   if (isListPage<TItem>(data)) {
     const results = mapItems(data.results, 0);

@@ -4,8 +4,7 @@ export function createCellEvent<E extends React.SyntheticEvent<HTMLDivElement>>(
   let defaultPrevented = false;
 
   return Object.create(event, {
-    // React keeps propagation and default state on its own event object: forward these calls to it,
-    // so React and parent handlers see that propagation was stopped or the default was prevented
+    // React keeps propagation and default state on its own event object: these calls must reach it.
     preventDefault: {
       value() {
         event.preventDefault();

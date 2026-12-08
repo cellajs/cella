@@ -16,7 +16,7 @@ interface LocalTabNavProps {
   className?: string;
 }
 
-/** PageTabNav for views without URL state, such as a profile sheet: the same shell, with buttons driven by `activeId`. */
+/** `PageTabNav` for a view without URL state. */
 export function LocalTabNav({ tabs, activeId, onTabChange, title, avatar, className }: LocalTabNavProps) {
   const indicator = useTabIndicator();
   // Scroll-reset target above the bar: inside a sheet the window-scoped useScrollReset() has no effect
@@ -30,7 +30,7 @@ export function LocalTabNav({ tabs, activeId, onTabChange, title, avatar, classN
     }
   };
 
-  // The new tab's ActiveTabMarker scrolls it into view
+  // The new tab's `ActiveTabMarker` scrolls the tab into view
   const select = (id: string) => {
     onTabChange(id);
     scrollToReset();

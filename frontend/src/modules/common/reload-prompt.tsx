@@ -17,19 +17,15 @@ const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, 
 const swUpdateInterval = 15 * 60 * 1000;
 const reloadToastId = 'reload-prompt';
 
-/**
- * Registers the service worker and, when a new version is waiting, shows a persistent toast to reload. The version
- * takes over by itself once no tab is in use.
- */
+/** Registers the service worker and shows a reload toast while a new version waits to take over. */
 export function ReloadPrompt() {
   const { t } = useTranslation();
-  // True once a new version is installed and waits to take over
   const [waiting, setWaiting] = useState(false);
   const isOnline = useOnlineManager();
   const isWriting = useIsMutating({ predicate: (mutation) => !replaysAfterReload(mutation) }) > 0;
 
   useEffect(() => {
-    // The dev server serves no worker (main.tsx unregisters leftovers); a build without the PWA has none.
+    // The dev server serves no worker; main.tsx unregisters leftovers.
     if (!appConfig.has.pwa || import.meta.env.DEV) return;
     const cleanups: (() => void)[] = [];
     let cancelled = false;
@@ -73,8 +69,7 @@ export function ReloadPrompt() {
   useEffect(() => {
     if (!waiting) return;
 
-    // In development, auto-reload on SW update (skip prompt during offline:watch). Offline the reload stays on this
-    // release and would find the worker waiting again: it waits for the connection.
+    // Development reloads without a prompt, once online: an offline reload stays on this release.
     if (appConfig.mode === 'development') {
       if (isOnline) void reloadApp();
       return;

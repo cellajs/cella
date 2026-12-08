@@ -15,15 +15,14 @@ export const authenticateRouteSearchParamsSchema = z.object({
   waitlist: booleanSearchParam,
 });
 
-/** The page the institution's sign-in returns to. */
 export const ssoEntryRouteSearchParamsSchema = z.object({ redirect: redirectSearchSchema });
 
 export const authErrorRouteSearchParamsSchema = z.object({ tokenId: z.string().optional() }).extend(errorSearchSchema.shape);
 
-/** The authorization server's interaction id, carried through sign-in and back. */
+/** `uid` is the authorization server's interaction id. */
 export const consentRouteSearchParamsSchema = z.object({ uid: z.string() });
 
-/** `force` skips the unsaved-work question: the account is gone, so nothing can save. `redirect` names the same-origin page to open once signed out; the about page without one. */
+/** `force`, for an account that is gone, skips the unsaved-work question; `redirect` defaults to the about page. */
 export const signOutRouteSearchParamsSchema = z.object({ force: booleanSearchParam, redirect: z.string().optional() });
 
 /** `provider` names the OAuth provider whose callback sent the person to verify their address. */

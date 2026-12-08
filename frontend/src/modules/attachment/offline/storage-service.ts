@@ -15,11 +15,10 @@ import type { OfflineFilesRules } from '~/modules/attachment/offline/offline-fil
 import type { CustomUppyFile } from '~/modules/common/uploader/types';
 import { getLocalUserDb } from '~/query/local-user-db';
 
-/** A blob the offline budget may drop: a download, or an upload whose file and keys already reached the cloud. */
+/** A download, or an upload whose file and keys already reached the cloud. */
 const isEvictable = (blob: AttachmentBlob) =>
   blob.source === 'download' || (blob.uploadStatus === 'uploaded' && (!blob.cloudKeys || !!blob.keysLinkedAt));
 
-/** The file itself in its stored forms; the thumbnail and preview are the previews a tier keeps apart. */
 const fileVariants = new Set<BlobVariant>(['raw', 'original', 'converted']);
 
 /** Age rank of a blob's attachment, larger is newer. */
@@ -27,7 +26,7 @@ const rankOf = (blob: AttachmentBlob) => blob.attachmentCreatedAt ?? blob.stored
 
 const sumBytes = (blobs: AttachmentBlob[]) => blobs.reduce((total, blob) => total + blob.size, 0);
 
-/** The evictable blobs a tier does not keep, then the oldest attachments' until the rest fits its budget. */
+/** Returns the blobs of variants the tier drops, then the oldest attachments' blobs until the rest fits the budget. */
 function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budget }: OfflineFilesRules): AttachmentBlob[] {
   const keepsVariant = (blob: AttachmentBlob) => (fileVariants.has(blob.variant) ? files : previews);
   const dropped = blobs.filter((blob) => !keepsVariant(blob));
@@ -45,7 +44,7 @@ function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budget }: Off
   return dropped;
 }
 
-// The original falls back to no display variant: a download or "Put in" of one hands out other bytes under its name.
+// `original` never falls back to a display variant: a download or "Put in" would hand out other bytes under its name.
 const fallbackChains: Record<BlobVariant, readonly BlobVariant[]> = {
   thumbnail: ['thumbnail', 'preview', 'original', 'raw'],
   preview: ['preview', 'original', 'raw'],
@@ -55,7 +54,7 @@ const fallbackChains: Record<BlobVariant, readonly BlobVariant[]> = {
 };
 
 class AttachmentStorageService {
-  /** Blob URLs keyed by attachment id + variant; the service revokes them when the attachment's blobs change, so consumers must not. */
+  /** Revoked by this service when the attachment's blobs change. */
   private sharedBlobUrls = new Map<string, string>();
 
   private async getBlobWithVariant(
@@ -84,7 +83,7 @@ class AttachmentStorageService {
     return { url, actualVariant: result.actualVariant };
   }
 
-  /** Cached blob URL, stable until the attachment's blobs change; the service owns revocation. */
+  /** Stable until the attachment's blobs change; the caller never revokes it. */
   async getSharedBlobUrl(attachmentId: string, variant: BlobVariant, useFallback = true): Promise<string | null> {
     const key = `${attachmentId}::${variant}::${useFallback ? 'fb' : 'nf'}`;
     const cached = this.sharedBlobUrls.get(key);
@@ -102,13 +101,13 @@ class AttachmentStorageService {
     return url;
   }
 
-  /** The attachment a shared blob URL of this page shows, where this service made it. */
+  /** The attachment id behind a shared blob URL, or undefined when this service did not make the URL. */
   attachmentOfSharedBlobUrl(url: string): string | undefined {
     for (const [key, shared] of this.sharedBlobUrls) if (shared === url) return key.slice(0, key.indexOf('::'));
     return undefined;
   }
 
-  /** Revoke and drop every cached shared blob URL for an attachment; call whenever its blobs change. */
+  /** Call whenever the attachment's blobs change. */
   private invalidateSharedBlobUrls(attachmentId: string): void {
     const prefix = `${attachmentId}::`;
     for (const [key, url] of this.sharedBlobUrls) {
@@ -153,7 +152,6 @@ class AttachmentStorageService {
     }
   }
 
-  /** Evicts the raw blob once a processed variant is stored. */
   async evictRawBlob(attachmentId: string): Promise<boolean> {
     const rawKey = makeBlobKey(attachmentId, 'raw');
     try {
@@ -186,7 +184,6 @@ class AttachmentStorageService {
     }
   }
 
-  /** Store a blob from Uppy file upload (stores as 'raw' variant). */
   async storeUploadBlob(
     file: CustomUppyFile,
     attachmentId: string,
@@ -229,7 +226,6 @@ class AttachmentStorageService {
     }
   }
 
-  /** Get a blob by composite key (`attachmentId:variant`). */
   private async getBlob(blobKey: string): Promise<AttachmentBlob | undefined> {
     try {
       return await attachmentsDb.blobs.get(blobKey);
@@ -239,7 +235,6 @@ class AttachmentStorageService {
     }
   }
 
-  /** Delete every variant blob of each attachment id. */
   async deleteBlobs(attachmentIds: string[]): Promise<void> {
     try {
       for (const attachmentId of attachmentIds) {
@@ -256,7 +251,6 @@ class AttachmentStorageService {
     try {
       const updates: Partial<AttachmentBlob> = { uploadStatus: status };
 
-      // Every failure bumps the attempt count and schedules the next retry slot, which the upload-service retry selector reads.
       if (status === 'failed') {
         const blob = await attachmentsDb.blobs.get(blobKey);
         if (blob) {
@@ -282,7 +276,7 @@ class AttachmentStorageService {
     }
   }
 
-  /** Marks a blob uploading while it is an upload candidate, in one transaction: false when another upload holds it, another tab's too. */
+  /** Claims an upload candidate atomically: false when another upload, in any tab, holds the blob. */
   async claimUpload(blobKey: string, retryLimit: number): Promise<boolean> {
     const claimed = await attachmentsDb.blobs
       .where('id')
@@ -300,13 +294,11 @@ class AttachmentStorageService {
     await this.updateUploadStatus(blobKey, 'failed', error);
   }
 
-  /** Marks a deferred upload uploaded, keeping its stored keys on the blob until the attachment row has them. */
   async markUploadedWithKeys(blobKey: string, cloudKeys: Attachment['keys'], cloudConvertedContentType: string | null): Promise<void> {
     await attachmentsDb.blobs.update(blobKey, { cloudKeys, cloudConvertedContentType, keysLinkedAt: null, linkAttempts: 0 });
     await this.markUploaded(blobKey);
   }
 
-  /** Uploaded blobs whose attachment row still lacks their keys, while attempts remain. */
   async getUnlinkedUploads(maxAttempts: number): Promise<AttachmentBlob[]> {
     return attachmentsDb.blobs
       .where('uploadStatus')
@@ -323,7 +315,6 @@ class AttachmentStorageService {
     await attachmentsDb.blobs.update(blobKey, { linkAttempts: attempts, lastError: error });
   }
 
-  /** Bytes the evictable blobs take on this device, and the oldest attachment among them; the offline budget reads both. */
   async offlineUsage(): Promise<{ bytes: number; oldestRank: number }> {
     const blobs = (await attachmentsDb.blobs.toArray()).filter(isEvictable);
     return {
@@ -332,10 +323,7 @@ class AttachmentStorageService {
     };
   }
 
-  /**
-   * Bytes the evictable blobs take on this device, per entry of `tiers` the bytes `trimToTier` would drop for it, and
-   * when the newest of them was stored (ms), null while none is.
-   */
+  /** `dropped[i]` is what `trimToTier(tiers[i])` would delete; `lastStoredAt` (ms) is null with no evictable blob. */
   async tierFootprint(tiers: OfflineFilesRules[]): Promise<{ bytes: number; dropped: number[]; lastStoredAt: number | null }> {
     const blobs = (await attachmentsDb.blobs.toArray()).filter(isEvictable);
     return {
@@ -345,7 +333,6 @@ class AttachmentStorageService {
     };
   }
 
-  /** Deletes what `blobsOverTier` picks for these rules. */
   async trimToTier(rules: OfflineFilesRules): Promise<void> {
     const dropped = blobsOverTier((await attachmentsDb.blobs.toArray()).filter(isEvictable), rules);
     if (dropped.length === 0) return;
@@ -356,7 +343,6 @@ class AttachmentStorageService {
   }
 }
 
-/** Stores upload/download blobs and exposes blob URLs for attachment rendering. */
 export const attachmentStorage = new AttachmentStorageService();
 
 /** Drops the stored blobs and download queue rows of attachments that are gone: none is uploaded, linked or downloaded again. */

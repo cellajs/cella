@@ -3,10 +3,9 @@ import i18n from 'i18next';
 import { ApiError, isNetworkError } from '~/lib/api';
 import { isTKey, type TKey } from '~/lib/i18n-locales';
 
-/** What an error page or toast describes: a failed API call, any other thrown error, or nothing at all. */
 type ErrorNoticeError = ApiError | Error | null;
 
-/** What a status means, for an error that has no type and no name of its own, as a proxy's answer has none. */
+/** Titles by status for an error with no type or name of its own, e.g. a proxy's answer. */
 const statusKeys: Partial<Record<number, TKey>> = {
   400: 'error:bad_request_action',
   401: 'error:unauthorized_action',
@@ -15,16 +14,12 @@ const statusKeys: Partial<Record<number, TKey>> = {
   429: 'error:too_many_requests',
 };
 
-/** The `error:` key, when the namespace holds it. */
 const findKey = (key: string): TKey | undefined => {
   const namespaced = `error:${key}`;
   return isTKey(namespaced) ? namespaced : undefined;
 };
 
-/**
- * The keys of the `error` namespace that may describe the error, most specific first. An error names itself; the
- * route's `error` search param names it only when there is none.
- */
+/** Keys of the `error` namespace that may describe the error, most specific first. */
 function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): string[] {
   if (!error) return [errorFromQuery || 'error'];
 
@@ -36,18 +31,17 @@ function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): 
   return error.entityType ? [`resource_${error.type}`, error.type] : [error.type];
 }
 
-/** Title for an error no key describes: the title the server gave it, else what its status means. */
 function getFallbackTitle(error?: ErrorNoticeError): string {
   if (!(error instanceof ApiError)) return error?.name || i18n.t('error:error');
 
-  // An ApiError's name is the server's title; one built without a title carries its type or the class name in its place.
+  // `name` holds the server's title; without a title it holds the error's type or 'ApiError'.
   if (error.name !== 'ApiError' && error.name !== error.type) return error.name;
 
   const statusKey = statusKeys[error.status];
   return i18n.t(statusKey ?? 'error:error');
 }
 
-/** The sentence the error brought along: an ApiError's `detail`. One built without it carries its type, title or status in its place. */
+/** An `ApiError`'s `detail`; empty when its `message` only stands in for a missing `detail`. */
 export function getErrorMessage(error?: ErrorNoticeError): string {
   if (!error) return '';
   if (!(error instanceof ApiError)) return error.message;
@@ -56,20 +50,13 @@ export function getErrorMessage(error?: ErrorNoticeError): string {
   return standIns.includes(error.message) ? '' : error.message;
 }
 
-/**
- * Title and explanation of an error, the same on the error page and in a toast. The title is the translation of the
- * error's type, in its `resource_` form first when the error names an entity type. The message is that key's `.text`
- * sentence, or the sentence the server sent when the key has none; an `info` error always shows the server's sentence.
- * An error no key describes takes the title and detail the server gave it.
- * @param args - The error, or an error type read from the `error` search param after a redirect.
- * @returns `title`, and `message`: empty when it would add nothing to the title.
- */
+/** `errorFromQuery` is the error type a redirect put in the `error` search param. */
 export const getErrorInfo = ({ error, errorFromQuery }: { error?: ErrorNoticeError; errorFromQuery?: string }) => {
   const type = getErrorLocaleKeys(error, errorFromQuery).find(findKey);
   const key = type && findKey(type);
   const textKey = type && findKey(`${type}.text`);
 
-  // An error naming no entity type fills `{{resource}}` with nothing, as `AppError` does: no braces reach a reader
+  // Without an entity type, `{{resource}}` fills with nothing, like in `AppError`: no braces reach a reader.
   const options = { resource: error instanceof ApiError && error.entityType ? i18n.t(error.entityType) : '' };
 
   const title = key ? i18n.t(key, options) : getFallbackTitle(error);

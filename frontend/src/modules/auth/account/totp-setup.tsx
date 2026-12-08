@@ -14,12 +14,10 @@ import { Button } from '~/modules/ui/button';
 const keyExpiryMs = 4.5 * 60 * 1000;
 
 interface TotpSetupProps {
-  /** After the key is confirmed. */
   onDone?: () => void;
   onCancel?: () => void;
 }
 
-/** The QR code of a new authenticator key and the form that confirms it with its first code. */
 export function TotpSetup({ onDone, onCancel }: TotpSetupProps) {
   const { t } = useTranslation();
 
@@ -29,7 +27,7 @@ export function TotpSetup({ onDone, onCancel }: TotpSetupProps) {
   const { data, refetch, isFetching } = useSuspenseQuery(totpKeyQueryOptions());
   const { mutate: createTotp, isPending } = useCreateTotpMutation();
 
-  // Armed per key, so a wrong code leaves the expiry where it is; the refresh's new key is fresh again.
+  // Runs per key: a wrong code leaves the expiry timer running, and a refreshed key restarts it.
   useEffect(() => {
     const timer = setTimeout(() => setExpiredUri(data.totpUri), keyExpiryMs);
     return () => clearTimeout(timer);

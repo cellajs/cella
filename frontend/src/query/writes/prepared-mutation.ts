@@ -1,4 +1,4 @@
-/** Method syntax keeps a react-query `UseMutationResult` structurally assignable under strictFunctionTypes without a cast, via method-parameter bivariance. */
+/** Method syntax keeps `UseMutationResult` assignable under strictFunctionTypes, by method-parameter bivariance. */
 interface MutationHandles<TData, TVars, TOptions> {
   mutate(variables: TVars, options?: TOptions): void;
   mutateAsync(variables: TVars, options?: TOptions): Promise<TData>;

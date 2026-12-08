@@ -6,21 +6,18 @@ import { isDebugMode } from '~/env';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
 interface AlertStoreState {
-  /** Ids of the banners and explainers the user dismissed, which stay hidden. */
+  /** Ids of the banners and explainers the user dismissed. */
   alertsSeen: string[];
-  /** Whether the last word from the server is that it is down; the offline mark follows the connection, in `useOfflineMark`. */
+  /** Whether the last answer said the server is down; the offline mark follows the connection in `useOfflineMark`. */
   downAlert: boolean;
 
-  /** Adds one id to `alertsSeen`. */
   setAlertSeen: (alertId: string) => void;
   setDownAlert: (downAlert: boolean) => void;
-  /** Back to the initial state, on sign-out. */
   reset: () => void;
 }
 
 const initStore: Pick<AlertStoreState, 'alertsSeen' | 'downAlert'> = { downAlert: false, alertsSeen: [] };
 
-/** The server's down alert and the dismissed banners. */
 export const useAlertStore = create<AlertStoreState>()(
   devtools(
     immer(
@@ -32,7 +29,7 @@ export const useAlertStore = create<AlertStoreState>()(
               state.alertsSeen.push(alertId);
             }),
           setDownAlert: (downAlert) => {
-            // Every API answer lands here, and each `set` writes the persisted store.
+            // Every API answer calls this, and each `set` writes the persisted store.
             if (downAlert === get().downAlert) return;
 
             set((state) => {
@@ -42,7 +39,7 @@ export const useAlertStore = create<AlertStoreState>()(
           reset: () => set((state) => ({ ...state, ...initStore }), true),
         }),
         {
-          // Version 2 stores no down alert, so a reload never shows a stale one; the dismissed banners carry over.
+          // Version 2 stores no down alert: a reload never shows an outage that has ended.
           version: 2,
           migrate: (persisted) => ({
             alertsSeen:

@@ -13,7 +13,7 @@ import { syncStore } from '~/query/sync/sync-store';
 import { sourceId } from '~/query/writes/stx';
 import { getRouter } from '~/routes/-router-instance';
 
-/** Spread window of a range that carries none from the server, such as a catchup gap. */
+/** Spread window of a range that carries none from the server. */
 const defaultSpreadWindowMs = 15_000;
 /** Transient fetch errors retry with exponential backoff before falling back to invalidation. */
 const maxFlushAttempts = 3;
@@ -42,7 +42,7 @@ type EnqueueInput = Pick<DirtyEntry, 'productType' | 'organizationId' | 'tenantI
 
 /** The pending range of each product type and organization, by `groupOf`. */
 const dirty = new Map<string, DirtyEntry>();
-/** Reads running per product type and organization, by `groupOf`: no range read of a group starts while it has one. */
+/** Running reads per `groupOf` key: no range read of a group starts while the group has a read running. */
 const busyGroups = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listenersInstalled = false;
@@ -54,7 +54,6 @@ export function spreadSlot(spreadKey: string, windowMs: number): number {
   return windowMs > 0 ? hashSpread(`${sourceId}:${spreadKey}`) % windowMs : 0;
 }
 
-/** The negotiated delay: client tier bounds the server-spread slot. */
 function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number {
   return Math.min(Math.max(tier.min, spreadSlot(key, windowMs)), tier.max);
 }
@@ -72,7 +71,7 @@ export function enqueueRange(input: EnqueueInput): void {
   const cursor = syncStore.getState().getCursor(organizationId, productType);
   if (untilSeq <= cursor) return;
 
-  // Anchoring after the caught-up position heals missed-change gaps and trims already-ingested overlap; with no baseline, trust the change's own range.
+  // Anchoring after the caught-up position heals missed-change gaps and trims already-ingested overlap.
   const anchoredAfter = cursor > 0 ? cursor : afterSeq;
 
   const key = groupOf(input);
@@ -134,7 +133,7 @@ export async function flushViewNow(productType: ProductEntityType, organizationI
   return excludingRangeFetches(productType, organizationId, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
 }
 
-/** Runs `read` while no range read of its product type and organization starts: one read at a time keeps their patches in order. */
+/** No range read of the group starts while `read` runs: one read at a time keeps their patches in order. */
 export async function excludingRangeFetches<T>(productType: ProductEntityType, organizationId: string, read: () => Promise<T>): Promise<T> {
   const group = groupOf({ productType, organizationId });
   busyGroups.set(group, (busyGroups.get(group) ?? 0) + 1);
@@ -148,7 +147,7 @@ export async function excludingRangeFetches<T>(productType: ProductEntityType, o
   }
 }
 
-/** Clear all pending work. Called when a catchup reset the cursors: the pending ranges name positions of another history. */
+/** Once a catchup resets the cursors, pending ranges name positions of another history. */
 export function resetFetchPrioritizer(): void {
   dirty.clear();
   if (timer) {
@@ -182,7 +181,7 @@ async function flushDue(): Promise<void> {
   const due: DirtyEntry[] = [];
   for (const [key, entry] of dirty) {
     if (readableAt(entry) > now) continue;
-    // In-flight ranges leave the map; changes that arrive meanwhile wait there for the next read.
+    // In-flight ranges leave `dirty`; changes that arrive meanwhile wait in `dirty` for the next read.
     dirty.delete(key);
     due.push(entry);
   }
@@ -215,11 +214,11 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
   // The org id is the fallback home for rows without ancestor ids.
   if (result.status === 'ok') publishSyncedRows({ productType, organizationId, rows: result.items });
 
-  // Overflow, unsupported, exhausted retries, or fewer rows than announced: a row changed again since, one this reader may not read, or one deleted with its channel.
+  // A failed read, or fewer rows than announced: a row changed again, is unreadable here, or left with its channel.
   const undelivered = result.status !== 'ok' || result.reachedSeq < untilSeq;
   if (undelivered) invalidateUndelivered(productType, organizationId, entry.paths, entry.hasCreates);
 
-  // Propagate after source data settled (fresh rows on ok, invalidated list otherwise).
+  // Propagate after the source data settled.
   for (const propagation of entry.propagations) patchEmbeddingHosts(propagation);
 
   return undelivered ? 'fallback' : 'ok';
@@ -277,7 +276,6 @@ function installListeners(): void {
     else promoteOnScreen();
   });
 
-  // Back online: retry what accumulated while offline.
   onlineManager.subscribe((online) => {
     if (online) armTimer();
   });

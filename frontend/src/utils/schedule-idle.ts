@@ -1,6 +1,6 @@
 const hasIdleCallback = typeof requestIdleCallback === 'function';
 
-/** Runs the callback once the browser is idle, at the latest after `timeoutMs`; without requestIdleCallback (Safari) it waits the full timeout. */
+/** In Safari, which lacks `requestIdleCallback`, the callback runs after the full `timeoutMs`. */
 export const scheduleIdle = (callback: () => void, timeoutMs: number) =>
   hasIdleCallback ? requestIdleCallback(callback, { timeout: timeoutMs }) : window.setTimeout(callback, timeoutMs);
 

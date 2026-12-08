@@ -12,63 +12,60 @@ export type BundleManifestChannel = BundleManifest['channels'][number];
 
 export type BundleSubset = NonNullable<BundleManifest['scope']['subset']>;
 
-/** What a section's documents and table cells read of the bundle they go into. */
 export interface BundleSectionContext {
   entityType: ProductEntityType | ChannelEntityType;
-  /** The channel the export covers: the same scope lays out its documents the same way, whichever rows it holds. */
+  /** The channel the export covers: the scope alone decides the documents' layout, not the rows the export holds. */
   scope: ChannelBundleScope;
-  /** The section's document folder: its declared `folder`, or a numbered one where that meets a path the bundle keeps. */
+  /** The section's `folder`, numbered when it collides with a path the bundle keeps. */
   folder: string;
-  /** The file entry of an attachment read in this export, its path unique in the bundle; null for any other. */
+  /** An attachment's file entry, its path unique in the bundle; null for an attachment this export did not read. */
   file: (attachmentId: string, variant?: BundleFileVariant) => BundleFileEntry | null;
-  /** The manifest's entry of a channel a row names by id; null for one the manifest does not hold. */
+  /** The manifest's entry for a channel id; null when the manifest does not hold that channel. */
   channel: (id: string) => BundleManifestChannel | null;
 }
 
 /** How a product's or a channel's rows go into a bundle, declared on its module as `bundleSection`. */
 export interface BundleSection {
-  /** Of the record's shape: a reader refuses a section of a version it does not know. */
+  /** The record shape's version: a reader refuses a section whose version it does not know. */
   version: number;
-  /** The folder its documents go in, a fixed name such as `attachments`; the type's name where it declares none. */
+  /** A fixed folder name for the documents; defaults to the type's name. */
   folder?: string;
   /** The row's line in the section's JSON Lines. */
   record: (row: RowBase) => Record<string, unknown>;
   /** The row's documents, each at a path of `safeFileName` segments, and the file entries they link. */
   documents: (row: RowBase, context: BundleSectionContext) => BundleEntry[];
-  /** A spreadsheet of the section's rows, written as a CSV. */
   table?: BundleSectionTable;
 }
 
-/** A section's spreadsheet: written for a section with rows, a row whose cells throw left out and counted. */
+/** Written only for a section with rows; a row whose `cells` throws is left out and counted. */
 export interface BundleSectionTable {
-  /** The file's base name: `attachments` is `attachments.csv`; a repeat in one export is numbered. */
+  /** The CSV's base name, numbered when it repeats within one export. */
   name: string;
   columns: readonly string[];
   /** A value per column: a date as a `Date`, a list as its strings, null for an empty cell. */
   cells: (row: RowBase, context: BundleSectionContext) => readonly BundleTableCell[];
 }
 
-/** The channel an export covers: the organization or a channel below it. */
 export type ChannelBundleScope = QueryOrgContext & { entityType: ChannelEntityType; id: string; name: string };
 
 /** A product type's live rows read so far. */
 export type ChannelBundleProgress = { entityType: ProductEntityType; rows: number };
 
 export interface ExportEntriesOptions {
-  /** False asks for no file entries: the browser then zips the text itself, and refuses a file entry. */
+  /** False asks for no file entries: the browser zips the text itself and refuses any file entry. */
   includeFiles: boolean;
-  /** False asks for the records and tables alone: an app's own `entries` must then yield no document and no file entry. */
+  /** False asks for records and tables alone: an app's `entries` must yield no document and no file entry. */
   includeDocuments: boolean;
   signal: AbortSignal;
   onProgress: (progress: ChannelBundleProgress) => void;
 }
 
-/** What an export holds and where it comes from: an app passes its own `entries`, or takes `channelExportDefinition`. */
+/** An app passes its own `entries`, or takes `channelExportDefinition`. */
 export interface ExportDefinition {
   /** The stored export's name and the zip's file name. */
   name: string;
   scope: ChannelBundleScope;
-  /** Set when the export holds only part of its scope, with the product type it narrows where one does; the manifest says so. */
+  /** Set when the export holds only part of its scope; the manifest records it. */
   subset?: BundleSubset;
   entries: (options: ExportEntriesOptions) => AsyncGenerator<BundleEntry, BundleManifestContent>;
 }
@@ -80,7 +77,6 @@ export type ExportProgress =
   | { phase: 'starting'; volume: number; volumes: number }
   | { phase: 'uploading'; volume: number; volumes: number; done: number; total: number };
 
-/** A refusal the server answers with, by reason. */
 export type ExportServerRefusal =
   | 'bundle_limit_reached'
   | 'quota'
@@ -92,13 +88,13 @@ export type ExportServerRefusal =
   | 'file_unreadable'
   | 'rate_limited';
 
-/** Why an export did not go ahead: its plan, the browser zip or the server refused it. `path` names the entry, where one is to blame. */
+/** `path` names the entry that caused the refusal, when a single entry did. */
 export type ExportRefusal =
   | { source: 'plan'; reason: VolumeRefusal; path?: string }
   | { source: 'zip'; reason: ZipRefusal; path: string }
   | { source: 'server'; reason: ExportServerRefusal };
 
-/** What a run tells the user of: files the rows name that no export packs, rows a section failed on in its record, documents or table. */
+/** Told to the user: files the rows name that no export packs, and rows a section failed on. */
 export type ExportGaps = { filesLeftOut: number; failedRows: number };
 
 /** `not_saved` when the user closed the save picker. */

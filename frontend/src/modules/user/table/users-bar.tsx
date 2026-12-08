@@ -37,7 +37,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
     },
   });
 
-  // Anonymous accounts (a demo's, with no proven address) stay out until asked for; the one option switches them in.
+  // Anonymous accounts stay out until asked for; one filter option toggles them.
   const includesAnonymous = accounts.includes('anonymous');
   const toggleAnonymous = () => {
     clearSelection();

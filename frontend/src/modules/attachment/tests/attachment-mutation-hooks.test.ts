@@ -15,11 +15,11 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 const { attachmentQueryKeys, useAttachmentCreateMutation, useAttachmentUpdateMutation } = await import('~/modules/attachment/query');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
-// The rows carry the channel ids the app requires, so they splice into the home list of the deepest: the organization's in the template.
+// The rows carry the channel ids the app requires and splice into the home list of the deepest channel.
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
 
-/** A stored attachment of the organization; the fields the mutation callbacks read and those a create body requires, since the body is parsed before it is sent. */
+/** The fields the mutation callbacks read, plus those a parsed create body requires. */
 const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
   ({
     id,

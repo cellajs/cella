@@ -1,14 +1,12 @@
 import { pageSizeCap } from 'shared/sync/sync-pace';
 import type { ListPage } from '~/query/types';
 
-/** One page read as `fetchAllPages` asks for it: from the start, from a `skip`, or by a page token. */
+/** At most one of `skip` and `pageToken` is set. */
 export type PageRequest = { maxPageSize: number; skip?: number; pageToken?: string };
 
 /**
- * Reads every page of a list. The pages the first page's `totalSize` promises run concurrently, each from its `skip`, and
- * a last page that still names a next page reads on by its token, so a total that trails the list truncates nothing.
- * The skips step by what the first page held: a list caps `maxPageSize` at its own largest page, and every page before
- * the last is full.
+ * Pages past the first page's `totalSize` read on by token: a total that trails the list truncates nothing.
+ * Skips step by the first page's length: a list may cap `maxPageSize`, and every page but the last is full.
  */
 export async function fetchAllPages<T>(fetchPage: (page: PageRequest) => Promise<ListPage<T>>, maxPageSize = pageSizeCap): Promise<ListPage<T>> {
   const first = await fetchPage({ maxPageSize });

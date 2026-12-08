@@ -13,14 +13,13 @@ import { passkeyAlgorithms } from 'shared/passkeys';
 import type { PasskeyChallengeBody, PasskeyCredential, PasskeyVerifyKind } from '~/modules/auth/types';
 import { getCurrentUser } from '~/modules/user/user-store';
 
-// The host the app is served on, as the backend verifies it: a passkey never crosses hosts.
+// The backend verifies this same host: a passkey never crosses hosts.
 const relyingPartyId = () => new URL(appConfig.frontendUrl).hostname;
 
-/** The passkeys a challenge names, as WebAuthn descriptors: a passkey without transports lets the browser try every one. */
+/** A passkey without transports lets the browser try every transport. */
 const descriptors = (credentials: PasskeyCredential[] = []) =>
   credentials.map(({ id, transports }) => ({ id, type: 'public-key' as const, transports }));
 
-/** WebAuthn request options for a challenge, limited to the listed passkeys when there are any. */
 const requestOptions = (challenge: string, credentials?: PasskeyCredential[]): PublicKeyCredentialRequestOptionsJSON => ({
   challenge,
   rpId: relyingPartyId(),
@@ -28,10 +27,9 @@ const requestOptions = (challenge: string, credentials?: PasskeyCredential[]): P
   allowCredentials: descriptors(credentials),
 });
 
-/** True when the browser can show passkey suggestions in its autofill UI (conditional mediation). */
 export const isConditionalMediationAvailable = (): Promise<boolean> => browserSupportsWebAuthnAutofill();
 
-/** Cancellable passkey autofill over discoverable passkeys: the passkey the user picks names the account. */
+/** Passkey autofill: the passkey the user picks names the account. */
 export const startConditionalMediation = async (onCredential: (data: ConditionalMediationResult) => void, signal: AbortSignal) => {
   const { challenge } = await getChallenge({ kind: 'authentication' });
 
@@ -49,7 +47,6 @@ export const startConditionalMediation = async (onCredential: (data: Conditional
 
 export type ConditionalMediationResult = { assertion: AuthenticationResponseJSON; kind: 'authentication' };
 
-/** Runs WebAuthn registration and returns the attestation as base64url JSON for the backend. */
 export const getPasskeyRegistrationCredential = async () => {
   // The user's passkeys, so an authenticator that holds one already refuses to register a second.
   const { challenge, credentials } = await getChallenge({ kind: 'registration' });
@@ -81,7 +78,7 @@ export const getPasskeyRegistrationCredential = async () => {
   return { attestation, nameOnDevice, userHandle };
 };
 
-/** Assertion plus challenge kind. Only an MFA challenge lists the account's passkeys; otherwise the browser offers its discoverable ones. */
+/** Only an MFA challenge lists the account's passkeys; otherwise the browser offers its discoverable ones. */
 export const getPasskeyVerifyCredential = async ({ kind }: { kind: PasskeyVerifyKind }) => {
   const { challenge, credentials } = await getChallenge({ kind });
 
@@ -90,7 +87,7 @@ export const getPasskeyVerifyCredential = async ({ kind }: { kind: PasskeyVerify
   return { assertion, kind };
 };
 
-/** A passkey assertion for a step-up of the signed-in session: its challenge is bound to the account. */
+/** The step-up challenge is bound to the signed-in account. */
 export const getPasskeyStepUpCredential = async () => {
   const { challenge, credentials } = await generateStepUpPasskeyChallenge();
 

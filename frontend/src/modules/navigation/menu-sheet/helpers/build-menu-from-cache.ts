@@ -8,12 +8,11 @@ import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
 import { listRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 
-/** Entity types referenced by the menu structure (entity + subentity) */
 export const menuEntityTypes = Array.from(
   new Set(menuSections.flatMap(({ entityType, subentityType }) => (subentityType ? [entityType, subentityType] : [entityType]))),
 );
 
-/** Menu items of one entity type from its list query data: the entities the user holds a membership of, joined with it. */
+/** Joins one entity type's list query `data` with `memberships`, dropping entities the user is no member of. */
 export const menuItemsFromList = (data: unknown, memberships: MembershipBase[]): UserMenuItem[] =>
   listRows<EnrichedChannel>(data).flatMap((item) => {
     const membership = findMembership(memberships, item.id);

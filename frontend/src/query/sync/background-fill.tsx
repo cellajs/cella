@@ -16,7 +16,7 @@ import { streamManager } from '~/query/sync/stream-manager';
 import { syncStore } from '~/query/sync/sync-store';
 import { waitFor, whenVisible } from '~/utils/wait-for';
 
-/** Structural query shape used by the background fill for both standard and infinite queries. */
+/** Options of a standard or an infinite query. */
 export type BackgroundFillQuery = { queryKey: readonly unknown[]; getNextPageParam?: unknown };
 
 /** Input for building the set of queries to fill for a target entity. */
@@ -32,11 +32,9 @@ type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, Q
 
 const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is SyncInfiniteCall => 'getNextPageParam' in options;
 
-/** Seeds offline caches once the stream is live: the current organization first, then the rest. `signal` cancels on unmount or retrigger. */
+/** Seeds offline caches once the stream is live, the current organization first. */
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
-  // Starts a second after the stream went live, behind the requests of the page itself. After a start over it waits for
-  // the refetch's moment, this client's slot in the audience's window, and for the tab to be visible: a hidden tab's
-  // fill reads nothing until the tab is shown.
+  // The fill waits a second for the page's own requests, and after a start over for this client's refetch slot.
   const { refetchDueAt } = syncStore.getState();
   await waitFor(Math.max(1000, (refetchDueAt ?? 0) - Date.now()));
   await whenVisible();
@@ -78,7 +76,7 @@ async function fillWithinBudget(item: UserMenuItem, signal: AbortSignal): Promis
   if (!signal.aborted) await fillMenuItem(item);
 }
 
-/** A members list (`['member', 'list', …]`) or an invitations list (the same behind `'invites'`): a channel's people. */
+/** True for a members list (`['member', 'list', …]`) or an invitations list, the same key behind `'invites'`. */
 const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
 
 /**
@@ -103,7 +101,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
 
   await Promise.allSettled(
     queries.map(async (source) => {
-      // The queries differ in key and data types, which no single options type holds: one cast to the call shapes, the `in` check picks the call.
+      // Cast: the queries differ in key and data types, which no single options type holds.
       const productType = productTypeOf(source.queryKey);
       const ownFreshness = productType && !isOpaqueView(organizationId, productType);
       const options = (ownFreshness ? source : { ...source, staleTime: 'static' }) as SyncInfiniteCall | SyncSingleCall;
@@ -128,7 +126,7 @@ function flattenMenuItems(menu: Record<string, UserMenuItem[]>): UserMenuItem[] 
   return items;
 }
 
-/** Seeds offline caches once the stream is live: the app route's `beforeLoad` connects it, and StreamManager owns every reconnect. Mount in AppLayout. */
+/** Seeds offline caches once the stream is live; the stream connects in the app route's `beforeLoad`. */
 export function BackgroundFill() {
   const streamStatus = useStore(streamManager.store, (state) => state.status);
 
@@ -137,7 +135,6 @@ export function BackgroundFill() {
     if (streamStatus === 'error') console.debug('[BackgroundFill] Connection error, will retry...');
   }, [streamStatus]);
 
-  // The cleanup aborts this fill on re-trigger or unmount.
   useEffect(() => {
     if (streamStatus !== 'live') return;
     const controller = new AbortController();

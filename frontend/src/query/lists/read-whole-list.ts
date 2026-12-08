@@ -4,7 +4,7 @@ import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
 import { abortable, pause } from '~/utils/wait-for';
 
-/** A read whose last pass held fewer rows than `passTotal`: a pass the reader returns holds at least that many. */
+/** The last pass held fewer rows than `passTotal`; a pass the reader returns holds at least that many. */
 class IncompleteReadError extends Error {
   constructor(list: string, read: number, total: number) {
     super(`Read ${read} of the ${total} rows ${list} lists`);
@@ -12,7 +12,7 @@ class IncompleteReadError extends Error {
   }
 }
 
-/** A read whose last pass held `passTotal` rows but had a page that lost its place in the list (`positionLost`). */
+/** The last pass held `passTotal` rows, but a page of it lost its place in the list (`positionLost`). */
 class ShiftedReadError extends Error {
   constructor(list: string, passes: number) {
     super(`${list} kept changing under its read: ${passes} passes over it each lost their place or fell short`);
@@ -20,16 +20,16 @@ class ShiftedReadError extends Error {
   }
 }
 
-/** Rows a page asks for: the backend reads at most 1000 per page, and a list caps it at its own largest page. */
+/** The backend reads at most 1000 rows per page; a list caps pages at its own largest page size. */
 const pageSize = 1000;
 
-/** Full reads of a list at most: a pass that lost its place or fell short is read again. */
+/** Passes over one list at most: after a pass that lost its place or fell short, the list is read again. */
 const listPasses = 4;
 
-/** Pages one pass takes at most: writes that keep coming can keep its end ahead of it. */
+/** Pages per pass at most: a list that keeps growing can keep its end ahead of the read. */
 const maxPages = 1000;
 
-/** Failed tries of one request, by a rate limit, a gateway or the network, before the read fails. */
+/** Transient failures of one request before the read fails. */
 const maxFailures = 5;
 
 /** The wait after a failure that names no `Retry-After`, in ms. */
@@ -43,7 +43,7 @@ const retryAfterMs = (error: unknown) => {
   return seconds > 0 ? seconds * 1000 : fallbackRetryMs;
 };
 
-/** One request of a read, after the user's share of the read budget, again after a rate limit, a gateway error or a lost connection. */
+/** Waits for the user's share of the read budget before each try, and retries a transient failure. */
 export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let failures = 0; ; ) {
     await pause(msUntilBudget('read', userReadShare), signal);
@@ -56,15 +56,12 @@ export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSigna
   }
 }
 
-/** A list page, with the backend's `positionLost` on a page read by token that cannot show it starts where the one before it ended. */
+/** The backend sets `positionLost` when a page read by token may not start where the previous page ended. */
 type ReadPage<T> = ListPage<T> & { positionLost?: true };
 
 type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ReadPage<T>>;
 
-/**
- * One pass over a list, a page at a time by the token the page before names, or by `skip` for a list that names none.
- * @throws the signal's reason once it aborts; a request's error after its retries.
- */
+/** One pass over a list: pages by the token each page names, or by `skip` for a list that names none. */
 async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): AsyncGenerator<ReadPage<T>> {
   let request: PageRequest = { maxPageSize: pageSize };
   let fullPage = 0;
@@ -84,7 +81,7 @@ async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): Asy
   }
 }
 
-/** The rows a pass must hold: the smaller of its first and last page's totals, as rows created meanwhile may be missing and rows removed need not be held. */
+/** The smaller total: rows created during the pass may be missing, and rows removed during it need not be held. */
 const passTotal = (first: number, last: number) => Math.min(first, last);
 
 const idOf = (row: unknown) => (typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string' ? row.id : null);
@@ -93,16 +90,14 @@ interface ReadWholeListOptions<T> {
   /** Names the list in the error a failed read throws. */
   list: string;
   signal?: AbortSignal;
-  /** Picks the rows the read returns; a row left out still counts toward the list's total. Every row when absent. */
+  /** A rejected row still counts toward the list's total. */
   keep?: (row: T) => boolean;
-  /** Called after each page with the rows kept so far, never fewer than it reported before. */
+  /** Called after each page with the number of rows kept so far, which never decreases. */
   onProgress?: (rows: number) => void;
 }
 
 /**
- * Every row of a list, each row with an `id` once and as last read, from the first of up to `listPasses` passes that
- * holds `passTotal` rows with no page that lost its place. Paged by `readListPage` in an order no edit changes, such as
- * creation time, it lacks no row live throughout; a list without `positionLost` is judged by its count alone.
+ * Every row, each `id` once; paged by `readListPage` in an order no edit changes, it misses no row live throughout.
  * @throws IncompleteReadError or ShiftedReadError when the last pass fails; the signal's reason once it aborts.
  */
 export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, keep, onProgress }: ReadWholeListOptions<T>): Promise<T[]> {

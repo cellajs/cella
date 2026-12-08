@@ -3,10 +3,7 @@ import { retryAfterStepUp, type StepUpMethod } from '~/modules/auth/step-up-retr
 
 let pending: Promise<void> | null = null;
 
-/**
- * The re-auth dialog, loaded on first use so the query modules that step up stay free of UI imports. An action that
- * asks while one is open waits for the same dialog, so one proof lets every waiting action run again.
- */
+/** Imported on first use to keep UI out of query modules; concurrent step-ups share one open dialog. */
 const openStepUpDialog = (methods: StepUpMethod[]) => {
   pending ??= import('~/modules/auth/step-up-dialog')
     .then((module) => module.openStepUpDialog(methods))
@@ -19,7 +16,7 @@ const openStepUpDialog = (methods: StepUpMethod[]) => {
 /** `retryAfterStepUp` through the re-auth dialog; dismissing it fails the action with `StepUpDismissedError`. */
 export const withStepUp = <T>(action: () => Promise<T>) => retryAfterStepUp(action, openStepUpDialog);
 
-/** Steps up for `tier` before an action that opens a ceremony or a form (passkey or authenticator setup, an API key), so the user proves it once. */
+/** Steps up for `tier` before a ceremony or a form opens: the user proves it's them once, up front. */
 export const ensureStepUp = async (tier: NonNullable<NonNullable<GetStepUpData['query']>['tier']>) => {
   const { steppedUp, methods } = await getStepUp({ query: { tier } });
   if (!steppedUp) await openStepUpDialog(methods);

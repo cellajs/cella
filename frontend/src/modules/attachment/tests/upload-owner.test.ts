@@ -51,7 +51,7 @@ vi.mock('sdk', async () => {
   const { ApiError } = await import('~/lib/api');
   return {
     getUploadToken: async () => ({ params: 'params', signature: 'signature' }),
-    // As the server answers: no row yet is a 404, a row holding other keys a 409.
+    // Answers like the server: a 404 when no row exists yet, a 409 when the row holds other keys.
     linkAttachmentKeys: async ({ path, body }: { path: { attachmentId: string }; body: { keys: Attachment['keys'] } }) => {
       const stored = fake.rows.get(path.attachmentId);
       const status = stored === undefined ? 404 : stored !== null && stored !== body.keys.original ? 409 : null;
@@ -100,11 +100,11 @@ describe('a file uploaded online', () => {
     const uploading = uploadAttachmentFiles([new File(['png'], 'shot.png', { type: 'image/png' })], 'org-1');
     await vi.waitUntil(storedBlob, patience);
 
-    // A timer tick, a reconnect or the service starting in this or another tab, while the file is on its way
+    // Stands in for a timer tick, a reconnect or a service start in any tab while the file is on its way
     await uploadService.processPendingUploads();
     releaseFirstAssembly();
     const [attachment] = await uploading;
-    // The row the caller then creates (`persistAttachments`) holds the keys of its own upload
+    // The row the caller creates next (`persistAttachments`) holds the keys of its own upload
     fake.rows.set(attachment.id, attachment.keys.original);
     await vi.waitUntil(async () => (await storedBlob())?.uploadStatus === 'uploaded', patience);
     await uploadService.processPendingUploads();

@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 
 const hideThreshold = 10; // Downward travel that hides
-const showThreshold = 64; // Upward travel that shows again: a finger settling or correcting a few pixels should not bring the buttons back
-const topZone = 8; // No travel up is left here, and the buttons always show. The floating action's label expands at the same offset.
+const showThreshold = 64; // Upward travel that shows again, high enough to ignore a finger settling
+const topZone = 8; // Always shows this close to the top; the floating action's label expands at the same offset
 const maxGestureDelta = 150; // Larger single-frame jumps are hash jumps/restorations, not finger scrolls
 const minVisibleMs = 800; // Grace period after showing before a down-scroll may hide again
-const resetCooldownMs = 500; // Post-reset window that swallows layout-driven scroll jank (e.g. drawer close, docs page swap)
-const initialCooldownMs = 500; // Brief cooldown on mount to prevent hiding from restored scroll position
+const resetCooldownMs = 500; // Swallows layout-driven scroll jank after a reset, e.g. a drawer closing
+const initialCooldownMs = 500; // Keeps a restored scroll position from hiding the buttons on mount
 
 const scrollHeight = () => document.documentElement.scrollHeight;
 
-/** Shows on window scroll up, hides on scroll down; returns `{ isVisible, reset }`. For a scroll offset threshold use `useScrolledPast`. */
+/** Visible on window scroll up, hidden on scroll down. */
 export const useScrollVisibility = (enabled = true) => {
   const [isVisible, setIsVisible] = useState(true);
-  // For the scroll handler, which the state would reach a render late
+  // Read by the scroll handler, where the state would lag a render
   const isVisibleRef = useRef(true);
   const lastScrollYRef = useRef(0);
   const lastScrollHeightRef = useRef(0);
@@ -49,15 +49,14 @@ export const useScrollVisibility = (enabled = true) => {
       tickingRef.current = false;
       const isAtTop = currentY <= topZone;
 
-      // Ahead of the early returns below: a jump to the top, such as a scroll reset, shows them too
+      // Before the early returns: a jump to the top also shows the buttons
       if (isAtTop && !isVisibleRef.current) {
         shownAtRef.current = Date.now();
         isVisibleRef.current = true;
         setIsVisible(true);
       }
 
-      // Scroll anchoring turns a content-height change into a non-gesture scroll event: take the new baseline without flipping.
-      // The travel so far stays, since a virtual list measures rows all through a scroll.
+      // A height change scrolls by anchoring, not by gesture. Travel stays: a virtual list measures rows mid-scroll.
       const currentHeight = scrollHeight();
       if (currentHeight !== lastScrollHeightRef.current) {
         lastScrollHeightRef.current = currentHeight;

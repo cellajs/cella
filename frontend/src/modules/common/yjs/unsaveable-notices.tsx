@@ -22,15 +22,11 @@ const reasonTexts: Record<UnsaveableReason, TKey> = {
   refused: 'c:unsaveable_refused.text',
 };
 
-/** What parking reads off a connection. */
 type ParkSource = Pick<YjsConnection, 'yDoc' | 'writer' | 'unsynced' | 'generation'>;
 
 /**
- * Takes a document out of sync for good: unsynced edits are parked through its writer and offered in a notice to copy,
- * and a clean document's stored copy is deleted with no notice. The document is read before this returns, so the caller
- * may destroy it right after. Without a writer, or when parking fails, the notice holds the state in memory.
- * @param notice - False parks with no notice: the caller shows it, or deletes the parked edits once they were saved after all.
- * @returns The parked edits, with the row id Discard deletes; null for a clean document.
+ * The document is read before this returns: the caller may destroy the document right after.
+ * Without a writer, or when parking fails, the notice holds the edits in memory.
  */
 export function parkUnsaveable(
   source: ParkSource,
@@ -64,23 +60,19 @@ export function parkUnsaveable(
   return parked;
 }
 
-/** Deletes parked edits that reached the server after all, with no notice. */
 export async function forgetParked(record: UnsaveableYDocRecord | null): Promise<void> {
   if (record?.id === undefined) return;
   await getLocalUserDb()?.unsaveableYDocs.delete(record.id);
 }
 
-/**
- * Shows a notice, without a timeout, for edits that can never be saved: "Copy text" puts them on the clipboard as
- * markdown and HTML, "Discard" deletes them. BlockNote loads with the first notice, so the boot check stays light.
- */
+/** Shows the notice with no timeout; BlockNote loads with the first notice, keeping the boot check light. */
 export async function showUnsaveableNotice(record: UnsaveableYDocRecord): Promise<void> {
   const [{ yDocToBlocks }, { copyBlocksToClipboard, getHeadlessEditor }] = await Promise.all([
     import('@blocknote/core/yjs'),
     import('~/modules/common/blocknote/helpers/blocknote-helpers'),
   ]);
 
-  // The blocks are ready before the click, so the clipboard write runs inside it, as Safari requires.
+  // The blocks are ready before the click: Safari requires the clipboard write inside the click handler.
   const doc = new Y.Doc();
   let blocks: string | null = null;
   let firstLine: string | null = null;
@@ -103,10 +95,7 @@ export async function showUnsaveableNotice(record: UnsaveableYDocRecord): Promis
   });
 }
 
-/**
- * Deletes parked edits, and refetches the entity: a collaborative patch put the unsaved text in its cached detail and
- * list rows, and the stamp guard keeps it there against stream updates.
- */
+/** Refetches the entity: the stamp guard keeps the unsaved text in its cached rows against stream updates. */
 async function discardUnsaveable(record: UnsaveableYDocRecord, toastId: string) {
   toaster.close(toastId);
   if (record.id !== undefined) {

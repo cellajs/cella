@@ -38,16 +38,15 @@ const basicBlockTypes: Record<CustomBlockMediaTypes, { allowedFileTypes: string[
   file: { allowedFileTypes: ['*/*'], plugins: ['screen-capture', 'webcam', 'url'] },
 };
 
-/** An editor's media that uploads: what the upload dialog works from. */
 export type UploadingMedia = EditorMedia & { upload: MediaUpload };
 
-/** Where the dialog's files go: the media block they fill, or for an "Add files" press the block they go in at. */
+/** `blockId` is the media block to fill, or with `adds` the block the files go in at. */
 export interface UploadTarget {
   blockId: string;
   adds: boolean;
 }
 
-/** Files a template without an attachment row stored: each block keeps the stored key of the exported image, with the id its facts were read under. */
+/** For a template without attachment rows: each block takes the stored key of the exported image. */
 const storedFileBlockProps = (results: Partial<UploadResults<UploadTemplateId>>, templateId: UploadTemplateId) => {
   const [exported] = uploadTemplates[templateId].use;
   return (results[exported] ?? []).map((file) => ({
@@ -56,7 +55,7 @@ const storedFileBlockProps = (results: Partial<UploadResults<UploadTemplateId>>,
   }));
 };
 
-/** The media kind the dialog takes, which fixes its restrictions: the block's own, or `file` for added files and a block gone. */
+/** Decides the dialog's restrictions: the block's type, or `file` for added files and a block that is gone. */
 const mediaKindOf = (editor: CustomBlockNoteEditor, { blockId, adds }: UploadTarget): CustomBlockMediaTypes => {
   const block = adds ? undefined : editor.getBlock(blockId);
   return block && isMediaBlock(block) ? block.type : 'file';
@@ -66,7 +65,7 @@ interface UppyFilePanelProps {
   media: UploadingMedia;
   target: UploadTarget;
   editor: CustomBlockNoteEditor;
-  /** Called once the dialog has closed: reset the editor's file-panel state, refocus, and drop any host request. */
+  /** Called once the dialog has closed. */
   onClose: () => void;
 }
 
@@ -74,7 +73,6 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
   const { upload, organizationId } = media;
-  // Attachment modes upload through the attachment template, several files at once; a block without a row names its own.
   const keepsRows = 'persist' in upload;
   const templateId = keepsRows ? 'attachment' : upload.templateId;
 
@@ -84,12 +82,12 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
   if (kindFor.targetKey !== targetKey) setKindFor({ targetKey, kind: mediaKindOf(editor, target) });
   const blockType = kindFor.kind;
 
-  // What each file itself tells (an image's pixel size, a text file's first characters), read while it uploads, by attachment id.
+  // Each file's facts (`readFileFacts`), read while it uploads, by attachment id.
   const factsRef = useRef(new Map<string, Partial<FileBlockProps>>());
 
   const [uppy, setUppy] = useState<CustomUppy | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
-  // Another target opens the dialog again; the Uppy instance stays while the block kind does.
+  // A new target reopens the dialog; the Uppy instance stays until the block kind changes.
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const open = closedFor !== targetKey;
   const close = () => setClosedFor(targetKey);
@@ -114,7 +112,7 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
 
     // Parse once so the block reference and the persisted entity share the same id.
     const attachments = parseUploadedAttachments(results, organizationId);
-    // A block names its row only once the row exists: a host keeps only the ids of rows it finds. A failed create has shown its error.
+    // A block names its row only once the row exists: a host keeps only the ids of rows it finds.
     const persisted = await Promise.resolve(upload.persist(attachments)).then(
       () => true,
       () => false,
@@ -188,7 +186,7 @@ export function UppyFilePanel({ media, target, editor, onClose }: UppyFilePanelP
   );
 }
 
-/** File panel rendered inside the editor subtree, used when no upload host is present. */
+/** The fallback inside the editor subtree when no upload host is present. */
 export function InlineUppyFilePanel({ media, target }: { media: UploadingMedia; target: UploadTarget }) {
   const editor = useBlockNoteEditor(customSchema);
   const filePanel = useExtension(FilePanelExtension);
@@ -206,7 +204,7 @@ export function InlineUppyFilePanel({ media, target }: { media: UploadingMedia; 
   );
 }
 
-/** The dialog of an "Add files" press, inside the editor subtree, used when no upload host is present. */
+/** The "Add files" dialog inside the editor subtree, when no upload host is present. */
 export function InlineAddFilesPanel({ media }: { media: UploadingMedia }) {
   const addAt = useExtensionState(mediaUploadsExtension, { selector: (state) => state.addAt });
   return addAt === null ? null : <InlineUppyFilePanel media={media} target={{ blockId: addAt, adds: true }} />;

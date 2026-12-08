@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '~/modules/ui/sheet';
 
-/**
- * Extends the Dialog component to display content that complements the main
- * content of the screen.
- */
+/** Extends `Dialog` to show content that complements the main content of the screen. */
 const meta: Meta<typeof SheetContent> = {
   title: 'ui/Sheet',
   component: Sheet,
@@ -38,7 +35,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the sheet. */
 export const Default: Story = {};
 
 export const ShouldOpenCloseWithSubmit: Story = {

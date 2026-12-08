@@ -5,7 +5,6 @@ import { operationLinkOptions, schemaLinkOptions } from '~/modules/docs/helpers/
 import { isSwitchedOff } from '~/modules/docs/operations/switched-off-badge';
 import type { DocsSearchResult, DocsSearchResultType, DocsSearchScope } from '~/modules/docs/search/types';
 
-/** Everything the engine indexes for one docs page. */
 export type EnginePage = {
   slug: string;
   title: string;
@@ -25,9 +24,8 @@ const maxHits = 60;
 const maxChildRows = 5;
 
 /**
- * Orama's English splitter keeps `-` inside a word and matches word prefixes, so "tenancy" missed "multi-tenancy".
- * Only the parts are kept: with the whole word as well, "multi" matches two words of one page, and the all-terms
- * check, which counts matched words, drops the page for the query "multi-tenancy".
+ * Orama keeps `-` inside a word and matches prefixes: without this split, "tenancy" misses "multi-tenancy".
+ * Only the parts are kept: with the whole word too, "multi" matches two words and the all-terms check drops the page.
  */
 function createHyphenSplittingTokenizer(): Tokenizer {
   const base = components.tokenizer.createTokenizer();
@@ -106,13 +104,12 @@ const schemaDoc = (schema: GenComponentSchema, labels: EngineLabels): SearchDoc 
   ...schemaLinkOptions(schema),
 });
 
-/** Scope chip → the document kinds it allows. */
 const scopeKinds: Record<Exclude<DocsSearchScope, 'all'>, DocsSearchResultType[]> = {
   pages: ['page', 'heading', 'text'],
   api: ['operation', 'schema'],
 };
 
-/** `addOperations`/`addSchemas` accept the API corpus late, as when offline with a cold query cache. */
+/** `addOperations` and `addSchemas` add the API corpus late, e.g. offline with a cold query cache. */
 export function createEngine(
   pages: EnginePage[],
   operations: GenOperationSummary[] | null,
@@ -157,7 +154,7 @@ export function createEngine(
         ...(scope !== 'all' && { where: { kind: { in: scopeKinds[scope] } } }),
       });
 
-      // Group hits by page, preserving global score order; a group ranks by its best hit
+      // Hits arrive in score order: each page group ranks by its best hit
       const grouped = new Map<string, SearchDoc[]>();
       for (const hit of found.hits) {
         const doc = docsById.get(String(hit.id));
@@ -169,12 +166,11 @@ export function createEngine(
 
       const rows: DocsSearchResult[] = [];
       for (const [pageId, docs] of grouped) {
-        // Standalone rows (operations, schemas): no parent/child structure.
         if (pageId.startsWith('operation:') || pageId.startsWith('schema:')) {
           rows.push(...docs.map((doc) => toRow(doc, terms)));
           continue;
         }
-        // Page groups: parent page row first, even when only sections matched, then its heading/text rows
+        // The page row leads its group, also when only its sections matched
         const pageDoc = docsById.get(`page:${pageId}`);
         if (pageDoc) rows.push(toRow(pageDoc, terms));
         rows.push(

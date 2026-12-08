@@ -8,11 +8,10 @@ import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { getRouter } from '~/routes/-router-instance';
 import { channelRouteConfig } from '~/routes-config.app';
 
-/** The menu's organizations, hidden ones included, whichever menu section lists them. */
 export const menuOrganizations = (menu: UserMenu): UserMenuItem[] =>
   Object.values(menu).flatMap((items) => items.filter((item) => item.entityType === 'organization'));
 
-/** Opens the lobby of `organization` in place of a page of another organization, or of the organizations page. The page then names the organization the menu shows. */
+/** On another organization's page or the organizations page, opens the lobby of `organization` to match the menu. */
 export function openOrganizationLobby(organization: Pick<UserMenuItem, 'id' | 'slug' | 'tenantId'>) {
   const routeOrganizationId = getRouteOrganizationId();
   if (routeOrganizationId === organization.id) return;
@@ -21,7 +20,7 @@ export function openOrganizationLobby(organization: Pick<UserMenuItem, 'id' | 's
   getRouter().navigate({ to: '/$tenantId/$organizationSlug', params: { tenantId: organization.tenantId, organizationSlug: organization.slug } });
 }
 
-/** The id of the organization among `organizations` whose pages are open, matched on its route param: a slug or an id. */
+/** The id of the organization whose pages are open; its route param may be a slug or an id. */
 export function useRouteOrganizationId(organizations: UserMenuItem[]): string | undefined {
   const params = useParams({ strict: false }) as Record<string, string | undefined>;
   const idOrSlug = params[channelRouteConfig.organization.paramName];
@@ -30,10 +29,7 @@ export function useRouteOrganizationId(organizations: UserMenuItem[]): string | 
   return organizations.find((item) => item.tenantId === params.tenantId && (item.slug === idOrSlug || item.id === idOrSlug))?.id;
 }
 
-/**
- * The organization a menu per organization holds. Picked with a nav bar button, it is that button's; picked with the
- * switcher, the switcher's pick, else the page's, else the last one opened, else the first.
- */
+/** A nav bar button's pick only; without buttons, the switcher's pick, the page's, the last opened, or the first. */
 export function pickMenuOrganization(organizations: UserMenuItem[], hasOrganizationButtons: boolean, candidateIds: (string | null | undefined)[]) {
   const ids = hasOrganizationButtons ? candidateIds.slice(0, 1) : candidateIds;
   for (const id of ids) {
@@ -43,7 +39,7 @@ export function pickMenuOrganization(organizations: UserMenuItem[], hasOrganizat
   return hasOrganizationButtons ? undefined : sortAndFilterMenu(organizations, 'active')[0];
 }
 
-/** The menu sections of one organization: its submenu, and the items of every other section that belong to it. */
+/** An organization's menu sections: its submenu, plus the organization's items from every other section. */
 export function organizationSections(organization: UserMenuItem, menu: UserMenu) {
   const menuItems = Object.values(menu).flat();
 

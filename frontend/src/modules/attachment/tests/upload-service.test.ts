@@ -12,7 +12,7 @@ vi.mock('sdk', () => ({
   linkAttachmentKeys: (...args: unknown[]) => linkAttachmentKeys(...args),
 }));
 
-/** The assembly the fake Transloadit run completes with; the stored keys come from its results. */
+/** Results of the fake Transloadit assembly; the stored keys come from them. */
 let assemblyResults: Record<string, unknown[]> = {};
 const addedFiles: { meta: Record<string, unknown> }[] = [];
 vi.mock('@uppy/transloadit', () => ({ default: class {} }));

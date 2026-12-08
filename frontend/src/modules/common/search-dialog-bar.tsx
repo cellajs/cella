@@ -5,25 +5,21 @@ import { DialogClose } from '~/modules/ui/dialog';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** A search dialog's layout below `sm`: the dialog's full screen, with the results scrolling under a field that stays at its top edge. */
+/** Below `sm`, a search dialog fills the screen and its results scroll under a field that stays at the top. */
 export const searchDialogLayout = {
   className: tw('max-sm:flex max-sm:flex-col max-sm:overflow-hidden max-sm:pt-[env(safe-area-inset-top)]'),
-  // A drag here would scroll the page under it: iOS scroll lock fails once its toolbar has collapsed
+  // A drag on the viewport would scroll the page behind: iOS scroll lock fails once the toolbar collapses
   viewportClassName: 'max-sm:touch-none',
 };
 
 interface SearchDialogBarProps {
-  /** The search field. */
   children: ReactNode;
-  /** Typed text, or chips in a field with chips. */
+  /** True when the field holds typed text or chips. */
   hasSearch: boolean;
   onClear: () => void;
 }
 
-/**
- * The top bar of a search dialog: the field and one X at its end. With a search the X clears it; with an empty field it
- * closes the dialog, so a second press in the same place ends the search and its keyboard.
- */
+/** The X clears a search, and on an empty field closes the dialog: a second press ends the search. */
 export function SearchDialogBar({ children, hasSearch, onClear }: SearchDialogBarProps) {
   const { t } = useTranslation();
 
@@ -35,7 +31,7 @@ export function SearchDialogBar({ children, hasSearch, onClear }: SearchDialogBa
           render={
             <SearchCloseButton aria-label={hasSearch ? t('c:clear_search') : t('c:close')} className={cn(hasSearch && 'text-muted-foreground')} />
           }
-          // A press that clears leaves focus in the field, for the next words
+          // A clearing press keeps focus in the field for the next words
           onMouseDown={(event) => {
             if (hasSearch) event.preventDefault();
           }}

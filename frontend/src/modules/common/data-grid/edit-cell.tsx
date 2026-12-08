@@ -11,10 +11,7 @@ interface EditCellProps<R, SR> extends Omit<RenderEditCellProps<R, SR>, 'onRowCh
   navigate: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }
 
-/**
- * Commits outside mousedown events after capture reaches portals and before blur unmounts the editor.
- * A scheduled fallback handles events whose propagation stops before returning to window.
- */
+/** Commits on an outside mousedown before blur unmounts the editor; a scheduled task commits if propagation stops. */
 export function EditCell<R, SR>({ column, row, rowIdx, onRowChange, closeEditor, navigate }: EditCellProps<R, SR>) {
   const captureEventRef = useRef<MouseEvent | undefined>(undefined);
   const abortControllerRef = useRef<AbortController>(undefined);
@@ -94,7 +91,7 @@ export function EditCell<R, SR>({ column, row, rowIdx, onRowChange, closeEditor,
   return (
     <div
       role="gridcell"
-      aria-colindex={column.idx + 1} // aria-colindex is 1-based
+      aria-colindex={column.idx + 1}
       aria-selected
       className={className}
       style={getCellStyle(column)}

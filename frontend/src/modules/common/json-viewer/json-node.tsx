@@ -53,7 +53,7 @@ function NodeKey({ keyName, showKeyQuotes, isObjectValue, hasSelfRequired, opena
   const isMuted = isDictionaryKey || (openapiMode === 'schema' && !isObjectValue);
 
   return (
-    // One unit, so the colon never wraps away from its key
+    // One unit: the colon never wraps away from its key.
     <span className="wrap-anywhere">
       <span ref={ref} className={cn(isMuted ? 'text-muted-foreground' : jsonViewerTheme.key, isDictionaryKey && 'italic')}>
         <HighlightText text={showKeyQuotes && !isDictionaryKey ? `"${keyName}"` : keyName} />
@@ -102,7 +102,6 @@ function PrimitiveValue({ value, type, collapseStringsAfterLength, openapiMode }
     case 'string': {
       const str = String(value);
 
-      // Schema-mode type keywords render unquoted and in the type color.
       if (openapiMode === 'schema' && jsonSchemaTypes.has(str)) {
         return <span className={jsonViewerTheme.schemaType}>{str}</span>;
       }
@@ -200,7 +199,7 @@ function CopyNodeButton({ value }: { value: unknown }) {
   );
 }
 
-// Adjacent spans leave no place to break, so each label of the row wraps as one flex item.
+// Adjacent spans leave no place to break: each label of the row wraps as one flex item.
 const labelRowClass = tw('flex flex-wrap items-baseline');
 
 interface JsonNodeProps {
@@ -223,7 +222,7 @@ function JsonNodeBase({ value, path, keyName, depth, visualDepth }: JsonNodeProp
   const isCompositionNode = openapiMode === 'schema' && (keyName === 'anyOf' || keyName === 'oneOf');
   const isFlattenedNode = isPropertiesNode || isCompositionNode;
   const isRootInSchemaMode = openapiMode === 'schema' && depth === 0;
-  // 'items' nodes keep their header, so the array item structure stays visible.
+  // `items` nodes keep their header: the array's item structure stays visible.
   const hideExpandHeader = isFlattenedNode || isRootInSchemaMode;
 
   const { isExpanded, setIsExpanded, isCurrentMatch, rowRef, keyRef } = useNodeExpansion(path, hideExpandHeader || depth < defaultInspectDepth);
@@ -251,7 +250,6 @@ function JsonNodeBase({ value, path, keyName, depth, visualDepth }: JsonNodeProp
     );
   }
 
-  // Schema mode: a description reads as prose under its field, whole and without its key
   if (openapiMode === 'schema' && keyName !== false && isDescriptionKeyword(keyName, value)) {
     return (
       <div {...rowProps} className="max-w-measure text-foreground-soft py-0.5 font-sans">
@@ -326,10 +324,10 @@ function JsonNodeBase({ value, path, keyName, depth, visualDepth }: JsonNodeProp
           }
           onClick={isExpandable ? () => setIsExpanded((prev) => !prev) : undefined}
         >
-          {/* One unit: a long path key wraps beside its chevron, and the bracket stays behind it. */}
+          {/* One unit: a long path key wraps beside its chevron, and the bracket stays after the key. */}
           <span className="flex min-w-0 items-baseline">
             {isExpandable && (
-              // No handler of its own: its click bubbles to the row, so Enter and Space toggle the node as a mouse click does.
+              // No handler: its click bubbles to the row, and Enter and Space toggle the node like a mouse click.
               <button
                 type="button"
                 aria-expanded={isExpanded}

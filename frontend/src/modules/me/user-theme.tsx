@@ -25,7 +25,6 @@ interface ThemeItem {
 
 interface UserThemeProps {
   buttonClassName?: string;
-  /** Names the button in a tooltip below it. */
   tooltip?: boolean;
 }
 

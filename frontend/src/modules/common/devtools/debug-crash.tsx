@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-/** The boundary a debug crash reaches, as a user's crash does: the content's, or the root one of the app layout. */
+/** The error boundary a debug crash reaches: the content's, or the app layout's root boundary. */
 type CrashSite = 'content' | 'layout';
 
 const useCrashStore = create<{ site: CrashSite | null }>(() => ({ site: null }));
@@ -11,7 +11,6 @@ export const crashAt = (site: CrashSite) => {
   setTimeout(() => useCrashStore.setState({ site: null }));
 };
 
-/** Throws while rendering when the debug menu asked for a crash at its site. */
 export function DebugCrash({ site }: { site: CrashSite }) {
   const armed = useCrashStore((state) => state.site === site);
   if (armed) throw new Error(`Debug crash under the ${site} boundary`);

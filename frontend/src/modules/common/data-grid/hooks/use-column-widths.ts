@@ -45,7 +45,6 @@ export function useColumnWidths<R, SR>(
   });
 
   function handleColumnResize(column: CalculatedColumn<R, SR>, nextWidth: ResizedWidth) {
-    // Double-click auto-resize: use CSS measurement flow
     if (nextWidth === 'max-content') {
       setColumnToAutoResize({ key: column.key, width: nextWidth });
       return;

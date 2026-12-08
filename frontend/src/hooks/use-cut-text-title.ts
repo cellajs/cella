@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useEventListener } from '~/hooks/use-event-listener';
 
-// Whoever carries one of these already explains itself on hover; Base UI marks no hover-opened popover, so PopoverTrigger adds data-open-on-hover
+// Elements that explain themselves on hover; `PopoverTrigger` sets data-open-on-hover, since Base UI marks none
 const ownHoverText = '[title], [data-tooltip="true"], [data-slot="tooltip-trigger"], [data-slot="hover-card-trigger"], [data-open-on-hover]';
 
 const isCut = (element: Element) => {
@@ -22,11 +22,7 @@ const findCutText = (target: Element) => {
   return null;
 };
 
-/**
- * Gives text cut by `truncate`, `text-ellipsis`, `line-clamp-*` or MiddleCut its whole text as a native tooltip, only while it is
- * cut. The check runs on hover, so a cut element needs no `title` of its own. The title leaves with the pointer: a recycled
- * table row or a wider box never shows an outdated one.
- */
+/** Titles cut text on hover only: a recycled table row or a box that widened keeps no outdated title. */
 export function useCutTextTitle() {
   const titled = useRef<HTMLElement | null>(null);
 

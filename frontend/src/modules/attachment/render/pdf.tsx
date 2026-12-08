@@ -10,7 +10,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const options = { cMapUrl: '/cmaps/' };
 
-// Stands where the Suspense fallback before it stood
+// Shows in the same place as the Suspense fallback before it
 const loadingSpinner = (
   <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
     <Spinner size="lg" noDelay />
@@ -20,7 +20,6 @@ const loadingSpinner = (
 /** Breathing room around each page, in px. */
 const pagePadding = 20;
 
-/** Fits each page to the container width; the pages scroll vertically. */
 export function RenderPDF({ file, className }: { file: string; className?: string }) {
   const [pageWidths, setPageWidths] = useState<number[]>([]);
   const [containerWidth, setContainerWidth] = useState(0);
@@ -39,7 +38,7 @@ export function RenderPDF({ file, className }: { file: string; className?: strin
     return () => resizeObserver.disconnect();
   }, []);
 
-  // Each page's own width, so landscape, A4, legal and mixed-orientation pages each fit.
+  // Reads each page's own width: mixed sizes and orientations each fit.
   const handleDocumentLoad: DocumentProps['onLoadSuccess'] = async (pdf) => {
     const widths = await Promise.all(
       Array.from({ length: pdf.numPages }, async (_, i) => (await pdf.getPage(i + 1)).getViewport({ scale: 1 }).width),

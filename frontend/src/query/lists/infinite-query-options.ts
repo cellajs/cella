@@ -4,16 +4,15 @@ import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { isPagedList, listRows } from '~/query/lists/list-data';
 import type { ListPage, PageParam } from '~/query/types';
 
-/** Pages a list by the `nextPageToken` each page names, until one names none. staleTime is omitted so it inherits the global default from query-client.ts. */
+/** Sets no `staleTime`: lists inherit the global default from `query-client.ts`. */
 const baseInfiniteQueryOptions = {
   initialPageParam: '',
   getNextPageParam: (lastPage: ListPage<unknown>): PageParam | undefined => lastPage.nextPageToken,
 };
 
-/** A list starts over once a minute at most: a token of a fresh first page that dies too is a server fault, which toasts. */
+/** A list starts over at most once a minute: a failing token from a fresh first page is a server fault and toasts. */
 const restartInterval = 60_000;
 
-/** When each list last started over, by query hash. */
 const restartedAt = new Map<string, number>();
 
 /** Errors that started their list over, which the global handler shows no toast for. */
@@ -54,7 +53,7 @@ export const tokenPaging = <TPage extends ListPage<unknown>>(
 
 type Live<T> = Exclude<T, { deletedAt: string }>;
 
-/** A product list page outside a range read, which returns no tombstones: the filter drops none and narrows the row type. */
+/** For a page outside a range read, which holds no tombstones: the filter only narrows the row type. */
 export const liveRows = <T extends { deletedAt: string | null }>({ results, ...page }: ListPage<T>): ListPage<Live<T>> => ({
   ...page,
   results: results.filter((item): item is Live<T> => item.deletedAt === null),
@@ -63,11 +62,7 @@ export const liveRows = <T extends { deletedAt: string | null }>({ results, ...p
 /** Parts whose absence on a row means the list was fetched without asking for them. */
 const listIncludes = ['counts', 'members'] as const;
 
-/**
- * `refetchOnMount` for a list whose cache entry it shares with lists fetched with fewer `include` parts: when
- * this one asks for counts or member previews and the cached rows lack them, it refetches while the entry is fresh.
- * A part sits under the row's `included`, or on the row itself for a member.
- */
+/** Refetches a fresh entry whose rows lack a wanted part: lists with fewer `include` parts share the cache entry. */
 export function refetchOnMountForIncluded(include: string | undefined) {
   const wanted = listIncludes.filter((part) => include?.split(',').includes(part));
   if (!wanted.length) return true;

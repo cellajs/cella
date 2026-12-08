@@ -25,14 +25,14 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
       }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
-      {/* Touch keeps Base UI's default, as the sheeter's drawer does */}
+      {/* On touch, `finalFocus` keeps Base UI's default, like the sheeter's drawer */}
       <DrawerContent
         id={String(id)}
         data-overlay="dialog"
         className={className}
         finalFocus={() => isTouchInteraction() || finalFocusFor(dialog.triggerRef, String(id))}
       >
-        {/* Above a confirmation's rows the question alone heads the sheet, as in a menu's confirmation; the title it repeats stays for screen readers */}
+        {/* Above a row group, the description alone heads the sheet and the title stays for screen readers */}
         {title && (
           <DrawerHeader sticky className={cn(description && 'group-has-data-[slot=drawer-row-group]/drawer-content:sr-only', headerClassName)}>
             <DrawerTitle className="h-6 min-w-0 truncate leading-6">{titleContent}</DrawerTitle>

@@ -5,7 +5,7 @@ import { queryClient } from '~/query/query-client';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
 
-// A patch, or the cancel of a refetch a patch overlapped, cleared the mark: overflow recovery and the generation refetch were lost.
+// A patch, or the cancel of a refetch it overlapped, cleared the mark: overflow and generation refetches were lost.
 describe('a list marked for a refetch stays marked', () => {
   const key = ['task', 'list', 'org-1', 'org-1'];
   const markedList = async () => {
@@ -37,7 +37,7 @@ describe('a list marked for a refetch stays marked', () => {
   });
 });
 
-// An edit during a list's first read cancelled it, and nothing read it again: the table showed no rows until it remounted.
+// An edit cancelled a list's first read and nothing read it again: the table showed no rows until it remounted.
 describe('an optimistic write during a first read', () => {
   it('lets the read finish', async () => {
     // An organization of its own: the tests above leave data under org-1's list, which would make this read warm.
@@ -58,7 +58,7 @@ describe('removeDetailQueriesOnceUnobserved', () => {
     const key = ['organization', 'detail', 'org-1'];
     const fetchDetail = vi.fn(async () => 'fetched again');
     queryClient.setQueryData(key, 'detail');
-    // The settings page of the organization it just deleted: still mounted while the delete settles.
+    // The settings page of the just deleted organization, still mounted while the delete settles.
     const leavePage = new QueryObserver(queryClient, { queryKey: key, queryFn: fetchDetail, staleTime: Number.POSITIVE_INFINITY }).subscribe(
       () => {},
     );

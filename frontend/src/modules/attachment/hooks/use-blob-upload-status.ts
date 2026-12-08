@@ -5,7 +5,6 @@ import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db'
 import { objectKeys } from '~/utils/object-keys';
 
 interface BlobUploadInfo {
-  /** False when no local blob exists for this attachment, meaning it lives only in the cloud. */
   hasLocalBlob: boolean;
   isUploaded: boolean;
   isUploading: boolean;
@@ -35,10 +34,7 @@ const toUploadInfo = (uploadStatus: UploadStatus): BlobUploadInfo => ({
 
 const uploadedInfo = toUploadInfo('uploaded');
 
-/**
- * Upload info per attachment id. Primary keys come from the index alone, so cached downloads are never deserialized;
- * only blobs that are not uploaded yet are read in full.
- */
+/** Primary keys come from the index alone: cached downloads are never deserialized. */
 async function readUploadInfos(): Promise<Map<string, BlobUploadInfo>> {
   const infos = new Map<string, BlobUploadInfo>();
   if (!getLocalUserDb()) return infos;
@@ -47,7 +43,7 @@ async function readUploadInfos(): Promise<Map<string, BlobUploadInfo>> {
   const notUploaded: AttachmentBlob[] = await attachmentsDb.blobs.where('uploadStatus').notEqual('uploaded').toArray();
   const notUploadedById = new Map(notUploaded.map((blob) => [blob.id, blob]));
 
-  // The raw blob carries the upload state; without one, the attachment's first blob in key order (`${attachmentId}:${variant}`).
+  // The raw blob carries the upload state; without a raw blob, the first blob in key order does.
   const primaryBlobKeys = new Map<string, string>();
   for (const blobKey of blobKeys) {
     const attachmentId = blobKey.slice(0, blobKey.lastIndexOf(':'));
@@ -105,6 +101,5 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Reactive upload status; falls back to the default "uploaded" info with no id or no blob. */
 export const useBlobUploadStatus = (attachmentId: string | null | undefined): BlobUploadInfo =>
   useSyncExternalStore(subscribe, () => (attachmentId && infos.get(attachmentId)) || defaultUploadInfo);

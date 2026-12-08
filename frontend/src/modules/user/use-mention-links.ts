@@ -1,10 +1,7 @@
 import { type RefObject, useEffect, useEffectEvent } from 'react';
 import { useOpenUserSheet } from '~/modules/user/use-open-user-sheet';
 
-/**
- * Turns the mentions of a body rendered from HTML into links to their user's sheet, opened by a click or Enter. Takes the
- * HTML the element holds: a mention a later render sets in is marked too. Without profiles a mention stays text.
- */
+/** Links mentions to their user's sheet; pass the element's `html` to mark the mentions a later render adds. */
 export function useMentionLinks(ref: RefObject<HTMLElement | null>, html: string) {
   const openUserSheet = useOpenUserSheet();
   const openSheet = useEffectEvent((userId: string) => openUserSheet?.(userId));
@@ -20,7 +17,7 @@ export function useMentionLinks(ref: RefObject<HTMLElement | null>, html: string
       mention.classList.add('focus-effect');
     }
 
-    // Delegated, as the mentions are plain HTML; it stops the event, so the card or media preview around it does not act too.
+    // Delegated: mentions are plain HTML. Stopping the event keeps the surrounding card or preview from acting.
     const open = (event: MouseEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent && event.key !== 'Enter') return;
       const mention = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-mention-id]') : null;

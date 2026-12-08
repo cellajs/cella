@@ -30,33 +30,31 @@ import { preserveIncluded } from '~/query/lists/preserve-included';
 import type { ListFilters, ListPage, MutationData } from '~/query/types';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
-/** The list's filters as a route holds them: the tenant kinds as a list, which the request joins with commas. */
+/** `kind` is a list here; the request joins it with commas. */
 type OrganizationFilters = Omit<ListFilters<NonNullable<ListOrganizationsData['query']>>, 'kind'> & { kind?: TenantKind[] };
 
 const keys = createEntityKeys<OrganizationFilters>('organization');
 
 registerEntityQueryKeys(keys);
 
-/** Find an organization in cache by id or slug. Slug matches are scoped to the given tenant. */
 export const findOrganizationByIdOrSlug = (idOrSlug: string, tenantId: string) =>
   findInCache<Organization>('organization', (org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
 
-/** One organization's row, read past the cache. */
 export const readOrganization = ({ id, tenantId }: ChannelReadParams) => getOrganization({ path: { tenantId, organizationId: id } });
 
-/** Detail query by id: the route resolves a slug only on page load (route-logic.ts), so every later query passes the id. */
+/** Keyed by id: the route resolves a slug on page load only. */
 export const organizationQueryOptions = (id: string, tenantId: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
     queryFn: async (): Promise<EnrichedOrganization> => getOrganization({ path: { tenantId, organizationId: id }, query: { include: 'counts' } }),
     structuralSharing: preserveIncluded,
-    // Each tab mounts a reader, and the counts are costly: the layout revalidates on entry, and signals and catchup invalidate.
+    // Every tab mounts a reader of costly counts. The layout revalidates on entry; signals and catchup invalidate.
     refetchOnMount: false,
   });
 
 type OrganizationsListParams = OrganizationFilters & { limit?: number };
 
-/** Search filters with the API defaults filled in; `include` is left out, so queries with and without counts share one list key. */
+/** Leaves out `include`: queries with and without counts share one list key. */
 const withDefaults = ({
   q = organizationsSearchDefaults.q,
   orderBy = organizationsSearchDefaults.orderBy,
@@ -91,7 +89,6 @@ export const useOrganizationCreateMutation = () =>
 export const useOrganizationUpdateMutation = () =>
   useMutation(channelUpdateOptions('organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })));
 
-/** Publishes a draft organization; the response also says how many held invitations went out. */
 export const useOrganizationPublishMutation = () => {
   const queryClient = useQueryClient();
   const listKey = keys.list.base;
@@ -107,10 +104,9 @@ export const useOrganizationPublishMutation = () => {
   });
 };
 
-/** Deletes organizations of one tenant. */
+/** Takes organizations of one tenant only. */
 export const deleteOrganizations = (organizations: Organization[]) =>
   batchDeleteOrganizations({ path: { tenantId: organizations[0].tenantId }, body: { ids: organizations.map(({ id }) => id) } });
 
-/** A page of organizations for a table export. Bypasses cache; rows carry their counts. */
 export const fetchOrganizationsForExport = ({ q, orderBy }: Pick<OrganizationFilters, 'q' | 'orderBy'>, page: PageRequest) =>
   fetchOrganizationsPage({ ...withDefaults({ q, orderBy }), include: 'counts' }, page);

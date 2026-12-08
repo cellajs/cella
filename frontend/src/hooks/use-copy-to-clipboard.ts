@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Clipboard copy hook; `copied` resets after `timeoutMs` (default 3000), and `copyToClipboard` resolves to whether it worked. */
 export const useCopyToClipboard = (timeoutMs = 3000) => {
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);

@@ -23,10 +23,7 @@ const linkAttemptLimit = 10;
 
 const uploadIntervalMs = 60_000;
 
-/**
- * Uploads pending local blobs to cloud on a timer and on reconnect, through headless Uppy + Transloadit (Tus resumable, lazy
- * per-upload token), then links the stored keys to the attachment row so other devices can fetch the file.
- */
+/** Uploads pending local blobs, then links their keys to the attachment row so other devices can fetch the file. */
 class AttachmentUploadService {
   private processing = false;
   private intervalId: ReturnType<typeof setInterval> | null = null;
@@ -50,7 +47,7 @@ class AttachmentUploadService {
   async processPendingUploads(): Promise<void> {
     if (this.processing) return;
     if (!onlineManager.isOnline()) return;
-    if (!getLocalUserDb()) return; // Signed out, no per-user blob store to process.
+    if (!getLocalUserDb()) return;
 
     this.processing = true;
 
@@ -71,7 +68,6 @@ class AttachmentUploadService {
     }
   }
 
-  /** Blobs eligible for an upload attempt now (see isUploadCandidate). */
   private async selectUploadCandidates(): Promise<AttachmentBlob[]> {
     const retryLimit = appConfig.localBlobStorage.uploadRetryAttempts;
     const now = Date.now();
@@ -88,7 +84,6 @@ class AttachmentUploadService {
     }
   }
 
-  /** Each blob gets a fresh token through the lazy `assemblyOptions`. */
   private async uploadOrganizationBlobs(organizationId: string, blobs: AttachmentBlob[]): Promise<void> {
     const availability = await this.checkCloudAvailability(organizationId);
     // An unreachable server says nothing about cloud storage: the blobs stay pending for the next run.
@@ -161,7 +156,7 @@ class AttachmentUploadService {
     }
   }
 
-  /** Writes an uploaded blob's keys to its attachment row; the server's row then reaches every cache through sync. */
+  /** Sync carries the attachment row with the linked keys to every cache. */
   private async linkBlobKeys(blob: AttachmentBlob): Promise<void> {
     const tenantId = findAttachmentInCache(blob.attachmentId)?.tenantId ?? getTenantIdForOrg(blob.organizationId);
     if (!blob.cloudKeys || !tenantId) return;
@@ -178,7 +173,7 @@ class AttachmentUploadService {
       // The row already holds a stored file, which other devices can fetch.
       if (status === 409) return attachmentStorage.markKeysLinked(blob.id);
 
-      // A 404 can be a create still queued offline; any other refusal stays a refusal.
+      // A 404 can be a create still queued offline; any other 4xx is permanent.
       const isPermanent = status !== null && status !== 404 && status < 500;
       const attempts = isPermanent ? linkAttemptLimit : (blob.linkAttempts ?? 0) + 1;
       await attachmentStorage.recordLinkFailure(blob.id, error instanceof Error ? error.message : 'Link failed', attempts);
@@ -186,5 +181,4 @@ class AttachmentUploadService {
   }
 }
 
-/** Coordinates queued and retried attachment uploads. */
 export const uploadService = new AttachmentUploadService();

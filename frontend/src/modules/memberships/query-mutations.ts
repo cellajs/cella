@@ -29,13 +29,10 @@ import type { ListPage } from '~/query/types';
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
 
-/**
- * Extract API-only included membership data for seeding the myMemberships cache.
- * @public
- */
+/** @public */
 export const getApiIncludedMembership = (entity: { included?: { membership?: MembershipBase } | null }) => entity.included?.membership;
 
-/** Writes to myMemberships, which every membership reader looks up. An uncached list starts empty unless `onlyIfCached`. */
+/** An uncached list starts empty, or stays uncached with `onlyIfCached`. */
 const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
   queryClient.setQueryData<ListPage<MembershipBase>>(meKeys.memberships, (oldData) => {
     const results = write(oldData?.results ?? []);
@@ -47,16 +44,13 @@ const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[]
 const updateMyMembershipCache = (updatedMembership: Partial<MembershipBase> & { id: string }) =>
   writeMyMemberships((items) => items.map((item) => (item.id === updatedMembership.id ? { ...item, ...updatedMembership } : item)), true);
 
-/** Adds the membership a create answered with. Its echo on the stream refetches nothing: the create puts its channel in the lists. */
+/** The membership's stream echo refetches nothing: the create puts its channel in the lists. */
 export const addMyMembershipCache = (newMembership: MembershipBase) => {
   noteAnsweredMembership(newMembership.id);
   writeMyMemberships((items) => [...items, newMembership]);
 };
 
-/**
- * Matches on channel identity, not on membership id.
- * @public
- */
+/** @public Matches on channel identity, not on membership id. */
 export const upsertMyMembershipCache = (membership: MembershipBase) => {
   const isSameChannel = (item: MembershipBase) => getMembershipChannelKey(item) === getMembershipChannelKey(membership);
   writeMyMemberships((items) =>
@@ -64,14 +58,13 @@ export const upsertMyMembershipCache = (membership: MembershipBase) => {
   );
 };
 
-/** Maps the members of every list under `key` and returns each list's previous data for rollback. */
+/** Returns each list's previous data for rollback. */
 const patchMemberLists = (key: QueryKey, mapItems: (members: Member[]) => Member[]) => {
   const previous: MemberListSnapshot[] = [];
   forEachListQuery<Member>(key, (queryKey, data) => {
     // A list's total moves only by the rows the write drops from that list.
     const items = listRows(data);
     const next = mapListRows(data, mapItems, mapItems(items).length - items.length);
-    // A paged list emptied by the write collapses to one empty first page.
     const emptied = isPagedList(next) && !listRows(next).length;
     const emptyPage = { pages: [{ results: [], totalSize: 0 }], pageParams: [''] };
     queryClient.setQueryData(queryKey, emptied ? emptyPage : next);
@@ -84,7 +77,6 @@ const restoreMemberLists = (previousLists: MemberListSnapshot[] = []) => {
   for (const [queryKey, previousData] of previousLists) queryClient.setQueryData(queryKey, previousData);
 };
 
-/** What an invite or a withdrawal changes: the channel's pending rows, what a check answers, and its members. */
 const invalidateInvites = ({ id: channelId, entityType: channelType, organizationId }: EnrichedChannel) => {
   queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
   queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
@@ -94,7 +86,6 @@ const invalidateInvites = ({ id: channelId, entityType: channelType, organizatio
 export const useInviteMemberMutation = () =>
   useMutation<InviteMembersResponse & { unsent: string[] }, ApiError, MembershipInviteVariables, undefined>({
     mutationKey: memberQueryKeys.update,
-    // Past the per-request limit the addresses go out in batches, one answer for all
     mutationFn: async ({ body, path, query }) => {
       const { results, unsent } = await sendInBatches(body.emails, (emails) => inviteMembers({ body: { ...body, emails }, path, query }));
       return {
@@ -118,7 +109,7 @@ export const useWithdrawInvitationMutation = () =>
     onSuccess: (_, { channel }) => invalidateInvites(channel),
   });
 
-/** A hidden channel's content is not kept for offline use, so showing it needs a connection: without one this warns and answers false. */
+/** Showing a hidden channel needs a connection: its content is not kept for offline use. */
 export const canShowNow = () => {
   if (onlineManager.isOnline()) return true;
   toastOffline();
@@ -164,7 +155,8 @@ export const useMemberUpdateMutation = () =>
     onSuccess: async (updatedMembership, { channelId, channelType, path: { tenantId, organizationId } }, { toastMessage }) => {
       noteAnsweredMembership(updatedMembership.id);
       updateMyMembershipCache(updatedMembership);
-      // A memberships read still running may predate this write and undo it on landing. A fresh read replaces it, and catchup, which awaits it, gets the fresh one.
+      // A memberships read in flight may predate this write and overwrite it: a fresh read replaces the running one.
+      // Catchup, which awaits the running read, gets the fresh one.
       if (queryClient.getQueryState(meKeys.memberships)?.fetchStatus === 'fetching') {
         void queryClient.refetchQueries({ queryKey: meKeys.memberships, exact: true });
       }
@@ -223,11 +215,11 @@ const updateMembers = (members: Member[], updatedMembership: { id: string } & Re
     member.membership.id === updatedMembership.id ? { ...member, membership: { ...member.membership, ...updatedMembership } } : member,
   );
 
-/** Hide, mute and menu order: a response carries them on the caller's own membership only. */
+/** A response carries hide, mute and menu order on the caller's own membership only. */
 const hasPersonalView = (membership: Partial<MembershipBase>): membership is MembershipBase =>
   membership.hidden !== undefined && membership.muted !== undefined && membership.displayOrder !== undefined;
 
-/** Sets the caller's own role on a channel, joining it without a membership; answers the membership. */
+/** Sets the caller's own role on a channel; without a membership, the caller joins with that role. */
 export const useChangeEntityRoleMutation = () =>
   useMutation<MembershipBase, ApiError, { entity: EnrichedChannel; role: MembershipBase['role'] }>({
     mutationFn: async ({ entity, role }) => {

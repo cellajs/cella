@@ -20,13 +20,13 @@ import { getChannelRoute } from '~/utils/channel-route';
 
 const lobbyRouteApi = getRouteApi('/_app/$tenantId/$organizationSlug/');
 
-/** An organization's page with nothing of it open: it names the organization a rail press or a switcher pick moved to. */
+/** The organization's page while nothing of it is open: names the organization the user moved to. */
 export function OrganizationLobby() {
   const { t } = useTranslation();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const isMobile = useBreakpointBelow('sm');
   const isMenuOpen = useNavigationStore((state) => state.navSheetOpen === 'menu');
-  // A menu row closes the menu in the click that starts its navigation: the button stays away while the next page loads
+  // A menu row closes the menu when its navigation starts: the button stays hidden while the next page loads
   const isNavigating = useRouterState({ select: (state) => state.status === 'pending' });
   const organizationId = lobbyRouteApi.useRouteContext({ select: (context) => context.organizationId });
   const tenantId = lobbyRouteApi.useRouteContext({ select: (context) => context.tenantId });
@@ -34,10 +34,9 @@ export function OrganizationLobby() {
   const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const membership = findMembership(myMemberships?.results ?? [], organization.id);
-  // The organization's roles alone: an app keeps a `you_are_role` key for those and no other
+  // Organization roles only: an app keeps `you_are_role` keys for those alone
   const role = hierarchy.getRoles('organization').find((organizationRole) => organizationRole === membership?.role);
 
-  // The organization's own menu, as its nav bar button opens it
   const openMenu = () => {
     const menuItem = navItems.find((item) => item.id === 'menu');
     if (menuItem?.sheet) openNavSheet('menu', menuItem.sheet(), menuButtonRef, { organization });
@@ -45,7 +44,6 @@ export function OrganizationLobby() {
 
   return (
     <CenteredPage className="flex flex-col items-center px-4 text-center">
-      {/* One link for avatar and name: hovering either underlines the name and brightens the avatar, as a table cell does */}
       <Link {...getChannelRoute(organization)} className="group/lobby-link focus-effect flex flex-col items-center rounded-lg p-2">
         <EntityAvatar
           className="size-18 rounded-xl text-3xl transition-opacity group-hover/lobby-link:opacity-100 sm:opacity-80"
@@ -66,7 +64,7 @@ export function OrganizationLobby() {
           ) : isNavigating ? null : (
             <motion.div key="button" {...swapMotion}>
               <Button ref={menuButtonRef} variant="ghost" onClick={openMenu}>
-                {/* A phone's floating menu button is a hamburger; a wider screen's nav bar can show organization buttons in its place */}
+                {/* A phone's menu button is a hamburger; on wider screens organization buttons may take its place */}
                 {isMobile ? <MenuIcon /> : <ArrowLeftIcon />}
                 {t('c:open_menu')}
               </Button>

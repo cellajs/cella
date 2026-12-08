@@ -9,12 +9,7 @@ import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/**
- * Scroll spy test bed. Each story runs in its own Storybook iframe (isolated `window`/`history`/`location`);
- * open in the **Canvas** tab, not Docs, for proper iframe isolation.
- */
-
-// ─── Shared types & data ─────────────────────────────────────────────────────
+// Open in the Canvas tab, not Docs: the Canvas isolates each story's `window`, `history` and `location` in an iframe.
 
 interface SidebarTab {
   id: string;
@@ -30,8 +25,6 @@ const tabs: SidebarTab[] = [
   { id: 'delete-section', label: 'Delete', icon: Trash2Icon },
 ];
 
-// ─── Section card ────────────────────────────────────────────────────────────
-
 const SectionCard = ({ id, title, lines = 8 }: { id: string; title: string; lines?: number }) => (
   <AsideAnchor id={id}>
     <div className="bg-card rounded-lg border p-6 shadow-sm">
@@ -46,9 +39,7 @@ const SectionCard = ({ id, title, lines = 8 }: { id: string; title: string; line
   </AsideAnchor>
 );
 
-// ─── Sidebar variants ────────────────────────────────────────────────────────
-
-/** Production-like sidebar: Button render={<Link>} with onClick preventDefault + scrollToSectionById */
+/** Built like the production sidebar. */
 const SidebarWithRouter = () => (
   <div className="flex w-full flex-col gap-1">
     {tabs.map(({ id, label, icon: Icon }) => (
@@ -77,7 +68,6 @@ const SidebarWithRouter = () => (
   </div>
 );
 
-/** Simplified sidebar without router Link, for comparison/isolation testing. */
 const SidebarWithoutRouter = () => (
   <div className="flex w-full flex-col gap-1">
     {tabs.map(({ id, label, icon: Icon }) => (
@@ -105,12 +95,6 @@ const Sidebar = ({ withRouter = true }: { withRouter?: boolean }) => {
   return withRouter ? <SidebarWithRouter /> : <SidebarWithoutRouter />;
 };
 
-// ─── Interactive test panel ──────────────────────────────────────────────────
-
-/**
- * Interactive test panel: click buttons to trigger scroll actions
- * and verify the scroll spy tracks correctly without jank.
- */
 const TestPanel = () => {
   const [log, setLog] = useState<string[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
@@ -121,7 +105,6 @@ const TestPanel = () => {
     requestAnimationFrame(() => logRef.current?.scrollTo(0, logRef.current.scrollHeight));
   };
 
-  /** Cycle through all sections rapidly to stress-test */
   const runCycleTest = () => {
     if (cycleRef.current) return;
     cycleRef.current = true;
@@ -142,7 +125,6 @@ const TestPanel = () => {
     next();
   };
 
-  /** Verify current state matches expectations */
   const checkState = () => {
     const section = getSection();
     const hash = location.hash.slice(1);
@@ -195,8 +177,6 @@ const TestPanel = () => {
   );
 };
 
-// ─── Full page layout ────────────────────────────────────────────────────────
-
 const ScrollSpyPage = ({ withRouter = true, label, showTests }: { withRouter?: boolean; label?: string; showTests?: boolean }) => (
   <div className="bg-background text-foreground min-h-svh">
     <div className="bg-background sticky top-0 z-10 border-b p-3">
@@ -229,8 +209,6 @@ const ScrollSpyPage = ({ withRouter = true, label, showTests }: { withRouter?: b
   </div>
 );
 
-// ─── Router factory ──────────────────────────────────────────────────────────
-
 const createStoryRouter = (label: string, showTests?: boolean) => {
   const rootRoute = createRootRoute({
     component: () => (
@@ -258,8 +236,6 @@ const WithRouterWrapper = ({ label, showTests }: { label: string; showTests?: bo
   return <RouterProvider router={router} />;
 };
 
-// ─── Storybook meta ──────────────────────────────────────────────────────────
-
 const meta = {
   title: 'common/ScrollSpy',
   tags: ['autodocs'],
@@ -284,8 +260,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ─── Stories ─────────────────────────────────────────────────────────────────
-
 /** Baseline: scroll spy with plain buttons, no router. */
 export const WithoutRouter: Story = {
   render: () => <ScrollSpyPage withRouter={false} label="Without Router (baseline)" />,
@@ -300,8 +274,6 @@ export const WithRouter: Story = {
 export const Interactive: Story = {
   render: () => <WithRouterWrapper label="Interactive Test" showTests />,
 };
-
-// ─── Section rules ───────────────────────────────────────────────────────────
 
 const ruleIds = ['intro', 'first', 'pinned', 'next'];
 
@@ -328,14 +300,14 @@ const RulesPage = () => {
   );
 };
 
-/** A section a scroll was sent to stays current while its neighbour is past the trigger too; back at the top, the topmost wins. */
+/** The scrolled-to section stays current while its neighbour is past the trigger too; at the top, the topmost wins. */
 export const SectionRules: Story = {
   render: () => <RulesPage />,
   play: async () => {
     scrollToSectionById('pinned');
     await waitFor(() => expect(getSection()).toBe('pinned'));
 
-    // Past the programmatic block (an instant scroll blocks 500ms) and its re-evaluation
+    // Wait out the 500ms block after an instant programmatic scroll and the re-evaluation that follows
     await new Promise((resolve) => setTimeout(resolve, 700));
     await expect(getSection()).toBe('pinned');
 
@@ -347,7 +319,7 @@ export const SectionRules: Story = {
 
 const articleIds = ['article', 'first-heading', 'last-heading'];
 
-/** A docs page shape: a section wrapping the whole article, two headings, and a long last section. */
+/** Shaped like a docs page, with a section that wraps the whole article. */
 const ArticlePage = () => {
   useScrollSpy(articleIds);
   return (

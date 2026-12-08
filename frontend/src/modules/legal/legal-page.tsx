@@ -30,7 +30,7 @@ export function LegalPage() {
       <div className="container my-4 gap-4 md:mt-8 md:flex">
         <div className="mx-auto md:mt-3 md:w-1/4 md:min-w-48">
           <SimpleHeader className="p-3" text="c:legal_text" />
-          {/* Only the nav pins: a sticky intro ate the short viewport of a phone, where the aside stacks above the text */}
+          {/* Only the nav sticks: a sticky intro takes too much of a phone's short viewport */}
           <div className="sticky top-3 z-10 max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
             <LegalAside subjects={subjects} currentSubject={currentSubject} className="py-2" />
           </div>
@@ -45,7 +45,7 @@ export function LegalPage() {
             <h2 className="pt-8 pb-4 text-2xl font-bold">{t(label)}</h2>
             <Suspense fallback={<Spinner size="lg" className="mt-10" />}>
               <Component />
-              {/* Registering waits with the lazy text for its sections */}
+              {/* Registers only after the lazy text renders its sections */}
               <RegisterSpySections ids={sections.map((section) => section.id)} />
             </Suspense>
           </div>

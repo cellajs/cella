@@ -21,13 +21,10 @@ export interface ResolveOptions {
   preferredVariant?: BlobVariant;
 }
 
-/** Cloud-key fields needed to build a URL without consulting the react-query cache. */
+/** Fields that build a URL without a cache lookup. */
 export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId' | 'tenantId'> & Partial<Pick<Attachment, 'createdBy'>>;
 
-/**
- * Local blob first, then cloud; a cloud hit queues a background download so the next view is served locally. Throws
- * `PendingUploadError` for a file still only on its uploader's device.
- */
+/** Local blob first, then cloud; throws `PendingUploadError` for a file only on its uploader's device. */
 export async function resolveAttachmentUrl(
   attachmentId: string,
   attachment: AttachmentMeta | null,
@@ -79,7 +76,7 @@ const servesImage = (url: string) => {
   }
 };
 
-/** The image the upload made of a file (a document's first page, a video's poster); null for a row gone or denied, not uploaded yet, or without one. */
+/** Null for a row that is gone, denied, not uploaded yet, or without a preview. */
 export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext = {}): Promise<string | null> {
   const row = findAttachmentInCache(attachmentId);
   if (row && (!row.keys.preview || isPendingUpload(row))) return null;
@@ -93,11 +90,11 @@ export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefConte
   return signed && servesImage(signed) ? signed : null;
 }
 
-/** The URL of a block's file as it was uploaded, never one of its display variants, which hold other bytes; '' when there is none. */
+/** The URL of the file as uploaded, never a display variant, which holds other bytes; '' when none resolves. */
 export async function resolveOriginalFileUrl(props: { url: string; attachmentId?: string }, ctx: RefContext = {}): Promise<string> {
   const attachmentId = attachmentIdOf(props);
   if (!attachmentId) return resolveBlockNoteFileRef(props.url, ctx).catch(() => '');
-  // The shared URL: a caller here saves or reads the file once and has no moment to revoke one of its own
+  // The shared blob URL: a caller saves or reads the file once and has no moment to revoke a URL of its own
   const local = await attachmentStorage.getSharedBlobUrl(attachmentId, 'original', true);
   if (local) return local;
   const resolved = await resolveAttachmentUrl(attachmentId, null, { preferredVariant: 'original' }).catch(() => null);
@@ -106,12 +103,7 @@ export async function resolveOriginalFileUrl(props: { url: string; attachmentId?
   return scope ? getPresignedUrlBatched(attachmentId, 'original', scope.tenantId, scope.organizationId).catch(() => '') : '';
 }
 
-/**
- * Resolves a media block reference by its media grammar kind, or '' when it renders nothing: an attachment id through
- * local storage or a presigned URL, a key under the document's organization through the CDN, an asset URL as stored.
- * Local blob URLs come from the storage service's shared cache, so a ref keeps one stable URL and the service owns revocation.
- * A file still only on its uploader's device also resolves to '', registered in `pending-uploads` for its placeholder.
- */
+/** '' when the ref renders nothing; the storage service caches one blob URL per ref and alone revokes it. */
 export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {}): Promise<string> {
   // Stored documents and Yjs updates are client input: a non-string would reach the renderer coerced to a URL.
   if (typeof ref !== 'string' || !ref.length) return '';
@@ -141,12 +133,12 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {})
   }
   const { tenantId, organizationId } = scope;
 
-  // A row that is gone or denied renders nothing, as an invalid reference does; a failed request stays an error.
+  // A row that is gone or denied renders nothing, like an invalid reference; a failed request stays an error.
   return getPresignedUrlBatched(media.id, variant, tenantId, organizationId).catch(async (error) => {
     if (!(error instanceof PresignRejectedError)) throw error;
     // Signed out, no row is readable: the read would answer 401.
     if (!useUserStore.getState().user) return '';
-    // An uncached row may be readable but not uploaded yet: the permission-checked read tells it apart from gone or denied.
+    // The permission-checked read tells a row not uploaded yet apart from a row gone or denied.
     const row = await fetchAttachment(tenantId, organizationId, media.id);
     if (row && isPendingUpload(row)) markPendingUpload(media.id, row.createdBy);
     return '';

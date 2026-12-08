@@ -1,2 +1,2 @@
-/** Last focused button, for focus restoration. Set by overlay stores (sheeter, dialoger) before blurring it. */
+/** The last focused button, which overlay stores set before they blur it, for focus restoration. */
 export const fallbackContentRef: { current: HTMLButtonElement | HTMLAnchorElement | null } = { current: null };

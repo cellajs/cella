@@ -15,17 +15,17 @@ defineFrontendModule({
   description: 'UI for managing user memberships in channels.',
   signals: {
     'membership.changed': ({ organizationId, subjectId, requestId }) => {
-      // A membership in an organization the stream never registered on: reconnect to register there.
+      // The stream has no registration for this organization yet: a reconnect adds it.
       if (subjectId && organizationId && !syncStore.getState().orgs[organizationId]) streamManager.reconnect();
       // The echo of a write whose answer this tab put in the cache; the organization's signal refreshes the counts.
       if (subjectId && isAnsweredEcho(subjectId, requestId)) return;
 
-      // Without a subject the signal is about the organization's memberships as a whole: its member lists and the counts on its channels.
+      // A signal without a subject covers the whole organization: its member lists and the counts on its channels.
       invalidateMemberQueries(organizationId);
       invalidateChannelDetails(organizationId);
       if (!subjectId) return;
 
-      // One of the user's own memberships: its channel lists, its memberships and the permissions they grant.
+      // With a subject, the membership is the user's own: their channel lists, memberships and permissions refresh.
       for (const channelType of appConfig.channelEntityTypes) invalidateChannelList(channelType);
       if (!organizationId) return invalidateMemberships();
       // An order, a mute or an archive leaves the rows this user reads as they are. A role widens or narrows them, and a

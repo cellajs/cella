@@ -7,13 +7,10 @@ import { hasMutationOfRow, isQueued } from '~/query/writes/mutation-queue';
 /** What a settled mutation's answer brings over the cached row besides the stamps. */
 export interface AnswerFields {
   mutatedKeys: string[];
-  /**
-   * Per mutated key, the columns the server stamps when it stores the change (a flag's actor): taken from the response
-   * with it. A description brings its registered columns (`registerDescriptionColumns`).
-   */
+  /** Per mutated key, the columns the server stamps with that key, taken from the response along with it. */
   // A description entry is never read: the registered description columns decide what a description write derives.
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
-  /** Keys left as cached: fields the response does not carry, such as the stubbed relations of a lite response. A remote change of one arrives with the next read of the list. */
+  /** Fields the response lacks, left as cached: a remote change to them arrives with the next list read. */
   skipKeys?: string[];
 }
 

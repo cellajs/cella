@@ -10,20 +10,17 @@ import { useNavigationStore } from '~/modules/navigation/navigation-store';
 interface FloatingActionProps {
   icon: IconComponent;
   label: string;
-  /** Names the action for a screen reader where the label is short, such as a bare noun. */
+  /** Names the action for a screen reader when `label` alone is too short. */
   ariaLabel?: string;
-  /** Receives the button, which a dialog it opens returns focus to. */
+  /** Gets the button's ref, for a dialog to return focus to. */
   onClick: (triggerRef: RefObject<HTMLButtonElement | null>) => void;
 }
 
-/**
- * A page's main action on a phone: a button floating bottom right, across from the floating menu, that shows its label
- * at the top of the page and hides on a scroll down. One per page; renders nothing from `sm` up.
- */
+/** A page's main action on a phone; render at most one per page. */
 export function FloatingAction({ icon, label, ariaLabel, onClick }: FloatingActionProps) {
   const isMobile = useBreakpointBelow('sm');
   const { isVisible } = useScrollVisibility(isMobile);
-  // iOS overscroll keeps the scroll offset at or below 0, so it counts as the top
+  // An iOS overscroll puts the scroll offset at or below 0, which counts as the top
   const isAtTop = !useScrolledPast(8, isMobile);
   const floatingNavActive = useNavigationStore((state) => state.floatingNavActive);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -41,7 +38,7 @@ export function FloatingAction({ icon, label, ariaLabel, onClick }: FloatingActi
       variant="default"
       onClick={() => onClick(buttonRef)}
       concealed={!isVisible}
-      // Above a bottom nav bar, which the floating menu replaces where it shows
+      // Clears the bottom nav bar, which is absent while the floating menu shows
       className={appConfig.navigation.navBar && !floatingNavActive ? 'bottom-[calc(5rem+var(--bottom-inset))]' : undefined}
     />
   );

@@ -32,7 +32,7 @@ describe('a queue restored by a newer bundle', () => {
     return client;
   };
 
-  /** Queues a mutation offline and returns it as a store holds it: dehydrated and cloned, with the stamp of `version` if given. */
+  /** Queues a mutation offline and returns it as a store holds it, stamped with `version` if given. */
   const storedMutationOf = async (mutationKey: readonly unknown[], variables: unknown, version?: number): Promise<StoredMutation> => {
     const issuer = new QueryClient({ defaultOptions: { mutations: { retry: 1, retryDelay: 0, networkMode: 'offlineFirst' } } });
     const observer = new MutationObserver(issuer, {
@@ -87,7 +87,6 @@ describe('a queue restored by a newer bundle', () => {
     const first = upgradePersistedMutation(stored);
     expect(first?.state.variables).toEqual({ tenantId: 't', rows: [{ id: 'a' }] });
 
-    // Hydrated, persisted again and restored.
     const client = currentClient();
     hydrate(client, { queries: [], mutations: first ? [first] : [] });
     const [again] = persistedBy(client);

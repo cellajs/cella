@@ -15,13 +15,13 @@ export function noteUnseenReconciled(): void {
   lastReconcileAt = Date.now();
 }
 
-/** Badge deltas for a synced seq range: new-and-unseen rows +1, tombstoned-and-unseen rows -1, under the server's `findUnseenCountsByUser` filters. */
+/** Badge deltas for a synced range, under the same filters as the server's `findUnseenCountsByUser`. */
 function ingestSyncedRows(productType: ProductEntityType, fallbackChannelId: string, rows: { id: string; [key: string]: unknown }[]): void {
   if (!isSeenTracked(productType)) return;
   const cutoff = Date.now() - seenWindowMs;
 
   for (const row of rows) {
-    // Recency is `publishedAt ?? createdAt`, matching the server's unseen window key: publishing an old draft counts as new.
+    // Recency is `publishedAt ?? createdAt`, the server's unseen window key: publishing an old draft counts as new.
     const recencySource =
       (typeof row.publishedAt === 'string' ? row.publishedAt : undefined) ?? (typeof row.createdAt === 'string' ? row.createdAt : undefined);
     const recencyAt = recencySource ? Date.parse(recencySource) : Number.NaN;
@@ -42,7 +42,7 @@ function ingestSyncedRows(productType: ProductEntityType, fallbackChannelId: str
   }
 }
 
-/** Removals without a tombstone row: a locally-seen entity nets 0 (total −1, seen −1), an unseen one decrements; without a channel the counts are recounted once. */
+/** Removals without a tombstone row; a locally seen entity nets zero: its total and its seen count both drop. */
 function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds: string[], channelId: string | null): void {
   if (!isSeenTracked(productType)) return;
   for (const entityId of entityIds) countedIds.delete(entityId);

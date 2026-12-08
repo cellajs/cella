@@ -24,7 +24,7 @@ export function isAnsweredEcho(id: string, requestId: string | undefined): boole
   return until !== undefined && until > Date.now() && requestId !== undefined && isOwnWrite(requestId);
 }
 
-/** Member lists and pending invitation lists, of one organization or, without one, of all. */
+/** Member and pending invitation lists of one organization, or of all when `organizationId` is null. */
 export function invalidateMemberQueries(organizationId: string | null): void {
   for (const queryKey of [memberQueryKeys.list.base, ['invites', ...memberQueryKeys.list.base]]) {
     queryClient.invalidateQueries({

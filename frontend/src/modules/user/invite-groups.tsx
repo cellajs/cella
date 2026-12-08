@@ -15,7 +15,7 @@ import type { InviteRole } from '~/modules/user/invite-submit';
 import type { InviteCheck, InviteGroupKey } from '~/modules/user/use-invite-check';
 import type { InviteList, InvitePerson } from '~/modules/user/use-invite-list';
 
-/** Biggest problem first. New addresses are no problem, so that tile never opens by itself. */
+/** Biggest problem first. */
 const inviteTiles: { key: InviteGroupKey; summary: TKey; word: TKey; note: TKey; icon: IconComponent }[] = [
   { key: 'fix', summary: 'c:invite_summary_fix', word: 'c:invite_state_not_address', note: 'c:invite_state_edit_or_remove', icon: CircleAlertIcon },
   {
@@ -34,10 +34,9 @@ const tileTone = { fix: 'destructive', unchecked: 'warning', out: 'muted', again
 
 const firstChips = 6;
 const revealStep = 50;
-// More hidden than this at once would be a sudden wall of chips, so they come a step at a time.
+// Up to this many hidden chips show at once; more come `revealStep` at a time to avoid a wall of chips.
 const revealAllUpTo = 100;
 
-/** A near-miss, corrected in place: Enter or leaving the field reads it again. */
 function EditableAddress({ value, onFix }: { value: string; onFix: (text: string) => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState(value);
@@ -67,17 +66,17 @@ interface InviteChipProps {
   person?: InvitePerson;
   /** A date or reason beside the address. */
   fact?: string;
-  /** Every person in the tile shows an address, which a press on any of them turns on or off. */
+  /** When true, every person chip in the tile shows its address; a press on any of them toggles this. */
   pinned: boolean;
   onPin: () => void;
   onRemove: () => void;
 }
 
-/** A long address wraps its fact under it. A person's chip shows the address on hover or press, as wide as the longer, so the row never moves. */
+/** A person's chip sizes to the longer of name and address: swapping them on hover or press never moves the row. */
 function InviteChip({ address, person, fact, pinned, onPin, onRemove }: InviteChipProps) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState(false);
-  // A press shows its own result until the pointer leaves, past the hover's preview
+  // After a press, the hover preview pauses until the pointer leaves: the chip shows what the press did.
   const [pressed, setPressed] = useState(false);
   const showsAddress = pinned || (hovered && !pressed);
 
@@ -123,11 +122,10 @@ interface InviteGroupsProps {
   list: InviteList;
   /** The invite waits for its draft channel's publish, which changes what a new address gets. */
   held: boolean;
-  /** The role a channel invite gives, which the new tile names. */
   role?: InviteRole;
 }
 
-/** A tile per outcome, with only the biggest problem open. A tile holds plain chips, a few at first and more on request. */
+/** A tile per outcome, with only the biggest problem open. */
 export function InviteGroups({ check, list, held, role }: InviteGroupsProps) {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -137,13 +135,13 @@ export function InviteGroups({ check, list, held, role }: InviteGroupsProps) {
   const [pinned, setPinned] = useState<Partial<Record<InviteGroupKey, boolean>>>({});
 
   const present = inviteTiles.filter(({ key }) => check.groups[key].length);
-  // The tile a single addition lands in, once checked: a paste, a restored draft or a mode switch leaves no last one
+  // Tile of the last single addition once checked; a paste, a restored draft or a mode switch leaves `list.last` null.
   const lastView = list.last && check.viewOf(list.last.address);
   const landed = lastView && !lastView.checking ? lastView.group : null;
   const biggest = present.find(({ key }) => key !== 'new')?.key ?? null;
   const open = picked?.revision === list.revision ? picked.key : biggest;
 
-  // A removed chip unmounts its focused button, so focus goes to its tile's head, or to the form's field with the tile gone too
+  // Removing a chip unmounts its focused button: focus moves to its tile's head, or to the form when the tile empties.
   const remove = (key: InviteGroupKey, address: string) => {
     const tile = rootRef.current?.querySelector<HTMLElement>(`[data-invite-tile="${key}"] button`);
     const next = check.groups[key].length > 1 ? tile : rootRef.current?.closest('form')?.querySelector<HTMLElement>('input, textarea, button');

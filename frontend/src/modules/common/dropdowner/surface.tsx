@@ -7,7 +7,7 @@ type DropdownerSurface = 'menu' | 'panel' | 'drawer';
 
 const DropdownerSurfaceContext = createContext<DropdownerSurface | null>(null);
 
-/** The dropdowner surface this content renders on; null outside the dropdowner. */
+/** Null outside the dropdowner. */
 export const useDropdownerSurface = () => useContext(DropdownerSurfaceContext);
 
 interface DropdownerContentProps {
@@ -16,7 +16,6 @@ interface DropdownerContentProps {
   children: ReactNode;
 }
 
-/** Tells dropdowner content where it renders and how to close or step back out of it. */
 export function DropdownerContent({ dropdown, surface, children }: DropdownerContentProps) {
   const overlay = { close: () => removeIfCurrent(dropdown.key), back: () => backIfCurrent(dropdown.key), drawer: surface === 'drawer' };
 

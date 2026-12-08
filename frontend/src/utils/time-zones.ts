@@ -2,12 +2,12 @@ import countries from '#json/countries.json';
 import { regionName } from '~/utils/region-name';
 
 interface TimeZoneEntry {
-  /** IANA id, the value a form stores. */
+  /** IANA id. */
   zone: string;
   /** ISO 3166-1 alpha-2 code; null for UTC. */
   country: string | null;
   countryName: string;
-  /** The id's last segment, such as `Buenos Aires`: tzdata names cities in English only. */
+  /** The id's last segment: tzdata names cities in English only. */
   city: string;
   /** Offset from UTC today, in minutes. */
   offsetMinutes: number;
@@ -19,7 +19,7 @@ interface TimeZoneEntry {
 
 const countryZones = new Map(countries.map(({ code, timezones }) => [code, timezones]));
 
-// A zone two countries share, such as Europe/Belgrade, is listed under the first by code
+// A zone two countries share is listed under the first by code.
 const zoneCountries = new Map<string, string>();
 for (const { code, timezones } of countries) {
   for (const zone of timezones) if (!zoneCountries.has(zone)) zoneCountries.set(zone, code);
@@ -77,10 +77,10 @@ const entriesByZone = (language: string) => {
   return table;
 };
 
-/** Every zone `countries.json` lists plus UTC, sorted by today's offset, then city. Built once per language. */
+/** Sorted by today's offset, then city. */
 export const timeZoneTable = (language: string) => [...entriesByZone(language).values()];
 
-/** A country's zones in `countries.json` order, the first per zone name: the 29 zones of the United States make eight rows. */
+/** One zone per generic name: the 29 zones of the United States make eight rows. */
 export const countryTimeZones = (country: string, language: string) => {
   const table = entriesByZone(language);
   const names = new Set<string>();
@@ -92,7 +92,6 @@ export const countryTimeZones = (country: string, language: string) => {
   });
 };
 
-/** The zone a country with a single zone name fills in, such as Europe/Berlin for Germany. */
 export const soleTimeZone = (country: string, language: string) => {
   const zones = countryTimeZones(country, language);
   return zones.length === 1 ? zones[0].zone : undefined;
@@ -107,7 +106,6 @@ export const deviceTimeZone = () => {
   }
 };
 
-/** The country the device's zone belongs to; undefined for UTC or an unknown zone. */
 export const deviceCountry = () => {
   const zone = deviceTimeZone();
   return zone ? zoneCountries.get(zone) : undefined;

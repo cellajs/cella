@@ -7,9 +7,9 @@ interface DeleteAttachmentsProps extends Pick<DeleteItemsProps<Attachment, Attac
 }
 
 export function DeleteAttachments({ attachments, ...props }: DeleteAttachmentsProps) {
-  // All attachments belong to one organization, so the first one carries the ids.
+  // All attachments share one organization: the first one's ids stand for all.
   const mutation = useAttachmentDeleteMutation(attachments[0].tenantId, attachments[0].organizationId);
 
-  // The rows leave the list at once and a refusal puts them back with a toast, so the form does not wait for the server.
+  // The rows leave the list at once; a refusal puts them back with a toast.
   return <DeleteItems items={attachments} mutation={mutation} toVariables={(items) => items} resource="c:attachment" optimistic {...props} />;
 }

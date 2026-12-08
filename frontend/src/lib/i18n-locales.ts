@@ -6,10 +6,10 @@ import enCommon from '../../../shared/locales/en/common.json';
 import enErrorApp from '../../../shared/locales/en/error.app.json';
 import enError from '../../../shared/locales/en/error.json';
 
-/** Any valid translation key: bare `c` keys plus `c:`/`about:`/`error:` prefixed ones, per i18next-resources.d.ts. */
+/** Bare `c` keys and `c:`/`about:`/`error:` prefixed keys, typed by i18next-resources.d.ts. */
 export type TKey = ParseKeys;
 
-/** A string with a translation in a loaded namespace, such as a key a server or a `setError` sends. */
+/** True for a key with a translation in a loaded namespace. */
 export const isTKey = (key: string): key is TKey => i18n.exists(key);
 
 export const locales = {
@@ -22,13 +22,12 @@ export const locales = {
   }),
 };
 
-/** Every locale file as a lazy module, so each language ships as a hashed chunk the service worker precaches. */
+/** Lazy, so each language ships as a hashed chunk the service worker precaches. */
 const localeModules = import.meta.glob<Record<string, string>>('../../../shared/locales/*/*.json', { import: 'default' });
 
 const loadNamespace = (language: string, namespace: string): Promise<Record<string, string>> =>
   localeModules[`../../../shared/locales/${language}/${namespace}.json`]?.() ?? Promise.resolve({});
 
-/** i18next backend over the lazy locale modules; a namespace that merges several files loads and merges them. */
 export const lazyLocaleBackend = {
   type: 'backend' as const,
   init: () => {},

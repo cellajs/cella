@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '~/modules/ui/select';
 
-/** Value-to-label map: lets the trigger show the label before the popup has ever opened. */
+/** Lets the trigger show a value's label before the popup has ever opened. */
 const items = {
   apple: 'Apple',
   banana: 'Banana',
@@ -70,7 +70,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The default form of the select. */
 export const Default: Story = {};
 
 export const ShouldSelectOption: Story = {

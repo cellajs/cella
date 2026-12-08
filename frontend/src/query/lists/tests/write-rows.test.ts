@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import type { OrgRow, RowBase } from '~/query/lists/types';
 
-// Base cella has only org-homed attachments; a real builder instance with an org-only hierarchy
-// keeps home resolution (deepest non-null ancestor, org for org-homed rows) deterministic here.
+// A real hierarchy with org-homed attachments only keeps home resolution deterministic in every app.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -59,7 +58,6 @@ describe('spliceRowsIntoLists: canonical-home policy', () => {
     expect(filtered()?.pages[0]).toEqual({ results: [], totalSize: 0 });
     expect(inserted).toEqual({ seen: new Set(), spliced: new Set(['a']), sawFilteredList: true });
 
-    // Once the search list holds the row too, an update reaches both, without an insert or a total drift.
     queryClient.setQueryData(filteredKey, { pages: [{ results: [row('a', { name: 'old' })], totalSize: 1 }], pageParams: [{ page: 0 }] });
     const updated = spliceRowsIntoLists('attachment', orgId, [row('a', { name: 'new' })]);
 

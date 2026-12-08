@@ -22,7 +22,6 @@ interface PageHeaderProps extends Omit<PageCoverProps, 'id' | 'url' | 'canUpdate
   parents?: EnrichedChannel[];
 }
 
-/** A channel's or a user's page header, in the form `appConfig.theme.pageHeader` names. */
 export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, parents = [], ...coverProps }: PageHeaderProps) {
   const isUser = entity.entityType === 'user';
   const context = subline ?? (
@@ -42,7 +41,7 @@ export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, par
     <div className="relative w-full">
       <PageCover id={entity.id} url={entity.bannerUrl} canUpdate={false} {...coverProps} />
 
-      {/* Scrolled to its top, it lines up with the nav rail and the nav sheet headers */}
+      {/* At the viewport's top, this bar lines up with the nav rail and the nav sheet headers */}
       <div className="bg-background/50 dark:bg-background/75 absolute bottom-0 flex min-h-16 w-full p-1 backdrop-blur-xs" id={pageTopHashNav.hash}>
         <div className={cn('relative shrink-0', isUser ? 'mx-3 -mt-12 size-20 sm:-mt-15 sm:size-26' : 'mx-2 my-1 size-12')}>
           <EntityAvatar entity={entity} className={cn('size-full', isUser && 'ring-4 ring-black/10')} />
@@ -62,7 +61,6 @@ export function PageHeader({ entity, panel, subline, typeLabel, avatarBadge, par
   );
 }
 
-/** The header as one line in the page column: a long name truncates beside the panel. */
 function PageHeaderLine({ entity, context, panel, avatarBadge }: Pick<PageHeaderProps, 'entity' | 'panel' | 'avatarBadge'> & { context: ReactNode }) {
   // A profile is known by its picture: a user's avatar is one step larger than a channel's
   const avatarSize = entity.entityType === 'user' ? 'size-12' : context ? 'size-10' : 'size-8';
@@ -84,7 +82,7 @@ function PageHeaderLine({ entity, context, panel, avatarBadge }: Pick<PageHeader
   );
 }
 
-/** The entity's type and where it sits: "Project in Course (Class, Group) by Organization"; a phone keeps the top channel only. */
+/** Reads like "Project in Course (Class, Group) by Organization"; a phone keeps the top channel only. */
 function ContextLine({
   type,
   typeLabel,

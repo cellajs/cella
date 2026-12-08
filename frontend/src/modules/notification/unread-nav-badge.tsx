@@ -4,7 +4,6 @@ import type { NavBadgeProps } from '~/modules/navigation/types';
 import { notificationsQueryOptions } from '~/modules/notification/query';
 import { cn } from '~/utils/cn';
 
-/** Red unread pill; renders nothing at zero. Positioned by the caller (`absolute` over the bell, inline in the sheet header). */
 export function UnreadCountBadge({ className }: { className?: string }) {
   const { data } = useQuery(notificationsQueryOptions());
   const unreadCount = data?.unreadCount ?? 0;
@@ -14,7 +13,7 @@ export function UnreadCountBadge({ className }: { className?: string }) {
   return <CountBadge count={unreadCount} variant="destructive" className={className} />;
 }
 
-/** Unread counter over the bell, mirroring `UnseenNavBadge`; hidden while the sheet is open, which shows the count in its header. */
+/** Hidden while the sheet is open: its header shows the count. */
 export function UnreadNavBadge({ isActive, className }: NavBadgeProps) {
   if (isActive) return null;
   return <UnreadCountBadge className={cn('absolute', className)} />;

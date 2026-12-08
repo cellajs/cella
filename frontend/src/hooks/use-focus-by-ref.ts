@@ -2,13 +2,12 @@ import { useEffect, useRef } from 'react';
 import { isTouchInteraction } from '~/utils/input-modality';
 
 interface UseFocusByRefOptions {
-  /** When provided, focuses the element when trigger becomes true */
+  /** Focuses each time this turns true; when absent, focuses on mount. */
   trigger?: boolean;
   /** Delay in ms before focusing. */
   delay?: number;
 }
 
-/** Focuses an input ref on mount or when `trigger` flips true, unless the latest input was touch. */
 export function useFocusByRef({ trigger, delay = 0 }: UseFocusByRefOptions = {}) {
   const focusRef = useRef<HTMLInputElement | null>(null);
 

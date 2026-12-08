@@ -9,24 +9,24 @@ import { addRecentSearch, withoutRecentSearch } from '~/utils/recent-searches';
 
 interface NavigationStoreState {
   recentSearches: string[]; // Search values entered in AppSearch
-  /** Records a search that opened a result: most recent first, a value contained in another kept once. */
+  /** Puts a search that opened a result first; of values that contain one another, only the most detailed stays. */
   saveRecentSearch: (value: string) => void;
   removeRecentSearch: (value: string) => void;
 
   recentSelections: RecentSelection[]; // Most recent first
-  /** Puts the entry first and drops the ones `isAvailable` rejects, so an entry that can no longer open holds no place. */
+  /** Drops entries `isAvailable` rejects: an entry that can no longer open holds no place. */
   saveRecentSelection: (entry: RecentSelection, isAvailable: (entry: RecentSelection) => boolean) => void;
   removeRecentSelection: (id: string) => void;
 
-  searchCollapsedTypes: Record<string, boolean>; // Per entity type, whether its AppSearch groups are collapsed, recent and results alike
+  searchCollapsedTypes: Record<string, boolean>; // By entity type; one flag covers its recent and result groups
   toggleSearchCollapsed: (entityType: string) => void;
 
   navSheetOpen: NavItemId | null;
   navSheetOrganizationId: string | null; // Organization the menu sheet holds alone; null while it lists every channel
-  /** Opening with an `organizationId` also makes it the `lastOrganizationId`. Closing keeps the organization, so the sheet leaves as it was. */
+  /** Closing keeps `navSheetOrganizationId`: the sheet leaves as it was. */
   setNavSheetOpen: (navSheetOpen: NavItemId | null, organizationId?: string | null) => void;
 
-  lastOrganizationId: string | null; // Organization the menu sheet last held alone, where the mobile menu opens outside organization pages
+  lastOrganizationId: string | null; // Organization the menu sheet last held alone
 
   keepNavOpen: boolean; // Nav sheet stays open beside the content
   setKeepNavOpen: (keepNavOpen: boolean) => void;
@@ -43,7 +43,7 @@ interface NavigationStoreState {
   floatingNavActive: boolean; // Floating nav is visible, which hides the bottom bar
   setFloatingNavActive: (floatingNavActive: boolean) => void;
 
-  reset: () => void; // Called on sign-out
+  reset: () => void;
 }
 
 interface InitStore

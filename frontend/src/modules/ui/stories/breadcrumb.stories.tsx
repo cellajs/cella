@@ -33,10 +33,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Displays the path of links to the current resource. */
 export const Default: Story = {};
 
-/** Displays the path with a custom icon for the separator. */
 export const WithCustomSeparator: Story = {
   render: (args) => (
     <Breadcrumb {...args}>

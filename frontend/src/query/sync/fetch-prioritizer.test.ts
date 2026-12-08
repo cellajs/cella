@@ -24,7 +24,7 @@ vi.mock('~/query/writes/stx', async (importOriginal) => ({
 }));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
-// Node test env has no document: stubbed before query-client loads, installListeners wires the promote-on-observe path.
+// The node environment has no document: the stub lets `installListeners` add the promote-on-observe path.
 const documentListeners = new Map<string, () => void>();
 vi.stubGlobal('document', { addEventListener: (type: string, listener: () => void) => documentListeners.set(type, listener), hidden: false });
 
@@ -43,7 +43,7 @@ describe('fetch-prioritizer', () => {
     vi.useFakeTimers();
     registerEntityQueryKeys(createEntityKeys('attachment'));
     syncStore.getState().reset();
-    // reachedSeq Infinity = full delivery (reaches any untilSeq) unless a test overrides it.
+    // A `reachedSeq` of Infinity delivers every range in full, unless a test overrides it.
     fetchRangeAndPatch.mockResolvedValue({ status: 'ok', items: [], reachedSeq: Number.POSITIVE_INFINITY });
     getSyncTier.mockReturnValue(background);
   });
@@ -60,7 +60,7 @@ describe('fetch-prioritizer', () => {
     // Catchup left the organization's cursor at 3.
     syncStore.getState().moveCursor('org-1', 'attachment', 3);
 
-    // Seqs 4 and 5 were never notified, and the fetch delivers only up to 5 of the promised 7: the row at 7 changed again since.
+    // Seqs 4 and 5 were never announced, and the fetch reaches only 5 of the promised 7: the row at 7 changed again.
     const items = [{ id: 'a5' }];
     fetchRangeAndPatch.mockResolvedValue({ status: 'ok', items, reachedSeq: 5 });
     enqueueRange({ ...base, afterSeq: 5, untilSeq: 7 });
@@ -192,7 +192,7 @@ describe('fetch-prioritizer', () => {
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 8 }); // background tier: waits for the spread slot
     expect(fetchRangeAndPatch).not.toHaveBeenCalled();
 
-    // The channel view's view mounts: its list query gains an observer and the tier turns live.
+    // The channel view mounts: its list query gains an observer and the tier turns live.
     getSyncTier.mockReturnValue(onScreen);
     const observer = new QueryObserver(queryClient, { queryKey: ['attachment', 'list', 'org-1'], queryFn: async () => [] });
     const unsubscribe = observer.subscribe(() => {});

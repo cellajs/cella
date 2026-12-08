@@ -3,9 +3,9 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-const tapSlopPx = 12; // Max finger travel for a touchend to still count as a tap
+const tapSlopPx = 12;
 
-/** How long the label folds in or out: the `duration-300` of its wrapper and text below. */
+/** Matches the `duration-300` of the label's wrapper and text below. */
 export const labelCollapseDuration = 300;
 
 export interface FloatingNavItem {
@@ -16,20 +16,19 @@ export interface FloatingNavItem {
   /** Defaults to true. */
   visible?: boolean;
   direction?: 'left' | 'right';
-  /** Shown after the icon while `labelVisible`, widening the circle into a pill. */
+  /** Shown while `labelVisible`, widening the circle into a pill. */
   label?: string;
   labelVisible?: boolean;
-  /** Drawn over the button's edge, such as the offline mark. */
+  /** Drawn over the button's edge. */
   mark?: ReactNode;
 }
 
 interface FloatingNavButtonProps extends Omit<FloatingNavItem, 'visible' | 'ariaLabel'> {
   /** Required on a nav item; an inert placeholder button may go without. */
   ariaLabel?: string;
-  /** 'default' for a page's main action. */
   variant?: 'default' | 'secondary';
   className?: string;
-  /** Scrolled out of view: focus brings it back, since it is how the keyboard reaches its action. */
+  /** Hidden by scroll. Focus shows the button again: the keyboard reaches the action only through the button. */
   concealed?: boolean;
   tabIndex?: number;
   ref?: Ref<HTMLButtonElement>;
@@ -50,10 +49,8 @@ export function FloatingNavButton({
   ref,
   mark,
 }: FloatingNavButtonProps) {
-  // A tap that interrupts a momentum scroll cancels the fling, and the browser suppresses its click,
-  // so touch taps run on touchend. preventDefault there stops the synthesized click entirely, since
-  // it would otherwise hit-test against whatever onClick just mounted (e.g. a drawer overlay) and
-  // dismiss it. Touchcancel (scroll takeover) and the slop check keep drags from triggering.
+  // Taps run on touchend: the browser drops the click of a tap that interrupts a momentum scroll.
+  // preventDefault stops the synthesized click, which would hit an overlay `onClick` just mounted and dismiss it.
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const handleTouchStart = (event: TouchEvent<HTMLButtonElement>) => {
@@ -91,11 +88,8 @@ export function FloatingNavButton({
       onTouchCancel={handleTouchCancel}
       className={cn(
         'fixed bottom-[calc(1rem+var(--bottom-inset))] z-105 rounded-full transition-[translate,scale,opacity] duration-300 ease-in-out select-none [-webkit-touch-callout:none] active:scale-95 data-[direction=left]:left-4 data-[direction=right]:right-4',
-        // No border: the base button's transparent one would leave a 1px band between the ring and the fill
         'shadow-floating border-0',
-        // pl-4 keeps the icon where the circle centers it
         label ? 'h-14 w-auto min-w-14 justify-start gap-0 pl-4' : 'size-14',
-        // Hiding moves by translate, which skips layout
         'chrome-hidden:pointer-events-none chrome-hidden:translate-y-16 chrome-hidden:scale-50 chrome-hidden:opacity-0',
         concealed &&
           'pointer-events-none translate-y-16 scale-50 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:scale-100 focus-visible:opacity-100',
@@ -105,7 +99,6 @@ export function FloatingNavButton({
     >
       <Icon className="size-6" />
       {label && (
-        // 0fr -> 1fr animates the pill width without measuring the text; the inner span carries the collapsible padding
         <span
           className={cn(
             'grid grid-cols-[0fr] transition-[grid-template-columns] duration-300 ease-in-out motion-reduce:transition-none',

@@ -2,9 +2,9 @@ import { type CSSProperties, useEffect, useRef } from 'react';
 import { create } from 'zustand';
 
 interface PrerenderState {
-  /** Prerender target by scope, one section per scope. */
+  /** Section id by scope. */
   targets: Record<string, string | undefined>;
-  /** Set prerender target for a scope. Pass undefined to clear. */
+  /** Undefined clears the scope's target. */
   setTarget: (scope: string, sectionId: string | undefined) => void;
 }
 
@@ -28,7 +28,7 @@ export function usePrerenderSection(scope: string, sectionId: string, isOpen: bo
   return { shouldMount, style };
 }
 
-/** Debounces the mount by 150ms so quick scrolling does not churn the DOM. */
+/** Debounced so quick scrolling does not churn the DOM. */
 export function usePrerenderTrigger(scope: string) {
   const setTarget = usePrerenderStore((state) => state.setTarget);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);

@@ -10,17 +10,17 @@ export type Removable =
   | { onRemove?: never; removeLabel?: never }
   | {
       onRemove: () => void;
-      /** Accessible name of the remove button, such as "Remove {name}". */
+      /** Accessible name of the remove button. */
       removeLabel: string;
     };
 
 type ChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   children: ReactNode;
-  /** Media as tall as the chip, such as an avatar; it covers the chip's start edge. */
+  /** Media as tall as the chip, drawn over the chip's start edge. */
   start?: ReactNode;
-  /** Keeps its width while the text truncates, such as a count. */
+  /** Keeps its width while the text truncates. */
   end?: ReactNode;
-  /** Makes the value itself a button beside the remove button. Both keep focus where it is on a mouse press. */
+  /** Makes the value a button beside the remove button; a mouse press on either leaves focus where it is. */
   onPress?: () => void;
   /** Accessible name of the value's button, when its text alone does not say what a press does. */
   pressLabel?: string;
@@ -30,10 +30,7 @@ type ChipProps = Omit<ComponentProps<'span'>, 'children'> & {
 
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/**
- * A selected value as a pill, with an optional remove button. That button cannot sit inside another button, so a picker
- * lays its own trigger behind its chips and sets `pointer-events-none` on their row, which the chip's buttons opt out of.
- */
+/** Buttons cannot nest: a picker's trigger sits behind a `pointer-events-none` row that chip buttons opt out of. */
 export function Chip({ className, children, start, end, onRemove, removeLabel, onPress, pressLabel, isExpanded, size, ...props }: ChipProps) {
   const value = <span className="truncate">{children}</span>;
   const media = start && <span className="-my-px mr-1.5 -ml-px flex shrink-0">{start}</span>;
@@ -65,7 +62,7 @@ export function Chip({ className, children, start, end, onRemove, removeLabel, o
             size === 'lg' ? 'pr-1.5' : 'pr-2.5',
           )}
         >
-          {/* Inside the button, so a press on the media acts on the value too */}
+          {/* Inside the button: a press on the media acts on the value too */}
           {media}
           {value}
         </button>

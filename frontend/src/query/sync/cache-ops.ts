@@ -19,7 +19,7 @@ import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import { hasMutationOfRow } from '~/query/writes/mutation-queue';
 
-/** A remote write skips the row while this is true, so optimistic state survives; the row the server returns when the mutation settles replaces the cached one. */
+/** While true, a remote write skips the row: optimistic state survives until the mutation's answer replaces it. */
 const hasPendingMutationOfRow = (entityType: ProductEntityType, entityId: string): boolean =>
   hasMutationOfRow(queryClient, entityType, entityId, { status: 'pending' });
 
@@ -36,7 +36,7 @@ export function markDetailStale(entityId: string, keys: EntityKeys): void {
   queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId), refetchType: 'none' });
 }
 
-/** Drops every cached detail of a type whose ancestor ids name the channel, the organization included, once nothing observes it. */
+/** Drops cached details of rows below `channelId`, which may be an organization id, once nothing observes them. */
 export function removeEntityDetailsBelow(entityType: ProductEntityType, channelId: string): void {
   const keys = getEntityQueryKeys(entityType);
   const columns = hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]);
@@ -46,7 +46,6 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
   removeDetailQueriesOnceUnobserved(keys.detail.base, below);
 }
 
-/** Matches on the org tier of the key hierarchy as a direct prefix. */
 export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: string, refetchType: 'active' | 'none' | 'all' = 'active'): void {
   queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
 }
@@ -54,11 +53,7 @@ export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: str
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 
-/**
- * True when the list sets a declared equality key to a value the row's own differs from. The server combines filters
- * with AND, so that one key excludes the row whatever `q` or the other filters say; a row without the field never
- * counts as excluded.
- */
+/** Filters combine with AND: one declared key excludes the row, unless the row lacks the field. */
 const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equalityKeys: readonly string[]): boolean =>
   filters
     .flatMap((filter) => Object.entries(filter))
@@ -69,10 +64,7 @@ const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equa
       return isScalar(rowValue) && String(rowValue) !== String(value);
     });
 
-/**
- * Invalidates org-scoped lists whose key tail holds a filter object; canonical home lists have string-only tails and are patched directly.
- * A list whose declared equality filters exclude every new row keeps its data, see `registerEqualityFilterKeys`.
- */
+/** Skips home lists, which are patched directly, and lists whose filters exclude every new row. */
 function invalidateFilteredLists(entityType: ProductEntityType, organizationId: string, newRows: RowBase[]): void {
   const equalityKeys = getEqualityFilterKeys(entityType);
   queryClient.invalidateQueries({
@@ -87,11 +79,8 @@ function invalidateFilteredLists(entityType: ProductEntityType, organizationId: 
 }
 
 /**
- * Applies server rows of one type and organization to detail and list caches, writing each list once: tombstones remove,
- * new rows enter only home lists, a row with a pending mutation is skipped, and only a cached detail is written, since a
- * detail read without one starts from the list copy. Each cached list row guards its Yjs-owned fields against itself; a
- * detail and rows new to a list guard against the cached copy read before any write.
- * @returns The rows every list lacked, so the caller can invalidate opaque filtered lists once.
+ * A detail and a row new to a list guard their Yjs-owned fields against the cached copy read before any write.
+ * @returns The rows every list lacked, for the caller to invalidate filtered lists once.
  */
 function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): RowBase[] {
   const keys = getEntityQueryKeys(entityType);
@@ -110,14 +99,13 @@ function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organiz
     writeKeepingMark<RowBase>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
   }
 
-  // Shared canonical-home policy: cached rows update in place, new rows insert only into the canonical home list, a row whose parent channel changed is removed.
   const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...live], {
     isRemoved: isTombstone,
     removeOnParentChannelChange: true,
     rowFor: (entity, cachedItem) => guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
   });
 
-  // A new row no home list spliced and no filtered list refetches stays invisible: a key-shape bug, canonical data cached outside keys.list.home.
+  // A new row that no list takes stays invisible; the cause is a home list cached outside `keys.list.home`.
   if (!sawFilteredList) {
     for (const row of live) {
       const homeChannelId = hierarchy.resolveDeepestAncestorId(entityType, row);
@@ -139,7 +127,7 @@ function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organiz
 interface RangeFetchResult {
   status: 'ok' | 'overflow' | 'unsupported' | 'error';
   items: RowBase[];
-  /** Highest seq actually returned; 0 when empty. Lets callers detect a short delivery. */
+  /** Highest seq actually returned; 0 when empty. */
   reachedSeq: number;
 }
 
@@ -164,7 +152,7 @@ export async function fetchRangeAndPatch(
   try {
     const { results: items } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: rangeChunkSize } });
 
-    // A stream flush fetches no backlog past one chunk: it reports overflow, and its caller marks the lists of the range.
+    // A stream flush fetches no backlog past one chunk: the caller marks the range's lists.
     if (items.length >= rangeChunkSize) {
       console.debug(`[CacheOps] Range fetch: ${label} overflows one chunk → invalidation`);
       return failedRange('overflow');
@@ -179,7 +167,7 @@ export async function fetchRangeAndPatch(
 
     const newRows = applyServerRows(entityType, items, organizationId);
 
-    // Filtered lists filter on the server, so one invalidation per flush lets the active ones refetch and place new rows.
+    // Filtered lists filter on the server: one invalidation per flush lets the active lists refetch and place new rows.
     if (newRows.length) invalidateFilteredLists(entityType, organizationId, newRows);
 
     if (items.length > 0) console.debug(`[CacheOps] Range fetch: ${label} patched ${items.length} entities`);

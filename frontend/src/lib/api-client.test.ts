@@ -12,7 +12,6 @@ const { getConsentDetails } = await import('~/lib/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
 
-/** Answers the next request with this response and returns what the client throws for it. */
 const failWith = async (response: Response) => {
   vi.stubGlobal('fetch', () => Promise.resolve(response));
   const thrown = await clientFetch?.('https://api.example/organizations').catch((error: unknown) => error);
@@ -55,7 +54,7 @@ describe('API client error responses', () => {
     expect(foreign).toMatchObject({ status: 502, type: 'service_unavailable' });
   });
 
-  // A sign-out during an outage said it failed and never why: it calls the SDK directly, past the query cache.
+  // A sign-out during an outage failed without saying why: sign-out calls the SDK directly, past the query cache.
   it('raises the down alert for a service that is down, on a call outside the query cache, and clears it once the API answers', async () => {
     setDownAlert.mockClear();
     await failWith(new Response('Bad Gateway', { status: 504 }));
@@ -71,7 +70,7 @@ describe('API client error responses', () => {
     expect(setDownAlert).toHaveBeenLastCalledWith(false);
   });
 
-  // The consent page sends a 401 to sign-in: the details route answers it with its details object, which has no type.
+  // The consent page sends a 401 to sign-in; the details route answers a 401 with a details object that has no type.
   it('reads a failed consent request the same way, keeping the status of a body without a type', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html><body>Bad Gateway</body></html>', { status: 502 })));
     await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 502, type: 'service_unavailable' });

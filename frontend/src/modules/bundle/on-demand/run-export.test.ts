@@ -85,7 +85,7 @@ const content: BundleManifestContent = {
   skipped: [],
 };
 
-/** Two folders whose files pass one volume's byte cap together: the plan gives each a volume of its own. */
+/** Two folders whose files together exceed one volume's byte cap: the plan gives each folder its own volume. */
 const twoVolumes: BundleEntry[] = [
   { path: 'a/doc.md', text: '# a' },
   { path: 'a/file.pdf', attachmentId: '019a0000-0000-7000-8000-00000000000a', bytes: 3_000_000_000 },
@@ -152,7 +152,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// Apps run their exports through runExport: the order of its calls is what the packer and the server depend on.
+// The packer and the server depend on the order of the calls `runExport` makes.
 describe('runExport', () => {
   it('zips an export without files in the browser and calls no server route', async () => {
     const outcome = await runExport(definition([{ path: 'notes/a.md', text: 'a' }]), options('documents'));
@@ -214,7 +214,7 @@ describe('runExport', () => {
     vi.useFakeTimers();
     silentPaths.add('manifest.json');
     const run = runExport(definition(oneVolume), options('files'));
-    // The wait for an answer after the last byte is no stall
+    // Waiting for an answer after the last byte does not count as a stall
     await vi.advanceTimersByTimeAsync(60_000);
     expect(uploads.filter(({ path }) => path === 'manifest.json')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(90_000);

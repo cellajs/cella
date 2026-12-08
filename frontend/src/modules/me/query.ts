@@ -48,10 +48,10 @@ export const meKeys = {
   confirmInvitationAddress: ['me', 'confirm-invitation-address'] as const,
 };
 
-/** Never persisted: the guards read it as `static`, so a stored entry would pass a session revoked between visits and skip the store write. */
+/** Never persisted: the guards read it as `static`, and a stored entry would pass a session revoked between visits. */
 export const meQueryOptions = () => queryOptions({ queryKey: meKeys.all, queryFn: getAndSetMe, meta: { persist: false } });
 
-/** The signed-in user's profile from the cache whatever its age, fetched once when none is cached; the fetch sets the user store. */
+/** Reads the cached profile at any age, fetching only when none is cached; a fetch also sets the user store. */
 export const readMe = () => queryClient.query({ ...meQueryOptions(), staleTime: 'static' });
 
 export const meConnectedAppsQueryOptions = () =>
@@ -78,16 +78,12 @@ export const useDeleteSelfMutation = () =>
     mutationFn: () => withStepUp(() => deleteMe()),
   });
 
-/** Writes a changed profile where the app reads itself: the user's detail entry and the user store. */
 export const applyUpdatedSelf = (updatedUser: User) => {
   queryClient.setQueryData(userQueryKeys.detail.byId(updatedUser.id), updatedUser);
   userStore.getState().updateUser(updatedUser);
 };
 
-/**
- * The frontend's source of truth for the user's memberships, read without an abort signal: catchup awaits it, so an unmount
- * must not cancel it. It goes stale only when marked: signals and catchup keep it current, and nearly every page mounts a reader.
- */
+/** No abort signal: catchup awaits this read. Stale only when invalidated: signals and catchup keep it current. */
 export const myMembershipsQueryOptions = () =>
   queryOptions({
     queryKey: meKeys.memberships,
@@ -95,11 +91,7 @@ export const myMembershipsQueryOptions = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/**
- * Once an invitation is answered: refresh memberships so the menu rebuilds, and after an accept the organization list,
- * drop the invite from cache, and say so. The answer names the organization, also for an invitation to a channel below
- * it, so the invite is found by its own id; a token answer carries none, and the list reloads.
- */
+/** `invitationId` is `null` for a token accept, whose answer names no invitation: the invitation list refetches. */
 const applySettledInvitation = async (invitationId: string | null, action: 'accept' | 'decline') => {
   // An accept can add an organization, and home's create prompt reads that list
   if (action === 'accept') queryClient.invalidateQueries({ queryKey: getEntityQueryKeys('organization').list.base });
@@ -126,7 +118,7 @@ export const useHandleInvitationMutation = () =>
     onSuccess: (_organization, { invitationId, action }) => applySettledInvitation(invitationId, action),
   });
 
-/** Accepts the token cookie's invitation as the signed-in account; refusing an address it lacks stays quiet: the accept step offers it a link. */
+/** A refusal for an invited address the account lacks gets no toast: the accept step offers a link. */
 export const useAcceptInvitationTokenMutation = () =>
   useMutation<AcceptInvitationTokenResponse, ApiError, void>({
     mutationKey: meKeys.acceptInvitationToken,
@@ -135,7 +127,7 @@ export const useAcceptInvitationTokenMutation = () =>
     meta: { suppressGlobalErrorToast: (error: ApiError) => error.type === 'invitation_address_unproven' },
   });
 
-/** Mails the invited address a link bound to the signed-in account; opening it there adds the address and lets it join. */
+/** Mails the invited address a link that adds the address to the signed-in account and lets the account join. */
 export const useConfirmInvitationAddressMutation = () =>
   useMutation<void, ApiError, void>({
     mutationKey: meKeys.confirmInvitationAddress,
@@ -144,7 +136,7 @@ export const useConfirmInvitationAddressMutation = () =>
     },
   });
 
-/** Revoking a consent deletes its tokens server-side; the list drops the row without a refetch. */
+/** Revoking a consent deletes its tokens server-side. */
 export const useRevokeConnectedAppMutation = () =>
   useMutation<DeleteConnectedAppResponse, ApiError, MutationData<DeleteConnectedAppData>>({
     mutationKey: meKeys.delete.connectedApp,

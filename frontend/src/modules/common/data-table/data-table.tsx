@@ -23,11 +23,10 @@ import { cn } from '~/utils/cn';
 
 const maxSelectableRows = 1000;
 const noWidths: ColumnWidths = new Map();
-/** Pending rows under the header while the first rows are read: about a screen of them. */
+/** Pending rows while the first page loads: about one screen. */
 const pendingRowCount = 12;
 const noRows: readonly never[] = [];
 
-/** DataGrid props forwarded unchanged through `gridProps`, retaining their source types and docs. */
 type ForwardedGridProps<TData> = Pick<
   DataGridProps<TData>,
   | 'onCellClick'
@@ -54,31 +53,28 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
   /** Returning the save's promise shows the edited cells saving in a `RenderEditStatus` until it settles. */
   onRowsChange?: (rows: TData[], data: RowsChangeData<TData>) => unknown;
 
-  // Query state, from which DataTable renders the pending rows, the error, the empty state and the infinite scroll
   hasNextPage?: boolean;
   error?: Error | null;
   isLoading?: boolean;
   isFetching?: boolean;
   isFiltered?: boolean;
-  /** Clears the search, offered under its empty state. */
   onResetFilters?: () => void;
-  /** The empty state while nothing is filtered, usually a ContentPlaceholder. */
+  /** Empty state while nothing is filtered. */
   NoRowsComponent?: ReactNode;
   fetchMore?: () => Promise<unknown>;
-  /** The last column resize belongs to this value: while another value holds, columns take their default widths. */
+  /** A column resize applies only while this key has the value it had at the resize. */
   resetWidthsKey?: string | number | boolean;
   className?: string;
-  /** Omits the "all loaded" marker below the rows, for a table that is no paginated list. */
   hideEndMarker?: boolean;
   enableVirtualization?: boolean;
 
   selectedRows?: Set<string>;
-  /** Skipped for a change past maxSelectableRows, which toasts a warning. */
+  /** Not called for a selection over `maxSelectableRows`; the table toasts a warning. */
   onSelectedRowsChange?: (selectedRows: Set<string>) => void;
 
   renderRow?: (key: Key, props: RenderRowProps<TData, unknown>) => ReactNode;
   renderCell?: (key: Key, props: CellRendererProps<TData, unknown>) => ReactNode;
-  /** The key of the row whose content shows beside the table, as in an open sheet: it is marked `aria-current`. */
+  /** Marks this row `aria-current`, e.g. the row an open sheet shows. */
   currentRowKey?: string | null;
 
   /** In px, for the rows and the pending rows */
@@ -87,9 +83,9 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
 
 export const rowKeyById = (row: { id: string }): string => row.id;
 
-/** Bridges query presentation state and infinite scrolling to the DataGrid engine. */
+/** Wraps DataGrid with the query's pending, error and empty states and infinite scroll. */
 export function DataTable<TData>({
-  // DataTable-owned / transformed props, destructured so they don't leak into `...gridProps`.
+  // Destructured to keep them out of `gridProps`.
   columns,
   rows,
   rowKeyGetter,
@@ -116,7 +112,7 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const { t } = useTranslation();
 
-  // A new key gives new props to the row it leaves and the row it marks alone: the grid's memoized rows skip the rest.
+  // Only the old and new current row get new props: the other memoized rows skip a render.
   const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData, unknown>) =>
     (renderRow ?? defaultRenderRow)(key, key === currentRowKey ? { ...props, 'aria-current': true } : props);
 
@@ -127,7 +123,7 @@ export function DataTable<TData>({
   const [widths, setWidths] = useState({ key: resetWidthsKey, map: noWidths });
   const columnWidths = widths.key === resetWidthsKey ? widths.map : noWidths;
 
-  // Virtualized tables use the grid's near-end state; fully rendered tables use InfiniteLoader observation.
+  // A virtualized table fetches more when the grid nears its end; others fetch through `InfiniteLoader`.
   const [nearEnd, setNearEnd] = useState(false);
   useFetchMoreOnDemand({ demand: !!enableVirtualization && nearEnd, hasNextPage, isFetching: !!isFetching, hasError: !!error, fetchMore });
 
@@ -150,7 +146,7 @@ export function DataTable<TData>({
   const [loaded, setLoaded] = useState({ rows, sortKey });
   if (rows && !isLoading && (loaded.rows !== rows || loaded.sortKey !== sortKey)) setLoaded({ rows, sortKey });
 
-  // A sort that moves to another query keeps the old rows: pending rows would take the current cell, and keyboard focus with it.
+  // A new sort keeps the old rows while loading: pending rows would drop the current cell and keyboard focus.
   const isLoadingRows = isLoading || !rows;
   const keepsRows = isLoadingRows && !error && loaded.sortKey !== sortKey && !!loaded.rows?.length;
   const shownRows = keepsRows ? loaded.rows : rows;

@@ -50,7 +50,7 @@ const paragraph = (id: string, children: unknown[] = []) => ({
 });
 const png = (name: string) => media('image', name, 'image/png');
 
-// Two groups (a pair, then ten with a landscape video and more than two rows hold), lone files, and every block that keeps its own row.
+// Groups of two and of ten (past two rows, with a landscape video), lone files, and every block that keeps its row.
 const document = JSON.stringify([
   paragraph('intro'),
   png('a.png'),
@@ -70,7 +70,7 @@ const document = JSON.stringify([
   png('single.png'),
   media('audio', 'memo.mp3', 'audio/mpeg'),
   media('file', 'lone.pdf', 'application/pdf'),
-  // An upload lost to a reload: a name and no file, which no tile is
+  // An upload lost to a reload has a name and no file: it gets no tile
   { id: 'lost', type: 'file', props: { url: '', name: 'lost.pdf', mimeType: 'application/pdf', size: 1000 }, children: [] },
   paragraph('end'),
 ]);
@@ -79,7 +79,7 @@ const hiddenImageId = JSON.parse(document)[13].props.url;
 
 const tileAttribute = /^data-(file-group|span-|row-end-|own-shape)/;
 
-/** Each block's tile attributes by block id, and what follows each group: the editor's widget or the static placeholder. */
+/** Each block's tile attributes by id, and each group's footer: the editor's widget or the static placeholder. */
 const groupMarks = (root: Element) => {
   const group = root.querySelector('.bn-editor > .bn-block-group, .bn-static-editor > .bn-block-group');
   return [...(group?.children ?? [])].map((child) =>
@@ -186,7 +186,7 @@ describe("a file group's handle", () => {
       dragged.push(String(node.attrs.id));
     });
 
-    // BlockNote's drag takes a whole selection only when it is its MultipleNodeSelection
+    // BlockNote's drag takes a whole selection only when the selection is BlockNote's MultipleNodeSelection
     expect([selection?.toJSON().type, dragged]).toEqual(['multiple-node', blockIds]);
   });
 });

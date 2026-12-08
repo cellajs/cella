@@ -14,7 +14,7 @@ import { RenderModeLabel } from '~/modules/page/utils/render-mode-label';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
 
-/** Published/draft is stored as the `draft` frontmatter boolean; the editor works over these labels. */
+/** Labels for the editor; the frontmatter stores a `draft` boolean. */
 const publishStatuses = ['published', 'draft'] as const;
 type PublishStatus = (typeof publishStatuses)[number];
 
@@ -42,7 +42,7 @@ function PageSizeCell({ slug }: { slug: string }) {
   );
 }
 
-/** `reorder` is the grip column, built by the table from its current rows; null where pages are read-only. */
+/** `reorder` is the grip column; null where pages are read-only. */
 export const useColumns = (reorder: ColumnOrColumnGroup<PageTreeRow> | null) => {
   const { t } = useTranslation();
 

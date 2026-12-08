@@ -30,7 +30,7 @@ afterEach(async () => {
   container.remove();
 });
 
-/** Dispatches a touch event on the window; jsdom has no Touch constructor, so the touch list is a plain array. */
+/** jsdom has no `Touch` constructor: the touch list is a plain array. */
 async function touch(type: string, y?: number) {
   const event = new Event(type, { bubbles: true });
   const touches = y === undefined ? [] : [{ clientY: y, screenY: y }];

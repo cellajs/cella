@@ -3,7 +3,6 @@ import { cn } from '~/utils/cn';
 import '~/modules/common/success-checkmark.css';
 
 interface SuccessCheckmarkProps {
-  /** A size-* class sizes it; placement is the caller's. */
   className?: string;
 }
 

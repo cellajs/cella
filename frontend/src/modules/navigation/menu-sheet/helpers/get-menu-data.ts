@@ -9,23 +9,16 @@ import { queryClient } from '~/query/query-client';
 /** Enough pages for any member's lists: a fetch stops at the last page, and a refetch keeps the pages it holds. */
 const menuListPages = 50;
 
-/** A first read the server never answered leaves its list out until the reconnect refetch, which the menu observes: an offline boot with nothing cached still renders. */
+/** An offline boot with nothing cached still renders; the reconnect refetch fills in the missing lists. */
 const coldRead = (read: Promise<unknown>) =>
   read.catch((error) => {
     if (!isNetworkError(error)) throw error;
   });
 
-/**
- * Builds the menu from cache, serving what is already cached and revalidating behind it.
- *
- * Each query is read twice: `staleTime: 'static'` ignores both staleness and invalidation, so only a cold
- * entry blocks the menu on the network, and the second read honors the options' own staleTime, so a stale
- * entry refetches behind the menu that already rendered.
- */
+/** Reads each query twice: the `'static'` read awaits only a cold entry, the second read refetches a stale entry. */
 export async function getMenuData() {
   const userId = getCurrentUser().id;
 
-  // The menu joins each list row with the user's membership of it.
   const membershipsOptions = myMembershipsQueryOptions();
   await coldRead(queryClient.query({ ...membershipsOptions, staleTime: 'static' }));
   void queryClient.query(membershipsOptions).catch(() => {});

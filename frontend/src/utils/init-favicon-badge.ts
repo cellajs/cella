@@ -1,6 +1,5 @@
 import type { ConfigMode } from 'shared';
 
-/** The favicon the badge is drawn on: the first of these the page has. */
 const iconSelectors = [
   "link[rel='icon'][sizes='64x64']",
   "link[rel='icon'][sizes='32x32']",
@@ -17,7 +16,7 @@ const appendIcon = (href: string, sizes?: string) => {
   document.head.appendChild(link);
 };
 
-/** Overlays the mode initial ("D" for development, "S" for staging) on the favicon. No-op in production. */
+/** Overlays the mode's initial on the favicon. */
 export const initFaviconBadge = (mode: ConfigMode) => {
   if (mode === 'production') return;
 

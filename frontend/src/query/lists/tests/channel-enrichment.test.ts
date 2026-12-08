@@ -36,11 +36,9 @@ describe('ancestor slug enrichment', () => {
     queryClient.setQueryData(['project', 'list'], makeInfiniteData([{ id: 'proj-1', slug: 'my-project', organizationId: 'org-1' }]));
     expect(ancestorSlugs()).toEqual({ organization: 'org-1' });
 
-    // The organization list loads after the project's...
     queryClient.setQueryData(['organization', 'list'], makeInfiniteData([{ id: 'org-1', slug: 'acme-corp' }]));
     expect(ancestorSlugs()).toEqual({ organization: 'acme-corp' });
 
-    // ...and the organization changes its slug.
     queryClient.setQueryData(['organization', 'list'], makeInfiniteData([{ id: 'org-1', slug: 'acme' }]));
     expect(ancestorSlugs()).toEqual({ organization: 'acme' });
   });

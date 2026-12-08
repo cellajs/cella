@@ -6,7 +6,6 @@ interface RetryWaitProps {
   until: number;
 }
 
-/** A rate-limited request's wait as toast text, "try again in N minutes", counting down while the toast is open and saying when the wait is over. */
 export function RetryWait({ until }: RetryWaitProps) {
   const { t } = useTranslation();
   const [now, setNow] = useState(Date.now);

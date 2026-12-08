@@ -16,7 +16,6 @@ type FormValues = z.infer<typeof formSchema>;
 interface TotpConfirmationFormProps {
   onSubmit: (data: FormValues) => void;
   onCancel: () => void;
-  /** Disables the field and shows Confirm's spinner. */
   loading?: boolean;
   label?: string;
   size?: ButtonProps['size'];
@@ -44,7 +43,7 @@ export function TotpConfirmationForm({ onSubmit, onCancel, loading, label, size,
           render={({ field: { value, onChange, onBlur, name, ref } }) => (
             <FormItem name="code" className="mb-6">
               <FormLabel className="mb-1 self-center">{label ?? t('c:totp_verify')}</FormLabel>
-              {/* OTPField reads the surrounding Field itself, so it binds to the form value directly. */}
+              {/* OTPField reads the surrounding Field itself and binds to the form value directly. */}
               <InputOTP
                 name={name}
                 value={value || ''}

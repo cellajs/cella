@@ -7,7 +7,7 @@ interface HelpTextProps {
   content: ReactNode;
   className?: string;
   action?: ReactNode;
-  /** Of the help toggle. */
+  /** Passed to the help toggle. */
   tabIndex?: number;
 }
 

@@ -9,7 +9,7 @@ import {
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { isMediaBlock } from '~/modules/common/blocknote/types';
 
-/** Text styles and links. A selected file shows no toolbar: its actions are on the file itself. */
+/** A selected file shows no toolbar: its actions are on the file itself. */
 function FormattingToolbarContent() {
   const editor = useBlockNoteEditor(customSchema);
   const selectedBlocks = useSelectedBlocks(editor);

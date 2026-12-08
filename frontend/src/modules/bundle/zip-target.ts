@@ -1,11 +1,11 @@
 import { downloadFile } from '~/lib/export';
 
-/** Where a zip's bytes go: a file the browser streams to disk, or memory in a browser without a save picker. */
+/** A file the browser streams to disk, or memory in a browser without a save picker. */
 export interface ZipTarget {
   /** True when no byte is held in memory, which lifts the size limit of an export with files. */
   streamsToDisk: boolean;
   write: (chunk: Uint8Array<ArrayBuffer>) => Promise<void>;
-  /** Ends the file; a target in memory hands the browser its download. */
+  /** Ends the file, and a target in memory starts the zip's download. */
   close: () => Promise<void>;
   abort: () => Promise<void>;
 }
@@ -19,7 +19,7 @@ const hasSavePicker = (target: Window): target is Window & { showSaveFilePicker:
 // A frame of another origin, or a click whose user activation has lapsed, may not show the picker
 const pickerRefusals = new Set(['SecurityError', 'NotAllowedError']);
 
-/** Opens the target of a zip named `fileName` in the click's own task, which the save picker needs; null when the user closed the picker. */
+/** Call in a click's own task, which the save picker needs; null when the user closed the picker. */
 export async function openZipTarget(fileName: string): Promise<ZipTarget | null> {
   if (hasSavePicker(window)) {
     try {
@@ -44,7 +44,6 @@ export async function openZipTarget(fileName: string): Promise<ZipTarget | null>
   return memoryZipTarget(fileName);
 }
 
-/** A target in memory, never a save picker: closed, the zip downloads as `fileName`. */
 export function memoryZipTarget(fileName: string): ZipTarget {
   const parts: Uint8Array<ArrayBuffer>[] = [];
   return {

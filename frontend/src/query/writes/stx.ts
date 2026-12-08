@@ -2,7 +2,7 @@ import type { StxBase } from 'sdk';
 import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';
 
-/** Unique per browser tab, generated once per page load: carried as `stx.sourceId` and compared for echo checks on stream changes. */
+/** Unique per page load; carried as `stx.sourceId` to recognize this tab's echoes on the stream. */
 export const sourceId = uuidv7();
 
 let lastTimestamp = 0;
@@ -31,9 +31,8 @@ function createFieldTimestamps(fieldNames: string[]): Record<string, string> {
 export const createStxForCreate = (): StxBase => ({ mutationId: uuidv7(), sourceId, fieldTimestamps: {} });
 
 /**
- * HLC timestamps per changed scalar field; AWSet fields are commutative and need none. Build it when the edit is made, into the
- * variables: an update that pauses offline is flagged `replayed` by the query client and arbitrated by these timestamps, while a live
- * edit is ordered by server arrival, so a skewed device clock cannot lose it.
+ * Build it when the edit is made: an update that pauses offline is arbitrated by its per-field HLC timestamps.
+ * A live edit is ordered by server arrival: a skewed device clock cannot lose it.
  */
 export function createStxForUpdate(scalarFieldNames: string[] = []): StxBase {
   return { mutationId: uuidv7(), sourceId, fieldTimestamps: createFieldTimestamps(scalarFieldNames) };

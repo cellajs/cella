@@ -1,13 +1,10 @@
 import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-parent';
 
-/**
- * DOM id prefix (e.g. id="spy-intro") prevents auto-scroll on hash change. No element may carry the bare section id:
- * a load or history step to a URL with a hash runs the router's hash scroll, which jumps to that element.
- */
+/** Keeps the router's hash scroll, which runs on a load or history step, off the section anchors. */
 export const spyPrefix = 'spy-';
 
 const spyAnchor = (id: string) => document.getElementById(`${spyPrefix}${id}`);
-/** Within this many px of the top the page counts as unscrolled: the topmost section is current and the hash is dropped. */
+/** Px from the top within which the topmost section is current and the hash is dropped. */
 const topThreshold = 64;
 const maxPendingFrames = 60; // ~1s at 60fps
 
@@ -18,21 +15,20 @@ let hashWriteBlockedUntil = 0;
 let initTime = 0;
 let pendingScrollTarget: string | null = null;
 let scrollSettleTimer = 0;
-let savedSection = ''; // Kept until the current task ends: an effect re-run registers again within it, a later visit reads the hash
-// Section a scroll was sent to: stays current until the user scrolls, even where the page can't bring it up to the trigger line
+let savedSection = ''; // Cleared in a microtask: only an effect re-run restores the section
+// Section of the last programmatic scroll; stays current until a user scroll, even short of the trigger line
 let pinnedSection = '';
 let topWatchTarget: HTMLElement | Window | null = null;
 let topWatchFrame = 0;
 let reevaluateTimer = 0;
 let pendingFrameAttempts = 0;
 
-// Subscribers for useSyncExternalStore
 const listeners = new Set<() => void>();
 const notify = () => {
   for (const listener of listeners) listener();
 };
 
-/** Toggles data-spy-active on matching data-spy-link elements, bypassing React to keep scrolling smooth. */
+/** Bypasses React to keep scrolling smooth. */
 const markActiveLinks = () => {
   for (const element of document.querySelectorAll<HTMLElement>('[data-spy-active]')) delete element.dataset.spyActive;
   if (currentSection) {
@@ -56,7 +52,7 @@ export const isProgrammaticScroll = () => Date.now() < hashWriteBlockedUntil;
 
 const isAtTop = () => scrollTopOf(topWatchTarget ?? window) <= topThreshold;
 
-/** Native replaceState with the router's state kept: the router's patched one runs a route load, which scrolls a hash-less URL to the top. */
+/** Skips the router's patched `replaceState`, whose route load scrolls a hash-less URL to the top. */
 const replaceUrl = (url: string) => History.prototype.replaceState.call(history, history.state, '', url);
 
 const clearHash = () => {
@@ -64,14 +60,14 @@ const clearHash = () => {
   replaceUrl(location.pathname + location.search);
 };
 
-/** Near the top the hash is dropped so a reload returns to the top; `currentSection` stays set for the TOC. */
+/** Drops the hash near the top, so a reload returns to the top. */
 const writeHash = (id: string) => {
   if (!canWriteHash()) return;
   if (isAtTop()) clearHash();
   else if (location.hash !== `#${id}`) replaceUrl(`#${id}`);
 };
 
-/** A user scroll releases the pin. The observer misses the final stretch back to the top, so this also clears the hash there. */
+/** Also clears the hash at the top: the observer misses the final stretch back up. */
 const handleScroll = () => {
   if (!isProgrammaticScroll()) pinnedSection = '';
   if (topWatchFrame) return;
@@ -82,7 +78,6 @@ const handleScroll = () => {
   });
 };
 
-/** Point the top watcher at the sections' scroller. */
 const watchScroller = () => {
   const anchor = [...sections.keys()].map(spyAnchor).find((element) => element !== null);
   const next = anchor ? getScrollParent(anchor) : window;
@@ -115,7 +110,6 @@ const blockHashWrites = (ms: number) => {
   }, ms + 50);
 };
 
-/** Picks the pinned section while in view, else the topmost one at the top, else the last anchor past a trigger line near the top. Null while none is in view. */
 const getBestSection = (): string | null => {
   const visible = [...sections.entries()].filter(([, ratio]) => ratio > 0);
   if (!visible.length) return null;
@@ -123,7 +117,7 @@ const getBestSection = (): string | null => {
 
   const triggerY = window.innerHeight * 0.25;
 
-  // Every rendered anchor counts, not only those in view: after a long scroll the current section's anchor sits above the viewport
+  // All rendered anchors count: after a long scroll the current section's anchor sits above the viewport
   const withPositions = [...sections.keys()]
     .flatMap((id) => {
       const element = spyAnchor(id);
@@ -202,7 +196,7 @@ export const registerSections = (ids: readonly string[]) => {
   }
   savedSection = '';
 
-  // Allowed during the init window even when a child already set currentSection, so the parent's hash wins.
+  // In the init window the hash overrides even a `currentSection` that a child already set
   const hash = location.hash.slice(1);
   const inInitWindow = Date.now() - initTime < 500;
   if (hash && sections.has(hash) && currentSection !== hash && (inInitWindow || !currentSection)) {
@@ -245,7 +239,7 @@ export const unregisterSections = (ids: readonly string[]) => {
   }
 };
 
-/** Scrolls the target to its scroll margin below the scroller's top, the line a hash on load brings it to. */
+/** Stops at the element's scroll margin, like a hash scroll on load. */
 const performScroll = (element: HTMLElement, id: string) => {
   const scroller = getScrollParent(element);
   const delta = element.getBoundingClientRect().top - viewportTopOf(scroller);
@@ -272,7 +266,7 @@ const performScroll = (element: HTMLElement, id: string) => {
   }
 };
 
-/** True when the element has real layout, so a queued scroll can't target a collapsed container. */
+/** Keeps a queued scroll off a collapsed container. */
 const isLaidOut = (element: HTMLElement): boolean => {
   if (typeof element.checkVisibility === 'function') {
     return element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true });
@@ -281,7 +275,6 @@ const isLaidOut = (element: HTMLElement): boolean => {
   return element.getBoundingClientRect().height > 0;
 };
 
-/** Polls once per frame until the queued target is laid out, then scrolls. */
 const tryFlushPendingScroll = () => {
   if (!pendingScrollTarget) return;
 
@@ -302,7 +295,7 @@ const tryFlushPendingScroll = () => {
   }
 };
 
-/** Scroll to section and update hash. Queues hidden or missing targets until layout is ready. */
+/** Queues a hidden or missing target until it is laid out. */
 export const scrollToSectionById = (id: string) => {
   pendingScrollTarget = id;
   pendingFrameAttempts = 0;

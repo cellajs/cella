@@ -11,7 +11,7 @@ const storageKey = (url: string) => {
   }
 };
 
-/** The cached attachment of `organizationId` an address shows: its storage behind a signature, or this page's blob URL of it. */
+/** Id of the cached attachment of `organizationId` that a signed storage URL or this page's blob URL shows. */
 export const attachmentAtAddress = (url: string, organizationId: string | null | undefined): string | undefined => {
   if (!organizationId) return undefined;
   if (/^blob:/i.test(url)) {

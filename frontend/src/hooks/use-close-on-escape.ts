@@ -2,17 +2,13 @@ import { useState } from 'react';
 import { useEventListener } from '~/hooks/use-event-listener';
 
 interface UseCloseOnEscapeOptions<Details> {
-  /** Controlled state: the caller then handles Escape itself. */
+  /** When set, the caller handles Escape itself. */
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, eventDetails: Details) => void;
 }
 
-/**
- * Open state for hover content (a tooltip, a hover card) that Escape closes from anywhere, so it can be dismissed
- * without moving the pointer or focus (WCAG 1.4.13). Base UI closes it only while no dialog or sheet holds the
- * keyboard: those stop the key before it bubbles, which is why this listens in the capture phase.
- */
+/** Escape closes hover content from anywhere (WCAG 1.4.13), also while a dialog stops the key from bubbling. */
 export function useCloseOnEscape<Details>({ open, defaultOpen = false, onOpenChange }: UseCloseOnEscapeOptions<Details>) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const controlled = open !== undefined;

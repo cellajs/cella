@@ -21,7 +21,6 @@ import { listRows } from '~/query/lists/list-data';
 const slot = 'home.sections';
 const organizationAdminRole = hierarchy.getMostPrivilegedRole('organization');
 
-/** The signed-in home in the content column (`max-w-content`): the app's logo linking to its About page, then one stack of alert rows (MFA for an organization admin, pending invitations, a create prompt for a user without an organization), then the `home.sections` slot apps fill. */
 export function HomePage() {
   const { t } = useTranslation();
   const user = useCurrentUser();

@@ -31,8 +31,8 @@ import { settleWithin } from '~/utils/wait-for';
 
 const streamName = 'Stream';
 /**
- * An EventSource sets no header: an embedded page sends its session token in the query. The address stays out of
- * history and logs, and the token counts only beside the browser key cookie.
+ * EventSource sets no header: an embedded page sends its session token in the query.
+ * The URL stays out of history and logs, and the token counts only beside the browser key cookie.
  */
 const streamUrl = () =>
   `${appConfig.backendUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
@@ -41,9 +41,8 @@ const maxBackoffMs = 60_000;
 const backoffFactor = 2;
 /** Each reconnect delay adds a random share of this or of a fifth of the delay, whichever is larger: streams that dropped together drift apart. */
 const reconnectJitterMs = 2_000;
-/** A connection that stayed up this long starts the backoff from the beginning when it fails: a flapping one keeps backing off. */
+/** Uptime after which a failure resets the backoff: a flapping connection keeps backing off. */
 const minUptimeMs = 10_000;
-/** Live changes buffered while catchup runs. */
 const changeBufferCap = 500;
 /** A catchup, request and processing together, that takes longer fails. */
 const catchupTimeoutMs = 60_000;
@@ -59,17 +58,13 @@ interface StreamStore {
   setStatus: (status: StreamStatus) => void;
 }
 
-/**
- * One catchup round: the views of the cached memberships, the answer posted to the follower tabs, then processed.
- * @param signal - Aborts once the round outlasts its bound: a late answer then reaches neither the followers nor this tab's cache.
- */
+/** @param signal - Aborted past the round's bound: a late answer reaches neither followers nor this tab's cache. */
 async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   declareViewsFromMemberships();
   const views = syncStore.getState().getCatchupViews(getRegisteredProductEntityTypes());
   const response = await catchUpMyStream({ body: { views: views.length > 0 ? views : undefined }, signal });
   signal.throwIfAborted();
-  // Passed on before the leader processes it: followers fetch their gaps alongside the leader, and get the answer when its processing
-  // fails. A follower's own catchup, or a tab that gave leadership up while the request was in flight (a public page), posts nothing.
+  // Posted before processing: followers fetch their gaps in parallel and get the answer even if processing fails.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
   await handleStreamCatchup(response);
 }
@@ -109,8 +104,8 @@ class StreamManager {
   private cdcAway = false;
 
   /**
-   * Changes arriving between SSE open and catchup completion, drained in arrival order so a change committed while
-   * catchup reads is not lost; `overflowed` once more arrived than it holds, and null while changes apply as they arrive.
+   * Holds changes during catchup and drains them in order, losing none; null while changes apply on arrival.
+   * `overflowed` once more arrived than it holds.
    */
   private buffer: StreamChange[] | 'overflowed' | null = null;
 
@@ -127,7 +122,7 @@ class StreamManager {
     return this.eventSource?.readyState === EventSource.OPEN;
   }
 
-  /** Subscribe before catchup and buffer live events, so a change in the registration window reaches either the snapshot or the buffer. */
+  /** Subscribes before catchup: a change in the registration window reaches either the snapshot or the buffer. */
   async connect() {
     // Idempotent, cleaned up in disconnect.
     this.startVisibilityReconnect();
@@ -166,7 +161,7 @@ class StreamManager {
     this.connectSSE(signal);
   }
 
-  /** What the leader posted, which the coordinator hands this tab only while it follows. */
+  /** The coordinator delivers the leader's messages only while this tab follows. */
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
@@ -186,7 +181,6 @@ class StreamManager {
     }
   }
 
-  /** Catch up while buffering, then drain in arrival order and go live. One buffer overflow runs catchup again; a second throws. */
   private async runCatchupCycle(signal: AbortSignal, eventSource: EventSource) {
     try {
       this.store.getState().setStatus('catching-up');
@@ -199,17 +193,17 @@ class StreamManager {
 
         if (this.buffer !== 'overflowed') break;
         if (round >= 1) throw new Error('Change buffer overflowed twice during catchup');
-        // A second catchup reads after every dropped change, so it covers them.
+        // A second catchup reads after every dropped change: no dropped change is lost.
         this.buffer = [];
         console.debug(`[${streamName}] Change buffer overflowed, re-running catchup`);
       }
 
-      // Drain is synchronous, so no change interleaves; arrivals after this point process directly.
+      // The drain is synchronous: no change interleaves, and later arrivals apply directly.
       const buffered = this.buffer ?? [];
       this.buffer = null;
       for (const change of buffered) this.applyChange(change);
 
-      // Backoff itself resets only after minUptimeMs of uptime, checked in handleStreamFailure.
+      // The backoff resets only after `minUptimeMs` of uptime, in `handleStreamFailure`.
       this.catchupFailureReported = false;
       this.connectedAt = Date.now();
       this.store.getState().setStatus('live');
@@ -242,9 +236,9 @@ class StreamManager {
   }
 
   private applyChange(change: StreamChange) {
-    // Followers get a change when the leader applies it: one buffered during catchup reaches them after the catchup answer, in the leader's order.
+    // Posted on apply: a buffered change reaches followers after the catchup answer, in the leader's order.
     postToFollowers({ type: 'stream-change', change });
-    // Logged and dropped here, as a follower does: a throw would fail the catchup's drain and close the stream.
+    // A throw would fail the catchup's drain and close the stream.
     try {
       handleStreamChange(change);
     } catch (error) {
@@ -312,7 +306,7 @@ class StreamManager {
       void this.runCatchupCycle(signal, eventSource);
     });
 
-    // The server's keepalive shows that the stream is alive, and carries the one standing fact the server has to tell.
+    // The keepalive proves the stream alive and carries the server's one standing fact: whether CDC is away.
     eventSource.addEventListener('ping', (event) => {
       noteActivity();
       this.cdcAway = event.data === cdcAwayPing;
@@ -337,7 +331,7 @@ class StreamManager {
       }
     });
 
-    // The server's `error` frame reaches `onerror` too, after its listener counted it, and a closed stream fails no more.
+    // A server `error` frame also reaches `onerror` after its listener ran, and a closed stream fails no more.
     eventSource.onerror = (event) => {
       if (event instanceof MessageEvent || this.eventSource !== eventSource) return;
       this.handleStreamFailure('SSE error');
@@ -361,7 +355,7 @@ class StreamManager {
     this.scheduleReconnect();
   }
 
-  /** Fails a stream no event arrived on for streamSilenceMs: a browser keeps a connection open whose server is gone, and reports no error. */
+  /** Fails a silent stream: a browser keeps a connection to a vanished server open and reports no error. */
   private watchForSilence(eventSource: EventSource, delay: number) {
     this.silenceTimeout = setTimeout(() => {
       this.silenceTimeout = null;
@@ -370,13 +364,13 @@ class StreamManager {
       const remaining = this.lastFrameAt + streamSilenceMs - Date.now();
       if (remaining > 0) return this.watchForSilence(eventSource, remaining);
 
-      // A silent stream is also how a link that drops packets shows itself: the probe decides whether the app goes offline.
+      // Silence can also mean a lossy link: the probe decides whether the app goes offline.
       void reportNetworkFailure();
       this.handleStreamFailure(`No event for ${streamSilenceMs / 1000}s, closing the silent stream`);
     }, delay);
   }
 
-  /** The one place a stream is closed: its silence watchdog stops with it, so no timer outlives a stream. */
+  /** The one place a stream closes, with its silence watchdog: no timer outlives a stream. */
   private closeEventSource() {
     if (this.silenceTimeout) {
       clearTimeout(this.silenceTimeout);

@@ -38,15 +38,12 @@ const keys = {
 
 export const memberQueryKeys = keys;
 
-/** The most addresses one invite or check request takes; more go out in batches of this size. */
+/** The most addresses one invite or check request takes. */
 const inviteBatchSize = 50;
 
 const inviteBatches = (emails: string[]) => chunks(emails, inviteBatchSize);
 
-/**
- * Sends addresses batch by batch. A failing batch throws when nothing went out yet; after that its addresses and the
- * ones behind it come back as `unsent`, so what did go out is not lost.
- */
+/** A failing first batch throws; a later failure returns the sent results and every address left as `unsent`. */
 export const sendInBatches = async <T>(emails: string[], send: (batch: string[]) => Promise<T>) => {
   const batches = inviteBatches(emails);
   const results: T[] = [];
@@ -63,7 +60,7 @@ export const sendInBatches = async <T>(emails: string[], send: (batch: string[])
 
 type InviteCheckChannel = Pick<ChannelBase, 'id' | 'entityType' | 'tenantId'> & { organizationId?: string | null };
 
-/** What an invite would do with each address. Without a channel (a system invite) nothing is checked. */
+/** A system invite has no channel and checks nothing. */
 export const inviteCheckQueryOptions = (channel: InviteCheckChannel | undefined, emails: string[]) =>
   queryOptions({
     queryKey: [...keys.check(channel?.id), emails] as const,
@@ -116,7 +113,7 @@ export const channelInvitationsQueryOptions = (params: ChannelInvitationsListPar
 const fetchMembersPage = (query: MemberFilters, path: ListMembersData['path'], page: PageRequest, signal?: AbortSignal) =>
   listMembers({ query: { ...query, ...page }, path, signal });
 
-/** A page of members for a table export. Bypasses cache; rows carry their counts and MFA setting, as in the members table. */
+/** Reads past the cache; rows carry the counts and MFA setting the members table shows. */
 export const fetchMembersForExport = (params: MembersParams, page: PageRequest) => {
   const { tenantId, organizationId, q, orderBy, role, channelId, channelType } = params;
   return fetchMembersPage({ q, orderBy, role, channelId, channelType, include: 'counts,mfa' }, { tenantId, organizationId }, page);

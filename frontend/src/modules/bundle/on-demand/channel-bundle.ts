@@ -83,7 +83,7 @@ const addPeople = (row: RowBase, people: Map<string, ManifestPerson>) => {
   }
 };
 
-/** Every page of a channel list, read through its own query function: the cache, and the toast its errors raise there, stay out. */
+/** Reads every page by calling the list's query function directly: the cache and its error toast stay out. */
 async function readChannelList(listQuery: ChannelListQuery, organizationId: string, signal: AbortSignal): Promise<EnrichedChannel[]> {
   const { queryFn, queryKey, meta, initialPageParam, getNextPageParam } = listQuery({ organizationId });
   if (typeof queryFn !== 'function') return [];
@@ -100,7 +100,7 @@ async function readChannelList(listQuery: ChannelListQuery, organizationId: stri
 }
 
 /**
- * A channel's row; null without a read, or when it is denied or finds the channel gone, which the manifest then lists without a name.
+ * Null without a reader, or when the read is denied or finds the channel gone.
  * @throws any other failure that outlasts the retries: an export never leaves out a channel it could have read.
  */
 async function readChannelRow(entityType: ChannelEntityType, { tenantId, organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
@@ -137,7 +137,7 @@ async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal
   return channels;
 }
 
-/** The listed channels, and every channel at or below the scope a row names, such as one an organization admin reads without being its member. */
+/** The listed channels, plus each channel below the scope a row names, e.g. one an admin reads without membership. */
 async function manifestChannels(
   scope: ChannelBundleScope,
   rowsByType: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
@@ -164,10 +164,10 @@ async function manifestChannels(
   return [...channels.values()];
 }
 
-/** Attachment rows read one by one up to this many asks; more read the organization's list once. */
+/** Up to this many attachment ids read one by one; more read the organization's list once. */
 const filesByIdLimit = 10;
 
-/** The live attachment rows among `ids` that the caller reads, wherever in the organization they are homed. */
+/** The live attachment rows among `ids` that the caller may read, homed anywhere in the organization. */
 async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
   const wanted = new Set(ids);
   if (wanted.size > filesByIdLimit)
@@ -182,7 +182,7 @@ async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleSco
   return rows;
 }
 
-/** The generic export of a channel: yields the JSON Lines, documents and files of its channels and of each readable product type, and returns the manifest content. */
+/** Yields the JSON Lines, documents and files of the scope's channels and readable product types. */
 export async function* channelBundleEntries(
   scope: ChannelBundleScope,
   { includeFiles = true, includeDocuments = true, signal = new AbortController().signal, onProgress }: ChannelBundleOptions = {},
@@ -198,7 +198,6 @@ export async function* channelBundleEntries(
   const rowsByType = new Map<ProductEntityType, RowBase[]>();
   const skipped: BundleManifestContent['skipped'] = [];
   for (const entityType of productTypes) {
-    // Without a range read the type's rows cannot be read: the manifest names the type it left out
     if (!getEntityRangeFetch(entityType)) {
       skipped.push({ entityType, reason: 'unreadable' });
       continue;
@@ -220,14 +219,11 @@ export async function* channelBundleEntries(
 }
 
 interface RowsBundleOptions {
-  /**
-   * The manifest's channels, the scope first, which the export holds no rows of; without them, the scope's lists and every
-   * channel at or below it a row names, each with its row as a section of its channel type where one was read.
-   */
+  /** The manifest's channels, scope first, written without rows; when absent, `manifestChannels` reads them. */
   channels?: BundleManifestChannel[];
   /** Product types the caller left out of `rowsByType`, and why. */
   skipped?: BundleManifestContent['skipped'];
-  /** False leaves every file out: documents then show a file by its name. */
+  /** False leaves every file out, and documents show a file by its name. */
   includeFiles?: boolean;
   /** False writes the records and tables alone: no documents, and no files. */
   includeDocuments?: boolean;
@@ -236,10 +232,9 @@ interface RowsBundleOptions {
   signal?: AbortSignal;
 }
 
-/** Each row once, its last read winning, in id order: creation order for UUID v7, so two exports of the same rows read alike. */
+/** Each row once, the last read winning, in id order: two exports of the same rows read alike. */
 const uniqueRows = (rows: readonly RowBase[]) => [...new Map(rows.map((row) => [row.id, row])).values()].sort(byId);
 
-/** The table's CSV text: a row whose cells throw is left out and added to `failed`. */
 const tableCsv = (table: BundleSectionTable, rows: readonly RowBase[], context: BundleSectionContext, failed: Set<string>) => {
   const cells = rows.flatMap((row) => {
     try {
@@ -261,7 +256,7 @@ const channelSectionRows = (scope: ChannelBundleScope, reads: readonly ChannelRe
     return rows.length > 0 ? [{ entityType, rows, section: getChannelBundleSection(entityType), fallback: defaultChannelBundleSection }] : [];
   });
 
-/** A bundle of rows already read, such as a selection's: yields its entries and returns the manifest content. */
+/** Bundles rows the caller already read. */
 export async function* rowsBundleEntries(
   scope: ChannelBundleScope,
   givenRows: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
@@ -278,7 +273,7 @@ export async function* rowsBundleEntries(
   const includeFiles = filesAsked && includeDocuments;
   const rowsByType = new Map([...givenRows].map(([entityType, rows]) => [entityType, uniqueRows(rows)]));
 
-  // The documents of a row whose file is homed elsewhere link it once it is read here
+  // A row's documents link a file homed elsewhere only once its attachment row is read here
   if (includeFiles) {
     const known = new Set((rowsByType.get('attachment') ?? []).map(({ id }) => id));
     const named = [...rowsByType].flatMap(([entityType, rows]) => rows.flatMap((row) => fileIdsOf(entityType, row)));
@@ -300,7 +295,7 @@ export async function* rowsBundleEntries(
   // A file the export holds is one of its attachment rows: the packer refuses any other
   const attachments = new Map(includeFiles ? (rowsByType.get('attachment') ?? []).map((row) => [row.id, row]) : []);
   const files = new Map<string, BundleFileEntry>();
-  // Each file asked for and not packed: no row the caller reads, or one the server cannot sign
+  // Each file asked for and not packed: no readable row, or a row the server cannot sign
   const leftOut = new Set<string>();
   const file: BundleSectionContext['file'] = (attachmentId, variant = 'original') => {
     const key = fileKey(attachmentId, variant);
@@ -338,7 +333,7 @@ export async function* rowsBundleEntries(
   );
 
   for (const { entityType, rows, section, fallback } of [...channelSectionRows(scope, channelReads), ...productSections]) {
-    // A row the section fails on keeps the row itself as its record, and goes without the documents or table row that failed
+    // A row the section fails on keeps its plain record and loses only the parts that failed
     const failed = new Set<string>();
     const records = rows.map((row) => {
       try {

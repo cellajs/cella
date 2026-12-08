@@ -5,7 +5,7 @@ import { queryClient } from '~/query/query-client';
 
 type Matcher<T> = string | ((item: T) => boolean);
 
-/** A cached row with the `dataUpdatedAt` of the query that holds it, to seed a detail query as old as its source. */
+/** Also returns the holding query's `dataUpdatedAt`, to seed a detail query as old as its source. */
 export function findCachedEntry<T extends { id: string }>(entityType: EntityType, matcher: Matcher<T>): { item: T; updatedAt: number } | undefined {
   const keys = createEntityKeys(entityType);
 
@@ -24,7 +24,6 @@ export function findCachedEntry<T extends { id: string }>(entityType: EntityType
   return undefined;
 }
 
-/** Checks the detail cache first, then list caches. The matcher is an id or a function that tells a match. */
 export function findInCache<T extends { id: string }>(entityType: EntityType, matcher: Matcher<T>): T | undefined {
   return findCachedEntry(entityType, matcher)?.item;
 }

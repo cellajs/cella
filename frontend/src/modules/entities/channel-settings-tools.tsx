@@ -19,17 +19,14 @@ import { Button } from '~/modules/ui/button';
 import { Label } from '~/modules/ui/label';
 import { Switch } from '~/modules/ui/switch';
 
-/** Bases a module spreads into its `tools` with a `slot` and a `render`. Orders: general 10, details 20, tabs 80, archive 85, danger 90; module tools default to 50. */
+/** A module spreads these bases into its `tools` with a `slot` and a `render`; its own tools default to order 50. */
 export const generalToolBase = { id: 'general', label: 'c:general', order: 10, locked: true, requires: 'update' } satisfies PlacementDescriptor;
 
 export const detailsToolBase = { id: 'details', label: 'c:details', order: 20, requires: 'update' } satisfies PlacementDescriptor;
 
 export const tabsToolBase = { id: 'tabs', label: 'c:tabs', order: 80, locked: true, requires: 'update' } satisfies PlacementDescriptor;
 
-/**
- * For a channel below the organization, which `ArchiveToolCard` archives and unarchives.
- * @public
- */
+/** @public For a channel below the organization; pairs with `ArchiveToolCard`. */
 export function archiveToolBase(channelType: ChannelEntityType, resource: TKey): PlacementDescriptor {
   return { id: `archive-${channelType}`, label: 'c:archive_resource', resource, order: 85, locked: true, requires: 'archive' };
 }
@@ -40,12 +37,11 @@ export function dangerToolBase(channelType: ChannelEntityType, resource: TKey): 
 
 interface ArchiveChannelFormProps {
   channel: EnrichedChannel;
-  /** The switch that takes the channels inside along, with its starting state; without it they keep their state. */
+  /** Switch to include the channels inside, with its starting state; absent, they keep their state. */
   descendants?: { label: string; on: boolean };
   close: () => void;
 }
 
-/** Confirms an archive, or an unarchive of an archived channel. */
 function ArchiveChannelForm({ channel, descendants, close }: ArchiveChannelFormProps) {
   const { t } = useTranslation();
   const switchId = useId();
@@ -73,22 +69,18 @@ function ArchiveChannelForm({ channel, descendants, close }: ArchiveChannelFormP
   );
 }
 
-/** A channel as the archive card reads it; with `include=counts` it tells how many channels are inside it. */
+/** With `include=counts` the row tells how many channels are inside it. */
 type ArchiveCardChannel = EnrichedChannel & { included?: { counts?: { entities?: Partial<Record<ChannelEntityType | ProductEntityType, number>> } } };
 
 interface ArchiveToolCardProps {
   channel: ArchiveCardChannel;
-  /** Display name for the notice and confirm texts. */
   name: string;
   resource: TKey;
-  /** Whether the confirmation's switch that takes the channels inside along starts on or off, or is left out. */
+  /** Starting state of the confirmation's switch for the channels inside; `hidden` leaves the switch out. */
   descendantsDefault: 'on' | 'off' | 'hidden';
 }
 
-/**
- * Archives a channel below the organization, which closes it to writes, or unarchives it.
- * @public
- */
+/** @public Archives or unarchives a channel below the organization; an archived channel takes no writes. */
 export function ArchiveToolCard({ channel, name, resource, descendantsDefault }: ArchiveToolCardProps) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -139,7 +131,6 @@ export function ArchiveToolCard({ channel, name, resource, descendantsDefault }:
   );
 }
 
-/** The way out for someone who only wants a channel gone for themselves: hiding their own membership. */
 function HideForMe({ channel, name }: { channel: EnrichedChannel; name: string }) {
   const { t } = useTranslation();
   const { mutate: updateMembership } = useMemberUpdateMutation();
@@ -168,7 +159,6 @@ function HideForMe({ channel, name }: { channel: EnrichedChannel; name: string }
 }
 
 interface DeleteToolCardProps {
-  /** Display name for the notice and confirm texts. */
   name: string;
   resource: TKey;
   /** Also the aside anchor's danger id (e.g. 'delete-organization'). */
@@ -177,9 +167,8 @@ interface DeleteToolCardProps {
   /** Interpolated with `name`, `resource` and `values`. */
   notice?: TKey;
   values?: Record<string, string | number>;
-  /** Disables the button and shows below it. */
   disabledReason?: TKey;
-  /** Lets a member hide it for themselves, below the button. */
+  /** Lets a member hide this channel for themselves. */
   channel?: EnrichedChannel;
 }
 

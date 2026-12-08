@@ -17,7 +17,6 @@ describe('mutation pausing on connectivity failure', () => {
   it('pauses a network-failed mutation instead of erroring, then resumes on reconnect', async () => {
     onlineManager.setOnline(false);
 
-    // Throws like a real fetch would while offline; succeeds once back online.
     const observer = new MutationObserver(queryClient, {
       mutationKey: ['thing', 'update'],
       retryDelay: 0,
@@ -50,7 +49,6 @@ describe('mutation pausing on connectivity failure', () => {
     onlineManager.setOnline(false);
 
     const stx = { mutationId: 'm-1', sourceId: 'tab-1', fieldTimestamps: { name: '1710500000123:0001:abcde' } };
-    // Records the stx of each attempt as the request would carry it.
     const sent: unknown[] = [];
     const observer = new MutationObserver(queryClient, {
       mutationKey: ['thing', 'update'],
@@ -70,7 +68,7 @@ describe('mutation pausing on connectivity failure', () => {
     await queryClient.resumePausedMutations();
     await vi.waitFor(() => expect(mutation.state.status).toBe('success'));
 
-    // The first attempt left as a live edit, unflagged so the server orders it by arrival; the resumed one keeps its ids and timestamps and adds the flag.
+    // The first attempt goes unflagged, for the server to order it by arrival; the resumed attempt adds the flag.
     const { mutationId, sourceId, fieldTimestamps } = stx;
     expect(sent).toEqual([
       { mutationId, sourceId, fieldTimestamps },
@@ -78,7 +76,7 @@ describe('mutation pausing on connectivity failure', () => {
     ]);
   });
 
-  // Every pause flagged the stx, so an edit that waited online behind another of its scope lost to edits made elsewhere meanwhile.
+  // A flagged edit that waited online would lose to edits made elsewhere meanwhile.
   it('sends an edit that waited online behind another of its scope unflagged, so the server orders it by arrival', async () => {
     let release = () => {};
     const sent: unknown[] = [];

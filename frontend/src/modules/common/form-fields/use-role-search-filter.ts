@@ -4,14 +4,13 @@ import { oneValueFilter } from '~/modules/common/search-chips/filter-group';
 import type { SearchFilters } from '~/modules/common/search-chips/types';
 
 interface RoleSearchFilterOptions {
-  /** Restrict options to this channel entity's role vocabulary; omit for system roles. */
+  /** Offers this channel entity's roles; absent offers the system roles. */
   entityType?: ChannelEntityType;
   value?: string;
   /** No role selected reads and writes `undefined`. */
   onChange: (value?: string) => void;
 }
 
-/** A list's role filter for its search field. */
 export function useRoleSearchFilter({ entityType, value, onChange }: RoleSearchFilterOptions): SearchFilters {
   const { t } = useTranslation();
   const roles = entityType ? hierarchy.getRoles(entityType) : appConfig.systemRoles;

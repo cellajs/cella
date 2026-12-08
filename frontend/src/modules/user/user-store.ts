@@ -11,19 +11,13 @@ import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 import type { MeUser } from '~/modules/me/types';
 import { uiStore } from '~/modules/ui/ui-store';
 
-/** The `localStorage` key the store persists to, which every tab of the browser shares. */
+/** Every tab of the browser shares this `localStorage` key. */
 export const userStorageKey = `${sharedNamePrefix}-user`;
 
-/**
- * Where an embedded document keeps the store: nowhere but memory. Every frame of the app on the platform's page shares
- * its `localStorage`, and the user is whoever the API names for this frame's session.
- */
+/** An embedded document keeps the store in memory only: every frame of the app on the page shares `localStorage`. */
 const memoryOnly: StateStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
-/**
- * Who a persisted value of the store names, each `null` when absent or unreadable. The default is what `localStorage`
- * holds now: another tab may have written it since this tab's memory last changed.
- */
+/** Without `value`, reads `localStorage` now: another tab may have written it after this tab's state last changed. */
 export function storedUserIds(value?: string | null): { userId: string | null; lastUserId: string | null } {
   const idOf = (entry: unknown) => (isRecord(entry) && typeof entry.id === 'string' ? entry.id : null);
   try {
@@ -41,20 +35,18 @@ const mirrorLanguage = (language?: User['languageCode']) => {
   if (i18n.language !== lng) i18n.changeLanguage(lng);
 };
 
-/** Mirrors the stored contrast into the UI store, which applies it, so the choice survives sign-out and reaches the public pages. */
+/** The UI store applies the contrast and keeps it after sign-out and on the public pages. */
 const mirrorContrast = (contrast?: User['contrast']) => uiStore.getState().setContrast(contrast ?? 'system');
 
 interface UserStoreState {
-  /** Current user. `null` while signed out; set by the authenticated route guard. */
+  /** `null` while signed out; set by the authenticated route guard. */
   user: MeUser | null;
   isSystemAdmin: boolean;
   /** The last user signed in on this browser, kept after sign-out. */
   lastUser: Pick<MeUser, 'id' | 'email'> | null;
-  /** The session `/me` last named: an anonymous one past `expiresAt` signs nobody in. */
+  /** The session `/me` last named; an anonymous session past `expiresAt` signs nobody in. */
   session: Me['session'] | null;
-  /** Stores what `/me` answered in one write; also sets lastUser. */
   setMe: (me: Me) => void;
-  /** Merges into the user; also sets lastUser. */
   updateUser: (user: User) => void;
   reset: () => void;
 }
@@ -91,7 +83,7 @@ export const useUserStore = create<UserStoreState>()(
         reset: () => set(initStore),
       })),
       {
-        // Version 2 renamed the user's name and language fields: an older stored state is dropped, and `/me` stores the user again
+        // Version 2 renamed the name and language fields: an older state is dropped and `/me` stores the user again
         version: 2,
         migrate: () => ({}),
         name: userStorageKey,
@@ -109,14 +101,13 @@ const signedOutMessage =
   '[userStore] Read the signed-in user while signed out. Only authenticated routes may use it; ' +
   'read `useUserStore((state) => state.user)` and handle null elsewhere.';
 
-/** The signed-in user. Throws while signed out, so only components under the route guard may call it. */
+/** Throws while signed out: only components under the route guard may call it. */
 export const useCurrentUser = (): MeUser => {
   const user = useUserStore((state) => state.user);
   if (!user) throw new Error(signedOutMessage);
   return user;
 };
 
-/** Imperative twin of {@link useCurrentUser}, for non-React code in authenticated flows. */
 export const getCurrentUser = (): MeUser => {
   const { user } = useUserStore.getState();
   if (!user) throw new Error(signedOutMessage);

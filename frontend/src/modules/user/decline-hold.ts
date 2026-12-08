@@ -3,8 +3,7 @@ import { appConfig } from 'shared';
 const holdMs = appConfig.retention.declinedInvitationHoldDays * 24 * 60 * 60 * 1000;
 
 /**
- * When a decline stops holding: the nightly sweep removes the declined invitation after it, so the address can be
- * invited again up to a day later.
+ * The nightly sweep removes the declined invitation within a day after this moment, which frees the address.
  * @returns Epoch milliseconds.
  */
 export const declineHoldEnd = (declinedAt: string) => Date.parse(declinedAt) + holdMs;

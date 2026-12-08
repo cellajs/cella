@@ -11,7 +11,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** limitedView shows at most this many tiles, and {@link EntityGridBar} hides itself at or below it when unfiltered. */
+/** Tiles a `limitedView` shows; {@link EntityGridBar} hides itself at or below this count when unfiltered. */
 export const gridPreviewLimit = 3;
 
 const entityGridClass = tw('grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]');
@@ -19,28 +19,26 @@ const entityGridClass = tw('grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6 lg:gr
 interface BaseEntityGridProps<TEntity extends { id: string }> {
   label: TKey;
   entities?: TEntity[];
-  /** Renders one tile; a grid passes its own props through the closure, and tiles keep their identity when those change. */
+  /** A grid passes its own props through the closure; tiles keep their identity when those props change. */
   renderTile: (entity: TEntity) => ReactNode;
   /** Tile height in px while loading. */
   skeletonHeight?: number;
   isLoading: boolean;
   isFetching: boolean;
-  /** The list query's error: it holds back the empty state, and the loader reports the failed page and stops paging. */
+  /** The list query's error. */
   error: unknown;
   hasNextPage?: boolean;
   fetchMore: () => Promise<unknown>;
-  /** A search or filter is active: an empty list shows "No … found" (else "No … yet"). */
+  /** True while a search or filter is active. */
   isFiltered: boolean;
-  /** Offered under the empty state. */
   onResetFilters?: () => void;
-  /** Shows at most {@link gridPreviewLimit} tiles and a "Show N more" button. */
   limitedView?: boolean;
   onExpand?: () => void;
-  /** List query key; with limitedView, sources the server total for the "Show N more" button. */
+  /** Sources the server total for the "Show N more" button. */
   queryKey?: QueryKey;
 }
 
-// Total subscriptions need a key unconditionally; this one never matches a cached list.
+// The total hook always needs a key; this key matches no cached list.
 const noTotalKey: QueryKey = ['entity-grid', 'no-total'];
 
 function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: number; count?: number }) {
@@ -59,7 +57,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   const { t } = useTranslation();
   const total = useListQueryTotal(props.queryKey ?? noTotalKey);
 
-  // The skeleton draws as many tiles as a limited view shows. What follows the grid stays put when they land.
+  // Matching the limited view's tile count keeps the content below the grid in place when the tiles load.
   if (props.isLoading || !entities) {
     return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={props.limitedView ? gridPreviewLimit : undefined} />;
   }

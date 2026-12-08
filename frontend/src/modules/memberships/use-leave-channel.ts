@@ -12,7 +12,7 @@ import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 
 interface LeaveChannelOptions {
-  /** Where to navigate after leaving; `null` stays on the page, for a control outside the channel's own pages. */
+  /** Where to navigate after leaving; `null` stays on the page. */
   redirectPath?: string | null;
   callback?: (args: CallbackArgs) => void;
 }
@@ -21,10 +21,7 @@ export interface LeaveChannelProps extends LeaveChannelOptions {
   channel: ChannelBase;
 }
 
-/**
- * The leave mutation behind `LeaveChannelForm`, for an app's own leave control; offline, `leave` only warns.
- * @public
- */
+/** @public Offline, `leave` only warns. */
 export function useLeaveChannel(channel: ChannelBase, { redirectPath = appConfig.defaultRedirectPath, callback }: LeaveChannelOptions = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();

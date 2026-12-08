@@ -13,11 +13,10 @@ export type EmailFormValues = z.infer<typeof emailFormSchema>;
 
 interface EmailFieldProps {
   control: Control<EmailFormValues>;
-  /** The address of an earlier step, kept in the form but out of view, the tab order and autofill. */
+  /** Keeps an earlier step's address in the form, out of view, the tab order and autofill. */
   hidden?: boolean;
 }
 
-/** The address field of the email steps. */
 export function EmailField({ control, hidden = false }: EmailFieldProps) {
   const { t } = useTranslation();
 

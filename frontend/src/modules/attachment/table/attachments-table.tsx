@@ -25,7 +25,7 @@ import { isDefaultListView } from '~/query/lists/create-query-keys';
 const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
 const defaultSortKey = zAttachment.keyof().parse(defaultField);
 
-/** Default-view rows from the canonical query in the server's default order; outside the component, so the getter stays stable. */
+/** Sorts canonical rows in the server's default order; defined outside the component to keep `select` stable. */
 function selectDefaultViewRows({ results }: { results: Attachment[] }) {
   const direction = defaultOrder === 'asc' ? 1 : -1;
   const value = (row: Attachment) => String(row[defaultSortKey]);
@@ -49,7 +49,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const [columns, setColumns] = useColumnVisibility(useColumns(channel));
   const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
 
-  // Default view (no search, default sort) reads the canonical org query that the background fill prefetches; any other filter uses the infinite query.
+  // The default view reads the canonical query, which the background fill prefetches.
   const isDefaultView = isDefaultListView({ q, orderBy }, attachmentsSearchDefaults);
 
   const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });

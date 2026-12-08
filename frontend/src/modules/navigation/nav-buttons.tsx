@@ -18,7 +18,7 @@ interface NavItemButtonProps {
 /** The button's 4px inset from the sidebar edge, plus a 4px gap outside it. */
 const tooltipSideOffset = 8;
 
-/** A nav icon's classes; larger below sm, where the bottom bar shows them. */
+/** Larger below sm, where the bottom bar shows the icons. */
 const navItemIconClass = tw('size-6 shrink-0 transition-transform group-hover:scale-110 sm:size-5');
 
 function NavItemIcon({ navItem }: { navItem: NavItem }) {
@@ -46,14 +46,12 @@ interface SidebarNavButtonProps {
   isCurrent?: boolean;
   ref?: Ref<HTMLButtonElement>;
   className?: string;
-  /** On the list item around the button. */
   itemClassName?: string;
   /** The icon. */
   children: ReactNode;
   badge?: ReactNode;
 }
 
-/** A sidebar nav button: tooltip while collapsed or without text labels, and the text label when the theme shows one. */
 export function SidebarNavButton({
   label,
   isCollapsed,
@@ -78,7 +76,7 @@ export function SidebarNavButton({
         onClick={onClick}
         isActive={isActive}
         aria-current={isCurrent || undefined}
-        // The icon's scale answers the pointer, so a fill only ever means the sheet it opened
+        // Hover scales the icon and adds no fill: a fill means only that the button's sheet is open
         className={cn(
           'group text-sidebar-foreground data-[collapsed=true]:w-sidebar-collapsed h-14 justify-center transition-[width] duration-200 ease-linear ring-inset data-[active=false]:hover:bg-transparent [&>svg]:size-5',
           className,

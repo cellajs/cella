@@ -11,7 +11,7 @@ import type { RowBase } from '~/query/lists/types';
 // A live row's tombstone fields are empty
 const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
 
-// What a read adds for its reader: their membership, the counts and members in `included`, and the cache's ancestor slugs
+// Fields a read adds for its reader: `included` holds their membership, the counts and the members
 const channelReaderFields = new Set(['included', 'ancestorSlugs']);
 
 const withoutKeys = (row: RowBase, ...sets: ReadonlySet<string>[]) =>
@@ -46,7 +46,6 @@ const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Rec
     ...attachmentColumns(entityType).flatMap((column) => idsIn(fields[column])),
   ]);
 
-/** The files a row names in its description's media blocks and its attachment embedding columns: what an export reads ahead. */
 export const fileIdsOf = (entityType: ProductEntityType, row: RowBase): string[] => {
   const fields = asRecord(row);
   return [...heldFileIds(entityType, fields, descriptionBlocks(fields))];
@@ -74,7 +73,6 @@ const documents = (row: RowBase, { folder, entityType, file }: BundleSectionCont
   return [{ path, text: `${text}\n` }, ...files];
 };
 
-/** The section of a product whose module declares none: its row without sync fields, a Markdown document per named row with a block description. */
 export const defaultBundleSection: BundleSection = {
   version: 1,
   record: (row) => withoutKeys(row, syncFields),
@@ -83,7 +81,6 @@ export const defaultBundleSection: BundleSection = {
 
 export const getBundleSection = (entityType: ProductEntityType): BundleSection => getDeclaredBundleSection(entityType) ?? defaultBundleSection;
 
-/** The section of a channel whose module declares none: its stored row as its record, nothing its reader's read adds, and no documents. */
 export const defaultChannelBundleSection: BundleSection = {
   version: 1,
   record: (row) => withoutKeys(row, syncFields, channelReaderFields),

@@ -22,7 +22,7 @@ type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: str
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  /** Passed to `mergeAnsweredRow`: per field, the columns the server stamps when it stores that field. */
+  /** Per field, the columns the server stamps when it stores that field. */
   derivedKeys?: AnswerFields['derivedKeys'];
 }
 

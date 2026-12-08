@@ -33,10 +33,8 @@ type ChangeRow = StreamChange['rows'][number];
 
 const stx = { mutationId: 'mut-1', sourceId: 'tab-a', fieldTimestamps: {} };
 
-/** A rename of attachment `att-<seq>` by user A from tab A. */
 const row = (seq: number, overrides: Partial<ChangeRow> = {}): ChangeRow => ({ subjectId: `att-${seq}`, seq, stx, actorId: 'user-a', ...overrides });
 
-/** A frame of attachment changes in org 1; one rename at sequence position 7 by default. */
 const change = (overrides: Partial<StreamChange> = {}): StreamChange => ({
   action: 'update',
   productType: 'attachment',
@@ -72,7 +70,7 @@ describe('the echo of a tab’s own write', () => {
     handleStreamChange(change({ rows: [row(7), row(9)] }));
     expect(enqueueRange).not.toHaveBeenCalled();
 
-    // Another writer's rows around the tab's own: the range covers those.
+    // Another writer's rows 10 and 12 surround the tab's row 11: one range covers 10 to 12.
     handleStreamChange(change({ rows: [row(10, { actorId: 'user-b' }), row(11), row(12, { actorId: 'user-b' })] }));
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 9, untilSeq: 12 }));
   });
@@ -143,7 +141,7 @@ describe('a frame past the row cap', () => {
     expect(removed).toHaveLength(1);
     expect(markDetailStale).not.toHaveBeenCalled();
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], true);
-    // No channel on the frame: the organization's.
+    // The frame names no channel: the call falls back to the organization.
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1');
   });
 
@@ -154,7 +152,7 @@ describe('a frame past the row cap', () => {
     expect(invalidateUndelivered).not.toHaveBeenCalled();
     expect(enqueueRange).not.toHaveBeenCalled();
 
-    // The reader lost these rows, so none of their details may stay on the device.
+    // The reader lost these rows: none of their details may stay on the device.
     handleStreamChange(
       change({ action: 'moveOut', channelId: 'old-home', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: null } }),
     );

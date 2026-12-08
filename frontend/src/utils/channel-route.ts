@@ -7,21 +7,15 @@ import type { EntityRoute } from '~/modules/navigation/types';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
 
-/**
- * One entry of `channelRouteConfig` (`routes-config.app.tsx`, which apps pin and fill with their channels): the one piece of a
- * channel's frontend configuration that stays central, since the router types `to` from the literal `path` strings and a
- * registry filled at runtime hands back a widened `string`. A channel's menu section, list query and members-table
- * defaults live in its own `<name>-module` file; which tabs its page shows, and the one a link opens, come from
- * `appConfig.surfaces`. What a notification deep link opens is the product's own `deepLinkParam`.
- */
+/** A static map: the router types `to` from each literal `path`, which a runtime registry would widen to `string`. */
 export type ChannelRouteEntry = {
-  /** The tabbed layout route, so links stay tab-less and the layout's `beforeLoad` picks the tab from the channel's stored arrangement. */
+  /** The tabbed layout route: its `beforeLoad` picks the tab from the channel's stored arrangement. */
   path: string;
-  /** Route param name this entity's slug fills (both as self and as ancestor) */
+  /** Route param this entity's slug fills, on its own routes and on its descendants' routes. */
   paramName: string;
 };
 
-/** Nav hint for entity links: scrolls forward navigation to the header (`id="pt"`), or to the top without one; back/forward keeps cached scroll. */
+/** Scrolls a forward navigation to the page header (`id="pt"`); back and forward keep their cached scroll. */
 export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewOptions } = {
   hash: 'pt',
   hashScrollIntoView: { block: 'start', behavior: 'instant' },
@@ -30,16 +24,12 @@ export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewO
 /** A channel's route with its params and search still readable; `EntityRoute` is what a `Link` takes. */
 export type ChannelRoute = { to: EntityRoute['to']; params: Record<string, string>; search: Record<string, string> };
 
-/**
- * Resolves an entity to its route via `channelRouteConfig`. A param the enrichment has not filled with a slug takes
- * the id, the entity's own on a cache miss too: the route's `beforeLoad` rewrites it.
- */
 export const getChannelRoute = (item: EnrichedChannel): EntityRoute => resolveChannelRoute(item);
 
-/** The route params of an entity's own page, typed for links to its other routes (its page tabs); `EntityRoute` widens them. */
+/** The params of the entity's page, typed for links to its tabs; `EntityRoute` widens them. */
 export const getChannelRouteParams = (item: EnrichedChannel): Record<string, string> => resolveChannelRoute(item).params;
 
-/** The route of an `entityType` page by `channelRouteConfig`. A slug param takes a slug, or an id the route's `beforeLoad` rewrites. */
+/** A slug param takes a slug, or an id that the route's `beforeLoad` rewrites to the slug. */
 function buildChannelRoute(entityType: ChannelEntityType, tenantId: string, ancestorSlugs: AncestorSlugs, slug: string): ChannelRoute {
   const params: Record<string, string> = { tenantId };
   for (const [type, ancestorSlug] of typedEntries(ancestorSlugs)) {
@@ -57,21 +47,13 @@ function resolveChannelRoute(item: EnrichedChannel): ChannelRoute {
   return buildChannelRoute(entityType, tenantId, slugs, slug);
 }
 
-/**
- * Route to a channel fresh from a create response (no enrichment yet): the organization id fills its param, the
- * entity's own takes its server-issued slug.
- * @public
- */
+/** @public */
 export const getCreatedChannelRoute = (
   entityType: ChannelEntityType,
   channel: { tenantId: string; organizationId: string; slug: string },
 ): EntityRoute => buildChannelRoute(entityType, channel.tenantId, { organization: channel.organizationId }, channel.slug);
 
-/**
- * Route to a channel's nearest ancestor page: the deepest non-null ancestor id column on the row,
- * else the organization. Ids fill the params; each route's `beforeLoad` rewrites its own to the slug.
- * @public
- */
+/** @public */
 export const getNearestAncestorRoute = (
   entityType: ChannelEntityType,
   channel: { tenantId: string; organizationId: string } & Record<string, unknown>,
@@ -81,29 +63,20 @@ export const getNearestAncestorRoute = (
   return buildChannelRoute(nearest?.type ?? 'organization', tenantId, { organization: organizationId }, nearest?.id ?? organizationId);
 };
 
-/**
- * Where a product sits, as a notification or share link carries it: its home channel, and the product to open there.
- * An inbox row's `contextId` is null when the subject has no grouping context.
- */
+/** An inbox row's `contextId` is null when the subject has no grouping context. */
 export type ProductLocation = Omit<NotificationLinkSearch, 'nid' | 'contextId'> & { contextId?: string | null };
 
-/**
- * Search that opens the subject on the target page, from the subject product's `deepLinkParam`. Both its own
- * param and its host's go in: whichever the target route does not declare in `validateSearch`, the router strips.
- */
+/** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
 function getSubjectSearch({ productType, subjectId, contextId }: ProductLocation): Record<string, string> {
   if (!productType || !subjectId) return {};
 
   const { param, hostParam } = getProductDeepLink(productType);
-  // A notification's context defaults to its subject, which names no host
+  // A notification's context defaults to its subject: a `contextId` equal to `subjectId` names no host.
   const hostId = contextId && contextId !== subjectId ? contextId : undefined;
   return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && hostId ? { [hostParam]: hostId } : {}) };
 }
 
-/**
- * Route to the page that opens a product: the product's own page (`pageRoute`), else the page its channel's module
- * names (`productRoute`), else the channel's own, with the product opened there. Only a product's own page has a `hash`.
- */
+/** Only a route from the product's own `pageRoute` has a `hash`. */
 export function getProductRoute(location: ProductLocation): EntityRoute & { hash?: string } {
   const route =
     (location.productType && getProductPageRoute(location.productType)?.(location)) ||
@@ -112,17 +85,13 @@ export function getProductRoute(location: ProductLocation): EntityRoute & { hash
   return { ...route, search: { ...route.search, ...getSubjectSearch(location) } };
 }
 
-/** A cached channel routes by slug; one not in cache travels by id in its own param and the organization's, which the routes' `beforeLoad` rewrite to slugs. */
 export function getChannelPageRoute({ tenantId, organizationId, channelType, channelId }: ProductLocation): ChannelRoute {
   const channel = findInCache<EnrichedChannel>(channelType, channelId);
   if (channel) return resolveChannelRoute(channel);
   return buildChannelRoute(channelType, tenantId, { organization: organizationId }, channelId);
 }
 
-/**
- * The embedded page a finished LTI launch opens: the one `embeddedChannelRouteConfig` names for the channel's type,
- * else its organization's. Ids fill the params, which the route's `beforeLoad` rewrites to slugs.
- */
+/** Ids fill the params, which the route's `beforeLoad` rewrites to slugs. */
 export function getEmbeddedChannelRoute({ tenantId, organizationId, channelType, channelId }: ProductLocation): EntityRoute {
   const entries: Partial<Record<ChannelEntityType, (typeof embeddedChannelRouteConfig)[keyof typeof embeddedChannelRouteConfig]>> =
     embeddedChannelRouteConfig;

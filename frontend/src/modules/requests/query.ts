@@ -55,13 +55,12 @@ export const useCreateRequestMutation = () =>
     mutationFn: (body) => createRequest({ body }),
     networkMode: 'always',
     retry: false,
-    // The global handler toasts only an ApiError; this toasts the rest (no response, or one that is not an API error).
+    // The global handler toasts only an `ApiError`; this toasts any other failure.
     onError: (error) => {
       if (!(error instanceof ApiError)) toaster.error(t('c:server_unreachable.text'));
     },
   });
 
-/** Approves waitlist requests: each address gets an invitation email, and the cached rows read invited. */
 export const useSendApprovalInviteMutation = () =>
   useMutation<InviteUsersResponse, ApiError, Request[]>({
     mutationKey: requestsKeys.approve,
@@ -83,5 +82,4 @@ export const useDeleteRequestMutation = () =>
     onSuccess: (_, requests) => cacheRemove(requestsKeys.table.base, requests),
   });
 
-/** A page of requests for a table export. Bypasses cache. */
 export const fetchRequestsForExport = (filters: RequestFilters, page: PageRequest) => fetchRequestsPage(filters, page);

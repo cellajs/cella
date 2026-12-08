@@ -4,10 +4,10 @@ import { createJavaScriptRawEngine } from '@shikijs/engine-javascript/raw';
 import type { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { codeTheme } from '~/utils/code-theme';
 
-/** BlockNote never asks a grammar for plain text, so every other language `codeBlockConfig` allows needs one here. */
+/** Every language `codeBlockConfig` allows but plain text: BlockNote never asks a grammar for plain text. */
 export type HighlightedLanguage = Exclude<keyof typeof codeBlockConfig.supportedLanguages, 'text'>;
 
-/** One precompiled grammar per highlighted language, fetched when a block first shows it. */
+/** Each grammar loads when a block first shows its language. */
 const languages: Record<HighlightedLanguage, DynamicImportLanguageRegistration> = {
   html: () => import('@shikijs/langs-precompiled/html'),
   javascript: () => import('@shikijs/langs-precompiled/javascript'),
@@ -24,7 +24,7 @@ const createHighlighter = createBundledHighlighter({
 
 let highlighter: ReturnType<typeof createHighlighter> | undefined;
 
-// The page's one highlighter: BlockNote keeps the first one an editor makes for every editor, and file previews use it too.
+// One highlighter per page: BlockNote keeps the first highlighter an editor makes for all editors
 const codeHighlighter = () => {
   if (!highlighter) highlighter = createHighlighter({ themes: [codeTheme.name], langs: [] });
   return highlighter;

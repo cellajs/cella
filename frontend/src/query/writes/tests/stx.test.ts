@@ -11,7 +11,6 @@ describe('stx stamps', () => {
     // The mutation id is the server's idempotency key: two writes never share one.
     expect(new Set([create, createStxForCreate(), update, remove].map(({ mutationId }) => mutationId)).size).toBe(4);
     for (const stx of [create, update, remove]) expect(stx.sourceId).toBe(sourceId);
-    // Creates and deletes carry no field timestamps: the server assigns the initial values.
     expect(create.fieldTimestamps).toEqual({});
     expect(remove.fieldTimestamps).toEqual({});
     // `millis:counter:sourceHash`, the pattern the backend's `isValidHLC` accepts.

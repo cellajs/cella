@@ -8,7 +8,7 @@ import { organizationQueryOptions } from '~/modules/organization/query';
 
 const embeddedOrgApi = getRouteApi('/embed/$tenantId/$organizationSlug');
 
-/** The organization's embedded page: the members its first tab shows, to a role that reads them, without the page around them. */
+/** The members table of the organization's first tab, to a role that reads members, without the page around it. */
 export function EmbeddedOrganizationComponent() {
   const organizationId = embeddedOrgApi.useRouteContext({ select: (context) => context.organizationId });
   const tenantId = embeddedOrgApi.useRouteContext({ select: (context) => context.tenantId });

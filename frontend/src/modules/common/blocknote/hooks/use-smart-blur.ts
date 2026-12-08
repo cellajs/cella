@@ -9,7 +9,7 @@ interface UseSmartBlurOptions {
   onBlur: () => void;
 }
 
-/** A blur handler that calls `onBlur` only when focus leaves the editor, not when it moves into BlockNote's own UI or within the container. */
+/** Calls `onBlur` only when focus leaves the editor, not when it moves into BlockNote's menus or the container. */
 export function useSmartBlur({ editor, containerRef, onBlur }: UseSmartBlurOptions): FocusEventHandler {
   const sideMenuShown = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.show ?? false });
   const suggestionMenu = useExtension(SuggestionMenu, { editor });

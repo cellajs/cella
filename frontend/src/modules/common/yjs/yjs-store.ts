@@ -32,16 +32,16 @@ const maxStoredBytes = 50 * 1024 * 1024;
 const evictMinAgeMs = 60 * 60_000;
 /** Eviction runs at most this often after a first store or a trim. */
 const evictIntervalMs = 60_000;
-/** Background connections boot resume opens at a time. */
+/** How many background connections `resumeYDocs` opens at a time. */
 const resumeConcurrency = 3;
 
 /** Whether descriptions save through the Yjs relay: one save mode for every type, fixed by config. */
 export const isYjsEnabled = () => appConfig.services.yjs.enabled && !!appConfig.yjsUrl;
 
-/** The origin a stored state is applied with: no edit of this tab, and nothing to store again. */
+/** Origin of applied stored state: not a local edit, and not stored again. */
 export const storageOrigin = Symbol('yjs-store');
 
-/** The update rows a connection's document holds: every row up to `upTo` as its load read them, plus `ids` since. */
+/** The update rows a connection's document holds. */
 export interface AppliedRows {
   /** The newest row id the load read; 0 when nothing was loaded. */
   upTo: number;
@@ -49,7 +49,7 @@ export interface AppliedRows {
   ids: Set<number>;
 }
 
-/** A stored document as its load reads it: the metadata, its base and update rows in order, and the newest row id. */
+/** A stored document: its metadata, its base and update rows in order, and the newest row id. */
 export interface LoadedYDoc {
   record: YDocRecord;
   updates: Uint8Array[];
@@ -65,19 +65,13 @@ export interface UnsavedYDoc extends YjsDocScope {
 /** The proof that the server holds a document's local rows: a saved handshake, or a connection that turned clean. */
 export type StoreProof = { kind: 'handshake'; applied: AppliedRows } | { kind: 'clean' };
 
-/**
- * Writes the document of a connection opened for editing to the per-user database, so it loads before the provider
- * connects and stays editable offline. A `local` row holds an edit no server answer proved saved; only a proof clears it.
- */
+/** Stores an edited document on the device. A `local` row holds an edit not proven saved; only a proof clears it. */
 export interface YDocWriter {
   /** Queues an applied update; flushed per task. `local` rows are broadcast to other tabs after the commit. */
   append(update: Uint8Array, local: boolean, fromTab?: { rowId: number | null }): void;
   /** Clears local rows: every row in `applied` (handshake), or this tab's own (clean). */
   prove(proof: StoreProof): Promise<void>;
-  /**
-   * Moves the document to unsaveableYDocs: the stored state merged with the document's. Writes nothing more. Resolves
-   * with the parked row; rejects when the move failed, and the edits then live only in the document.
-   */
+  /** Moves the document to `unsaveableYDocs` and stops writing. A rejection leaves the edits only in the document. */
   park(reason: UnsaveableReason): Promise<UnsaveableYDocRecord>;
   /** Deletes the stored document, and writes nothing more. */
   drop(): Promise<void>;
@@ -87,7 +81,6 @@ export interface YDocWriter {
   readonly pending: boolean;
 }
 
-/** How a writer starts, and reports to its connection. */
 interface YDocWriterOptions {
   /** The connection's rows; the writer adds each own row once committed. */
   applied?: AppliedRows;
@@ -95,7 +88,7 @@ interface YDocWriterOptions {
   onChange?: () => void;
   /** The text of the offline seed the document started from, stored with its record. */
   seed?: YDocRecord['seed'];
-  /** The document holds edits no row has: the first write adds a local row of it whole. */
+  /** The document holds edits no row has: the first write stores the whole document as a local row. */
   unsynced?: boolean;
 }
 
@@ -106,7 +99,7 @@ const rowsOf = (db: LocalUserDatabase, key: YDocKey) => db.yDocUpdates.where('[e
 let yjsModule: Promise<typeof Y> | undefined;
 /** Yjs once loaded, for what must read a document before its caller destroys it. */
 let yjsLoaded: typeof Y | undefined;
-/** Yjs, loaded on first use: boot-time code reads this module (teardown, eviction, the sign-out list), and a writer exists only once the editor loaded Yjs. */
+/** Loads Yjs on first use: boot-time code reads this module, and a writer exists only once an editor loaded Yjs. */
 const loadYjs = () => {
   yjsModule ??= import('yjs').then((module) => {
     yjsLoaded = module;
@@ -117,12 +110,11 @@ const loadYjs = () => {
 
 const noop = () => {};
 
-/** Writers of this tab, open or still flushing: what `flushYjsStore` waits for and eviction leaves alone. */
+/** This tab's writers, open or still flushing. */
 const writers = new Set<StoreWriter>();
-/** Parks, drops and proofs under way, which `flushYjsStore` waits for too. */
+/** Parks, drops and proofs under way. */
 const tasks = new Set<Promise<void>>();
 
-/** Keeps `task` in `tasks` until it settles. */
 function track<T>(task: Promise<T>): Promise<T> {
   const settled = task.then(noop, noop);
   tasks.add(settled);
@@ -136,7 +128,7 @@ function isQuotaError(error: unknown): boolean {
   return error.name === 'QuotaExceededError' || (isRecord(error.inner) && error.inner.name === 'QuotaExceededError');
 }
 
-/** Deletes a document's metadata, base and rows; inside a `rw` transaction over the three tables. */
+/** Needs a `rw` transaction over the three tables it deletes from. */
 async function deleteStored(db: LocalUserDatabase, key: YDocKey) {
   await db.yDocs.delete(keyPath(key));
   await db.yDocStates.delete(keyPath(key));
@@ -151,7 +143,7 @@ async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ update
   return { updates: [...(base ? [base.state] : []), ...rows.map((row) => row.update)], rows };
 }
 
-/** Moves a stored document to `unsaveableYDocs`, with `extra` merged in; inside a `rw` transaction over all four tables. */
+/** Moves a stored document to `unsaveableYDocs`; inside a `rw` transaction over all four tables. */
 async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, record: YDocRecord, reason: UnsaveableReason, extra: Uint8Array[]) {
   const { updates } = await readStored(db, record);
   const { entityType, entityId, tenantId, organizationId, generation } = record;
@@ -167,7 +159,7 @@ interface Batch {
   local: Uint8Array[];
   /** Updates from the relay, the HTTP routes, or a tab whose own write failed: one row, not local. */
   remote: Uint8Array[];
-  /** The batch the writer started with: it stamps `lastOpenedAt`, and replaces a stored document of another generation. */
+  /** The writer's first batch: stamps `lastOpenedAt` and replaces a stored document of another generation. */
   start: boolean;
   /** The document holds unsynced edits no row has: a local row of its whole state. */
   fullLocal: boolean;
@@ -177,9 +169,8 @@ const emptyBatch = (): Batch => ({ local: [], remote: [], start: false, fullLoca
 const isEmptyBatch = (batch: Batch) => !batch.local.length && !batch.remote.length && !batch.start && !batch.fullLocal;
 
 interface Commit {
-  /** The own `local` row written, if any. */
   ownRowId: number | null;
-  /** The row that holds exactly the batch's local edits, which the broadcast names; null when a row holds more. */
+  /** The row that holds exactly the batch's local edits; null when the local row holds more. */
   broadcastRowId: number | null;
   /** The document was written whole: first stored, or rewritten after an eviction. */
   created: boolean;
@@ -201,7 +192,7 @@ class StoreWriter implements YDocWriter {
   private readonly ownRows = new Set<number>();
   /** Parked or dropped: nothing more is written. */
   private closed = false;
-  /** Its document was destroyed: the writer flushes what it holds, then goes. */
+  /** Set on destroy, park or drop: the writer leaves `writers` once its writes finish. */
   released = false;
 
   readonly key: YDocKey;
@@ -226,14 +217,13 @@ class StoreWriter implements YDocWriter {
     return this.batch.local.length > 0 || this.batch.fullLocal || this.writingLocal > 0;
   }
 
-  /** Something is queued or being written: the writer stays in `writers` until it is done. */
   private get busy() {
     return this.timer !== undefined || this.writing > 0;
   }
 
   append(update: Uint8Array, local: boolean, fromTab?: { rowId: number | null }) {
     if (this.closed) return;
-    // Another tab stored its edit under a row; only one whose write failed is stored here.
+    // Another tab already stored this edit; an edit whose write failed there (null `rowId`) is stored here.
     if (fromTab && fromTab.rowId !== null) return;
     if (this.failed) {
       if (local && !fromTab) this.broadcast(update, null);
@@ -297,7 +287,7 @@ class StoreWriter implements YDocWriter {
 
   park(reason: UnsaveableReason): Promise<UnsaveableYDocRecord> {
     this.close();
-    // The document is read before this returns, since the caller destroys it next; the writer's first write loaded Yjs.
+    // Encoded before returning: the caller destroys the document next. The writer's first write loaded Yjs.
     const state = yjsLoaded?.encodeStateAsUpdate(this.doc);
     return this.enqueueTask(async () => {
       const Yjs = await loadYjs();
@@ -343,7 +333,7 @@ class StoreWriter implements YDocWriter {
     return run;
   }
 
-  /** As `enqueue`, for a proof, park or drop: `flushYjsStore` waits for it too. */
+  /** Like `enqueue`, for a proof, park or drop: `flushYjsStore` waits for these too. */
   private enqueueTask<T>(task: () => Promise<T>): Promise<T> {
     return track(this.enqueue(task));
   }
@@ -380,7 +370,7 @@ class StoreWriter implements YDocWriter {
           this.fail(error);
           break;
         }
-        // A quota error evicts and trims before the one retry; a database another tab upgraded reopens on it.
+        // The one retry follows eviction and a trim on a quota error, and reopens a database another tab upgraded.
         if (isQuotaError(error)) await relieveQuota(this.key);
       }
     }
@@ -398,7 +388,7 @@ class StoreWriter implements YDocWriter {
     if (commit?.created) scheduleEviction();
   }
 
-  /** One `rw` transaction: the batch's rows, or the whole document when none is stored, and the metadata. */
+  /** One `rw` transaction: the batch's rows, or the whole document when nothing is stored, and the metadata. */
   private commit(
     Yjs: typeof Y,
     { batch, local, remote, unproven }: { batch: Batch; local: Uint8Array | null; remote: Uint8Array | null; unproven: boolean },
@@ -410,9 +400,9 @@ class StoreWriter implements YDocWriter {
       let record = await db.yDocs.get(keyPath(key));
 
       if (record && record.generation !== generation) {
-        // A later append meets a document another tab replaced: this one's document is the stale one.
+        // A later batch finds a document another tab replaced: this writer's document is stale.
         if (!batch.start) return { ...result, superseded: true };
-        // Starting on a reseeded document: the stored one is another history. Its unsynced edits are kept as unsaveable.
+        // Starting on a reseed: the stored document is another history, whose unsynced edits are kept as unsaveable.
         if (record.unsynced) await parkStored(Yjs, db, record, 'replaced', []);
         else await deleteStored(db, key);
         record = undefined;
@@ -421,8 +411,7 @@ class StoreWriter implements YDocWriter {
       const addRow = (update: Uint8Array, isLocal: boolean) => db.yDocUpdates.add({ ...key, update, local: isLocal ? 1 : 0 });
 
       if (!record) {
-        // First stored, or deleted under this tab: the whole document, with one local row of it when unsynced. Own
-        // rows not yet proven went with the deleted document, and their edits are in this one.
+        // Unproven own rows of a document deleted under this tab are gone, but `doc` still holds their edits.
         const state = Yjs.encodeStateAsUpdate(doc);
         await db.yDocStates.put({ ...key, state });
         const unsynced = batch.fullLocal || local !== null || unproven;
@@ -490,10 +479,7 @@ export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
   });
 }
 
-/**
- * A writer that starts storing `doc`, the history `generation`, on the bound user's database: a full snapshot, plus a
- * local row of it whole when `options.unsynced`. Null while no database is bound.
- */
+/** Starts storing `doc` of history `generation` on the bound user's database; null while no database is bound. */
 export function createYDocWriter(scope: YjsDocScope, doc: Y.Doc, generation: string, options: YDocWriterOptions = {}): YDocWriter | null {
   const db = getLocalUserDb();
   if (!db) return null;
@@ -503,8 +489,7 @@ export function createYDocWriter(scope: YjsDocScope, doc: Y.Doc, generation: str
 }
 
 /**
- * Parks the stored document of `generation` from its stored state alone, with no writer: the document a connection
- * holds may be another history. A clean one is deleted, and another generation's is left alone.
+ * Parks the stored document of `generation` from stored state alone: the connection's document may be another history.
  * @returns The parked row; null when nothing was parked.
  */
 export function parkStoredYDoc(key: YDocKey, generation: string, reason: UnsaveableReason): Promise<UnsaveableYDocRecord | null> {
@@ -543,10 +528,7 @@ function scheduleTrim(key: YDocKey) {
   );
 }
 
-/**
- * Folds a document's base and every row that is not `local` into a new base, through a document with garbage
- * collection on, so deleted content shrinks. It deletes exactly the rows it read; `local` rows stay, as the outbox.
- */
+/** Folds the base and rows not `local` into a garbage-collected base; `local` rows stay: they are the outbox. */
 export async function trimYDoc(key: YDocKey, db: LocalUserDatabase | null = getLocalUserDb()): Promise<void> {
   if (!db) return;
   const Yjs = await loadYjs();
@@ -563,7 +545,7 @@ export async function trimYDoc(key: YDocKey, db: LocalUserDatabase | null = getL
       if (base) Yjs.applyUpdate(doc, base.state);
       for (const row of folded) Yjs.applyUpdate(doc, row.update);
     });
-    // Structs that wait for a local row's are kept too: encoding includes pending structs.
+    // Structs waiting on a local row's structs are kept too: encoding includes pending structs.
     const state = Yjs.encodeStateAsUpdate(doc);
     doc.destroy();
 
@@ -575,7 +557,6 @@ export async function trimYDoc(key: YDocKey, db: LocalUserDatabase | null = getL
   scheduleEviction();
 }
 
-/** A quota error: make room by evicting, and by trimming the document being written. */
 async function relieveQuota(key: YDocKey) {
   await evictYDocs().catch(noop);
   await trimYDoc(key).catch(noop);
@@ -594,14 +575,9 @@ function scheduleEviction() {
   }, wait);
 }
 
-/** Keys of the documents open in this tab. */
 const openKeys = () => new Set([...writers].filter((writer) => !writer.released).map((writer) => yDocKeyString(writer.key)));
 
-/**
- * Deletes the least recently opened documents past `maxStoredDocs` or `maxStoredBytes`: never one with unsynced edits,
- * open in this tab or opened within `evictMinAgeMs`, and never parked edits. Then warns when the device's storage runs
- * low, or the limits stay reached.
- */
+/** Deletes the least recently opened documents past the limits; unsynced and parked edits are never deleted. */
 export async function evictYDocs(): Promise<void> {
   const db = getLocalUserDb();
   if (!db) return;
@@ -653,7 +629,7 @@ async function readUnsaved(db: LocalUserDatabase): Promise<UnsavedYDoc[]> {
   });
 }
 
-/** A live query on the bound user's database, resubscribed when another user binds; `empty` while none is. */
+/** A live query on the bound user's database, resubscribed when another user binds; `empty` while no user is bound. */
 function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty: T, onChange: (value: T) => void): () => void {
   let subscription: { unsubscribe: () => void } | null = null;
   const subscribe = () => {
@@ -675,7 +651,6 @@ function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty
   };
 }
 
-/** The unsaved documents, live, for the sign-out dialog. */
 export const watchUnsavedYDocs = (onChange: (docs: UnsavedYDoc[]) => void) => watchLocalUserDb(readUnsaved, [], onChange);
 
 type StoredState = { stored: boolean; unsynced: boolean };
@@ -706,10 +681,7 @@ export function useStoredYDoc(key: YDocKey | undefined): StoredState | undefined
 
 let resuming: Promise<void> | null = null;
 
-/**
- * In the leader tab, uploads the stored documents with unsynced edits through background connections, a few at a time:
- * without it, edits made offline in a tab since closed reach other users only when their author reopens the document.
- */
+/** Uploads stored unsynced edits from the leader tab: a closed tab's offline edits otherwise wait for a reopen. */
 function resumeYDocs(): Promise<void> {
   if (resuming) return resuming;
   resuming = (async () => {
@@ -730,10 +702,7 @@ function resumeYDocs(): Promise<void> {
   return resuming;
 }
 
-/**
- * Starts the store's work outside editors: on each user's database every tab evicts, and the leader tab resumes
- * unsynced documents, again when it becomes leader and when the browser is back online. Returns the stop.
- */
+/** On each bound user's database, every tab evicts and the leader tab resumes unsynced documents; returns the stop. */
 export function startYjsStore(): () => void {
   const evictAndResume = () => {
     if (!getLocalUserDb()) return;

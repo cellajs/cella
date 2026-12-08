@@ -21,7 +21,7 @@ interface ListHome {
   tenantId: string;
 }
 
-/** The query's context as a synced list's read gets it; its `signal` never aborts. */
+/** Query context of a synced list's read; its `signal` never aborts. */
 interface ListReadContext<TKey> {
   client: QueryClient;
   queryKey: TKey;
@@ -45,13 +45,13 @@ type PagedListOptions<T extends { queryKey: QueryKey }> = {
 };
 type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ queryKey: QueryKey }>;
 
-/** The read's signal: query-core cancels a read that took the query's own signal once its last screen leaves. */
+/** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */
 const neverAborted = new AbortController().signal;
 
-/** The newest read of each canonical list, by query hash: an older read's range loop stops once a newer one starts. */
+/** The newest read's token per query hash: an older read's range loop stops once a newer read starts. */
 const newestReads = new Map<string, object>();
 
-/** A canonical read whose overlapped changes could not be read: it fails, so the cache keeps its patched list, marked, and no toast shows. */
+/** Fails a read whose overlapped changes could not be read: the cache keeps its patched list, marked, with no toast. */
 class OverlappedChangesError extends Error {}
 
 /** The rows of the entity type's mutations a list read must not undo, and of those the ones a delete removes and the ones a create adds. */
@@ -81,15 +81,14 @@ const union = (a: PendingRows, b: PendingRows): PendingRows => ({
   created: new Set([...a.created, ...b.created]),
 });
 
-/** A live range row belongs to a home list when it is homed there, and to a list that spans homes always. */
 function fitsList(entityType: ProductEntityType, queryKey: QueryKey, row: RowBase): boolean {
   if (isTombstone(row)) return false;
-  // A home key ends with its channel's id (`createEntityKeys`), a key that spans homes with its filters.
+  // A home key ends with its channel's id (`createEntityKeys`); a key that spans homes ends with its filters.
   const [, , , homeChannelId] = queryKey;
   return typeof homeChannelId !== 'string' || hierarchy.resolveDeepestAncestorId(entityType, row) === homeChannelId;
 }
 
-/** The read with a later range applied: a range row replaces its copy or enters where it fits, and leaves where it no longer does. */
+/** Applies a range read after `read`: range rows replace their copies and leave where they no longer fit. */
 function withRange(read: List, rows: RowBase[], fits: (row: RowBase) => boolean): List {
   if (!rows.length) return read;
   const ranged = new Map(rows.map((row) => [row.id, row]));
@@ -134,7 +133,7 @@ async function readOverlapped(entityType: ProductEntityType, home: ListHome, aft
   return [...ranged.values()];
 }
 
-/** Marks a list for a refetch once query-core has cached `list`: a queryFn cannot mark its own result, whose success clears the mark. */
+/** Marks the query once `list` is cached: a success clears any mark the queryFn set on its own result. */
 function markOnceCached(client: QueryClient, queryHash: string, list: List): void {
   // A cache listener runs within the success that caches the read; a microtask from the queryFn runs before it.
   const unsubscribe = client.getQueryCache().subscribe((event) => {
@@ -242,7 +241,7 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
   return { ...read, results: [...takenBack, ...results], totalSize: read.totalSize + takenBack.length - hidden.size };
 }
 
-/** A reader that mounts refetches a marked list whatever the global `refetchOnMount`: the mark says the list is incomplete, and `syncStaleTime` keeps a fresh one as it is. */
+/** A marked list is incomplete: it refetches on mount even when the global `refetchOnMount` is false. */
 const refetchOnMount = true;
 
 /**

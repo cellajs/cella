@@ -31,7 +31,6 @@ function useTileEntity(): ChannelTileEntity {
   return entity;
 }
 
-/** Descriptions can contain HTML: strip to plain text and cap at 200 chars for the preview. */
 const descriptionPreview = (html: string) => {
   const text = html
     .replace(/<[^<>]+>/g, ' ')
@@ -52,13 +51,13 @@ interface ChannelTileCardProps {
   children: ReactNode;
 }
 
-/** Hands the entity to every part inside, and draws the ring and press state of the tile link, its only focus target. */
+/** Hands the entity to its parts, and draws the tile link's focus ring and press state. */
 export function ChannelTileCard({ entity, className, children }: ChannelTileCardProps) {
   return (
     <ChannelTileContext.Provider value={entity}>
       <Card
         className={cn(
-          // The edge is drawn over the content, so a white cover still has one
+          // The edge draws over the content to stay visible on a white cover
           'has-[.tile-link:active]:press after:inset-ring-edge-overlay focus-ring:has-[.tile-link:focus-visible]:ring-2 focus-ring:has-[.tile-link:focus-visible]:ring-ring focus-ring:has-[.tile-link:focus-visible]:ring-offset-2 focus-ring:has-[.tile-link:focus-visible]:ring-offset-background relative gap-0 overflow-hidden border-0 py-0 transition after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring sm:gap-0 sm:py-0',
           className,
         )}
@@ -69,7 +68,7 @@ export function ChannelTileCard({ entity, className, children }: ChannelTileCard
   );
 }
 
-/** The link to the channel's page; the card styles itself from it through the `tile-link` class. */
+/** The card styles itself from this link's `tile-link` class. */
 function TileLink({ className, children }: { className?: string; children: ReactNode }) {
   const entity = useTileEntity();
   return (
@@ -84,7 +83,6 @@ function TileLink({ className, children }: { className?: string; children: React
   );
 }
 
-/** Banner image (or the entity's color) with a bar holding `children`, by default the heading. */
 export function ChannelTileBanner({ overlay, children }: { overlay?: ReactNode; children?: ReactNode }) {
   const entity = useTileEntity();
   return (
@@ -100,20 +98,19 @@ export function ChannelTileBanner({ overlay, children }: { overlay?: ReactNode; 
           </div>
         </div>
       </TileLink>
-      {/* Siblings of the tile link, not children: overlay parts are links and buttons of their own */}
+      {/* Outside the tile link: overlay parts are links and buttons of their own */}
       {overlay}
     </div>
   );
 }
 
-/** A banner-less tile: one linked row holding `children`, by default the heading. */
+/** A banner-less tile: one linked row holding `children`. */
 export function ChannelTileRow({ children }: { children?: ReactNode }) {
   return (
     <TileLink className="hover:bg-hover flex w-full items-center gap-3 p-3 transition-colors sm:p-6">{children ?? <ChannelTileHeading />}</TileLink>
   );
 }
 
-/** Avatar (or `leading`), name with a draft badge, and the meta line (or `meta`, by default {@link ChannelTileStats}). */
 export function ChannelTileHeading({ leading, meta }: { leading?: ReactNode; meta?: ReactNode }) {
   const { t } = useTranslation();
   const entity = useTileEntity();
@@ -140,7 +137,6 @@ interface TileCountProps {
   resource: string;
 }
 
-/** An icon and a compact count; a tooltip and assistive technology get the exact count with its noun. */
 function TileCount({ icon: Icon, count, resource }: TileCountProps) {
   const { t } = useTranslation();
   const label = t('c:resource_count', { count, resource });
@@ -155,7 +151,6 @@ function TileCount({ icon: Icon, count, resource }: TileCountProps) {
   );
 }
 
-/** Compact stats: posts per `memberStatProductTypes` entry whose product is on, then the latest post date (or the creation date). */
 export function ChannelTileStats() {
   const { t } = useTranslation();
   const entity = useTileEntity();
@@ -187,7 +182,6 @@ interface ChannelTileMemberCountProps {
   countRole?: EntityRole;
 }
 
-/** Footer part at the end of its line: the member count, and a draft's pending invites. Nothing for a row without member counts. */
 export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProps) {
   const { t } = useTranslation();
   const entity = useTileEntity();
@@ -196,7 +190,7 @@ export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProp
   const memberCount = countRole ? (membership[countRole] ?? 0) : membership.total;
 
   return (
-    // As tall as the joined button on its line, so a tile without that button keeps its height
+    // As tall as the joined button beside it: a tile without that button keeps its height
     <span className="text-muted-foreground ms-auto inline-flex min-h-9 items-center gap-2 text-xs whitespace-nowrap sm:text-sm">
       <TileCount icon={UsersIcon} count={memberCount} resource={t(`c:${countRole ?? 'member'}`, { count: memberCount })} />
       {isUnpublishedDraft(entity) && !!membership.pending && (
@@ -211,7 +205,7 @@ export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProp
   );
 }
 
-/** Banner overlay: the member previews on the row (`include=members`) and a +N bubble for the rest. */
+/** Banner overlay of the member previews a row read with `include=members` carries. */
 export function ChannelTileMembers() {
   const entity = useTileEntity();
   const members = entity.included?.members;
@@ -227,7 +221,7 @@ export function ChannelTileMembers() {
   );
 }
 
-/** Banner overlay: a chip linking to the channel this one sits in. */
+/** Banner overlay linking to the parent channel. */
 export function ChannelTileParentChip({ parent }: { parent: EnrichedChannel | null | undefined }) {
   const { t } = useTranslation();
   if (!parent) return null;
@@ -243,12 +237,12 @@ export function ChannelTileParentChip({ parent }: { parent: EnrichedChannel | nu
   );
 }
 
-/** Area below the banner; disappears when its parts render nothing. */
+/** Area below the banner. */
 export function ChannelTileFooter({ children }: { children: ReactNode }) {
   return <div className="flex grow flex-wrap content-between items-center gap-3 px-4 py-3 empty:hidden">{children}</div>;
 }
 
-/** Plain-text preview of the description on a line of its own; nothing for a row without a `description` field. */
+/** Renders nothing for a row without a `description` field. */
 export function ChannelTileDescription() {
   const { t } = useTranslation();
   const { description } = useTileEntity();
@@ -259,11 +253,10 @@ export function ChannelTileDescription() {
 interface ChannelTileMembershipProps {
   /** Shows only `fallback`, for grids that describe another user. */
   hideOwnRole?: boolean;
-  /** Shown without a membership or an invite. */
   fallback?: ReactNode;
 }
 
-/** The viewer's own state: a pending-invite badge once the invites list is cached, or the joined button, else `fallback`. */
+/** The viewer's own state; the pending-invite badge shows only once the invites list is cached. */
 export function ChannelTileMembership({ hideOwnRole, fallback = null }: ChannelTileMembershipProps) {
   const { t } = useTranslation();
   const entity = useTileEntity();
@@ -280,7 +273,7 @@ interface ChannelTileProps extends Pick<ChannelTileMembershipProps, 'hideOwnRole
   entity: ChannelTileEntity;
 }
 
-/** The default tile, composed from the parts: banner with member previews, description, the viewer's membership and the member count. */
+/** The default tile, composed from the parts. */
 export function ChannelTile({ entity, hideOwnRole }: ChannelTileProps) {
   return (
     <ChannelTileCard entity={entity}>

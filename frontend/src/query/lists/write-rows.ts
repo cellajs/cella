@@ -18,7 +18,7 @@ export function isTombstone(row: RowBase): boolean {
   return typeof deletedAt === 'string' && deletedAt.length > 0;
 }
 
-/** Only the channel id columns both copies carry count, so a partial row never reads as moved. */
+/** Compares only the channel id columns both copies carry: a partial row never reads as moved. */
 function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
   const cachedRow = asRecord(cached);
   const incomingRow = asRecord(incoming);
@@ -34,16 +34,11 @@ interface SpliceResult {
   seen: Set<string>;
   /** Rows newly inserted into their canonical home list, by id. */
   spliced: Set<string>;
-  /** At least one filtered list was scanned. Its server-side filter cannot be replicated locally, so callers invalidate those separately. */
+  /** True after scanning a filtered list, which the caller invalidates: its server filter cannot run locally. */
   sawFilteredList: boolean;
 }
 
-/**
- * Applies rows of one entity type and organization, with distinct ids, across its list caches by canonical-home placement,
- * writing each list once: existing rows update in place, unknown rows enter only an unfiltered home list, and a row that
- * `isRemoved` matches leaves every list. A parent move removes the cached row when `removeOnParentChannelChange` is set;
- * `rowFor` builds each list's row from its cached copy.
- */
+/** Rows must have distinct ids; a row no list holds enters only its unfiltered home list. */
 export function spliceRowsIntoLists(
   entityType: EntityType,
   organizationId: string,

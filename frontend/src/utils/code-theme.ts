@@ -2,10 +2,7 @@ import type { ThemeRegistration } from '@shikijs/core';
 
 const type = 'var(--code-type)';
 
-/**
- * The Shiki theme of every code view, also read at build time by vite.config.ts. Its colors are CSS variables, so a theme switch
- * needs no new highlighting and an app recolors code from its stylesheet. Each color matches its part in the JSON viewer's theme.
- */
+/** Also read at build time by vite.config.ts; each color matches its part in the JSON viewer's theme. */
 export const codeTheme = {
   name: 'code' as const,
   type: 'light',

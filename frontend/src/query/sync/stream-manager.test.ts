@@ -8,7 +8,7 @@ vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 vi.mock('~/query/sync/sync-store', () => ({ syncStore: { getState: () => ({ getCatchupViews: () => [] }) } }));
 vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEntityTypes: () => [] }));
 
-// Each case imports a fresh page, so the modules it mocks hand out these same functions every time.
+// Each case imports a fresh page: the hoisted mocks hand every page these same functions.
 const sink = vi.hoisted(() => ({
   catchUpMyStream: vi.fn(),
   handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
@@ -22,7 +22,6 @@ vi.mock('~/query/sync/stream-changes', () => ({ handleStreamChange: sink.handleS
 vi.mock('~/query/sync/stream-signals', () => ({ handleStreamSignal: sink.handleStreamSignal }));
 vi.mock('~/query/lists/sync-stale-state', () => ({ setSyncHealth: sink.setSyncHealth }));
 
-// The tab coordinator: a leadership the cases flip, what this tab posts, and what the leader tab posted to this one.
 const tabs = vi.hoisted(() => {
   const state = { isLeader: true };
   const subscribers = new Set<(state: { isLeader: boolean }) => void>();
@@ -33,7 +32,7 @@ const tabs = vi.hoisted(() => {
     onLeaderMessage: (fn: (message: LeaderMessage) => void) => {
       handler = fn;
     },
-    /** What the leader tab posted, as the coordinator hands it to a follower. */
+    /** Hands this tab a message the leader posted. */
     receive: (message: LeaderMessage) => handler?.(message),
     isLeader: () => state.isLeader,
     store: {
@@ -61,7 +60,6 @@ vi.mock('~/query/sync/tab-coordinator', () => ({
   tabCoordinatorStore: tabs.store,
 }));
 
-/** Test double for the browser EventSource: records instances, lets tests emit named events. */
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
   static readonly CONNECTING = 0;
@@ -89,7 +87,7 @@ class FakeEventSource {
     for (const fn of this.listeners.get(type) ?? []) fn({ data } as MessageEvent);
   }
 
-  /** The server's typed `error` event, a MessageEvent the browser hands to the `error` listeners and then to `onerror` (a transport failure is a bare Event). */
+  /** The browser hands a server `error` MessageEvent to the `error` listeners, then to `onerror`. */
   emitServerError(code: string) {
     const event = new MessageEvent('error', { data: JSON.stringify({ code, message: code }) });
     for (const fn of this.listeners.get('error') ?? []) fn(event);
@@ -110,8 +108,6 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 const answer: CatchUpMyStreamResponse = { organizations: {}, views: [], generation: 3 };
 const answered = () => Promise.resolve(answer);
 
-/** What this tab posted to the follower tabs, of one kind. */
-/** A change frame the stream parses, told apart by its organization id. */
 const changeFrame = (organizationId: string): StreamChange => ({
   action: 'update',
   productType: 'attachment',
@@ -228,7 +224,7 @@ describe('StreamManager subscribe-then-snapshot', () => {
 
 describe('StreamManager leader promotion', () => {
   it('opens an SSE when a broadcast-only follower is promoted to leader', async () => {
-    tabs.setLeader(false); // start as a follower
+    tabs.setLeader(false);
     const h = await createHarness();
 
     await h.manager.connect();
@@ -244,7 +240,7 @@ describe('StreamManager leader promotion', () => {
     // Regression: the promoted tab must open a real SSE, not early-return on the stale 'live' state.
     expect(FakeEventSource.instances).toHaveLength(1);
 
-    // And it drives through catchup to a genuine SSE-backed live state.
+    // The promoted tab goes through catchup to a live state backed by its own SSE.
     h.es.emit('offset');
     h.resolveCatchup();
     await tick();
@@ -413,7 +409,6 @@ describe('StreamManager changes and signals in follower tabs', () => {
 });
 
 describe('the health of live delivery', () => {
-  /** The stream of a leader tab, open and past its catchup. */
   const connectLive = async () => {
     const h = await createHarness(answered);
     await h.manager.connect();

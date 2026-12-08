@@ -7,7 +7,7 @@ import { RequiredMark } from '~/modules/ui/field';
 import { cn } from '~/utils/cn';
 
 export interface RoleGroupProps {
-  /** Group name, rendered as the legend. A `FormLabel` would name every option after the group. */
+  /** Rendered as the legend: a `FormLabel` would name every option after the group. */
   label?: ReactNode;
   className?: string;
 }
@@ -24,7 +24,7 @@ interface RoleCheckboxProps {
   onToggle: () => void;
 }
 
-/** A role with its checkbox. Inside a form Field every control would take the field's label; the role's own label id keeps its name. */
+/** Labelled by its own span: inside a form `Field`, every control would take the field's label. */
 function RoleCheckbox({ role, checked, onToggle }: RoleCheckboxProps) {
   const { t } = useTranslation();
   const labelId = useId();

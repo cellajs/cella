@@ -9,7 +9,6 @@ import { canShowNow, useMemberUpdateMutation } from '~/modules/memberships/query
 import { menuListOpenMs } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { isHiddenDropData, isMenuItemDragData, menuGroup, sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 
-/** The display order `item` takes placed at `edge` of `target`, among the siblings its list orders it in. */
 const menuItemOrder = (siblings: UserMenuItem[], item: UserMenuItem, target: UserMenuItem, edge: 'top' | 'bottom') =>
   getRelativeOrder(
     siblings.map((sibling) => ({ id: sibling.id, displayOrder: sibling.membership.displayOrder })),
@@ -22,13 +21,13 @@ interface MenuRowMovesOptions {
   item: UserMenuItem;
   /** The list this item is ordered in, sorted. */
   siblings: UserMenuItem[];
-  /** Every row of its list, active and hidden. */
+  /** All rows of the list, hidden and archived included. */
   listItems: UserMenuItem[];
-  /** Runs before it is hidden; true when the move has to wait, for the hidden list to open or its submenu to fold. */
+  /** Runs before the row hides; returns true when the move waits for the Hidden list to open or the submenu to fold. */
   prepareHide?: () => boolean;
 }
 
-/** Everything that writes a menu row's order, hide and mute, whichever way a person asks for it. */
+/** Every write of a menu row's order, hide and mute. */
 export function useMenuRowMoves({ item, siblings, listItems, prepareHide }: MenuRowMovesOptions) {
   const isOnline = useOnlineManager();
   const { mutate: updateMembership, status } = useMemberUpdateMutation();

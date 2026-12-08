@@ -4,7 +4,7 @@ import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDele
 import { queryClient } from '~/query/query-client';
 import { createStxForCreate } from '~/query/writes/stx';
 
-/** Persists attachments through the upload table's queued create, so a block's id never points at no row; resolves once created, or at once while offline. */
+/** Uses the upload table's queued create to keep a block's id pointing at a row. */
 export function persistAttachments(
   attachments: Attachment[],
   {
@@ -15,9 +15,9 @@ export function persistAttachments(
   }: {
     tenantId: string;
     organizationId: string;
-    /** The deepest home channel id only (ancestors are server-derived); omitted = org-homed. The fields a create accepts follow the hierarchy (`placementFieldsSchema`). */
+    /** Only the deepest home channel's id (the server derives ancestors); absent when the organization is home. */
     placement?: Record<string, string | null | undefined>;
-    /** True for uploads into a document that is not published yet: they stay the uploader's until a host publishes them. */
+    /** True for uploads into an unpublished document: they stay the uploader's until a host publishes them. */
     draft?: boolean;
   },
 ): Promise<void> {
@@ -27,11 +27,11 @@ export function persistAttachments(
   const created = mutation.execute({ tenantId, organizationId, data, stx: createStxForCreate() }).then(() => {});
   // The mutation's onError already reports a failed create.
   created.catch(() => {});
-  // Offline the create waits paused for its replay: queued is as far as a caller waits
+  // Offline, the create stays paused until its replay: the caller waits only until the create is queued.
   return onlineManager.isOnline() ? created : Promise.resolve();
 }
 
-/** Deletes rows no document took through the queued delete. */
+/** Deletes the rows no document took, through the queued delete. */
 export function discardAttachments(attachments: Attachment[], { tenantId, organizationId }: { tenantId: string; organizationId: string }) {
   const variables = prepareAttachmentDelete({ tenantId, organizationId }, attachments);
   if (!variables) return;

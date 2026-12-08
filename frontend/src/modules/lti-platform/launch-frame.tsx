@@ -14,15 +14,12 @@ interface LtiLaunchFrameProps {
   resourceLink: Pick<LtiResourceLink, 'id' | 'title'>;
 }
 
-/**
- * Launches a resource link's LTI tool in a frame, and as the frame's direct parent answers its platform storage messages
- * for as long as it is mounted. The frame may not navigate the page around it.
- */
+/** Launches a resource link's LTI tool in a frame that may not navigate the page around it. */
 export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
   const { t } = useTranslation();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const { mutate, data: launch, error } = useStartLtiLaunchMutation();
-  // The resource link the last launch started for: StrictMode's simulated remount keeps it and starts no second launch
+  // Kept across StrictMode's simulated remount: the remount starts no second launch
   const startedForRef = useRef<string | null>(null);
 
   const start = () =>
@@ -50,7 +47,6 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
   if (error) {
     return (
       <ContentPlaceholder title="c:lti_launch_failed" titleOptions={{ name: resourceLink.title }}>
-        {/* Why the platform refused, such as an LTI tool an admin disabled */}
         <p className="text-muted-foreground mb-4 max-w-md text-sm">{getErrorInfo({ error }).message}</p>
         <Button variant="outline" onClick={start}>
           {t('c:try_again')}

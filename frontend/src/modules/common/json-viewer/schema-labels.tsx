@@ -30,7 +30,7 @@ export function SchemaLabels({ typeValue, refValue, contentTypeValue, hasAnyOf, 
   return (
     <>
       {typeValues.length > 0 && (
-        // One unit, so a union wraps whole
+        // One unit: a union wraps whole.
         <span>
           {typeValues.map((type, index) => (
             <span key={type}>

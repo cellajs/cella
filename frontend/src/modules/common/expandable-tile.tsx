@@ -6,7 +6,6 @@ import { AccordionContent } from '~/modules/ui/accordion';
 import { Card } from '~/modules/ui/card';
 import { cn } from '~/utils/cn';
 
-/** The color of a status: its dot and its word. */
 export const tileTones = {
   success: { dot: 'bg-success', text: 'text-success' },
   info: { dot: 'bg-info', text: 'text-info' },
@@ -20,7 +19,7 @@ export type TileTone = keyof typeof tileTones;
 interface TileHeadProps {
   /** Sized by the tile. */
   icon: ReactNode;
-  /** Without it the icon is decorative. */
+  /** Without a label, the icon is decorative. */
   iconLabel?: string;
   title: ReactNode;
   badges?: ReactNode;
@@ -38,7 +37,7 @@ function TileHead({ icon, iconLabel, iconBadge: IconBadge, title, badges, status
       {iconLabel && <span className="sr-only">{iconLabel}</span>}
       <span className="relative shrink-0 [&>img]:size-6 [&>svg]:size-6" aria-hidden="true">
         {icon}
-        {/* Centered on the status dot's center; the card fill cuts it out of the icon */}
+        {/* Centered where the status dot is; the `bg-card` fill cuts the badge out of the icon */}
         {IconBadge && (
           <span className="bg-card absolute -right-1.25 -bottom-0.25 flex size-4 items-center justify-center rounded-full">
             <IconBadge className="size-3" />
@@ -46,7 +45,7 @@ function TileHead({ icon, iconLabel, iconBadge: IconBadge, title, badges, status
         )}
         {status && (
           <span className={cn('ring-card absolute -right-0.5 bottom-0.5 size-2.5 rounded-full ring-2', tileTones[status.tone].dot)}>
-            {/* Inside the dot, so the ripple leaves the dot's ring in place */}
+            {/* Inside the dot: the ripple leaves the dot's ring in place */}
             {status.pulse !== undefined && (
               <span
                 key={status.pulse}
@@ -89,7 +88,7 @@ export interface ExpandableTileProps extends TileHeadProps {
   panelClassName?: string;
 }
 
-/** A list item as a card that opens to its details and actions; an `Accordion` holds the tiles. */
+/** An `Accordion` holds the tiles. */
 export function ExpandableTile({ value, lead, details, actions, className, panelClassName, ...head }: ExpandableTileProps) {
   return (
     <AccordionPrimitive.Item
@@ -141,7 +140,6 @@ interface TileListHeadingProps {
   children?: ReactNode;
 }
 
-/** A list of tiles: its name, how many it holds and an optional action. */
 export function TileListHeading({ title, count, className, children }: TileListHeadingProps) {
   return (
     <div className={cn('flex items-center justify-between gap-2', children && 'min-h-9', className)}>

@@ -22,56 +22,44 @@ const inCurrentShape = (mutations: DehydratedMutation[]): DehydratedMutation[] =
 const sessionIdStorageKey = `${sharedNamePrefix}-tab-session-id`;
 const orphanMaxAgeMs = 2 * 60 * 60 * 1000;
 
-/** A failure that says nothing of the data: no response, as offline, a server error, a timeout or a rate limit. Another 4xx, such as a 403 or 404, may say it is gone. */
+/** True for a failure that says nothing about the data; another 4xx, such as a 404, may mean the data is gone. */
 function isTransientFailure(error: unknown): boolean {
   const status = isRecord(error) ? error.status : undefined;
   return typeof status !== 'number' || status >= 500 || status === 408 || status === 429;
 }
 
-/**
- * What the persister writes: a query that holds data the server gave and does not opt out through `meta: { persist: false }`
- * (a bearer token, another account's data). A refetch that failed transiently keeps the stored copy (`storedState`).
- */
+/** Server data persists unless `meta.persist` is false; a transient refetch failure keeps the stored copy. */
 export const shouldPersistQuery = ({ state, meta }: Query): boolean =>
   (state.status === 'success' || (state.status === 'error' && state.data !== undefined && isTransientFailure(state.error))) &&
   meta?.persist !== false;
 
 const dehydrateOptions = {
-  // Paused mutations persist, and a sync write until it settles: a tab closed, killed, reloaded or signed out before its
-  // response replays it (its optimistic rows are stored already); another active one may hold non-cloneable streaming data.
+  // A sync write persists until it settles: cut off by a close, reload or lost session, it replays on restore.
+  // Another pending mutation may hold streaming data the store cannot clone.
   shouldDehydrateMutation: (mutation) => mutation.state.isPaused || (mutation.state.status === 'pending' && hasStx(mutation.state.variables)),
   shouldDehydrateQuery: shouldPersistQuery,
 } satisfies DehydrateOptions;
 
-/**
- * The state a query is stored with: a transient failure is stored as the read it failed to replace, marked for a refetch, since
- * an error state restored with data would show the error with no refetch on mount.
- */
+/** Stores a transient failure as an invalidated success: a restored error state shows with no refetch on mount. */
 function storedState(state: DehydratedQuery['state']): DehydratedQuery['state'] {
   if (state.status !== 'error') return state;
   return { ...state, status: 'success', error: null, fetchStatus: 'idle', fetchFailureCount: 0, fetchFailureReason: null, isInvalidated: true };
 }
 
-/**
- * The state a queued mutation is stored with: a sync write that runs is stored paused, so a restore resumes it as a
- * replay, and as attempted, since its request may commit before the tab closes or the session ends.
- */
+/** A running sync write is stored paused and attempted, to resume as a replay: it may commit before the tab closes. */
 function storedMutationState(state: DehydratedMutation['state']): DehydratedMutation['state'] {
   if (state.isPaused) return state;
   return { ...state, isPaused: true, failureCount: Math.max(state.failureCount, 1) };
 }
 
-/**
- * The meta a query or a queued mutation is stored with: a toast rule is a function, which the store refuses. A restored
- * query takes its meta from the options that mount it; a replayed write that fails reports through the global toast.
- */
+/** Drops a function `suppressGlobalErrorToast`, which the store refuses; a replay that fails toasts globally. */
 function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
   if (typeof meta?.suppressGlobalErrorToast !== 'function') return meta;
   const { suppressGlobalErrorToast: _rule, ...stored } = meta;
   return stored;
 }
 
-/** What a stored query is diffed by: its data timestamp, its update count for two updates in one millisecond, and its refetch mark. */
+/** Diff key of a stored query; `dataUpdateCount` tells apart two updates in the same millisecond. */
 const versionOf = ({ dataUpdatedAt, dataUpdateCount, isInvalidated }: DehydratedQuery['state']) =>
   `${dataUpdatedAt}:${dataUpdateCount}:${isInvalidated}`;
 
@@ -112,28 +100,27 @@ async function liveTabSessionIds(): Promise<Set<string> | null> {
   }
 }
 
-/** Query churn is written at most once per interval, the latest snapshot winning; a change to the queue skips the wait. */
+/** Query churn is written at most once per interval; a change to the queue skips the wait. */
 const persistThrottleMs = 1000;
 
-/** Chunk size for the lens boot-migration pass (records per Dexie transaction). */
+/** Records per Dexie transaction in the lens migration. */
 const migrationChunkSize = 200;
 
-/** The cache's meta record; its query records and each tab's queue record take it as their prefix. */
+/** Key of the meta record, and the prefix of every query record and tab queue record. */
 const cacheKey = 'rq';
 const mutationRecordPrefix = `${cacheKey}:mut:`;
 const tabMutationKey = `${mutationRecordPrefix}${tabSessionId}`;
 /** queryHash to the last persisted `versionOf`. */
 const lastPersistedVersion = new Map<string, string>();
-/** Snapshot of this tab's last persisted paused mutations, for diffing. */
 let lastMutationsSnapshot = '';
 /** The client the store is written from, with its cache subscriptions: from a completed restore until `resetPersister`. */
 let source: { queryClient: QueryClient; unsubscribe: () => void } | null = null;
 /** Whether a change waits for a write; a failed write leaves it set for the next one. */
 let writeOwed = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
-/** Whether `timer` is a queue change's, which a later change leaves armed: a stream of edits never postpones it. */
+/** True when `timer` is set for a queue change; later edits never postpone that timer. */
 let queueWriteArmed = false;
-/** The write under way, which runs once more when `flushAgain` is set during it. */
+/** The write under way. */
 let flight: Promise<void> | null = null;
 let flushAgain = false;
 /** Bumped by `resetPersister`: a restore read under way then fills nothing, and a write under way records nothing. */
@@ -154,10 +141,7 @@ function storedCacheVersion({ clientCacheVersion }: PersistedMetaRecord): number
 const isStoreAhead = (meta: PersistedMetaRecord): boolean =>
   storedCacheVersion(meta) > appConfig.clientCacheVersion || (meta.schemaVersion ?? currentSchemaVersion) > currentSchemaVersion;
 
-/**
- * Deletes the cached queries and advances the cache version. The meta record keeps its lens pointer and every tab's
- * queue stays, live tabs' included: a restore reads a queue only through that record, and migrates it from that pointer.
- */
+/** Every tab's queue stays, and the meta record keeps the lens pointer a restore migrates the queues from. */
 async function bustQueriesKeepMutations(db: LocalUserDatabase) {
   await db.transaction('rw', db.queries, db.meta, async () => {
     await db.queries.clear();
@@ -201,7 +185,6 @@ async function migrateCacheToCurrent(db: LocalUserDatabase, fromVersion: number)
   console.debug(`[QueryPersister] Lens migration v${fromVersion} → v${currentSchemaVersion} complete`);
 }
 
-/** Cross-tab mutual exclusion for the migration pass (Web Locks when available). */
 async function withMigrationLock(migrate: () => Promise<void>) {
   if (hasWebLocks) await navigator.locks.request(`cache-migration:${cacheKey}`, migrate);
   else await migrate();
@@ -209,7 +192,7 @@ async function withMigrationLock(migrate: () => Promise<void>) {
 
 /** Writes the cache as it stands, when a change waits for a write. */
 async function flush(): Promise<void> {
-  // This write takes the newest cache: a throttled one is due no more.
+  // This write takes the newest cache: no throttled write is due.
   if (timer) clearTimeout(timer);
   timer = null;
   queueWriteArmed = false;
@@ -242,11 +225,10 @@ async function flush(): Promise<void> {
     }
     const removedHashes = [...lastPersistedVersion.keys()].filter((hash) => !currentHashes.has(hash));
 
-    // Each queued mutation is stored with the version of its variables, which the restore reads.
     const mutations = queued.map((mutation) =>
       withVariablesVersion({ ...mutation, meta: storedMeta(mutation.meta), state: storedMutationState(mutation.state) }),
     );
-    // Paused mutations go to this tab's record; the shared meta record stays mutation-free so no tab clobbers another's queue.
+    // Each tab writes its queue to a record of its own: no tab overwrites another tab's queue.
     const mutationsSnapshot = JSON.stringify(mutations);
     const mutationsChanged = mutationsSnapshot !== lastMutationsSnapshot;
 
@@ -280,7 +262,7 @@ async function flush(): Promise<void> {
   }
 }
 
-/** Starts a write, or has the one in flight run once more with the newest cache; the promise settles once none is under way. */
+/** Starts a write, or repeats the write in flight once it ends; settles once no write is under way. */
 function requestFlush(): Promise<void> {
   if (flight) {
     flushAgain = true;
@@ -303,7 +285,7 @@ function requestFlush(): Promise<void> {
 function oweWrite(queue: boolean): void {
   if (!source) return;
   writeOwed = true;
-  // A queue change is written on the next task: the optimistic rows its mutation sets in this one join the same transaction.
+  // A queue change waits one task: its mutation's optimistic rows, set in this task, join the same transaction.
   if (queue && !queueWriteArmed) {
     if (timer) clearTimeout(timer);
     timer = setTimeout(requestFlush, 0);
@@ -361,7 +343,7 @@ async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null>
 
     const queryRecords = await db.queries.toArray();
 
-    // Restores shared data, this tab's record, and orphaned tab records; live tabs keep theirs, and age substitutes when lock liveness is undetectable.
+    // Takes over closed tabs' queues, found by lock or by age when locks cannot be read; a live tab keeps its queue.
     const live = await liveTabSessionIds();
     // An orphaned queue moves under this tab's key in the transaction that deletes it: a tab closed before its first write loses none.
     const tabMutations = await db.transaction('rw', db.meta, async () => {
@@ -414,12 +396,12 @@ export async function restorePersistedCache(queryClient: QueryClient): Promise<v
 /** Writes any pending change now, or after the write in flight. */
 export const flushPersister = requestFlush;
 
-// The write throttle holds back up to a second of query changes: a hidden page stores them now, best effort as idb-kv-storage does.
+// The throttle holds back up to a second of query churn: a hidden page writes it now, best effort.
 onPageHide(() => void flushPersister());
 
 onCacheWriteRecord(() => oweWrite(false));
 
-/** Forgets what the persister wrote and stops its writes until the next restore: on a rebind, and before a teardown clears the cache. */
+/** Forgets what the persister wrote and stops its writes until the next restore. */
 export function resetPersister(): void {
   source?.unsubscribe();
   source = null;

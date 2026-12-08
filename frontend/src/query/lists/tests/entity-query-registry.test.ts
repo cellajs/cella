@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createEntityKeys, type EntityKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 
-// The registry only needs an EntityType-shaped string; 'attachment' exists in every config.
+// 'attachment' exists in every app's config.
 const entityType = 'attachment' as const;
 
 describe('registerEntityQueryKeys key-contract validation', () => {

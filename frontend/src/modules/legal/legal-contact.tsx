@@ -14,7 +14,6 @@ export function SupportEmailLink({ className }: { className?: string }) {
   );
 }
 
-/** Who stands behind the texts: the company, its address, the support address and its registrations. */
 export function LegalContact({ className }: { className?: string }) {
   const { i18n } = useTranslation();
   const { name, address, registration, vatNumber } = appConfig.company;

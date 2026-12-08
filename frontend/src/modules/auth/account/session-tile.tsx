@@ -11,16 +11,13 @@ import { dateRelative } from '~/utils/date-mini';
 import { dateShort } from '~/utils/date-short';
 import { regionName } from '~/utils/region-name';
 
-/** The federation keys the app declares. An app without federations types the record by `string`, which names none. */
+/** Federation keys the app declares; `never` for an app without federations, whose record keys are `string`. */
 type DeclaredFederation = string extends FederationKey ? never : FederationKey;
 
-/** A session that still authenticates: not revoked and not past its expiry. */
 export const isLiveSession = (session: Session) => session.revokedAt === null && new Date(session.expiresAt).getTime() > Date.now();
 
-/** When the session stopped authenticating, or will: its revocation, else its expiry. */
 export const sessionEndedAt = (session: Session) => session.revokedAt ?? session.expiresAt;
 
-/** Per status: its color and the label of the date it ends. */
 const statuses = {
   current: { tone: 'success', endLabel: 'c:expires_at' },
   active: { tone: 'info', endLabel: 'c:expires_at' },
@@ -36,17 +33,14 @@ const sessionStatus = (session: Session): keyof typeof statuses => {
 
 interface SessionTileProps {
   session: Session;
-  /** Session from the same device as the current session (matched on deviceIdHash). */
   isCurrentDevice?: boolean;
   /** Absent in the history list: a revoked or expired session has nothing left to revoke. */
   onRevoke?: (sessionIds: string[]) => void;
-  /** This session's revoke is running. */
   loading?: boolean;
 }
 
 export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: SessionTileProps) {
   const { t, i18n } = useTranslation();
-  /** A federation names itself in config; every other method has a locale key. */
   const strategyLabel = (strategy: Session['authStrategy']) =>
     strategy in appConfig.federations
       ? appConfig.federations[strategy as FederationKey].name
@@ -76,7 +70,6 @@ export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: Ses
       }
       meta={
         <>
-          {/* object-cover, so the radius rounds the flag and not the space around it */}
           {session.ipRegionCode && (
             <>
               <CountryFlag countryCode={session.ipRegionCode} height={11} className="rounded-xs object-cover align-[-1px] opacity-80" />

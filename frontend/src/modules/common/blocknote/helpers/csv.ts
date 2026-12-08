@@ -5,7 +5,7 @@ const separatorLine = /^sep=([^"\r\n])(?:\r\n|\r|\n|$)/i;
 
 const quote = (field: string) => `"${field.replaceAll('"', '""')}"`;
 
-/** Rows as CSV (RFC 4180) a reader takes back as they are: a row of one empty field is `""`, and a first field a reader would drop (`sep=`, a byte order mark) is quoted. */
+/** Rows as RFC 4180 CSV that reads back unchanged: a first field a reader would drop (`sep=`, a BOM) is quoted. */
 export const toCsv = (rows: string[][]): string => {
   const csv = rows
     .map((row) => (row.length === 1 && row[0] === '' ? '""' : row.map((field) => (/[",;\t\r\n]/.test(field) ? quote(field) : field)).join(',')))
@@ -28,13 +28,12 @@ const delimiterOf = (text: string) => {
 };
 
 interface CsvLimits {
-  /** Rows to read at most; the rest of the text is left unread. */
   maxRows?: number;
-  /** Cells the padded grid may hold, rows times its widest row: past it the text is no table this reader builds. */
+  /** Cells the padded grid may hold: rows times the widest row. */
   maxCells?: number;
 }
 
-/** The rows of CSV or TSV text, short rows padded to the widest and blank lines skipped; undefined once the grid would pass `maxCells`, before it is built. */
+/** Rows of CSV or TSV text, short rows padded; undefined once the grid would pass `maxCells`, before it is built. */
 export const fromCsv = (
   text: string,
   { maxRows = Number.POSITIVE_INFINITY, maxCells = Number.POSITIVE_INFINITY }: CsvLimits = {},
@@ -51,7 +50,7 @@ export const fromCsv = (
   let rowQuoted = false;
   let index = 0;
 
-  // A row that holds anything counts, a quoted empty field too; past the budget nothing more is read
+  // A row counts if it holds anything, a quoted empty field too; past `maxCells` nothing more is read
   const endRow = () => {
     row.push(field);
     field = '';

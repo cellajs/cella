@@ -9,7 +9,7 @@ interface DateTooltipProps {
   side?: 'top' | 'bottom' | 'left' | 'right';
 }
 
-/** A timestamp (timeago or short date) in a span that shows the exact date and time on hover; the span is the only box it adds. */
+/** Shows the exact date and time on hover; the span around `children` is the only box it adds. */
 export function DateTooltip({ date, children, className, side }: DateTooltipProps) {
   const content = dateFull(date);
   if (!content) return <span className={className}>{children}</span>;

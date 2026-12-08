@@ -2,12 +2,11 @@ import type { StreamSignal } from 'sdk';
 import { invalidateChannelList, invalidateChannelsInside } from '~/modules/entities/channel-caches';
 import { spreadSlot } from '~/query/sync/fetch-prioritizer';
 
-/** How long a refresh waits for more signals: an archive sends one for each channel it changed, in one burst. */
+/** How long a refresh waits for more signals: an archive sends a signal per changed channel, in one burst. */
 const burstMs = 100;
 
-/** The signals one refresh answers, by what they name. */
 interface PendingRefresh {
-  /** Organizations named by their own update, or by a signal catchup found missed, which may be about anything in them. */
+  /** Named by their own update, or by a missed signal that may be about anything in them. */
   organizationIds: Set<string>;
   /** Channels below the organization. */
   channelIds: Set<string>;
@@ -15,11 +14,9 @@ interface PendingRefresh {
 }
 
 const pendingRefresh = (): PendingRefresh => ({ organizationIds: new Set(), channelIds: new Set() });
-/** The refresh after the burst wait, and the one at this client's slot in an organization's spread window. */
 const afterBurst = pendingRefresh();
 const atSlot = pendingRefresh();
 
-/** Refreshes once for all it gathered: each channel list once, each channel detail once. */
 function refresh(pending: PendingRefresh): void {
   pending.timer = undefined;
   if (pending.organizationIds.size) invalidateChannelList('organization');
@@ -28,12 +25,7 @@ function refresh(pending: PendingRefresh): void {
   pending.channelIds.clear();
 }
 
-/**
- * A channel the user reads was updated, by anyone, from any tab: its name, its tools, which the channels inside inherit,
- * or its archive state, which the menu, the channel's page and `useCan` read from the rows. An organization's own update
- * reaches all its readers at once, and each refreshes at its own slot in the window the signal carries. Missed while
- * away, it names no channel: the organization's lists and channels refresh.
- */
+/** An organization's own update reaches all its readers at once: each refreshes at its slot in `spreadWindow`. */
 export function handleChannelUpdated({ organizationId, subjectId, spreadWindow }: StreamSignal): void {
   if (!organizationId) return;
   const windowMs = subjectId === organizationId ? (spreadWindow ?? 0) : 0;

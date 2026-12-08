@@ -30,11 +30,11 @@ const { userStore } = await import('~/modules/user/user-store');
 const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
-// The rows carry the channel ids the app requires, so they splice into the home list of the deepest: the organization's in the template.
+// The rows carry the channel ids the app requires and splice into the home list of the deepest channel.
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
 
-/** A stored attachment of the organization; the fields the mutation callbacks read and those a create body requires, since the body is parsed before it is sent. */
+/** The fields the mutation callbacks read, plus those a parsed create body requires. */
 const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
   ({
     id,
@@ -83,7 +83,7 @@ describe('an edit of a row whose create is queued offline', () => {
 
     update.mutate({ id: att1, ops: { description: '[{"type":"paragraph"}]' } });
 
-    // The create row stays as the create body reads it, and the edit waits behind it as a mutation of its own.
+    // The queued create body stays without the description; the edit waits behind the create as a mutation of its own.
     const [queuedRow] = (queued('create')[0].state.variables as { data: Record<string, unknown>[] }).data;
     expect(queuedRow).not.toHaveProperty('description');
     await vi.waitFor(() => expect(mutationsOf('attachment', 'update')).toHaveLength(1));
@@ -117,7 +117,7 @@ describe('a delete of a row whose create is queued offline', () => {
     seedHomeList([attachment(att1)]);
     goOffline(batchCreateAttachments, batchDeleteAttachments);
     const { create, remove } = hooks();
-    // The first create runs and parks; the second waits behind it in the scope, unsent.
+    // The first create runs and parks; the second waits unsent behind the first in the scope.
     create.mutate([attachment(att2)] as never);
     hooks().create.mutate([attachment(att3)] as never);
     await vi.waitFor(() => expect(queued('create')).toHaveLength(2));
@@ -169,10 +169,10 @@ describe('a remote change of a row with a pending mutation', () => {
   });
 
   it('reads the list again after the server refuses a delete: the row put back missed what arrived while it was pending', async () => {
-    // The home list, or a filtered key where attachments also live below the organization.
+    // The canonical key is the home list, or a filtered key where attachments also live below the organization.
     const canonical = attachmentsCanonicalOptions(ctx);
     queryClient.setQueryData(canonical.queryKey, { results: [attachment(att1), attachment(att2)], totalSize: 2 });
-    // A screen shows the list, so the read the refusal starts runs at once.
+    // An active observer, like a screen showing the list, makes the read after the refusal run at once.
     onTestFinished(new QueryObserver(queryClient, canonical).subscribe(() => {}));
     goOffline(batchDeleteAttachments);
     hooks().remove.mutate([attachment(att1)]);
@@ -194,7 +194,7 @@ describe('a remote change of a row with a pending mutation', () => {
     expect(queryClient.getQueryData(canonical.queryKey)?.results).toMatchObject([{ id: att1, name: 'Renamed elsewhere' }, { id: att2 }]);
   });
 
-  // The settle took only the fields the edit changed, so the remote edit of another field was gone for good.
+  // A settle that takes only the edited fields loses a remote edit of another field for good.
   it('shows a remote edit of another field, kept from the cache while an edit was queued, once that edit settles', async () => {
     seedHomeList([attachment(att1, { contentType: 'image/png' })]);
     goOffline(updateAttachment);
@@ -205,7 +205,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await fetchRangeAndPatch('attachment', ctx.organizationId, ctx.tenantId, { afterSeq: 0, untilSeq: 2 });
     expect(homeList()).toMatchObject([{ name: 'Renamed offline', contentType: 'image/png' }]);
 
-    // The server stores the edit over the remote one and answers the stored row.
+    // The server stores the edit over the remote edit and answers the stored row.
     updateAttachment.mockImplementation(async ({ body }) =>
       attachment(att1, { contentType: 'application/pdf', ...(body as { ops: Partial<Attachment> }).ops }),
     );
@@ -229,9 +229,9 @@ describe('a remote change of a row with a pending mutation', () => {
 });
 
 describe('the echo of the tab’s own write', () => {
-  // The echo wrote the stored stamps into the cached row, so the answer's derived columns read as unwritten and the stale ones stayed.
+  // An echo that writes the stored stamps into the cached row makes the answer's derived columns read as unwritten.
   it('takes the columns the server derived from a new description when the echo arrives before the answer', async () => {
-    // The template's attachment derives no column from its description: this one stands in for an app's title.
+    // The template's attachment derives no column from its description: `name` stands in for an app's title.
     registerDescriptionColumns('attachment', ['name']);
     onTestFinished(() => registerDescriptionColumns('attachment', []));
     const elsewhere = { mutationId: 'm-0', sourceId: 'elsewhere', fieldTimestamps: { description: '100:0000:aaaaa' } };
@@ -243,7 +243,7 @@ describe('the echo of the tab’s own write', () => {
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server stamps the description anew and derives the name from it; its change reaches the tab first.
+    // The server stamps the description anew and derives the name; its stream change arrives before the answer.
     const stored = attachment(att1, {
       description: 'new',
       name: 'new',

@@ -20,7 +20,7 @@ interface RenderImageProps {
 /** Pixels one arrow key moves the zoomed image. */
 const panStep = 120;
 
-/** Arrow keys move the view as a scroll would: left brings the image's left side into view. */
+/** Arrow keys move the view like a scroll: left brings the image's left side into view. */
 const panKeys: Record<string, [number, number]> = {
   ArrowLeft: [panStep, 0],
   ArrowRight: [-panStep, 0],
@@ -48,7 +48,7 @@ export function RenderImage({ image, alt, showButtons, imageClassName, onBackdro
   const { t } = useTranslation();
   const { rotation, zoomed, panBy, panProps, layerStyle, zoomIn, zoomOut, rotateRight, reset } = usePanZoom(onBackdropClick);
 
-  // Only the shown slide pans: the carousel leaves the arrow keys to a slide that holds them (data-carousel-hold below).
+  // Only the shown slide pans: the carousel leaves the arrow keys to a slide with `data-carousel-hold`.
   useEventListener(
     'keydown',
     (event) => {

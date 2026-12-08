@@ -13,7 +13,7 @@ const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 const toaster = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
-// A shape the repair does not reach, as BlockNote then meets it
+// Models a shape the repair does not reach: BlockNote meets the pasted HTML unchanged
 vi.mock('~/modules/common/blocknote/helpers/table-repair', () => ({ repairTables: (html: string) => html, isLayoutTable: () => false }));
 
 const { locales } = await import('~/lib/i18n-locales');
@@ -103,11 +103,11 @@ describe('a paste the editor cannot build, past what the repair reaches', () => 
     const uncaught = paste(editor, formattedText, formatted);
     expect([editor.document.filter(isMediaBlock).map((block) => block.props.name), uncaught]).toEqual([['Pasted text.txt'], []]);
     expect(shown(settledDocument(editor))).toEqual(['Results', 'Per city:', '2022\tLyon\t3', '2023\tParis\t2']);
-    // It said "it went in as plain text" of a file
+    // The warning said "it went in as plain text" of a file
     expect(toaster.warning.mock.calls).toEqual([[i18n.t('c:pasted_as_plain_text_file')]]);
   });
 
-  // It said "Too large to put in" of a file a few hundred bytes long
+  // The app said "Too large to put in" of a file a few hundred bytes long
   it('must not call a file whose table cannot be built too large to put in', () => {
     const editor = createPastingEditor(40);
     editor.replaceBlocks(editor.document, [{ type: 'file', props: { name: 'Report.md', url: 'id' } }]);

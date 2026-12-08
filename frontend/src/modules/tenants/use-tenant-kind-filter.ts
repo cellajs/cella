@@ -9,7 +9,7 @@ interface TenantKindFilterOptions {
   onChange: (kinds: TenantKind[]) => void;
 }
 
-/** The tenant kind filter of a list across tenants, for its search field: several kinds widen each other. */
+/** Tenant kind filter for a list's search field; several picked kinds widen each other. */
 export function useTenantKindFilter({ value, onChange }: TenantKindFilterOptions): SearchFilters {
   const { t } = useTranslation();
   const { group, chips } = manyValuesFilter({

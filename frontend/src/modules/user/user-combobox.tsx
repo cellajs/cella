@@ -22,7 +22,7 @@ import type { InvitePerson } from '~/modules/user/use-invite-list';
 import { cn } from '~/utils/cn';
 import { focusOnMount } from '~/utils/focus-on-mount';
 
-// How long the field names the last add or remove
+// How long the badge for the last add or remove stays in the field
 const noticeDuration = 5000;
 
 interface UserComboboxProps {
@@ -36,7 +36,6 @@ interface UserComboboxProps {
   onToEmail: () => void;
 }
 
-/** Search people by name or email. A press adds or removes and clears the search for the next. */
 export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onToEmail }: UserComboboxProps) {
   const { t } = useTranslation();
 
@@ -48,7 +47,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
   const [highlighted, setHighlighted] = useState<string>();
   // The row a press just changed shows its new state until the highlight leaves it
   const [toggled, setToggled] = useState<string>();
-  // Each add or remove is a new count, which shows the badge again and restarts its time
+  // Each add or remove is a new count, which shows the badge again and restarts its timer
   const [notice, setNotice] = useState<{ added: boolean; count: number } | null>(null);
 
   useEffect(() => {
@@ -57,18 +56,18 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // The last results stay while the next arrive, so the popup keeps its height as the search changes
+  // Keeping the last results while the next arrive holds the popup's height when the search changes
   const { data, isFetching } = useInfiniteQuery({
     ...usersListQueryOptions({ q: debouncedSearchQuery }),
     enabled: !!debouncedSearchQuery.trim(),
     placeholderData: keepPreviousData,
   });
-  // An anonymous account has no address to invite by, so it is left out
+  // Leaves out anonymous accounts, which have no address to invite by
   const items = (data?.pages.flatMap((page) => page.results) ?? []).flatMap((user) =>
     user.email ? [{ ...user, email: user.email.toLowerCase() }] : [],
   );
 
-  // The same check as typed addresses: a member is left out, one invited before shows when
+  // The check typed addresses get: a member is left out, and a past invite shows its date
   const resultEmails = items.map((user) => user.email).sort();
   const { data: outcomes } = useQuery({ ...inviteCheckQueryOptions(channel, resultEmails), placeholderData: keepPreviousData });
   const outcomeByEmail = new Map((outcomes ?? []).map((outcome) => [outcome.email, outcome]));
@@ -108,7 +107,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
       onValueChange={toggle}
       open={open && hasSearch}
       onOpenChange={(next, details) => {
-        // A press clears the search itself: the combobox's own clear would end the badge with it
+        // `afterToggle` clears the search: a clear by the combobox would also end the badge
         if (!next && details.reason === 'item-press') return details.cancel();
         setOpen(next);
       }}
@@ -119,7 +118,6 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
       inputValue={searchQuery}
       onInputValueChange={(value) => {
         setSearchQuery(value);
-        // A new search is past the last add or remove
         setNotice(null);
       }}
       filter={() => true}
@@ -145,9 +143,9 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
         onBlur={() => setNotice(null)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter') return;
-          // Without a highlighted result it would submit the surrounding form
+          // Enter without a highlighted result would submit the surrounding form
           event.preventDefault();
-          // Results arrive after the typing stops, too late for the combobox to highlight the first
+          // Results arrive after the typing stops, too late for the combobox to highlight the first result
           const isCurrent = searchQuery && searchQuery === debouncedSearchQuery && !isFetching;
           if (isCurrent && !highlighted) pick(items.find(({ email }) => !isLeftOut(email) && !chosen.includes(email)));
         }}
@@ -182,7 +180,6 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
                   </span>
                 </div>
 
-                {/* A state keeps its width, so the address beside it truncates */}
                 <div className={cn('flex min-w-0 items-center gap-2', hasState && 'shrink-0')}>
                   {view && hasState ? (
                     <span className="flex shrink-0 items-center gap-1.5 text-sm">
@@ -192,7 +189,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
                   ) : (
                     <MiddleCut text={email} className="max-sm:hidden" />
                   )}
-                  {/* In the column of a picked row's check, in the word's color: in already, not by this invite */}
+                  {/* The check marks a member as in already, not added by this invite */}
                   {isMember ? (
                     <CheckIcon aria-hidden className="text-muted-foreground size-4 shrink-0 pointer-coarse:size-5" />
                   ) : (

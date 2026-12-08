@@ -22,7 +22,7 @@ afterEach(() => {
   disk.aborted = false;
 });
 
-// Whoever unpacks the zip trusts its paths: an entry must never land outside the folder or over another one.
+// An unpacker trusts the zip's paths: no entry may end up outside the folder or overwrite another entry.
 describe('zipToDisk', () => {
   it.each<[string, ZipRefusal]>([
     ['../../evil.sh', 'unsafe_path'],

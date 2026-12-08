@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-/** Aside on the left, one screen-high section per id on the right, each with its `spy-` anchor. */
 export function SpyPage({ ids, aside }: { ids: string[]; aside: ReactNode }) {
   return (
     <div className="flex">
@@ -18,7 +17,6 @@ export function SpyPage({ ids, aside }: { ids: string[]; aside: ReactNode }) {
   );
 }
 
-/** The aside row a link sits in. */
 export const rowOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-spy-link]') as HTMLElement;
 
 /** The active-row bars under `root`. */

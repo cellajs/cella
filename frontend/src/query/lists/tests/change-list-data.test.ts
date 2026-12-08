@@ -21,7 +21,6 @@ const infinite = (pages: Row[][], totalSize: number): PagedList<Row> => ({
 
 afterEach(() => queryClient.clear());
 
-// cacheCreate and cacheRemove of every product module, and the realtime splice, write lists through this one.
 describe('writeListChanges', () => {
   it('lets a row enter a list once, and moves the total only by rows that enter or leave, on every page', () => {
     queryClient.setQueryData(flatKey, { results: rows('a', 'b'), totalSize: 2 });

@@ -17,11 +17,11 @@ interface ArchiveChannelVariables {
   channel: EnrichedChannel;
   /** The state to set: true archives, false unarchives. */
   archived: boolean;
-  /** Also sets it on the channels inside it that the user may update. */
+  /** Also sets the state on the channels inside that the user may update. */
   includeDescendants: boolean;
 }
 
-/** Archives or unarchives a channel below the organization; the channels inside it the user may not update come back as `rejectedIds`. */
+/** `rejectedIds` holds the channels inside that the user may not update. */
 export const useArchiveChannelMutation = () =>
   useMutation<ArchiveChannelResponse, ApiError, ArchiveChannelVariables>({
     mutationKey: ['channel', 'archive'],

@@ -5,11 +5,9 @@ import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 // biome-ignore lint/suspicious/noExplicitAny: rows of any entity, read by column key.
 type Row = Record<string, any>;
 
-/** A date as an export writes it, for a column's `exportValue`; a missing date stays missing. */
 export const exportDate = (date?: string | number | Date | null) =>
   date ? new Date(date).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : null;
 
-/** Exports visible table columns/rows to a downloadable CSV file. */
 export function exportToCsv<R extends Row>(columns: ColumnOrColumnGroup<R>[], rows: R[], fileName: string) {
   if (!rows.length) return;
 
@@ -24,10 +22,9 @@ export function exportToCsv<R extends Row>(columns: ColumnOrColumnGroup<R>[], ro
 const formatRows = <R extends Row>(rows: R[], columns: ColumnOrColumnGroup<R>[]): (string | number)[][] =>
   rows.map((row) => columns.map((column) => (column.exportValue ? column.exportValue(row) : row[column.key]) ?? '-'));
 
-/** A column the export shows: the table shows it and it has a name (selection and action columns have none). */
+/** Selection and action columns have an empty name. */
 const isExportedColumn = <R extends Row>(column: ColumnOrColumnGroup<R>) => !column.hidden && column.name !== '';
 
-/** Saves a blob as a file through a download link. */
 export function downloadFile(fileName: string, data: Blob) {
   const downloadLink = document.createElement('a');
   downloadLink.download = fileName;

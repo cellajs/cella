@@ -91,7 +91,6 @@ const endOfBlock = (doc: PMNode, index: number) => {
 };
 const lastBlock = (doc: PMNode) => (doc.firstChild?.childCount ?? 1) - 1;
 
-/** Pads the last block's text until the document's request bytes are `target`. */
 const fillTo = async (editor: Editor, target: number) => {
   const view = editor.prosemirrorView!;
   const missing = target - bytesOf(editor);
@@ -215,7 +214,7 @@ describe('the document guard, standalone', () => {
 
   it('must not upload pasted text or a pasted file whose block and what its upload fills in cannot both go in', async () => {
     const editor = await renderEditor({ defaultValue: JSON.stringify(proseOf(limit - 6000)), withMedia: true });
-    // Room for a file block as it goes in, not for its excerpt, address and ids once uploaded
+    // Room for a file block when inserted, not for its excerpt, address and ids once uploaded
     await fillTo(editor, limit - 420);
     await act(async () => editor.setTextCursorPosition(editor.document[2], 'end'));
     await paste(editor, { 'text/plain': Array.from({ length: 50 }, (_, i) => prose(8, i)).join('\n') });
@@ -259,7 +258,7 @@ describe('the document guard, standalone', () => {
     await act(async () => editor.setTextCursorPosition(editor.document[2], 'end'));
     const file = new File(['notes'], 'notes.txt', { type: 'text/plain' });
     await pasteFiles(editor, [file]);
-    // Its excerpt is read and put in first: only the upload's own props are left to come
+    // The file's excerpt is read and put in first: only the upload's own props are left to come
     await vi.waitFor(() => expect(fileBlocks(editor.document)[0]?.props).toMatchObject({ excerpt: 'notes' }));
     await type(editor, 'x'.repeat(limit - bytesOf(editor)), 1);
     expect(bytesOf(editor)).toBe(limit);
@@ -341,7 +340,7 @@ describe('the document guard, standalone', () => {
     const chain = (level: number): Block => para(`level ${level}`, level < 8 ? [chain(level + 1)] : []);
     const editor = await renderEditor({ defaultValue: JSON.stringify([chain(1), para('mover', [para('m2', [para('m3')])]), para('end')]) });
     await act(async () => editor.setTextCursorPosition(idOf(editor, 'mover'), 'end'));
-    // Each press takes it a level deeper, into the block above: the seventh would put its last block at level 10
+    // Each press moves `mover` a level deeper, into the block above: the seventh would put `m3` at level 10
     for (let press = 0; press < 8; press++) await key(editor, 'ArrowUp', { shiftKey: true, ctrlKey: true });
     expect(levelsOf(editor.document)).toBe(9);
     expect([editor.getParentBlock(idOf(editor, 'm3'))?.id, editor.getParentBlock(idOf(editor, 'm2'))?.id]).toEqual([
@@ -362,7 +361,7 @@ describe('the document guard, standalone', () => {
   });
 
   it('must let a checklist item be unticked at the limit', async () => {
-    // With its id: a missing one is given on a timer after the block renders
+    // An id up front: a missing id is assigned on a timer after the block renders
     const check = { id: crypto.randomUUID(), type: 'checklistItem', props: { checked: true, checkboxId: 'box-1' }, content: 'done item' };
     const editor = await renderEditor({ defaultValue: JSON.stringify([...proseOf(limit - 6000), check]) });
     await act(async () => {
@@ -413,8 +412,7 @@ describe('the document guard, across editors', () => {
     await fillTo(target, limit - 2000);
     const source = await renderOther('source', [para('stays'), para(heldText), para('end')]);
     const unrelated = await renderOther('unrelated', [para('alpha'), para('beta')]);
-    // As BlockNote's drag between editors: each editor holds the dragged blocks as its drag, the one dropped in inserts them,
-    // then the one they came from deletes its selection
+    // BlockNote's drag between editors: `target` inserts the blocks, then `source` deletes its selection
     const { from, to } = blockAt(source, heldText);
     const view = target.prosemirrorView!;
     const dragged = view.state.schema.nodeFromJSON(source.prosemirrorView!.state.doc.slice(from, to).content.firstChild?.toJSON());
@@ -428,7 +426,7 @@ describe('the document guard, across editors', () => {
     expect([textsOf(unrelated.document), textsOf(source.document)]).toEqual([['beta'], [heldText, 'end']]);
     await remove(source, heldText);
     expect(textsOf(source.document)).toEqual([heldText, 'end']);
-    // Later, deleting them is deleting them
+    // 600 ms later, deleting the blocks deletes them
     await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
     await remove(source, heldText);
     expect(textsOf(source.document)).toEqual(['end']);
@@ -461,7 +459,7 @@ describe('the document guard, collaborative', () => {
     return { doc, fragment, editor, updates: () => updates };
   };
 
-  /** A peer's edit made in a Y.Doc of its own, as the relay or the HTTP pull delivers it. */
+  /** A peer's edit made in its own Y.Doc, in the form the relay or the HTTP pull delivers. */
   const peerAppends = (doc: Y.Doc, blocks: Block[]) => {
     const peer = new Y.Doc();
     Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
@@ -520,7 +518,7 @@ describe('the document guard, collaborative', () => {
   });
 
   it('reverses at once a collaborative undo that nests past 9 levels', async () => {
-    // Levels past 9 from before the guard: taking them out goes in, putting them back does not
+    // Levels past 9 that predate the guard: removing them is allowed, an undo that restores them is not
     const deep = (level: number): Block => para(`level ${level}`, level < 12 ? [deep(level + 1)] : []);
     const { editor } = await collaborative([deep(1), para('end')]);
     await new Promise((resolve) => setTimeout(resolve, 600));

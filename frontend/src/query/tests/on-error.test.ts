@@ -21,8 +21,7 @@ const noToast = () => {
   for (const type of ['error', 'warning', 'info'] as const) expect(mockToaster[type]).not.toHaveBeenCalled();
 };
 
-// A 401 is a lost session only when the session guards say so; a refused proof (a wrong authenticator code on the
-// MFA toggle) keeps the user signed in. What a lost session ends is the table in end-session.test.ts.
+// A 401 is a lost session only when the session guards say so; a refused proof keeps the user signed in.
 describe('onError 401 handling', () => {
   beforeEach(() => {
     vi.clearAllMocks();

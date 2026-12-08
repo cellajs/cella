@@ -2,7 +2,7 @@ import { Link2OffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 
-/** What a share link's page shows for every link that opens nothing, whatever the reason. */
+/** The same view for every share link that opens nothing, for any reason. */
 export function ShareOpensNothing() {
   const { t } = useTranslation();
 

@@ -3,7 +3,7 @@ import type { ProductEntityType } from 'shared';
 import { queryClient } from '~/query/query-client';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 
-/** Minimal shape of a mutation's observable state; avoids depending on the generic Mutation type. */
+/** Avoids depending on the generic `Mutation` type. */
 type MutationLike = { state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number } };
 
 /** Queued offline awaiting reconnect. A queued mutation whose attempt failed may have committed before its response was lost. */
@@ -47,15 +47,10 @@ export function removeQueuedUpdates(updateKey: QueryKey, ids: string[]): void {
   }
 }
 
-/**
- * Marks the queries under `queryKey` for a refetch, and refetches the active ones only once the settling mutation is the
- * last of `mutationKey` and has left the pending set: a refetch while a sibling is pending would replace its optimistic
- * rows, and a sibling that settles without a refetch leaves the mark for the next open or background fill.
- * @see https://tkdodo.eu/blog/concurrent-optimistic-updates-in-react-query
- */
+/** Marks queries under `queryKey`; refetches active ones after the settling mutation unless a sibling is pending. */
 export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryKey): void {
   const mutationCache = queryClient.getMutationCache();
-  // onSettled still counts the settling mutation, so a second pending one is a sibling.
+  // In `onSettled` the settling mutation still counts as pending: a second pending mutation is a sibling.
   const [settling, sibling] = mutationCache.findAll({ mutationKey, status: 'pending' });
   queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
   if (sibling) return;
@@ -65,7 +60,7 @@ export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryK
     return;
   }
 
-  // A list read started while the settling mutation counts as pending keeps its rows as cached (`keepPendingRows`).
+  // A list read started while the settling mutation counts as pending keeps the cached rows (`keepPendingRows`).
   const unsubscribe = mutationCache.subscribe(({ type, mutation }) => {
     if (mutation !== settling || (type !== 'removed' && settling.state.status === 'pending')) return;
     unsubscribe();

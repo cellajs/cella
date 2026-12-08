@@ -37,7 +37,6 @@ function Harness({ defaultValues }: { defaultValues: Values }) {
 
 const edit = (name: keyof Values, value: Values[keyof Values]) => act(() => form.setValue(name, value, { shouldDirty: true }));
 
-/** Submits through `handleChanges` and returns the changes it handed over. */
 const submitChanges = async (onChanges?: (changes: Partial<Values>, values: Values) => void) => {
   let submitted: Partial<Values> | undefined;
   await act(() =>
@@ -108,7 +107,7 @@ describe('useFormWithDraft handleChanges', () => {
     expect(await submitChanges()).toEqual({ languageCodes: ['en', 'nl'] });
   });
 
-  // The store froze the form's own array: the next edit of a row in a field array threw "Cannot assign to read only property".
+  // The store froze the form's own array: the next edit of a field array row threw a read-only error.
   it('saves a draft of an array without freezing the form value', async () => {
     vi.useFakeTimers();
     await edit('languageCodes', ['en', 'nl']);
@@ -118,7 +117,7 @@ describe('useFormWithDraft handleChanges', () => {
     expect(Object.isFrozen(form.getValues('languageCodes'))).toBe(false);
   });
 
-  // Each edit restarted the save: typing without a 300 ms pause saved nothing past the first edit, and a killed tab lost it.
+  // Each edit restarted the timer: if typing never paused for 300 ms, a killed tab lost every edit past the first.
   it('saves a steady stream of edits within 300 ms', async () => {
     vi.useFakeTimers();
     for (const name of ['A', 'Ab', 'Abc', 'Abcd', 'Abcde', 'Abcdef']) {

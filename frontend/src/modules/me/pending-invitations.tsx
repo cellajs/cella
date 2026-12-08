@@ -10,10 +10,9 @@ import { Button } from '~/modules/ui/button';
 import { dateShort } from '~/utils/date-short';
 import { tw } from '~/utils/tw';
 
-// From this many on, one row counts them and the rows wait behind it
+// From this many invitations on, one summary row counts them and hides the rows until opened
 const summaryFrom = 4;
 
-// The frame of the home page's alert rows; on a phone the buttons wrap to a line of their own
 const rowClass = tw('bg-card text-card-foreground flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm');
 
 function InvitationRow({ item: { entity, invitation, organizationName } }: { item: Invitation }) {
@@ -21,7 +20,7 @@ function InvitationRow({ item: { entity, invitation, organizationName } }: { ite
   const navigate = useNavigate();
   const { mutate, isPending, variables } = useHandleInvitationMutation();
 
-  // An accept opens the channel joined, through the link that resolves its route
+  // After an accept, `/n` resolves the joined channel's route and opens it
   const { tenantId, organizationId, channelId, channelType } = invitation;
   const open = () => navigate({ to: '/n', search: { tenantId, organizationId, channelId, channelType } });
   const values = {
@@ -58,7 +57,6 @@ function InvitationRow({ item: { entity, invitation, organizationName } }: { ite
   );
 }
 
-/** The signed-in user's invitations, a row each with its answer; from four on, one row counts them and opens the rest. */
 export function PendingInvitations() {
   const { t } = useTranslation();
   const { data } = useQuery(meInvitationsQueryOptions());

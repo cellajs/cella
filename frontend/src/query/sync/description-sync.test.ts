@@ -2,7 +2,6 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
-// Synthetic hierarchy as in cache-ops.test.ts: 'task' is a product homed at the `project` channel.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
@@ -62,7 +61,6 @@ const row = (description: string | null, overrides: Partial<TaskRow> = {}): Task
   ...overrides,
 });
 
-/** The stx of a server write with these field timestamps. */
 const written = (fieldTimestamps: Record<string, string>) => ({ mutationId: 'm-2', sourceId: 'other-tab', fieldTimestamps });
 
 const listOf = (item: TaskRow) => ({ results: [item], totalSize: 1 });
@@ -70,7 +68,7 @@ const detail = () => queryClient.getQueryData<TaskRow>(detailKey);
 const homeRow = () => queryClient.getQueryData<{ results: TaskRow[] }>(homeKey)?.results[0];
 const filteredRow = () => queryClient.getQueryData<{ results: TaskRow[] }>(filteredKey)?.results[0];
 
-/** The range fetch answers with these rows: the seq path of a stream notification or a catchup gap. */
+/** The range fetch answers with these rows: the path a stream change or a catchup gap takes. */
 function serverReturns(...items: TaskRow[]) {
   registerEntityQueryKeys(keys, async () => ({ results: items, totalSize: items.length }));
 }
@@ -81,7 +79,6 @@ function seedCaches(item: TaskRow, { withDetail = true } = {}) {
   queryClient.setQueryData(filteredKey, listOf(item));
 }
 
-/** A mutation for the row still in flight, as TanStack holds it until it settles. */
 function buildPendingUpdate(id: string) {
   queryClient.getMutationCache().build(
     queryClient,

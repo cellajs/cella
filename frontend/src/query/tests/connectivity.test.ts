@@ -71,7 +71,7 @@ describe('connectivity', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  // The re-check loop ends an outage on its own: one over within the alert's delay never shows it, and a dismissed alert leaves the loop running.
+  // The re-check loop ends an outage on its own, also when the alert never showed or was dismissed.
   it('re-checks until the API answers however long the outage lasts, pauses in a hidden tab and re-checks at once on resume', async () => {
     vi.mocked(fetch).mockRejectedValue(unreachable);
     const { onlineManager, reportNetworkFailure, startConnectivity } = await load();

@@ -11,7 +11,6 @@ interface ResendInvitationButtonProps extends ButtonProps {
   send: () => Promise<unknown>;
 }
 
-/** Resends a pending invitation through `send`; another press is possible 60 s after the request settles. */
 export function ResendInvitationButton({ send, ...buttonProps }: ResendInvitationButtonProps) {
   const { t } = useTranslation();
   const [waiting, setWaiting] = useState(false);

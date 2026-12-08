@@ -8,7 +8,6 @@ import { Button } from '~/modules/ui/button';
 import { useUpdateUser } from '~/modules/user/query';
 import { cn } from '~/utils/cn';
 
-/** A camera button on the corner of a user's avatar that uploads, changes or deletes their profile picture. */
 export function ProfilePictureButton({ user, className }: { user: Pick<UserBase, 'id' | 'thumbnailUrl'>; className?: string }) {
   const { t } = useTranslation();
   const { mutate: updateUser } = useUpdateUser(user.id);
@@ -38,7 +37,6 @@ export function ProfilePictureButton({ user, className }: { user: Pick<UserBase,
       size="icon-xs"
       aria-label={label}
       onClick={upload}
-      // Frosted like the bar behind the name
       className={cn(
         'bg-background/50 hover:bg-background/75 dark:bg-background/75 pointer-events-auto absolute -right-1 -bottom-1 rounded-full backdrop-blur-xs',
         className,

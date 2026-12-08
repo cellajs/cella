@@ -3,8 +3,6 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { FocusTrap } from '../focus-trap';
 
-// Helpers
-
 function TrapWithButtons({
   label = 'Trap',
   count = 3,
@@ -81,54 +79,35 @@ function ContainFocusTrap() {
   );
 }
 
-// Meta
-
 const meta = { title: 'common/FocusTrap', tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// Visual stories
-
-/**
- * Basic active focus trap. Tab cycles through the buttons and wraps around
- * at both ends using invisible sentinel elements.
- */
+/** Tab cycles through the buttons and wraps at both ends through invisible sentinel elements. */
 export const Default: Story = {
   render: () => <TrapWithButtons active label="Active trap" />,
 };
 
-/** Toggle the trap between active and inactive states. */
 export const Toggleable: Story = {
   render: () => <ToggleTrap />,
 };
 
-/**
- * When `initialFocus` is set, focus moves to the first focusable element
- * inside the trap on activation.
- */
+/** With `initialFocus`, focus moves to the trap's first focusable element on activation. */
 export const InitialFocus: Story = {
   render: () => <InitialFocusTrap />,
 };
 
-/**
- * When `returnFocus` is set, focus returns to the earlier focused element
- * when the trap deactivates.
- */
+/** With `returnFocus`, deactivation returns focus to the element that held it before the trap. */
 export const ReturnFocus: Story = {
   render: () => <ReturnFocusTrap />,
 };
 
-/**
- * When `containFocus` is set, clicking outside the trap pulls focus back
- * to the first focusable element.
- */
+/** With `containFocus`, a click outside the trap pulls focus back to the trap's first focusable element. */
 export const ContainFocus: Story = {
   render: () => <ContainFocusTrap />,
 };
-
-// Interaction tests (hidden from sidebar)
 
 export const ShouldCycleForwardOnTab: Story = {
   name: 'when Tab on last element, should wrap to first',
@@ -147,8 +126,7 @@ export const ShouldCycleForwardOnTab: Story = {
     });
 
     await step('Tab from last reaches the trailing sentinel, which wraps to first', async () => {
-      // Real Tab-key navigation can't run headless (the page has no OS focus, so keypresses don't move focus).
-      // Focusing the trailing sentinel guard exercises the same mechanism as tabbing off the last element.
+      // A headless page ignores Tab: focusing the trailing sentinel exercises the same mechanism
       afterGuard.focus();
       await waitFor(() => expect(first).toHaveFocus());
     });
@@ -172,8 +150,7 @@ export const ShouldCycleBackwardOnShiftTab: Story = {
     });
 
     await step('Shift+Tab from first reaches the leading sentinel, which wraps to last', async () => {
-      // See ShouldCycleForwardOnTab: drive the leading sentinel directly rather
-      // than a real Shift+Tab, which the headless runner can't perform.
+      // The headless runner cannot press Shift+Tab: focus the leading sentinel directly
       beforeGuard.focus();
       await waitFor(() => expect(last).toHaveFocus());
     });
@@ -193,7 +170,6 @@ export const ShouldMoveInitialFocus: Story = {
     await step('first button inside trap should receive focus', async () => {
       await waitFor(() => {
         const buttons = canvas.getAllByRole('button');
-        // First button after the activate button
         const trapButton = buttons.find((b) => b.textContent === 'Button 1');
         expect(trapButton).toHaveFocus();
       });
@@ -220,7 +196,6 @@ export const ShouldReturnFocusOnDeactivate: Story = {
     });
 
     await step('deactivate the trap', async () => {
-      // Toggle button is still in DOM (outside the conditional)
       await userEvent.click(canvas.getByTestId('toggle'));
     });
 
@@ -265,17 +240,13 @@ export const ShouldHandleMiddleElementFocus: Story = {
     const container = canvasElement.querySelector<HTMLElement>('[data-focus-guard]')!.parentElement!;
 
     await step('interior buttons stay natively tabbable (tabindex 0)', async () => {
-      // Real Tab between interior elements can't be simulated headless. Assert the condition that
-      // enables native mid-trap tabbing: every child button stays in the natural tab order and the trap never
-      // rewrites their tabindex while active.
+      // Tab cannot run headless: assert what native tabbing needs, an untouched tabindex on every button
       for (const btn of buttons) expect(btn.tabIndex).toBe(0);
     });
 
     await step('sentinels only bookend the children, so mid-trap Tab is native', async () => {
       const children = Array.from(container.children);
       const guardIndexes = children.flatMap((c, i) => (c.hasAttribute('data-focus-guard') ? [i] : []));
-      // Exactly two guards, at the very first and very last positions; all
-      // focusable content sits between them untouched.
       expect(guardIndexes).toEqual([0, children.length - 1]);
     });
   },

@@ -32,12 +32,12 @@ const keys = createProductKeys<Record<string, never>>('bundle');
 registerEntityQueryKeys(keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
 export const bundleQueryKeys = keys;
 
-/** `quiet`: a delete an export sends for a bundle of its own it gave up, which reports nothing and takes a bundle gone already for deleted. */
+/** `quiet` reports nothing and takes a bundle that is gone already as deleted. */
 type DeleteBundleVars = DeleteVariables<Bundle> & { quiet?: boolean };
 
 type BundlePath = QueryOrgContext & { bundleId: string };
 
-/** Every bundle of the organization the caller reads, which sync keeps fresh: their own, or every one for a system admin. */
+/** The organization's bundles the caller can read: their own, or all of them for a system admin. */
 export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgContext) =>
   syncedListOptions(
     queryOptions({
@@ -47,7 +47,7 @@ export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgCo
     { organizationId, tenantId },
   );
 
-/** Whether the signed-in user may create a bundle in the organization, by the memberships the cache holds; false until they load. */
+/** Decides from the cached memberships; false until they load. */
 export function mayCreateBundleIn(organizationId: string): boolean {
   const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results;
   const { user, isSystemAdmin } = userStore.getState();
@@ -57,14 +57,13 @@ export function mayCreateBundleIn(organizationId: string): boolean {
 
 const writeBundleToCache = (bundle: Bundle) => writeRows([bundle]);
 
-/** Creates a bundle for the export that goes on to start its volumes, and writes it into the cache: no replay could start them. */
+/** Not a queued mutation: a replay could not start the bundle's volumes. */
 export async function createBundleOf(context: QueryOrgContext, body: CreateBundleData['body']) {
   const bundle = await createBundle({ path: context, body });
   writeBundleToCache(bundle);
   return bundle;
 }
 
-/** Starts one volume of a bundle and writes the row it answers with into the cache; the answer names where its text entries go. */
 export async function startBundleVolumeOf(path: BundlePath, body: StartBundleVolumeData['body'], signal?: AbortSignal) {
   const target = await startBundleVolume({ path, body, signal });
   writeBundleToCache(target.bundle);
@@ -73,11 +72,7 @@ export async function startBundleVolumeOf(path: BundlePath, body: StartBundleVol
 
 const refreshDelaysMs = [15_000, 30_000, 60_000, 120_000];
 
-/**
- * Asks the server how a building bundle stands, after each delay of `refreshDelaysMs` while the tab is visible, the last
- * one repeating, and writes its answer into the cache. One query per bundle, whoever observes it: the card and the dialog
- * over it refresh a bundle once. Its key lies outside the entity keys and `static` keeps it out of any invalidation.
- */
+/** Polls a building bundle; its key lies outside the entity keys and `static` keeps it out of any invalidation. */
 export const bundleRefreshOptions = ({ id, tenantId, organizationId }: Pick<Bundle, 'id' | 'tenantId' | 'organizationId'>) =>
   queryOptions({
     queryKey: ['bundle-refresh', id],
@@ -120,7 +115,7 @@ export const useBundleDeleteMutation = (context: QueryOrgContext) => {
   return withVariablesFrom(mutation, (bundles: Bundle[]) => prepareDelete(context, bundles));
 };
 
-/** Deletes a bundle an export made and gave up, by id, through the queued delete: offline it waits for its replay. */
+/** Deletes through the mutation queue: offline, the delete waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
   // A create whose answer was lost left no row in the cache: the delete needs its id alone
   const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });

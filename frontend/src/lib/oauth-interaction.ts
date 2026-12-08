@@ -3,11 +3,11 @@ import type { ConsentDetails } from 'shared/oauth-consent';
 import { apiFetch } from '~/lib/api-client';
 import { setSessionBaggage } from '~/lib/monitoring';
 
-/** The interaction routes live on the authorization server, outside the OpenAPI spec, so no SDK function exists. */
+/** No SDK function: the interaction routes live on the authorization server, outside the OpenAPI spec. */
 const interactionUrl = (uid: string, suffix: string) => `${appConfig.oauthUrl}/interaction/${encodeURIComponent(uid)}/${suffix}`;
 
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  // Past the SDK client, whose interceptor names the page's session on every other API request.
+  // This request bypasses the SDK client, whose interceptor names the page's session on every other API request.
   const headers = new Headers(init.headers);
   setSessionBaggage(headers);
   const response = await apiFetch(url, { ...init, headers });

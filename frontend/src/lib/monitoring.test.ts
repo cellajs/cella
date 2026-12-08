@@ -22,13 +22,12 @@ vi.mock('@sentry/browser', () => ({
   logger: { info: sentry.logInfo },
 }));
 
-// The test mode's config names no DSN: this one turns reporting on, and the mocked SDK sends nothing.
+// The test config names no DSN: this mock turns reporting on, and the mocked SDK sends nothing.
 vi.mock('shared/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
 
-// The build defines the release; the module reads it as it starts the SDK.
+// Defined by the build and read at import, when the module starts the SDK.
 vi.stubGlobal('__APP_VERSION__', 'test');
 
-// The page load: visible from its first millisecond, linked from another site with a campaign in its address.
 let visibility: DocumentVisibilityState = 'visible';
 Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
 Object.defineProperty(document, 'referrer', { configurable: true, value: 'https://news.example.org/story?id=1' });
@@ -43,10 +42,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/**
- * The router's control flow, a bug that shipped: `throw notFound()` in a component reached the root's `onCaughtError`
- * and was reported as a crash.
- */
+/** A bug that shipped: a `throw notFound()` in a component was reported as a crash. */
 describe('reportReactError', () => {
   it.each([
     ['notFound()', notFound()],
@@ -66,7 +62,7 @@ describe('reportReactError', () => {
   });
 });
 
-// The records a monitor counts page views, pages per session and where visitors came from by, known by `event.name`.
+// A monitor finds these records by `event.name` and counts page views, pages per session and where visitors came from.
 describe('trackPageViews', () => {
   it('sends one record per page with the route pattern and no address, and where the visitor came from on the first', async () => {
     const rootRoute = createRootRoute();
@@ -99,7 +95,7 @@ describe('trackPageViews', () => {
   });
 });
 
-// A campaign value or referrer is free text in an address: an email address or a long string must stay in the browser.
+// A campaign value or referrer is free text in a URL: an email address or a long string must stay in the browser.
 describe('arrivalOf', () => {
   it.each([
     [
@@ -116,7 +112,6 @@ describe('arrivalOf', () => {
   });
 });
 
-// The session duration a monitor reads: the seconds the page was visible, summed over every time it was shown.
 describe('visible time', () => {
   const turn = (state: DocumentVisibilityState, at: number) => {
     vi.spyOn(performance, 'now').mockReturnValue(at);

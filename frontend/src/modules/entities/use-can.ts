@@ -23,7 +23,7 @@ import { userStore, useUserStore } from '~/modules/user/user-store';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
 
-/** A cached channel or product row, read by its id, type, writer, archived flag and ancestor id columns. */
+/** A cached channel or product row, also read by its ancestor id columns. */
 export type CanRow = {
   id: string;
   entityType: ChannelEntityType | ProductEntityType;
@@ -31,19 +31,17 @@ export type CanRow = {
   archived?: boolean;
 };
 
-// A row that does not exist yet matches no membership by its id, so a fixed one spares minting one per call.
+// A new row's id matches no membership: one fixed id spares minting an id per call.
 const newRowId = 'new';
 
 /**
- * What `can` and the route guard ask about: `row` itself when it is of `entityType`, else a new `entityType` row homed
- * at the channel `row` is; for `user`, the people of the channel `row` is. Null when `entityType` has no place under
- * that channel.
+ * `row` itself, or a new `entityType` row homed at `row`; null when `entityType` has no place under `row`.
  * @throws MissingAncestorError when the row lacks an ancestor id column
  */
 export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | null => {
   const columns = asRecord(row);
   if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? peopleToCheck(row.entityType, { ...columns, id: row.id }) : null;
-  // A base shape and an optimistic row carry no `publishedAt`, which `served` reads as published.
+  // A base shape and an optimistic row carry no `publishedAt`: `served: true` counts them as published.
   if (row.entityType === entityType) {
     return { ...rowToCheck(entityType, { ...columns, id: row.id, createdBy: row.createdBy?.id ?? null }), served: true };
   }
@@ -52,11 +50,7 @@ export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | nu
   return ancestorIds && rowToCheckFrom(entityType, ancestorIds, { id: newRowId });
 };
 
-/**
- * The archived channels a write on `row` acts in or below, as far as the cache knows: the row itself when it is an
- * archived channel, and each channel above it whose cached row is archived. One not in the cache counts as live, and
- * the server decides.
- */
+/** Archived channels a write on `row` acts in or below, per the cache; a channel the cache lacks counts as live. */
 export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
   const own = hierarchy.isChannel(row.entityType) && row.archived ? [row.id] : [];
   const above = hierarchy
@@ -66,17 +60,14 @@ export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
   return new Set([...own, ...above]);
 };
 
-/**
- * Whether `access` may take `action` on `row`, or on a new `entityType` row homed at the channel `row` is: the engine's
- * answer without the archive rule, for route guards and code outside React.
- */
+/** The engine's answer without the archive rule, for code outside React. */
 export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
   const toCheck = toCheckFor(entityType, row);
   if (!toCheck) return false;
   const hostId = boundHostIdOf(toCheck);
   if (!hostId) return checkAccess(access, action, toCheck).allowed;
 
-  // A bound row is decided through its cached host row; without one the answer is no, and the server decides.
+  // A bound row is decided through its cached host row; without that row the answer is no and the server decides.
   const hostType = productBindingOf(toCheck.entityType)?.hostProductType;
   const hostRow = hostType && hierarchy.isProduct(hostType) ? findInCache<CanRow>(hostType, hostId) : undefined;
   const host = hostRow ? toCheckFor(hostRow.entityType, hostRow) : null;
@@ -88,16 +79,13 @@ export const userAccess = (user: { id: string } | null, isSystemAdmin: boolean, 
   user ? { actorId: user.id, isSystemAdmin, scopes: null, bindings: memberships } : { visitor: true };
 
 /**
- * Asks the permission engine what the user may do, by their memberships in `meKeys.memberships`; the backend decides.
- * A write in an archived channel is denied, as the server refuses it to everyone (`archiveCloses`); `ignoreArchive` asks
- * about the grants alone, for the controls that unarchive. `asMember` answers by the memberships alone, as the Yjs relay
- * authorizes a session, with no system-admin bypass.
- * A signed-in user is denied until the memberships load; without a user it asks as anonymous and fetches none.
+ * Asks the permission engine what the user may do; the backend decides.
+ * `asMember` answers by memberships alone, like the Yjs relay authorizing a session: no system-admin bypass.
  */
 export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignoreArchive?: boolean } = {}) {
   const access = useUserAccess(asMember);
 
-  /** Whether the user may take `action` on `row`, or on a new `entityType` row homed at the channel `row` is; `read` on `user` reads its people. */
+  /** Whether the user may take `action` on `row` or on a new `entityType` row homed at it; `user` means its people. */
   return (action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
     if (!access || !canAccess(access, action, entityType, row)) return false;
     if (ignoreArchive) return true;
@@ -106,7 +94,7 @@ export function useCan({ asMember, ignoreArchive }: { asMember?: boolean; ignore
   };
 }
 
-/** Whether the user may hand out `role` on the channel `row`: the ceiling the backend checks on an assignment (`requireRoleAssignment`). */
+/** Whether the user may assign `role` on the channel `row`; mirrors the backend's `requireRoleAssignment`. */
 export function useCanAssignRole() {
   const access = useUserAccess();
 
@@ -126,10 +114,7 @@ function useUserAccess(asMember?: boolean): Access | null {
   return userAccess(user, isSystemAdmin && !asMember, myMemberships?.results ?? []);
 }
 
-/**
- * The signed-in user's access over their memberships, which it reads itself: on a cold load they may not be cached yet.
- * Null where they cannot be read (offline with none cached): the caller then lets the user through and the server decides.
- */
+/** Null when the memberships cannot be read, e.g. offline with none cached: the caller lets the user through. */
 export async function currentAccess(): Promise<Access | null> {
   const memberships = await queryClient.query({ ...myMembershipsQueryOptions(), staleTime: 'static' }).then(
     ({ results }) => results,
