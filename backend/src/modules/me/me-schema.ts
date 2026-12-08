@@ -3,9 +3,9 @@ import { appConfig } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';
 import { sessionBaseSchema } from '#/modules/auth/core';
 import { mockConnectedApp, mockMeResponse, mockUploadTokenResponse } from '#/modules/me/me-mocks';
-import { inviteeInvitationSchema, membershipBaseSchema } from '#/modules/memberships/memberships-schema';
+import { inviteeInvitationSchema } from '#/modules/memberships/memberships-schema';
 import { userFlagsSchema, userSchema, userUpdateBodySchema } from '#/modules/user/user-schema';
-import { paginationSchema, validIdSchema, validUuidSchema } from '#/schemas';
+import { validIdSchema, validUuidSchema } from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 
@@ -66,23 +66,6 @@ export const mePendingInvitationSchema = z.object({
     .string()
     .nullable()
     .openapi({ description: 'The name of the organization the channel is in; null for an invitation to an organization.' }),
-});
-
-/** The caller's memberships, and the way in to each tenant whose sign-in policy refuses this sign-in. */
-export const myMembershipsResponseSchema = paginationSchema(membershipBaseSchema).extend({
-  refusedTenants: z
-    .array(
-      z.object({
-        tenantId: z.string(),
-        organizationId: z.string(),
-        reason: z.enum(['sso_required']),
-        connectionId: z.string(),
-        entryPath: z.string().describe("The SSO entry page that signs the person in through the tenant's connection."),
-      }),
-    )
-    .describe(
-      'The tenants whose sign-in policy refuses this sign-in, which `results` leaves out: each names the organization and the institution to sign in through. A suspended, deleted or expired tenant shows in neither.',
-    ),
 });
 
 /** The path of one connected app, named by its grant id. */

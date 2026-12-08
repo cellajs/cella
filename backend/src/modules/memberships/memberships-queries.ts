@@ -489,6 +489,16 @@ interface TenantMembersOpts {
   tenantId: string;
 }
 
+/** Whether the user holds a membership in the tenant, whether or not the tenant admits their sign-in. */
+export const holdsMembershipInTenant = async (ctx: DbContext, { userId, tenantId }: { userId: string; tenantId: string }): Promise<boolean> => {
+  const [row] = await ctx.var.db
+    .select({ id: membershipsTable.id })
+    .from(membershipsTable)
+    .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)))
+    .limit(1);
+  return !!row;
+};
+
 /** The ids of the users who hold a membership in the tenant, each once. */
 export const findMemberUserIdsByTenant = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {
   const rows = await ctx.var.db

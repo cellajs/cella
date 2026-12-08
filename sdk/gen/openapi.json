@@ -16953,7 +16953,7 @@
         "operationId": "listMyMemberships",
         "tags": ["me", "cella"],
         "summary": "Get my memberships",
-        "description": "Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now, and the way in to each tenant whose sign-in policy refuses it.",
+        "description": "Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -17020,36 +17020,9 @@
                       "type": "boolean",
                       "enum": [true],
                       "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
-                    },
-                    "refusedTenants": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "tenantId": {
-                            "type": "string"
-                          },
-                          "organizationId": {
-                            "type": "string"
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": ["sso_required"]
-                          },
-                          "connectionId": {
-                            "type": "string"
-                          },
-                          "entryPath": {
-                            "type": "string",
-                            "description": "The SSO entry page that signs the person in through the tenant's connection."
-                          }
-                        },
-                        "required": ["tenantId", "organizationId", "reason", "connectionId", "entryPath"]
-                      },
-                      "description": "The tenants whose sign-in policy refuses this sign-in, which `results` leaves out: each names the organization and the institution to sign in through. A suspended, deleted or expired tenant shows in neither."
                     }
                   },
-                  "required": ["results", "totalSize", "refusedTenants"]
+                  "required": ["results", "totalSize"]
                 }
               }
             }

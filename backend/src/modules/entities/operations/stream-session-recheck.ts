@@ -36,8 +36,7 @@ function staleSessionReason(subscriber: StreamSubscriber, session: SessionState 
 /** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
 async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]) {
   const person = { id: subscriber.userId, authStrategy: session.authStrategy, connectionId: session.connectionId };
-  const { admitted } = await admitUserMemberships(dbCtx, { person, isSystemAdmin: subscriber.isSystemAdmin }, sessionMemberships(held, session));
-  return admitted;
+  return admitUserMemberships(dbCtx, { person, isSystemAdmin: subscriber.isSystemAdmin }, sessionMemberships(held, session));
 }
 
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));

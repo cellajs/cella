@@ -57,9 +57,9 @@ SSO shows on the entry page, the authenticate page and the account page. System 
 
 Any other request is refused with `sso_required`. Externals without such an identity are untouched. System admins are exempt. A change to the policy ends the open streams on the tenant's organization, and each reconnects under the new one.
 
-Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required`, while the menu still offers the way in.
+Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required` with the connection, and the error page offers the institution's sign-in.
 
-On a user-level route the tenant's memberships lend a refused session nothing. Under a refused method the person still reads the tenant's organization id and entry path on `GET /me/memberships`, without the organization, which the menu offers as the way in. They see none of the tenant's people or notifications.
+On a user-level route the tenant's memberships lend a refused session nothing. The menu shows nothing of the tenant, and the person sees none of its people or notifications. The account page still lists the institution their identity came through.
 
 An address proven through a federation inherits the policy for magic links. While the tenant serves and excludes `magic`:
 

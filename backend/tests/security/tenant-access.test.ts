@@ -68,7 +68,7 @@ describe('Tenant access', async () => {
     expect(foreignTenant).toEqual(missing);
   });
 
-  it('tells a member that their tenant is inactive, and admits them while it is active (positive control)', async () => {
+  it('refuses a member of an inactive tenant as it refuses an outsider, and admits them while it is active (positive control)', async () => {
     const organization = await createTestOrganization();
     const member = await createOrgUser(call, organization.tenantId, organization.id, 'tenant-access-member', memberRole);
     expect((await checkSlug(organization.tenantId, member.sessionCookie)).status).toBe(204);
@@ -76,7 +76,7 @@ describe('Tenant access', async () => {
     await setStatus(organization.tenantId, 'suspended');
     const { status, error } = await checkSlug(organization.tenantId, member.sessionCookie);
     expect(status).toBe(403);
-    expect(membersOf(error)).toEqual({ resource: 'tenant', tenantStatus: 'suspended' });
+    expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
 
   it("must not keep the creator's access to a tenant after it has its organization via tenantGuard", async () => {

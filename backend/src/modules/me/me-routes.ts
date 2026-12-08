@@ -8,11 +8,11 @@ import {
   mePendingInvitationSchema,
   meSchema,
   myInvitationParamSchema,
-  myMembershipsResponseSchema,
   updateMeBodySchema,
   uploadTokenQuerySchema,
   uploadTokenSchema,
 } from '#/modules/me/me-schema';
+import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { userSchema } from '#/modules/user/user-schema';
 import { channelRefSchema, pageQuerySchema, paginationSchema } from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
@@ -115,10 +115,9 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get my memberships',
-    description:
-      'Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now, and the way in to each tenant whose sign-in policy refuses it.',
+    description: 'Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.',
     request: { query: pageQuerySchema },
-    responses: { 200: json('User memberships', myMembershipsResponseSchema) },
+    responses: { 200: json('User memberships', paginationSchema(membershipBaseSchema)) },
   }),
   listConnectedApps: xRoute({
     method: 'get',

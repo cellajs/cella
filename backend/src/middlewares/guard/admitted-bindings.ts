@@ -1,62 +1,49 @@
 import type { Context } from 'hono';
-import type { Actor, DbContext, Env, RefusedTenant } from '#/core/context';
+import type { Actor, DbContext, Env } from '#/core/context';
 import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { statusRefusal, type TenantRefusal } from '#/modules/tenants/tenant-serving';
+import { statusRefusal } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 type UserActor = Extract<Actor, { kind: 'user' }>;
 type ServiceActor = Extract<Actor, { kind: 'service' }>;
 
-/** Splits bindings by whether their tenant serves the actor now, asking `refusalOf` once per tenant. */
-const admitByTenant = async <B extends { organizationId: string }>(
-  bindings: B[],
-  tenantIdOf: (binding: B) => string,
-  refusalOf: (tenant: TenantModel | undefined) => Promise<TenantRefusal | null>,
-) => {
-  const tenantIds = [...new Set(bindings.map(tenantIdOf))];
-  const refusals = new Map(await Promise.all(tenantIds.map(async (id) => [id, await refusalOf(await loadTenant(id))] as const)));
-  const refused = new Map<string, RefusedTenant>();
-  const admitted = bindings.filter((binding) => {
-    const tenantId = tenantIdOf(binding);
-    const refusal = refusals.get(tenantId);
-    if (refusal) refused.set(tenantId, { ...refusal, organizationId: binding.organizationId });
-    return !refusal;
-  });
-  return { admitted, refused };
-};
-
 /** How a person signed in, which their tenants' sign-in policies judge, and whether they act as system admin. */
-interface UserAdmission {
+export interface UserAdmission {
   person: Pick<UserActor, 'id' | 'authStrategy' | 'connectionId'>;
   isSystemAdmin: boolean;
 }
 
 /**
- * Why the tenant refuses this sign-in now: its status or end (`statusRefusal`), then its sign-in policy
- * (`refusingConnection`), which exempts a system admin.
+ * Why the tenant admits no binding of the actor now, or null while it admits them: it serves no one by its status or
+ * end (`statusRefusal`), or its sign-in policy refuses the person's sign-in (`refusingConnection`), which exempts a
+ * system admin.
+ * @param signIn - Left out for a service account and before a session exists: no sign-in policy judges those.
+ * @returns The refusal, with the connection to sign in through when the sign-in policy is what refuses.
  */
-export const userTenantRefusal = async (
+export const admissionRefusal = async (
   ctx: DbContext,
-  { person, isSystemAdmin }: UserAdmission,
   tenant: TenantModel | undefined,
-): Promise<TenantRefusal | null> => {
-  const status = statusRefusal(tenant);
-  if (status || !tenant || isSystemAdmin) return status;
-  const connection = await refusingConnection(ctx, person, tenant);
-  return connection ? { reason: 'sso_required', connectionId: connection.id } : null;
+  signIn?: UserAdmission,
+): Promise<{ connectionId?: string } | null> => {
+  if (statusRefusal(tenant) || !tenant) return {};
+  const connection = signIn && !signIn.isSystemAdmin ? await refusingConnection(ctx, signIn.person, tenant) : undefined;
+  return connection ? { connectionId: connection.id } : null;
+};
+
+/** The bindings whose tenant admits the actor now ({@link admissionRefusal}), asked once per tenant. */
+const admitByTenant = async <B>(ctx: DbContext, bindings: B[], tenantIdOf: (binding: B) => string, signIn?: UserAdmission): Promise<B[]> => {
+  const tenantIds = [...new Set(bindings.map(tenantIdOf))];
+  const refusals = new Map(await Promise.all(tenantIds.map(async (id) => [id, await admissionRefusal(ctx, await loadTenant(id), signIn)] as const)));
+  return bindings.filter((binding) => !refusals.get(tenantIdOf(binding)));
 };
 
 /**
- * Splits a person's memberships by whether their tenant serves this sign-in now (`userTenantRefusal`). The guards admit
- * a request with it, and the stream checks its registration against it again.
+ * A person's memberships in the tenants that admit this sign-in now ({@link admissionRefusal}). The guards admit a
+ * request with it, and the stream checks its registration against it again.
  */
-export const admitUserMemberships = <B extends { tenantId: string; organizationId: string }>(ctx: DbContext, admission: UserAdmission, held: B[]) =>
-  admitByTenant(
-    held,
-    ({ tenantId }) => tenantId,
-    (tenant) => userTenantRefusal(ctx, admission, tenant),
-  );
+export const admitUserMemberships = <B extends { tenantId: string }>(ctx: DbContext, signIn: UserAdmission, held: B[]): Promise<B[]> =>
+  admitByTenant(ctx, held, ({ tenantId }) => tenantId, signIn);
 
 /** The memberships a session holds: an embedded (`lti`) session only those in its connection's tenant, whatever else the account belongs to. */
 export const sessionMemberships = <B extends { tenantId: string }>(
@@ -66,22 +53,15 @@ export const sessionMemberships = <B extends { tenantId: string }>(
 
 /**
  * Sets a person's actor with the memberships `admitUserMemberships` admits: `memberships` and `actor.bindings` hold the
- * same rows, and `refusedTenants` names each other tenant with why. Runs after the guard set `db` and `isSystemAdmin`.
+ * same rows, and the request knows nothing of a tenant that refuses it. Runs after the guard set `db` and `isSystemAdmin`.
  */
 export const setAdmittedUserActor = async (ctx: Context<Env>, actor: UserActor, held: Env['Variables']['memberships']): Promise<void> => {
-  const { admitted, refused } = await admitUserMemberships(ctx, { person: actor, isSystemAdmin: ctx.var.isSystemAdmin }, held);
+  const admitted = await admitUserMemberships(ctx, { person: actor, isSystemAdmin: ctx.var.isSystemAdmin }, held);
   ctx.set('memberships', admitted);
   ctx.set('actor', { ...actor, bindings: admitted });
-  ctx.set('refusedTenants', refused);
 };
 
 /** Sets a service account's actor with its stored bindings, all in its own tenant: none while that tenant serves no one. */
 export const setAdmittedServiceActor = async (ctx: Context<Env>, actor: ServiceActor): Promise<void> => {
-  const { admitted, refused } = await admitByTenant(
-    actor.bindings,
-    () => actor.tenantId,
-    async (tenant) => statusRefusal(tenant),
-  );
-  ctx.set('actor', { ...actor, bindings: admitted });
-  ctx.set('refusedTenants', refused);
+  ctx.set('actor', { ...actor, bindings: await admitByTenant(ctx, actor.bindings, () => actor.tenantId) });
 };

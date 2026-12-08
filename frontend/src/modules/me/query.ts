@@ -6,7 +6,6 @@ import type {
   DeleteConnectedAppData,
   DeleteConnectedAppResponse,
   DeleteMeResponse,
-  ListMyMembershipsResponse,
   UpdateMeData,
   User,
 } from 'sdk';
@@ -91,16 +90,7 @@ export const applyUpdatedSelf = (updatedUser: User) => {
 export const myMembershipsQueryOptions = () =>
   queryOptions({
     queryKey: meKeys.memberships,
-    queryFn: async (): Promise<ListMyMembershipsResponse> => {
-      // Every page carries the tenants that refuse this sign-in, which the menu offers a way in to
-      let refusedTenants: ListMyMembershipsResponse['refusedTenants'] = [];
-      const memberships = await fetchAllPages(async (page) => {
-        const answer = await listMyMemberships({ query: page });
-        refusedTenants = answer.refusedTenants;
-        return answer;
-      }, syncChunkSize);
-      return { ...memberships, refusedTenants };
-    },
+    queryFn: () => fetchAllPages((page) => listMyMemberships({ query: page }), syncChunkSize),
     staleTime: Number.POSITIVE_INFINITY,
   });
 

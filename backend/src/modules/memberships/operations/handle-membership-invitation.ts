@@ -2,6 +2,7 @@ import { hierarchy } from 'shared';
 import type { DbContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteInvitationTokens } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -17,7 +18,7 @@ import { clearBroughtAlong, lockMembershipsOfUsers } from '#/modules/memberships
 import { findLapsedInvitations, invitationSenderId } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { statusRefusal, tenantRefusalError } from '#/modules/tenants/tenant-serving';
+import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
 import { isJoinArchived } from '#/permissions/archive';
 import { channelBaseSchema } from '#/schemas/entity-base';
@@ -26,7 +27,7 @@ import { pick } from '#/utils/pick';
 
 /** What answering an invitation reads of the user's request; a sign-in builds it before the user has a session. */
 export type InvitationAnswerContext = {
-  var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'refusedTenants'>>;
+  var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'session' | 'isSystemAdmin'>>;
 };
 
 interface HandleMembershipInvitationOpts {
@@ -129,7 +130,9 @@ export async function handleMembershipInvitationOp(
   if (!invitation) throw notFound(invitationId);
 
   if (acceptOrDecline === 'accept') {
-    const refusal = statusRefusal(await loadTenant(invitation.tenantId)) ?? ctx.var.refusedTenants?.get(invitation.tenantId);
+    const { session, isSystemAdmin = false } = ctx.var;
+    const signIn = session && { person: { id: userId, authStrategy: session.authStrategy, connectionId: session.connectionId }, isSystemAdmin };
+    const refusal = await admissionRefusal(ctx, await loadTenant(invitation.tenantId), signIn);
     if (refusal) throw tenantRefusalError(refusal);
 
     if (await acceptInvitation(ctx, invitation, lookup, viaToken)) {

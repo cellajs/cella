@@ -2966,15 +2966,6 @@ export const zListMyMembershipsResponse = z.object({
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
   positionLost: z.literal(true).optional(),
-  refusedTenants: z.array(
-    z.object({
-      tenantId: z.string(),
-      organizationId: z.string(),
-      reason: z.enum(['sso_required']),
-      connectionId: z.string(),
-      entryPath: z.string(),
-    }),
-  ),
 });
 
 export const zListConnectedAppsQuery = z.object({

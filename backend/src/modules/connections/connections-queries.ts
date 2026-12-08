@@ -220,13 +220,23 @@ export const findSsoConnectionByTenant = async (ctx: DbContext, { tenantId }: { 
   return row;
 };
 
-/** The active SSO connections of these tenants: the institutions a member could connect their account to. */
-export const findActiveSsoConnectionsByTenants = async (ctx: DbContext, { tenantIds }: { tenantIds: string[] }) => {
-  if (!tenantIds.length) return [];
+/**
+ * The active SSO connections of tenants that serve, among these tenants' and these connections: the institutions a
+ * member could connect their account to, and those an identity of theirs came through.
+ */
+export const findInstitutionConnections = async (ctx: DbContext, { tenantIds, connectionIds }: { tenantIds: string[]; connectionIds: string[] }) => {
+  if (!tenantIds.length && !connectionIds.length) return [];
   return ctx.var.db
     .select()
     .from(connectionsTable)
-    .where(and(inArray(connectionsTable.tenantId, tenantIds), eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active')));
+    .where(
+      and(
+        eq(connectionsTable.kind, 'sso'),
+        eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.tenantId),
+        or(inArray(connectionsTable.tenantId, tenantIds), inArray(connectionsTable.id, connectionIds)),
+      ),
+    );
 };
 
 /** The federations with at least one active connection of a tenant that serves: the generic entrance shows a button per federation. */

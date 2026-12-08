@@ -6,6 +6,7 @@ import { assumeMembersReadPeople } from '../members-read-people';
 const suffix = () => nanoid(6).toLowerCase();
 
 import {
+  acceptInvitation,
   catchUpMyStream,
   getAuthHealth,
   getMyAuth,
@@ -214,7 +215,7 @@ describe("the tenant's sign-in policy", async () => {
     await expectClosedWith(stream, 'access_changed');
   });
 
-  it('offers a session the policy refuses only the way in to the tenant on its memberships list', async () => {
+  it("must not list the tenant's memberships to a session the policy refuses, which still reads its institution on the account page", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
@@ -222,23 +223,35 @@ describe("the tenant's sign-in policy", async () => {
     const listed = async (session: Parameters<typeof createTestSession>[1]) =>
       (await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } })).data;
 
-    expect(await listed({ authStrategy: 'passkey' })).toMatchObject({
-      results: [],
-      refusedTenants: [
-        {
-          tenantId: organization.tenantId,
-          organizationId: organization.id,
-          reason: 'sso_required',
-          connectionId: connection.id,
-          entryPath: `/auth/sso/${connection.id}`,
-        },
-      ],
-    });
+    expect(await listed({ authStrategy: 'passkey' })).toMatchObject({ results: [], totalSize: 0 });
     // Positive control: through the tenant's own connection.
     expect(await listed({ authStrategy: 'surfconext', connectionId: connection.id })).toMatchObject({
       results: [{ organizationId: organization.id }],
-      refusedTenants: [],
     });
+
+    const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authStrategy: 'passkey' }) } });
+    const institutions = (account.data as { institutions: { connectionId: string }[] }).institutions;
+    expect(institutions.map(({ connectionId }) => connectionId)).toEqual([connection.id]);
+  });
+
+  it('must not seat a person by an invitation while the policy refuses their sign-in', async () => {
+    const { organization, connection } = await seed({}, ['surfconext']);
+    const email = `invitee-${suffix()}@hu.nl`;
+    const invitee = await createTestUser(email);
+    await linkIdentity(invitee, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
+    const { inactiveMembership } = await createInvitation({ organization, email, boundTo: invitee.id });
+
+    const accept = async (session: Parameters<typeof createTestSession>[1]) =>
+      call(acceptInvitation, {
+        path: { invitationId: inactiveMembership.id },
+        headers: { ...defaultHeaders, Cookie: await createTestSession(invitee, session) },
+      });
+
+    const refused = await accept({ authStrategy: 'passkey' });
+    await expectRefusal(refused, 403, 'sso_required');
+    expect(refused.error).toMatchObject({ connectionId: connection.id });
+    // Positive control: through the tenant's own connection.
+    expect((await accept({ authStrategy: 'surfconext', connectionId: connection.id })).response.status).toBe(200);
   });
 
   it('mails no magic link to an address the institution proved while the tenant excludes magic links', async () => {
@@ -309,7 +322,7 @@ describe("the tenant's sign-in policy", async () => {
     expect(signedIn.response.status).toBe(302);
     browser.absorb(signedIn.response);
     const { data } = await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: browser.header() } });
-    expect(data).toMatchObject({ results: [{ organizationId: other.id }], refusedTenants: [], totalSize: 1 });
+    expect(data).toMatchObject({ results: [{ organizationId: other.id }], totalSize: 1 });
   });
 });
 

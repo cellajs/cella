@@ -11,7 +11,6 @@ import { revokeConnectedAppOp } from '#/modules/me/operations/revoke-connected-a
 import { updateMeOp } from '#/modules/me/operations/update-me';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { handleMembershipInvitationOp } from '#/modules/memberships/operations/handle-membership-invitation';
-import { ssoEntryPath } from '#/modules/tenants/tenant-serving';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { readListPage, windowOf } from '#/utils/list-page';
 import { log } from '#/utils/logger';
@@ -57,21 +56,7 @@ app.openapi(meRoutes.getUploadToken, async (ctx) => {
 
 app.openapi(meRoutes.listMyMemberships, async (ctx) => {
   const memberships = ctx.var.memberships.map(toMembershipBase);
-  // The way in to a tenant whose sign-in policy refuses the session; a tenant that serves no one shows nowhere.
-  const refusedTenants = [...ctx.var.refusedTenants].flatMap(([tenantId, refused]) =>
-    refused.reason === 'sso_required'
-      ? [
-          {
-            tenantId,
-            organizationId: refused.organizationId,
-            reason: refused.reason,
-            connectionId: refused.connectionId,
-            entryPath: ssoEntryPath(refused.connectionId),
-          },
-        ]
-      : [],
-  );
-  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => ({ ...windowOf(memberships, page), refusedTenants })), 200);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(memberships, page)), 200);
 });
 
 app.openapi(meRoutes.listConnectedApps, async (ctx) => {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
+import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
 import { setAdmittedServiceActor, setAdmittedUserActor } from './admitted-bindings';
 import { clearTenantCache, setTenantCache } from './tenant-cache';
@@ -10,6 +11,8 @@ import { thrownBy } from './tests/thrown-by';
 vi.mock('#/modules/organization/organization-queries', () => ({ countOrganizationsByTenant: vi.fn() }));
 // The sign-in policy binds a user who holds an identity through the tenant's connection.
 vi.mock('#/modules/connections/connections-queries', () => ({ findUserSsoConnection: vi.fn() }));
+// A sign-in the policy refuses learns the way in only while it holds a membership in the tenant.
+vi.mock('#/modules/memberships/memberships-queries', () => ({ holdsMembershipInTenant: vi.fn() }));
 
 // The tenant row is served from the cache; a miss would reach the prepared lookup, which these cases never do.
 const testTenantId = 'tenant1';
@@ -72,6 +75,7 @@ describe('tenantGuard', () => {
     vi.mocked(findUserSsoConnection)
       .mockReset()
       .mockResolvedValue(undefined as never);
+    vi.mocked(holdsMembershipInTenant).mockReset().mockResolvedValue(true);
   });
 
   describe('sign-in policy (tenants.authStrategies)', () => {
@@ -93,6 +97,12 @@ describe('tenantGuard', () => {
 
       // A token minted before the claim existed carries no method: refused the same way.
       expect((await runExpectingError(await mockCtx({ actor: member(null), tenantId: testTenantId }))).type).toBe('sso_required');
+
+      // An identity without a membership learns nothing of the tenant's policy.
+      vi.mocked(holdsMembershipInTenant).mockResolvedValue(false);
+      const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authStrategy: 'magic' }, tenantId: testTenantId }));
+      expect(former.type).toBe('forbidden');
+      expect(former.meta).toEqual({ resource: 'tenant' });
     });
 
     it('admits an allowed method without a lookup, a federation sign-in through the connection, an external without an identity, a system admin as themselves or as a user, and every tenant without a policy', async () => {
@@ -151,11 +161,11 @@ describe('tenantGuard', () => {
     expect(error.status).toBe(403);
   });
 
-  it('refuses an inactive tenant, naming its status only to an actor with a foothold, and a missing tenant id', async () => {
+  it('refuses an inactive tenant alike for a member and an outsider, and a missing tenant id', async () => {
     setTenantCache(testTenantId, tenantRow('suspended'));
     const member = await runExpectingError(await mockCtx({ actor: user([membership(testTenantId)]), tenantId: testTenantId }));
     expect(member.status).toBe(403);
-    expect(member.meta).toEqual({ resource: 'tenant', tenantStatus: 'suspended' });
+    expect(member.meta).toEqual({ resource: 'tenant' });
 
     const outsider = await runExpectingError(await mockCtx({ actor: user([membership(otherTenantId)]), tenantId: testTenantId }));
     expect(outsider.status).toBe(403);

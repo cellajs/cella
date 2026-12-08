@@ -1,10 +1,10 @@
 import type { Context } from 'hono';
 import type { Actor, Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
-import { userTenantRefusal } from '#/middlewares/guard/admitted-bindings';
+import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
 import { stepUpRequired } from '#/modules/auth/core';
+import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
@@ -23,12 +23,19 @@ const holdsUnboundFoothold = async (ctx: Context<Env>, actor: Actor, tenant: Ten
 };
 
 /**
+ * A membership in the tenant that this sign-in is not admitted with, read on the refusal path alone. An embedded
+ * session's one tenant is its connection's: it learns of no other.
+ */
+const holdsRefusedMembership = async (ctx: Context<Env>, actor: Actor, tenant: TenantModel): Promise<boolean> =>
+  actor.kind === 'user' && actor.authStrategy !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
+
+/**
  * Resolves the URL's tenant and checks the actor may act in it: a binding there that the tenant admits now, which the
- * guard that set the actor decided (`setAdmittedUserActor`), or an unbound foothold ({@link holdsUnboundFoothold}). A
- * missing tenant, one the actor holds no foothold in and an inactive one without a foothold get one identical 403,
- * which says only "not yours": a tenant id is no secret. Why a tenant refuses shows only past that check
- * (`refusedTenants`). A system admin whose role `userGuard` withheld is asked to step up there. Sets the tenant
- * context; orgGuard resolves organizations.
+ * guard that set the actor decided (`setAdmittedUserActor`), or an unbound foothold ({@link holdsUnboundFoothold}) the
+ * tenant admits (`admissionRefusal`). A missing tenant, one the actor holds no foothold in and one that serves no one
+ * get one identical 403, which says only "not yours": a tenant id is no secret. Only the sign-in policy names its way
+ * in, to a person who holds a foothold or a membership there. A system admin whose role `userGuard` withheld is asked
+ * to step up. Sets the tenant context; orgGuard resolves organizations.
  */
 export const tenantGuard = xMiddleware(
   {
@@ -49,20 +56,20 @@ export const tenantGuard = xMiddleware(
     // A service actor's tenant comes from its key, never from the URL: the two must agree, checked before any lookup
     // so a key learns nothing about other tenants.
     const serviceOfOtherTenant = actor.kind === 'service' && actor.tenantId !== tenantId;
-    if (serviceOfOtherTenant) throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant' } });
+    if (serviceOfOtherTenant) throw tenantRefusalError();
 
+    const notYours = () => (ctx.var.withheldSystemRole ? stepUpRequired(ctx.var.withheldSystemRole) : tenantRefusalError());
     const tenant = await loadTenant(tenantId);
+    if (!tenant) throw notYours();
+
     const bound = actor.bindings.length > 0 && (actor.kind === 'service' || actor.bindings.some((binding) => binding.tenantId === tenantId));
-    const refused = ctx.var.refusedTenants.get(tenantId);
-    if (!tenant || !(bound || refused || (await holdsUnboundFoothold(ctx, actor, tenant)))) {
-      if (ctx.var.withheldSystemRole) throw stepUpRequired(ctx.var.withheldSystemRole);
-      throw new AppError(403, 'forbidden', 'warn', { meta: { resource: 'tenant' } });
+    if (!bound) {
+      const signIn = actor.kind === 'user' ? { person: actor, isSystemAdmin: ctx.var.isSystemAdmin } : undefined;
+      const refusal = await admissionRefusal(ctx, tenant, signIn);
+      const unbound = await holdsUnboundFoothold(ctx, actor, tenant);
+      if (refusal?.connectionId && (unbound || (await holdsRefusedMembership(ctx, actor, tenant)))) throw tenantRefusalError(refusal);
+      if (refusal || !unbound) throw notYours();
     }
-    // An unbound foothold is a person's alone (`holdsUnboundFoothold`).
-    const refusal =
-      refused ??
-      (bound || actor.kind !== 'user' ? null : await userTenantRefusal(ctx, { person: actor, isSystemAdmin: ctx.var.isSystemAdmin }, tenant));
-    if (refusal) throw tenantRefusalError(refusal);
 
     ctx.set('tenantId', tenantId);
     ctx.set('tenant', tenant);
