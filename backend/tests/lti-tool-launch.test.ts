@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { decodeJwt, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { nanoid } from 'nanoid';
 import { deleteLtiConnection, getMe, getOrganization, inviteMembers, listMyMemberships } from 'sdk';
-import { appConfig, buildPolicyIndex, hierarchy, policyMatrix } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -32,6 +32,7 @@ import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { administersNothing } from '#/permissions/federation-roles';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import {
   authCookie,
@@ -74,10 +75,8 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
 setTestConfig({ enabledAuthStrategies: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
 
-/** The organization role of a person whose context role is the top one: the highest that may not update the organization. */
-const topLtiOrganizationRole = hierarchy
-  .getRoles('organization')
-  .find((role) => buildPolicyIndex(policyMatrix, 'organization').get(`organization:${role}`)?.update !== 1);
+/** The organization role of a person whose context role is the top one: the highest that administers nothing. */
+const topLtiOrganizationRole = hierarchy.getRoles('organization').find((role) => administersNothing('organization', role));
 
 describe('LTI launch at the app as an LTI tool', async () => {
   const call = await createAppClient();
@@ -381,10 +380,11 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await expectRefusalPage(replay, 401, 'lti-nonce_not_found');
   });
 
-  // Contract: the template's role mapping as a platform's launch meets it: a context role admits. Attack: an institution
+  // Contract: the template's role mapping as a platform's launch meets it: a context role admits. Attack: an Instructor,
+  // whom the mapping gives the most privileged role, administers nothing of the organization. An institution
   // Administrator without a context role, as Canvas sends anyone who administers any of its accounts, is refused like
   // anyone else without one, and creates no account.
-  it('admits a context role at the least privileged role, and refuses institution roles alone and no roles', async () => {
+  it('admits a Learner at the least privileged role and an Instructor at the highest that administers nothing, and refuses institution roles alone and no roles', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const roleOf = async (sub: string) => {
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, sub));
@@ -393,6 +393,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     expect((await launch(connected, { sub: 'lms-learner', [ltiClaims.roles]: [lisContextRoles.learner] })).response.status).toBe(303);
     expect(await roleOf('lms-learner')).toBe(hierarchy.getLeastPrivilegedRole('organization'));
+    expect((await launch(connected, { sub: 'lms-teacher', [ltiClaims.roles]: [lisContextRoles.instructor] })).response.status).toBe(303);
+    expect(await roleOf('lms-teacher')).toBe(topLtiOrganizationRole);
     for (const [sub, roles] of [
       ['lms-admin', [lisInstitutionRoles.administrator]],
       ['lms-staff', [lisInstitutionRoles.staff]],

@@ -1,12 +1,9 @@
 import {
   buildPolicyIndex,
-  buildSubjectFromEntity,
   type ChannelEntityType,
-  checkAccess,
   type EntityHierarchy,
   type EntityType,
   hierarchy,
-  type OrganizationRole,
   type PolicyMatrix,
   policyMatrix,
   type RestrictionCap,
@@ -26,7 +23,7 @@ import { insertMemberships } from '#/modules/memberships/operations/insert-membe
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findIdentityBySubject, lockIdentityKey, updateIdentity } from '#/modules/user/identities-queries';
-import { accessFrom, membershipActorVars } from '#/permissions/access';
+import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 /**
@@ -152,22 +149,6 @@ export const ltiRoleIn = (channelType: ChannelEntityType, facts: Omit<LtiRoleFac
   return hierarchy.getLeastPrivilegedRole(channelType);
 };
 
-/** Whether an organization membership at `role` may update the organization, as the permission engine judges the role alone. */
-export const mayUpdateOrganization = (organization: OrganizationModel, userId: string, role: OrganizationRole) =>
-  checkAccess(
-    accessFrom({
-      var: membershipActorVars(userId, [{ channelType: 'organization', channelId: organization.id, organizationId: organization.id, role }]),
-    }),
-    'update',
-    buildSubjectFromEntity('organization', organization),
-  ).allowed;
-
-/** The organization role a person gets for `role`: the highest at or below it that may not update the organization. */
-const belowOrganizationUpdate = (organization: OrganizationModel, userId: UserId, role: string): OrganizationRole => {
-  const atOrBelow = hierarchy.getRoles('organization').filter((candidate) => !hierarchy.outranks('organization', candidate, role));
-  return atOrBelow.find((candidate) => !mayUpdateOrganization(organization, userId, candidate)) ?? hierarchy.getLeastPrivilegedRole('organization');
-};
-
 interface ApplyLtiRoleOpts {
   organization: OrganizationModel;
   /** The context's row: it records the memberships it gives (`recordLtiContextMemberships`). */
@@ -187,14 +168,14 @@ interface ApplyLtiRoleOpts {
  * Gives a person the role a launch or an import maps them to in the context's channel, and records the seat and the
  * channel's membership as the context's where it made them or a context recorded them. A parent membership the
  * channel's brings along gets no record. A role in a channel below the organization follows the platform up and down.
- * An organization role only goes up, and never to one that may update the organization (`belowOrganizationUpdate`): a
- * platform's administrator administers the platform, not this organization. A person without a seat is seated first
- * at such a role: the channel's membership then brings along no organization membership above it.
+ * An organization role only goes up, and never to one that administers anything (`capFederationRole`): a platform's
+ * administrator administers the platform, not this organization. A person without a seat is seated first at such a
+ * role: the channel's membership then brings along no organization membership above it. The menu parent's membership
+ * it brings along is lowered the same way: a context gives its own channel to manage, and none above it.
  */
 export const applyLtiRole = async (ctx: DbContext, { organization, contextId, listed, channel, userId, seat, role, by }: ApplyLtiRoleOpts) => {
-  const organizationRole = belowOrganizationUpdate(
-    organization,
-    userId,
+  const organizationRole = capFederationRole(
+    'organization',
     channel.entityType === 'organization' ? role : resolveOrganizationMembershipRole(channel.entityType, role),
   );
   const admissions: LtiAdmission[] = [];
@@ -210,7 +191,7 @@ export const applyLtiRole = async (ctx: DbContext, { organization, contextId, li
   if (channel.entityType !== 'organization') {
     const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [userId], channelId: channel.id });
     if (!membership) {
-      const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by }] });
+      const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by, capBroughtAlong: capFederationRole }] });
       admissions.push({ id: made.id, created: true });
     } else {
       if (membership.role !== role) await updateMembershipRole(ctx, { id: membership.id, role, by });

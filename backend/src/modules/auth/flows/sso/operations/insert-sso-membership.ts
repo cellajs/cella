@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import type { OrganizationRole } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims.app';
@@ -7,6 +8,7 @@ import { hasFreeSeats } from '#/modules/memberships/operations/organization-seat
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
+import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 type InsertSsoMembershipOpts = Pick<SsoSignInFacts, 'federation' | 'connection' | 'claims'> & {
@@ -17,8 +19,9 @@ type InsertSsoMembershipOpts = Pick<SsoSignInFacts, 'federation' | 'connection' 
 
 /**
  * The membership an institution sign-in grants in its tenant's organization, with the role `roleFromClaims` gives for
- * every verified claim of the sign-in, when the tenant's member limit leaves a seat (`hasFreeSeats`). Without one the
- * user signs in with no membership. The caller decides whether the user gets one, in its own transaction.
+ * every verified claim of the sign-in, lowered by `capFederationRole`, when the tenant's member limit leaves a seat
+ * (`hasFreeSeats`). Without one the user signs in with no membership. The caller decides whether the user gets one, in
+ * its own transaction.
  */
 export const insertSsoMembership = async (ctx: DbContext, { userId, organization, federation, connection, claims }: InsertSsoMembershipOpts) => {
   const { tenantId } = organization;
@@ -29,6 +32,7 @@ export const insertSsoMembership = async (ctx: DbContext, { userId, organization
     return;
   }
 
-  const role = roleFromClaims({ federation: federation.key, connection, claims });
-  await insertMemberships(ctx, { items: [{ userId, role, entity: organization, createdBy: userId }] });
+  // Typed: an app's mapping that answers a role of another channel type fails the typecheck.
+  const asked: OrganizationRole = roleFromClaims({ federation: federation.key, connection, claims });
+  await insertMemberships(ctx, { items: [{ userId, role: capFederationRole('organization', asked), entity: organization, createdBy: userId }] });
 };

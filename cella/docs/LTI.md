@@ -184,7 +184,7 @@ The mapping also decides who sets a context up: whoever it gives a role that may
 
 The mapping gets the roles as the platform sent them. Canvas sends the institution role Administrator to anyone who administers one of its accounts, with no context role where they are not enrolled. You may answer such roles yourself.
 
-A person a context admits also becomes a member of the organization, at the organization role their role in the context's channel gives there. When that role may update the organization, as the permission engine decides, they get the highest role below it that may not.
+A person a context admits also becomes a member of the organization, at the organization role their role in the context's channel gives there. When that role administers anything, they get the highest role below it that administers nothing, and so does the membership the channel brings along under the menu ([Federations](./PERMISSIONS.md#the-policy-consulted)).
 
 A launch in a context below the organization opens that context's channel, and no other channel or person of the organization. The backend does not start with the `lti` sign-in method on while the organization role such a channel's roles bring along is elevated or grants anything on people or on the channels below ([What members see](./PERMISSIONS.md#what-members-see)).
 
@@ -247,7 +247,7 @@ The platform decides who is in a context. A person you remove in your app is add
 
 Say a student leaves a course on the platform: the next import ends the membership the course gave them in its channel. The app records the memberships a context gives in its own channel and the seat that comes with them, and which of them a list held.
 
-After a read that names an active member, a person an earlier list held loses such a recorded membership once this list leaves them out or names them Inactive. Their seat in the organization goes too, when LTI gave it, nothing else holds them there and its role may not update the organization. Their account stays, and a later launch or import admits them again.
+After a read that names an active member, a person an earlier list held loses such a recorded membership once this list leaves them out or names them Inactive. Their seat in the organization goes too, when LTI gave it, nothing else holds them there and its role administers nothing. Their account stays, and a later launch or import admits them again.
 
 An import never ends these memberships, which an admin removes:
 

@@ -32,6 +32,8 @@ interface InsertMultipleProps<T> {
   createdBy: ActorId;
   /** Extra columns to set on the target membership row, such as an app's own. */
   extraFields?: Partial<InsertMembershipModel>;
+  /** Lowers the role of each membership the target brings along, for a write no inviter's rank checks: a federation's (`capFederationRole`). */
+  capBroughtAlong?: (channelType: string, role: string) => MembershipModel['role'];
 }
 
 /**
@@ -59,7 +61,7 @@ export const insertMemberships = async <T extends MembershipEntity>(
   // Rows assigned per user in this run, to step the order by orderGap
   const assignedCounts = new Map<string, number>();
 
-  const prepared = items.map(({ userId, role, entity, createdBy, extraFields }) => {
+  const prepared = items.map(({ userId, role, entity, createdBy, extraFields, capBroughtAlong }) => {
     const channelIdColumns = channelIdColumnsOf(entity);
 
     // Order per user: start at the global max and add orderGap per assignment, so a user's first membership takes `defaultOrder`.
@@ -72,12 +74,12 @@ export const insertMemberships = async <T extends MembershipEntity>(
 
     const baseMembership = { userId, role, createdBy, displayOrder: nextOrder } as const;
 
-    return { channelIdColumns, baseMembership, entity, extraFields };
+    return { channelIdColumns, baseMembership, entity, extraFields, capBroughtAlong };
   });
 
   // The memberships each new one brings along, inserted when missing. A parent row keeps the target's id columns other
   // than the target's own; the organization row only the organization's.
-  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity }) => {
+  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, capBroughtAlong }) => {
     const { [appConfig.entityIdColumnKeys[entity.entityType]]: _, ...parentIdColumns } = channelIdColumns;
     return membershipsBroughtAlong(entity, baseMembership.role, findMenuParent(entity.entityType)).map(
       ({ channelType, channelId, role }): InsertMembershipModel => ({
@@ -85,7 +87,7 @@ export const insertMemberships = async <T extends MembershipEntity>(
         ...(channelType === 'organization' ? {} : parentIdColumns),
         organizationId: channelIdColumns.organizationId,
         tenantId: entity.tenantId,
-        role,
+        role: capBroughtAlong ? capBroughtAlong(channelType, role) : role,
         channelType,
         channelId,
       }),

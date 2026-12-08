@@ -1,17 +1,17 @@
-import { hierarchy, type OrganizationRole } from 'shared';
+import { hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import type { LtiMember } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import type { LtiContextModel } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextPeopleBefore, releaseLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
-import { mayUpdateOrganization } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { holdConnection } from '#/modules/connections/connections-queries';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteLoneOrganizationMembership, deleteMembershipsByIds } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { lockIdentityKey } from '#/modules/user/identities-queries';
+import { administersNothing } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
@@ -27,12 +27,11 @@ interface ListedContext {
 type Person = { userId: string; subject: string };
 
 const organizationRoles: readonly string[] = hierarchy.getRoles('organization');
-const isOrganizationRole = (role: string): role is OrganizationRole => organizationRoles.includes(role);
 
 /**
  * Ends what only the context gave one person after a list of it held them, under the lock a launch and an import of
- * them take. The seat goes too when the person holds nothing else in the organization and its role may not update the
- * organization: only the app gives such a role. A seat that stays keeps its record, and a later import tries again.
+ * them take. The seat goes too when the person holds nothing else in the organization and its role administers nothing:
+ * only the app gives another role. A seat that stays keeps its record, and a later import tries again.
  * @returns The ids of the memberships that ended, empty for none; `connection_gone` once the connection was deleted,
  *   with nothing written.
  */
@@ -45,7 +44,7 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
   const deleted = await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { rows: below });
   const ended = deleted.map(({ id }) => id);
   const seat = ending.find(({ channelType }) => channelType === 'organization');
-  if (seat && isOrganizationRole(seat.role) && !mayUpdateOrganization(organization, person.userId, seat.role)) {
+  if (seat && organizationRoles.includes(seat.role) && administersNothing('organization', seat.role)) {
     if (await deleteLoneOrganizationMembership(ctx, { id: seat.id, role: seat.role })) ended.push(seat.id);
   }
   if (ended.length) log.info('LTI memberships ended', { contextId: context.id, userId: person.userId, count: ended.length });

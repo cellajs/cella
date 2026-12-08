@@ -31,7 +31,7 @@ With `jitProvisioning` the account becomes a member of the tenant's organization
 
 ## The membership role
 
-You decide the role of a membership an institution sign-in grants, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
+You decide the role of a membership an institution sign-in grants, in `backend/src/modules/auth/flows/sso/role-from-claims.app.ts`. This pinned file maps institution claims, such as `eduperson_affiliation`, to your app's organization roles. A role that administers anything gives the highest below it that administers nothing ([Federations](../PERMISSIONS.md#the-policy-consulted)). As shipped, it gives the organization's least privileged role; the organization's `defaultRole` only preselects a form. It is asked once, when the membership is created. Later sign-ins never change a role.
 
 ## An existing account
 

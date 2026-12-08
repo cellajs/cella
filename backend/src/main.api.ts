@@ -15,6 +15,7 @@ import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
 import { assertBroughtAlongRolesOpenNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { closeChangeBundles } from '#/modules/entities/stream/change-bundles';
+import { assertLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { baseApp as app } from '#/routes';
 import { timestamp } from '#/utils/console';
 
@@ -22,6 +23,7 @@ otel.start();
 otel.verifyConnection();
 
 if (isStrategyEnabled('lti')) assertBroughtAlongRolesOpenNothing();
+if (isStrategyEnabled('lti') || isStrategyEnabled('sso')) assertLeastRoleAdministersNothing();
 
 let server: ReturnType<typeof serveApi> | undefined;
 let internalListener: ReturnType<typeof serveInternal> | undefined;
