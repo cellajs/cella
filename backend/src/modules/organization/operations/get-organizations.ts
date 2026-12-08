@@ -3,6 +3,8 @@ import { buildPeopleSubject, checkAccess, hierarchy } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { withActorRefs } from '#/modules/actors/actor-refs';
+import { readChannelCounts } from '#/modules/entities/entities-queries';
+import type { countsAsSeenBy } from '#/modules/entities/helpers/channel-counts';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { membershipBindings, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
@@ -62,10 +64,10 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
     role,
     // The kind filter is for the list across tenants: a member's own list holds whatever they belong to.
     tenantKinds: isSystemAdmin ? (kind.length ? kind : listedTenantKinds()) : undefined,
-    includeCounts,
   });
 
   const access = accessFrom(ctx);
+  const counts = includeCounts ? await readChannelCounts(ctx, entityType, organizations) : null;
   const memberPreviews = includeMembers
     ? await findMemberPreviewsByChannels(ctx, {
         channelType: entityType,
@@ -76,20 +78,19 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
     : null;
 
   const items = organizations.map((org) => {
-    const { counts, ...orgData } = org;
-
-    const included: { membership?: MembershipBaseModel; counts?: typeof counts; members?: UserMinimalBase[] } = {};
+    const included: { membership?: MembershipBaseModel; counts?: ReturnType<typeof countsAsSeenBy>; members?: UserMinimalBase[] } = {};
 
     if (includeMembership) {
       const membership = memberships.find((candidate) => candidate.channelType === entityType && candidate.organizationId === org.id);
       if (membership) included.membership = toMembershipBase(membership);
     }
 
-    if (includeCounts && counts) included.counts = counts;
+    const orgCounts = counts?.get(org.id);
+    if (orgCounts) included.counts = orgCounts;
 
     if (memberPreviews) included.members = memberPreviews.get(org.id) ?? [];
 
-    return { ...orgData, included };
+    return { ...org, included };
   });
 
   return { items: await withActorRefs(ctx, items), total };

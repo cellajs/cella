@@ -6,8 +6,11 @@ import {
   createBundle,
   downloadBundle,
   getBundle,
+  getOrganization,
   type ListBundlesResponse,
   listBundles,
+  listOrganizations,
+  type Organization,
   refreshBundle,
   type StartBundleVolumeData,
   type StartBundleVolumeResponse,
@@ -535,6 +538,29 @@ describe('Bundles', async () => {
 
     // Positive control: its creator downloads it.
     expect((await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(creator) })).response.status).toBe(200);
+  });
+
+  it("must not give a member or another admin the organization's bundle totals and newest stamps", async () => {
+    await create();
+    const counts = async (user: { sessionCookie: string }) => {
+      const query = { include: 'counts' };
+      const read = (await call(getOrganization, { path: path(), query, headers: as(user) })).data as Organization;
+      const list = (await call(listOrganizations, { query, headers: as(user) })).data as { results: Organization[] };
+      return [read.included.counts, list.results.find((row) => row.id === organization.id)?.included.counts];
+    };
+
+    for (const user of [member, otherAdmin]) {
+      for (const seen of await counts(user)) {
+        expect(seen).toBeDefined();
+        expect(seen?.entities).not.toHaveProperty('bundle');
+        expect(seen?.entitiesSelf).not.toHaveProperty('bundle');
+        expect(seen?.activity).not.toHaveProperty('bundle');
+      }
+    }
+
+    // Positive control: once the member's role reads every bundle, both answers count them.
+    Object.assign(buildPolicyIndex(policyMatrix, 'bundle').get(`organization:${memberRole}`) ?? {}, { read: 1 });
+    for (const seen of await counts(member)) expect(seen?.entities).toHaveProperty('bundle');
   });
 
   it('must not let a member create a bundle', async () => {

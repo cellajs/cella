@@ -135,7 +135,7 @@ export const useColumns = () => {
       ...countColumn<OrganizationRow>(`${role}Count`, {
         name: t(`c:${role}`, { count: 2 }),
         icon: role === hierarchy.getMostPrivilegedRole('organization') ? UserRoundShieldIcon : UserRoundIcon,
-        get: (row) => row.included.counts?.membership[role],
+        get: (row) => row.included.counts?.membership?.[role],
       }),
       maxWidth: 140,
     })),

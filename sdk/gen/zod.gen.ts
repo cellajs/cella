@@ -861,29 +861,35 @@ export const zOrganization = z.object({
     membership: zMembershipBase.optional(),
     counts: z
       .object({
-        membership: z.object({
-          admin: z.number(),
-          member: z.number(),
-          pending: z.number(),
-          total: z.number(),
-        }),
+        membership: z
+          .object({
+            admin: z.number(),
+            member: z.number(),
+            pending: z.number(),
+            total: z.number(),
+          })
+          .optional(),
         entities: z.object({
-          attachment: z.number(),
-          bundle: z.number(),
+          attachment: z.number().optional(),
+          bundle: z.number().optional(),
         }),
         entitiesSelf: z.object({
-          attachment: z.number(),
-          bundle: z.number(),
+          attachment: z.number().optional(),
+          bundle: z.number().optional(),
         }),
         activity: z.object({
-          attachment: z.object({
-            created: z.number().nullable(),
-            updated: z.number().nullable(),
-          }),
-          bundle: z.object({
-            created: z.number().nullable(),
-            updated: z.number().nullable(),
-          }),
+          attachment: z
+            .object({
+              created: z.number().nullable(),
+              updated: z.number().nullable(),
+            })
+            .optional(),
+          bundle: z
+            .object({
+              created: z.number().nullable(),
+              updated: z.number().nullable(),
+            })
+            .optional(),
         }),
       })
       .optional(),
@@ -3180,10 +3186,10 @@ export const zListMembersResponse = z.object({
           .object({
             memberships: z.record(z.string(), z.unknown()),
             products: z.object({
-              attachment: z.number(),
+              attachment: z.number().optional(),
             }),
             activity: z.object({
-              attachment: z.number().nullable(),
+              attachment: z.number().nullish(),
             }),
           })
           .optional(),
@@ -3470,29 +3476,35 @@ export const zBatchCreateOrganizationsResponse = z.object({
             membership: zMembershipBase,
             counts: z
               .object({
-                membership: z.object({
-                  admin: z.number(),
-                  member: z.number(),
-                  pending: z.number(),
-                  total: z.number(),
-                }),
+                membership: z
+                  .object({
+                    admin: z.number(),
+                    member: z.number(),
+                    pending: z.number(),
+                    total: z.number(),
+                  })
+                  .optional(),
                 entities: z.object({
-                  attachment: z.number(),
-                  bundle: z.number(),
+                  attachment: z.number().optional(),
+                  bundle: z.number().optional(),
                 }),
                 entitiesSelf: z.object({
-                  attachment: z.number(),
-                  bundle: z.number(),
+                  attachment: z.number().optional(),
+                  bundle: z.number().optional(),
                 }),
                 activity: z.object({
-                  attachment: z.object({
-                    created: z.number().nullable(),
-                    updated: z.number().nullable(),
-                  }),
-                  bundle: z.object({
-                    created: z.number().nullable(),
-                    updated: z.number().nullable(),
-                  }),
+                  attachment: z
+                    .object({
+                      created: z.number().nullable(),
+                      updated: z.number().nullable(),
+                    })
+                    .optional(),
+                  bundle: z
+                    .object({
+                      created: z.number().nullable(),
+                      updated: z.number().nullable(),
+                    })
+                    .optional(),
                 }),
               })
               .optional(),

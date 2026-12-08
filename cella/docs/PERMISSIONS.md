@@ -258,7 +258,9 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 When an actor loses access during a Yjs session, the socket closes as its short-lived token expires, and a reconnect is authorized again.
 
-Aggregates such as member counts, newest-post times and organization totals run no row condition. They count every live row of the organization that is bound to no host. If you add an `own` read cell, scope them yourself, or they count rows a viewer cannot list.
+A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that covers its whole subtree with no row condition. Any other reader gets the counts without that type. The per-member stats of a members list follow the same rule. Counters hold every live, published row bound to no host.
+
+An aggregate your app counts in its own query needs the same rule, or it counts rows a viewer cannot list.
 
 ### Guards
 
@@ -326,7 +328,7 @@ The directory and a channel's member list are two reads. A channel's member list
 
 Inviting takes `update` on the channel and the read of its people, and resending an invitation takes `update` on that channel. The invitations show the addresses invited, never the account behind one. An organization member the inviter does not see, because the inviter reads this channel's people but not the directory, gets an invitation they accept, as an address outside the organization does.
 
-Member counts, per role and pending, are not people: whoever reads the channel sees them. The name and avatar of whoever wrote a row a member reads stay visible, whoever it is.
+Member counts, per role and pending, go to whoever reads the channel's people. The name and avatar of whoever wrote a row a member reads stay visible, whoever it is.
 
 If you change what members see, change the privacy statement too: it tells users the same.
 

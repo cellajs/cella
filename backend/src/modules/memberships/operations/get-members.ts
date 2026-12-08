@@ -4,6 +4,7 @@ import { tenantRead } from '#/db/tenant-context';
 import { membershipAsSeenBy } from '#/modules/memberships/helpers/select';
 import { findMembersPaginated } from '#/modules/memberships/memberships-queries';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
+import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { assertReadsPeople } from '#/permissions/visible-people';
@@ -13,7 +14,8 @@ type GetMembersInput = z.infer<typeof memberListQuerySchema>;
 
 /**
  * A page of a channel's members for anyone who may read it and its people, each membership as the caller may see it.
- * `include` adds per-member counts (`counts`) and, for the organization's admins only, each member's MFA switch (`mfa`).
+ * `include` adds per-member counts of what the caller reads whole under the channel (`counts`) and, for the organization's
+ * admins only, each member's MFA switch (`mfa`).
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
 export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { offset, limit }: PageWindow) {
@@ -33,7 +35,8 @@ export async function getMembersOp(ctx: UserContext, input: GetMembersInput, { o
     offset,
     limit,
     organizationId: ctx.var.organization.id,
-    channelId: entity.id,
+    channel: entity,
+    access: accessFrom(ctx),
     includeCounts,
     includeMfa,
   };

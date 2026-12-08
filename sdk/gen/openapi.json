@@ -4541,8 +4541,7 @@
                       "bundle": {
                         "type": "number"
                       }
-                    },
-                    "required": ["attachment", "bundle"]
+                    }
                   },
                   "entitiesSelf": {
                     "type": "object",
@@ -4553,8 +4552,7 @@
                       "bundle": {
                         "type": "number"
                       }
-                    },
-                    "required": ["attachment", "bundle"]
+                    }
                   },
                   "activity": {
                     "type": "object",
@@ -4583,11 +4581,10 @@
                         },
                         "required": ["created", "updated"]
                       }
-                    },
-                    "required": ["attachment", "bundle"]
+                    }
                   }
                 },
-                "required": ["membership", "entities", "entitiesSelf", "activity"]
+                "required": ["entities", "entitiesSelf", "activity"]
               },
               "members": {
                 "type": "array",
@@ -18197,8 +18194,7 @@
                                       "attachment": {
                                         "type": "number"
                                       }
-                                    },
-                                    "required": ["attachment"]
+                                    }
                                   },
                                   "activity": {
                                     "type": "object",
@@ -18206,8 +18202,7 @@
                                       "attachment": {
                                         "type": ["number", "null"]
                                       }
-                                    },
-                                    "required": ["attachment"]
+                                    }
                                   }
                                 },
                                 "required": ["memberships", "products", "activity"]
@@ -19912,8 +19907,7 @@
                                           "bundle": {
                                             "type": "number"
                                           }
-                                        },
-                                        "required": ["attachment", "bundle"]
+                                        }
                                       },
                                       "entitiesSelf": {
                                         "type": "object",
@@ -19924,8 +19918,7 @@
                                           "bundle": {
                                             "type": "number"
                                           }
-                                        },
-                                        "required": ["attachment", "bundle"]
+                                        }
                                       },
                                       "activity": {
                                         "type": "object",
@@ -19954,11 +19947,10 @@
                                             },
                                             "required": ["created", "updated"]
                                           }
-                                        },
-                                        "required": ["attachment", "bundle"]
+                                        }
                                       }
                                     },
-                                    "required": ["membership", "entities", "entitiesSelf", "activity"]
+                                    "required": ["entities", "entitiesSelf", "activity"]
                                   },
                                   "members": {
                                     "type": "array",

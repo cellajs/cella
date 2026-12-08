@@ -8,8 +8,6 @@ import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
-import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import { getChannelCountsSelect } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationFlagsSelect, setupConfigSelect } from '#/modules/organization/helpers/select';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
@@ -128,7 +126,6 @@ interface FindOrganizationsPaginatedOpts extends Pick<z.infer<typeof organizatio
   role?: EntityRole;
   /** Limits the list to organizations of tenants of these kinds; unset lists every kind. */
   tenantKinds?: TenantKind[];
-  includeCounts: boolean;
 }
 
 /**
@@ -137,7 +134,7 @@ interface FindOrganizationsPaginatedOpts extends Pick<z.infer<typeof organizatio
  */
 export const findOrganizationsPaginated = async (ctx: DbContext, opts: FindOrganizationsPaginatedOpts) => {
   const { db } = ctx.var;
-  const { isSystemAdmin, targetUserId, organizationIds, q, sort, order, offset, limit, excludeHidden, role, tenantKinds, includeCounts } = opts;
+  const { isSystemAdmin, targetUserId, organizationIds, q, sort, order, offset, limit, excludeHidden, role, tenantKinds } = opts;
 
   const entityType = 'organization';
 
@@ -177,21 +174,15 @@ export const findOrganizationsPaginated = async (ctx: DbContext, opts: FindOrgan
     tieBreaker: organizationsTable.id,
   });
 
-  const countData = includeCounts ? getChannelCountsSelect(entityType) : null;
   const selectShape = {
     ...servedColumns(organizationsTable),
     organizationFlags: organizationFlagsSelect,
     setupConfig: setupConfigSelect,
-    ...(countData && { counts: countData.countsSelect }),
   } as const;
 
-  let query = isSystemAdmin
+  const query = isSystemAdmin
     ? db.select(selectShape).from(organizationsTable).leftJoin(membershipsTable, membershipOn).$dynamic()
     : db.select(selectShape).from(organizationsTable).innerJoin(membershipsTable, membershipOn).$dynamic();
-
-  if (countData) {
-    query = query.leftJoin(channelCountersTable, sql`${organizationsTable.id}::text = ${channelCountersTable.channelKey}`) as typeof query;
-  }
 
   const itemsQuery = query
     .where(and(...orgWhere))

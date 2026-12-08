@@ -187,23 +187,23 @@ interface ChannelTileMemberCountProps {
   countRole?: EntityRole;
 }
 
-/** Footer part at the end of its line: the member count, and a draft's pending invites. Nothing for a row without counts. */
+/** Footer part at the end of its line: the member count, and a draft's pending invites. Nothing for a row without member counts. */
 export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProps) {
   const { t } = useTranslation();
   const entity = useTileEntity();
-  const counts = entity.included?.counts;
-  if (!counts) return null;
-  const memberCount = countRole ? (counts.membership[countRole] ?? 0) : counts.membership.total;
+  const membership = entity.included?.counts?.membership;
+  if (!membership) return null;
+  const memberCount = countRole ? (membership[countRole] ?? 0) : membership.total;
 
   return (
     // As tall as the joined button on its line, so a tile without that button keeps its height
     <span className="text-muted-foreground ms-auto inline-flex min-h-9 items-center gap-2 text-xs whitespace-nowrap sm:text-sm">
       <TileCount icon={UsersIcon} count={memberCount} resource={t(`c:${countRole ?? 'member'}`, { count: memberCount })} />
-      {isUnpublishedDraft(entity) && !!counts.membership.pending && (
+      {isUnpublishedDraft(entity) && !!membership.pending && (
         <>
           <span aria-hidden="true">·</span>
           <span>
-            {formatCount(counts.membership.pending)} {t('c:pending').toLowerCase()}
+            {formatCount(membership.pending)} {t('c:pending').toLowerCase()}
           </span>
         </>
       )}
@@ -218,7 +218,7 @@ export function ChannelTileMembers() {
   if (!members?.length) return null;
 
   const role = hierarchy.getMostPrivilegedRole(entity.entityType);
-  const total = Math.max(members.length, entity.included?.counts?.membership[role] ?? 0);
+  const total = Math.max(members.length, entity.included?.counts?.membership?.[role] ?? 0);
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 bottom-14 flex items-center justify-center [&_button]:pointer-events-auto">
