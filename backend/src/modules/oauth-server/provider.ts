@@ -10,7 +10,7 @@ import { chargeLimiter } from '#/middlewares/rate-limiter/helpers';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, authStrategiesEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
-import { grantRefusal } from '#/modules/oauth-server/grant-policy';
+import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
 import { loadSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
@@ -105,7 +105,8 @@ const amrOfStamp = (authStrategy: string | null, proof: string | null) => {
 type GrantSource = { clientId?: string; grantId?: string; resource?: unknown };
 
 /**
- * Whether a code exchange or refresh may go on for this account, by the grant policy for every tenant the token names.
+ * Whether a code exchange or refresh may go on for this account, by the grant policy for every tenant the token names
+ * and the connection the grant was consented through.
  * A refused grant is deleted with every token issued under it, so the client must ask the person again. A code or
  * refresh token that names none of this deployment's resources mints nothing, and its grant stays. The authorization
  * endpoint asks without a token, about its session's account: the user only has to exist.
@@ -118,9 +119,10 @@ async function accountMayUseGrant(sub: string, source: GrantSource | undefined):
   const tenantIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.tenantId : null));
   if (!tenantIds.every((tenantId): tenantId is string => !!tenantId)) return false;
 
+  const { connectionId } = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : { connectionId: null };
   let refusal: string | null = null;
   for (const tenantId of tenantIds) {
-    refusal ??= await grantRefusal({ userId: sub, clientId: source.clientId ?? '', tenantId });
+    refusal ??= await usedGrantRefusal({ userId: sub, clientId: source.clientId ?? '', tenantId }, connectionId);
   }
   if (!refusal) return true;
   if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });

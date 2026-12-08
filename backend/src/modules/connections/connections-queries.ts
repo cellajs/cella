@@ -56,6 +56,16 @@ export const findConnectionById = async (ctx: DbContext, { id, tenantId }: FindC
   return row;
 };
 
+/** Whether the connection exists and is active: what a grant consented through it rests on, as its session does. */
+export const isActiveConnection = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> => {
+  const [row] = await ctx.var.db
+    .select({ id: connectionsTable.id })
+    .from(connectionsTable)
+    .where(and(eq(connectionsTable.id, id), eq(connectionsTable.status, 'active')))
+    .limit(1);
+  return !!row;
+};
+
 /** A connection with the organization its tenant holds (null before the organization exists): what the entry page shows. */
 export const findConnectionEntry = async (ctx: DbContext, { id }: { id: string }) => {
   const [row] = await ctx.var.db

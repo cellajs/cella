@@ -11,7 +11,7 @@ import { routeTarget } from '#/middlewares/guard/route-target';
 import { loadCachedTokenGrant, type TokenGrantEntry, type UserToken } from '#/middlewares/guard/token-grant-cache';
 import { serviceBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { grantRefusal } from '#/modules/oauth-server/grant-policy';
+import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { findLiveGrantBindings } from '#/modules/oauth-server/oauth-server-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
@@ -109,7 +109,7 @@ const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bi
 
 /** The grant policy's verdict on a live grant, with the user row. */
 const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
-  const refusal = await grantRefusal({ userId: token.actorId, clientId: token.clientId, tenantId: token.tenantId });
+  const refusal = await usedGrantRefusal({ userId: token.actorId, clientId: token.clientId, tenantId: token.tenantId }, token.connectionId);
   const [user] = refusal ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
   return user ? { refusal: null, user } : { refusal: refusal ?? 'unknown_user' };
 };

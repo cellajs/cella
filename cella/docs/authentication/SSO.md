@@ -13,7 +13,7 @@ the people it knows through that connection to sign in this way.
 | Concept | Meaning |
 | --- | --- |
 | **Federation** | What institutions sign in through. You declare it in `appConfig.federations` as public metadata, and set this deployment's client there in `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET`. |
-| **Connection** | A tenant's trust in one institution: its federation, domains, identity providers (IdPs), status and `jitProvisioning`, off until an admin turns it on. It stays `pending` until the institution activates the app at the federation. A domain belongs to one connection. |
+| **Connection** | A tenant's trust in one institution: its federation, domains, identity providers (IdPs), status and `jitProvisioning`, off until an admin turns it on. It stays `pending` until the institution activates the app at the federation. A session or an OAuth grant made through it works only while it is active. A domain belongs to one connection. |
 | **Entry** | The link an institution shares, `/auth/sso/:connectionId`, pinned to its IdPs. A start from the federation has no pin. The federation's own picker then lists the connected institutions. |
 | **Callback** | One redirect URI, which you register at every federation. |
 
