@@ -11,7 +11,7 @@ export function PrivacyText() {
 
   return (
     <div id="privacy-content">
-      <LegalSection subject="privacy" id="overview" lastUpdated="December 2, 2026">
+      <LegalSection subject="privacy" id="overview" lastUpdated="December 8, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
@@ -59,7 +59,7 @@ export function PrivacyText() {
         <ul>
           <li>
             <strong>Within your organization</strong>: members see your profile with your name and email address, when you were last active and the
-            content you contribute. They also see the email addresses of people invited to the organization.
+            content you contribute. Those who manage its members also see the email addresses of people invited to the organization.
           </li>
           <li>
             <strong>With subprocessors</strong> that run parts of the Service for us, listed below.

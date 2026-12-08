@@ -51,8 +51,8 @@ export const resolveChannelInScope = async <T extends ChannelEntityType>(
  * `membership` may be `null` while allowed: system admins and admins of a higher-level entity pass without one. An
  * update that merges its change with the stored row reads it `forUpdate`, in the transaction of its write, so two
  * overlapping merges cannot each start from the row the other replaces. `ignoreArchive` skips the archive check: for
- * the archive route, which must reach an archived channel to reopen it, and for removing a member or withdrawing an
- * invitation, which removes a row.
+ * the archive route, which must reach an archived channel to reopen it, for removing a member or withdrawing an
+ * invitation, which removes a row, and for listing invitations, a read that `update` gates.
  * @throws AppError 404 when the channel is not found or the caller may not read it.
  * @throws AppError 403 `channel_archived` when a channel above it is archived and `action` is no read, or it is
  * archived itself and `action` is no read or delete.
