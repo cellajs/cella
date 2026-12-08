@@ -7,11 +7,13 @@ import {
   checkAccess,
   type EntityHierarchy,
   type EntityRole,
+  type Grant,
   hierarchy,
   type PolicyCellInput,
   type PolicyMatrix,
   type ProductEntityType,
   type RowToCheck,
+  readGrants,
   toColumnName,
 } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
@@ -22,7 +24,7 @@ import {
   deepReadPolicies as deepPolicies,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
@@ -30,7 +32,7 @@ import { canReceiveProductEvent } from '#/modules/entities/helpers/dispatch-to-s
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
-import { productRowsWhere, type ReadGrants, readGrantsOf } from './read-grants';
+import { grantsWhere, listedWhere, ownDraftsAmong } from './read-grants';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -141,11 +143,6 @@ interface Scenario {
   isSystemAdmin: boolean;
 }
 
-const scenarioAccess = (scenario: Scenario): Access<MembershipBaseModel> =>
-  scenario.userId === undefined
-    ? { visitor: true }
-    : { actorId: scenario.userId, isSystemAdmin: scenario.isSystemAdmin, bindings: scenario.memberships, scopes: null };
-
 const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBaseModel =>
   mockMembershipBase(`mem-${channelType}-${channelId}-${role}`, {
     channelType,
@@ -205,17 +202,16 @@ const engineReadableIds = (scenario: Scenario): Set<string> => {
   return readable;
 };
 
-/** What the engine reads of a scope in SQL: the list's rows and the actor's own drafts beside them. */
-const engineRowsWhere = (scope: ReadGrants, access: Access) => {
-  const { listed, ownDrafts } = productRowsWhere(scope, parityTable, 'attachment', access, rootId);
-  return or(listed, ownDrafts);
+/** What the engine reads of the grants in SQL: the list's rows and the actor's own drafts beside them. */
+const engineRowsWhere = (grants: Grant[], actorId: string | undefined) => {
+  const granted = grantsWhere(grants, parityTable, 'attachment', actorId);
+  return or(listedWhere(granted, parityTable), ownDraftsAmong(granted, parityTable, actorId));
 };
 
-/** Path 2: the same scope as SQL, executed against Postgres. */
+/** Path 2: the same grants as SQL, executed against Postgres. A visitor holds no binding. */
 const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
-  const access = scenarioAccess(scenario);
-  const scope = readGrantsOf(access, 'attachment', rootId, { policies: scenario.policies });
-  const where = engineRowsWhere(scope, access);
+  const actor = { bindings: scenario.memberships, isSystemAdmin: scenario.isSystemAdmin };
+  const where = engineRowsWhere(readGrantsOf(scenario.policies, actor, 'attachment', rootId), scenario.userId);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
 };
@@ -377,17 +373,11 @@ const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHier
   return readable;
 };
 
-/** The deep scenario's access. Deep chains exercise scope, not the admin bypass. */
-const deepAccess = (scenario: DeepScenario): Access<MembershipBaseModel> =>
-  scenario.userId === undefined
-    ? { visitor: true }
-    : { actorId: scenario.userId, isSystemAdmin: false, bindings: scenario.memberships, scopes: null };
-
+/** Deep chains exercise the grants, not the admin bypass. */
 const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Promise<Set<string>> => {
-  const access = deepAccess(scenario);
   const entityType = scenario.entityType ?? deepItem;
-  const rules = { policies: scenario.policies, hierarchy: deepHierarchy };
-  const where = productRowsWhere(readGrantsOf(access, entityType, rootId, rules), deepParityTable, entityType, access, rootId, rules).listed;
+  const grants = readGrantsOf(scenario.policies, { bindings: scenario.memberships }, entityType, rootId, { hierarchy: deepHierarchy });
+  const where = listedWhere(grantsWhere(grants, deepParityTable, entityType, scenario.userId), deepParityTable);
   const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
   return new Set(rows.map((r) => r.id));
 };
@@ -416,17 +406,25 @@ afterAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_deep_rows`);
 });
 
-// A consumer that pushes this SQL alone still stops at the organization, and an empty scope reads nothing.
+// A consumer that pushes this SQL alone still stops at the organization, and an empty list of grants reads nothing.
 describe('the bounds of a collection read', () => {
-  const reader: Access<MembershipBaseModel> = { actorId: 'u1', isSystemAdmin: false, bindings: [], scopes: null };
-  const idsFor = async (scope: ReadGrants) => {
-    const where = productRowsWhere(scope, deepParityTable, deepItem, reader, rootId, { hierarchy: deepSubtreeHierarchy }).listed;
+  const idsFor = async (grants: Grant[]) => {
+    const where = listedWhere(grantsWhere(grants, deepParityTable, deepItem, 'u1'), deepParityTable);
     return new Set((await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where)).map((r) => r.id));
   };
 
-  it("reads no row without a scope, and only the organization's rows with all of them", async () => {
+  it("reads no row without a grant, and only the organization's rows as a system admin", async () => {
+    const systemAdmin = readGrantsOf(
+      deepPolicies(() => 0),
+      { bindings: [], isSystemAdmin: true },
+      deepItem,
+      rootId,
+      {
+        hierarchy: deepSubtreeHierarchy,
+      },
+    );
     expect(await idsFor([])).toEqual(new Set());
-    expect(await idsFor('all')).toEqual(new Set(deepRows.map((r) => r.id)));
+    expect(await idsFor(systemAdmin)).toEqual(new Set(deepRows.map((r) => r.id)));
   });
 });
 
@@ -560,7 +558,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
 
       const access: Access<MembershipBaseModel> = { actorId: userId, isSystemAdmin, bindings: memberships, scopes: null };
 
-      const where = engineRowsWhere(readGrantsOf(access, 'attachment', rootId), access);
+      const where = engineRowsWhere(readGrants(access, 'attachment', rootId), userId);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));
 
       for (const row of parityRows) {

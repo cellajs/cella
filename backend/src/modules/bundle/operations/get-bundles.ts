@@ -6,7 +6,7 @@ import { withActorRefs } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundlesPaginated } from '#/modules/bundle/bundle-queries';
 import type { bundleListQuerySchema } from '#/modules/bundle/bundle-schema';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { PageWindow } from '#/utils/list-page';
 import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
@@ -20,7 +20,7 @@ export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { of
   const { q, orderBy } = input;
   const range = seqRangeOf(input);
 
-  const filters: SQL[] = [readableRowsWhere(ctx, bundlesTable).where, eq(bundlesTable.createdBy, ctx.var.actor.id)];
+  const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable), eq(bundlesTable.createdBy, ctx.var.actor.id)];
 
   const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPaginated(readCtx, { filters, q, ...orderBy, limit, offset, range }), {
     includeDeleted: !!range,

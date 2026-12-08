@@ -68,7 +68,7 @@ const attachmentOrderColumns = pick(attachmentsTable, ['name', 'createdAt', 'con
 
 interface FindAttachmentsPaginatedOpts extends Pick<z.infer<typeof attachmentListQuerySchema>['orderBy'], 'sort' | 'order'> {
   organizationId: string;
-  /** The request's organization and the caller's read grants (`readableRowsWhere`), with the list's own filters. */
+  /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
   /** The caller reads the whole organization: an unfiltered total can come from the counter. */
   wholeOrganization: boolean;

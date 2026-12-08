@@ -16,7 +16,7 @@ import type { UserMinimalBase } from '#/schemas/minimal-base';
 import type { PageWindow } from '#/utils/list-page';
 
 /**
- * A page of the organizations the caller reads (`readableRowsWhere`): their own, or with `memberUserId` that user's,
+ * A page of the organizations the caller reads (`readableChannelsWhere`): their own, or with `memberUserId` that user's,
  * limited to the ones where the caller sees them unless the caller is a system admin. Without `memberUserId` a system
  * admin lists every organization.
  * `include=members` previews the admins of each organization whose people the caller reads.

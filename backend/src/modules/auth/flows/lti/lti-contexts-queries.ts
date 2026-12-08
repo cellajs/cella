@@ -16,7 +16,7 @@ import {
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import type { AccessContext } from '#/permissions/access';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { readableChannelsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { type EntityModel, getEntityTable } from '#/tables';
@@ -234,7 +234,7 @@ export async function findOrganizationLtiContexts(
         .select(servedColumns(table))
         // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
         .from(table as any)
-        .where(and(readableRowsWhere(ctx, table).where, inArray(table.id, ids)));
+        .where(and(readableChannelsWhere(ctx, table), inArray(table.id, ids)));
       return readable.map((channel) => pick(channel, channelBaseSchema.keyof().options));
     }),
   );

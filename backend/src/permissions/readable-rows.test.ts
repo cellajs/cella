@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
-  type Access,
   hierarchy as appHierarchy,
   type ChannelEntityType,
   type EntityHierarchy,
@@ -12,7 +11,7 @@ import {
   type RowToCheck,
 } from 'shared';
 import { coursesMatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { getAllDecisions } from 'shared/testing/policies';
+import { channelReadGrantsOf, getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { baseDb, getSeedDb } from '#/db/db';
@@ -21,8 +20,8 @@ import { type OrganizationModel, organizationsTable } from '#/modules/organizati
 import { adminDb, createTestOrganization } from '../../tests/helpers';
 import { clearSecurityTestData } from '../../tests/security/helpers';
 import { getValidChannel } from './get-valid-channel';
-import { readableChannelsWhere } from './read-grants';
-import { readableRowsWhere } from './readable-rows';
+import { channelGrantsWhere } from './read-grants';
+import { readableChannelsWhere } from './readable-rows';
 import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
@@ -126,7 +125,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
   ];
 
   it.each(cases)('$label', async ({ isSystemAdmin, memberships }) => {
-    const access: Access<MembershipBaseModel> = { actorId: 'actor', isSystemAdmin, bindings: memberships, scopes: null };
+    const grants = channelReadGrantsOf(policies, { bindings: memberships, isSystemAdmin }, channelType as ChannelEntityType, { hierarchy });
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
       // The fixtures' channel types are not the app's: the row to check is cast, and no product binding applies to a channel.
@@ -144,7 +143,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
     const listed = await seedDb
       .select({ id: table.id })
       .from(table)
-      .where(and(eq(table.setKey, setKey), readableChannelsWhere(access, table, channelType as ChannelEntityType, { policies, hierarchy })));
+      .where(and(eq(table.setKey, setKey), channelGrantsWhere(grants, table, channelType, 'actor')));
 
     expect(listed.map(({ id }) => id).sort()).toEqual(
       rows
@@ -232,7 +231,7 @@ describe('organization list ≍ single read', () => {
       .from(organizationsTable)
       .where(
         and(
-          readableRowsWhere({ var: { ...vars, tenantId } }, organizationsTable).where,
+          readableChannelsWhere({ var: { ...vars, tenantId } }, organizationsTable),
           includeArchived ? undefined : eq(organizationsTable.archived, false),
           keptIds && inArray(organizationsTable.id, keptIds),
         ),

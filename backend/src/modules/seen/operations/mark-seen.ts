@@ -4,7 +4,7 @@ import type { UserContext } from '#/core/context';
 import { tenantContext } from '#/db/tenant-context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { findSeenCandidates, insertSeenBy, type OrgScopedEntityTable, seenRecencySql, seenWindowStart } from '#/modules/seen/seen-queries';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { listedProductsWhere, ownDraftsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
@@ -21,12 +21,11 @@ export async function markSeenOp(ctx: UserContext, entityIds: string[], productT
   const entityTable = getEntityTable(productType);
 
   const orgTable = entityTable as OrgScopedEntityTable;
-  const readable = readableRowsWhere(ctx, entityTable);
 
   const filters: SQL[] = [
     inArray(orgTable.id, entityIds),
     gt(seenRecencySql(orgTable), seenWindowStart()),
-    or(readable.where, readable.ownDrafts) ?? sql`false`,
+    or(listedProductsWhere(ctx, entityTable), ownDraftsWhere(ctx, entityTable)) ?? sql`false`,
   ];
   if (hasDeletedAt(entityTable)) filters.push(isNull(entityTable.deletedAt));
 

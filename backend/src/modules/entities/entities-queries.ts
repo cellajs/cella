@@ -244,7 +244,7 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
 interface FindChangedEntityDeltaIdsOpts {
   entityType: ProductEntityType;
   afterSeq: number;
-  /** The rows the caller may read, in the organization it names (`readableRowsWhere`). */
+  /** The rows the caller may read, in the organization it names (`listedProductsWhere`). */
   readWhere: SQL;
   /** The most rows read, in no order. */
   limit: number;

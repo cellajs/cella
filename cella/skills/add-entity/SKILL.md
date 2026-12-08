@@ -9,8 +9,8 @@ Use when an app needs a new kind of data: a **channel** (a place people join, wi
 roles) or a **product** (content inside a channel). The hierarchy entry does most of the work: from
 it the template derives the id columns, RLS, the CDC publication, the permission rules, counters, live
 updates and the offline queue. Your operations apply those rules through `getValidProduct`, `getValidChannel` and
-the list read, `readableRowsWhere`. What you write is the module and a few registrations. Copy the
-reference module, keep its order of checks, and leave out what the new entity does not need.
+the list reads, `listedProductsWhere` and `readableChannelsWhere`. What you write is the module and a few
+registrations. Copy the reference module, keep its order of checks, and leave out what the new entity does not need.
 
 ## 1. Settle the design
 
@@ -111,7 +111,7 @@ and the renderers.
     `readListPage` passes it, which also opens and issues the page tokens.
     `seqRangeOf(input)` tells a range read, which reads through `tenantRead` with `includeDeleted`, AND-s
     the `where` of `seqRangeRead(<name>sTable, range)` and orders by its `orderBy`; a normal read
-    uses `tenantRead` and hides deleted rows. `readableRowsWhere(ctx, <name>sTable)` gives the tenant, organization and
+    uses `tenantRead` and hides deleted rows. `listedProductsWhere(ctx, <name>sTable)` gives the tenant, organization and
     read grants, always a condition to AND in: `readListPage` answers 500 in development and tests without it. A
     `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range read: a row that leaves the filter would never reach the caches. The rows go out through

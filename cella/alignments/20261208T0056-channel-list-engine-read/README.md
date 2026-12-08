@@ -7,11 +7,11 @@ grep: buildChannelListReadWhere, resolveChannelCollectionReadScope, excludeHidde
 
 # A channel list reads the rows the engine admits
 
-Every channel list ANDs `readableRowsWhere(ctx, table).where` from `backend/src/permissions/readable-rows.ts` into its own paged query. It holds the rows `getValidChannel` admits for a read, the draft channels the caller reads among them, inside the request's tenant where the route has one. `resolveChannelCollectionReadScope`, `buildChannelListReadWhere`, `excludeHiddenWhere` and their types are gone. A list of another user's channels adds "that user holds a membership in the row" as a filter of its own, and the caller's own read decides each row.
+Every channel list ANDs `readableChannelsWhere(ctx, table)` from `backend/src/permissions/readable-rows.ts` into its own paged query. It holds the rows `getValidChannel` admits for a read, the draft channels the caller reads among them, inside the request's tenant where the route has one. `resolveChannelCollectionReadScope`, `buildChannelListReadWhere`, `excludeHiddenWhere` and their types are gone. A list of another user's channels adds "that user holds a membership in the row" as a filter of its own, and the caller's own read decides each row.
 
 ## What & why
 
-A channel list compiled its own SQL copy of the read rule, which skipped the access scopes, the self cells and `own`. raak's list of another user's projects skipped it entirely and served projects the caller cannot open. The single-row check and the list now read the same grants the engine resolves from the caller's memberships (`grantsOf`), one as a check of a row and one as SQL, and `readable-rows.test.ts` holds them equal on the app's own hierarchy and matrix.
+A channel list compiled its own SQL copy of the read rule, which skipped the access scopes, the self cells and `own`. raak's list of another user's projects skipped it entirely and served projects the caller cannot open. The single-row check and the list now read the same grants the engine resolves from the caller's memberships (`channelReadGrants` in `shared`, the draft rule among them), one as a check of a row and one as SQL, and `readable-rows.test.ts` holds them equal on the app's own hierarchy and matrix.
 
 ## Blast radius
 
@@ -23,8 +23,8 @@ No script: manual.
 
 ## Manual steps
 
-1. In each channel list query, drop the membership join, `buildChannelListReadWhere` and `excludeHiddenWhere`, and AND `readableRowsWhere(ctx, table).where` with the list's own filters (search, organization, parent channel), as `findListedOrganizations` does. The query keeps its `limit`, `offset` and total.
-2. `readableRowsWhere` holds archived channels too: a list that leaves them out ANDs `eq(table.archived, false)` itself.
+1. In each channel list query, drop the membership join, `buildChannelListReadWhere` and `excludeHiddenWhere`, and AND `readableChannelsWhere(ctx, table)` with the list's own filters (search, organization, parent channel), as `findListedOrganizations` does. The query keeps its `limit`, `offset` and total.
+2. `readableChannelsWhere` holds archived channels too: a list that leaves them out ANDs `eq(table.archived, false)` itself.
 3. The caller's own list keeps `role` and `excludeHidden` as `inArray(table.id, <ids of the caller's memberships that pass them>)`, read from `ctx.var.memberships`, as `getOrganizationsOp` does.
 4. A `displayOrder` sort orders by a subquery of the caller's membership row, as `findListedOrganizations` does.
 5. Each list operation sets `included.membership` from `ctx.var.memberships`.

@@ -1,9 +1,19 @@
 import { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
-import type { EntityActionType, EntityType } from '../../types.ts';
+import type { ChannelEntityType, EntityActionType, EntityType } from '../../types.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import type { AccessScope } from './access-scopes.ts';
 import { boundHostIdOf, productBindingOf, unboundRow } from './bound-rows.ts';
-import { type EngineAccess, getAllDecisions, getDecisionsForAccesses, hidesProductDraft } from './engine/check.ts';
+import {
+  type ChannelReadGrants,
+  channelReadGrantsOf,
+  type EngineAccess,
+  type Grant,
+  getAllDecisions,
+  getDecisionsForAccesses,
+  hidesProductDraft,
+  type OrganizationBinding,
+  readGrantsOf,
+} from './engine/check.ts';
 import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts';
 import type { Binding, PermissionCheckOptions, RowToCheck } from './engine/types.ts';
@@ -44,8 +54,7 @@ export interface PermissionResult<T extends Binding = Binding> {
 /** The product bindings a check reads: the app's own (`undefined`), or a test's own through `checksUnderBindings`. */
 type ProductBindings = readonly ProductBinding[] | undefined;
 
-// Every entry point injects the same visitor views and reads elevation off the app's hierarchy. A list's SQL filter
-// is built from the same grants these decisions read.
+// Every entry point injects the same visitor views and reads elevation off the app's hierarchy.
 const accessOptions = <T extends Binding>(engineAccess: EngineAccess<T>, productBindings: ProductBindings): PermissionCheckOptions => ({
   visitorViews,
   actorId: engineAccess.actorId,
@@ -157,6 +166,20 @@ export const checkAccess = <T extends Binding>(
   row: RowToCheck,
   host: RowToCheck | null = null,
 ): PermissionResult<T> => decide(undefined, access, action, row, host);
+
+/**
+ * What the access reads of a product type or `user` inside one organization, as the grants a list turns into SQL
+ * (`readGrantsOf`). An API key or access token whose access scopes leave out `<type>:read` reads none, system admin or not.
+ */
+export const readGrants = <T extends OrganizationBinding>(access: Access<T>, entityType: EntityType, organizationId: string): Grant[] =>
+  scopeAllows(access, entityType, 'read') ? readGrantsOf(policyMatrix, toEngineAccess(access), entityType, organizationId) : [];
+
+/**
+ * What the access reads of the channels of `channelType`, as the grants a channel list turns into SQL
+ * (`channelReadGrantsOf`). An API key or access token whose access scopes leave out `<type>:read` reads none.
+ */
+export const channelReadGrants = (access: Access, channelType: ChannelEntityType): ChannelReadGrants =>
+  scopeAllows(access, channelType, 'read') ? channelReadGrantsOf(policyMatrix, toEngineAccess(access), channelType) : { everyRow: false, read: [] };
 
 /** Whether the actor may hand out a role on a channel under the configured policies: `mayAssignRole`'s rule. */
 export const checkRoleAssignment = <T extends Binding>(access: Access<T>, assignment: RoleAssignment): boolean => {

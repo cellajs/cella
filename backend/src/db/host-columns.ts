@@ -1,4 +1,4 @@
-import { getColumns } from 'drizzle-orm';
+import { getColumns, isNull, type SQL } from 'drizzle-orm';
 import { type AnyPgTable, getTableConfig, type PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, hierarchy } from 'shared';
 import { getEntityTable } from '#/tables';
@@ -44,3 +44,9 @@ export const productBindingTables: ProductBindingTables[] = (appConfig.productBi
 /** The column a table's rows name their host in, undefined for the table of a type no binding names. */
 export const hostColumnOf = (table: AnyPgTable): PgColumn | undefined =>
   productBindingTables.find(({ boundTable }) => boundTable === table)?.hostColumn;
+
+/** The rows bound to no host. Undefined for the table of a type no binding names: none of its rows is bound. */
+export const unboundWhere = (table: AnyPgTable): SQL | undefined => {
+  const hostColumn = hostColumnOf(table);
+  return hostColumn && isNull(hostColumn);
+};

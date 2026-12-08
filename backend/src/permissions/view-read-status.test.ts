@@ -7,10 +7,11 @@ import {
   deepSubtreeHierarchy,
   deepReadPolicies as policies,
 } from 'shared/testing/deep-fixture';
+import { readGrantsOf } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
-import { resolveViewReadStatus } from './view-read-status';
+import { viewReadStatus } from './view-read-status';
 
 /**
  * Catchup authorization of an organization view: `ok` requires PROOF of unconditional read of every row of the type in
@@ -32,12 +33,8 @@ interface StatusOpts {
 /** Every role is elevated unless a case passes the hierarchy it needs. */
 const statusFor = (opts: StatusOpts) => {
   const hierarchy = opts.hierarchy ?? deepSubtreeHierarchy;
-  return resolveViewReadStatus(
-    { actorId: 'actor', isSystemAdmin: opts.isSystemAdmin ?? false, bindings: opts.memberships ?? [], scopes: null },
-    item,
-    rootId,
-    { policies: policies(opts.read ?? (() => 0), { hierarchy }), hierarchy },
-  );
+  const actor = { bindings: opts.memberships ?? [], isSystemAdmin: opts.isSystemAdmin ?? false };
+  return viewReadStatus(readGrantsOf(policies(opts.read ?? (() => 0), { hierarchy }), actor, item, rootId, { hierarchy }), rootId);
 };
 
 /** A read policy with one granting cell. */
@@ -52,7 +49,7 @@ const everyRoleOf =
   (ct: DeepChannelType): PolicyCellInput =>
     ct === channelType ? cell : 0;
 
-describe('resolveViewReadStatus', () => {
+describe('viewReadStatus', () => {
   it.each<[string, string, StatusOpts]>([
     ['an org-wide unconditional read', 'ok', { read: only('organization', 'admin'), memberships: [membership('organization', rootId, 'admin')] }],
     ['a system admin without a membership', 'ok', { isSystemAdmin: true }],

@@ -9,6 +9,9 @@ engine combines the user's memberships, the rules you configure for their roles,
 row. Roles are assigned on containers such as organizations, and content inside uses those roles.
 Creator-only rules compare the user with the row's `createdBy` value.
 
+**The engine decides, and it runs no query.** It decides one row from the values it is handed. A
+list asks it what an access reads, gets grants back as data, and the backend writes them as SQL.
+
 ## Vocabulary
 
 | Term | Meaning |
@@ -47,27 +50,27 @@ Creator-only rules compare the user with the row's `createdBy` value.
 │      │      Permission engine: shared/, tier-neutral, ORM-free  │            │
 │      │                                                          │            │
 │      │  1. order channels   most-specific → organization        │            │
-│      │  2. system admin?    allow every action, short-circuit   │            │
-│      │  3. memberships      policy cell per (channelType, role) │            │
+│      │  2. memberships      policy cell per (channelType, role) │            │
 │      │       1           → grant                                │            │
-│      │       condition   → grant iff the row matches            │            │
+│      │       condition   → grant on the rows it matches         │            │
 │      │       0           → nothing                              │            │
-│      │  4. share            widens `read` only                  │            │
-│      │  5. emit `can`       one boolean per action              │            │
+│      │  3. one row?         bound row, draft, system admin,     │            │
+│      │                      grants, share → `can` per action    │            │
+│      │  4. a list?          the read grants, returned as data   │            │
 │      └───┬───────────┬────────────────┬────────────────┬────────┘            │
 │          │           │                │                │                     │
 │   ┌──────▼─────┐ ┌───▼──────────┐ ┌───▼───────────┐ ┌──▼─────────────┐       │
 │   │ Backend    │ │ SSE dispatch │ │ Yjs relay     │ │ Frontend       │       │
 │   │ routes     │ │              │ │               │ │                │       │
 │   │ single row │ │ per change,  │ │ WS upgrade,   │ │ `useCan` per   │       │
-│   │ + compiled │ │ every        │ │ no backend    │ │ control, over  │       │
-│   │ SQL for    │ │ subscriber   │ │ round-trip    │ │ memberships    │       │
-│   │ list reads │ │ at once      │ │               │ │ (never trusted)│       │
+│   │ + grants   │ │ every        │ │ no backend    │ │ control, over  │       │
+│   │ as SQL for │ │ subscriber   │ │ round-trip    │ │ memberships    │       │
+│   │ lists      │ │ at once      │ │               │ │ (never trusted)│       │
 │   └────────────┘ └──────────────┘ └───────────────┘ └────────────────┘       │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The permission engine **never loads rows**: callers hand in the row data a decision needs. That lets the same code run on the server and in the browser.
+The permission engine **decides, and runs no query**: callers hand in the bindings and the row data a decision needs. That lets the same code run in the API, the Yjs relay and the browser.
 
 ## The access presented
 
@@ -88,7 +91,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
 | An API key | At the revoke in its process, 10 s in another, and 10 s after its issuer's membership change | `invalidateCache.serviceAccount` |
 | A session after its connection leaves active, until a re-enable | 10 s | `readSession` |
-| An access token, a JWT of an hour | The grant is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
+| An access token, a JWT of an hour | The consent it was issued under is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
 | A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
 | A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
 | A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
@@ -182,7 +185,7 @@ The **`checkAccess*` family** is what every tier calls:
 
 ```ts
 checkAccess(access, action, row); // → PermissionResult: the request-path check
-checkAccessPerRow(access, action, rows); // → Map of PermissionResult by row id: one actor, many rows (list splitting)
+checkAccessPerRow(access, action, rows); // → Map of PermissionResult by row id: one actor, many rows (bulk splits)
 checkAccessPerActor(accesses, action, row); // → boolean[]: many actors, one row (stream fan-out)
 ```
 
@@ -192,6 +195,40 @@ Each ancestor channel id of a row to check is **tri-state**:
 - `null`: explicitly not under that ancestor
 - `undefined`: a required id left out, which throws
 
+## The grants a list reads
+
+A list cannot load every row to ask the engine about each one. It asks a second question, **what does this access read?**, and the engine answers with read grants, as data. The backend writes them as SQL, which admits the rows the single-row check admits and decides nothing of its own.
+
+`readGrants(access, type, organizationId)` answers the read grants of an access on a product type or `user` inside one organization:
+
+- **A member or service account:** a grant for each role it holds there whose read cell is not `0`.
+- **An API key or access token:** none on a type whose `<type>:read` its access scopes leave out.
+- **A visitor:** none, since it holds no bindings.
+- **A system admin:** one grant on the organization, which reaches every row in it.
+
+A grant carries everything a list needs, and the single-row check reads the same fields:
+
+- **Channel type and ids:** the channels of one type the role is held in.
+- **Row condition:** optional, such as `own`, matched against the row's columns.
+- **`notIn`:** the channel types below the grant's channel that the row must lie in none of, which keeps the grant to the rows homed at its channel. A role the hierarchy elevates leaves it empty.
+
+Two plain questions read the grants. An empty list reads no row, and `readsWholeChannel(grants, idAt)` asks whether they read every row at or below a channel, as a total or a newest stamp of the type needs.
+
+For a channel list, `channelReadGrants(access, type)` answers the read grants across organizations. For a type with drafts it also answers the grants that show a draft channel: a role held on it, and whoever may update it. One answer is a flag and no grant: a system admin reads every channel.
+
+Rows are read through one named function per view. Each product view holds the request's tenant and organization and the caller's grants:
+
+| Function | Table | What it holds | Who reads it |
+| --- | --- | --- | --- |
+| `listedProductsWhere(ctx, table)` | Product | The published rows bound to no host | A list, a count, a search and a sync read |
+| `ownDraftsWhere(ctx, table)` | Product | The caller's own drafts among the same rows, which no list holds | A drafts tab |
+| `boundRowsWhere(ctx, type, hostId)` | Product | The published rows bound to one host, after the host's own read | A host's bound rows |
+| `readableChannelsWhere(ctx, table)` | Channel | The request's tenant where it has one, the grants, and published channels or the drafts the caller reads: what `getValidChannel` admits | A channel list |
+
+Your app narrows a view with conditions of its own, joined with `and`: a search, a channel filter, an author. Two views joined with `or` read what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` reads past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
+
+In development and tests, a list page of entity rows answers 500 when its request read them through none of these functions.
+
 ## Row conditions
 
 Two mechanisms read the row's columns:
@@ -199,7 +236,7 @@ Two mechanisms read the row's columns:
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
 - **Share:** widens only a visitor's `read`, to the one row whose share code the visitor presents.
 
-The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, in JS, compiled SQL, the frontend and dispatch. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
+The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, by the engine wherever it runs and as a list's SQL. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
 
 You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` mark and its end; the code reaches no response, log, stream or mutation handler.
 
@@ -213,7 +250,9 @@ A file link signed under a share lives 15 minutes at most, and never past the sh
 
 ### Drafts
 
-A row whose `publishedAt` is null is a draft, which the permission engine decides for every check, list and stream alike. A product draft shows to its author alone, whose own drafts no list holds (`readableRowsWhere(ctx, table).ownDrafts`). Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type read without `publishedAt`.
+A row whose `publishedAt` is null is a draft, and the permission engine's draft rule holds for every check, list and stream alike. A product draft shows to its author alone, and no list holds one: a list reads the published rows (`listedProductsWhere`), and a drafts tab the caller's own (`ownDraftsWhere`).
+
+Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type read without `publishedAt`.
 
 A file uploaded into a document that is not published yet is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when a write puts it in a published document: the document's publish, or a later edit of its description. Without that, a reader of the channel can open the files of a document they cannot see.
 
@@ -227,13 +266,13 @@ A product binding in `appConfig.productBindings` makes one product type part of 
 
 A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
 
-The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A subject without a row describes the rows of its type that are not bound, as a collection scope or a create button asks.
+The engine refuses a bound row asked about directly, system admins included, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A row to check without fields describes the rows of its type that are not bound, as a create button asks.
 
 | Path | How it decides a bound row |
 | --- | --- |
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
-| Collection read | Leaves every bound row out (`column IS NULL`). The app lists bound rows by host, after it reads the host |
+| List | Every product view leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's own read |
 | Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share link |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |
 | Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
@@ -276,19 +315,21 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
 | Create and move | `resolvePlacement` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Rejected ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Collection read | `readableRowsWhere`, `boundRowsWhere` | Turns the caller's read grants into one SQL condition for a product or channel table: the rows the single-row check admits, inside the request's tenant and organization. A product list leaves drafts and bound rows out, a channel list keeps the drafts the caller reads. Never loads rows to reject them. In development and tests a list page of entity rows whose request called neither answers 500 | An empty list |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to reject them | An empty list |
+| Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
+| Rows of one host | `boundRowsWhere` | The host's single-row read, then the published rows bound to it | 404 for a host the caller may not read |
 | SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
-| Catchup views | `resolveViewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
+| Catchup views | `viewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
 
-**The system-admin bypass applies to collection reads too**. **Any grant the single-row path honours must appear in lists and over SSE**.
+**Any grant the single-row path honours must appear in lists and over SSE**.
 
-When an actor loses access during a Yjs session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
+The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`, without the system-admin bypass. When an actor loses access during the session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
 A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every live, published row bound to no host.
 
 A members list counts, per member, the rows the reader can list: its numbers are the reader's view of a member, never a total. How many channels of a type a member is in follows the channel rule, and takes a read of all the people below the channel too.
 
-An aggregate your app counts in its own query filters by the list's read filter or follows the channel rule, or it counts rows a viewer cannot list.
+An aggregate your app counts in its own query filters by `listedProductsWhere` or follows the channel rule, or it counts rows a viewer cannot list.
 
 ### Guards
 
@@ -362,7 +403,7 @@ If you change what members see, change the privacy statement too: it tells users
 
 ## System admins
 
-A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action. The guards let them through without a membership, on a session only.
+A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). The permission engine allows them every action on any row but a draft product of another author. The guards let them through without a membership, on a session only.
 
 A system admin opens any organization from the system panel and sees the pages a member sees, with every control. Nobody acts as another user. A support change runs as the admin and shows under the admin's name in the organization's activities.
 

@@ -14,7 +14,7 @@ The permission functions and types an app calls have new names, and the codemod 
 
 Comments and docs said "refuse", "reach" and "grant" while identifiers said `predicate`, `assert`, `subject` and three kinds of `scope`. The names now follow the prose:
 
-- A grant is what a role gives: `Grant`, `grantsOf`, `readGrantsOf`. A scope is an access scope alone.
+- A grant is what a role gives: `Grant`, `readGrants`, `grantsWhere`. A scope is an access scope alone.
 - An SQL condition ends in `Where`: `publishedWhere`, `requestOrganizationWhere`, `rowsBelowWhere`.
 - A function that refuses is `require<What>`, a check at load `validate<What>`. None is `assert<What>`.
 - A check is asked about a row to check: `RowToCheck`, `rowToCheck`, `rowToCheckFrom`, `peopleToCheck`.
@@ -38,7 +38,7 @@ pnpm cella align run 20261208T1026-plain-names -- rewrite backend frontend share
 
 ## Manual steps
 
-1. `readsWholeSubtree(access, type, channelType, channel)` becomes `readsWholeChannel(readGrantsOf(access, type, idAt.organization ?? undefined), idAt)` with `const idAt = channelIdsAt(channelType, channel)`, all from `#/permissions/read-grants`.
+1. `readsWholeSubtree(access, type, channelType, channel)` becomes `readsWholeChannel(readGrants(access, type, idAt.organization), idAt)` with `const idAt = channelIdsAt(channelType, channel)`: `channelIdsAt` from `#/permissions/read-grants`, the other two from `shared`.
 2. A module of the app's own whose file is named `role-grant`, `read-scope`, `request-scope`, `build-subject` or `binding-columns` keeps its name: revert the import path the codemod changed for it.
 3. An `Access` built by hand names its `bindings`: `{ actorId, bindings: memberships, scopes: null }`. `ctx.var.memberships`, `included.membership` and the `membership` a check or `getValidChannel` answers keep their names.
 4. A row to check holds the row's columns in `fields`: `toCheck.fields`, and `rowToCheckFrom(type, ids, { fields })`.

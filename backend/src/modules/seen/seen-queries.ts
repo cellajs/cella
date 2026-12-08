@@ -26,7 +26,7 @@ interface FindUnseenCountsByUserOpts {
   /** The home channels to count, each with the moment after which its rows count. */
   channels: { id: string; cutoff: string }[];
   productTypes: readonly SeenTrackedProductType[];
-  /** The rows of each type the caller reads (`readableRowsWhere`). A type without one counts nothing. */
+  /** The rows of each type the caller reads (`listedProductsWhere`). A type without one counts nothing. */
   readableWhereByType: Partial<Record<SeenTrackedProductType, SQL>>;
 }
 

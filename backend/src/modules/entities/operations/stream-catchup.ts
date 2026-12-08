@@ -1,11 +1,12 @@
 import type { z } from '@hono/zod-openapi';
+import { readGrants } from 'shared';
 import type { UserContext } from '#/core/context';
 import { findChannelCountersByKeys, findSyncGeneration } from '#/modules/entities/entities-queries';
 import { parseCounterCounts } from '#/modules/entities/helpers/parse-counter-counts';
 import { buildPropagationHints } from '#/modules/entities/operations/propagation-hints';
 import { computeSpreadWindow } from '#/modules/entities/stream/subscriber-manager';
 import { accessFrom } from '#/permissions/access';
-import { resolveViewReadStatus } from '#/permissions/view-read-status';
+import { viewReadStatus } from '#/permissions/view-read-status';
 import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
 
 /**
@@ -24,7 +25,7 @@ export async function streamCatchupOp(ctx: UserContext, { views = [] }: z.infer<
   const counters = new Map(counterRows.map((row) => [row.channelKey, parseCounterCounts(row.counts)]));
 
   const viewAnswers = views.map(({ organizationId, productType }) => {
-    const status = resolveViewReadStatus(access, productType, organizationId);
+    const status = viewReadStatus(readGrants(access, productType, organizationId), organizationId);
     if (status !== 'ok') return { organizationId, productType, status };
     return { organizationId, productType, status, frontier: counters.get(organizationId)?.frontiers[productType] };
   });

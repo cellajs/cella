@@ -9,7 +9,7 @@ const [productType, otherProductType] = hierarchy.productTypes;
 /** A list route answering one row of `:type`, after reading `?built` through its builder when given. */
 const listApp = async () => {
   const { readListPage } = await import('#/utils/list-page');
-  const { readableRowsWhere } = await import('#/permissions/readable-rows');
+  const { listedProductsWhere } = await import('#/permissions/readable-rows');
   const { runWithLogContext } = await import('#/utils/logger');
   const { getEntityTable } = await import('#/tables');
   const app = new Hono<Env>();
@@ -17,7 +17,7 @@ const listApp = async () => {
   app.onError((error, ctx) => ctx.json({ message: error.message }, 500));
   app.get('/rows/:type', async (ctx) => {
     const built = ctx.req.query('built');
-    if (built && hierarchy.isProduct(built)) readableRowsWhere({ var: { tenantId: 'tenant-1', organizationId: 'org-1' } }, getEntityTable(built));
+    if (built && hierarchy.isProduct(built)) listedProductsWhere({ var: { tenantId: 'tenant-1', organizationId: 'org-1' } }, getEntityTable(built));
     const read = async () => ({ items: [{ id: 'row-1', entityType: ctx.req.param('type') }], total: 1 });
     return ctx.json(await readListPage(ctx, { maxPageSize: 10, skip: 0 }, read));
   });

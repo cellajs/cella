@@ -1,20 +1,21 @@
 import { inArray, or, type SQL, sql } from 'drizzle-orm';
-import { type Access, type ChannelEntityType, type ChannelIdColumns, checkAccess, peopleToCheck } from 'shared';
+import { type Access, type ChannelEntityType, type ChannelIdColumns, checkAccess, peopleToCheck, readGrants } from 'shared';
 import type { ActorBinding, DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { readGrantsOf, readGrantsWhere } from '#/permissions/read-grants';
+import { grantsWhere } from '#/permissions/read-grants';
 
 /**
  * A filter on `membershipsTable`: the rows the caller may read, in `organizationIds`, else in every organization it
  * holds a binding in. A person is visible to the caller when one of their rows matches.
  */
 export const readableMembershipsWhere = (access: Access<ActorBinding>, organizationIds?: string[]): SQL => {
-  const bound = 'visitor' in access ? [] : access.bindings.map((membership) => membership.organizationId);
+  const actor = 'visitor' in access ? undefined : access;
+  const bound = actor?.bindings.map((membership) => membership.organizationId) ?? [];
   const clauses = [...new Set(organizationIds ?? bound)].map((organizationId) =>
-    readGrantsWhere(readGrantsOf(access, 'user', organizationId), membershipsTable, 'user', access, organizationId),
+    grantsWhere(readGrants(access, 'user', organizationId), membershipsTable, 'user', actor?.actorId),
   );
   return or(...clauses) ?? sql`false`;
 };

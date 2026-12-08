@@ -2,7 +2,7 @@ import { appConfig } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { findChangedEntityDeltaIds } from '#/modules/entities/entities-queries';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { CatchupOrganizationSummary, CatchupView, StreamCatchupResponse } from '#/schemas';
 import { getEntityTable } from '#/tables';
 
@@ -51,7 +51,7 @@ export async function buildPropagationHints(
           findChangedEntityDeltaIds(readCtx, {
             entityType: embeddedProductType,
             afterSeq: clientCursor,
-            readWhere: readableRowsWhere(readCtx, getEntityTable(embeddedProductType)).where,
+            readWhere: listedProductsWhere(readCtx, getEntityTable(embeddedProductType)),
             limit: maxHintRows + 1,
           }),
         { organizationId, includeDeleted: true },

@@ -2,11 +2,11 @@ import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, RowToCheck, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix, getAllDecisions, inRoleOrder } from 'shared/testing/policies';
+import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
-import { productRowsWhere, readGrantsOf } from './read-grants';
+import { grantsWhere, listedWhere } from './read-grants';
 
 const seedDb = getSeedDb();
 
@@ -163,8 +163,9 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
 
     for (let i = 0; i < 100; i++) {
       const { policies, visitorViews, access, label } = randomScenario(random, fixture, product, i);
-      const rules = { policies, hierarchy };
-      const actor = 'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
+      const actor: { actorId?: string; isSystemAdmin?: boolean } =
+        'visitor' in access ? {} : { actorId: access.actorId, isSystemAdmin: access.isSystemAdmin };
+      const bindings = 'visitor' in access ? [] : access.bindings;
 
       const engineRows = rows.filter((row) => {
         // The fixture's entity types are not the app's: its row to check is cast, and no product binding of the app's applies.
@@ -177,11 +178,11 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
           fields: shareRow,
         } as unknown as RowToCheck;
         const options = { ...actor, visitorViews, hierarchy, productBindings: [] };
-        return getAllDecisions(policies, 'visitor' in access ? [] : access.bindings, toCheck, options).can.read;
+        return getAllDecisions(policies, bindings, toCheck, options).can.read;
       });
 
-      const scope = readGrantsOf(access, product as ProductEntityType, rootId, rules);
-      const where = productRowsWhere(scope, table, product, access, rootId, rules).listed;
+      const grants = readGrantsOf(policies, { bindings, ...actor }, product as ProductEntityType, rootId, { hierarchy });
+      const where = listedWhere(grantsWhere(grants, table, product, actor.actorId), table);
       const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
 
       expect(sqlIds, label).toEqual(engineRows.map(({ id }) => id).sort());

@@ -2,7 +2,7 @@ import { appConfig, isSwitchOn, seenGroupingChannelTypes } from 'shared';
 import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-context';
 import { findUnseenCountsByUser, seenWindowStart } from '#/modules/seen/seen-queries';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { listedProductsWhere } from '#/permissions/readable-rows';
 import { getEntityTable } from '#/tables';
 
 /**
@@ -39,7 +39,7 @@ export async function getUnseenCountsOp(ctx: UserContext) {
     const unseenRows = await tenantRead(
       ctx,
       (readCtx) => {
-        const readableWhereByType = Object.fromEntries(productTypes.map((type) => [type, readableRowsWhere(readCtx, getEntityTable(type)).where]));
+        const readableWhereByType = Object.fromEntries(productTypes.map((type) => [type, listedProductsWhere(readCtx, getEntityTable(type))]));
         return findUnseenCountsByUser(readCtx, { userId: user.id, channels, productTypes, readableWhereByType });
       },
       { organizationId },

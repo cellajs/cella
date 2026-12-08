@@ -16,7 +16,7 @@ import type { organizationListQuerySchema } from '#/modules/organization/organiz
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { tenantOfKind } from '#/modules/tenants/tenants-queries';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
 import type { PageWindow } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
@@ -132,7 +132,7 @@ interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationLi
 }
 
 /**
- * A page of the live organizations the caller reads (`readableRowsWhere`), in the list's order, and their total. A
+ * A page of the live organizations the caller reads (`readableChannelsWhere`), in the list's order, and their total. A
  * deleted tenant's organization is listed only `acrossTenants`.
  */
 export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
@@ -144,7 +144,7 @@ export const findListedOrganizations = async (ctx: UserContext, opts: FindListed
     and(eq(membershipsTable.channelType, entityType), eq(membershipsTable.channelId, organizationsTable.id), eq(membershipsTable.userId, userId));
 
   const where = and(
-    readableRowsWhere(ctx, organizationsTable).where,
+    readableChannelsWhere(ctx, organizationsTable),
     eq(organizationsTable.archived, false),
     acrossTenants ? undefined : inUndeletedTenant(organizationsTable.tenantId),
     searchFilter([organizationsTable.name], q),

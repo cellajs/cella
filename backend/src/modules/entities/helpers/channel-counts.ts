@@ -1,7 +1,7 @@
-import { type Access, type ChannelEntityType, checkAccess, hierarchy, peopleToCheck, rowToCheck } from 'shared';
+import { type Access, type ChannelEntityType, checkAccess, hierarchy, peopleToCheck, readGrants, readsWholeChannel, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import type { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
-import { type ChannelRow, channelIdsAt, readGrantsOf, readsWholeChannel } from '#/permissions/read-grants';
+import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
 
 /** A channel's counts as its counter row holds them, before {@link countsAsSeenBy}. */
 export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;
@@ -15,9 +15,7 @@ export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;
 export const countsAsSeenBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
   const idAt = channelIdsAt(channelType, channel);
   const readable = new Set<string>(
-    hierarchy
-      .getOrderedDescendants(channelType)
-      .filter((type) => readsWholeChannel(readGrantsOf(access, type, idAt.organization ?? undefined), idAt)),
+    hierarchy.getOrderedDescendants(channelType).filter((type) => readsWholeChannel(readGrants(access, type, idAt.organization), idAt)),
   );
   const readableOf = <V>(record: Partial<Record<string, V>>) => Object.fromEntries(Object.entries(record).filter(([type]) => readable.has(type)));
   const readsPeople = checkAccess(access, 'read', peopleToCheck(channelType, channel)).allowed;

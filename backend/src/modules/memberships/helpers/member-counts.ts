@@ -1,14 +1,24 @@
 import { z } from '@hono/zod-openapi';
 import { and, eq, getColumns, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { type Access, appConfig, type ChannelEntityType, type EntityType, hierarchy, isChannel, recordFromKeys } from 'shared';
+import {
+  type Access,
+  appConfig,
+  type ChannelEntityType,
+  type EntityType,
+  hierarchy,
+  isChannel,
+  readGrants,
+  readsWholeChannel,
+  recordFromKeys,
+} from 'shared';
 import type { ActorBinding, TenantOrgIdsContext } from '#/core/context';
 import { rowsBelowWhere } from '#/db/utils/rows-below';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import type { AccessContext } from '#/permissions/access';
-import { type ChannelRow, channelIdsAt, readGrantsOf, readsWholeChannel } from '#/permissions/read-grants';
-import { readableRowsWhere } from '#/permissions/readable-rows';
+import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
+import { listedProductsWhere } from '#/permissions/readable-rows';
 import { entityTables, getEntityTable } from '#/tables';
 
 /** A product type with per-member stats in the members table (`include=counts` on GET /members). */
@@ -32,12 +42,12 @@ const memberStatChannelTypes = hierarchy.getOrderedDescendants('organization').f
 export type MemberStatReads = Record<MemberStatProductType, SQL>;
 
 /**
- * The list filter of each stat product type (`readableRowsWhere`): a member stat counts the rows the caller may
+ * The list filter of each stat product type (`listedProductsWhere`): a member stat counts the rows the caller may
  * list, and none of a type it reads nothing of.
  * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
  */
 export const memberStatReads = (ctx: TenantOrgIdsContext & AccessContext): MemberStatReads =>
-  recordFromKeys(appConfig.memberStatProductTypes, (type) => readableRowsWhere(ctx, getEntityTable(type)).where);
+  recordFromKeys(appConfig.memberStatProductTypes, (type) => listedProductsWhere(ctx, getEntityTable(type)));
 
 /** Rows a member gets credited for: live rows they created within the viewed scope, among those the caller may list. */
 const liveAuthoredWhere = (productType: MemberStatProductType, channelType: ChannelEntityType, channelId: string, readable: SQL) => {
@@ -67,7 +77,7 @@ export const memberCountsSelect = (access: Access<ActorBinding>, channelType: Ch
   // on the membership rows themselves (populated by insertMemberships for every level).
   const scopeColumn = getColumns(membershipsTable)[appConfig.entityIdColumnKeys[channelType]].name;
   const idAt = channelIdsAt(channelType, channel);
-  const readsWhole = (type: EntityType) => readsWholeChannel(readGrantsOf(access, type, idAt.organization ?? undefined), idAt);
+  const readsWhole = (type: EntityType) => readsWholeChannel(readGrants(access, type, idAt.organization), idAt);
   const descendantChannels = readsWhole('user') ? hierarchy.getOrderedDescendants(channelType).filter(isChannel).filter(readsWhole) : [];
   const membershipPairs = descendantChannels.map(
     (type) =>

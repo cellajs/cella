@@ -20,7 +20,7 @@ export const requestOrganization = (ctx: TenantOrgIdsContext, entityType?: Entit
 /**
  * `tenant_id = ? AND organization_id = ?` from guarded context, for a write or a lookup of rows already decided by id
  * (updates, soft-deletes, bulk writes). It holds no read grant: a list, a count or a search reads through
- * `readableRowsWhere`. Redundant with RLS and global UUID identity on purpose: removing RLS must broaden no application query.
+ * `listedProductsWhere`. Redundant with RLS and global UUID identity on purpose: removing RLS must broaden no application query.
  */
 export const requestOrganizationWhere = (
   ctx: TenantOrgIdsContext,

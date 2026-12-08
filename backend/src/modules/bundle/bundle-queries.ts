@@ -69,7 +69,7 @@ export const updateBundle = async (
 const bundleOrderColumns = pick(bundlesTable, ['name', 'createdAt']);
 
 interface FindBundlesPaginatedOpts extends Pick<z.infer<typeof bundleListQuerySchema>['orderBy'], 'sort' | 'order'> {
-  /** The request's organization and the caller's read grants (`readableRowsWhere`), with the list's own filters. */
+  /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
   q?: string;
   limit: number;

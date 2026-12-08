@@ -5,20 +5,22 @@ export { archiveCloses } from './archive-closes.ts';
 export { boundHostIdOf, isBoundRow, productBindingOf } from './bound-rows.ts';
 export {
   type Access,
+  channelReadGrants,
   checkAccess,
   checkAccessPerActor,
   checkAccessPerRow,
   checkRoleAssignment,
   type PermissionResult,
+  readGrants,
   scopeAllows,
 } from './check-access.ts';
-export { buildPolicyIndex, type Grant, grantsOf, type PolicyIndex } from './engine/check.ts';
+export { buildPolicyIndex, type ChannelReadGrants, type Grant, type PolicyIndex, readsWholeChannel } from './engine/check.ts';
 export { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 export { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts';
 export type { AncestorChannelIds, Binding, ChannelIdColumns, RowToCheck } from './engine/types.ts';
 export { MissingAncestorError } from './missing-ancestor-error.ts';
 export type { PermissionsConfigResult } from './policy-matrix.ts';
-// `configurePolicyMatrix`, `getAllDecisions` and `checksUnderBindings` are test-only; they live at `shared/testing/policies`, not on this barrel.
+// `configurePolicyMatrix`, `getAllDecisions`, `readGrantsOf`, `channelReadGrantsOf` and `checksUnderBindings` are test-only; they live at `shared/testing/policies`, not on this barrel.
 export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
 export { isRowCondition } from './row-conditions.ts';
