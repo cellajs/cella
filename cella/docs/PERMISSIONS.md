@@ -76,7 +76,26 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 - **API key or access token:** every decision narrows to its scopes.
 - **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
-A membership change reaches every check within seconds. Managing members counts it at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write.
+A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write.
+
+| What a removed or revoked holder keeps | At most | Ended by |
+| --- | --- | --- |
+| REST after a membership, session or user change | At the commit in the writing process, at the CDC report in the API process, 10 s in another | `invalidateCache.user`, `revokeSessions` |
+| System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `withheldSystemRole` |
+| REST after a tenant's status or sign-in policy change | At the write in its process, 10 s in another | `invalidateCache.tenant` |
+| REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
+| An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
+| An API key | At the revoke in its process, 10 s in another | `invalidateCache.serviceAccount` |
+| An access token, a JWT of an hour | The grant is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
+| A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
+| A stream after a session revoke or expiry, or lost system power | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
+| A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
+| A Yjs socket | 60 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
+| A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
+| A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
+| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareLive` |
+| A bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
+| An upload signature | 15 min | `signedUploadParams` |
 
 ## The policy consulted
 
