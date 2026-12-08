@@ -1,5 +1,6 @@
 import type { CatchUpMyStreamData } from 'sdk';
 import type { ProductEntityType } from 'shared';
+import { z } from 'zod';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { createStore } from 'zustand/vanilla';
@@ -67,6 +68,18 @@ const initStore: Pick<SyncStoreState, 'generation' | 'caughtUpAt' | 'refetchDueA
   refetchDueAt: null,
   orgs: {},
 };
+
+const numbersByName = z.record(z.string(), z.number());
+/**
+ * What version 1 stored, less its cursor per channel. A catchup alone moved an organization's cursors, with a range read
+ * of the whole organization: the next catchup reads on from them.
+ */
+const versionOneSchema = z.object({
+  generation: z.number().nullable(),
+  caughtUpAt: z.number().nullable(),
+  refetchDueAt: z.number().nullable(),
+  orgs: z.record(z.string(), z.object({ seqs: numbersByName, signals: numbersByName.optional() })),
+});
 
 /** The server's cap on catchup views (`streamCatchupBodySchema`): a longer body fails the SDK's validation, and with it the whole catchup. */
 const maxCatchupViews = 256;
@@ -176,9 +189,9 @@ export const syncStore = createStore<SyncStoreState>()(
       })),
       {
         name: 'sync',
-        // A store of an earlier version starts empty: the next catchup stores the frontiers as baselines.
         version: 2,
-        migrate: () => ({}),
+        // A store that does not read as version 1 starts empty: the next catchup stores the frontiers as baselines.
+        migrate: (stored) => versionOneSchema.safeParse(stored).data ?? {},
         skipHydration: true,
         // The cursors and signal versions describe the cached rows: on disk they may lag those rows, never lead them.
         storage: createJSONStorage(() => cacheWriteKvStorage('sync')),

@@ -6,7 +6,7 @@ import { currentSchemaVersion } from 'shared/schema-evolution';
 import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { noteOwnWrite } from '~/lib/own-writes';
-import { msUntilBudget, recordReportedBudgets, untilReadBudget } from '~/lib/reported-budgets';
+import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
 
@@ -125,14 +125,15 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
   const isRead = request.method === 'GET';
 
-  for (let resends = 0; ; resends++) {
+  for (let resends = 0; ; ) {
     // The wait runs before the request's own limits start.
-    if (isRead) await untilReadBudget(request.signal);
+    const asksAgain = isRead && (await untilReadBudget(request.signal));
     const response = await send(request);
     if (response.ok) return response;
-    // A refusal books the budget of the limiter that refused: a route's own limiter leaves the read budget as it stood.
-    const refusedByReadBudget = isRead && response.status === 429 && msUntilBudget('read', 0) > 0;
-    if (!refusedByReadBudget || resends >= maxReadResends) throw await failedResponseError(response);
+    // A refusal reports the budget of the limiter that refused: a route's own limiter says nothing of the read budget.
+    const refusedByReadBudget = isRead && response.status === 429 && reportsSpent(response, 'read');
+    // A read that asked again for every held read keeps its resends.
+    if (!refusedByReadBudget || (!asksAgain && ++resends > maxReadResends)) throw await failedResponseError(response);
   }
 };
 

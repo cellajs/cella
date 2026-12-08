@@ -66,8 +66,8 @@ afterEach(() => {
 // A full read that changes overlapped overwrote them, and the cursor had moved past: a rename showed the old name and a deleted row came back.
 describe('a canonical list read that changes overlapped', () => {
   /** Reads the home list from `startCursor` while the stream's range, a rename, a delete and a create, moves the cursor past them. */
-  async function readOverlapping(startCursor: number) {
-    queryClient.setQueryData(homeKey, list(row('a', 'old'), row('b', 'b')));
+  async function readOverlapping(startCursor: number, cached = list(row('a', 'old'), row('b', 'b'))) {
+    queryClient.setQueryData(homeKey, cached);
     syncStore.getState().setOrgSeq(scope.organizationId, 'attachment', startCursor);
     const { read, started, answer } = heldRead();
     const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), scope), staleTime: 0 });
@@ -85,6 +85,13 @@ describe('a canonical list read that changes overlapped', () => {
 
   it('keeps a read that started before the first cursor as read, marked for a refetch', async () => {
     expect(names(await readOverlapping(0))).toEqual(['a:old', 'b:b']);
+    expect(queryClient.getQueryState(homeKey)?.isInvalidated).toBe(true);
+  });
+
+  // The catchup's baseline reads no range: the mark alone brings back what changed before it.
+  it('marks that read when the list holds a row with a pending edit', async () => {
+    pendingMutation('update', { id: 'a', ops: { name: 'mine' } });
+    expect(names(await readOverlapping(0, list(row('a', 'mine'), row('b', 'b'))))).toEqual(['a:mine', 'b:b']);
     expect(queryClient.getQueryState(homeKey)?.isInvalidated).toBe(true);
   });
 });

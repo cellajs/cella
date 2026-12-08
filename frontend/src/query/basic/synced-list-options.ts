@@ -151,11 +151,13 @@ function markOnceCached(client: QueryClient, queryHash: string, list: List): voi
  * Reads a canonical list and merges the changes the organization's cursor moved past while it ran, whose patches the
  * read's result overwrites. A read that started before the first cursor has no position to read on from: once a cursor
  * appeared during it, the list takes the read and a refetch mark.
+ * @param finish - Turns the merged read into what the query caches, the list the mark waits for.
  * @throws {OverlappedChangesError} When the overlapped changes cannot be read and the list has data, which the failed read keeps.
  */
 async function readAgainstDeltas(
   client: QueryClient,
   read: () => Promise<List>,
+  finish: (list: List) => List,
   entityType: ProductEntityType,
   queryKey: QueryKey,
   scope: SyncedListScope,
@@ -168,20 +170,21 @@ async function readAgainstDeltas(
   try {
     const startCursor = syncStore.getState().getOrgSeq(scope.organizationId, entityType);
     const data = await read();
-    if (syncStore.getState().getOrgSeq(scope.organizationId, entityType) <= startCursor) return data;
-    if (startCursor === 0) {
-      markOnceCached(client, queryHash, data);
-      return data;
-    }
+    if (syncStore.getState().getOrgSeq(scope.organizationId, entityType) <= startCursor) return finish(data);
+    let unreadChanges = startCursor === 0;
     // The chase holds the organization's range reads: of those, only one already in flight moves the cursor on, and a second pass reads to it.
     const chase = () => readOverlapped(entityType, scope, startCursor, isCurrent);
-    const rows = await excludingRangeReads(entityType, scope.organizationId, chase).catch((error) => {
-      // A list with no data takes the read and a mark, the engine's answer to a range it cannot read.
-      if (client.getQueryData(queryKey) !== undefined) throw error;
-      markOnceCached(client, queryHash, data);
-      return [];
-    });
-    return withRange(data, rows, (row) => fitsList(entityType, queryKey, row));
+    const rows = unreadChanges
+      ? []
+      : await excludingRangeReads(entityType, scope.organizationId, chase).catch((error) => {
+          // A list with no data takes the read and a mark, the engine's answer to a range it cannot read.
+          if (client.getQueryData(queryKey) !== undefined) throw error;
+          unreadChanges = true;
+          return [];
+        });
+    const list = finish(withRange(data, rows, (row) => fitsList(entityType, queryKey, row)));
+    if (unreadChanges) markOnceCached(client, queryHash, list);
+    return list;
   } finally {
     if (newestReads.get(queryHash) === token) newestReads.delete(queryHash);
   }
@@ -278,8 +281,8 @@ export function syncedListOptions(options: AnyListOptions, scope?: SyncedListSco
         const startedAt = Date.now();
         const pendingAtStart = pendingRows(client, entityType);
         const read = async () => readList({ client, queryKey, meta, signal: neverAborted });
-        const list = await (scope ? readAgainstDeltas(client, read, entityType, queryKey, scope) : read());
-        return keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType, startedAt));
+        const keepPending = (list: List) => keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType, startedAt));
+        return scope ? readAgainstDeltas(client, read, keepPending, entityType, queryKey, scope) : keepPending(await read());
       },
     },
   );

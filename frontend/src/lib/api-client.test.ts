@@ -7,7 +7,7 @@ vi.mock('~/modules/common/alerter/alert-store', () => ({ alertStore: { getState:
 
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
-const { onReadsHeld } = await import('~/lib/reported-budgets');
+const { onReadsHeld, recordReportedBudgets } = await import('~/lib/reported-budgets');
 const { getConsentDetails } = await import('~/lib/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
@@ -85,32 +85,78 @@ describe('API client error responses', () => {
 describe('API client read budget', () => {
   afterEach(() => {
     onReadsHeld(() => {});
+    recordReportedBudgets(answer(999));
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
+
+  const policy = { 'RateLimit-Policy': '"read";q=1000;w=300' };
+  const readRefusal = (seconds: number) =>
+    Response.json({ type: 'too_many_requests', status: 429 }, { status: 429, headers: { RateLimit: `"read";r=0;t=${seconds}`, ...policy } });
+  const answer = (left: number) => Response.json({}, { headers: { RateLimit: `"read";r=${left};t=300`, ...policy } });
+  const sent = (send: ReturnType<typeof vi.fn>) => send.mock.calls.map(([request]) => `${request.method} ${new URL(request.url).pathname}`);
 
   it('sends a refused GET again once the budget window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
     vi.useFakeTimers();
     const held = vi.fn();
     onReadsHeld(held);
-    const policy = { 'RateLimit-Policy': '"read";q=1000;w=300' };
-    const refusal = Response.json({ type: 'too_many_requests', status: 429 }, { status: 429, headers: { RateLimit: '"read";r=0;t=20', ...policy } });
     const send = vi
       .fn()
-      .mockResolvedValueOnce(refusal)
-      .mockImplementation(async () => Response.json({}, { headers: { RateLimit: '"read";r=999;t=300', ...policy } }));
+      .mockResolvedValueOnce(readRefusal(10))
+      // Only a read reports the read budget.
+      .mockImplementation(async (request: Request) => (request.method === 'GET' ? answer(999) : Response.json({})));
     vi.stubGlobal('fetch', send);
 
     const refused = clientFetch?.('https://api.example/attachments');
     await vi.advanceTimersByTimeAsync(0);
     const later = clientFetch?.('https://api.example/pages');
     const write = clientFetch?.('https://api.example/pages', { method: 'POST' });
-    await vi.advanceTimersByTimeAsync(19_999);
-    expect(send.mock.calls.map(([request]) => `${request.method} ${new URL(request.url).pathname}`)).toEqual(['GET /attachments', 'POST /pages']);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(sent(send)).toEqual(['GET /attachments', 'POST /pages']);
 
     await vi.advanceTimersByTimeAsync(1);
     expect((await Promise.all([refused, later, write])).map((response) => response?.status)).toEqual([200, 200, 200]);
     expect(send).toHaveBeenCalledTimes(4);
-    expect(held).toHaveBeenCalledExactlyOnceWith(20_000);
+    expect(held).toHaveBeenCalledExactlyOnceWith(10_000);
+  });
+
+  // The record may be another reader's or of a count the API lost: held reads bring no answer that corrects it.
+  it('lets one held GET ask again ahead of the window, and its answer frees the others', async () => {
+    vi.useFakeTimers();
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(readRefusal(300))
+      .mockImplementation(async () => answer(999));
+    vi.stubGlobal('fetch', send);
+
+    const reads = [clientFetch?.('https://api.example/attachments')];
+    await vi.advanceTimersByTimeAsync(0);
+    reads.push(clientFetch?.('https://api.example/pages'), clientFetch?.('https://api.example/me'));
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await Promise.all(reads)).map((response) => response?.status)).toEqual([200, 200, 200]);
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it('fails a GET that a limiter of its route refused at once, while the read budget is spent', async () => {
+    vi.useFakeTimers();
+    const searchRefusal = Response.json(
+      { type: 'too_many_requests', status: 429 },
+      { status: 429, headers: { RateLimit: '"search";r=0;t=60', 'RateLimit-Policy': '"search";q=30;w=60' } },
+    );
+    let answerSearch = (_: Response) => {};
+    const send = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSearch = resolve)))
+      .mockResolvedValueOnce(answer(0));
+    vi.stubGlobal('fetch', send);
+
+    const search = clientFetch?.('https://api.example/search');
+    await clientFetch?.('https://api.example/pages');
+    answerSearch(searchRefusal);
+    await expect(search).rejects.toMatchObject({ status: 429 });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });

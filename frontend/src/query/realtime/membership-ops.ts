@@ -5,6 +5,7 @@ import { meKeys, myMembershipsQueryOptions } from '~/modules/me/query';
 import { memberQueryKeys } from '~/modules/memberships/query';
 import { isFilterSegment } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
+import { getCachedMemberships } from '~/query/enrichment/helpers';
 import { defaultStaleTime, queryClient } from '~/query/query-client';
 
 /** Memberships this tab's own request answered with and put in the cache, each until the time its echo stops counting. */
@@ -94,6 +95,18 @@ export function invalidateChannelsInside(...channelIds: string[]): void {
 /** useMenu rebuilds on this. */
 export function invalidateMemberships(): void {
   queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
+}
+
+/**
+ * Refetches the user's memberships where shown, else marks them.
+ * @returns Whether the role of `membershipId` then differs from the cached one, as for a gained or a lost membership.
+ *   True also without a fresh read, as offline: the role is unknown.
+ */
+export async function refetchMembershipsForRole(membershipId: string): Promise<boolean> {
+  const roleOf = () => getCachedMemberships()?.find(({ id }) => id === membershipId)?.role;
+  const roleBefore = roleOf();
+  await queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
+  return queryClient.getQueryState(meKeys.memberships)?.isInvalidated !== false || roleOf() !== roleBefore;
 }
 
 /** `query` deduplicates against an in-flight listMyMemberships, which invalidateQueries would not, avoiding a redundant fetch on app init. */

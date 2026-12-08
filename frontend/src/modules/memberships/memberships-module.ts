@@ -25,13 +25,14 @@ defineFrontendModule({
 
       // One of the user's own memberships: its channel lists, its memberships and the permissions they grant.
       for (const channelType of appConfig.channelEntityTypes) membershipOps.invalidateChannelList(channelType);
-      membershipOps.invalidateMemberships();
-      if (!organizationId) return;
-
-      // A membership widens or narrows the rows this user reads in the organization, and a feed that spans homes holds the rows of the reach it was read with.
-      for (const productType of getRegisteredProductEntityTypes()) {
-        invalidateEntityListForOrg(getEntityQueryKeys(productType), organizationId, 'active');
-      }
+      void membershipOps.refetchMembershipsForRole(subjectId).then((roleChanged) => {
+        // An order, a mute or an archive leaves the rows this user reads as they are.
+        if (!organizationId || !roleChanged) return;
+        // A role widens or narrows those rows, and a feed that spans homes holds the rows of the reach it was read with.
+        for (const productType of getRegisteredProductEntityTypes()) {
+          invalidateEntityListForOrg(getEntityQueryKeys(productType), organizationId, 'active');
+        }
+      });
     },
   },
 });
