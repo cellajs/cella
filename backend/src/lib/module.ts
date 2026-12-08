@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
-import type { ChannelEntityType, ProductEntityType, TrackedEventType } from 'shared';
+import type { ChannelEntityType, EntityIdColumnKey, EntityType, ProductEntityType, TrackedEventType } from 'shared';
 import { type ModuleConfig, registerModule } from 'shared/module-registry';
 import type { DbContext, Env } from '#/core/context';
 import type { DbOrTx } from '#/db/db';
@@ -136,6 +136,14 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
 export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
 
 /**
+ * The membership columns a module may set: none that says which membership it is, and no entity's id column, which
+ * places the membership in the hierarchy.
+ */
+export type MembershipModuleColumns = Partial<
+  Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
+>;
+
+/**
  * A module's own columns on a membership about to be inserted, keyed on the role if it needs. They resolve inside the
  * caller's transaction before the insert: the membership is complete from its first commit. May write rows of its own.
  * An item its caller gave `extraFields` skips this; undefined adds nothing.
@@ -143,7 +151,7 @@ export type MembershipEntity = EntityModel<ChannelEntityType> & { [key: string]:
 export type MembershipColumnsResolver = (
   ctx: DbContext,
   item: { userId: string; role: InsertMembershipModel['role']; entity: MembershipEntity },
-) => Promise<Partial<InsertMembershipModel> | undefined>;
+) => Promise<MembershipModuleColumns | undefined>;
 
 /** What `createDemo` wrote before the hooks run: the demo account, its tenant and the organization the account administers. */
 export interface DemoCreated {

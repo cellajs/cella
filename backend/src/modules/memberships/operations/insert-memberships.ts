@@ -2,7 +2,7 @@ import { appConfig } from 'shared';
 import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { type MembershipColumnsResolver, type MembershipEntity, onBackendModuleRegister } from '#/lib/module';
+import { type MembershipColumnsResolver, type MembershipEntity, type MembershipModuleColumns, onBackendModuleRegister } from '#/lib/module';
 import { channelIdColumnsOf, findMenuParent, membershipsBroughtAlong } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
@@ -20,7 +20,7 @@ const resolveMembershipModuleColumns = async (
   ctx: DbContext,
   { userId, role, entity }: { userId: string; role: MembershipModel['role']; entity: MembershipEntity },
 ) => {
-  const columns: Partial<InsertMembershipModel> = {};
+  const columns: MembershipModuleColumns = {};
   for (const resolve of columnResolvers) Object.assign(columns, await resolve(ctx, { userId, role, entity }));
   return columns;
 };
@@ -31,7 +31,7 @@ interface InsertMultipleProps<T> {
   entity: T;
   createdBy: ActorId;
   /** Extra columns to set on the target membership row, such as an app's own. */
-  extraFields?: Partial<InsertMembershipModel>;
+  extraFields?: MembershipModuleColumns;
   /** Lowers the role of each membership the target brings along, for a write no inviter's rank checks: a federation's (`capFederationRole`). */
   capBroughtAlong?: (channelType: string, role: string) => MembershipModel['role'];
 }
@@ -95,12 +95,12 @@ export const insertMemberships = async <T extends MembershipEntity>(
   });
 
   const targetRows: InsertMembershipModel[] = prepared.map(({ baseMembership, channelIdColumns, entity, extraFields }) => ({
+    ...extraFields,
     ...baseMembership,
     tenantId: entity.tenantId,
     channelType: entity.entityType,
     channelId: entity.id,
     ...channelIdColumns,
-    ...extraFields,
   }));
 
   const [insertedTarget] = await Promise.all([
