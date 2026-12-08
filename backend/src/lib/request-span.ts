@@ -21,7 +21,7 @@ const readMethods = new Set(['GET', 'HEAD']);
  * Whether a request is a read its browser made on its own: one for an organization other than its page's, by
  * `pageOrganizationHeader`. A request without the header is none: a server's, or a browser's while its page loads.
  */
-export const isBackgroundRead = (method: string, pageOrganizationId: string | undefined, organizationId: string): boolean =>
+const isBackgroundRead = (method: string, pageOrganizationId: string | undefined, organizationId: string): boolean =>
   pageOrganizationId !== undefined && pageOrganizationId !== organizationId && readMethods.has(method);
 
 /** The request variables the guards set of who a request acts as and where; a guard that never ran leaves its field unset. */
