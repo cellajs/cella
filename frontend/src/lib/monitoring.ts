@@ -44,11 +44,7 @@ export const setSessionBaggage = (headers: Headers) => {
 const isPlainContainer = (value: unknown): value is object =>
   Array.isArray(value) || (typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
 
-/**
- * Puts every string `target` holds, at any depth, through the redaction the backend's logs and spans use, in place. An
- * address can sit in any field: the SDK names the page, fragment and all, as the file of an uncaught error without a
- * stack. A fragment carries a launch's handoff code and a share code, and the SDK's own filter covers a few query keys.
- */
+/** Redacts every string in place: a URL can sit in any field, and its fragment can carry a handoff or share code. */
 const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>()): T => {
   if (seen.has(target)) return target;
   seen.add(target);

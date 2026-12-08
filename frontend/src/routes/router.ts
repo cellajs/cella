@@ -95,7 +95,7 @@ declare module '@tanstack/react-router' {
     keepNavSheet?: true;
     /** Order defaults to 0, lower first; ties keep route order. */
     navTab?: PlacementDescriptor;
-    /** The address carries a secret in its fragment, a share code: no third-party script runs while this route shows. */
+    /** The URL fragment carries a share code: no third-party script runs while this route shows. */
     secretFragment?: true;
     /** Required on a tabbed layout route: its tab bar's slot in `appConfig.surfaces`. */
     tabsSlot?: Slot;
