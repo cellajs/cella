@@ -5,7 +5,7 @@ import { uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
 import type { UploadResults } from '~/modules/common/uploader/types';
-import { createOptimisticEntity } from '~/query/writes/create-optimistic';
+import { createOptimisticRow } from '~/query/writes/create-optimistic';
 
 type UploadedFile = UploadResults<'attachment'>[':original'][number];
 
@@ -64,7 +64,7 @@ export const parseUploadedAttachments = (
     const { base: name } = splitFileName(filename);
 
     // Schema defaults, including the placeholder tx.
-    const attachment = createOptimisticEntity(zAttachment, {
+    const attachment = createOptimisticRow(zAttachment, {
       // Reuse the id minted before upload (round-tripped as user_meta) so the row matches the local blob stored under it.
       id: user_meta?.attachmentId,
       size: size ?? 0,

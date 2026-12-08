@@ -17,11 +17,11 @@ import {
 import { attachmentStorage, removeStoredFiles } from '~/modules/attachment/offline/storage-service';
 import { attachmentQueryKeys, findAttachmentInCache } from '~/modules/attachment/query';
 import { isPersisted } from '~/modules/attachment/types';
-import { flattenInfiniteData } from '~/query/lists/list-data';
+import { listRows } from '~/query/lists/list-data';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 import { onRowsRemoved, onSyncedRows } from '~/query/sync/sync-events';
-import { entityIdsOf } from '~/query/writes/mutation-variables';
+import { rowIdsOf } from '~/query/writes/mutation-variables';
 
 const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
   pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? mimeType.startsWith(pattern.slice(0, -1)) : mimeType === pattern);
@@ -78,13 +78,13 @@ class AttachmentDownloadService {
       if (event.type !== 'updated' || event.action.type !== 'success') return;
       if (!matchQuery({ queryKey: attachmentQueryKeys.list.base }, event.query)) return;
 
-      const attachments = flattenInfiniteData<Attachment>(event.query.state.data);
+      const attachments = listRows<Attachment>(event.query.state.data);
       if (attachments.length > 0) this.queueForDownload(attachments);
     });
 
     this.mutationUnsubscribe = queryClient.getMutationCache().subscribe((event) => {
       if (event.type !== 'updated' || !matchMutation({ mutationKey: attachmentQueryKeys.delete, status: 'success' }, event.mutation)) return;
-      removeStoredFiles(entityIdsOf(event.mutation.state.variables));
+      removeStoredFiles(rowIdsOf(event.mutation.state.variables));
     });
 
     // A delete by anyone else arrives through sync: a tombstone row in a fetched range, or the announcement of a hard

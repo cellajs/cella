@@ -1,6 +1,6 @@
 import type { EntityType } from 'shared';
 
-export type ItemData = { id: string };
+export type RowBase = { id: string };
 
 /** An org-scoped entity that can be inserted into a canonical home list. */
-export type OrgRoutableItemData = ItemData & { entityType: EntityType; organizationId: string };
+export type OrgRow = RowBase & { entityType: EntityType; organizationId: string };

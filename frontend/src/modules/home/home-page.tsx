@@ -16,7 +16,7 @@ import { NoOrganizationAlert } from '~/modules/organization/no-organization-aler
 import { organizationsListQueryOptions } from '~/modules/organization/query';
 import { Button } from '~/modules/ui/button';
 import { useCurrentUser } from '~/modules/user/user-store';
-import { flattenInfiniteData } from '~/query/lists/list-data';
+import { listRows } from '~/query/lists/list-data';
 
 const slot = 'home.sections';
 const organizationAdminRole = hierarchy.getMostPrivilegedRole('organization');
@@ -33,7 +33,7 @@ export function HomePage() {
   const isOrganizationAdmin = !!myMemberships?.results.some(
     ({ channelType, role }) => channelType === 'organization' && role === organizationAdminRole,
   );
-  const hasNoOrganization = orgQuery.isSuccess && flattenInfiniteData<Organization>(orgQuery.data).length === 0;
+  const hasNoOrganization = orgQuery.isSuccess && listRows<Organization>(orgQuery.data).length === 0;
   const hasInvitations = !!invitations?.results.length;
 
   return (

@@ -1,6 +1,6 @@
 import type { EntityType } from 'shared';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
-import { flattenInfiniteData } from '~/query/lists/list-data';
+import { listRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 
 type Matcher<T> = string | ((item: T) => boolean);
@@ -17,7 +17,7 @@ export function findCachedEntry<T extends { id: string }>(entityType: EntityType
   const matches = typeof matcher === 'string' ? (item: T) => item.id === matcher : matcher;
 
   for (const query of queryClient.getQueryCache().findAll({ queryKey: keys.list.base })) {
-    const found = flattenInfiniteData<T>(query.state.data).find(matches);
+    const found = listRows<T>(query.state.data).find(matches);
     if (found) return { item: found, updatedAt: query.state.dataUpdatedAt };
   }
 

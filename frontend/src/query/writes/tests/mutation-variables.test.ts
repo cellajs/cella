@@ -4,15 +4,15 @@ import { NetworkError } from '~/lib/api';
 
 type StoredMutation = DehydratedState['mutations'][number];
 
-const { entityIdsOf, registerVariablesVersion, upgradePersistedMutation, withVariablesVersion } = await import('../mutation-variables');
+const { rowIdsOf, registerVariablesVersion, upgradePersistedMutation, withVariablesVersion } = await import('../mutation-variables');
 
 describe('reading queued variables', () => {
   it('reads the ids a create, an update and a delete touch', () => {
-    expect(entityIdsOf({ tenantId: 't', data: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
-    expect(entityIdsOf({ tenantId: 't', id: 'a', ops: {} })).toEqual(['a']);
-    expect(entityIdsOf({ tenantId: 't', rows: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
-    expect(entityIdsOf({ tenantId: 't', attachments: [{ id: 'a' }] })).toEqual([]);
-    expect(entityIdsOf(undefined)).toEqual([]);
+    expect(rowIdsOf({ tenantId: 't', data: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
+    expect(rowIdsOf({ tenantId: 't', id: 'a', ops: {} })).toEqual(['a']);
+    expect(rowIdsOf({ tenantId: 't', rows: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
+    expect(rowIdsOf({ tenantId: 't', attachments: [{ id: 'a' }] })).toEqual([]);
+    expect(rowIdsOf(undefined)).toEqual([]);
   });
 });
 

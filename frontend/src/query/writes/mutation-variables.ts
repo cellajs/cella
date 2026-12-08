@@ -42,7 +42,7 @@ export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
 const idsIn = (rows: Row[]): string[] => rows.flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
 
 /** The ids of the rows a queued mutation creates, changes or deletes. */
-export function entityIdsOf(variables: unknown): string[] {
+export function rowIdsOf(variables: unknown): string[] {
   if (!isRecord(variables)) return [];
   return idsIn([variables, ...rowsIn(variables.data), ...rowsIn(variables.rows)]);
 }

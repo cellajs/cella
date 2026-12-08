@@ -1,7 +1,7 @@
 import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 import { abortable, pause } from '~/utils/wait-for';
 
 /** A read whose last pass held fewer rows than `passTotal`: a pass the reader returns holds at least that many. */
@@ -57,15 +57,15 @@ export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSigna
 }
 
 /** A list page, with the backend's `positionLost` on a page read by token that cannot show it starts where the one before it ended. */
-type ListPage<T> = QueryData<T> & { positionLost?: true };
+type ReadPage<T> = ListPage<T> & { positionLost?: true };
 
-type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ListPage<T>>;
+type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ReadPage<T>>;
 
 /**
  * One pass over a list, a page at a time by the token the page before names, or by `skip` for a list that names none.
  * @throws the signal's reason once it aborts; a request's error after its retries.
  */
-async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): AsyncGenerator<ListPage<T>> {
+async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): AsyncGenerator<ReadPage<T>> {
   let request: PageRequest = { maxPageSize: pageSize };
   let fullPage = 0;
   let read = 0;

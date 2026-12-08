@@ -38,15 +38,15 @@ import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { detailSeed, findInCache } from '~/query/lists/find-in-list-cache';
-import { liveItems, tokenPaging } from '~/query/lists/infinite-query-options';
+import { liveRows, tokenPaging } from '~/query/lists/infinite-query-options';
 import { resolveQueryOrgTenantIds } from '~/query/lists/org-tenant-ids';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
-import type { OrgRoutableItemData } from '~/query/lists/types';
+import type { OrgRow } from '~/query/lists/types';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { ListFilters, QueryOrgContext } from '~/query/types';
-import { createOptimisticEntity } from '~/query/writes/create-optimistic';
+import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 import { registerVariablesVersion } from '~/query/writes/mutation-variables';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
@@ -83,7 +83,7 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   const filters = { q, orderBy };
 
   const paging = tokenPaging(limit, (page, signal) =>
-    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(liveItems),
+    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(liveRows),
   );
   return syncedListOptions(
     infiniteQueryOptions({
@@ -108,7 +108,7 @@ export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { orga
   syncedListOptions(
     queryOptions({
       queryKey: canonicalListKey(organizationId),
-      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(liveItems)),
+      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(liveRows)),
     }),
     { organizationId, tenantId },
   );
@@ -168,18 +168,13 @@ type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 
 /** Shared by the live hook and the offline-replay defaults: callbacks derive the org key from durable variables, since onMutate does not re-run on replay. */
-export const attachmentCreateOptions: UseMutationOptions<
-  CreateData,
-  ApiError,
-  CreateAttachmentVars,
-  { optimisticAttachments: OrgRoutableItemData[] }
-> = {
+export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRow[] }> = {
   mutationKey: keys.create,
   scope: { id: 'attachment' },
   mutationFn: createAttachmentsMutationFn,
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ tenantId, organizationId, data }) => {
-    const optimisticAttachments = data.map((attachment) => createOptimisticEntity(zAttachment, { ...attachment, tenantId, organizationId }));
+    const optimisticAttachments = data.map((attachment) => createOptimisticRow(zAttachment, { ...attachment, tenantId, organizationId }));
     writeRows(optimisticAttachments, canonicalListKey(organizationId));
     return { optimisticAttachments };
   },

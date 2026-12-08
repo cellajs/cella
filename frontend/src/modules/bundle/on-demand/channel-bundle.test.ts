@@ -6,7 +6,7 @@ import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BundleSection } from '~/modules/bundle/types';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 
 const rows: Record<string, Record<string, unknown>[]> = {};
 const declared: Record<string, BundleSection> = {};
@@ -248,7 +248,7 @@ describe('channelBundleEntries document folders', () => {
 describe('rowsBundleEntries tables', () => {
   const bom = String.fromCharCode(0xfeff);
   const created = new Date('2026-11-01T09:00:00Z');
-  const cells = vi.fn((row: ItemData) => {
+  const cells = vi.fn((row: RowBase) => {
     if (row.id === 'a2') throw new TypeError('section bug');
     return [String(asRecord(row).name), created, true];
   });

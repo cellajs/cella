@@ -41,7 +41,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
-import type { MutationData, QueryData, QueryOrgContext } from '~/query/types';
+import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
 
 /** A channel as its resource links are read: by its type and id, in its organization. */
 export type ResourceLinkChannel = { id: string; entityType: ChannelEntityType; tenantId: string; organizationId?: string | null };
@@ -111,7 +111,7 @@ type LtiTab = ListLtiTabsResponse['results'][number];
  */
 const setCachedResourceLink = (tenantId: string, channelId: string, linkId: string, link: LtiResourceLink | null) => {
   queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(tenantId, channelId) });
-  queryClient.setQueryData(ltiPlatformKeys.tabs(tenantId, channelId), (oldData: QueryData<LtiTab> | undefined) => {
+  queryClient.setQueryData(ltiPlatformKeys.tabs(tenantId, channelId), (oldData: ListPage<LtiTab> | undefined) => {
     if (!oldData) return oldData;
     const results = oldData.results.map((tab) => {
       if (link ? tab.id !== link.installationId : tab.resourceLink?.id !== linkId) return tab;

@@ -2,21 +2,21 @@ import { type EntityType, isProduct, type ProductEntityType, type SeqRange } fro
 import { pageSizeCap } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 
 /** The rows a range fetch asks for: an answer of exactly this many may truncate the range. */
-export const syncChunkSize = pageSizeCap;
+export const rangeChunkSize = pageSizeCap;
 
 export type { SeqRange };
 
-/** The org sequence position a product row carries, which `ItemData` does not type. */
-export function seqOf(row: ItemData): number | undefined {
+/** The org sequence position a product row carries, which `RowBase` does not type. */
+export function seqOf(row: RowBase): number | undefined {
   const { seq } = asRecord(row);
   return typeof seq === 'number' ? seq : undefined;
 }
 
 /** The first row a range read answered outside its range: a server that ignored the range answers an ordinary page, with no tombstones. */
-export function rowOutsideRange(rows: ItemData[], { afterSeq, untilSeq, afterId }: SeqRange): ItemData | undefined {
+export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq, afterId }: SeqRange): RowBase | undefined {
   return rows.find((row) => {
     const seq = seqOf(row);
     if (seq === undefined) return false;
@@ -36,7 +36,7 @@ type RangeFetch = (request: {
   /** Narrows the read to the channel's subtree, as a channel export reads it; a sync read never narrows. */
   channelId?: string;
   query: SeqRange & { maxPageSize: number };
-}) => Promise<{ results: ItemData[]; totalSize: number }>;
+}) => Promise<{ results: RowBase[]; totalSize: number }>;
 
 /** Registry decoupling entity modules from stream handlers: modules register keys at load time, stream/cache code looks them up by entityType. */
 const entityQueryKeysRegistry = new Map<EntityType, EntityKeys>();

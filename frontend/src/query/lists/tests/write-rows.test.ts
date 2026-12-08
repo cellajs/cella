@@ -1,7 +1,7 @@
 import '~/query/tests/query-client-env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProductKeys } from '~/query/lists/create-query-keys';
-import type { ItemData, OrgRoutableItemData } from '~/query/lists/types';
+import type { OrgRow, RowBase } from '~/query/lists/types';
 
 // Base cella has only org-homed attachments; a real builder instance with an org-only hierarchy
 // keeps home resolution (deepest non-null ancestor, org for org-homed rows) deterministic here.
@@ -25,7 +25,7 @@ vi.mock('shared', async (importOriginal) => {
 
 // The list writers write through the module-singleton queryClient, so tests use that instance.
 const { queryClient } = await import('~/query/query-client');
-const { overwriteRows, spliceEntitiesIntoListCaches } = await import('~/query/lists/write-rows');
+const { overwriteRows, spliceRowsIntoLists } = await import('~/query/lists/write-rows');
 
 const orgId = 'org-1';
 
@@ -36,24 +36,24 @@ registerEntityQueryKeys(keys);
 const homeKey = ['attachment', 'list', orgId, orgId];
 const filteredKey = ['attachment', 'list', orgId, { q: 'foo' }];
 
-const row = (id: string, extra: Record<string, unknown> = {}): OrgRoutableItemData => ({
+const row = (id: string, extra: Record<string, unknown> = {}): OrgRow => ({
   id,
   entityType: 'attachment',
   organizationId: orgId,
   ...extra,
 });
 
-describe('spliceEntitiesIntoListCaches: canonical-home policy', () => {
+describe('spliceRowsIntoLists: canonical-home policy', () => {
   afterEach(() => queryClient.clear());
 
   it('puts a new row into its canonical home list only, never a filtered list, and updates a row in every list that holds it', () => {
     queryClient.setQueryData(homeKey, { results: [], totalSize: 0 });
     queryClient.setQueryData(filteredKey, { pages: [{ results: [], totalSize: 0 }], pageParams: [{ page: 0 }] });
 
-    const inserted = spliceEntitiesIntoListCaches('attachment', orgId, [row('a')]);
+    const inserted = spliceRowsIntoLists('attachment', orgId, [row('a')]);
 
-    const home = () => queryClient.getQueryData<{ results: ItemData[]; totalSize: number }>(homeKey);
-    const filtered = () => queryClient.getQueryData<{ pages: { results: ItemData[]; totalSize: number }[] }>(filteredKey);
+    const home = () => queryClient.getQueryData<{ results: RowBase[]; totalSize: number }>(homeKey);
+    const filtered = () => queryClient.getQueryData<{ pages: { results: RowBase[]; totalSize: number }[] }>(filteredKey);
     expect(home()).toMatchObject({ results: [{ id: 'a' }], totalSize: 1 });
     // The search list did not gain the row: its server-side filter cannot be checked here.
     expect(filtered()?.pages[0]).toEqual({ results: [], totalSize: 0 });
@@ -61,7 +61,7 @@ describe('spliceEntitiesIntoListCaches: canonical-home policy', () => {
 
     // Once the search list holds the row too, an update reaches both, without an insert or a total drift.
     queryClient.setQueryData(filteredKey, { pages: [{ results: [row('a', { name: 'old' })], totalSize: 1 }], pageParams: [{ page: 0 }] });
-    const updated = spliceEntitiesIntoListCaches('attachment', orgId, [row('a', { name: 'new' })]);
+    const updated = spliceRowsIntoLists('attachment', orgId, [row('a', { name: 'new' })]);
 
     expect(home()).toMatchObject({ results: [{ id: 'a', name: 'new' }], totalSize: 1 });
     expect(filtered()?.pages[0]).toMatchObject({ results: [{ id: 'a', name: 'new' }], totalSize: 1 });
@@ -81,7 +81,7 @@ describe('overwriteRows', () => {
     overwriteRows([row('a', { name: 'new' }), row('b')]);
 
     expect(queryClient.getQueryData(homeKey)).toEqual({ results: [], totalSize: 0 });
-    expect(queryClient.getQueryData<{ pages: { results: ItemData[] }[] }>(filteredKey)?.pages[0].results).toMatchObject([{ id: 'a', name: 'new' }]);
+    expect(queryClient.getQueryData<{ pages: { results: RowBase[] }[] }>(filteredKey)?.pages[0].results).toMatchObject([{ id: 'a', name: 'new' }]);
     expect(queryClient.getQueryData(keys.detail.byId('a'))).toMatchObject({ name: 'new' });
     expect(queryClient.getQueryData(keys.detail.byId('b'))).toBeUndefined();
   });

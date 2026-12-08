@@ -3,7 +3,7 @@ import { deriveDescriptionFields } from '~/modules/common/description/descriptio
 import { cacheUpdate, writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 
 type DescribedEntity = { id: string; organizationId: string; description: string | null };
 
@@ -23,8 +23,8 @@ export function patchCollaborativeDescription(
 ): void {
   const keys = getEntityQueryKeys(entityType);
   const patch = { description, ...deriveDescriptionFields(entityType, description), ...extra, updatedAt: new Date().toISOString() };
-  writeKeepingMark<ItemData>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
-  const cached = findInCache<ItemData>(entityType, entity.id);
+  writeKeepingMark<RowBase>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
+  const cached = findInCache<RowBase>(entityType, entity.id);
   if (cached) cacheUpdate(keys.list.org(entity.organizationId), [{ ...cached, ...patch }]);
 }
 

@@ -20,7 +20,7 @@ import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { readWholeList } from '~/query/lists/read-whole-list';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 
 export interface ViewMenuSort {
   options: readonly { name: TKey; value: string; icon: IconComponent }[];
@@ -38,7 +38,7 @@ interface ViewMenuExportRows<TRow> {
 interface ViewMenuCsvExport<TRow> extends ViewMenuExportRows<TRow> {
   /** Without extension. */
   filename: string;
-  fetchRows: (page: PageRequest) => Promise<QueryData<TRow>>;
+  fetchRows: (page: PageRequest) => Promise<ListPage<TRow>>;
 }
 
 /** An app's own export, such as a zip through the export dialog: `format` names it, and `onExport` receives the selection, or null for every row. */

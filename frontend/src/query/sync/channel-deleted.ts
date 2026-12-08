@@ -7,8 +7,8 @@ import { invalidateMemberQueries } from '~/modules/memberships/member-refresh';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
 import { invalidateEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { forEachListQuery, getQueryItems } from '~/query/lists/list-data';
-import type { ItemData } from '~/query/lists/types';
+import { forEachListQuery, listRows } from '~/query/lists/list-data';
+import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
 import { publishRowsMissed, publishRowsRemoved } from '~/query/sync/sync-events';
@@ -19,16 +19,16 @@ const productTypesBelowChannels = () =>
   getRegisteredProductEntityTypes().filter((type) => hierarchy.getOrderedAncestors(type).some((ancestor) => ancestor !== 'organization'));
 
 /** Removes the cached rows of `entityType` at or inside `channelId` from its lists and details, and returns them. */
-function removeAtOrInside(entityType: EntityType, channelId: string): ItemData[] {
+function removeAtOrInside(entityType: EntityType, channelId: string): RowBase[] {
   const keys = getEntityQueryKeys(entityType);
-  const found = new Map<string, ItemData>();
-  const collect = (row: ItemData) => {
+  const found = new Map<string, RowBase>();
+  const collect = (row: RowBase) => {
     if (hierarchy.isAtOrInside(entityType, asRecord(row), channelId)) found.set(row.id, row);
   };
   forEachListQuery(keys.list.base, (_, data) => {
-    for (const row of getQueryItems(data)) collect(row);
+    for (const row of listRows(data)) collect(row);
   });
-  for (const [, detail] of queryClient.getQueriesData<ItemData>({ queryKey: keys.detail.base })) if (detail) collect(detail);
+  for (const [, detail] of queryClient.getQueriesData<RowBase>({ queryKey: keys.detail.base })) if (detail) collect(detail);
   if (found.size === 0) return [];
 
   cacheRemove(keys.list.base, [...found.values()]);

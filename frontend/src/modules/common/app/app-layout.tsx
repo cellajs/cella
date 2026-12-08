@@ -20,7 +20,7 @@ import { SidebarWrapper } from '~/modules/ui/sidebar';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { UserSheetHandler } from '~/modules/user/user-sheet-handler';
 import { useUserStore } from '~/modules/user/user-store';
-import { StreamSync } from '~/query/sync/background-fill';
+import { BackgroundFill } from '~/query/sync/background-fill';
 import { TabCoordinator } from '~/query/sync/tab-coordinator';
 import { channelRouteConfig } from '~/routes-config.app';
 import { lazyNamed } from '~/utils/lazy-named';
@@ -90,7 +90,7 @@ export function AppLayout() {
         </SidebarWrapper>
         <TabCoordinator />
         <ParkedNoticesOnBoot />
-        <StreamSync />
+        <BackgroundFill />
         <SeenTracker />
         <Suspense fallback={null}>
           <Uploader />

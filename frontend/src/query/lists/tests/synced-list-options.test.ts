@@ -8,7 +8,7 @@ import { tokenPaging } from '~/query/lists/infinite-query-options';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import { queryClient } from '~/query/query-client';
 import { syncStore } from '~/query/sync/sync-store';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
 
@@ -16,16 +16,16 @@ type Row = { id: string; name: string; seq: number; organizationId: string; dele
 
 // The registry only needs an EntityType-shaped string; 'attachment' exists in every config.
 const keys = createEntityKeys<{ q: string; orderBy?: string }>('attachment');
-const scope = { organizationId: 'org-1', tenantId: 'tenant-1' };
-const homeKey = keys.list.home(scope.organizationId);
+const home = { organizationId: 'org-1', tenantId: 'tenant-1' };
+const homeKey = keys.list.home(home.organizationId);
 const row = (id: string, name: string, seq = 1, deletedAt: string | null = null): Row => ({
   id,
   name,
   seq,
   deletedAt,
-  organizationId: scope.organizationId,
+  organizationId: home.organizationId,
 });
-const list = (...results: Row[]): QueryData<Row> => ({ results, totalSize: results.length });
+const list = (...results: Row[]): ListPage<Row> => ({ results, totalSize: results.length });
 const names = (data: unknown) => (data as { results: Row[] } | undefined)?.results.map(({ id, name }) => `${id}:${name}`).sort();
 
 let rangeRows: Row[] = [];
@@ -33,14 +33,14 @@ registerEntityQueryKeys(keys, async () => list(...rangeRows));
 
 /** A read that answers when the test calls `answer`; `started` resolves once the query called it. */
 function heldRead() {
-  let answer!: (data: QueryData<Row>) => void;
+  let answer!: (data: ListPage<Row>) => void;
   let markStarted!: () => void;
   const started = new Promise<void>((resolve) => (markStarted = resolve));
   const read = () => {
     markStarted();
-    return new Promise<QueryData<Row>>((resolve) => (answer = resolve));
+    return new Promise<ListPage<Row>>((resolve) => (answer = resolve));
   };
-  return { read, started, answer: (data: QueryData<Row>) => answer(data) };
+  return { read, started, answer: (data: ListPage<Row>) => answer(data) };
 }
 
 /** A mutation of the row that stays pending, as an edit in flight or queued offline, until the returned function settles it. */
@@ -68,13 +68,13 @@ describe('a canonical list read that changes overlapped', () => {
   /** Reads the home list from `startCursor` while the stream's range, a rename, a delete and a create, moves the cursor past them. */
   async function readOverlapping(startCursor: number, cached = list(row('a', 'old'), row('b', 'b'))) {
     queryClient.setQueryData(homeKey, cached);
-    syncStore.getState().setOrgSeq(scope.organizationId, 'attachment', startCursor);
+    syncStore.getState().moveCursor(home.organizationId, 'attachment', startCursor);
     const { read, started, answer } = heldRead();
-    const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), scope), staleTime: 0 });
+    const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), home), staleTime: 0 });
     await started;
 
     rangeRows = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
-    syncStore.getState().setOrgSeq(scope.organizationId, 'attachment', 4);
+    syncStore.getState().moveCursor(home.organizationId, 'attachment', 4);
     answer(list(row('a', 'old'), row('b', 'b')));
     return result;
   }
@@ -152,7 +152,7 @@ describe('a paged list read while rows of it have a pending delete', () => {
   it('hides them and pages by the token the server sent, before and after the delete settles', async () => {
     let server = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => row(id, id));
     // The server's token names the last row it sent, and the next page starts after it.
-    const readPage = async (pageToken: string): Promise<QueryData<Row>> => {
+    const readPage = async (pageToken: string): Promise<ListPage<Row>> => {
       const start = pageToken ? server.findIndex(({ id }) => id === pageToken) + 1 : 0;
       const results = server.slice(start, start + 2);
       const more = start + 2 < server.length;
@@ -186,7 +186,7 @@ let tokensIssued = 0;
 const rowOfToken = (pageToken: string) => pageToken.split('#')[0];
 
 /** Two of the server's rows after the row `pageToken` names, with a fresh token naming the last one while more follow. */
-const pageOf = (server: string[], pageToken: string): QueryData<Row> => {
+const pageOf = (server: string[], pageToken: string): ListPage<Row> => {
   const start = pageToken ? server.indexOf(rowOfToken(pageToken)) + 1 : 0;
   const results = server.slice(start, start + 2).map((id) => row(id, id));
   const more = start + 2 < server.length;
@@ -194,7 +194,7 @@ const pageOf = (server: string[], pageToken: string): QueryData<Row> => {
 };
 
 /** A paged list of the key over `readPage`, read to its second page; `pages` lists each page as `id:name` rows and its total. */
-async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => Promise<QueryData<Row>>) {
+async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => Promise<ListPage<Row>>) {
   const table = new InfiniteQueryObserver(
     queryClient,
     syncedListOptions(infiniteQueryOptions({ queryKey, ...tokenPaging(2, ({ pageToken = '' }) => readPage(pageToken)) })),
@@ -273,7 +273,7 @@ describe('a marked list under an app whose global refetchOnMount is false', () =
           return list(row('a', 'fresh'));
         },
       }),
-      scope,
+      home,
     );
     client.setQueryData(homeKey, list(row('a', 'stale')));
     client.getQueryCache().find({ queryKey: homeKey, exact: true })?.invalidate();

@@ -3,20 +3,20 @@ import type { ProductEntityType } from 'shared';
 import { cacheRemove } from '~/query/lists/cache-mutations';
 import { invalidateEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import type { ItemData, OrgRoutableItemData } from '~/query/lists/types';
+import type { OrgRow, RowBase } from '~/query/lists/types';
 import { writeRows } from '~/query/lists/write-rows';
 import { withQueuedEdits } from '~/query/writes/product-update';
 
 interface CreatedRows {
-  stored: OrgRoutableItemData[];
+  stored: OrgRow[];
   /** The rows the create showed until the server answered; none on a replay, whose `onMutate` ran before a reload. */
-  optimistic?: ItemData[];
+  optimistic?: RowBase[];
   /** The organization's list across homes, which a stored row enters besides its home list (`writeRows`). */
   spanningList?: QueryKey;
 }
 
 /** A failed create's rollback: its optimistic rows leave the organization's lists, and the hosts that may name them read again. */
-export function removeCreatedRows(entityType: ProductEntityType, organizationId: string, optimistic: ItemData[] = []): void {
+export function removeCreatedRows(entityType: ProductEntityType, organizationId: string, optimistic: RowBase[] = []): void {
   if (optimistic.length) cacheRemove(getEntityQueryKeys(entityType).list.org(organizationId), optimistic);
   invalidateEmbeddingHosts(entityType, organizationId);
 }

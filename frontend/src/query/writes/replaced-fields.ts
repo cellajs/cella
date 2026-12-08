@@ -11,7 +11,7 @@ import { isReplayed, queuedUpdateOf } from '~/query/writes/mutation-variables';
  * with another value. A field a later edit of the same request named is that edit's to judge: set back to the stored
  * value, it writes nothing and the row keeps the stamp it had.
  */
-function lostFieldsOf(variables: unknown, data: unknown): string[] {
+function replacedFieldsOf(variables: unknown, data: unknown): string[] {
   const queued = isReplayed(variables) ? queuedUpdateOf(variables) : null;
   if (!queued || !isRecord(data) || !isRecord(data.stx) || !isRecord(data.stx.fieldTimestamps)) return [];
   const stored = data.stx.fieldTimestamps;
@@ -25,7 +25,7 @@ function lostFieldsOf(variables: unknown, data: unknown): string[] {
     .map(([field]) => field);
 }
 
-/** Tells the person when a replayed update lost a field; the toaster shows a repeated sentence once. */
-export function reportLostReplay(mutation: Mutation<unknown, unknown, unknown>, data: unknown): void {
-  if (lostFieldsOf(mutation.state.variables, data).length > 0) toaster.info(i18n.t('c:offline_edits_replaced.text'));
+/** Tells the person when another writer replaced a field a replayed update sent; the toaster shows a repeated sentence once. */
+export function reportReplacedFields(mutation: Mutation<unknown, unknown, unknown>, data: unknown): void {
+  if (replacedFieldsOf(mutation.state.variables, data).length > 0) toaster.info(i18n.t('c:offline_edits_replaced.text'));
 }

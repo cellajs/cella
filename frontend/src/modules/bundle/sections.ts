@@ -6,7 +6,7 @@ import { type DescriptionBlock, getInlineTextFromBlock, parseBlocks } from 'shar
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 
 // A live row's tombstone fields are empty
 const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
@@ -14,7 +14,7 @@ const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
 // What a read adds for its reader: their membership, the counts and members in `included`, and the cache's ancestor slugs
 const channelReaderFields = new Set(['included', 'ancestorSlugs']);
 
-const withoutKeys = (row: ItemData, ...sets: ReadonlySet<string>[]) =>
+const withoutKeys = (row: RowBase, ...sets: ReadonlySet<string>[]) =>
   Object.fromEntries(Object.entries(asRecord(row)).filter(([key]) => !sets.some((set) => set.has(key))));
 
 const attachmentColumns = (entityType: BundleSectionContext['entityType']) =>
@@ -47,12 +47,12 @@ const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Rec
   ]);
 
 /** The files a row names in its description's media blocks and its attachment embedding columns: what an export reads ahead. */
-export const fileIdsOf = (entityType: ProductEntityType, row: ItemData): string[] => {
+export const fileIdsOf = (entityType: ProductEntityType, row: RowBase): string[] => {
   const fields = asRecord(row);
   return [...heldFileIds(entityType, fields, descriptionBlocks(fields))];
 };
 
-const documents = (row: ItemData, { folder, entityType, file }: BundleSectionContext): BundleEntry[] => {
+const documents = (row: RowBase, { folder, entityType, file }: BundleSectionContext): BundleEntry[] => {
   const fields = asRecord(row);
   const blocks = descriptionBlocks(fields);
   const files = [...heldFileIds(entityType, fields, blocks)].flatMap((attachmentId) => file(attachmentId) ?? []);

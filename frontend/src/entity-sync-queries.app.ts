@@ -2,7 +2,7 @@ import { type ChannelEntityType, isSwitchOn } from 'shared';
 import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
 import { bundlesCanonicalOptions, mayCreateBundleIn } from '~/modules/bundle/query';
 import { membersListQueryOptions } from '~/modules/memberships/query';
-import type { BuildEntitySyncQueriesParams, EntitySyncQueryOptions } from '~/query/sync/background-fill';
+import type { BackgroundFillParams, BackgroundFillQuery } from '~/query/sync/background-fill';
 
 /**
  * The queries the background fill warms when a user opens an entity, per target entity type. App-owned
@@ -12,8 +12,8 @@ import type { BuildEntitySyncQueriesParams, EntitySyncQueryOptions } from '~/que
  *
  * Pure mapping: React Query owns staleness.
  */
-export const buildEntitySyncQueries = ({ targetEntityId, targetEntityType, tenantId, currentOrganizationId }: BuildEntitySyncQueriesParams) => {
-  const syncQueries: EntitySyncQueryOptions[] = [];
+export const backgroundFillQueries = ({ targetEntityId, targetEntityType, tenantId, currentOrganizationId }: BackgroundFillParams) => {
+  const syncQueries: BackgroundFillQuery[] = [];
 
   const memberListLimit = 200;
   const queryOrganizationId = targetEntityType === 'organization' ? targetEntityId : currentOrganizationId;

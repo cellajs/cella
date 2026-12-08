@@ -184,7 +184,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await fetchRangeAndPatch('attachment', ctx.organizationId, ctx.tenantId, { afterSeq: 0, untilSeq: 2 });
 
     batchDeleteAttachments.mockImplementation(async () => ({ results: [], rejectedIds: [att1] }));
-    // The list read answers the stored rows, live ones only (`liveItems`).
+    // The list read answers the stored rows, live ones only (`liveRows`).
     listAttachments.mockResolvedValue({ results: [renamed, attachment(att2, { deletedAt: null })], totalSize: 2 });
     await goOnline();
     await settled('delete');

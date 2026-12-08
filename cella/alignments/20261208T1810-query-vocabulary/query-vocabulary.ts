@@ -6,7 +6,8 @@
  * without its extension. A path written out as `frontend/src/query/<file>.ts`, or as `` `~/query/<file>` `` in
  * backticks, follows too. A named import from a file whose exports went to several files (`SPLIT`) becomes one import
  * per file; a namespace import, a mock or a dynamic import of such a file is reported for a hand edit, as is a mock
- * factory of a file that now also holds another file's exports. `inventory` lists all of it without writing.
+ * factory of a file that now also holds another file's exports. Each identifier of `NAMES` is renamed whole-word in the
+ * same pass. `inventory` lists all of it without writing.
  *
  * It moves no file: the upgrade brings the template's files. A second run changes nothing.
  *
@@ -157,8 +158,61 @@ const MERGED: Record<string, string[]> = {
   'query/writes/mutation-queue.ts': ['query/offline/mutation-queue', 'query/basic/invalidation-helpers'],
 };
 
-/** Old identifier to new, renamed whole-word in the same pass: the vocabulary commit fills it. */
-const NAMES: Record<string, string> = {};
+/**
+ * Old identifier to new, renamed whole-word in the same pass. `caughtUp` (yjs) and `lastEventAt` (CDC) name other
+ * things outside `frontend/` and the docs, where no run of this codemod reaches.
+ */
+const NAMES: Record<string, string> = {
+  getOrgSeq: 'getCursor',
+  setOrgSeq: 'moveCursor',
+  caughtUp: 'cursor',
+  isOpaqueScope: 'isOpaqueView',
+  opaqueScopes: 'opaqueViews',
+  scopeKey: 'spreadKey',
+  SyncedListScope: 'ListHome',
+  isViewingPath: 'isPathOnScreen',
+  isObservedPath: 'isShownByMountedList',
+  tierViewing: 'tierOnScreen',
+  anyViewing: 'anyOnScreen',
+  removePendingMutations: 'removeQueuedUpdates',
+  reportLostReplay: 'reportReplacedFields',
+  lostFieldsOf: 'replacedFieldsOf',
+  ItemData: 'RowBase',
+  OrgRoutableItemData: 'OrgRow',
+  entityIdsOf: 'rowIdsOf',
+  mergeServerResponse: 'mergeAnsweredRow',
+  spliceEntitiesIntoListCaches: 'spliceRowsIntoLists',
+  mapListItems: 'mapListRows',
+  createOptimisticEntity: 'createOptimisticRow',
+  removeEntity: 'removeRow',
+  liveItems: 'liveRows',
+  hasPendingMutationForEntity: 'hasPendingMutationOfRow',
+  QueryData: 'ListPage',
+  BaseQueryItem: 'ListData',
+  InfiniteQueryData: 'PagedList',
+  isQueryData: 'isListPage',
+  isInfiniteQueryData: 'isPagedList',
+  // One function now: an import that names both leaves `listRows` twice, a hand edit.
+  getQueryItems: 'listRows',
+  flattenInfiniteData: 'listRows',
+  syncChunkSize: 'rangeChunkSize',
+  excludingRangeReads: 'excludingRangeFetches',
+  invalidateEntityDetail: 'markDetailStale',
+  lastEventAt: 'lastFrameAt',
+  StreamSync: 'BackgroundFill',
+  buildEntitySyncQueries: 'backgroundFillQueries',
+  EntitySyncQueryOptions: 'BackgroundFillQuery',
+  BuildEntitySyncQueriesParams: 'BackgroundFillParams',
+  syncWithinBudget: 'fillWithinBudget',
+  syncMenuItem: 'fillMenuItem',
+  propagateEmbeddings: 'patchEmbeddingHosts',
+  propagateEmbeddedProduct: 'patchEmbeddingHostsOf',
+  highPriority: 'routeItems',
+  lowPriority: 'otherItems',
+  processStreamCatchup: 'handleStreamCatchup',
+  StreamState: 'StreamStatus',
+  streamState: 'streamStatus',
+};
 
 const withoutExtension = (path: string) => path.replace(/\.tsx?$/, '');
 const extensionOf = (path: string) => path.match(/\.tsx?$/)?.[0] ?? '';

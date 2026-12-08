@@ -165,7 +165,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     `fetchAllPages((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
     key holds the table's `orderBy` as the route's search holds it, and whose fetch sends it unchanged)
     and the detail options, which spread `detailSeed('<name>', id)`. Each fetch spreads `page` into its
-    query and ends in `.then(liveItems)`, which types its rows.
+    query and ends in `.then(liveRows)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
     leaves. The canonical one also passes its scope, `organizationId` and `tenantId`: its read merges
@@ -177,7 +177,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
     variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
     `setQueryData`: a query then keeps its refetch mark. No `onMutate` cancels a list read.
-  - The create shows placeholders from `createOptimisticEntity` through `writeRows`, settles with
+  - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
     `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`).
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a

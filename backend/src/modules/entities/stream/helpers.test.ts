@@ -1,5 +1,5 @@
 import { SSEStreamingApi } from 'hono/streaming';
-import { workerAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/stream-ping';
 import { describe, expect, it } from 'vitest';
 import { keepAlive } from './helpers';
 
@@ -39,7 +39,7 @@ describe('stream keepalive', () => {
 
   it('reads its data anew for every ping, so a client hears a standing fact at the next one and hears when it ends', async () => {
     const { stream, nextFrame } = openStream();
-    const facts = ['', workerAwayPing, workerAwayPing, ''];
+    const facts = ['', cdcAwayPing, cdcAwayPing, ''];
     const running = keepAlive(stream, () => facts.shift() ?? '', 5);
 
     const frames = [await nextFrame(), await nextFrame(), await nextFrame(), await nextFrame()];

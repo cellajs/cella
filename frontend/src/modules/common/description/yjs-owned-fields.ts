@@ -6,7 +6,7 @@ const descriptionColumns = new Map<string, readonly string[]>();
 
 /**
  * Call at module load, in the entity's query.ts. The cache takes these columns only from a server write of the
- * description, as it takes the description, and a description write's answer brings them (`mergeServerResponse`).
+ * description, as it takes the description, and a description write's answer brings them (`mergeAnsweredRow`).
  */
 export function registerDescriptionColumns(entityType: ProductEntityType, columns: readonly string[]): void {
   descriptionColumns.set(entityType, columns);

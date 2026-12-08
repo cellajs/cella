@@ -5,7 +5,7 @@ import { onReadsHeld } from '~/lib/reported-budgets';
 import { productTypeOf } from '~/query/cache-migration';
 import type { QueryMeta } from '~/query/query-meta';
 import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
-import { reportLostReplay } from '~/query/writes/replaced-fields';
+import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 // Lazy import breaks the cycle query-client -> on-error -> end-session -> query-client; a static import makes HMR re-evaluation hit a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
@@ -57,7 +57,7 @@ export const queryClient: QueryClient =
   new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _onMutateResult, mutation) => handleError(error, mutation.meta),
-      onSuccess: (data, _variables, _onMutateResult, mutation) => reportLostReplay(mutation, data),
+      onSuccess: (data, _variables, _onMutateResult, mutation) => reportReplacedFields(mutation, data),
     }),
     queryCache: new QueryCache({
       onError: (error, query) => handleError(error, query.meta),

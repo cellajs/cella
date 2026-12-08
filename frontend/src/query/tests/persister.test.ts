@@ -348,7 +348,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'from the stream' }]);
-    syncStore.getState().setOrgSeq('org-1', productType, 7);
+    syncStore.getState().moveCursor('org-1', productType, 7);
     await vi.advanceTimersByTimeAsync(999);
     expect(await getLocalUserDb()!.kv.get('sync')).toBeUndefined();
 
@@ -366,7 +366,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     const failOnce = vi.spyOn(db.queries, 'bulkPut').mockRejectedValueOnce(new Error('QuotaExceededError'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    syncStore.getState().setOrgSeq('org-1', productType, 8);
+    syncStore.getState().moveCursor('org-1', productType, 8);
     await save();
     expect(await db.kv.get('sync')).toBeUndefined();
 
@@ -382,11 +382,11 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     const db = getLocalUserDb()!;
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
-    syncStore.getState().setOrgSeq('org-1', productType, 1);
+    syncStore.getState().moveCursor('org-1', productType, 1);
     const writing = save();
     // The next range's rows and cursor arrive while that write runs.
     client.setQueryData(productKey('org-2'), [{ id: 'p2' }]);
-    syncStore.getState().setOrgSeq('org-2', productType, 2);
+    syncStore.getState().moveCursor('org-2', productType, 2);
     await writing;
 
     const stored = async () => {

@@ -3,14 +3,14 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const { queryClient } = await import('~/query/query-client');
-const { mergeServerResponse } = await import('../answered-row');
+const { mergeAnsweredRow } = await import('../answered-row');
 const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
 
 // The server derives `summary` from a task's description; 'task' is synthetic, hence the cast.
 const task = 'task' as ProductEntityType;
 registerDescriptionColumns(task, ['summary']);
 
-describe('mergeServerResponse', () => {
+describe('mergeAnsweredRow', () => {
   const stx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '100:0001:aaaaa' } };
   const serverStx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '200:0001:aaaaa' } };
   const cached = {
@@ -25,7 +25,7 @@ describe('mergeServerResponse', () => {
     updatedAt: '2026-01-01',
     updatedBy: 'u1',
   };
-  const serverEntity = {
+  const answered = {
     id: 'e1',
     entityType: task,
     name: 'Server name',
@@ -37,10 +37,10 @@ describe('mergeServerResponse', () => {
     updatedAt: '2026-01-02',
     updatedBy: 'u2',
   };
-  const merge = (server = serverEntity) =>
-    mergeServerResponse({
+  const merge = (server = answered) =>
+    mergeAnsweredRow({
       cached,
-      serverEntity: server,
+      answered: server,
       mutatedKeys: ['description', 'labels'],
       derivedKeys: { name: ['slug'] },
       skipKeys: ['labels'],
@@ -50,10 +50,10 @@ describe('mergeServerResponse', () => {
 
   it('takes every field of the stored row once no other edit of the row is queued, but the skipped keys and a description the server did not write', () => {
     // `labels` is skipped, as raak's task skips the stubbed relations of its lite response.
-    expect(merge()).toEqual({ ...serverEntity, labels: ['mine'] });
+    expect(merge()).toEqual({ ...answered, labels: ['mine'] });
 
     // A response that carries the cached copy's description stamp did not write it: a collaborative patch survives.
-    expect(merge({ ...serverEntity, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
+    expect(merge({ ...answered, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
   });
 
   it('takes from the response only what this mutation changed, the columns the server derived from it and the stamps while another edit of the row is queued, so its optimistic value survives', () => {

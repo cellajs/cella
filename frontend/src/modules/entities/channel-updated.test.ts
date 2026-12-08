@@ -29,7 +29,7 @@ vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
   fetchMemberships: vi.fn(),
 }));
 vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1', getRouteOrganizationId: () => 'org-1' }));
-vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isViewingPath: () => true }));
+vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
 vi.mock('~/query/writes/stx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/writes/stx')>()),
   sourceId: 'test-source',
@@ -41,7 +41,7 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { processStreamCatchup } = await import('~/query/sync/catchup');
+const { handleStreamCatchup } = await import('~/query/sync/catchup');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
 const { syncStore } = await import('~/query/sync/sync-store');
 // The module registers the handlers of the channel signals.
@@ -91,7 +91,7 @@ describe('channel.updated', () => {
     const organizations = await observeList(organizationList);
     syncStore.getState().setSignalVersion('org-1', 'channel.updated', 3);
 
-    await processStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 } } }, views: [], generation: 1 });
+    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 } } }, views: [], generation: 1 });
 
     // The version tells that something in the organization changed, not what: the organization lists refetch too.
     await vi.waitFor(() => {

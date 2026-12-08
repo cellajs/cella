@@ -5,29 +5,29 @@ import { asRecord } from 'shared/utils/as-record';
 import type { ApiError } from '~/lib/api';
 import { cancelKeepingMark } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
-import { invalidateEmbeddingHosts, propagateEmbeddedProduct } from '~/query/lists/embedding-hosts';
+import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 import { overwriteRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { type AnswerFields, mergeServerResponse } from '~/query/writes/answered-row';
+import { type AnswerFields, mergeAnsweredRow } from '~/query/writes/answered-row';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/batched-update';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { createStxForUpdate } from '~/query/writes/stx';
 import { createResourceError } from '~/utils/resource-error';
 
-type ProductRow = ItemData & { entityType: ProductEntityType; organizationId: string; stx?: unknown; updatedAt?: string | null };
+type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: string; stx?: unknown; updatedAt?: string | null };
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  /** Passed to `mergeServerResponse`: per field, the columns the server stamps when it stores that field. */
+  /** Passed to `mergeAnsweredRow`: per field, the columns the server stamps when it stores that field. */
   derivedKeys?: AnswerFields['derivedKeys'];
 }
 
 /** The row with an update's ops written into it: a scalar replaces the field, a set delta changes the array it holds. */
-function withOps<TRow extends ItemData>(row: TRow, ops: object): TRow {
+function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
   const fields = asRecord(row);
   const written = Object.entries(ops).map(([key, value]) => {
     const held = fields[key];
@@ -40,7 +40,7 @@ function withOps<TRow extends ItemData>(row: TRow, ops: object): TRow {
  * A row the server answered, with the edits of its queued updates written back into it: a create that settles puts
  * the stored row in the cache while the person's later edits of it still wait behind it.
  */
-export function withQueuedEdits<TRow extends ItemData>(updateKey: readonly unknown[], row: TRow): TRow {
+export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknown[], row: TRow): TRow {
   const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
   return queued.reduce((edited, mutation) => {
     const update = queuedUpdateOf(mutation.state.variables);
@@ -53,7 +53,7 @@ export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType,
   const previous = findInCache<TRow>(entityType, id);
   if (!previous) return previous;
   overwriteRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
-  propagateEmbeddedProduct(entityType, [id], 'update');
+  patchEmbeddingHostsOf(entityType, [id], 'update');
   return previous;
 }
 
@@ -66,12 +66,12 @@ export function restoreRow(previous: ProductRow): boolean {
   return true;
 }
 
-/** Writes the row a write answered over the cached one (`mergeServerResponse`) and its embedded copies; an uncached row stays out. */
+/** Writes the row a write answered over the cached one (`mergeAnsweredRow`) and its embedded copies; an uncached row stays out. */
 export function writeAnsweredRow<TRow extends ProductRow>(answered: TRow, fields: AnswerFields): void {
   const cached = findInCache<TRow>(answered.entityType, answered.id);
   if (!cached) return;
-  overwriteRows([mergeServerResponse({ ...fields, cached, serverEntity: answered })]);
-  propagateEmbeddedProduct(answered.entityType, [answered.id], 'update');
+  overwriteRows([mergeAnsweredRow({ ...fields, cached, answered })]);
+  patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
 }
 
 /** A product's update mutation for its live hook and its offline-replay defaults, composed of the three steps above. */

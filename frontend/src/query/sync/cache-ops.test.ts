@@ -29,7 +29,7 @@ vi.mock('shared', async (importOriginal) => {
 });
 
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
-const { registerEntityQueryKeys, registerEqualityFilterKeys, syncChunkSize } = await import('~/query/lists/entity-query-registry');
+const { registerEntityQueryKeys, registerEqualityFilterKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
 const { fetchRangeAndPatch, removeEntityDetailsBelow } = await import('~/query/sync/cache-ops');
 
@@ -152,7 +152,7 @@ describe('realtime cache ops', () => {
       'a full chunk, which may stop short of the range',
       { afterSeq: 0, untilSeq: 1500 },
       async () => ({
-        results: Array.from({ length: syncChunkSize }, (_, i) => renamed(`attachment-${i + 1}`, i + 1)),
+        results: Array.from({ length: rangeChunkSize }, (_, i) => renamed(`attachment-${i + 1}`, i + 1)),
         totalSize: 1500,
       }),
     ],

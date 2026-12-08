@@ -31,9 +31,9 @@ import type {
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { getEntityRangeFetch } from '~/query/lists/entity-query-registry';
 import { readRequest } from '~/query/lists/read-whole-list';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
-import type { ChannelListQuery, PageParam, QueryData } from '~/query/types';
+import type { ChannelListQuery, ListPage, PageParam } from '~/query/types';
 
 type ChannelBundleOptions = Pick<RowsBundleOptions, 'includeFiles' | 'includeDocuments' | 'signal'> & {
   onProgress?: (progress: ChannelBundleProgress) => void;
@@ -41,11 +41,11 @@ type ChannelBundleOptions = Pick<RowsBundleOptions, 'includeFiles' | 'includeDoc
 
 type ManifestPerson = BundleManifest['people'][number];
 
-type ChannelRead = { channel: BundleManifestChannel; row: ItemData | null };
+type ChannelRead = { channel: BundleManifestChannel; row: RowBase | null };
 
-type SectionRows = { entityType: BundleSectionContext['entityType']; rows: readonly ItemData[]; section: BundleSection; fallback: BundleSection };
+type SectionRows = { entityType: BundleSectionContext['entityType']; rows: readonly RowBase[]; section: BundleSection; fallback: BundleSection };
 
-const byId = (a: ItemData, b: ItemData) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const byId = (a: RowBase, b: RowBase) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const isForbidden = (error: unknown) => error instanceof ApiError && error.status === 403;
 
@@ -62,7 +62,7 @@ const channelTypesBelow = (entityType: ChannelEntityType) => hierarchy.getOrdere
 const reservedFolders = new Set(['data', 'files', ...bundleReservedPaths.map((path) => path.split('/')[0])]);
 
 /** Whether the server signs the attachment's `variant`, by the rule its volume start applies. */
-const isPackable = (row: ItemData, variant: BundleFileVariant, organizationId: string) => {
+const isPackable = (row: RowBase, variant: BundleFileVariant, organizationId: string) => {
   const { keys, bucketName } = asRecord(row);
   if (!isRecord(keys) || typeof keys.original !== 'string' || typeof bucketName !== 'string') return false;
   return isSignableFile({ keys: { ...keys, original: keys.original }, bucketName, organizationId }, variant);
@@ -75,7 +75,7 @@ const isPerson = (value: unknown): value is ManifestPerson =>
   typeof value.name === 'string' &&
   (value.kind === 'user' || value.kind === 'service' || value.entityType === 'user');
 
-const addPeople = (row: ItemData, people: Map<string, ManifestPerson>) => {
+const addPeople = (row: RowBase, people: Map<string, ManifestPerson>) => {
   for (const value of Object.values(asRecord(row))) {
     for (const item of Array.isArray(value) ? value : [value]) {
       if (isPerson(item) && !people.has(item.id)) people.set(item.id, { id: item.id, name: item.name });
@@ -87,7 +87,7 @@ const addPeople = (row: ItemData, people: Map<string, ManifestPerson>) => {
 async function readChannelList(listQuery: ChannelListQuery, organizationId: string, signal: AbortSignal): Promise<EnrichedChannel[]> {
   const { queryFn, queryKey, meta, initialPageParam, getNextPageParam } = listQuery({ organizationId });
   if (typeof queryFn !== 'function') return [];
-  const pages: QueryData<EnrichedChannel>[] = [];
+  const pages: ListPage<EnrichedChannel>[] = [];
   const pageParams: PageParam[] = [];
   for (let pageParam: PageParam | null | undefined = initialPageParam; pageParam !== undefined && pageParam !== null; ) {
     const request = { client: queryClient, queryKey, meta, signal, pageParam, direction: 'forward' as const };
@@ -140,7 +140,7 @@ async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal
 /** The listed channels, and every channel at or below the scope a row names, such as one an organization admin reads without being its member. */
 async function manifestChannels(
   scope: ChannelBundleScope,
-  rowsByType: ReadonlyMap<ProductEntityType, readonly ItemData[]>,
+  rowsByType: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
   signal: AbortSignal,
 ): Promise<ChannelRead[]> {
   const channels = await readListedChannels(scope, signal);
@@ -168,11 +168,11 @@ async function manifestChannels(
 const filesByIdLimit = 10;
 
 /** The live attachment rows among `ids` that the caller reads, wherever in the organization they are homed. */
-async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<ItemData[]> {
+async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
   const wanted = new Set(ids);
   if (wanted.size > filesByIdLimit)
     return (await readAllRows('attachment', { tenantId, organizationId }, { signal })).filter(({ id }) => wanted.has(id));
-  const rows: ItemData[] = [];
+  const rows: RowBase[] = [];
   for (const attachmentId of wanted) {
     signal.throwIfAborted();
     // Null when it is gone, denied or the read failed: the export counts it as left out
@@ -195,7 +195,7 @@ export async function* channelBundleEntries(
   const productTypes = appConfig.productEntityTypes.filter(
     (entityType) => entityType !== 'bundle' && isSwitchOn({ product: entityType }) && hierarchy.hasAncestor(entityType, scope.entityType),
   );
-  const rowsByType = new Map<ProductEntityType, ItemData[]>();
+  const rowsByType = new Map<ProductEntityType, RowBase[]>();
   const skipped: BundleManifestContent['skipped'] = [];
   for (const entityType of productTypes) {
     // Without a range read the type's rows cannot be read: the manifest names the type it left out
@@ -237,10 +237,10 @@ interface RowsBundleOptions {
 }
 
 /** Each row once, its last read winning, in id order: creation order for UUID v7, so two exports of the same rows read alike. */
-const uniqueRows = (rows: readonly ItemData[]) => [...new Map(rows.map((row) => [row.id, row])).values()].sort(byId);
+const uniqueRows = (rows: readonly RowBase[]) => [...new Map(rows.map((row) => [row.id, row])).values()].sort(byId);
 
 /** The table's CSV text: a row whose cells throw is left out and added to `failed`. */
-const tableCsv = (table: BundleSectionTable, rows: readonly ItemData[], context: BundleSectionContext, failed: Set<string>) => {
+const tableCsv = (table: BundleSectionTable, rows: readonly RowBase[], context: BundleSectionContext, failed: Set<string>) => {
   const cells = rows.flatMap((row) => {
     try {
       return [table.cells(row, context)];
@@ -264,7 +264,7 @@ const channelSectionRows = (scope: ChannelBundleScope, reads: readonly ChannelRe
 /** A bundle of rows already read, such as a selection's: yields its entries and returns the manifest content. */
 export async function* rowsBundleEntries(
   scope: ChannelBundleScope,
-  givenRows: ReadonlyMap<ProductEntityType, readonly ItemData[]>,
+  givenRows: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
   {
     channels: givenChannels,
     skipped = [],

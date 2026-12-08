@@ -44,7 +44,7 @@ vi.mock('~/modules/memberships/member-refresh', () => ({
   invalidateMemberQueries: (organizationId: string) => invalidateMemberQueries(organizationId),
 }));
 // The deleted project is not on screen: the marks wait for the lists to be opened.
-vi.mock('~/query/sync/on-screen', () => ({ isViewingPath: () => false }));
+vi.mock('~/query/sync/on-screen', () => ({ isPathOnScreen: () => false }));
 vi.mock('~/query/writes/stx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/writes/stx')>()),
   sourceId: 'test-source',

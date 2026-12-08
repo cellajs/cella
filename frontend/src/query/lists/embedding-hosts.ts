@@ -4,12 +4,12 @@ import { asRecord, isRecord } from 'shared/utils/as-record';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { forEachListQuery, mapListItems } from '~/query/lists/list-data';
-import type { ItemData } from '~/query/lists/types';
+import { forEachListQuery, mapListRows } from '~/query/lists/list-data';
+import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
 /** Patch stale embedded-product references across every host column productEmbeddings declares for the changed product. */
-export function propagateEmbeddings(hint: NonNullable<StreamChange['propagation']>): void {
+export function patchEmbeddingHosts(hint: NonNullable<StreamChange['propagation']>): void {
   const { embeddedProductType, update, remove } = hint;
   const embeddings = appConfig.productEmbeddings.filter((embedding) => embedding.embeddedProductType === embeddedProductType);
   if (embeddings.length === 0 || (update.length === 0 && remove.length === 0)) return;
@@ -18,9 +18,9 @@ export function propagateEmbeddings(hint: NonNullable<StreamChange['propagation'
   const removeSet = new Set(remove);
 
   // The caller guarantees the fresh embedded data is already cached.
-  const freshEmbedded = new Map<string, ItemData>();
+  const freshEmbedded = new Map<string, RowBase>();
   for (const id of update) {
-    const data = findInCache<ItemData>(embeddedProductType, id);
+    const data = findInCache<RowBase>(embeddedProductType, id);
     if (data) freshEmbedded.set(id, data);
   }
 
@@ -33,18 +33,18 @@ function patchHostCaches(
   hostColumn: string,
   updateSet: Set<string>,
   removeSet: Set<string>,
-  freshEmbedded: Map<string, ItemData>,
+  freshEmbedded: Map<string, RowBase>,
 ): void {
   if (!hasEntityQueryKeys(hostProductType)) return;
 
   const keys = getEntityQueryKeys(hostProductType);
 
   forEachListQuery(keys.list.base, (queryKey, data) => {
-    const patched = mapListItems(data, (items) => patchItems(items, hostColumn, updateSet, removeSet, freshEmbedded));
+    const patched = mapListRows(data, (items) => patchItems(items, hostColumn, updateSet, removeSet, freshEmbedded));
     writeKeepingMark(queryKey, () => patched);
   });
 
-  for (const [queryKey, host] of queryClient.getQueriesData<ItemData>({ queryKey: keys.detail.base })) {
+  for (const [queryKey, host] of queryClient.getQueriesData<RowBase>({ queryKey: keys.detail.base })) {
     if (!host) continue;
     const patched = patchSingleHost(host, hostColumn, updateSet, removeSet, freshEmbedded);
     writeKeepingMark(queryKey, () => patched);
@@ -52,8 +52,8 @@ function patchHostCaches(
 }
 
 /** Optimistic propagation for the write steps: the actor's cache updates without waiting on the stream. An update's fresh row must already be cached. */
-export function propagateEmbeddedProduct(embeddedProductType: ProductEntityType, ids: string[], kind: 'update' | 'remove'): void {
-  propagateEmbeddings({ embeddedProductType, update: kind === 'update' ? ids : [], remove: kind === 'remove' ? ids : [] });
+export function patchEmbeddingHostsOf(embeddedProductType: ProductEntityType, ids: string[], kind: 'update' | 'remove'): void {
+  patchEmbeddingHosts({ embeddedProductType, update: kind === 'update' ? ids : [], remove: kind === 'remove' ? ids : [] });
 }
 
 /**
@@ -76,12 +76,12 @@ export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType,
 
 /** Patch an array of host items, returning the same reference if no changes. */
 function patchItems(
-  items: ItemData[],
+  items: RowBase[],
   hostColumn: string,
   updateSet: Set<string>,
   removeSet: Set<string>,
-  freshEmbedded: Map<string, ItemData>,
-): ItemData[] {
+  freshEmbedded: Map<string, RowBase>,
+): RowBase[] {
   let mutated = false;
   const result = items.map((item) => {
     const patched = patchSingleHost(item, hostColumn, updateSet, removeSet, freshEmbedded);
@@ -92,19 +92,19 @@ function patchItems(
 }
 
 /** A fresh embedded copy replaces a cached one without a stamp or with an older one. Same age or older keeps the cached copy, so a concurrent edit is not undone. */
-function isFresher(cached: { updatedAt?: string }, fresh: ItemData): boolean {
+function isFresher(cached: { updatedAt?: string }, fresh: RowBase): boolean {
   const freshUpdatedAt = asRecord(fresh).updatedAt;
   return !cached.updatedAt || (!!freshUpdatedAt && freshUpdatedAt > cached.updatedAt);
 }
 
 /** Patch a single host product's embedded column. Returns same reference if unchanged. */
 function patchSingleHost(
-  host: ItemData,
+  host: RowBase,
   hostColumn: string,
   updateSet: Set<string>,
   removeSet: Set<string>,
-  freshEmbedded: Map<string, ItemData>,
-): ItemData {
+  freshEmbedded: Map<string, RowBase>,
+): RowBase {
   const record = asRecord(host);
   const embedded = record[hostColumn];
 

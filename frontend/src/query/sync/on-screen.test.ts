@@ -37,7 +37,7 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { isViewingPath } = await import('~/query/sync/on-screen');
+const { isPathOnScreen } = await import('~/query/sync/on-screen');
 
 // The synthetic 'task' type exists only in this file's shared mock, hence the casts.
 const task = 'task' as EntityType;
@@ -50,7 +50,7 @@ function observe(queryKey: readonly unknown[]): () => void {
   return observer.subscribe(() => {});
 }
 
-describe('isViewingPath with sub-org channels', () => {
+describe('isPathOnScreen with sub-org channels', () => {
   afterEach(() => {
     queryClient.clear();
     routeMatches = [];
@@ -59,13 +59,13 @@ describe('isViewingPath with sub-org channels', () => {
   it('resolves a home below the organization by observation: slug routes and unrouted board panels both work', () => {
     routeMatches = [{ context: { organizationId: 'org-1' } }]; // Slug routes and boards name no team.
     const path = 'org-1/course-1/project-1/team-8';
-    expect(isViewingPath('org-1', path)).toBe(false);
+    expect(isPathOnScreen('org-1', path)).toBe(false);
 
     const unsubscribe = observe(taskKeys.list.home('org-1', 'team-8'));
-    expect(isViewingPath('org-1', path)).toBe(true);
+    expect(isPathOnScreen('org-1', path)).toBe(true);
 
     unsubscribe();
-    expect(isViewingPath('org-1', path)).toBe(false);
+    expect(isPathOnScreen('org-1', path)).toBe(false);
   });
 
   // A feed's key names the channel it reads below, never each home: the frames of its rows read on the background tier.
@@ -73,8 +73,8 @@ describe('isViewingPath with sub-org channels', () => {
     routeMatches = [{ context: { organizationId: 'org-1' } }];
     const unsubscribe = observe(['task', 'list', { courseId: 'course-1', q: '' }]);
 
-    expect(isViewingPath('org-1', 'org-1/course-1/project-1/team-1')).toBe(true);
-    expect(isViewingPath('org-1', 'org-1/course-2/project-2/team-2')).toBe(false);
+    expect(isPathOnScreen('org-1', 'org-1/course-1/project-1/team-1')).toBe(true);
+    expect(isPathOnScreen('org-1', 'org-1/course-2/project-2/team-2')).toBe(false);
 
     unsubscribe();
   });

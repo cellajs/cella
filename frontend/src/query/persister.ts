@@ -9,7 +9,6 @@ import { entityTypeOf, migrateMutations, migrateQueryState } from '~/query/cache
 import { cacheWriteRecords, onCacheWriteRecord } from '~/query/idb-kv-storage';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
 import { isReleaseStale, markReleaseStale } from '~/query/stale-release';
-import { isPending } from '~/query/writes/mutation-queue';
 import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
 import { onPageHide } from '~/utils/on-page-hide';
 
@@ -40,7 +39,7 @@ export const shouldPersistQuery = ({ state, meta }: Query): boolean =>
 const dehydrateOptions = {
   // Paused mutations persist, and a sync write until it settles: a tab closed, killed, reloaded or signed out before its
   // response replays it (its optimistic rows are stored already); another active one may hold non-cloneable streaming data.
-  shouldDehydrateMutation: (mutation) => mutation.state.isPaused || (isPending(mutation) && hasStx(mutation.state.variables)),
+  shouldDehydrateMutation: (mutation) => mutation.state.isPaused || (mutation.state.status === 'pending' && hasStx(mutation.state.variables)),
   shouldDehydrateQuery: shouldPersistQuery,
 } satisfies DehydrateOptions;
 

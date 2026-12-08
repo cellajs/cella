@@ -20,7 +20,7 @@ function namesChannel(filters: Record<string, unknown>, organizationId: string):
  * organization: its home list, a feed of one of those channels, or a list whose filters name no channel. Prefetched
  * queries have no observers and do not count.
  */
-function isObservedPath(organizationId: string, channelIds: string[]): boolean {
+function isShownByMountedList(organizationId: string, channelIds: string[]): boolean {
   const home = channelIds.at(-1);
   const pathIds = new Set<unknown>(channelIds);
   return queryClient
@@ -43,17 +43,17 @@ export interface SyncTier {
   max: number;
 }
 
-const tierViewing: SyncTier = { min: 0, max: 0 };
+const tierOnScreen: SyncTier = { min: 0, max: 0 };
 const tierBackground: SyncTier = backgroundTierMs;
 
 /**
  * Whether rows of `path`, a frame's product path with the organization first, show in the route organization: homed at
  * the organization, or read by a mounted list, which covers slug routes and boards whose routes do not name every home.
  */
-export function isViewingPath(organizationId: string, path: string): boolean {
+export function isPathOnScreen(organizationId: string, path: string): boolean {
   if (getRouteOrganizationId() !== organizationId) return false;
   const [, ...channelIds] = pathSegments(path);
-  return channelIds.length === 0 || isObservedPath(organizationId, channelIds);
+  return channelIds.length === 0 || isShownByMountedList(organizationId, channelIds);
 }
 
 /**
@@ -61,6 +61,6 @@ export function isViewingPath(organizationId: string, path: string): boolean {
  * too while their tab is hidden or the read budget is down to the user's share.
  */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
-  if (!isViewingPath(organizationId, path)) return tierBackground;
-  return document.hidden || msUntilBudget('read', userReadShare) > 0 ? tierBackground : tierViewing;
+  if (!isPathOnScreen(organizationId, path)) return tierBackground;
+  return document.hidden || msUntilBudget('read', userReadShare) > 0 ? tierBackground : tierOnScreen;
 }

@@ -197,7 +197,7 @@ export function onLeaderMessage(handler: (message: LeaderMessage) => void): void
 export function postToFollowers(message: LeaderMessage): void {
   if (message.type === 'sync-health') {
     const { health } = message;
-    if (lastSyncHealth?.streamHealthy === health.streamHealthy && lastSyncHealth.workerAway === health.workerAway) return;
+    if (lastSyncHealth?.streamHealthy === health.streamHealthy && lastSyncHealth.cdcAway === health.cdcAway) return;
     lastSyncHealth = health;
   }
   broadcastChannel?.postMessage(message);

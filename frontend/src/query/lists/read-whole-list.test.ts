@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { readWholeList } from '~/query/lists/read-whole-list';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 
 vi.mock('~/utils/wait-for', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/utils/wait-for')>();
@@ -10,7 +10,7 @@ vi.mock('~/utils/wait-for', async (importOriginal) => {
 });
 
 type Row = { id: string };
-type Page<T> = QueryData<T> & { positionLost?: true };
+type Page<T> = ListPage<T> & { positionLost?: true };
 
 const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${String(i).padStart(5, '0')}` }));
 

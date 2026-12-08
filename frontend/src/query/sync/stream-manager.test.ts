@@ -11,13 +11,13 @@ vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEnti
 // Each case imports a fresh page, so the modules it mocks hand out these same functions every time.
 const sink = vi.hoisted(() => ({
   catchUpMyStream: vi.fn(),
-  processStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
+  handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
   handleStreamChange: vi.fn(),
   handleStreamSignal: vi.fn(),
   setSyncHealth: vi.fn(),
 }));
 vi.mock('sdk', () => ({ catchUpMyStream: sink.catchUpMyStream }));
-vi.mock('~/query/sync/catchup', () => ({ declareViewsFromMemberships: vi.fn(), processStreamCatchup: sink.processStreamCatchup }));
+vi.mock('~/query/sync/catchup', () => ({ declareViewsFromMemberships: vi.fn(), handleStreamCatchup: sink.handleStreamCatchup }));
 vi.mock('~/query/sync/stream-changes', () => ({ handleStreamChange: sink.handleStreamChange }));
 vi.mock('~/query/sync/stream-signals', () => ({ handleStreamSignal: sink.handleStreamSignal }));
 vi.mock('~/query/lists/sync-stale-state', () => ({ setSyncHealth: sink.setSyncHealth }));
@@ -193,7 +193,7 @@ describe('StreamManager subscribe-then-snapshot', () => {
     await tick();
 
     expect(h.order).toEqual(['catchup-start', 'catchup-done', 'process:a1']);
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(h.manager.store.getState().status).toBe('live');
   });
 
   it('covers a burst that overflows the buffer with one more catchup read, and ends the cycle when that read overflows as well', async () => {
@@ -215,13 +215,13 @@ describe('StreamManager subscribe-then-snapshot', () => {
     const once = await connectThroughBursts(1);
     expect(once.reads).toBe(2);
     expect(sink.handleStreamChange).not.toHaveBeenCalled();
-    expect(once.h.manager.store.getState().state).toBe('live');
+    expect(once.h.manager.store.getState().status).toBe('live');
     once.h.manager.disconnect();
 
     // A burst that outlasts the second read ends the cycle, and no third read follows.
     const twice = await connectThroughBursts(2);
     expect(twice.reads).toBe(2);
-    expect(twice.h.manager.store.getState().state).toBe('error');
+    expect(twice.h.manager.store.getState().status).toBe('error');
     expect(twice.h.es.readyState).toBe(FakeEventSource.CLOSED);
   });
 });
@@ -235,7 +235,7 @@ describe('StreamManager leader promotion', () => {
 
     // Follower parks in broadcast-only 'live' with no SSE.
     expect(FakeEventSource.instances).toHaveLength(0);
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(h.manager.store.getState().status).toBe('live');
 
     // Leader tab closes: the Web Lock transfers and this tab is promoted.
     tabs.setLeader(true);
@@ -249,7 +249,7 @@ describe('StreamManager leader promotion', () => {
     h.resolveCatchup();
     await tick();
 
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(h.manager.store.getState().status).toBe('live');
   });
 });
 
@@ -282,7 +282,7 @@ describe('StreamManager server-sent errors', () => {
     await vi.advanceTimersByTimeAsync(5 * 60_000);
 
     expect(FakeEventSource.instances).toHaveLength(1);
-    expect(h.manager.store.getState().state).toBe('error');
+    expect(h.manager.store.getState().status).toBe('error');
   });
 });
 
@@ -299,7 +299,7 @@ describe('StreamManager silence watchdog', () => {
     await h.manager.connect();
     h.es.emit('offset');
     await vi.advanceTimersByTimeAsync(0);
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(h.manager.store.getState().status).toBe('live');
     return h;
   };
 
@@ -318,11 +318,11 @@ describe('StreamManager silence watchdog', () => {
 
     await vi.advanceTimersByTimeAsync(silenceMs - 1);
     expect(stream.readyState).toBe(FakeEventSource.OPEN);
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(h.manager.store.getState().status).toBe('live');
 
     await vi.advanceTimersByTimeAsync(1);
     expect(stream.readyState).toBe(FakeEventSource.CLOSED);
-    expect(h.manager.store.getState().state).toBe('error');
+    expect(h.manager.store.getState().status).toBe('error');
 
     await vi.advanceTimersByTimeAsync(firstReconnectMs);
     expect(FakeEventSource.instances).toHaveLength(2);
@@ -339,13 +339,13 @@ describe('a catchup answer, from the leader to its follower tabs', () => {
     await tick();
 
     expect(posted('catchup')).toEqual([{ type: 'catchup', response: answer }]);
-    expect(sink.processStreamCatchup).toHaveBeenCalledExactlyOnceWith(answer);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(answer);
     const postedAt = tabs.postToFollowers.mock.calls.findIndex(([message]) => message.type === 'catchup');
-    expect(tabs.postToFollowers.mock.invocationCallOrder[postedAt]).toBeLessThan(sink.processStreamCatchup.mock.invocationCallOrder[0]);
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(tabs.postToFollowers.mock.invocationCallOrder[postedAt]).toBeLessThan(sink.handleStreamCatchup.mock.invocationCallOrder[0]);
+    expect(h.manager.store.getState().status).toBe('live');
   });
 
-  // A tab back from a public page while another led read what it missed only at a later frame of the same scope.
+  // A tab back from a public page while another led read what it missed only at a later frame of the same view.
   it('is processed by a follower, which runs one catchup of its own when it connects', async () => {
     tabs.setLeader(false);
     const h = await createHarness(answered);
@@ -353,12 +353,12 @@ describe('a catchup answer, from the leader to its follower tabs', () => {
     await tick();
 
     expect(sink.catchUpMyStream).toHaveBeenCalledOnce();
-    expect(sink.processStreamCatchup).toHaveBeenCalledExactlyOnceWith(answer);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(answer);
 
     tabs.receive({ type: 'catchup', response: answer });
     await tick();
 
-    expect(sink.processStreamCatchup).toHaveBeenCalledTimes(2);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledTimes(2);
     expect(sink.catchUpMyStream).toHaveBeenCalledOnce();
     expect(FakeEventSource.instances).toHaveLength(0);
     // A follower passes nothing on: the leader told every tab.
@@ -408,7 +408,7 @@ describe('StreamManager changes and signals in follower tabs', () => {
 
     expect(sink.handleStreamChange).toHaveBeenCalledOnce();
     expect(sink.handleStreamSignal).toHaveBeenCalledOnce();
-    expect(sink.processStreamCatchup).not.toHaveBeenCalled();
+    expect(sink.handleStreamCatchup).not.toHaveBeenCalled();
   });
 });
 
@@ -423,16 +423,16 @@ describe('the health of live delivery', () => {
   };
   const lastHealthPosted = () => posted('sync-health').at(-1);
 
-  it("takes from a ping that the server's worker is away, and from a later one that it is back", async () => {
+  it('takes from a ping that CDC is away, and from a later one that it is back', async () => {
     const stream = await connectLive();
 
     stream.emit('ping', 'worker_away');
-    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: true });
-    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, workerAway: true } });
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: true });
+    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: true } });
 
     stream.emit('ping', '');
-    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: false });
-    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, workerAway: false } });
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: false });
+    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: false } });
   });
 
   it('tells the follower tabs that the stream failed', async () => {
@@ -440,22 +440,22 @@ describe('the health of live delivery', () => {
 
     stream.emitServerError('internal');
 
-    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: false, workerAway: false });
-    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: false, workerAway: false } });
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: false, cdcAway: false });
+    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: false, cdcAway: false } });
   });
 
   it("must not take a follower's own store for the health of a stream: it has none, and takes the leader's word, before it connects and after", async () => {
     tabs.setLeader(false);
     const h = await createHarness();
 
-    tabs.receive({ type: 'sync-health', health: { streamHealthy: false, workerAway: true } });
+    tabs.receive({ type: 'sync-health', health: { streamHealthy: false, cdcAway: true } });
     await h.manager.connect();
-    expect(h.manager.store.getState().state).toBe('live');
+    expect(h.manager.store.getState().status).toBe('live');
 
-    expect(sink.setSyncHealth).toHaveBeenCalledExactlyOnceWith({ streamHealthy: false, workerAway: true });
+    expect(sink.setSyncHealth).toHaveBeenCalledExactlyOnceWith({ streamHealthy: false, cdcAway: true });
 
-    tabs.receive({ type: 'sync-health', health: { streamHealthy: true, workerAway: false } });
-    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: false });
+    tabs.receive({ type: 'sync-health', health: { streamHealthy: true, cdcAway: false } });
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: false });
     expect(posted('sync-health')).toEqual([]);
   });
 
@@ -463,13 +463,13 @@ describe('the health of live delivery', () => {
     tabs.setLeader(false);
     const h = await createHarness(answered);
     await h.manager.connect();
-    tabs.receive({ type: 'sync-health', health: { streamHealthy: false, workerAway: true } });
+    tabs.receive({ type: 'sync-health', health: { streamHealthy: false, cdcAway: true } });
 
     tabs.setLeader(true);
     await tick();
     h.es.emit('ping', '');
 
-    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: false });
-    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, workerAway: false } });
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: false });
+    expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: false } });
   });
 });

@@ -23,31 +23,31 @@ export interface AnswerFields {
  * server arbitrated the write by its stx. A Yjs-owned field stays as cached unless the server wrote it. With another
  * mutation of the row queued, only this mutation's fields and the stamps come from the response, so that mutation's
  * optimistic values survive until it settles in turn.
- * Returns the server entity when nothing is cached.
+ * Returns the answered row when nothing is cached.
  */
-export function mergeServerResponse<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(
-  options: AnswerFields & { cached?: T; serverEntity: T },
+export function mergeAnsweredRow<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(
+  options: AnswerFields & { cached?: T; answered: T },
 ): T {
-  const { cached, serverEntity, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;
-  if (!cached) return serverEntity;
+  const { cached, answered, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;
+  if (!cached) return answered;
 
-  const serverRow = asRecord(serverEntity);
+  const serverRow = asRecord(answered);
   const skipped = Object.fromEntries(skipKeys.filter((key) => key in cached).map((key) => [key, asRecord(cached)[key]]));
 
   // The settling mutation is running, so a queued one is another mutation of the row.
-  if (!hasMutationOfRow(queryClient, serverEntity.entityType, serverEntity.id, isQueued)) {
-    return { ...cached, ...guardYjsOwnedFields(serverEntity.entityType, serverEntity, cached), ...skipped };
+  if (!hasMutationOfRow(queryClient, answered.entityType, answered.id, { predicate: isQueued })) {
+    return { ...cached, ...guardYjsOwnedFields(answered.entityType, answered, cached), ...skipped };
   }
 
-  const derivedFrom = (mutated: string) => (mutated === 'description' ? getYjsOwnedFields(serverEntity.entityType) : (derivedKeys[mutated] ?? []));
+  const derivedFrom = (mutated: string) => (mutated === 'description' ? getYjsOwnedFields(answered.entityType) : (derivedKeys[mutated] ?? []));
   const serverKeys = [...mutatedKeys, ...mutatedKeys.flatMap(derivedFrom)].filter((key) => !skipKeys.includes(key));
   const serverUpdates: Record<string, unknown> = Object.fromEntries(serverKeys.map((key) => [key, serverRow[key]]));
 
   return {
     ...cached,
     ...serverUpdates,
-    stx: serverEntity.stx,
-    updatedAt: serverEntity.updatedAt,
-    ...('updatedBy' in serverEntity ? { updatedBy: serverRow.updatedBy } : {}),
+    stx: answered.stx,
+    updatedAt: answered.updatedAt,
+    ...('updatedBy' in answered ? { updatedBy: serverRow.updatedBy } : {}),
   };
 }

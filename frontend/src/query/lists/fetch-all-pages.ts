@@ -1,5 +1,5 @@
 import { pageSizeCap } from 'shared/sync/sync-pace';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 
 /** One page read as `fetchAllPages` asks for it: from the start, from a `skip`, or by a page token. */
 export type PageRequest = { maxPageSize: number; skip?: number; pageToken?: string };
@@ -10,7 +10,7 @@ export type PageRequest = { maxPageSize: number; skip?: number; pageToken?: stri
  * The skips step by what the first page held: a list caps `maxPageSize` at its own largest page, and every page before
  * the last is full.
  */
-export async function fetchAllPages<T>(fetchPage: (page: PageRequest) => Promise<QueryData<T>>, maxPageSize = pageSizeCap): Promise<QueryData<T>> {
+export async function fetchAllPages<T>(fetchPage: (page: PageRequest) => Promise<ListPage<T>>, maxPageSize = pageSizeCap): Promise<ListPage<T>> {
   const first = await fetchPage({ maxPageSize });
   const pageSize = first.results.length;
   const remaining = first.nextPageToken && pageSize > 0 ? Math.ceil((first.totalSize - pageSize) / pageSize) : 0;

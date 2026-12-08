@@ -5,18 +5,18 @@ import type { ApiError } from '~/lib/api';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
-import { invalidateEmbeddingHosts, propagateEmbeddedProduct } from '~/query/lists/embedding-hosts';
+import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { invalidateIfLastMutation, isUnsent, removePendingMutations } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
 import { createStxForDelete } from '~/query/writes/stx';
 import { createResourceError } from '~/utils/resource-error';
 
-type ProductRow = ItemData & { entityType: ProductEntityType; organizationId: string };
+type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: string };
 
 /** What a delete request answers: the ids of the rows the server refused, if any. */
 type DeleteAnswer = { rejectedIds?: string[] } | undefined;
@@ -53,14 +53,14 @@ function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[
  * Takes deleted rows out of the organization's lists and their details, cancels their queued updates, and strips their embedded copies.
  * @public
  */
-export function removeDeletedRows(entityType: ProductEntityType, organizationId: string, rows: ItemData[]): void {
+export function removeDeletedRows(entityType: ProductEntityType, organizationId: string, rows: RowBase[]): void {
   if (rows.length === 0) return;
   const keys = getEntityQueryKeys(entityType);
   const ids = rows.map(({ id }) => id);
-  removePendingMutations(keys.update, ids);
+  removeQueuedUpdates(keys.update, ids);
   cacheRemove(keys.list.org(organizationId), rows);
   removeDetailQueriesById(keys.detail.base, ids);
-  propagateEmbeddedProduct(entityType, ids, 'remove');
+  patchEmbeddingHostsOf(entityType, ids, 'remove');
 }
 
 /**

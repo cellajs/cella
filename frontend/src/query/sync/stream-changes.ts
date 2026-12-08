@@ -2,7 +2,7 @@ import type { StreamChange } from 'sdk';
 import { frontendSpanNames } from 'shared/telemetry/tracing';
 import { withSpanSync } from '~/lib/tracing';
 import { userStore } from '~/modules/user/user-store';
-import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/lists/embedding-hosts';
+import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, type SeqRange } from '~/query/lists/entity-query-registry';
 import * as cacheOps from '~/query/sync/cache-ops';
 import { enqueueRange, invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
@@ -47,8 +47,8 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
   const { productType, action, organizationId, channelId } = change;
   const keys = getEntityQueryKeys(productType);
   for (const subjectId of subjectIds) {
-    if (action === 'moveOut') cacheOps.removeEntity(productType, subjectId, organizationId);
-    else cacheOps.invalidateEntityDetail(subjectId, keys, 'none');
+    if (action === 'moveOut') cacheOps.removeRow(productType, subjectId, organizationId);
+    else cacheOps.markDetailStale(subjectId, keys);
   }
   publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, tombstones: false });
   if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);
@@ -94,7 +94,7 @@ function handleProductChange(change: StreamChange): void {
   });
   if (rows.length === 0) return;
 
-  // A row in its table goes to the lazy path as the range of its seq, a soft delete's tombstone too: the watermark
+  // A row in its table goes to the lazy path as the range of its seq, a soft delete's tombstone too: the cursor
   // advances once its flush settles, and unseen-sync counts the fetched rows. A hard delete, an unpublish or a move-out
   // leaves no row to fetch.
   const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isTombstone(action, row));
@@ -111,7 +111,7 @@ function handleProductChange(change: StreamChange): void {
       change,
       gone.map(({ subjectId }) => subjectId),
     );
-    if (propagation) propagateEmbeddings(propagation);
+    if (propagation) patchEmbeddingHosts(propagation);
   }
 
   console.debug(`[handleProductChange] ${productType}:${action} rows=${rows.length}`);

@@ -27,7 +27,7 @@ export function callHook<T>(useHook: () => T): T {
 /** A spy on an SDK call, as far as going offline needs it. */
 type SdkSpy = { mockImplementation: (implementation: () => Promise<never>) => unknown };
 
-/** Takes the network away: each given SDK call fails as the API client does without one, which parks its mutation in the offline queue. */
+/** Takes the network away: each given SDK call fails as the API client does without one, which queues its mutation offline. */
 export function goOffline(...sdkCalls: SdkSpy[]): void {
   onlineManager.setOnline(false);
   for (const sdkCall of sdkCalls) {

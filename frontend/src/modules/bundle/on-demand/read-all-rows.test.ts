@@ -1,7 +1,7 @@
 import '~/query/tests/query-client-env';
 import { describe, expect, it, vi } from 'vitest';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
-import { registerEntityQueryKeys, syncChunkSize } from '~/query/lists/entity-query-registry';
+import { rangeChunkSize, registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 
 vi.mock('~/utils/wait-for', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/utils/wait-for')>();
@@ -53,9 +53,9 @@ describe('readAllRows and rows CDC has not stamped', () => {
   });
 
   it('reads every row when more rows are unstamped than one chunk holds, and stamped ones follow', async () => {
-    reset([...Array.from({ length: syncChunkSize + 3 }, (_, n) => live(n, 0)), live(9000, 4), live(9001, 9)]);
+    reset([...Array.from({ length: rangeChunkSize + 3 }, (_, n) => live(n, 0)), live(9000, 4), live(9001, 9)]);
     const read = await readAllRows('attachment', scope);
-    expect(read).toHaveLength(syncChunkSize + 5);
+    expect(read).toHaveLength(rangeChunkSize + 5);
     expect(ids(read)).toEqual(liveIds());
   });
 
@@ -68,17 +68,17 @@ describe('readAllRows and rows CDC has not stamped', () => {
 // A read of several chunks meets writes between them: each moves its row past the read's position
 describe('readAllRows and writes during the read', () => {
   it('reads a row CDC stamps after the read passed the unstamped rows, and one it stamps before', async () => {
-    reset([...Array.from({ length: syncChunkSize + 2 }, (_, n) => live(n, 0)), live(9000, 5)]);
+    reset([...Array.from({ length: rangeChunkSize + 2 }, (_, n) => live(n, 0)), live(9000, 5)]);
     server.beforeChunk = (served) => {
       if (served !== 1) return;
       touch(server.rows[1]);
-      touch(server.rows[syncChunkSize + 1]);
+      touch(server.rows[rangeChunkSize + 1]);
     };
     expect(ids(await readAllRows('attachment', scope))).toEqual(liveIds());
   });
 
   it('drops a row deleted after the read passed it', async () => {
-    reset([...Array.from({ length: syncChunkSize }, (_, n) => live(n, n + 1)), live(9000, 0)]);
+    reset([...Array.from({ length: rangeChunkSize }, (_, n) => live(n, n + 1)), live(9000, 0)]);
     server.beforeChunk = (served) => served === 1 && touch(server.rows[3], true);
     const read = ids(await readAllRows('attachment', scope));
     expect(read).toEqual(liveIds());

@@ -22,9 +22,9 @@ import type {
 } from '~/modules/memberships/types';
 import { getCurrentUser } from '~/modules/user/user-store';
 import { cancelKeepingMark } from '~/query/lists/cache-mutations';
-import { forEachListQuery, getQueryItems, isInfiniteQueryData, mapListItems } from '~/query/lists/list-data';
+import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
-import type { QueryData } from '~/query/types';
+import type { ListPage } from '~/query/types';
 
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
@@ -37,7 +37,7 @@ export const getApiIncludedMembership = (entity: { included?: { membership?: Mem
 
 /** Writes to myMemberships, which every membership reader looks up. An uncached list starts empty unless `onlyIfCached`. */
 const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
-  queryClient.setQueryData<QueryData<MembershipBase>>(meKeys.memberships, (oldData) => {
+  queryClient.setQueryData<ListPage<MembershipBase>>(meKeys.memberships, (oldData) => {
     const results = write(oldData?.results ?? []);
     if (!oldData) return onlyIfCached ? oldData : { results, totalSize: results.length };
     return { ...oldData, results, totalSize: results.length };
@@ -69,10 +69,10 @@ const patchMemberLists = (key: QueryKey, mapItems: (members: Member[]) => Member
   const previous: MemberListSnapshot[] = [];
   forEachListQuery<Member>(key, (queryKey, data) => {
     // A list's total moves only by the rows the write drops from that list.
-    const items = getQueryItems(data);
-    const next = mapListItems(data, mapItems, mapItems(items).length - items.length);
+    const items = listRows(data);
+    const next = mapListRows(data, mapItems, mapItems(items).length - items.length);
     // A paged list emptied by the write collapses to one empty first page.
-    const emptied = isInfiniteQueryData(next) && !getQueryItems(next).length;
+    const emptied = isPagedList(next) && !listRows(next).length;
     const emptyPage = { pages: [{ results: [], totalSize: 0 }], pageParams: [''] };
     queryClient.setQueryData(queryKey, emptied ? emptyPage : next);
     previous.push([queryKey, data]);

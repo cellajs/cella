@@ -1,13 +1,13 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from '~/lib/api';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
-import { getQueryItems, isInfiniteQueryData } from '~/query/lists/list-data';
-import type { PageParam, QueryData } from '~/query/types';
+import { isPagedList, listRows } from '~/query/lists/list-data';
+import type { ListPage, PageParam } from '~/query/types';
 
 /** Pages a list by the `nextPageToken` each page names, until one names none. staleTime is omitted so it inherits the global default from query-client.ts. */
 const baseInfiniteQueryOptions = {
   initialPageParam: '',
-  getNextPageParam: (lastPage: QueryData<unknown>): PageParam | undefined => lastPage.nextPageToken,
+  getNextPageParam: (lastPage: ListPage<unknown>): PageParam | undefined => lastPage.nextPageToken,
 };
 
 /** A list starts over once a minute at most: a token of a fresh first page that dies too is a server fault, which toasts. */
@@ -36,7 +36,7 @@ type TokenPageContext = { pageParam: PageParam; signal: AbortSignal; client: Que
  * the key that seals tokens rotated, as for a list restored from the persisted cache) starts the list over from its first
  * page, without the global toast. A call site that sets `meta` of its own spreads this `meta` into it.
  */
-export const tokenPaging = <TPage extends QueryData<unknown>>(
+export const tokenPaging = <TPage extends ListPage<unknown>>(
   limit: number,
   fetchPage: (page: PageRequest, signal: AbortSignal) => Promise<TPage>,
 ) => ({
@@ -55,7 +55,7 @@ export const tokenPaging = <TPage extends QueryData<unknown>>(
 type Live<T> = Exclude<T, { deletedAt: string }>;
 
 /** A product list page outside a range read, which returns no tombstones: the filter drops none and narrows the row type. */
-export const liveItems = <T extends { deletedAt: string | null }>({ results, ...page }: QueryData<T>): QueryData<Live<T>> => ({
+export const liveRows = <T extends { deletedAt: string | null }>({ results, ...page }: ListPage<T>): ListPage<Live<T>> => ({
   ...page,
   results: results.filter((item): item is Live<T> => item.deletedAt === null),
 });
@@ -72,9 +72,7 @@ export function refetchOnMountForIncluded(include: string | undefined) {
   const wanted = listIncludes.filter((part) => include?.split(',').includes(part));
   if (!wanted.length) return true;
   return ({ state }: { state: { data?: unknown } }): boolean | 'always' => {
-    const firstRow = isInfiniteQueryData<{ included?: Record<string, unknown>; counts?: unknown }>(state.data)
-      ? getQueryItems(state.data)[0]
-      : undefined;
+    const firstRow = isPagedList<{ included?: Record<string, unknown>; counts?: unknown }>(state.data) ? listRows(state.data)[0] : undefined;
     return firstRow && wanted.some((part) => firstRow.included?.[part] === undefined && (part !== 'counts' || firstRow.counts === undefined))
       ? 'always'
       : true;

@@ -139,7 +139,7 @@ describe('tab coordinator leadership', () => {
 });
 
 describe('what the leader tells the other tabs', () => {
-  const down = { streamHealthy: false, workerAway: true };
+  const down = { streamHealthy: false, cdcAway: true };
 
   it('reaches the one handler of a follower tab as the leader posted it, and none while this tab leads: a change, a signal, a catchup answer and the health of its stream', async () => {
     const change: StreamChange = {
@@ -219,7 +219,7 @@ describe('what the leader tells the other tabs', () => {
   });
 
   it('posts the health of its stream once it leads again after another leader spoke, also when it posted that health before', async () => {
-    const up = { streamHealthy: true, workerAway: false };
+    const up = { streamHealthy: true, cdcAway: false };
     const healthPosts = () => (FakeBroadcastChannel.opened?.posted ?? []).filter((message) => (message as { type: string }).type === 'sync-health');
     await initTabCoordinator();
     postToFollowers({ type: 'sync-health', health: up });

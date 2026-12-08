@@ -52,7 +52,7 @@ const pausedInMemory = () =>
     .filter(({ state }) => state.isPaused)
     .map(({ state }) => state.variables);
 
-/** An edit made offline, parked in the queue; once online its request waits for `answer`. */
+/** An edit made offline, held in the queue; once online its request waits for `answer`. */
 function queueOfflineEdit(variables: { name: string; stx?: { mutationId: string } }) {
   const request = { answer: (_error: Error) => {} };
   onlineManager.setOnline(false);

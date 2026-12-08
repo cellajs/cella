@@ -1,7 +1,7 @@
 import { hashKey, type QueryKey } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { queryClient } from '~/query/query-client';
-import type { BaseQueryItem } from '~/query/types';
+import type { ListData } from '~/query/types';
 
 /** Live total from an infinite or flat list query. Returns null while fetching when only initialData is present, so no stale count is shown. */
 export function useListQueryTotal(queryKey: QueryKey) {
@@ -14,7 +14,7 @@ export function useListQueryTotal(queryKey: QueryKey) {
       }),
 
     () => {
-      const queryState = queryClient.getQueryState<BaseQueryItem<unknown>>(queryKey);
+      const queryState = queryClient.getQueryState<ListData<unknown>>(queryKey);
       if (!queryState?.data) return null;
 
       if (queryState.dataUpdatedAt === 0 && queryState.fetchStatus === 'fetching') return null;

@@ -1,7 +1,7 @@
 import '~/query/tests/query-client-env';
 import type { ProductEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ItemData } from '~/query/lists/types';
+import type { RowBase } from '~/query/lists/types';
 
 // Synthetic app: 'label' is a product embedded on the 'task' product, both homed at 'project'.
 // Base cella configures no embeddings, so the relationship only exists in this file's mock.
@@ -33,7 +33,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 const { createProductKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { propagateEmbeddedProduct } = await import('~/query/lists/embedding-hosts');
+const { patchEmbeddingHostsOf } = await import('~/query/lists/embedding-hosts');
 const { patchRow, restoreRow, writeAnsweredRow } = await import('~/query/writes/product-update');
 const { productDeleteOptions } = await import('~/query/writes/product-delete');
 const { removeCreatedRows, writeCreatedRows } = await import('~/query/writes/product-create');
@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 afterEach(() => queryClient.clear());
 
-describe('propagateEmbeddedProduct', () => {
+describe('patchEmbeddingHostsOf', () => {
   const infiniteKey = [...taskKeys.list.org(org), { q: '' }];
 
   const label = (id: string, name: string, updatedAt: string) => ({ id, name, updatedAt });
@@ -68,10 +68,10 @@ describe('propagateEmbeddedProduct', () => {
       pageParams: [''],
     });
 
-    propagateEmbeddedProduct(labelType, ['l1', 'l2'], 'update');
+    patchEmbeddingHostsOf(labelType, ['l1', 'l2'], 'update');
 
     // A copy as new as the fresh row stays: it may carry a concurrent edit.
-    const after = queryClient.getQueryData<{ pages: { results: ItemData[] }[] }>(infiniteKey);
+    const after = queryClient.getQueryData<{ pages: { results: RowBase[] }[] }>(infiniteKey);
     expect(after?.pages[0].results[0]).toEqual({ id: 't1', labels: [label('l1', 'new', '2026-02-01'), label('l2', 'local edit', '2026-01-01')] });
   });
 
@@ -86,11 +86,11 @@ describe('propagateEmbeddedProduct', () => {
       totalSize: 4,
     });
     queryClient.setQueryData(taskKeys.detail.byId('t1'), { id: 't1', labels: ['l1'] });
-    const untouched = queryClient.getQueryData<{ results: ItemData[] }>(flatKey)?.results[3];
+    const untouched = queryClient.getQueryData<{ results: RowBase[] }>(flatKey)?.results[3];
 
-    propagateEmbeddedProduct(labelType, ['l1'], 'remove');
+    patchEmbeddingHostsOf(labelType, ['l1'], 'remove');
 
-    const after = queryClient.getQueryData<{ results: ItemData[]; totalSize: number }>(flatKey);
+    const after = queryClient.getQueryData<{ results: RowBase[]; totalSize: number }>(flatKey);
     expect(after).toEqual({
       results: [
         { id: 't1', labels: ['l2'] },
@@ -107,11 +107,11 @@ describe('propagateEmbeddedProduct', () => {
   it('keeps the host itself when every copy is as new as the fresh row', () => {
     queryClient.setQueryData(labelKeys.detail.byId('l1'), label('l1', 'moved', '2026-01-01'));
     queryClient.setQueryData(flatKey, { results: [{ id: 't1', labels: [label('l1', 'same age', '2026-01-01')] }], totalSize: 1 });
-    const before = queryClient.getQueryData<{ results: ItemData[] }>(flatKey)?.results[0];
+    const before = queryClient.getQueryData<{ results: RowBase[] }>(flatKey)?.results[0];
 
-    propagateEmbeddedProduct(labelType, ['l1'], 'update');
+    patchEmbeddingHostsOf(labelType, ['l1'], 'update');
 
-    expect(queryClient.getQueryData<{ results: ItemData[] }>(flatKey)?.results[0]).toBe(before);
+    expect(queryClient.getQueryData<{ results: RowBase[] }>(flatKey)?.results[0]).toBe(before);
   });
 });
 
@@ -124,7 +124,7 @@ describe('the write steps of an embedded product', () => {
     name,
     updatedAt,
   });
-  const hostCopies = () => queryClient.getQueryData<{ results: { labels: ItemData[] }[] }>(flatKey)?.results[0].labels;
+  const hostCopies = () => queryClient.getQueryData<{ results: { labels: RowBase[] }[] }>(flatKey)?.results[0].labels;
   // A host's detail holds the same copies as its lists.
   const hostDetailKey = taskKeys.detail.byId('t1');
   const hostsInvalidated = () => [flatKey, hostDetailKey].every((key) => queryClient.getQueryState(key)?.isInvalidated);

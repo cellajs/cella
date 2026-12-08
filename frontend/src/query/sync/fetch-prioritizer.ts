@@ -3,11 +3,11 @@ import type { StreamChange } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { hashSpread } from 'shared/sync/spread-hash';
 import { msUntilBudget } from '~/lib/reported-budgets';
-import { propagateEmbeddings } from '~/query/lists/embedding-hosts';
+import { patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/sync/cache-ops';
-import { getSyncTier, isViewingPath, type SyncTier } from '~/query/sync/on-screen';
+import { getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
 import { publishRowsMissed, publishSyncedRows } from '~/query/sync/sync-events';
 import { syncStore } from '~/query/sync/sync-store';
 import { sourceId } from '~/query/writes/stx';
@@ -49,9 +49,9 @@ let listenersInstalled = false;
 
 const groupOf = ({ productType, organizationId }: Pick<DirtyEntry, 'productType' | 'organizationId'>) => `${productType}:${organizationId}`;
 
-/** This client's stable slot in a server spread window for one scope; 0 in a window of 0. */
-export function spreadSlot(scopeKey: string, windowMs: number): number {
-  return windowMs > 0 ? hashSpread(`${sourceId}:${scopeKey}`) % windowMs : 0;
+/** This client's stable slot in a server spread window for one view; 0 in a window of 0. */
+export function spreadSlot(spreadKey: string, windowMs: number): number {
+  return windowMs > 0 ? hashSpread(`${sourceId}:${spreadKey}`) % windowMs : 0;
 }
 
 /** The negotiated delay: client tier bounds the server-spread slot. */
@@ -69,11 +69,11 @@ export function enqueueRange(input: EnqueueInput): void {
   const { productType, organizationId, tenantId, path, afterSeq, untilSeq, hasCreates, propagation } = input;
   if (!hasEntityQueryKeys(productType)) return;
 
-  const caughtUp = syncStore.getState().getOrgSeq(organizationId, productType);
-  if (untilSeq <= caughtUp) return;
+  const cursor = syncStore.getState().getCursor(organizationId, productType);
+  if (untilSeq <= cursor) return;
 
   // Anchoring after the caught-up position heals missed-change gaps and trims already-ingested overlap; with no baseline, trust the change's own range.
-  const anchoredAfter = caughtUp > 0 ? caughtUp : afterSeq;
+  const anchoredAfter = cursor > 0 ? cursor : afterSeq;
 
   const key = groupOf(input);
   const dueAt = Date.now() + negotiatedDelay(getSyncTier(organizationId, path), key, input.spreadWindow ?? defaultSpreadWindowMs);
@@ -103,7 +103,7 @@ export function enqueueRange(input: EnqueueInput): void {
   armTimer();
 }
 
-/** Attach a catchup propagation hint to the pending org range of the hint's embedded product: it runs after the fetch that ingests the fresh embedded rows. False when nothing is pending for that scope; the caller then propagates at once. */
+/** Attach a catchup propagation hint to the pending org range of the hint's embedded product: it runs after the fetch that ingests the fresh embedded rows. False when nothing is pending for that view; the caller then propagates at once. */
 export function attachPendingPropagation(
   productType: ProductEntityType,
   organizationId: string,
@@ -131,11 +131,11 @@ export async function flushViewNow(productType: ProductEntityType, organizationI
   if (!entry) return 'none';
   if (msUntilBudget('read', 0)) return 'requeued';
   dirty.delete(key);
-  return excludingRangeReads(productType, organizationId, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
+  return excludingRangeFetches(productType, organizationId, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
 }
 
 /** Runs `read` while no range read of its product type and organization starts: one read at a time keeps their patches in order. */
-export async function excludingRangeReads<T>(productType: ProductEntityType, organizationId: string, read: () => Promise<T>): Promise<T> {
+export async function excludingRangeFetches<T>(productType: ProductEntityType, organizationId: string, read: () => Promise<T>): Promise<T> {
   const group = groupOf({ productType, organizationId });
   busyGroups.set(group, (busyGroups.get(group) ?? 0) + 1);
   try {
@@ -186,7 +186,7 @@ async function flushDue(): Promise<void> {
     dirty.delete(key);
     due.push(entry);
   }
-  await Promise.all(due.map((entry) => excludingRangeReads(entry.productType, entry.organizationId, () => flushGroup(entry))));
+  await Promise.all(due.map((entry) => excludingRangeFetches(entry.productType, entry.organizationId, () => flushGroup(entry))));
   armTimer();
 }
 
@@ -195,9 +195,9 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
   const { productType, organizationId, tenantId, untilSeq } = pending;
 
   // A read that waited behind another starts where that one ended, and a range the cursor passed reads nothing.
-  const cursor = syncStore.getState().getOrgSeq(organizationId, productType);
+  const cursor = syncStore.getState().getCursor(organizationId, productType);
   if (untilSeq <= cursor) {
-    for (const propagation of pending.propagations) propagateEmbeddings(propagation);
+    for (const propagation of pending.propagations) patchEmbeddingHosts(propagation);
     return 'ok';
   }
   const entry = { ...pending, afterSeq: cursor > 0 ? cursor : pending.afterSeq };
@@ -210,7 +210,7 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
   }
 
   // The cursor moves to the range's end, also past a range not delivered whole: its refetch mark recovers it, and no later catchup fetches it again.
-  syncStore.getState().setOrgSeq(organizationId, productType, untilSeq);
+  syncStore.getState().moveCursor(organizationId, productType, untilSeq);
 
   // The org id is the fallback home for rows without ancestor ids.
   if (result.status === 'ok') publishSyncedRows({ productType, organizationId, rows: result.items });
@@ -220,18 +220,18 @@ async function flushGroup(pending: DirtyEntry): Promise<'ok' | 'fallback' | 'req
   if (undelivered) invalidateUndelivered(productType, organizationId, entry.paths, entry.hasCreates);
 
   // Propagate after source data settled (fresh rows on ok, invalidated list otherwise).
-  for (const propagation of entry.propagations) propagateEmbeddings(propagation);
+  for (const propagation of entry.propagations) patchEmbeddingHosts(propagation);
 
   return undelivered ? 'fallback' : 'ok';
 }
 
 /**
- * Rows of a scope the client cannot fetch one by one: the refetch mark recovers its lists, at once on screen, else when
+ * Rows of a view the client cannot fetch one by one: the refetch mark recovers its lists, at once on screen, else when
  * opened or read by the background fill. With `hasCreates`, a create may be among them and what counts synced rows recounts.
  */
 export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, paths: Iterable<string>, hasCreates: boolean): void {
-  const anyViewing = [...paths].some((path) => isViewingPath(organizationId, path));
-  cacheOps.invalidateEntityListForOrg(getEntityQueryKeys(productType), organizationId, anyViewing ? 'active' : 'none');
+  const anyOnScreen = [...paths].some((path) => isPathOnScreen(organizationId, path));
+  cacheOps.invalidateEntityListForOrg(getEntityQueryKeys(productType), organizationId, anyOnScreen ? 'active' : 'none');
   if (hasCreates) publishRowsMissed({ productTypes: [productType] });
 }
 
@@ -271,7 +271,7 @@ function installListeners(): void {
   if (listenersInstalled || typeof document === 'undefined') return;
   listenersInstalled = true;
 
-  // Top up every scope before a hidden tab may go offline; a tab shown again reads its viewed scopes at once.
+  // Top up every view before a hidden tab may go offline; a tab shown again reads its views on screen at once.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void flushAllNow();
     else promoteOnScreen();
@@ -282,11 +282,11 @@ function installListeners(): void {
     if (online) armTimer();
   });
 
-  // A mounting view puts its pending scope on the live tier; this also covers panels opened without navigation and changes that arrive just before mount.
+  // A mounting list puts its pending view on the live tier; this also covers panels opened without navigation and changes that arrive just before mount.
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === 'observerAdded' && dirty.size > 0) promoteOnScreen();
   });
 
-  // Navigation flushes pending scopes and route context promotes org-level scopes.
+  // Navigation flushes pending views and route context promotes org-level views.
   getRouter().subscribe('onLoad', promoteOnScreen);
 }

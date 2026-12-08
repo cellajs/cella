@@ -6,7 +6,7 @@ import { getChannelListQuery } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { ComboboxFormField, type ComboboxSelectProps } from '~/modules/common/form-fields/select-combobox/combobox-select';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
-import { getQueryItems } from '~/query/lists/list-data';
+import { listRows } from '~/query/lists/list-data';
 
 type SelectParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   parentType: ChannelEntityType;
@@ -24,7 +24,7 @@ export function useParentChannels(parentType: ChannelEntityType, organizationId?
   const listQuery = getChannelListQuery(parentType);
   if (!listQuery) throw new Error(`Channel '${parentType}' declares no list query to pick a parent from`);
   const query = useInfiniteQuery({ ...listQuery({ organizationId }), enabled });
-  const items = query.data ? getQueryItems(query.data) : [];
+  const items = query.data ? listRows(query.data) : [];
 
   return { items, isLoaded: query.isSuccess };
 }

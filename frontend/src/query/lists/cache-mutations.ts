@@ -1,9 +1,9 @@
 import type { QueryFilters, QueryKey, SetDataOptions } from '@tanstack/react-query';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
-import { forEachListQuery, getQueryItems, isInfiniteQueryData, mapListItems } from '~/query/lists/list-data';
-import type { ItemData } from '~/query/lists/types';
+import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
+import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
-import type { BaseQueryItem } from '~/query/types';
+import type { ListData } from '~/query/types';
 
 type QueryDataAction = 'create' | 'update' | 'remove';
 
@@ -50,7 +50,7 @@ function getQueryKeySortOrder(queryKey: QueryKey): 'asc' | 'desc' {
 }
 
 /** One page's items after the action: a create appends when `insertOrder` is 'asc', else prepends. */
-function changePageItems<T extends ItemData>(pageItems: T[], changedItems: T[], action: QueryDataAction, insertOrder?: 'asc' | 'desc') {
+function changePageItems<T extends RowBase>(pageItems: T[], changedItems: T[], action: QueryDataAction, insertOrder?: 'asc' | 'desc') {
   switch (action) {
     case 'create':
       return insertOrder === 'asc' ? [...pageItems, ...changedItems] : [...changedItems, ...pageItems];
@@ -66,14 +66,14 @@ function changePageItems<T extends ItemData>(pageItems: T[], changedItems: T[], 
 }
 
 /** Totals move only by rows that enter or leave, so a partial overlap cannot drift them; new rows enter the first page, or the last when `insertOrder` is 'asc'. */
-function changeListItems(data: BaseQueryItem<ItemData>, items: ItemData[], action: QueryDataAction, insertOrder?: 'asc' | 'desc') {
-  const cachedIds = new Set(getQueryItems(data).map(({ id }) => id));
+function changeListItems(data: ListData<RowBase>, items: RowBase[], action: QueryDataAction, insertOrder?: 'asc' | 'desc') {
+  const cachedIds = new Set(listRows(data).map(({ id }) => id));
   const changedItems = items.filter(({ id }) => (action === 'create' ? !cachedIds.has(id) : cachedIds.has(id)));
   if (!changedItems.length) return data;
 
   if (action === 'create') {
-    const insertPage = insertOrder === 'asc' && isInfiniteQueryData(data) ? data.pages.length - 1 : 0;
-    return mapListItems(
+    const insertPage = insertOrder === 'asc' && isPagedList(data) ? data.pages.length - 1 : 0;
+    return mapListRows(
       data,
       (pageItems, index) => (index === insertPage ? changePageItems(pageItems, changedItems, action, insertOrder) : pageItems),
       changedItems.length,
@@ -81,7 +81,7 @@ function changeListItems(data: BaseQueryItem<ItemData>, items: ItemData[], actio
   }
 
   const changedIds = new Set(changedItems.map(({ id }) => id));
-  return mapListItems(
+  return mapListRows(
     data,
     (pageItems) => (pageItems.some(({ id }) => changedIds.has(id)) ? changePageItems(pageItems, changedItems, action) : pageItems),
     action === 'remove' ? -changedItems.length : 0,
@@ -89,18 +89,18 @@ function changeListItems(data: BaseQueryItem<ItemData>, items: ItemData[], actio
 }
 
 /** A paged list takes new rows in the createdAt order its key names, newest first by default; a flat list prepends them. */
-function changeListData(queryKey: QueryKey, items: ItemData[], action: QueryDataAction): void {
-  writeKeepingMark<BaseQueryItem<ItemData>>(
+function changeListData(queryKey: QueryKey, items: RowBase[], action: QueryDataAction): void {
+  writeKeepingMark<ListData<RowBase>>(
     queryKey,
-    (data) => data && changeListItems(data, items, action, isInfiniteQueryData(data) ? getQueryKeySortOrder(queryKey) : undefined),
+    (data) => data && changeListItems(data, items, action, isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined),
   );
 }
 
 /** The rows one write takes out of a list, changes in it and puts into it. */
 export interface ListChanges {
-  remove: ItemData[];
-  update: ItemData[];
-  create: ItemData[];
+  remove: RowBase[];
+  update: RowBase[];
+  create: RowBase[];
 }
 
 /**
@@ -108,30 +108,30 @@ export interface ListChanges {
  * enter in turn, so where they are prepended the last one leads.
  */
 export function writeListChanges(queryKey: QueryKey, { remove, update, create }: ListChanges): void {
-  writeKeepingMark<BaseQueryItem<ItemData>>(queryKey, (data) => {
+  writeKeepingMark<ListData<RowBase>>(queryKey, (data) => {
     if (!data) return data;
-    const insertOrder = isInfiniteQueryData(data) ? getQueryKeySortOrder(queryKey) : undefined;
+    const insertOrder = isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined;
     const kept = changeListItems(changeListItems(data, remove, 'remove'), update, 'update');
     return changeListItems(kept, insertOrder === 'asc' ? create : create.toReversed(), 'create', insertOrder);
   });
 }
 
-function changeMatchingLists(queryKey: QueryKey, items: ItemData[], action: QueryDataAction) {
+function changeMatchingLists(queryKey: QueryKey, items: RowBase[], action: QueryDataAction) {
   forEachListQuery(queryKey, (key) => changeListData(key, items, action));
 }
 
 /** Add items to all queries that prefix-match `queryKey`. */
-export function cacheCreate(queryKey: QueryKey, items: ItemData[]) {
+export function cacheCreate(queryKey: QueryKey, items: RowBase[]) {
   changeMatchingLists(queryKey, items, 'create');
 }
 
 /** Update items in all queries that prefix-match `queryKey`. */
-export function cacheUpdate(queryKey: QueryKey, items: ItemData[]) {
+export function cacheUpdate(queryKey: QueryKey, items: RowBase[]) {
   changeMatchingLists(queryKey, items, 'update');
 }
 
 /** Remove items from all queries that prefix-match `queryKey`. */
-export function cacheRemove(queryKey: QueryKey, items: ItemData[]) {
+export function cacheRemove(queryKey: QueryKey, items: RowBase[]) {
   changeMatchingLists(queryKey, items, 'remove');
 }
 

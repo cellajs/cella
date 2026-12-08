@@ -22,7 +22,7 @@ import {
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { getQueryItems } from '~/query/lists/list-data';
+import { listRows } from '~/query/lists/list-data';
 import type { QueryOrgContext } from '~/query/types';
 import { dateRelative } from '~/utils/date-mini';
 import { clockTime, dateShort } from '~/utils/date-short';
@@ -66,7 +66,7 @@ function ImportState({ context }: { context: LtiContext }) {
 function LtiContextList({ path, connectionId }: { path: QueryOrgContext; connectionId: string }) {
   const { t } = useTranslation();
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(ltiContextsQueryOptions(path, connectionId));
-  const contexts = getQueryItems(data);
+  const contexts = listRows(data);
   const total = data.pages.at(-1)?.totalSize ?? contexts.length;
   return (
     <>

@@ -3,7 +3,7 @@ import { catchUpMyStream, type StreamChange, type StreamError } from 'sdk';
 import { zStreamChange, zStreamError, zStreamSignal } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionParam } from 'shared/embedded-session';
-import { workerAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/stream-ping';
 import { streamPingMs } from 'shared/sync/sync-pace';
 import type { z } from 'zod';
 import { devtools } from 'zustand/middleware';
@@ -15,7 +15,7 @@ import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { setSyncHealth } from '~/query/lists/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
-import { declareViewsFromMemberships, processStreamCatchup } from '~/query/sync/catchup';
+import { declareViewsFromMemberships, handleStreamCatchup } from '~/query/sync/catchup';
 import { handleStreamChange } from '~/query/sync/stream-changes';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
 import { syncStore } from '~/query/sync/sync-store';
@@ -52,11 +52,11 @@ const streamSilenceMs = 2.5 * streamPingMs;
 /** Server error codes that refuse the session: the stream ends, and no timer or back-online reconnect follows. */
 const finalStreamErrorCodes: ReadonlySet<StreamError['code']> = new Set(['unauthorized']);
 
-type StreamState = 'disconnected' | 'connecting' | 'catching-up' | 'live' | 'error';
+type StreamStatus = 'disconnected' | 'connecting' | 'catching-up' | 'live' | 'error';
 
 interface StreamStore {
-  state: StreamState;
-  setState: (state: StreamState) => void;
+  status: StreamStatus;
+  setStatus: (status: StreamStatus) => void;
 }
 
 /**
@@ -71,7 +71,7 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   // Passed on before the leader processes it: followers fetch their gaps alongside the leader, and get the answer when its processing
   // fails. A follower's own catchup, or a tab that gave leadership up while the request was in flight (a public page), posts nothing.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
-  await processStreamCatchup(response);
+  await handleStreamCatchup(response);
 }
 
 /** A frame this release cannot read, such as one a newer server or leader tab sends with a product type this release lacks, is dropped. */
@@ -100,13 +100,13 @@ class StreamManager {
   private leaderUnsubscribe: (() => void) | null = null;
   private onlineUnsubscribe: (() => void) | null = null;
   private silenceTimeout: ReturnType<typeof setTimeout> | null = null;
-  /** Time of the last event of any kind on the open EventSource. */
-  private lastEventAt = 0;
+  /** Time of the last frame of any kind on the open EventSource. */
+  private lastFrameAt = 0;
   /**
-   * What this tab's own stream last said of the server's CDC worker; while the tab follows, the sync health holds the
-   * leader's word. A stream that is down says nothing new, and the first ping of the next one does.
+   * What this tab's own stream last said of CDC; while the tab follows, the sync health holds the leader's word. A
+   * stream that is down says nothing new, and the first ping of the next one does.
    */
-  private workerAway = false;
+  private cdcAway = false;
 
   /**
    * Changes arriving between SSE open and catchup completion, drained in arrival order so a change committed while
@@ -115,7 +115,7 @@ class StreamManager {
   private buffer: StreamChange[] | 'overflowed' | null = null;
 
   readonly store = createStore<StreamStore>()(
-    devtools((set) => ({ state: 'disconnected', setState: (state) => set({ state }) }), { name: streamName, enabled: isDebugMode }),
+    devtools((set) => ({ status: 'disconnected', setStatus: (status) => set({ status }) }), { name: streamName, enabled: isDebugMode }),
   );
 
   constructor() {
@@ -134,8 +134,8 @@ class StreamManager {
     this.startLeaderReconnect();
     this.startOnlineReconnect();
 
-    const { state } = this.store.getState();
-    if (state === 'catching-up' || state === 'connecting' || state === 'live') return;
+    const { status } = this.store.getState();
+    if (status === 'catching-up' || status === 'connecting' || status === 'live') return;
 
     if (this.sessionRefused) {
       console.debug(`[${streamName}] Session refused, not connecting`);
@@ -156,7 +156,7 @@ class StreamManager {
 
     if (!isLeader()) {
       console.debug(`[${streamName}] Not leader, listening to broadcasts only`);
-      this.store.getState().setState('live');
+      this.store.getState().setStatus('live');
       // The follower's own catchup reads what it missed before it listened.
       void this.boundedCatchup().catch((error) => console.warn(`[${streamName}] A follower's catchup failed:`, error));
       return;
@@ -170,26 +170,28 @@ class StreamManager {
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
-      setSyncHealth(message.health);
+      const { health } = message;
+      // A leader tab of an older release posts `cdcAway` under the name `workerAway`.
+      setSyncHealth({ streamHealthy: health.streamHealthy, cdcAway: health.cdcAway || ('workerAway' in health && health.workerAway === true) });
       return;
     }
     // A tab that left the app, or has not connected yet, takes no frames and no answers.
-    if (this.store.getState().state === 'disconnected') return;
+    if (this.store.getState().status === 'disconnected') return;
     if (message.type === 'catchup') {
-      processStreamCatchup(message.response).catch((error) => console.warn(`[${streamName}] Could not process the leader's catchup answer:`, error));
+      handleStreamCatchup(message.response).catch((error) => console.warn(`[${streamName}] Could not process the leader's catchup answer:`, error));
     } else if (message.type === 'stream-change') {
       const change = readFrame(zStreamChange, message.change, 'change');
       if (change) handleStreamChange(change);
     } else {
-      const signal = readFrame(zStreamSignal, message.signal, 'signal');
-      if (signal) handleStreamSignal(signal);
+      const frame = readFrame(zStreamSignal, message.signal, 'signal');
+      if (frame) handleStreamSignal(frame);
     }
   }
 
   /** Catch up while buffering, then drain in arrival order and go live. One buffer overflow runs catchup again; a second throws. */
   private async runCatchupCycle(signal: AbortSignal, eventSource: EventSource) {
     try {
-      this.store.getState().setState('catching-up');
+      this.store.getState().setStatus('catching-up');
 
       for (let round = 0; ; round++) {
         console.debug(`[${streamName}] Fetching catchup`);
@@ -212,7 +214,7 @@ class StreamManager {
       // Backoff itself resets only after minUptimeMs of uptime, checked in handleStreamFailure.
       this.catchupFailureReported = false;
       this.connectedAt = Date.now();
-      this.store.getState().setState('live');
+      this.store.getState().setStatus('live');
     } catch (error) {
       if (signal.aborted || this.eventSource !== eventSource) return;
       // Catchup failed while SSE is open: close it, the reconnect cycle re-runs both phases.
@@ -235,7 +237,7 @@ class StreamManager {
     console.error(`[${streamName}] Catchup failed:`, error);
     if (!this.catchupFailureReported) reportCriticalError('realtime.catchup_failed', error, { stream: streamName });
     this.catchupFailureReported = true;
-    this.store.getState().setState('error');
+    this.store.getState().setStatus('error');
 
     if (this.isPermanentError(error)) return this.endForRefusedSession('catchup refused');
     this.scheduleReconnect();
@@ -259,12 +261,12 @@ class StreamManager {
   private connectSSE(signal: AbortSignal) {
     // A stream that is still open here is replaced, and its watchdog goes with it.
     this.closeEventSource();
-    this.store.getState().setState('connecting');
+    this.store.getState().setStatus('connecting');
     this.buffer = [];
     let catchupStarted = false;
     const eventSource = new EventSource(streamUrl(), { withCredentials: true });
     const noteActivity = () => {
-      this.lastEventAt = Date.now();
+      this.lastFrameAt = Date.now();
       reportReachable();
     };
 
@@ -295,10 +297,10 @@ class StreamManager {
     eventSource.addEventListener('signal', (event) => {
       noteActivity();
       try {
-        const signal = readFrame(zStreamSignal, JSON.parse(event.data), 'signal');
-        if (!signal) return;
-        postToFollowers({ type: 'stream-signal', signal });
-        handleStreamSignal(signal);
+        const frame = readFrame(zStreamSignal, JSON.parse(event.data), 'signal');
+        if (!frame) return;
+        postToFollowers({ type: 'stream-signal', signal: frame });
+        handleStreamSignal(frame);
       } catch (error) {
         console.debug(`[${streamName}] Failed to parse signal:`, error);
       }
@@ -315,7 +317,7 @@ class StreamManager {
     // The server's keepalive shows that the stream is alive, and carries the one standing fact the server has to tell.
     eventSource.addEventListener('ping', (event) => {
       noteActivity();
-      this.workerAway = event.data === workerAwayPing;
+      this.cdcAway = event.data === cdcAwayPing;
       this.publishSyncHealth();
     });
 
@@ -330,7 +332,7 @@ class StreamManager {
           return this.handleStreamFailure(`Server stream error: ${payload?.code ?? event.data}`);
         }
         this.closeEventSource();
-        this.store.getState().setState('error');
+        this.store.getState().setStatus('error');
         this.endForRefusedSession(`server error: ${payload.code}`);
       } catch {
         // Malformed payload, let onerror handle the eventual transport close.
@@ -344,7 +346,7 @@ class StreamManager {
     };
 
     this.eventSource = eventSource;
-    this.lastEventAt = Date.now();
+    this.lastFrameAt = Date.now();
     this.watchForSilence(eventSource, streamSilenceMs);
   }
 
@@ -356,7 +358,7 @@ class StreamManager {
     if (stayedUp) this.currentBackoff = initialBackoffMs;
     this.connectedAt = null;
 
-    this.store.getState().setState('error');
+    this.store.getState().setStatus('error');
     this.closeEventSource();
     this.scheduleReconnect();
   }
@@ -367,7 +369,7 @@ class StreamManager {
       this.silenceTimeout = null;
       if (this.eventSource !== eventSource) return;
 
-      const remaining = this.lastEventAt + streamSilenceMs - Date.now();
+      const remaining = this.lastFrameAt + streamSilenceMs - Date.now();
       if (remaining > 0) return this.watchForSilence(eventSource, remaining);
 
       // A silent stream is also how a link that drops packets shows itself: the probe decides whether the app goes offline.
@@ -482,7 +484,7 @@ class StreamManager {
 
     this.closeEventSource();
     this.connectedAt = null;
-    this.store.getState().setState('disconnected');
+    this.store.getState().setStatus('disconnected');
   }
 
   /** Clears a refused session and the backoff; call when the auth state changes. */
@@ -500,10 +502,10 @@ class StreamManager {
     this.connect();
   }
 
-  /** Takes the health of live delivery from this tab's own stream and tells the follower tabs when it changed. Of the stream only the `error` state counts: each reconnect runs a catchup. */
+  /** Takes the health of live delivery from this tab's own stream and tells the follower tabs when it changed. Of the stream only the `error` status counts: each reconnect runs a catchup. */
   private publishSyncHealth(): void {
     if (!isLeader()) return;
-    const health = { streamHealthy: this.store.getState().state !== 'error', workerAway: this.workerAway };
+    const health = { streamHealthy: this.store.getState().status !== 'error', cdcAway: this.cdcAway };
     setSyncHealth(health);
     postToFollowers({ type: 'sync-health', health });
   }

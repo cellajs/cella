@@ -7,19 +7,19 @@ const syncFallbackStaleTime = 5 * 60 * 1000;
 export interface SyncHealth {
   /** False only after a hard stream error: catchup reconciles every connection. */
   streamHealthy: boolean;
-  /** True while the server says no CDC worker reads: the stream is open and brings no change of others until the worker reads on. */
-  workerAway: boolean;
+  /** True while the server says CDC reads nothing: the stream is open and brings no change of others until CDC reads again. */
+  cdcAway: boolean;
 }
 
-/** Held below realtime to avoid a circular import. */
-let syncHealth: SyncHealth = { streamHealthy: true, workerAway: false };
+/** Held here, outside `sync/`, to avoid a circular import. */
+let syncHealth: SyncHealth = { streamHealthy: true, cdcAway: false };
 
 export function setSyncHealth(health: SyncHealth): void {
   syncHealth = health;
 }
 
 /**
- * StaleTime of the product queries the catchup pipeline covers, from the health the realtime stream sets: Infinity
- * while the stream is healthy and the server's worker reads, otherwise the 5 minute fallback.
+ * StaleTime of the product queries the catchup pipeline covers, from the health the stream sets: Infinity while the
+ * stream is healthy and CDC reads, otherwise the 5 minute fallback.
  */
-export const syncStaleTime = (): number => (syncHealth.streamHealthy && !syncHealth.workerAway ? syncTrustedStaleTime : syncFallbackStaleTime);
+export const syncStaleTime = (): number => (syncHealth.streamHealthy && !syncHealth.cdcAway ? syncTrustedStaleTime : syncFallbackStaleTime);

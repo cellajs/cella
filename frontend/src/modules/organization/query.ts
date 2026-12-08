@@ -27,7 +27,7 @@ import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
 import { preserveIncluded } from '~/query/lists/preserve-included';
-import type { ListFilters, MutationData, QueryData } from '~/query/types';
+import type { ListFilters, ListPage, MutationData } from '~/query/types';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** The list's filters as a route holds them: the tenant kinds as a list, which the request joins with commas. */
@@ -71,7 +71,7 @@ const fetchOrganizationsPage = async (
   { kind, ...query }: ReturnType<typeof withDefaults> & Pick<OrganizationFilters, 'include'>,
   page: PageRequest,
   signal?: AbortSignal,
-): Promise<QueryData<EnrichedOrganization>> => listOrganizations({ query: { ...query, kind: tenantKindsParam(kind), ...page }, signal });
+): Promise<ListPage<EnrichedOrganization>> => listOrganizations({ query: { ...query, kind: tenantKindsParam(kind), ...page }, signal });
 
 export const organizationsListQueryOptions = ({ include, limit = appConfig.pageSizes.organizations, ...params }: OrganizationsListParams) => {
   const filters = withDefaults(params);

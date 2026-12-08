@@ -4,7 +4,7 @@ import { markChannelDetailsStale } from '~/modules/entities/channel-caches';
 import { fetchMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
-import { invalidateEmbeddingHosts, propagateEmbeddings } from '~/query/lists/embedding-hosts';
+import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/lists/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
@@ -55,11 +55,11 @@ async function refetchSyncedCache(): Promise<void> {
   }
 }
 
-/** The `${organizationId}:${entityType}` scopes the last catchup answered `opaque`: every connection marks their lists again. */
-const opaqueScopes = new Set<string>();
+/** The `${organizationId}:${entityType}` views the last catchup answered `opaque`: every connection marks their lists again. */
+const opaqueViews = new Set<string>();
 
-/** Whether the last catchup answered this scope `opaque`: the background fill then leaves its marked lists to be read when opened. */
-export const isOpaqueScope = (organizationId: string, entityType: ProductEntityType): boolean => opaqueScopes.has(`${organizationId}:${entityType}`);
+/** Whether the last catchup answered this view `opaque`: the background fill then leaves its marked lists to be read when opened. */
+export const isOpaqueView = (organizationId: string, entityType: ProductEntityType): boolean => opaqueViews.has(`${organizationId}:${entityType}`);
 
 /** Matches the stored organizations to the membership cache before each catchup request: the catchup declares a view per stored organization and type. */
 export function declareViewsFromMemberships(): void {
@@ -80,7 +80,7 @@ export function declareViewsFromMemberships(): void {
  * Readable views fetch their gap when their frontier advances; other statuses expose no frontier.
  * Cursors advance only after ingestion, invalidation handoff, or an intentional cache-free skip.
  */
-export async function processStreamCatchup(response: CatchUpMyStreamResponse): Promise<void> {
+export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Promise<void> {
   const { organizations, views } = response;
   const syncState = syncStore.getState();
   // Before this device's first catchup its cache holds only what route loaders read: that catchup stores the frontiers as baselines.
@@ -91,12 +91,12 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
   const generationReset = syncState.adoptGeneration(response.generation, spreadWindowMs);
   // Away longer than a tombstone lives, less the margin, this device may hold rows whose tombstones the server has since removed.
   const awayReset = syncState.startOverIfAway((appConfig.retention.deletedItemsDays - syncAwayMarginDays) * dayMs);
-  if (awayReset) console.debug('[CatchupProcessor] Away longer than tombstones live → cursors reset, synced data refetched');
+  if (awayReset) console.debug('[Catchup] Away longer than tombstones live → cursors reset, synced data refetched');
   // Only a start over drops the pending ranges: after a rebuild their positions name other rows, and a flush would move a new cursor past unread changes.
   if (generationReset || awayReset) resetFetchPrioritizer();
   const refetchPending = armPendingRefetch();
   syncState.markCaughtUp();
-  opaqueScopes.clear();
+  opaqueViews.clear();
 
   for (const answer of views) {
     const { organizationId, productType } = answer;
@@ -104,14 +104,14 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
     const viewKey = `${organizationId}:${productType}`;
 
     if (answer.status === 'forbidden') {
-      console.debug(`[CatchupProcessor] View ${viewKey}: forbidden → dropped`);
+      console.debug(`[Catchup] View ${viewKey}: forbidden → dropped`);
       continue;
     }
 
     const keys = getEntityQueryKeys(productType);
 
     if (answer.status === 'opaque') {
-      opaqueScopes.add(viewKey);
+      opaqueViews.add(viewKey);
       // Before the lists refetch: a list read in flight then finds no cursor move to read again.
       const hint = organizations[organizationId]?.propagation?.find(({ embeddedProductType }) => embeddedProductType === productType);
       if (!baselineOnly && hint) settleOpaqueHint(organizationId, hint, keys);
@@ -119,21 +119,21 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
       if (!baselineOnly && !refetchPending && hasAnyCachedList(keys, organizationId)) {
         cacheOps.invalidateEntityListForOrg(keys, organizationId, 'active');
       }
-      console.debug(`[CatchupProcessor] View ${viewKey}: opaque → staleness fallback`);
+      console.debug(`[Catchup] View ${viewKey}: opaque → staleness fallback`);
       continue;
     }
 
     const frontier = answer.frontier ?? 0;
-    const clientCursor = syncState.getOrgSeq(organizationId, productType);
+    const clientCursor = syncState.getCursor(organizationId, productType);
 
     // First session for this view: the frontier is the baseline. A list cached already was read before the stream was live and
     // refetches, unless the frontier is 0: no change exists that the read could have missed. A pending start over's refetch covers it.
     if (baselineOnly || clientCursor === 0) {
       if (!refetchPending && frontier > 0 && hasAnyCachedList(keys, organizationId)) {
         cacheOps.invalidateEntityListForOrg(keys, organizationId, 'active');
-        console.debug(`[CatchupProcessor] View ${viewKey}: first session → full refetch`);
+        console.debug(`[Catchup] View ${viewKey}: first session → full refetch`);
       }
-      syncState.setOrgSeq(organizationId, productType, frontier);
+      syncState.moveCursor(organizationId, productType, frontier);
       continue;
     }
 
@@ -141,10 +141,10 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
 
     const tenantId = getTenantIdForOrg(organizationId);
 
-    // A connection waits for the bound database's restore: no list of this scope is on disk either, and the next read fetches it whole.
+    // A connection waits for the bound database's restore: no list of this view is on disk either, and the next read fetches it whole.
     if (!hasAnyCachedList(keys, organizationId)) {
-      syncState.setOrgSeq(organizationId, productType, frontier);
-      console.debug(`[CatchupProcessor] View ${viewKey}: no cached list → skip range fetch`);
+      syncState.moveCursor(organizationId, productType, frontier);
+      console.debug(`[Catchup] View ${viewKey}: no cached list → skip range fetch`);
       continue;
     }
 
@@ -161,12 +161,12 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
     });
 
     if (getSyncTier(organizationId, organizationId).min > 0) {
-      console.debug(`[CatchupProcessor] View ${viewKey}: gap=${frontier - clientCursor} → enqueued`);
+      console.debug(`[Catchup] View ${viewKey}: gap=${frontier - clientCursor} → enqueued`);
       continue;
     }
 
     const outcome = await flushViewNow(productType, organizationId);
-    console.debug(`[CatchupProcessor] View ${viewKey}: gap=${frontier - clientCursor} → ${outcome}`);
+    console.debug(`[Catchup] View ${viewKey}: gap=${frontier - clientCursor} → ${outcome}`);
   }
 
   const organizationIds = Object.keys(organizations);
@@ -188,13 +188,13 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
           invalidateEmbeddingHosts(hint.embeddedProductType, organizationId);
           continue;
         }
-        if (!attachPendingPropagation(hint.embeddedProductType, organizationId, hint)) propagateEmbeddings(hint);
+        if (!attachPendingPropagation(hint.embeddedProductType, organizationId, hint)) patchEmbeddingHosts(hint);
       }
     }
   }
 
   if (baselineOnly) {
-    console.debug(`[CatchupProcessor] Baseline: stored cursors for ${views.length} views, ${organizationIds.length} orgs`);
+    console.debug(`[Catchup] Baseline: stored cursors for ${views.length} views, ${organizationIds.length} orgs`);
     return;
   }
 
@@ -225,16 +225,16 @@ export async function processStreamCatchup(response: CatchUpMyStreamResponse): P
 }
 
 /**
- * An opaque scope's embedding hint, which gets no frontier: the cursor moves to the highest position the hint read, so
- * the next hint names only newer rows. Nothing fetched the updated rows, so the host lists refetch and the updated
- * rows' own cached details are marked; the hint's removals still propagate.
+ * An opaque view's embedding hint, which gets no frontier: the cursor moves to the highest position the hint read, and
+ * the next hint names only newer rows. Nothing fetched the updated rows: the host lists refetch and the updated rows'
+ * own cached details are marked. The hint's removals still propagate.
  */
 function settleOpaqueHint(organizationId: string, { embeddedProductType, update, untilSeq }: PropagationHint, keys: EntityKeys): void {
   const syncState = syncStore.getState();
-  syncState.setOrgSeq(organizationId, embeddedProductType, Math.max(syncState.getOrgSeq(organizationId, embeddedProductType), untilSeq));
+  syncState.moveCursor(organizationId, embeddedProductType, Math.max(syncState.getCursor(organizationId, embeddedProductType), untilSeq));
   if (update.length === 0) return;
   invalidateEmbeddingHosts(embeddedProductType, organizationId);
-  for (const id of update) cacheOps.invalidateEntityDetail(id, keys, 'none');
+  for (const id of update) cacheOps.markDetailStale(id, keys);
 }
 
 /** Channel identities the caller currently has membership in, as `${organizationId}:${channelId}`. */

@@ -46,8 +46,8 @@ interface SyncStoreState {
   trackOrg: (organizationId: string) => void;
   /** Drop a stale org from the persisted store; orgs are otherwise never pruned and each one costs entity-type views in every catchup body. */
   removeOrg: (organizationId: string) => void;
-  setOrgSeq: (organizationId: string, entityType: ProductEntityType, seq: number) => void;
-  getOrgSeq: (organizationId: string, entityType: ProductEntityType) => number;
+  moveCursor: (organizationId: string, entityType: ProductEntityType, seq: number) => void;
+  getCursor: (organizationId: string, entityType: ProductEntityType) => number;
   setSignalVersion: (organizationId: string, type: string, version: number) => void;
   getSignalVersion: (organizationId: string, type: string) => number;
   /**
@@ -144,11 +144,11 @@ export const syncStore = createStore<SyncStoreState>()(
             delete state.orgs[organizationId];
           }),
 
-        setOrgSeq: (organizationId, entityType, seq) =>
+        moveCursor: (organizationId, entityType, seq) =>
           set((state) => {
             ensureOrg(state.orgs, organizationId).seqs[entityType] = seq;
           }),
-        getOrgSeq: (organizationId, entityType) => get().orgs[organizationId]?.seqs[entityType] ?? 0,
+        getCursor: (organizationId, entityType) => get().orgs[organizationId]?.seqs[entityType] ?? 0,
 
         setSignalVersion: (organizationId, type, version) =>
           set((state) => {

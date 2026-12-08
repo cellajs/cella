@@ -4,8 +4,8 @@ import { asRecord } from 'shared/utils/as-record';
 import { cacheUpdate, type ListChanges, writeKeepingMark, writeListChanges } from '~/query/lists/cache-mutations';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/lists/list-data';
-import type { ItemData, OrgRoutableItemData } from '~/query/lists/types';
+import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
+import type { OrgRow, RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
 /** Excludes filtered keys, whose server filters cannot be reproduced locally. */
@@ -13,13 +13,13 @@ export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationI
   queryKey.length === 4 && queryKey[2] === organizationId && queryKey[3] === homeChannelId;
 
 /** A row the server soft-deleted: its `deletedAt` holds a date. */
-export function isTombstone(row: ItemData): boolean {
+export function isTombstone(row: RowBase): boolean {
   const { deletedAt } = asRecord(row);
   return typeof deletedAt === 'string' && deletedAt.length > 0;
 }
 
 /** Only the channel id columns both copies carry count, so a partial row never reads as moved. */
-function hasParentChannelChanged(cached: ItemData, incoming: ItemData): boolean {
+function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
   const cachedRow = asRecord(cached);
   const incomingRow = asRecord(incoming);
   for (const entityType of appConfig.channelEntityTypes) {
@@ -44,14 +44,14 @@ interface SpliceResult {
  * `isRemoved` matches leaves every list. A parent move removes the cached row when `removeOnParentChannelChange` is set;
  * `rowFor` builds each list's row from its cached copy.
  */
-export function spliceEntitiesIntoListCaches(
+export function spliceRowsIntoLists(
   entityType: EntityType,
   organizationId: string,
-  entities: ItemData[],
+  entities: RowBase[],
   options: {
-    isRemoved?: (entity: ItemData) => boolean;
+    isRemoved?: (entity: RowBase) => boolean;
     removeOnParentChannelChange?: boolean;
-    rowFor?: (entity: ItemData, cachedItem: ItemData | undefined) => ItemData;
+    rowFor?: (entity: RowBase, cachedItem: RowBase | undefined) => RowBase;
   } = {},
 ): SpliceResult {
   const { isRemoved, removeOnParentChannelChange = false, rowFor = (entity) => entity } = options;
@@ -64,8 +64,8 @@ export function spliceEntitiesIntoListCaches(
   for (const [queryKey, queryData] of queryClient.getQueriesData({ queryKey: listPrefix })) {
     result.sawFilteredList ||= queryKey.slice(2).some(isFilterSegment);
 
-    if (!isQueryData<ItemData>(queryData) && !isInfiniteQueryData<ItemData>(queryData)) continue;
-    const cachedItems = new Map(getQueryItems(queryData).map((item) => [item.id, item]));
+    if (!isListPage<RowBase>(queryData) && !isPagedList<RowBase>(queryData)) continue;
+    const cachedItems = new Map(listRows(queryData).map((item) => [item.id, item]));
     const changes: ListChanges = { remove: [], update: [], create: [] };
 
     for (const { entity, homeChannelId } of homed) {
@@ -90,19 +90,19 @@ export function spliceEntitiesIntoListCaches(
  * Writes rows over the copies the organization's lists and a cached detail hold. A row enters no list here: an edit
  * leaves it where the lists hold it, also when it names another parent.
  */
-export function overwriteRows(rows: OrgRoutableItemData[]): void {
+export function overwriteRows(rows: OrgRow[]): void {
   for (const row of rows) {
     const keys = getEntityQueryKeys(row.entityType);
     cacheUpdate(keys.list.org(row.organizationId), [row]);
-    writeKeepingMark<ItemData>(keys.detail.byId(row.id), (cached) => cached && row);
+    writeKeepingMark<RowBase>(keys.detail.byId(row.id), (cached) => cached && row);
   }
 }
 
 /** Puts into one list the rows it lacks. */
-function enterList(listKey: QueryKey, rows: ItemData[]): void {
+function enterList(listKey: QueryKey, rows: RowBase[]): void {
   const data = queryClient.getQueryData(listKey);
-  if (!isQueryData<ItemData>(data) && !isInfiniteQueryData<ItemData>(data)) return;
-  const held = new Set(getQueryItems(data).map(({ id }) => id));
+  if (!isListPage<RowBase>(data) && !isPagedList<RowBase>(data)) return;
+  const held = new Set(listRows(data).map(({ id }) => id));
   const absent = rows.filter(({ id }) => !held.has(id));
   if (absent.length) writeListChanges(listKey, { remove: [], update: [], create: absent });
 }
@@ -112,10 +112,10 @@ function enterList(listKey: QueryKey, rows: ItemData[]): void {
  * list and `spanningList`, the organization's list across homes where one exists. The row replaces a cached detail whole:
  * a stored row drops the marks of the optimistic one.
  */
-export function writeRows(rows: OrgRoutableItemData[], spanningList?: QueryKey): void {
+export function writeRows(rows: OrgRow[], spanningList?: QueryKey): void {
   for (const row of rows) {
-    spliceEntitiesIntoListCaches(row.entityType, row.organizationId, [row]);
-    writeKeepingMark<ItemData>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
+    spliceRowsIntoLists(row.entityType, row.organizationId, [row]);
+    writeKeepingMark<RowBase>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
   }
   if (spanningList) enterList(spanningList, rows);
 }

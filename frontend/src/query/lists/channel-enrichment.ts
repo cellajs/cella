@@ -4,7 +4,7 @@ import { asRecord } from 'shared/utils/as-record';
 import type { AncestorSlugs, ChannelEnrichment } from '~/modules/entities/types';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getRegisteredEntityTypes } from '~/query/lists/entity-query-registry';
-import { isInfiniteQueryData } from '~/query/lists/list-data';
+import { isPagedList } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 import { objectKeys } from '~/utils/object-keys';
 
@@ -71,7 +71,7 @@ function buildSlugMap(entityType: ChannelEntityType): Map<string, string> {
   const slugMap = new Map<string, string>();
   for (const query of queryClient.getQueryCache().findAll({ queryKey: [entityType, 'list'] })) {
     const data = query.state.data;
-    if (!isInfiniteQueryData<EnrichableChannel>(data)) continue;
+    if (!isPagedList<EnrichableChannel>(data)) continue;
     for (const page of data.pages) {
       for (const item of page.results) slugMap.set(item.id, item.slug);
     }
@@ -94,7 +94,7 @@ function enrichEntityType(entityType: ChannelEntityType, slugIndex: SlugIndex) {
 
   for (const query of cache.findAll({ queryKey: [entityType, 'list'] })) {
     const data = query.state.data;
-    if (!isInfiniteQueryData<EnrichableChannel>(data)) continue;
+    if (!isPagedList<EnrichableChannel>(data)) continue;
     const enriched = enrichListData(data, entityType, slugIndex);
     if (enriched !== data) setCacheData(query.queryKey, enriched);
   }

@@ -18,12 +18,12 @@ import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { liveItems } from '~/query/lists/infinite-query-options';
+import { liveRows } from '~/query/lists/infinite-query-options';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { createOptimisticEntity } from '~/query/writes/create-optimistic';
+import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import type { DeleteVariables } from '~/query/writes/mutation-variables';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { productDeleteOptions, productDeleteVariables, removeDeletedRows } from '~/query/writes/product-delete';
@@ -42,7 +42,7 @@ export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgCo
   syncedListOptions(
     queryOptions({
       queryKey: keys.list.home(organizationId),
-      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(liveItems)),
+      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(liveRows)),
     }),
     { organizationId, tenantId },
   );
@@ -123,7 +123,7 @@ export const useBundleDeleteMutation = (context: QueryOrgContext) => {
 /** Deletes a bundle an export made and gave up, by id, through the queued delete: offline it waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
   // A create whose answer was lost left no row in the cache: the delete needs its id alone
-  const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticEntity(zBundle, { id: bundleId, ...context });
+  const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });
   const variables = prepareDelete(context, [row], true);
   if (!variables) return Promise.resolve();
   return queryClient

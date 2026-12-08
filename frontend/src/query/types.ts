@@ -6,17 +6,16 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 export type MutationData<T> = Omit<T, 'url'>;
 
 /** A list page as the API sends it, or a whole list read page by page, which names no next page. */
-export type QueryData<TItem> = { results: TItem[]; totalSize: number; nextPageToken?: string };
+export type ListPage<TItem> = { results: TItem[]; totalSize: number; nextPageToken?: string };
 
 /** A list request's own params as its cache key holds them: no paging and no range read. */
 export type ListFilters<TQuery> = Omit<TQuery, 'pageToken' | 'maxPageSize' | 'skip' | 'afterSeq' | 'untilSeq'>;
 
 /** The page token an infinite list reads a page with: the previous page's `nextPageToken`, '' for the first page. */
 export type PageParam = string;
-export type InfiniteQueryData<TItem, TPageParam = PageParam> = InfiniteData<QueryData<TItem>, TPageParam>;
+export type PagedList<TItem, TPageParam = PageParam> = InfiniteData<ListPage<TItem>, TPageParam>;
 
-export type BaseQueryItem<TItem, TPageParam = PageParam> = QueryData<TItem> | InfiniteQueryData<TItem, TPageParam>;
-export type BaseQueryResponse<TItem, TPageParam = PageParam> = [QueryKey, BaseQueryItem<TItem, TPageParam> | undefined];
+export type ListData<TItem, TPageParam = PageParam> = ListPage<TItem> | PagedList<TItem, TPageParam>;
 
 /** Org context needed by mutation defaults for offline persistence. */
 export type QueryOrgContext = { tenantId: string; organizationId: string };
@@ -31,12 +30,6 @@ export interface ChannelListParams {
 }
 
 /** A channel list query as the menu, the search sheet and parent pickers read it: pages of enriched channel rows. */
-export type ChannelListQueryOptions = UseInfiniteQueryOptions<
-  QueryData<EnrichedChannel>,
-  ApiError,
-  InfiniteQueryData<EnrichedChannel>,
-  QueryKey,
-  PageParam
->;
+export type ChannelListQueryOptions = UseInfiniteQueryOptions<ListPage<EnrichedChannel>, ApiError, PagedList<EnrichedChannel>, QueryKey, PageParam>;
 
 export type ChannelListQuery = (params: ChannelListParams) => ChannelListQueryOptions;
