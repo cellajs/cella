@@ -666,6 +666,8 @@ export const zUploadToken = z.object({
       auth: z.object({
         key: z.string(),
         expires: z.string().optional(),
+        max_size: z.int().gte(0),
+        max_number_of_files: z.int().gte(0),
       }),
     })
     .nullable(),

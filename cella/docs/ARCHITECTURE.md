@@ -89,7 +89,7 @@ Channel entities stay conventional CRUD. Product entities get live updates and o
 | **Permission engine** | Decide whether the actor may create, read, update, or delete the subject. |
 | **PostgreSQL row-level security** | Prevent tenant-scoped product reads from crossing the tenant boundary. |
 | **Foreign keys and triggers** | Keep tenant and channel relationships coherent and identity columns immutable. |
-| **Secret columns** | One registry, [secret-columns.ts](../../backend/src/db/secret-columns.ts), keeps secrets out of API responses, logs and CDC row images. |
+| **Secret columns** | One registry, [secret-columns.ts](../../backend/src/db/secret-columns.ts), keeps secrets out of API responses, logs and CDC row images. In development and tests an answer with a field its response schema does not declare fails with a 500. |
 
 The permission engine is in `shared/` so that different parts of the web app can use it.
 

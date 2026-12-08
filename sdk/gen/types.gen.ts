@@ -858,6 +858,8 @@ export type UploadToken = {
     auth: {
       key: string;
       expires?: string;
+      max_size: number;
+      max_number_of_files: number;
     };
     [key: string]: unknown;
   } | null;

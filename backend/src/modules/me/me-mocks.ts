@@ -20,7 +20,7 @@ export const mockUploadTokenResponse = (key = 'upload-token:default') =>
       sub: mockNanoid(),
       s3: true,
       signature: faker.string.alphanumeric(64),
-      params: { auth: { key: `uploads/${mockNanoid()}`, expires: expiresAt.toISOString() } },
+      params: { auth: { key: `uploads/${mockNanoid()}`, expires: expiresAt.toISOString(), max_size: 52_429_312, max_number_of_files: 1 } },
     };
   });
 

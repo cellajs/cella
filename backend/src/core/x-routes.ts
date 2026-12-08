@@ -1,7 +1,8 @@
 import { createRoute, type z } from '@hono/zod-openapi';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes } from 'shared';
 import type { Env } from '#/core/context';
+import { AppError } from '#/core/error';
 import { appGateExceptions } from '#/core/gate-exceptions.app';
 import {
   collectExtensionMiddleware,
@@ -15,7 +16,14 @@ import {
   type XRouteProps,
 } from '#/core/openapi-extensions';
 import { toKebabCase } from '#/core/openapi-helpers';
-import { recordCustomVerb, recordDocumentedErrors, recordPatchBody } from '#/core/openapi-validation';
+import {
+  checksAuthoringRules,
+  recordCustomVerb,
+  recordDocumentedErrors,
+  recordPatchBody,
+  recordResponseSchemas,
+  undeclaredResponseMembers,
+} from '#/core/openapi-validation';
 import { preconditionHeaders, preconditionResponses, preconditionsMiddleware, preconditionTarget } from '#/core/preconditions';
 import { anonymousGate } from '#/middlewares/anonymous-gate';
 import { configSwitchGate } from '#/middlewares/config-switch';
@@ -39,7 +47,21 @@ const operationMiddleware =
   async (ctx, next) => {
     ctx.set('operationId', operationId);
     await next();
+    if (checksAuthoringRules) await assertDeclaredResponse(ctx, operationId);
   };
+
+/**
+ * Holds a 2xx JSON answer to its route's response schema where routes are written and tested. A range answer the cache
+ * kept (`X-Range-Answer`) was held to it when its first reader got it.
+ * @throws AppError 500 `server_error` naming the members the schema does not declare.
+ */
+const assertDeclaredResponse = async (ctx: Context<Env>, operationId: string) => {
+  const { res } = ctx;
+  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Answer')) return;
+  if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
+  const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
+  if (message) throw new AppError(500, 'server_error', 'error', { message });
+};
 
 type RouteOptions = Parameters<typeof createRoute>[0] & XRouteProps & { operationId: string };
 
@@ -293,6 +315,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
     }
   }
   const responses = { ...pickShared(owners.keys()), ...config.responses, ...(target && preconditionResponses(target, config.responses[200])) };
+  recordResponseSchemas(config.operationId, responses);
   recordDocumentedErrors(
     config.operationId,
     Object.keys(responses)

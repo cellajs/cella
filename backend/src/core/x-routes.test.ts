@@ -167,6 +167,35 @@ describe('route helpers', () => {
     expect((await app.request('/undocumented/other')).status).toBe(400);
   });
 
+  it('answers a 2xx JSON answer with a member its schema does not declare as a 500 that names it, in tests', async () => {
+    const rowSchema = z.object({ id: z.string(), tags: z.record(z.string(), z.unknown()), extra: z.object({}).catchall(z.unknown()) });
+    const pageSchema = z.object({ results: z.array(z.union([rowSchema, z.object({ id: z.string(), deletedAt: z.string() })])) });
+    const row = { id: 'a', tags: { any: 1 }, extra: { any: 2 } };
+    const bodies = { declared: [row, { id: 'b', deletedAt: 'now' }], whole: [{ ...row, secretHash: 'x' }] };
+    const app = new OpenAPIHono<Env>();
+    app.openapi(
+      createXRoute({
+        operationId: 'answersRows',
+        method: 'get',
+        path: '/rows/{kind}',
+        xGuard: [publicGuard],
+        tags: ['things'],
+        summary: 'Rows',
+        request: { params: z.object({ kind: z.enum(['declared', 'whole']) }) },
+        responses: { 200: json('Rows', pageSchema) },
+      }),
+      // The cast stands in for a whole-row select, which type-checks with the column on it.
+      (ctx) => ctx.json({ results: bodies[ctx.req.valid('param').kind] as z.infer<typeof pageSchema>['results'] }, 200),
+    );
+    app.onError(appErrorHandler);
+
+    const whole = await app.request('/rows/whole');
+    expect(whole.status).toBe(500);
+    expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/answersRows answered 200 with body\.results\[\]\.secretHash/) });
+    // Positive control: a record, a catchall and a union option that names every member.
+    expect((await app.request('/rows/declared')).status).toBe(200);
+  });
+
   it('refuses a route at load whose guard reads what no guard before it sets, and names the route', () => {
     const guarded = (xGuard: XMiddlewareHandler[]) => () =>
       createXRoute({

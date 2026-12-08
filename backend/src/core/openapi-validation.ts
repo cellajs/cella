@@ -1,4 +1,6 @@
+import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import type { ErrorKey } from '#/core/error';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { errorResponseComponents, problemJsonType } from '#/schemas/error-response-schemas';
@@ -103,6 +105,64 @@ export const undocumentedErrorStatus = (operationId: string | undefined, status:
   const documented = documentedErrorStatuses.get(operationId);
   if (!documented || documented.has(status)) return undefined;
   return `${operationId} answered ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that refuses with it declare it in errors.`;
+};
+
+/** Per `operationId`, the schema of each 2xx JSON answer its route declares, kept where routes are written and tested. */
+const responseSchemas = new Map<string, Map<number, z.core.$ZodType>>();
+
+type ResponseDocs = Record<string, { content?: Record<string, { schema?: unknown } | undefined> } | object>;
+
+export const recordResponseSchemas = (operationId: string, responses: ResponseDocs) => {
+  if (!checksAuthoringRules) return;
+  const schemas = new Map<number, z.core.$ZodType>();
+  for (const [status, response] of Object.entries(responses)) {
+    const schema = 'content' in response ? response.content?.['application/json']?.schema : undefined;
+    if (Number(status) < 300 && schema instanceof z.ZodType) schemas.set(Number(status), schema);
+  }
+  responseSchemas.set(operationId, schemas);
+};
+
+/**
+ * The members of `value` that `schema` does not name, as paths from `at`. Strict where the schema names its keys: a
+ * record, a catchall and an unknown name none, and a union holds a value when one option it parses as names them all.
+ */
+const undeclaredMembers = (schema: z.core.$ZodType, value: unknown, at: string): string[] => {
+  if (schema instanceof z.ZodObject) {
+    if (!isRecord(value)) return [];
+    const { shape } = schema;
+    const { catchall } = schema._zod.def;
+    const open = catchall instanceof z.ZodNever ? undefined : catchall;
+    return Object.entries(value).flatMap(([key, member]) => {
+      const declared = Object.hasOwn(shape, key) ? shape[key] : open;
+      return declared ? undeclaredMembers(declared, member, `${at}.${key}`) : [`${at}.${key}`];
+    });
+  }
+  if (schema instanceof z.ZodArray) return Array.isArray(value) ? value.flatMap((item) => undeclaredMembers(schema.element, item, `${at}[]`)) : [];
+  if (schema instanceof z.ZodRecord) {
+    return isRecord(value) ? Object.entries(value).flatMap(([key, member]) => undeclaredMembers(schema.valueType, member, `${at}.${key}`)) : [];
+  }
+  if (schema instanceof z.ZodUnion) {
+    const parsing = schema.options.filter((option) => z.safeParse(option, value).success);
+    const judged = (parsing.length ? parsing : schema.options).map((option) => undeclaredMembers(option, value, at));
+    return judged.reduce((fewest, members) => (members.length < fewest.length ? members : fewest));
+  }
+  if (schema instanceof z.ZodLazy) return undeclaredMembers(schema._zod.def.getter(), value, at);
+  if (schema instanceof z.ZodPipe) return undeclaredMembers(schema._zod.def.in, value, at);
+  // Optional, nullable, default, readonly and the other wrappers hold one schema.
+  const { innerType } = schema._zod.def as { innerType?: z.core.$ZodType };
+  return innerType ? undeclaredMembers(innerType, value, at) : [];
+};
+
+/**
+ * The authoring mistake behind a 2xx JSON answer with members its route's response schema does not declare, as a
+ * message naming them and the fix: a whole-row select that sends a column the schema leaves out, a secret among them.
+ * @returns Undefined for an answer of declared members alone, or of a status its route declares no JSON schema for.
+ */
+export const undeclaredResponseMembers = (operationId: string, status: number, body: unknown): string | undefined => {
+  const schema = responseSchemas.get(operationId)?.get(status);
+  const members = [...new Set(schema ? undeclaredMembers(schema, body, 'body') : [])];
+  if (!members.length) return undefined;
+  return `${operationId} answered ${status} with ${members.slice(0, 5).join(', ')}, which its response schema does not declare: select the served columns (servedColumns, servedRow), or declare the field.`;
 };
 
 /** The parts of a component schema the boot check reads. */

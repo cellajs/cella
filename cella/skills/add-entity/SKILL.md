@@ -123,7 +123,8 @@ and the renderers.
   under `withFakerSeed`, and the request-body mocks the route examples use. A select whose rows only
   answer takes `servedColumns(<name>sTable)`, and a row read or written whole for the server's own use
   answers through `servedRow(<name>sTable, row)`, as attachment's create does. Both leave out the
-  secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too.
+  secret columns and `serverOnlyColumns`, and the response mock goes through `servedRow` too. In development and
+  tests an answer with a member its response schema does not declare answers 500, as a list without its read builder does.
 - `<name>-routes.ts`: `createXRoutes(['<name>s', 'app', 'product'], { … })` with attachment's paths
   and methods (`/`, `/~batch-create`, `/~batch-update`, `/~batch-delete`, `/{<name>Id}` with a `patch`
   update), the path params from `tenantOrgParamSchema.extend({ <name>Id: validIdSchema })`, every route with
