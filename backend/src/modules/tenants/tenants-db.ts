@@ -17,16 +17,16 @@ export const tenantsTable = snakeCase.table(
   {
     id: varchar({ length: tenantIdLength }).primaryKey().$defaultFn(nanoidTenant),
     name: varchar({ length: maxLength.field }).notNull(),
-    /** What the tenant is for (`appConfig.tenantKinds`): `live` unless a system admin marks it `test`; `demo` only through `createDemo`. */
+    /** Kinds in `appConfig.tenantKinds`: a system admin sets `test`, and only `createDemo` sets `demo`. */
     kind: varchar({ enum: tenantKindValues }).notNull().default('live'),
     status: varchar({ enum: tenantStatusValues }).notNull().default('active'),
-    /** When `status` last changed, stamped by `updateTenant`; a deleted tenant is removed `deletedTenantDays` after it. */
+    /** Set by `updateTenant` when `status` changes; a deleted tenant is removed `deletedTenantDays` later. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
-    /** When the tenant goes with everything in it, whatever its status; a demo carries one, another kind may. */
+    /** When the tenant is removed with everything in it, in any status; null for no end. */
     expiresAt: isoTimestamp(),
     /**
-     * A merge patch every read lays over the running `appConfig.defaultRestrictions` (`normalizeRestrictions`). The
-     * default holds no config value, which a migration would freeze in the mode `pnpm generate` ran in.
+     * A merge patch each read lays over `appConfig.defaultRestrictions` (`normalizeRestrictions`).
+     * The default holds no config value, which a migration would freeze in the mode `pnpm generate` ran in.
      */
     restrictions: jsonb().$type<MergePatch<Restrictions>>().notNull().default({}),
     /** Sign-in methods the tenant's members may use (empty = every enabled method); `tenantGuard` enforces them. */

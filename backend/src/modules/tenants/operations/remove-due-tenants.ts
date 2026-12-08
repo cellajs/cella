@@ -16,7 +16,7 @@ import { tenantRemovedEmail } from '../../../../emails';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** What a tenant holds, one line per kind: its members and its live rows of every product type. */
+/** Counts of the tenant's members and live rows per product type, one line each. */
 async function countTenantRows(tenantId: string): Promise<string[]> {
   const [members] = await baseDb.select({ total: count() }).from(membershipsTable).where(eq(membershipsTable.tenantId, tenantId));
   const products = await tenantReadById(tenantId, async (db) => {
@@ -32,14 +32,9 @@ async function countTenantRows(tenantId: string): Promise<string[]> {
 }
 
 /**
- * Removes the tenants whose time is over: deleted longer than `appConfig.retention.deletedTenantDays` (an
- * organization its admin deleted, or a contract ended) or past their `expiresAt` (a demo after its days). Each goes
- * with its organization and everything in it, the stored files through the deletion queue, then the anonymous
- * accounts it orphaned: a member with no proven address and no membership left, such as a demo's account, which goes
- * with its actor row. An app's fixture account without an email row follows the same rule and goes with the last tenant
- * that held it; a fixture that must outlive its tenants needs a proven address or a membership elsewhere. For a kind
- * with operator notices the operator gets a message per tenant with what was removed, in the system room or by mail: the
- * written confirmation a processing agreement asks for. A tenant that fails is logged and tried again at the next run.
+ * Removes the tenants deleted over `deletedTenantDays` ago or past `expiresAt`, with everything in them.
+ * A member with no proven address and no membership left goes too, an app's fixture account included.
+ * A tenant that fails stays due: the next run tries it again.
  * @returns The number of tenants removed.
  * @throws After every tenant ran, when any of them failed, so the jobs worker records a failed run.
  */

@@ -11,20 +11,15 @@ import { onBackendModuleRegister } from '#/lib/module';
 import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** A product table as `productColumns` shapes it. */
 type ProductTable = AnyPgTable & Record<keyof Pick<ReturnType<typeof productColumns>, 'id' | 'name' | 'description' | 'deletedAt'>, PgColumn>;
 
-/** One registered source: the product it covers and the module's declaration. */
+/** A notification source a module registered for its product. */
 export interface NotificationSource {
   entityType: ProductEntityType;
   declaration: ModuleNotifications;
 }
 
-/**
- * Sources keyed by product entity type, filled through `onBackendModuleRegister` (which replays
- * modules registered before this file loaded, so import order does not matter). Empty when no
- * module declares a source: the machinery is then dormant.
- */
+/** `onBackendModuleRegister` replays modules registered before this file loaded: import order does not matter. */
 const sources = new Map<ProductEntityType, NotificationSource>();
 
 onBackendModuleRegister((module) => {
@@ -42,10 +37,7 @@ export function getNotificationSource(entityType: ProductEntityType): Notificati
   return sources.get(entityType);
 }
 
-/**
- * Audience-bearing rows for the ids: live (non-deleted, published) rows as served (`servedColumns`),
- * without the body unless `body` asks for it (the fan-out reads mentions from it and mails it).
- */
+/** Live, published rows for the ids, with served columns only and the description only when `body` is set. */
 export async function loadSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
   const table = productTable(source.entityType);
   const { description, ...columns } = servedColumns(table);
@@ -57,7 +49,6 @@ export async function loadSubjectRows(source: NotificationSource, tx: DbOrTx, id
   return rows as NotificationSubjectRow[];
 }
 
-/** Display names for ids of the source's rows: the declaration's `loadContextNames`, else the product rows' names. */
 async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
   if (source.declaration.loadContextNames) return source.declaration.loadContextNames(tx, ids);
   const table = productTable(source.entityType);
@@ -65,13 +56,12 @@ async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: str
   return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
 }
 
-// Across tenants: product rows are read under a tenant transaction, since on a bare connection the fail-closed RLS
-// policy returns nothing.
+// Product rows are read in a tenant transaction: on a bare connection the fail-closed RLS policy returns nothing.
 
 interface SubjectRef {
   tenantId: string;
   productType: ProductEntityType;
-  /** The subject or context id; a ref without one is skipped. */
+  /** The subject or context id; a ref with a null id is skipped. */
   id: string | null;
 }
 
@@ -87,7 +77,7 @@ export async function findContextNames(refs: SubjectRef[]): Promise<Map<string, 
   return names;
 }
 
-/** The refs' ids per tenant and entity type: one tenant transaction and source read each. */
+/** Groups the refs' ids per tenant and entity type, for one tenant transaction and source read per group. */
 export function groupByTenantAndType(refs: SubjectRef[]) {
   const groups = new Map<string, { tenantId: string; productType: ProductEntityType; ids: Set<string> }>();
   for (const { tenantId, productType, id } of refs) {

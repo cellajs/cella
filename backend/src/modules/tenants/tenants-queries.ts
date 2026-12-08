@@ -50,17 +50,14 @@ const selectTenants = (ctx: DbContext) =>
 
 type TenantRow = Awaited<ReturnType<typeof selectTenants>>[number];
 
-/**
- * Marks the organization (null for an orphan tenant) with its entity type and gives a stored row the restriction
- * fields it predates, so one such row cannot fail a whole list.
- */
+/** Fills the restriction fields an older row lacks: one such row must not fail a whole list. */
 const toTenant = ({ organization, ...tenant }: TenantRow) => ({
   ...tenant,
   restrictions: normalizeRestrictions(tenant.restrictions),
   organization: organization && toMinimalBase('organization', organization),
 });
 
-/** `EXISTS` on the tenant a row's `tenantId` column names being of one of `kinds`, for a list or count of another table; no kind matches nothing. */
+/** Admits a row whose tenant (the `tenantId` column) is of one of `kinds`; an empty `kinds` admits no row. */
 export const tenantOfKind = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL =>
   kinds.length === 0
     ? sql`false`
@@ -105,7 +102,7 @@ export const findTenant = async (ctx: DbContext, { where, forUpdate = false }: F
   return row ? toTenant(row) : undefined;
 };
 
-/** The restrictions patch a tenant's row stores, without the config under it; `{}` for an unknown id, which stores none. */
+/** The restrictions patch the tenant's row stores, without the config defaults; `{}` for an unknown id. */
 export const findStoredRestrictions = async (ctx: DbContext, { id }: { id: string }) => {
   const [row] = await ctx.var.db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, id));
   return row?.restrictions ?? {};
@@ -121,24 +118,21 @@ export const findOrphanTenant = async (ctx: DbContext, { createdBy }: TenantCrea
   return findTenant(ctx, { where: and(eq(tenantsTable.createdBy, createdBy), notInArray(tenantsTable.id, tenantsWithOrg)) });
 };
 
-/**
- * The demo tenant the account is a member of, in its response shape; undefined for an account seated in none. Membership,
- * not `createdBy`: an app can seat guests in a demo on accounts of their own, and each of them gets it back.
- */
+/** The demo tenant the user is a member of, also one they did not create: an app may seat guests in a demo. */
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
   const memberOf = ctx.var.db.select({ tenantId: membershipsTable.tenantId }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep removes it
   return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), servingTenantRow()) });
 };
 
-/** Makes demo builds wait for each other until the transaction ends, so a burst at the day's cap counts one at a time. */
+/** Serializes demo creations until the transaction ends: a burst at the day's cap is counted one at a time. */
 export const lockDemoCreation = async (ctx: DbContext) => {
   await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('demo_creation', 0))`);
 };
 
 /**
- * Makes the creations of one user wait for each other until the transaction ends, so a parallel burst reads the
- * orphan and the count one request at a time. Its own statement: the reads after it take their snapshot once it is granted.
+ * Serializes one user's creations until the transaction ends: a burst reads the orphan and the count one at a time.
+ * Runs as its own statement: the reads after it take their snapshot once the lock is granted.
  */
 export const lockTenantCreation = async (ctx: DbContext, { createdBy }: TenantCreatorOpts) => {
   await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`tenant_creation:${createdBy}`}, 0))`);
@@ -156,7 +150,7 @@ interface CountTenantsCreatedSinceOpts {
   since: string;
 }
 
-/** How many tenants of `kind` were created since `since`, removed ones aside. */
+/** How many tenants of `kind` were created since `since`; a removed tenant no longer counts. */
 export const countTenantsCreatedSince = async (ctx: DbContext, { kind, since }: CountTenantsCreatedSinceOpts) => {
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
@@ -165,7 +159,7 @@ export const countTenantsCreatedSince = async (ctx: DbContext, { kind, since }: 
   return total;
 };
 
-/** Inserts a tenant; kind, status and restrictions take their column defaults, and the answer lays its restrictions over the config. */
+/** Inserts a tenant and answers it with its stored restrictions laid over the config. */
 export const insertTenant = async (ctx: DbContext, { values }: { values: InsertTenantModel }): Promise<TenantModel> => {
   const [tenant] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(tenantsTable).values(values).returning());
   return { ...tenant, restrictions: normalizeRestrictions(tenant.restrictions) };
@@ -178,9 +172,8 @@ interface UpdateTenantOpts {
 }
 
 /**
- * Writes `values` to a tenant with its stamps; a `status` that differs from the stored one also moves `statusChangedAt`
- * to the same moment.
- * @returns Its response columns, or undefined for an unknown id.
+ * Writes `values` with the stamps; a changed `status` also moves `statusChangedAt` to the same moment.
+ * @returns The tenant's response columns, or undefined for an unknown id.
  */
 export const updateTenant = async (ctx: DbContext, { id, values, by }: UpdateTenantOpts) => {
   const at = getIsoDate();
@@ -207,11 +200,11 @@ interface DueTenantsOpts {
   now: string;
 }
 
-/** The sweep's condition when it lists the tenants; `remove_due_tenant` reads its own again before each delete. */
+/** The sweep's list condition; `remove_due_tenant` checks its own condition again before each delete. */
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
-/** Tenants deleted before `deletedBefore` or expired before `now`, the ones the removal sweep removes. */
+/** Tenants deleted before `deletedBefore` or expired before `now`. */
 export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
   ctx.var.db
     .select(pick(tenantsTable, ['id', 'name', 'kind', 'status', 'statusChangedAt', 'expiresAt']))
@@ -219,11 +212,9 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .where(dueForRemoval(opts));
 
 /**
- * Deletes a tenant still due and its organization in one transaction, through `remove_due_tenant`. It locks the tenant
- * row and reads its dueness again: a tenant restored, deleted again or given more time since the sweep listed it stays,
- * and a restore that comes later waits for the delete and then finds no row. The organization goes first: its cascade
- * takes the channels, products, memberships and collaborative documents, and their delete triggers queue the stored
- * files. The tenant row then takes its service accounts, API keys and connections.
+ * Deletes a due tenant with its organization, service accounts, API keys and connections, and queues its stored files.
+ * The tenant row is locked and dueness read again: a tenant restored or given more time since the listing stays,
+ * and a restore that comes later waits for the delete, then finds no row.
  * @returns Whether the tenant was still due and is deleted.
  */
 export const deleteDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>

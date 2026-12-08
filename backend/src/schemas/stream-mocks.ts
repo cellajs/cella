@@ -30,5 +30,5 @@ export const mockStreamSignal = (key = 'stream-signal:default') =>
     subjectId: mockUuid(),
   }));
 
-/** A session sign-in replaced: the client reconnects with the newer session. */
+/** The browser holds a newer session: the client reconnects with that session. */
 export const mockStreamError = () => ({ code: 'session_replaced' as const, message: 'Session replaced' });

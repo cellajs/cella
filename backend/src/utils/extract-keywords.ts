@@ -1,7 +1,7 @@
 import { getTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { maxLength } from '#/db/utils/constraints';
 
-/** Lowercased, deduplicated words, hyphen and apostrophe forms beside the stripped one, cut at a word to fit the `keywords` column. */
+/** Lowercased, deduplicated words with hyphen and apostrophe forms, cut at a word to fit the `keywords` column. */
 export const extractKeywords = (...inputs: (string | null | undefined)[]): string => {
   const combined = inputs.filter(Boolean).join(' ');
 
@@ -25,7 +25,7 @@ export const extractKeywords = (...inputs: (string | null | undefined)[]): strin
   const keywords = Array.from(words).join(' ');
   if (keywords.length <= maxLength.html) return keywords;
 
-  // Variants are cut first: only a query typed with the hyphen or apostrophe needs one. Then the last words of the text.
+  // Variants are cut first, then the text's last words: only a query with a hyphen or apostrophe needs a variant.
   const kept: string[] = [];
   let length = -1;
   for (const word of [...Array.from(words).filter((word) => !variants.has(word)), ...variants]) {
@@ -36,7 +36,7 @@ export const extractKeywords = (...inputs: (string | null | undefined)[]): strin
   return kept.join(' ');
 };
 
-/** The keywords of a stored BlockNote document (blocks as a JSON string) and of `extras`; a body that is no block document adds none. */
+/** The keywords of a stored BlockNote JSON document and of `extras`; a body that is no block document adds none. */
 export const extractKeywordsFromBlocks = (blocksJson: string, ...extras: (string | null | undefined)[]): string => {
   return extractKeywords((parseBlocks(blocksJson) ?? []).map(getTextFromBlock).join(' ').trim(), ...extras);
 };

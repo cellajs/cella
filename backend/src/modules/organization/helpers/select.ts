@@ -1,6 +1,5 @@
 import { appConfig, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
 
-/** Merges config-declared defaults under the stored sparse bag, so a flag added to `defaultOrganizationFlags` later needs no backfill. */
 const withOrganizationFlagDefaults = <T extends { organizationFlags: Partial<OrganizationFlags> }>(
   organization: T,
 ): T & { organizationFlags: OrganizationFlags } => ({
@@ -9,7 +8,7 @@ const withOrganizationFlagDefaults = <T extends { organizationFlags: Partial<Org
 });
 
 /**
- * Merges config-declared defaults under the stored sparse bag, so widening `defaultSetupConfig` later needs no backfill.
+ * Merges `appConfig.defaultSetupConfig` under the stored sparse setup config.
  * @public
  */
 export const withSetupConfigDefaults = <T extends { setupConfig: Partial<OrganizationSetupConfig> }>(
@@ -19,7 +18,7 @@ export const withSetupConfigDefaults = <T extends { setupConfig: Partial<Organiz
   setupConfig: { ...appConfig.defaultSetupConfig, ...organization.setupConfig },
 });
 
-/** Merges both organizationFlags and setupConfig config defaults under an organization row's stored bags. */
+/** Merges config defaults under an organization row's sparse flags and setup config: a new key needs no backfill. */
 export const withOrganizationDefaults = <T extends { organizationFlags: Partial<OrganizationFlags>; setupConfig: Partial<OrganizationSetupConfig> }>(
   organization: T,
 ): T & { organizationFlags: OrganizationFlags; setupConfig: OrganizationSetupConfig } =>

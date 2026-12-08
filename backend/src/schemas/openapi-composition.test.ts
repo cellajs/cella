@@ -20,7 +20,7 @@ const schemas = new OpenApiGeneratorV31(registry.definitions).generateComponents
 
 describe('OpenAPI composition conventions', () => {
   it('publishes a slug pattern that takes every slug the schema takes, so a client that checks the pattern refuses none', () => {
-    // A pattern carries no flags: a case-insensitive regex publishes as its lower-case form, which the generated client enforces.
+    // A published pattern carries no flags: a case-insensitive regex publishes its lower-case form only.
     const { pattern } = (schemas.SlugFixture as { properties: { slug: { pattern: string } } }).properties.slug;
     for (const slug of ['acme', 'Acme-Team', 'ACME2']) {
       expect(validSlugSchema.safeParse(slug).success, slug).toBe(true);
@@ -31,15 +31,14 @@ describe('OpenAPI composition conventions', () => {
   });
 
   it('inlines nullable references as anyOf [$ref, null] without extra component schemas', () => {
-    // Guards against `.nullable()` on a registered schema, which emits a contradictory
-    // allOf [$ref, {type: [x, 'null']}]. Unnamed z.union([ref, z.null()]) is the convention.
+    // `.nullable()` on a registered schema emits a contradictory `allOf [$ref, {type: [x, 'null']}]`.
     const nullableUserRef = { anyOf: [{ $ref: '#/components/schemas/UserMinimalBase' }, { type: 'null' }] };
     const nullableStxRef = { anyOf: [{ $ref: '#/components/schemas/StxBase' }, { type: 'null' }] };
     expect(schemas).toMatchObject({
       ReusableUnionFixture: { properties: { user: nullableUserRef, stx: nullableStxRef } },
     });
 
-    // Nullable wrappers must not surface as named component schemas (SDK/docs export noise).
+    // A named nullable wrapper adds noise to the SDK and docs.
     expect(Object.keys(schemas).filter((name) => name.startsWith('Nullable'))).toEqual([]);
   });
 

@@ -12,7 +12,7 @@ import { findReadableSubjectIds } from '#/modules/notification/operations/readab
 /** Rows quoted per channel before the section collapses into "and N more". */
 const rowsPerChannel = 5;
 
-/** Rows read per digest, oldest first; the overflow counts cover these, and rows past them are left out. */
+/** Rows read per digest, oldest first; rows past the limit appear in no line and no overflow count. */
 const maxRows = 500;
 
 type BuildDigestOpts = Omit<FindUndigestedNotificationsOpts, 'limit'> & {
@@ -21,11 +21,8 @@ type BuildDigestOpts = Omit<FindUndigestedNotificationsOpts, 'limit'> & {
 };
 
 /**
- * Assemble one user's digest sections for the window `[since, before)`; none when nothing in it is left to name.
- *
- * Rows already emailed instantly are excluded, so a mention or comment arrives twice only when its instant mail went
- * out and its stamp was not written. So are rows of an organization the user left and rows whose subject the user may
- * no longer read: the digest names only what the recipient can open.
+ * One user's digest sections for `[since, before)`, naming only what the recipient can open now.
+ * Rows mailed instantly are left out, unless their `mailedAt` stamp failed after the mail went out.
  */
 export async function buildDigestForUser(ctx: DbContext, { userId, since, before, lng }: BuildDigestOpts): Promise<DigestSection[]> {
   const undigested = await findUndigestedNotifications(ctx, { userId, since, before, limit: maxRows });

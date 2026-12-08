@@ -20,15 +20,13 @@ const base62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const secretLength = 32;
 const checksumLength = 6;
 
-/** The wire tag of each key type: `<app>_sk_…` is a secret key, `<app>_pk_…` a publishable one. */
 const wireTags = { secret: 'sk', publishable: 'pk' } as const satisfies Record<ApiKeyType, string>;
 type WireTag = (typeof wireTags)[ApiKeyType];
 const typeOfTag = Object.fromEntries(Object.entries(wireTags).map(([type, tag]) => [tag, type])) as Record<WireTag, ApiKeyType>;
 
-/** `live` keys exist only in production; everything else mints `test` keys. */
 type KeyEnv = 'live' | 'test';
 
-/** What a well-formed key of this app says about itself, in the columns the apiKeys row stores. */
+/** What a well-formed key of this app says about itself. */
 export type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> & { type: ApiKeyType; env: KeyEnv };
 
 const toBase62 = (n: number, length: number): string => {
@@ -53,10 +51,7 @@ export const checksumOf = (body: string): string => toBase62(crc32(body), checks
 
 const keyPattern = new RegExp(`^${appConfig.slug}_(sk|pk)_(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
 
-/**
- * `<app>_sk_live_<32 base62><6 base62 crc32>`: scannable by prefix, checkable offline, dispatched on shape by the
- * guard. Returns the plaintext (shown once) and what is stored about it.
- */
+/** Mints `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
 export function generateApiKey(type: ApiKeyType): { key: string; parsed: ParsedApiKey } {
   const env: KeyEnv = appConfig.mode === 'production' ? 'live' : 'test';
   const body = `${appConfig.slug}_${wireTags[type]}_${env}_${randomBase62(secretLength)}`;
@@ -91,16 +86,13 @@ export function apiKeyFrom(ctx: Context<Env>): string | null {
   return value?.startsWith(`${appConfig.slug}_`) ? value : null;
 }
 
-/** Cheap header check for dispatch (CSRF skip, `actorGuard`): no parsing, no lookup. */
+/** Checks the headers only: no parsing, no lookup. */
 export const hasApiKeyHeader = (ctx: Context<Env>): boolean => apiKeyFrom(ctx) !== null;
 
 /** Why a key does not authenticate its service account. */
 export type ApiKeyRefusal = 'invalid_api_key' | 'service_account_disabled';
 
-/**
- * A key with its service account, the organizations the account is bound in, and the memberships its issuer
- * (`createdBy`) holds there.
- */
+/** A key, its service account, the organizations the account is bound in and the issuer's memberships there. */
 export interface KeyWithIssuer {
   apiKey: Pick<ApiKeyModel, 'revokedAt' | 'expiresAt' | 'createdBy'>;
   account: Pick<ServiceAccountModel, 'status' | 'bindings'>;
@@ -109,12 +101,9 @@ export interface KeyWithIssuer {
 }
 
 /**
- * The one rule for a secret key and every access token minted with it: the key authenticates while it is neither
- * revoked nor past its expiry, its service account is active, and its issuer could still issue it
- * (`mayManageServiceAccount` in each binding's organization, judged by the issuer's memberships alone). The clock is
- * read at the call: a cached key or verdict asks again at every use, and an expiry passes unannounced.
- * @returns Why the key does not authenticate, or null while it does. An issuer who lost standing answers as a revoked
- * key does: the holder learns nothing of the issuer.
+ * Decides at each use whether a secret key, and every access token minted with it, still authenticates.
+ * A key whose issuer lost standing is refused as a revoked one: the holder learns nothing of the issuer.
+ * @returns Why the key does not authenticate, or null while it does.
  */
 export function apiKeyRefusal({ apiKey, account, organizations, issuerMemberships }: KeyWithIssuer): ApiKeyRefusal | null {
   if (apiKey.revokedAt || (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt))) return 'invalid_api_key';

@@ -7,14 +7,8 @@ import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
- * Pre-registered OAuth apps (a student portfolio, a partner integration): deployment-wide, installed per tenant by a
- * `service_accounts` row carrying its id in `oauthClientId`; no route writes that installation row yet. MCP clients
- * need no row: they identify themselves with a Client ID Metadata Document and the user's consent is the gate. Service
- * accounts are not rows here either; their `client_credentials` client is the account itself, authenticated with its
- * secret key.
- *
- * An LTI tool's registration is a row too, the one kind with `ltiToolConfig` set. The grant policy never reads it, and
- * the provider reads it only at the token endpoint, as the `client_credentials` client of an approved installation.
+ * Pre-registered OAuth apps, deployment-wide and installed per tenant by a `service_accounts` row's `oauthClientId`.
+ * An LTI registration (`ltiToolConfig` set) is a client only at the token endpoint and grants a person nothing.
  */
 export const oauthClientsTable = snakeCase.table(
   'oauth_clients',
@@ -26,15 +20,15 @@ export const oauthClientsTable = snakeCase.table(
     secretHash: varchar({ length: maxLength.field }),
     redirectUris: jsonb().$type<string[]>().notNull().default([]),
     logoUri: varchar({ length: maxLength.url }),
-    /** The tenant an LTI registration is private to, gone with it; null for every other client. */
+    /** The tenant an LTI registration is private to; null for every other client. */
     tenantId: varchar({ length: tenantIdLength }).references(() => tenantsTable.id, { onDelete: 'cascade' }),
-    /** The LTI tool's key set: the platform reads it to check the assertions an installation's token requests are signed with. */
+    /** The LTI tool's key set, read to verify the assertions its installations sign token requests with. */
     jwksUri: varchar({ length: maxLength.url }),
     /** Where an LTI launch starts: the LTI tool's login initiation address. */
     initiateLoginUri: varchar({ length: maxLength.url }),
     /** The LTI tool's configuration as the platform recorded it, its launch addresses included. */
     ltiToolConfig: jsonb().$type<LtiToolConfig>(),
-    /** The access scopes an LTI tool asked for in its registration, of those the platform knows: the most an admin grants. */
+    /** Access scopes the LTI tool's registration asked for, of those the platform knows: the most an admin grants. */
     requestedScopes: jsonb().$type<AccessScope[]>(),
     ...auditColumns(),
   },

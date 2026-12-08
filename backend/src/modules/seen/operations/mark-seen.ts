@@ -9,9 +9,8 @@ import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
 /**
- * Records the rows the user newly saw and bumps their view counts; returns how many were new. Only rows the user may
- * read count, by the unseen counts' read grants, live rows only and drafts for their author: the count never
- * confirms that a hidden row exists.
+ * Records the rows the user newly saw and bumps their view counts; returns how many were new.
+ * Only rows the user may read count: the count never confirms that a hidden row exists.
  */
 export async function markSeenOp(ctx: UserContext, entityIds: string[], productType: SeenTrackedProductType) {
   const { user, organization } = ctx.var;
@@ -29,7 +28,7 @@ export async function markSeenOp(ctx: UserContext, entityIds: string[], productT
   ];
   if (hasDeletedAt(entityTable)) filters.push(isNull(entityTable.deletedAt));
 
-  // Use tenantContext to set RLS session vars; entity tables have row-level security.
+  // Entity tables have row-level security.
   const newCount = await tenantContext(ctx, async (txCtx) => {
     const productIds = await findSeenCandidates(txCtx, { productType, where: filters });
     log.debug(`markSeen: ${productIds.length}/${entityIds.length} valid entities`);

@@ -29,10 +29,8 @@ onBackendModuleRegister(({ onDemoCreated }) => {
 });
 
 /**
- * Builds a demo in one tenant transaction, as the demo's tenant: an anonymous account, its tenant of kind `demo` with
- * the kind's restrictions and its expiry, the organization the account administers, then every module's
- * `onDemoCreated` hook. A throw anywhere rolls the whole demo back. Builds wait for each other, so a burst at the
- * day's cap (`appConfig.demo.perDay`) counts one at a time.
+ * Builds a demo in one tenant transaction: a throw anywhere, `onDemoCreated` hooks included, rolls the demo back.
+ * Builds wait for each other: a burst at the day's cap counts one demo at a time.
  * @throws AppError 503 `demo_unavailable` once the day's demos are taken.
  */
 async function buildDemo() {
@@ -64,9 +62,8 @@ async function buildDemo() {
 }
 
 /**
- * Gives this browser a demo and signs it in to the demo's account: the demo its session holds while it runs, else one
- * built now, within the day's cap (`appConfig.demo.perDay`). The session it mints is an anonymous session, which
- * signs in nothing else, stands stepped up for nothing and ends with the tenant.
+ * Signs this browser in to a demo: the live demo its session holds, else a newly built demo.
+ * Its anonymous session signs in nothing else, never counts as stepped up and ends with the tenant.
  * @returns The demo's tenant, with its organization, and whether this request built it.
  * @throws AppError 409 `demo_signed_in` while an account that is no demo is signed in here; 503 `demo_unavailable` once
  * the day's demos are taken.

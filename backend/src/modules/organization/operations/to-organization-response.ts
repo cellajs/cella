@@ -6,10 +6,8 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 
 /**
- * An organization as it reads on the wire: config defaults under its sparse flags and setup config, its writers as
- * references, and in `included` its counts as the caller may read them and the caller's membership when asked for.
- * @param grant - The caller's grant on the organization. A service account's grant is not a membership row, so only a
- * user's row is returned.
+ * The wire shape of an organization, with the counts the caller may read and the caller's membership when asked for.
+ * @param grant - A service account's binding is no membership row: only a user's membership is returned.
  */
 export async function toOrganizationResponse(
   ctx: ActorContext,

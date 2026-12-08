@@ -9,7 +9,6 @@ import { seedYjsDocument } from '#/modules/yjs/operations/seed-yjs-document';
 import { findYjsDocument } from '#/modules/yjs/yjs-queries';
 import { log } from '#/utils/logger';
 
-/** The update of a document that holds nothing. */
 const emptyUpdate = Y.encodeStateAsUpdate(new Y.Doc());
 
 function isStateVector(bytes: Uint8Array): boolean {
@@ -24,26 +23,22 @@ function isStateVector(bytes: Uint8Array): boolean {
 interface PullYjsDocumentOpts {
   entityType: ProductEntityType;
   entityId: string;
-  /** The caller's state vector: the answer carries what it lacks. */
   stateVector: Uint8Array;
 }
 
 interface PulledYjsDocument {
   generation: string;
-  /** What the caller's state vector lacks, as one update: every struct it misses, and the whole delete set. */
+  /** What the caller lacks, as one update: every missing struct and the whole delete set. */
   update: Uint8Array;
   /** The server's state vector, so the caller can post what the server lacks. */
   stateVector: Uint8Array;
 }
 
 /**
- * Answers a client that cannot reach the relay with what its copy of the document lacks, as the relay answers a
- * handshake's Step1: base and log read as one (`findYjsDocument`), merged, and diffed against the caller's state
- * vector. A document never opened is seeded first, in the same transaction, as the relay's first handshake seeds it
- * (`seedYjsDocument`), so every document is editable while the relay is down. Appends nothing and stamps nothing:
- * the relay's sweep still sees a document edited over HTTP alone as one no session holds.
- * @throws AppError 403 or 404 as `authorizeYjsEditor`; 404 when the entity was deleted before the seed; 400 for a
- * state vector Yjs cannot decode.
+ * Answers a client that cannot reach the relay with what its document lacks; a document never opened is seeded first.
+ * Appends and stamps nothing: the relay's sweep still sees a document edited over HTTP alone as one no session holds.
+ * @throws AppError 403 or 404 from `authorizeYjsEditor`, or 404 when the entity was deleted before the seed.
+ * @throws AppError 400 for a state vector Yjs cannot decode.
  */
 export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId, stateVector }: PullYjsDocumentOpts): Promise<PulledYjsDocument> {
   const doc = await authorizeYjsEditor(ctx, { entityType, entityId });
@@ -56,7 +51,7 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
     if (found) return found;
     // BlockNote loads on the first seed only.
     const { buildYjsSeed } = await import('shared/documents/yjs-seed');
-    // An empty document in its place would replace the description at the next write: the document does not open.
+    // A failed conversion opens no document: an empty one would replace the description at the next write.
     const toSeed = (description: string | null) => {
       try {
         return buildYjsSeed(doc, description);

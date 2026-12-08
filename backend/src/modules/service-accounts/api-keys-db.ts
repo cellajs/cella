@@ -10,9 +10,8 @@ import { actorsTable } from '#/modules/actors/actors-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
- * Opaque keys of an actor. Only the SHA-256 hash is stored; the plaintext is shown once at creation. A key may
- * only narrow what its actor can do (`scopes`), never widen it. Not under RLS: the machine guard looks a key up by
- * hash before it knows the tenant.
+ * API keys of an actor; only the SHA-256 hash of a key is stored, and its `scopes` only narrow what the actor can do.
+ * Not under RLS: the machine guard looks a key up by hash before it knows the tenant.
  */
 export const apiKeysTable = snakeCase.table(
   'api_keys',
@@ -30,7 +29,7 @@ export const apiKeysTable = snakeCase.table(
     prefix: varchar({ length: maxLength.field }).notNull(),
     hash: varchar({ length: maxLength.field }).notNull(),
     last4: varchar({ length: 4 }).notNull(),
-    /** Mask over the actor's bindings, values from `accessScopes.all`: a key issued with `all` holds every one at issue. */
+    /** Mask over the actor's bindings; a key issued with `all` holds the scopes `accessScopes.all` listed at issue. */
     scopes: varchar({ length: maxLength.field }).$type<AccessScope>().array().notNull(),
     /** Null: never expires. */
     expiresAt: isoTimestamp(),

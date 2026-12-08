@@ -3,17 +3,10 @@ import type { Env, OrgContext } from '#/core/context';
 import { onBackendModuleRegister } from '#/lib/module';
 import type { StxBase } from '#/schemas';
 
-/**
- * What a materializer runs with: an organization context, as the guards set one for a request, of the editor credited
- * with the write.
- */
+/** The organization context of the editor credited with the write, built like the guards build a request's. */
 export type YjsMaterializerContext = { var: OrgContext['var'] & Pick<Env['Variables'], 'user'> };
 
-/**
- * Reference to the entity's standard update op. `materializeDescriptionOp` calls it for the relay inside the
- * materialize window (`yjsMaterializeWindow`), which tells the yjs module's handler that the write of that row is the
- * relay's.
- */
+/** The entity's update op, called inside `yjsMaterializeWindow`, which marks the row's write as the relay's. */
 export type YjsMaterializer = (ctx: YjsMaterializerContext, id: string, input: { ops: { description: string }; stx: StxBase }) => Promise<unknown>;
 
 const materializers = new Map<ProductEntityType, YjsMaterializer>();
@@ -22,15 +15,12 @@ onBackendModuleRegister((module) => {
   if (module.productEntity && module.yjsMaterializer) materializers.set(module.productEntity, module.yjsMaterializer);
 });
 
-/** The materializer a module registered for `entityType`; undefined when none did, and then the type holds no documents. */
+/** Undefined for a type without a materializer, which holds no collaborative documents. */
 export function getYjsMaterializer(entityType: ProductEntityType): YjsMaterializer | undefined {
   return materializers.get(entityType);
 }
 
-/**
- * Yjs enabled with no module declaring `yjsMaterializer` means every materialize call is rejected and collaborative
- * content never reaches the entity row.
- */
+/** Warns when Yjs is on but no module declares a `yjsMaterializer`: every materialize call would be refused. */
 export function warnWhenNoYjsMaterializer(): void {
   if (appConfig.services.yjs.enabled && materializers.size === 0) {
     console.warn(

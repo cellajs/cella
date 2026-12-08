@@ -12,11 +12,7 @@ import { usersTable } from '#/modules/user/user-db';
 const identityKinds = ['oauth', 'sso', 'lti'] as const;
 export type IdentityKind = (typeof identityKinds)[number];
 
-/**
- * External identities of a user, keyed on the provider's own subject: (kind, provider, subject), and an `lti` one also
- * on its tenant. A user can hold several. The address is a display snapshot of what the provider asserted last, never a
- * key or a lookup; proven inboxes live in `emails`.
- */
+/** A user's external identities; `email` is a display snapshot, never a key or a lookup. */
 export const identitiesTable = snakeCase.table(
   'identities',
   {
@@ -27,21 +23,15 @@ export const identitiesTable = snakeCase.table(
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
     kind: varchar({ enum: identityKinds }).notNull().default('oauth'),
-    /**
-     * Namespaced by kind: an OAuth provider slug for 'oauth' and a federation key for 'sso', whose issuer URLs live in
-     * config, and the platform's issuer for 'lti', whose `sub` is unique only within it.
-     */
+    /** The OAuth provider slug for `oauth`, a federation key for `sso`, the platform's issuer for `lti`. */
     provider: varchar({ length: maxLength.field }).notNull(),
     subject: varchar({ length: maxLength.field }).notNull(),
-    /**
-     * The tenant an `lti` identity was made through; null for other kinds. A platform reaches the accounts made through
-     * its own tenant alone: any tenant's admin can register a platform under an issuer.
-     */
+    /** Tenant of an `lti` identity, null otherwise; a platform reaches only the accounts made through its tenant. */
     tenantId: varchar({ length: tenantIdLength }).references(() => tenantsTable.id, { onDelete: 'cascade' }),
     email: varchar({ length: maxLength.field }),
-    /** Null until a proof stands for the identity: an inbox click, or the provider's assertion where that is the proof. */
+    /** Null until proven by an inbox click or by a provider whose assertion counts as proof. */
     verifiedAt: isoTimestamp(),
-    /** The connection an sso identity came through, or an lti identity launched through last; null for social identities. */
+    /** The connection an `sso` identity came through or an `lti` one last launched through; null for `oauth`. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     /** Claims snapshot for sso identities (affiliations, acr); nothing reads it for authorization. */
     data: jsonb().$type<Record<string, unknown>>(),

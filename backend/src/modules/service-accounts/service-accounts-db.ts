@@ -12,9 +12,8 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 export const serviceAccountStatuses = ['pending', 'active', 'disabled'] as const;
 
 /**
- * Service accounts: the actor an API key runs as. Tenant-scoped by construction, holds role bindings in `bindings`
- * and is disabled, never deleted: provenance keeps pointing at it. An installed LTI tool's, which writes nothing, goes
- * with its registration. An auth table outside RLS: the machine guard resolves it before any tenant context exists.
+ * The actor an API key runs as; disabled, never deleted, except an installed LTI tool's, deleted with its registration.
+ * Outside RLS: the machine guard resolves an account before any tenant context exists.
  */
 export const serviceAccountsTable = snakeCase.table(
   'service_accounts',
@@ -30,11 +29,11 @@ export const serviceAccountsTable = snakeCase.table(
     name: varchar({ length: maxLength.field }).notNull(),
     status: varchar({ enum: serviceAccountStatuses }).notNull().default('active'),
     bindings: jsonb().$type<RoleBinding[]>().notNull().default([]),
-    /** Set when this account is the installation of a registered app in this tenant, at most one per app; its consents hang off it. */
+    /** Set when this account installs a registered app in this tenant; the app's consents hang off this account. */
     oauthClientId: varchar({ length: maxLength.field }).references(() => oauthClientsTable.id, { onDelete: 'cascade' }),
     /**
-     * Set when this account is the one an LTI connection writes as, such as its member imports: no admin manages it and
-     * it takes no API key. No foreign key: the id stays after the connection's delete, which disables the account.
+     * Set when an LTI connection writes as this account: no admin manages it and it takes no API key.
+     * No foreign key: the id stays after the connection's delete, which disables the account.
      */
     connectionId: uuid(),
     // `updatedBy` names who last changed name or status; disabling is the security-relevant act here.

@@ -41,17 +41,14 @@ export const userSchema = createSelectSchema(usersTable, { email: z.email().null
     'x-tags': schemaTags('data', 'users', 'cella'),
   });
 
-/** A user as other users see them, for cross-tenant and member-facing endpoints. */
+/** A user as other users see them. */
 export const memberUserSchema = userBaseSchema.extend({ lastSeenAt: z.string().nullable() });
 
 export const memberSchema = memberUserSchema.extend({
   membership: memberMembershipSchema,
-  /** Per-member insight counts, present when the members list is fetched with include=counts. */
+  /** Present when the members list is fetched with `include=counts`. */
   counts: memberCountsSchema.optional(),
-  /**
-   * With include=mfa, for the organization's admins. Absent for other callers: the field would list the accounts
-   * without a second factor.
-   */
+  /** Sent only to the organization's admins, with `include=mfa`: it reveals the accounts without a second factor. */
   mfaRequired: z.boolean().optional(),
 });
 

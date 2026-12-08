@@ -6,19 +6,13 @@ import { mockChannelBase } from '#/schemas/entity-base-mocks';
 
 const entityCoreShape = { id: z.string(), name: z.string(), createdAt: z.string(), updatedAt: z.string().nullable() };
 
-/**
- * The writers of a row as responses carry them. A base schema is a reference shape and leaves them out; the full schema
- * of an entity, a membership or an API key spreads this after its select shape, so the id columns become references.
- */
+/** A row's writers on the wire: a full schema spreads this after its select shape to replace the id columns. */
 export const auditShape = { createdBy: nullableActorRefSchema, updatedBy: nullableActorRefSchema };
 
 /** The tombstone's actor, for product schemas: `deletedAt` stays the select shape's string. */
 export const tombstoneShape = { deletedBy: nullableActorRefSchema };
 
-/**
- * Exported separately to avoid circular dependencies, which is also why `included` is left out: channel
- * response schemas add `included: channelIncludedSchema` explicitly (see `organizationSchema`).
- */
+/** Leaves out `included`, which channel response schemas add, to avoid a circular import. */
 export const channelBaseSchema = z
   .object({
     ...entityCoreShape,

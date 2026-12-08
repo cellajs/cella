@@ -7,10 +7,7 @@ import { log } from '#/utils/logger';
 
 const securityEmailType = { create: 'system-role-granted', update: 'system-role-changed', delete: 'system-role-revoked' } as const;
 
-/**
- * Every CDC-observed system-role change notifies the security contact. The session listeners drop the user's cached
- * sessions on the same event, so the role holds only while granted.
- */
+/** Mails the security contact; the session listeners drop the user's cached sessions on the same event. */
 const notifySystemRoleChange = async (event: RowActivityEvent) => {
   const systemRole = getEventData(event, 'system_role');
   if (!systemRole) return;

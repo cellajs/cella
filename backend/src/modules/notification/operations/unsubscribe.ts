@@ -10,7 +10,6 @@ import { findUserById, updateUser } from '#/modules/user/user-queries';
 
 type Preferences = z.infer<typeof updatePreferencesBodySchema>;
 
-/** The preferences each notification category's link sets, off and back on. The digest comes back at its default. */
 const categoryPreferences = {
   digest: (enabled) => ({ digest: enabled ? defaultPreferences.digest : 'off' }),
   mention: (enabled) => ({ mentionEmails: enabled }),
@@ -21,15 +20,15 @@ interface EmailCategoryInput {
   userId: string;
   category: UnsubscribeCategory;
   token: string;
-  /** False unsubscribes; true undoes it from the page that confirmed it. */
+  /** False unsubscribes; true undoes the unsubscribe from the page that confirmed it. */
   enabled: boolean;
 }
 
 /**
- * Turns one email category off or back on from an emailed link, without a session. The link carries the user id and a
- * token that is an HMAC over `userId:category`, so holding it proves it was received in that user's mail and authorizes
- * exactly that one category. The newsletter is a flag on the user; the notification categories are email preferences.
- * @throws AppError 403 `unsubscribe_failed` for a token of another user or category, 404 `not_found` for a deleted user.
+ * Turns one email category off or back on from an emailed link, without a session.
+ * The token is an HMAC over `userId:category`: it authorizes only that category of that user.
+ * @throws AppError 403 `unsubscribe_failed` for a token of another user or category.
+ * @throws AppError 404 `not_found` for a deleted user.
  */
 export async function setEmailCategoryOp(ctx: DbContext, { userId, category, token, enabled }: EmailCategoryInput) {
   if (!verifyCategoryToken(userId, category, token)) throw new AppError(403, 'unsubscribe_failed', 'warn', { entityType: 'user' });

@@ -3,15 +3,13 @@ import { appConfig } from 'shared';
 /** One DNS label of letters, digits and inner hyphens. */
 const ldhLabel = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
-/** A `pushServiceHosts` entry as compared: lowercase, without one trailing dot. */
 function normalizeHost(host: string): string {
   return host.toLowerCase().replace(/\.$/, '');
 }
 
 /**
- * Whether `endpoint` is an https URL on a host in `appConfig.pushServiceHosts`, on the default port. The legacy
- * `url.parse` ends a host at characters the WHATWG parser keeps (`;`, `%`, quotes), so the endpoint must also be
- * canonical and its host plain labels: then either parser, whichever web-push connects with, names the host checked here.
+ * Whether `endpoint` is a canonical https URL on the default port and on a host in `appConfig.pushServiceHosts`.
+ * A canonical href with plain labels makes legacy `url.parse` and WHATWG `URL` agree on the host web-push connects to.
  */
 export function isPushServiceEndpoint(endpoint: string): boolean {
   const url = URL.parse(endpoint);

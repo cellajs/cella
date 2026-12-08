@@ -19,11 +19,10 @@ import { applyMergePatch } from '#/utils/merge-patch';
 import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 /**
- * Updates an organization and returns it with its counts and the caller's membership. `organizationFlags`,
- * `setupConfig` and `toolsConfig` are merge patches (RFC 7396) of the stored values. `organization.updated` handlers
- * run in the write's transaction, which reads soft-deleted rows.
- * @throws The refusals of `getValidChannel` for `update`; 409 `slug_exists` when another row of the tenant holds the new
- * slug; 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
+ * Updates an organization; `organizationFlags`, `setupConfig` and `toolsConfig` are merge patches (RFC 7396).
+ * @throws The refusals of `getValidChannel` for `update`.
+ * @throws 409 `slug_exists` when another row of the tenant holds the new slug.
+ * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
  */
 export async function updateOrganizationOp(ctx: ActorContext, id: string, rawInput: z.infer<typeof organizationUpdateBodySchema>) {
   const { organizationFlags, setupConfig, toolsConfig, ...input } = organizationContract.normalizeBody(rawInput);

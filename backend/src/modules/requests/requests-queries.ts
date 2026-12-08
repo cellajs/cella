@@ -10,7 +10,7 @@ import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { searchFilter } from '#/utils/sql';
 
-/** A request's columns as responses carry them: `mailedAt` travels as `invited`. */
+/** Responses carry `mailedAt` only as `invited`. */
 const { mailedAt, ...requestColumns } = getColumns(requestsTable);
 
 const requestOrderColumns = pick(requestsTable, ['id', 'email', 'createdAt', 'kind']);
@@ -21,7 +21,7 @@ interface InsertRequestOpts {
   message?: string | null;
 }
 
-/** Returns undefined when the unique signup index (lower(email) for waitlist and info) rejects the row as a duplicate. */
+/** Returns undefined for a duplicate waitlist or info request: same kind, same address in any case. */
 export const insertRequest = async (ctx: DbContext, { email, kind, message }: InsertRequestOpts) => {
   const [created] = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db.insert(requestsTable).values({ email, kind, message }).onConflictDoNothing().returning(requestColumns),
@@ -59,7 +59,7 @@ export const findRequestsPaginated = async (ctx: DbContext, { q, sort, order, li
 export const deleteRequestsByIds = async (ctx: DbContext, { ids }: { ids: string[] }) =>
   writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(requestsTable).where(inArray(requestsTable.id, ids)).returning({ id: requestsTable.id }));
 
-/** Stamps the address's waitlist request mailed now; one mailed before keeps its first time. */
+/** Stamps the address's waitlist request as mailed now; a request mailed before keeps its first time. */
 export const stampWaitlistRequestMailed = async (ctx: DbContext, { email }: { email: string }) =>
   writeTransaction(ctx, (txCtx) =>
     txCtx.var.db

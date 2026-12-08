@@ -4,7 +4,7 @@ import { storableSlots } from 'shared/placements';
 import { ltiTabId, type ToolsConfig } from 'shared/tools-config';
 import { maxLength } from '#/db/utils/constraints';
 
-// More than any slot holds: its tools, and the LTI tabs placed in the channel, whose ids alone the order names.
+// More than any slot holds: its tools plus the LTI tabs placed in the channel.
 const toolIdsSchema = z.array(z.string().max(maxLength.field)).max(100);
 
 const slotToolsConfigSchema = z.object({
@@ -16,10 +16,6 @@ const slotToolsConfigSchema = z.object({
     .optional(),
 });
 
-/**
- * Wire schema for the per-slot tool arrangement a channel row of `entityType` stores. Keys are its storable slots, its
- * own and those of the channel types below it. A slot of a type above the row or beside it is refused at the wire and
- * never reaches the column. An id is any string: the client drops one that names no tool or tab when it arranges a slot.
- */
+/** Per-slot tool arrangement of a channel row of `entityType`; a slot of a type above or beside the row is refused. */
 export const channelToolsConfigSchema = (entityType: string, entityHierarchy?: EntityHierarchy): z.ZodType<ToolsConfig> =>
   z.partialRecord(z.enum(storableSlots(entityType, entityHierarchy)), slotToolsConfigSchema);

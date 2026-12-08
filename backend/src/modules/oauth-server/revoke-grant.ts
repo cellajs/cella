@@ -4,14 +4,11 @@ import { deleteGrant, deleteGrantWithTokens } from '#/modules/oauth-server/oauth
 
 interface RevokeGrantOpts {
   grantId: string;
-  /** False when the provider deletes the grant's tokens itself, alongside this; default true. */
+  /** False when the provider deletes the grant's tokens itself. */
   withTokens?: boolean;
 }
 
-/**
- * Deletes a grant, with every token issued under it unless the provider deletes those itself. Its access tokens stop at
- * their next request in every process: the guards read the grant at every use.
- */
+/** Deletes a grant: its access tokens stop at their next request in every process. */
 export async function revokeGrant(ctx: DbContext, { grantId, withTokens = true }: RevokeGrantOpts): Promise<void> {
   const accountId = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };

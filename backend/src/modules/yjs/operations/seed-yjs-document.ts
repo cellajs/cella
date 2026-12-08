@@ -7,18 +7,14 @@ import { findEntityDescription, findYjsDocument, insertYjsDocument } from '#/mod
 interface SeedYjsDocumentOpts {
   /** The document, with the organization its row carries. */
   doc: YjsDocScope;
-  /** Converts the stored description into the seed (`buildYjsSeed`). What it throws for one that does not convert reaches the caller, with nothing inserted. */
+  /** Converts the stored description into the seed; a throw reaches the caller with nothing inserted. */
   toSeed: (description: string | null) => YjsSeed;
 }
 
 /**
- * Seeds the document from its entity, for the relay's first handshake and the API's first pull, in the caller's
- * transaction: the description read FOR SHARE, converted by `toSeed`, the document row inserted under the seed's
- * generation unless one exists, and the document read back. An outside write of the description either commits first and is
- * seeded, or waits for the seed and then finds the document row, into which it appends its update: no write falls
- * between the read and the insert. Concurrent seeds converge on the first. Null, with nothing inserted, when the
- * entity has no live row: it was deleted, and its document must not come back. Runs under the document's tenant
- * context, as `findYjsDocument` does.
+ * Seeds the document in the caller's transaction, under its tenant context; concurrent seeds converge on the first.
+ * The description is read FOR SHARE: an outside write commits before the seed or appends to the seeded document.
+ * @returns null, inserting nothing, when the entity has no live row: a deleted entity's document must not come back.
  */
 export async function seedYjsDocument(ctx: DbContext, { doc, toSeed }: SeedYjsDocumentOpts): Promise<YjsDocumentRead | null> {
   const entity = await findEntityDescription(ctx, { doc });

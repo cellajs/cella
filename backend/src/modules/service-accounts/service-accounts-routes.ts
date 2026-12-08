@@ -21,10 +21,7 @@ import {
 } from '#/modules/service-accounts/service-accounts-schema';
 import { pageQuerySchema, paginationSchema, tenantOrgParamSchema } from '#/schemas';
 
-/**
- * All routes are user-only: creating and managing machine actors is a human act. Each operation first checks that the
- * caller may update the organization.
- */
+/** User-only: managing machine actors is a human act; each operation requires update permission on the organization. */
 export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'], {
   createServiceAccount: xRoute({
     method: 'post',

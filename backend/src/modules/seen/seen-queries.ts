@@ -23,22 +23,19 @@ export const seenRecencySql = (table: AnyPgTable & { createdAt: PgColumn }): SQL
 
 interface FindUnseenCountsByUserOpts {
   userId: string;
-  /** The home channels to count, each with the moment after which its rows count. */
+  /** Home channels to count; a channel's rows count only after its `cutoff`. */
   channels: { id: string; cutoff: string }[];
   productTypes: readonly SeenTrackedProductType[];
-  /** The rows of each type the caller reads (`listedProductsWhere`). A type without one counts nothing. */
+  /** Per type, the rows the caller reads (`listedProductsWhere`); a type without a filter counts nothing. */
   readableWhereByType: Partial<Record<SeenTrackedProductType, SQL>>;
 }
 
-/**
- * Counts readable, live, unseen rows by home channel, each channel's rows past its own cutoff. Draft-lifecycle rows use
- * publish time, others creation time; `unseen-sync.ts` mirrors this.
- */
+/** Counts readable, live, unseen rows per home channel after its cutoff; `unseen-sync.ts` mirrors `seenRecencySql`. */
 export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels, productTypes, readableWhereByType }: FindUnseenCountsByUserOpts) => {
   const rows: { channelId: string; productType: SeenTrackedProductType; unseenCount: number }[] = [];
   // `or()` of no channels admits every row.
   if (channels.length === 0) return rows;
-  // Channels that share a cutoff, mostly the window start, share one test.
+  // Channels with the same cutoff, mostly the window start, share one condition.
   const cutoffGroups = [...Map.groupBy(channels, ({ cutoff }) => cutoff)].map(([cutoff, group]) => ({ cutoff, ids: group.map(({ id }) => id) }));
 
   for (const productType of productTypes) {
@@ -93,14 +90,12 @@ interface InsertSeenByOpts {
 }
 
 /**
- * Records the rows as seen by the user and bumps the view count of each one seen for the first time; returns how many
- * were new. Partitioning rules out a unique user/product index, so the insert tests for an earlier row itself, and a
- * transaction-scoped lock on the user makes two marks of one user (two tabs, a beacon beside the timer flush) wait for
- * each other: the second one sees the first one's rows and counts nothing twice. Runs in the caller's transaction.
+ * Records the rows as seen by the user and bumps the view count of each first view; returns how many were new.
+ * Runs in the caller's transaction, where a lock on the user keeps two concurrent marks from counting a row twice.
  */
 export const insertSeenBy = async (ctx: DbContext, { userId, productType, productIds }: InsertSeenByOpts) => {
   const { db } = ctx.var;
-  // Its own statement: the insert below must take its snapshot after the lock is granted.
+  // A separate statement: the insert below must take its snapshot after the lock is granted.
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`seen_by:${userId}`}, 0))`);
 
   const rows = productIds.map((productId) => sql`(${generateId()}::uuid, ${userId}::uuid, ${productId}::uuid, ${productType}, now())`);

@@ -8,23 +8,19 @@ import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
 
 const isProduction = appConfig.mode === 'production';
 
-/** Check if traffic originates from bench/load testing (dev only). */
+/** Whether traffic comes from a load test (bench); always false in production. */
 export const isBenchTraffic = (userId?: string, tenantId?: string): boolean =>
   !isProduction && (tenantId === benchTenantId || userId?.startsWith(benchUuidPrefix) === true);
 
 const requestStorage = new AsyncLocalStorage<Context<Env>>();
 
-/**
- * Binds the request to everything its handler runs, installed per request by the global middleware chain: the log
- * facade reads its ids, `ambientRequest` the request itself. Promises and timers the request starts keep it; an event
- * listener runs in the context of the code that emits.
- */
+/** Binds the request to all code its handler runs, timers included; an event listener runs in the emitter's context. */
 export const runWithLogContext = <T>(ctx: Context<Env>, fn: () => T): T => requestStorage.run(ctx, fn);
 
 /** The request this code runs in; null in a job, a CDC listener or a detached callback. */
 export const ambientRequest = (): Context<Env> | null => requestStorage.getStore() ?? null;
 
-/** The request's ids for a line, and the tenant's kind beside its id unless the line's own fields name another tenant. */
+/** The request's ids for a line, and the tenant's kind unless the line's own fields name another tenant. */
 const extractBase = (ctx: Context<Env> | null, meta?: LogMeta) => {
   if (!ctx) return {};
   // Pino leaves undefined values out of the line, so unset ids need no guard.
@@ -41,7 +37,6 @@ const logAt =
     // Read at log time, so ids set by guards after the context middleware are picked up.
     const ctx = ambientRequest();
 
-    // Always log errors; for everything else, suppress bench traffic.
     const isError = severity === 'error' || severity === 'fatal';
     if (!isError && ctx && isBenchTraffic(ctx.var.user?.id, ctx.var.tenantId)) return;
 

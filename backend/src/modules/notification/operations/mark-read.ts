@@ -7,7 +7,7 @@ import type { markReadBodySchema } from '#/modules/notification/notification-sch
 
 type MarkReadInput = z.infer<typeof markReadBodySchema>;
 
-/** Mark notifications read. Scoped to the caller's own rows in the query, so an id of someone else's row updates nothing. */
+/** Marks the caller's notifications read; an id of another user's row updates nothing. */
 export async function markReadOp(ctx: UserContext, input: MarkReadInput) {
   const userId = ctx.var.user.id;
   const updated = await markNotificationsRead(ctx, { userId, ...input });
