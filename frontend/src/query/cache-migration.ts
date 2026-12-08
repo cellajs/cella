@@ -40,14 +40,14 @@ async function migrateData(entityType: LensEntityType, data: unknown, fromVersio
   return data;
 }
 
-/** Brings a dehydrated query's `state.data` up to the bundle's schema through the lens engine, so a store behind it needs no refetch. */
+/** Brings a dehydrated query's `state.data` up to the release's schema through the lens engine. A store behind it then needs no refetch. */
 export async function migrateQueryState<S extends { data?: unknown }>(entityType: LensEntityType, state: S, fromVersion: number): Promise<S> {
   if (state.data === undefined) return state;
   const data = await migrateData(entityType, state.data, fromVersion);
   return { ...state, data };
 }
 
-/** Brings queued mutation variables up to the bundle's schema through the lens engine; the entity type comes from the mutation key. */
+/** Brings queued mutation variables up to the release's schema through the lens engine; the entity type comes from the mutation key. */
 export function migrateMutations(mutations: DehydratedState['mutations'], fromVersion: number): DehydratedState['mutations'] {
   return mutations.map((mutation) => {
     const entityType = entityTypeOf(mutation.mutationKey);
