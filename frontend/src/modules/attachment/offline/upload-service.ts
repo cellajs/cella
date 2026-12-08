@@ -14,7 +14,7 @@ import { attachmentStorage } from '~/modules/attachment/offline/storage-service'
 import { findAttachmentInCache } from '~/modules/attachment/query';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
-import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
+import { writeRows } from '~/query/basic/apply-entity-to-lists';
 import { getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
 import { getLocalUserDb } from '~/query/local-user-db';
 
@@ -172,7 +172,7 @@ class AttachmentUploadService {
         body: { keys: blob.cloudKeys, convertedContentType: blob.cloudConvertedContentType ?? null },
       });
       await attachmentStorage.markKeysLinked(blob.id);
-      insertEntitiesIntoHome([attachment]);
+      writeRows([attachment]);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : null;
       // The row already holds a stored file, which other devices can fetch.

@@ -1,5 +1,5 @@
 import type { QueryCacheNotifyEvent, UseMutationOptions } from '@tanstack/react-query';
-import { infiniteQueryOptions, queryOptions, useMutation, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { useSyncExternalStore } from 'react';
 import {
@@ -36,14 +36,14 @@ import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-sc
 import { toaster } from '~/modules/common/toaster/toaster';
 import { isPassedEndRefusal, shareMarkKeys } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
-import { insertEntitiesIntoHome } from '~/query/basic/apply-entity-to-lists';
-import { cacheCreate, cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
+import { writeRows } from '~/query/basic/apply-entity-to-lists';
+import { cacheRemove, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createOptimisticEntity } from '~/query/basic/create-optimistic';
 import { createProductKeys } from '~/query/basic/create-query-keys';
-import { registerEntityQueryKeys, syncChunkSize } from '~/query/basic/entity-query-registry';
+import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { createCacheFinder, findCachedEntry } from '~/query/basic/find-in-list-cache';
-import { liveItems, pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
+import { detailSeed, findInCache } from '~/query/basic/find-in-list-cache';
+import { liveItems, tokenPaging } from '~/query/basic/infinite-query-options';
 import { invalidateIfLastMutation, removePendingMutations } from '~/query/basic/invalidation-helpers';
 import { resolveQueryOrgTenantIds } from '~/query/basic/org-tenant-ids';
 import { syncStaleTime } from '~/query/basic/sync-stale-state';
@@ -52,9 +52,8 @@ import type { OrgRoutableItemData } from '~/query/basic/types';
 import { registerVariablesVersion } from '~/query/offline/mutation-variables';
 import { prepareProductDelete } from '~/query/offline/prepare-delete';
 import { withVariablesFrom } from '~/query/offline/prepared-mutation';
-import { productUpdateOptions, productUpdateVariables, withQueuedEdits } from '~/query/offline/product-update';
+import { productUpdateOptions, productUpdateVariables, withQueuedEdits, writeAnsweredRow } from '~/query/offline/product-update';
 import { createStxForCreate, createStxForDelete } from '~/query/offline/stx-utils';
-import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
 import { queryClient } from '~/query/query-client';
 import type { ListFilters } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
@@ -72,12 +71,6 @@ const handleError = createResourceError('attachment');
 /** Marks the organization's lists for a refetch; the active ones refetch now unless another attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
-/** Writes the row a write answered into the org lists and the detail, over the cached row: the write's own echo fetches nothing. */
-const writeAnsweredAttachment = (organizationId: string, answered: Attachment, mutatedKeys: string[]) => {
-  const merged = mergeServerResponse({ cached: findAttachmentInCache(answered.id), serverEntity: answered, mutatedKeys });
-  writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(answered.id) });
-};
-
 type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
 
 export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
@@ -91,15 +84,14 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
 
   const filters = { q, orderBy };
 
-  const paging = tokenPaging((pageToken, signal) =>
-    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...pageQuery(limit, pageToken) }, signal }).then(liveItems),
+  const paging = tokenPaging(limit, (page, signal) =>
+    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(liveItems),
   );
   return syncedListOptions(
     infiniteQueryOptions({
       queryKey: keys.list.filtered(organizationId, filters),
       ...paging,
       meta: { ...paging.meta, persist: false },
-      staleTime: syncStaleTime,
     }),
   );
 };
@@ -113,19 +105,11 @@ const orgListSpansHomes = hierarchy.possibleHomeChannels('attachment').some((typ
 const canonicalListKey = (organizationId: string) =>
   orgListSpansHomes ? keys.list.filtered(organizationId, { channelId: organizationId }) : keys.list.home(organizationId);
 
-/** Puts rows into their home lists and, where it spans homes, into the organization's list, which a home insert does not reach. */
-const insertIntoLists = (organizationId: string, rows: OrgRoutableItemData[]) => {
-  insertEntitiesIntoHome(rows);
-  if (orgListSpansHomes) cacheCreate(canonicalListKey(organizationId), rows);
-};
-
 export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { organizationId: string; tenantId: string }) =>
   syncedListOptions(
     queryOptions({
       queryKey: canonicalListKey(organizationId),
-      queryFn: async () =>
-        fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(liveItems), syncChunkSize),
-      staleTime: syncStaleTime,
+      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(liveItems)),
     }),
     { organizationId, tenantId },
   );
@@ -134,12 +118,11 @@ export const attachmentQueryOptions = (tenantId: string, organizationId: string,
   queryOptions({
     queryKey: keys.detail.byId(id),
     queryFn: ({ signal }) => getAttachment({ path: { tenantId, organizationId, attachmentId: id }, signal }),
-    initialData: () => findAttachmentInCache(id),
-    initialDataUpdatedAt: () => findCachedEntry<Attachment>('attachment', id)?.updatedAt,
+    ...detailSeed<Attachment>('attachment', id),
     staleTime: syncStaleTime,
   });
 
-export const findAttachmentInCache = createCacheFinder<Attachment>('attachment');
+export const findAttachmentInCache = (matcher: string | ((attachment: Attachment) => boolean)) => findInCache<Attachment>('attachment', matcher);
 
 /** A query that enters, leaves or takes new data; observer, fetch and mark events change no cached row. */
 const changesCachedRows = (event: QueryCacheNotifyEvent) =>
@@ -168,9 +151,10 @@ export const fetchAttachment = (tenantId: string, organizationId: string, id: st
     .catch(() => null);
 
 export const useGroupAttachments = (tenantId: string | undefined, organizationId: string | undefined, groupId: string | undefined) => {
+  const canonical = attachmentsCanonicalOptions({ organizationId: organizationId ?? '', tenantId: tenantId ?? '' });
   const { data } = useQuery({
-    ...attachmentsCanonicalOptions({ organizationId: organizationId!, tenantId: tenantId! }),
-    enabled: !!tenantId && !!organizationId && !!groupId,
+    ...canonical,
+    queryFn: tenantId && organizationId && groupId ? canonical.queryFn : skipToken,
     select: ({ results }) => {
       if (!groupId) return null;
       const filtered = results.filter((item) => item.groupId === groupId);
@@ -198,7 +182,7 @@ export const attachmentCreateOptions: UseMutationOptions<
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ tenantId, organizationId, data }) => {
     const optimisticAttachments = data.map((attachment) => createOptimisticEntity(zAttachment, { ...attachment, tenantId, organizationId }));
-    insertIntoLists(organizationId, optimisticAttachments);
+    writeRows(optimisticAttachments, canonicalListKey(organizationId));
     return { optimisticAttachments };
   },
   onError: (error, variables, context) => {
@@ -209,7 +193,7 @@ export const attachmentCreateOptions: UseMutationOptions<
     const orgKey = keys.list.org(variables.organizationId);
     if (context?.optimisticAttachments) cacheRemove(orgKey, context.optimisticAttachments);
     const stored = result.results.map((row) => withQueuedEdits(keys.update, row));
-    insertIntoLists(variables.organizationId, stored);
+    writeRows(stored, canonicalListKey(variables.organizationId));
   },
   onSettled: (_data, error, variables) => {
     if (error) invalidateOrgLists(variables.organizationId);
@@ -237,7 +221,7 @@ export const attachmentDeleteOptions: UseMutationOptions<DeleteData, ApiError, D
   },
   onError: (error, variables, context) => {
     handleError('delete', error);
-    if (context?.deletedAttachments) insertIntoLists(variables.organizationId, context.deletedAttachments);
+    if (context?.deletedAttachments) writeRows(context.deletedAttachments, canonicalListKey(variables.organizationId));
   },
   onSuccess: (result, variables) => {
     const rejectedIds = result?.rejectedIds ?? [];
@@ -251,7 +235,7 @@ export const attachmentDeleteOptions: UseMutationOptions<DeleteData, ApiError, D
     );
     if (rejectedIds.length === 0) return;
     const rejectedAttachments = variables.rows.filter((row) => rejectedSet.has(row.id));
-    insertIntoLists(variables.organizationId, rejectedAttachments);
+    writeRows(rejectedAttachments, canonicalListKey(variables.organizationId));
     toaster.info(i18n.t('c:resources_delete_denied', { count: rejectedIds.length, total: variables.rows.length }));
   },
   onSettled: (data, error, variables) => {
@@ -290,14 +274,14 @@ export const useAttachmentShareMutation = () =>
   useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: shareAttachmentMutationFn,
-    onSuccess: ({ attachment }, { organizationId }) => writeAnsweredAttachment(organizationId, attachment, shareMarkKeys),
+    onSuccess: ({ attachment }) => writeAnsweredRow(attachment, { mutatedKeys: shareMarkKeys }),
   });
 
 export const useAttachmentUnshareMutation = () =>
   useMutation<Attachment, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
-    onSuccess: (attachment, { organizationId }) => writeAnsweredAttachment(organizationId, attachment, shareMarkKeys),
+    onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareMarkKeys }),
   });
 
 /** A visitor's read of the file a share code opens, through the share's own route alone. */

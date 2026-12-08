@@ -1,7 +1,7 @@
-import type { ListMyMembershipsResponse, StreamSignal } from 'sdk';
+import type { StreamSignal } from 'sdk';
 import { type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { meKeys } from '~/modules/me/query';
+import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/basic/cache-mutations';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { forEachListQuery, getQueryItems } from '~/query/basic/mutate-query';
@@ -80,6 +80,6 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
   // A delete missed while away leaves the unseen recount and the memberships to the catchup that reported it.
   if (droppedIds.size === 0) return;
   publishRowsMissed({ productTypes });
-  const memberships = queryClient.getQueryData<ListMyMembershipsResponse>(meKeys.memberships)?.results ?? [];
+  const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results ?? [];
   if (memberships.some(({ channelId }) => droppedIds.has(channelId))) membershipOps.invalidateMemberships();
 }

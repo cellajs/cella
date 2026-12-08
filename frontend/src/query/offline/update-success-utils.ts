@@ -1,23 +1,11 @@
-import type { QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { getYjsOwnedFields, guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
-import { cacheUpdate, writeKeepingMark } from '~/query/basic/cache-mutations';
-import type { ItemData } from '~/query/basic/types';
 import { hasMutationOfRow, isQueued } from '~/query/offline/mutation-queue';
 import { queryClient } from '~/query/query-client';
 
-/**
- * The cached row once a mutation of it settled. With no other mutation of the row queued, every field the stored row
- * carries replaces the cached one, so a remote edit kept from the cache while the mutation was pending arrives: the
- * server arbitrated the write by its stx. A Yjs-owned field stays as cached unless the server wrote it. With another
- * mutation of the row queued, only this mutation's fields and the stamps come from the response, so that mutation's
- * optimistic values survive until it settles in turn.
- * Returns the server entity when nothing is cached.
- */
-export function mergeServerResponse<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(options: {
-  cached?: T;
-  serverEntity: T;
+/** What a settled mutation's answer brings over the cached row besides the stamps. */
+export interface AnswerFields {
   mutatedKeys: string[];
   /**
    * Per mutated key, the columns the server stamps when it stores the change (a flag's actor): taken from the response
@@ -27,7 +15,19 @@ export function mergeServerResponse<T extends { id: string; entityType: ProductE
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
   /** Keys left as cached: fields the response does not carry, such as the stubbed relations of a lite response. A remote change of one arrives with the next read of the list. */
   skipKeys?: string[];
-}): T {
+}
+
+/**
+ * The cached row once a mutation of it settled. With no other mutation of the row queued, every field the stored row
+ * carries replaces the cached one. A remote edit kept from the cache while the mutation was pending arrives that way: the
+ * server arbitrated the write by its stx. A Yjs-owned field stays as cached unless the server wrote it. With another
+ * mutation of the row queued, only this mutation's fields and the stamps come from the response, so that mutation's
+ * optimistic values survive until it settles in turn.
+ * Returns the server entity when nothing is cached.
+ */
+export function mergeServerResponse<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(
+  options: AnswerFields & { cached?: T; serverEntity: T },
+): T {
   const { cached, serverEntity, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;
   if (!cached) return serverEntity;
 
@@ -50,10 +50,4 @@ export function mergeServerResponse<T extends { id: string; entityType: ProductE
     updatedAt: serverEntity.updatedAt,
     ...('updatedBy' in serverEntity ? { updatedBy: serverRow.updatedBy } : {}),
   };
-}
-
-export function writeEntityToCache<T extends ItemData>(options: { entity: T; listKey: QueryKey; detailKey: QueryKey }) {
-  const { entity, listKey, detailKey } = options;
-  cacheUpdate(listKey, [entity]);
-  writeKeepingMark<T>(detailKey, (old) => old && { ...old, ...entity });
 }

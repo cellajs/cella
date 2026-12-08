@@ -1,7 +1,7 @@
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
-import { spliceEntitiesIntoListCaches } from '~/query/basic/apply-entity-to-lists';
+import { isTombstone, spliceEntitiesIntoListCaches } from '~/query/basic/apply-entity-to-lists';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/basic/cache-mutations';
 import { type EntityKeys, isFilterSegment } from '~/query/basic/create-query-keys';
 import {
@@ -22,11 +22,6 @@ import { queryClient } from '~/query/query-client';
 /** A remote write skips the row while this is true, so optimistic state survives; the row the server returns when the mutation settles replaces the cached one. */
 const hasPendingMutationForEntity = (entityType: ProductEntityType, entityId: string): boolean =>
   hasMutationOfRow(queryClient, entityType, entityId, isPending);
-
-function isSoftDeleted(entity: ItemData): boolean {
-  const deletedAt = asRecord(entity).deletedAt;
-  return typeof deletedAt === 'string' && deletedAt.length > 0;
-}
 
 /** Removes one entity from detail and list caches without triggering a refetch; an organizationId narrows the list scan to that org. */
 export function removeEntity(entityType: ProductEntityType, entityId: string, organizationId?: string): void {
@@ -99,9 +94,9 @@ function invalidateFilteredLists(entityType: ProductEntityType, organizationId: 
  */
 function applyServerRows(entityType: ProductEntityType, rows: ItemData[], organizationId: string): ItemData[] {
   const keys = getEntityQueryKeys(entityType);
-  const tombstones = rows.filter(isSoftDeleted);
+  const tombstones = rows.filter(isTombstone);
   const live = rows.filter((row) => {
-    if (isSoftDeleted(row)) return false;
+    if (isTombstone(row)) return false;
     if (!hasPendingMutationForEntity(entityType, row.id)) return true;
     console.debug(`[CacheOps] Skipping remote apply for ${entityType}:${row.id}, has pending mutation`);
     return false;
@@ -116,7 +111,7 @@ function applyServerRows(entityType: ProductEntityType, rows: ItemData[], organi
 
   // Shared canonical-home policy: cached rows update in place, new rows insert only into the canonical home list, a row whose parent channel changed is removed.
   const { seen, spliced, sawFilteredList } = spliceEntitiesIntoListCaches(entityType, organizationId, [...tombstones, ...live], {
-    isRemoved: isSoftDeleted,
+    isRemoved: isTombstone,
     removeOnParentChannelChange: true,
     rowFor: (entity, cachedItem) => guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
   });

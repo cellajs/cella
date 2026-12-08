@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { appConfig, type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { type ListChanges, writeKeepingMark, writeListChanges } from '~/query/basic/cache-mutations';
@@ -10,6 +11,12 @@ import { queryClient } from '~/query/query-client';
 /** Excludes filtered keys, whose server filters cannot be reproduced locally. */
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
   queryKey.length === 4 && queryKey[2] === organizationId && queryKey[3] === homeChannelId;
+
+/** A row the server soft-deleted: its `deletedAt` holds a date. */
+export function isTombstone(row: ItemData): boolean {
+  const { deletedAt } = asRecord(row);
+  return typeof deletedAt === 'string' && deletedAt.length > 0;
+}
 
 /** Only the channel id columns both copies carry count, so a partial row never reads as moved. */
 function hasParentChannelChanged(cached: ItemData, incoming: ItemData): boolean {
@@ -79,13 +86,24 @@ export function spliceEntitiesIntoListCaches(
   return result;
 }
 
+/** Puts into one list the rows it lacks. */
+function enterList(listKey: QueryKey, rows: ItemData[]): void {
+  const data = queryClient.getQueryData(listKey);
+  if (!isQueryData<ItemData>(data) && !isInfiniteQueryData<ItemData>(data)) return;
+  const held = new Set(getQueryItems(data).map(({ id }) => id));
+  const absent = rows.filter(({ id }) => !held.has(id));
+  if (absent.length) writeListChanges(listKey, { remove: [], update: [], create: absent });
+}
+
 /**
- * Mutation-path counterpart of the realtime splice: creates enter only the canonical home list live sync owns, never a filtered or search list, and a row present anywhere updates in place.
- * That includes a cached detail: an edit issued while the row's create is out writes one from the optimistic row, which the stored row replaces here.
+ * Writes rows a mutation stored or made optimistic: a row any list holds updates in place, and a new row enters its home
+ * list and `spanningList`, the organization's list across homes where one exists. The row replaces a cached detail whole:
+ * a stored row drops the marks of the optimistic one.
  */
-export function insertEntitiesIntoHome(entities: OrgRoutableItemData[]): void {
-  for (const entity of entities) {
-    spliceEntitiesIntoListCaches(entity.entityType, entity.organizationId, [entity]);
-    writeKeepingMark<ItemData>(getEntityQueryKeys(entity.entityType).detail.byId(entity.id), (cached) => cached && entity);
+export function writeRows(rows: OrgRoutableItemData[], spanningList?: QueryKey): void {
+  for (const row of rows) {
+    spliceEntitiesIntoListCaches(row.entityType, row.organizationId, [row]);
+    writeKeepingMark<ItemData>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
   }
+  if (spanningList) enterList(spanningList, rows);
 }

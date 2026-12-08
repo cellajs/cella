@@ -67,7 +67,7 @@ vi.mock('sdk', async () => {
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), info: vi.fn() }, toastOffline: vi.fn() }));
 vi.mock('~/modules/user/user-store', () => ({ userStore: { getState: () => ({ user: { id: 'user-1' } }) } }));
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
-vi.mock('~/query/basic/apply-entity-to-lists', () => ({ insertEntitiesIntoHome: vi.fn() }));
+vi.mock('~/query/basic/apply-entity-to-lists', () => ({ writeRows: vi.fn() }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
 vi.mock('~/query/basic/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));

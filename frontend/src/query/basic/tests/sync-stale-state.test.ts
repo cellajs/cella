@@ -1,26 +1,25 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { setSyncStreamHealthy, setSyncWorkerAway, syncStaleTime } from '~/query/basic/sync-stale-state';
+import { setSyncHealth, syncStaleTime } from '~/query/basic/sync-stale-state';
 
 const fiveMinutes = 5 * 60 * 1000;
-
-/** The healthy default; module-level flags are shared across cases. */
-const restoreHealthy = () => {
-  setSyncStreamHealthy(true);
-  setSyncWorkerAway(false);
-};
+const healthy = { streamHealthy: true, workerAway: false };
 
 describe('syncStaleTime freshness contract', () => {
-  afterEach(restoreHealthy);
+  // The health is module state, shared across cases.
+  afterEach(() => setSyncHealth(healthy));
 
   it("keeps product queries fresh only while the stream is healthy and the server's worker reads", () => {
-    restoreHealthy();
+    setSyncHealth(healthy);
     expect(syncStaleTime()).toBe(Number.POSITIVE_INFINITY);
 
     // A worker that is away leaves the stream open and healthy, and brings nothing.
-    for (const fail of [() => setSyncStreamHealthy(false), () => setSyncWorkerAway(true)]) {
-      fail();
+    for (const health of [
+      { ...healthy, streamHealthy: false },
+      { ...healthy, workerAway: true },
+    ]) {
+      setSyncHealth(health);
       expect(syncStaleTime()).toBe(fiveMinutes);
-      restoreHealthy();
+      setSyncHealth(healthy);
       expect(syncStaleTime()).toBe(Number.POSITIVE_INFINITY);
     }
   });

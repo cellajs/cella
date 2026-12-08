@@ -12,10 +12,10 @@ import { isDebugMode } from '~/env';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { reportCriticalError } from '~/lib/tracing';
 import { getRegisteredProductEntityTypes } from '~/query/basic/entity-query-registry';
-import { setSyncStreamHealthy, setSyncWorkerAway } from '~/query/basic/sync-stale-state';
+import { setSyncHealth } from '~/query/basic/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
 import { reportNetworkFailure, reportReachable } from '~/query/offline/connectivity';
-import { processStreamCatchup } from '~/query/realtime/catchup-processor';
+import { declareViewsFromMemberships, processStreamCatchup } from '~/query/realtime/catchup-processor';
 import { handleStreamSignal } from '~/query/realtime/signal-handlers';
 import { handleStreamChange } from '~/query/realtime/stream-handler';
 import { syncStore } from '~/query/realtime/sync-store';
@@ -25,10 +25,8 @@ import {
   type LeaderMessage,
   onLeaderMessage,
   postToFollowers,
-  type SyncHealth,
   tabCoordinatorStore,
 } from '~/query/realtime/tab-coordinator';
-import { declareViewsFromMemberships } from '~/query/realtime/view-declaration';
 import { settleWithin } from '~/utils/wait-for';
 
 const streamName = 'Stream';
@@ -56,30 +54,10 @@ const finalStreamErrorCodes: ReadonlySet<StreamError['code']> = new Set(['unauth
 
 type StreamState = 'disconnected' | 'connecting' | 'catching-up' | 'live' | 'error';
 
-interface StreamStoreState {
+interface StreamStore {
   state: StreamState;
-}
-
-interface StreamStoreActions {
   setState: (state: StreamState) => void;
-  reset: () => void;
 }
-
-type StreamStore = StreamStoreState & StreamStoreActions;
-
-const initStore: StreamStoreState = { state: 'disconnected' };
-
-const createStreamStore = () =>
-  createStore<StreamStore>()(
-    devtools(
-      (set) => ({
-        ...initStore,
-        setState: (state) => set({ state }),
-        reset: () => set(initStore),
-      }),
-      { name: streamName, enabled: isDebugMode },
-    ),
-  );
 
 /**
  * One catchup round: the views of the cached memberships, the answer posted to the follower tabs, then processed.
@@ -94,12 +72,6 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   // fails. A follower's own catchup, or a tab that gave leadership up while the request was in flight (a public page), posts nothing.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
   await processStreamCatchup(response);
-}
-
-/** Mirrors the health of live delivery into the basic layer without a circular import: either fact enables time-based freshness. */
-function applySyncHealth(health: SyncHealth): void {
-  setSyncStreamHealthy(health.streamHealthy);
-  setSyncWorkerAway(health.workerAway);
 }
 
 /** A frame this bundle cannot read, such as one a newer server or leader tab sends with a product type this bundle lacks, is dropped. */
@@ -130,7 +102,10 @@ class StreamManager {
   private silenceTimeout: ReturnType<typeof setTimeout> | null = null;
   /** Time of the last event of any kind on the open EventSource. */
   private lastEventAt = 0;
-  /** What the stream last said of the server's CDC worker. A stream that is down says nothing new, and the first ping of the next one does. */
+  /**
+   * What this tab's own stream last said of the server's CDC worker; while the tab follows, the sync health holds the
+   * leader's word. A stream that is down says nothing new, and the first ping of the next one does.
+   */
   private workerAway = false;
 
   /**
@@ -139,7 +114,9 @@ class StreamManager {
    */
   private buffer: StreamChange[] | 'overflowed' | null = null;
 
-  readonly store = createStreamStore();
+  readonly store = createStore<StreamStore>()(
+    devtools((set) => ({ state: 'disconnected', setState: (state) => set({ state }) }), { name: streamName, enabled: isDebugMode }),
+  );
 
   constructor() {
     this.store.subscribe(() => this.publishSyncHealth());
@@ -193,7 +170,7 @@ class StreamManager {
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
-      applySyncHealth(message.health);
+      setSyncHealth(message.health);
       return;
     }
     // A tab that left the app, or has not connected yet, takes no frames and no answers.
@@ -526,8 +503,8 @@ class StreamManager {
   /** Takes the health of live delivery from this tab's own stream and tells the follower tabs when it changed. Of the stream only the `error` state counts: each reconnect runs a catchup. */
   private publishSyncHealth(): void {
     if (!isLeader()) return;
-    const health: SyncHealth = { streamHealthy: this.store.getState().state !== 'error', workerAway: this.workerAway };
-    applySyncHealth(health);
+    const health = { streamHealthy: this.store.getState().state !== 'error', workerAway: this.workerAway };
+    setSyncHealth(health);
     postToFollowers({ type: 'sync-health', health });
   }
 }

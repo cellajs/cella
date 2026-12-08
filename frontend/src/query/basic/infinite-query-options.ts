@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from '~/lib/api';
+import type { PageRequest } from '~/query/basic/fetch-all-pages';
 import { getQueryItems, isInfiniteQueryData } from '~/query/basic/mutate-query';
 import type { PageParam, QueryData } from '~/query/types';
 
@@ -8,9 +9,6 @@ const baseInfiniteQueryOptions = {
   initialPageParam: '',
   getNextPageParam: (lastPage: QueryData<unknown>): PageParam | undefined => lastPage.nextPageToken,
 };
-
-/** The paging params of one page read; the first page sends no token. */
-export const pageQuery = (maxPageSize: number, pageToken: PageParam) => (pageToken ? { maxPageSize, pageToken } : { maxPageSize });
 
 /** A list starts over once a minute at most: a token of a fresh first page that dies too is a server fault, which toasts. */
 const restartInterval = 60_000;
@@ -33,15 +31,18 @@ const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => 
 type TokenPageContext = { pageParam: PageParam; signal: AbortSignal; client: QueryClient; queryKey: QueryKey };
 
 /**
- * Token paging over a list endpoint: the queryFn reads the page the page param's token names. A token the server no
- * longer opens (`invalid_page_token`: the list's params changed shape, or the key that seals tokens rotated, as for a
- * list restored from the persisted cache) starts the list over from its first page, without the global toast. A
- * call site that sets `meta` of its own spreads this `meta` into it.
+ * Token paging over a list endpoint, `limit` rows a page: the queryFn reads the page the page param's token names, and the
+ * first page sends no token. A token the server no longer opens (`invalid_page_token`: the list's params changed shape, or
+ * the key that seals tokens rotated, as for a list restored from the persisted cache) starts the list over from its first
+ * page, without the global toast. A call site that sets `meta` of its own spreads this `meta` into it.
  */
-export const tokenPaging = <TPage extends QueryData<unknown>>(fetchPage: (pageToken: PageParam, signal: AbortSignal) => Promise<TPage>) => ({
+export const tokenPaging = <TPage extends QueryData<unknown>>(
+  limit: number,
+  fetchPage: (page: PageRequest, signal: AbortSignal) => Promise<TPage>,
+) => ({
   queryFn: async ({ pageParam, signal, client, queryKey }: TokenPageContext) => {
     try {
-      return await fetchPage(pageParam, signal);
+      return await fetchPage(pageParam ? { maxPageSize: limit, pageToken: pageParam } : { maxPageSize: limit }, signal);
     } catch (error) {
       if (pageParam && error instanceof ApiError && error.type === 'invalid_page_token') startOver(client, queryKey, error);
       throw error;

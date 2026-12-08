@@ -1,6 +1,5 @@
-import type { ListMyMembershipsResponse } from 'sdk';
 import { noPageOrganization } from 'shared/page-organization';
-import { meKeys } from '~/modules/me/query';
+import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { queryClient } from '~/query/query-client';
 import { getRouter } from '~/routes/-router-instance';
 
@@ -44,6 +43,6 @@ export function resolveQueryOrgTenantIds(cached: OrgTenantIdSource | undefined, 
 
 /** The tenant of an organization the user belongs to, from the cached memberships; null before they load. */
 export function getTenantIdForOrg(organizationId: string): string | null {
-  const data = queryClient.getQueryData<ListMyMembershipsResponse>(meKeys.memberships);
+  const data = queryClient.getQueryData(myMembershipsQueryOptions().queryKey);
   return data?.results.find((item) => item.organizationId === organizationId)?.tenantId ?? null;
 }

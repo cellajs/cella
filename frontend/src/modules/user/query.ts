@@ -19,8 +19,8 @@ import type { BaseUser } from '~/modules/user/types';
 import { useUserStore } from '~/modules/user/user-store';
 import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/basic/cache-mutations';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
-import { pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
+import { findInCache } from '~/query/basic/find-in-list-cache';
+import { tokenPaging } from '~/query/basic/infinite-query-options';
 import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
 import type { ListFilters, MutationData } from '~/query/types';
 
@@ -32,14 +32,12 @@ const keys = { ...createEntityKeys<UserFilters>('user'), pendingSystemInvites: [
 
 export const userQueryKeys = keys;
 
-const findUserInCache = createCacheFinder<User>('user');
-
 export const userQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
     // include=mfa: the profile header shows the MFA setting to whoever the API returns it to
     queryFn: ({ signal }) => getUser({ path: { userId: id }, query: { include: 'mfa' }, signal }),
-    placeholderData: () => findUserInCache(id),
+    placeholderData: () => findInCache<User>('user', id),
   });
 
 export const usersListQueryOptions = (params: UsersListParams) => {
@@ -50,7 +48,7 @@ export const usersListQueryOptions = (params: UsersListParams) => {
 
   return infiniteQueryOptions({
     queryKey: keys.list.filtered(filters),
-    ...tokenPaging((pageToken, signal) => listUsers({ query: { ...filters, ...pageQuery(limit, pageToken) }, signal })),
+    ...tokenPaging(limit, (page, signal) => listUsers({ query: { ...filters, ...page }, signal })),
   });
 };
 

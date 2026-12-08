@@ -39,7 +39,6 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
-import { syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryData, QueryOrgContext } from '~/query/types';
@@ -68,7 +67,7 @@ const ltiPlatformKeys = {
 export const ltiInstallationsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installations(path),
-    queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page })),
   });
 
 /** The path a channel's LTI reads take: its tenant and organization. */
@@ -79,9 +78,8 @@ export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.resourceLinks(channel.tenantId, channel.id),
     queryFn: () =>
-      fetchAllPages(
-        (page) => listLtiResourceLinks({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
-        syncChunkSize,
+      fetchAllPages((page) =>
+        listLtiResourceLinks({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
       ),
   });
 
@@ -93,9 +91,8 @@ export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.tabs(channel.tenantId, channel.id),
     queryFn: () =>
-      fetchAllPages(
-        (page) => listLtiTabs({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
-        syncChunkSize,
+      fetchAllPages((page) =>
+        listLtiTabs({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
       ),
   });
 
@@ -103,8 +100,7 @@ export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
 export const ltiInstallationTabsQueryOptions = (path: QueryOrgContext, installationId: string) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installationTabs(path.tenantId, installationId),
-    queryFn: () =>
-      fetchAllPages((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page })),
   });
 
 type LtiTab = ListLtiTabsResponse['results'][number];

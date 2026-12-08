@@ -12,9 +12,8 @@ import {
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
-import { pageQuery, tokenPaging } from '~/query/basic/infinite-query-options';
+import { tokenPaging } from '~/query/basic/infinite-query-options';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 
@@ -30,7 +29,7 @@ const ltiConnectionKeys = {
 export const ltiConnectionsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: ltiConnectionKeys.list(path),
-    queryFn: () => fetchAllPages((page) => listLtiConnections({ path, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listLtiConnections({ path, query: page })),
   });
 
 /** A connection can launch from many contexts: a tile shows a page and loads more on request. */
@@ -40,7 +39,7 @@ const contextsPageSize = 10;
 export const ltiContextsQueryOptions = (path: QueryOrgContext, connectionId: string) =>
   infiniteQueryOptions({
     queryKey: ltiConnectionKeys.contexts(path, connectionId),
-    ...tokenPaging((pageToken, signal) => listLtiContexts({ path, query: { connectionId, ...pageQuery(contextsPageSize, pageToken) }, signal })),
+    ...tokenPaging(contextsPageSize, (page, signal) => listLtiContexts({ path, query: { connectionId, ...page }, signal })),
   });
 
 /** A one-use registration link; its value is answered once and never enters the cache. */

@@ -33,9 +33,10 @@ export const isOverwrittenInFold = (variables: unknown, field: string): boolean 
 
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
-  many: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
-  /** Whether ops may go in a batch, which takes no block field. */
-  batchable: (ops: Row) => boolean;
+  /** The batch route; without one, each row's updates go alone, a row's replayed edits still folded into one. */
+  many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
+  /** Whether ops may go in a batch, which takes no block field; every ops may when omitted. */
+  batchable?: (ops: Row) => boolean;
 }
 
 /**
@@ -116,7 +117,8 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     return answer.row as TRow;
   }
 
-  const run = sendAlone.has(variables) ? [] : collectRun(variables, context, batchable);
+  const joinsBatch = (ops: Row) => many !== undefined && (batchable?.(ops) ?? true);
+  const run = sendAlone.has(variables) ? [] : collectRun(variables, context, joinsBatch);
   const others = run.flatMap(({ members }) => members).filter((member) => member !== variables);
   if (others.length === 0) return single(variables);
 
@@ -124,7 +126,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   const rows = new Map<string, TRow>();
   let rejected = new Set<string>();
   try {
-    if (run.length === 1) {
+    if (run.length === 1 || !many) {
       // Cast: the folded ops and stx hold the fields and stamps of this row's own queued updates.
       const row = await single({ ...variables, ...run[0].item } as UpdateVariables<TOps>);
       rows.set(row.id, row);

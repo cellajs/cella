@@ -3,7 +3,8 @@ import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
 import type { ApiError } from '~/lib/api';
-import { cacheUpdate, cancelKeepingMark, writeKeepingMark } from '~/query/basic/cache-mutations';
+import { writeRows } from '~/query/basic/apply-entity-to-lists';
+import { cancelKeepingMark } from '~/query/basic/cache-mutations';
 import type { EntityKeys } from '~/query/basic/create-query-keys';
 import { findInCache } from '~/query/basic/find-in-list-cache';
 import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
@@ -11,17 +12,17 @@ import type { ItemData } from '~/query/basic/types';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/offline/batched-update';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/offline/mutation-variables';
 import { createStxForUpdate } from '~/query/offline/stx-utils';
-import { mergeServerResponse, writeEntityToCache } from '~/query/offline/update-success-utils';
+import { type AnswerFields, mergeServerResponse } from '~/query/offline/update-success-utils';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createResourceError } from '~/utils/resource-error';
 
-type ProductRow = ItemData & { entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null };
+type ProductRow = ItemData & { entityType: ProductEntityType; organizationId: string; stx?: unknown; updatedAt?: string | null };
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
   /** Passed to `mergeServerResponse`: per field, the columns the server stamps when it stores that field. */
-  derivedKeys?: Record<string, readonly string[]> & { description?: never };
+  derivedKeys?: AnswerFields['derivedKeys'];
 }
 
 /** The row with an update's ops written into it: a scalar replaces the field, a set delta changes the array it holds. */
@@ -46,14 +47,27 @@ export function withQueuedEdits<TRow extends ItemData>(updateKey: readonly unkno
   }, row);
 }
 
-/** Writes an edit into the cached row of the org lists and the detail. */
-const patchCachedRow = (keys: EntityKeys, organizationId: string, row: ItemData, ops: object) => {
-  const patched = { ...withOps(row, ops), updatedAt: new Date().toISOString() };
-  cacheUpdate(keys.list.org(organizationId), [patched]);
-  writeKeepingMark(keys.detail.byId(row.id), () => patched);
-};
+/** Writes an edit's ops into the cached row, stamped now; returns the row as it was, undefined when none is cached. */
+export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType, id: string, ops: object): TRow | undefined {
+  const previous = findInCache<TRow>(entityType, id);
+  if (previous) writeRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
+  return previous;
+}
 
-/** A product's update mutation, for its live hook and its offline-replay defaults: the edit shows at once, an error rolls it back unless the row was deleted meanwhile, and the stored row comes back through `mergeServerResponse`. */
+/** Puts back the row an edit replaced; false when the row left the cache meanwhile, which a rollback must not undo. */
+export function restoreRow(previous: ProductRow): boolean {
+  if (!findInCache(previous.entityType, previous.id)) return false;
+  writeRows([previous]);
+  return true;
+}
+
+/** Writes the row a write answered over the cached one (`mergeServerResponse`); a row the cache no longer holds stays out. */
+export function writeAnsweredRow<TRow extends ProductRow>(answered: TRow, fields: AnswerFields): void {
+  const cached = findInCache<TRow>(answered.entityType, answered.id);
+  if (cached) writeRows([mergeServerResponse({ ...fields, cached, serverEntity: answered })]);
+}
+
+/** A product's update mutation for its live hook and its offline-replay defaults, composed of the three steps above. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
   keys,
   derivedKeys,
@@ -62,36 +76,25 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   batchable,
 }: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: TRow | undefined }> {
   const [entityType] = keys.all;
-  const findRow = (id: string) => findInCache<TRow>(entityType, id);
   const handleError = createResourceError(entityType);
 
-  // Each callback reads the org key from its variables: onMutate does not run again on a replay
   return {
     mutationKey: keys.update,
     scope: { id: entityType },
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
     meta: { suppressGlobalErrorToast: true },
-    onMutate: async ({ organizationId, id, ops }) => {
+    onMutate: async ({ id, ops }) => {
       // A list read under way keeps the rows of pending mutations as cached; a detail read would replace the edit.
       await cancelKeepingMark(keys.detail.byId(id));
-
-      const previous = findRow(id);
-      if (previous) patchCachedRow(keys, organizationId, previous, ops);
-      return { previous };
+      return { previous: patchRow<TRow>(entityType, id, ops) };
     },
-    onError: (error, { organizationId }, context) => {
-      // Deleted while the update was under way: nothing to report, and a rollback would put the row back in the cache.
-      if (context?.previous && !findRow(context.previous.id)) return;
+    onError: (error, _variables, context) => {
+      // Deleted while the update was under way: nothing to report.
+      if (context?.previous && !restoreRow(context.previous)) return;
       handleError('update', error);
-      if (!context?.previous) return;
-      cacheUpdate(keys.list.org(organizationId), [context.previous]);
-      writeKeepingMark(keys.detail.byId(context.previous.id), () => context.previous);
     },
-    onSuccess: (updated, { organizationId, ops }) => {
-      const mutatedKeys = ops ? Object.keys(ops) : [];
-      const merged = mergeServerResponse({ cached: findRow(updated.id), serverEntity: updated, mutatedKeys, derivedKeys });
-      writeEntityToCache({ entity: merged, listKey: keys.list.org(organizationId), detailKey: keys.detail.byId(updated.id) });
-    },
+    onSuccess: (updated, { ops }) => writeAnsweredRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
+    // Reads the org key from the variables: onMutate does not run again on a replay
     onSettled: (_data, error, { organizationId }) => {
       if (error) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },

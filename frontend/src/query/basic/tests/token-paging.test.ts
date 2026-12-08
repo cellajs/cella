@@ -2,6 +2,7 @@ import '~/query/tests/query-client-env';
 import { InfiniteQueryObserver, infiniteQueryOptions, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
+import type { PageRequest } from '~/query/basic/fetch-all-pages';
 import { tokenPaging } from '~/query/basic/infinite-query-options';
 import type { QueryData } from '~/query/types';
 
@@ -11,12 +12,12 @@ describe('a paged list whose next page token the server no longer opens', () => 
   it('starts over from its first page without a toast, and toasts a token of that fresh page that dies too', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const reads: string[] = [];
-    const readPage = async (pageToken: string): Promise<QueryData<{ id: string }>> => {
+    const readPage = async ({ pageToken = '' }: PageRequest): Promise<QueryData<{ id: string }>> => {
       reads.push(pageToken);
       if (pageToken) throw new ApiError({ status: 400, type: 'invalid_page_token' });
       return { results: [{ id: 'a' }], totalSize: 2, nextPageToken: 'dead' };
     };
-    const paging = tokenPaging(readPage);
+    const paging = tokenPaging(1, readPage);
     const options = infiniteQueryOptions({ queryKey: ['attachment', 'list', 'dead-token'], ...paging });
     const list = new InfiniteQueryObserver(client, options);
     const leave = list.subscribe(() => {});

@@ -158,7 +158,9 @@ describe('a paged list read while rows of it have a pending delete', () => {
       const more = start + 2 < server.length;
       return { results, totalSize: server.length, ...(more && { nextPageToken: results[results.length - 1].id }) };
     };
-    const options = syncedListOptions(infiniteQueryOptions({ queryKey: keys.list.filtered({ q: 'x' }), ...tokenPaging(readPage) }));
+    const options = syncedListOptions(
+      infiniteQueryOptions({ queryKey: keys.list.filtered({ q: 'x' }), ...tokenPaging(2, ({ pageToken = '' }) => readPage(pageToken)) }),
+    );
     const table = new InfiniteQueryObserver(queryClient, options);
     const leave = table.subscribe(() => {});
     await vi.waitFor(() => expect(table.getCurrentResult().isSuccess).toBe(true));
@@ -193,7 +195,10 @@ const pageOf = (server: string[], pageToken: string): QueryData<Row> => {
 
 /** A paged list of the key over `readPage`, read to its second page; `pages` lists each page as `id:name` rows and its total. */
 async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => Promise<QueryData<Row>>) {
-  const table = new InfiniteQueryObserver(queryClient, syncedListOptions(infiniteQueryOptions({ queryKey, ...tokenPaging(readPage) })));
+  const table = new InfiniteQueryObserver(
+    queryClient,
+    syncedListOptions(infiniteQueryOptions({ queryKey, ...tokenPaging(2, ({ pageToken = '' }) => readPage(pageToken)) })),
+  );
   const leave = table.subscribe(() => {});
   await vi.waitFor(() => expect(table.getCurrentResult().isSuccess).toBe(true));
   await table.fetchNextPage();
@@ -245,7 +250,7 @@ describe('a paged list read that started before an optimistic create', () => {
 describe('a paged list whose last observer leaves while it reads', () => {
   it('caches its read', async () => {
     const { read, started, answer } = heldRead();
-    const options = syncedListOptions(infiniteQueryOptions({ queryKey: keys.list.filtered({ q: 'x' }), ...tokenPaging(() => read()) }));
+    const options = syncedListOptions(infiniteQueryOptions({ queryKey: keys.list.filtered({ q: 'x' }), ...tokenPaging(2, () => read()) }));
     const leave = new InfiniteQueryObserver(queryClient, options).subscribe(() => {});
     await started;
 

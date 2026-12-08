@@ -1,8 +1,9 @@
 import { type QueryClient, type QueryKey, type QueryMeta, replaceEqualDeep, type SkipToken } from '@tanstack/react-query';
 import { hierarchy, type ProductEntityType } from 'shared';
-import { asRecord } from 'shared/utils/as-record';
+import { isTombstone } from '~/query/basic/apply-entity-to-lists';
 import { getEntityRangeFetch, rowOutsideRange, seqOf, syncChunkSize } from '~/query/basic/entity-query-registry';
 import { getQueryItems, isInfiniteQueryData, isQueryData } from '~/query/basic/mutate-query';
+import { syncStaleTime } from '~/query/basic/sync-stale-state';
 import type { ItemData } from '~/query/basic/types';
 import { productTypeOf } from '~/query/cache-migration';
 import { isPending, rowIdsOfMutations, succeededSince } from '~/query/offline/mutation-queue';
@@ -77,8 +78,7 @@ const union = (a: PendingRows, b: PendingRows): PendingRows => ({
 
 /** A live range row belongs to a home list when it is homed there, and to a list that spans homes always. */
 function fitsList(entityType: ProductEntityType, queryKey: QueryKey, row: ItemData): boolean {
-  const { deletedAt } = asRecord(row);
-  if (typeof deletedAt === 'string' && deletedAt.length > 0) return false;
+  if (isTombstone(row)) return false;
   // A home key ends with its channel's id (`createEntityKeys`), a key that spans homes with its filters.
   const [, , , homeChannelId] = queryKey;
   return typeof homeChannelId !== 'string' || hierarchy.resolveDeepestAncestorId(entityType, row) === homeChannelId;
@@ -245,7 +245,10 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
 /** A reader that mounts refetches a marked list whatever the global `refetchOnMount`: the mark says the list is incomplete, and `syncStaleTime` keeps a fresh one as it is. */
 const refetchOnMount = true;
 
-/** A synced product list's options, as the module builds them, with the sync engine's read rules; a canonical list passes its `scope`. */
+/**
+ * A synced product list's options, as the module builds them, with the sync engine's read rules and `syncStaleTime` where
+ * they name no `staleTime`; a canonical list passes its `scope`.
+ */
 export function syncedListOptions<T extends ListOptions<T>>(options: T, scope?: SyncedListScope): T;
 export function syncedListOptions<T extends PagedListOptions<T>>(options: T): T;
 export function syncedListOptions(options: AnyListOptions, scope?: SyncedListScope): AnyListOptions {
@@ -253,37 +256,32 @@ export function syncedListOptions(options: AnyListOptions, scope?: SyncedListSco
   // A key that names no product has no cursor or queued writes for the sync rules to read.
   const entityType = productTypeOf(queryKey);
   if (!entityType) return options;
+  const synced = { staleTime: syncStaleTime, ...options };
 
   if ('getNextPageParam' in options) {
     const { queryFn: readPage } = options;
-    if (typeof readPage !== 'function') return options;
-    return Object.assign(
-      { ...options },
-      {
-        refetchOnMount,
-        queryFn: async ({ client, meta, pageParam, direction }: Omit<PageReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
-          const startedAt = Date.now();
-          const pendingAtStart = pendingRows(client, entityType);
-          const page = await readPage({ client, queryKey, meta, pageParam, direction, signal: neverAborted });
-          return keepPendingRows(client, queryKey, page, pendingAtStart, pendingRows(client, entityType, startedAt), pageParam);
-        },
+    if (typeof readPage !== 'function') return synced;
+    return Object.assign(synced, {
+      refetchOnMount,
+      queryFn: async ({ client, meta, pageParam, direction }: Omit<PageReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
+        const startedAt = Date.now();
+        const pendingAtStart = pendingRows(client, entityType);
+        const page = await readPage({ client, queryKey, meta, pageParam, direction, signal: neverAborted });
+        return keepPendingRows(client, queryKey, page, pendingAtStart, pendingRows(client, entityType, startedAt), pageParam);
       },
-    );
+    });
   }
 
   const { queryFn: readList } = options;
-  if (typeof readList !== 'function') return options;
-  return Object.assign(
-    { ...options },
-    {
-      refetchOnMount,
-      queryFn: async ({ client, meta }: Omit<ListReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
-        const startedAt = Date.now();
-        const pendingAtStart = pendingRows(client, entityType);
-        const read = async () => readList({ client, queryKey, meta, signal: neverAborted });
-        const keepPending = (list: List) => keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType, startedAt));
-        return scope ? readAgainstDeltas(client, read, keepPending, entityType, queryKey, scope) : keepPending(await read());
-      },
+  if (typeof readList !== 'function') return synced;
+  return Object.assign(synced, {
+    refetchOnMount,
+    queryFn: async ({ client, meta }: Omit<ListReadContext<QueryKey>, 'queryKey' | 'signal'>) => {
+      const startedAt = Date.now();
+      const pendingAtStart = pendingRows(client, entityType);
+      const read = async () => readList({ client, queryKey, meta, signal: neverAborted });
+      const keepPending = (list: List) => keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType, startedAt));
+      return scope ? readAgainstDeltas(client, read, keepPending, entityType, queryKey, scope) : keepPending(await read());
     },
-  );
+  });
 }

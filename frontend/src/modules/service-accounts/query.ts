@@ -14,7 +14,6 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { syncChunkSize } from '~/query/basic/entity-query-registry';
 import { fetchAllPages } from '~/query/basic/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { MutationData, QueryOrgContext } from '~/query/types';
@@ -29,13 +28,13 @@ const serviceAccountKeys = {
 export const serviceAccountsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: serviceAccountKeys.list(path),
-    queryFn: () => fetchAllPages((page) => listServiceAccounts({ path, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listServiceAccounts({ path, query: page })),
   });
 
 export const apiKeysQueryOptions = (path: QueryOrgContext, accountId: string) =>
   queryOptions({
     queryKey: serviceAccountKeys.apiKeys(path, accountId),
-    queryFn: () => fetchAllPages((page) => listApiKeys({ path: { ...path, serviceAccountId: accountId }, query: page }), syncChunkSize),
+    queryFn: () => fetchAllPages((page) => listApiKeys({ path: { ...path, serviceAccountId: accountId }, query: page })),
   });
 
 /** One-step "create API key": the account and its first key come back together; the secret is in the response once. */

@@ -73,7 +73,7 @@ const { registerEntityQueryKeys, syncChunkSize } = await import('~/query/basic/e
 const { queryClient } = await import('~/query/query-client');
 const { syncStore } = await import('~/query/realtime/sync-store');
 const { flushAllNow, resetFetchPrioritizer } = await import('~/query/realtime/fetch-prioritizer');
-const { processStreamCatchup } = await import('~/query/realtime/catchup-processor');
+const { declareViewsFromMemberships, processStreamCatchup } = await import('~/query/realtime/catchup-processor');
 const { fetchMemberships } = await import('~/query/realtime/membership-ops');
 const { handleStreamSignal } = await import('~/query/realtime/signal-handlers');
 const { defineFrontendModule } = await import('~/lib/module');
@@ -551,5 +551,42 @@ describe('catchup after a membership was gained while away', () => {
 
     await vi.waitFor(() => expect(listFetch).toHaveBeenCalledTimes(2));
     unsubscribe();
+  });
+});
+
+// The cached memberships decide the organization views of a first catchup.
+describe('declareViewsFromMemberships', () => {
+  afterEach(() => {
+    queryClient.clear();
+    syncStore.getState().reset();
+  });
+
+  const orgMemberships = (...organizationIds: string[]) => ({
+    results: organizationIds.map((organizationId) => ({ organizationId, channelId: organizationId })),
+    totalSize: organizationIds.length,
+  });
+
+  it('gives an organization the store has not seen its entry, so a first catchup declares its view', () => {
+    registerEntityQueryKeys(createEntityKeys('attachment'));
+    queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1', 'org-2'));
+    // A fresh client: nothing stored, so a request built now would declare no view at all.
+    expect(syncStore.getState().getCatchupViews(['attachment'])).toEqual([]);
+
+    declareViewsFromMemberships();
+
+    expect(syncStore.getState().getCatchupViews(['attachment'])).toEqual([
+      { organizationId: 'org-1', productType: 'attachment', cursor: 0 },
+      { organizationId: 'org-2', productType: 'attachment', cursor: 0 },
+    ]);
+  });
+
+  it('must not put the cursor of a known organization back', () => {
+    registerEntityQueryKeys(createEntityKeys('attachment'));
+    queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1'));
+    syncStore.getState().setOrgSeq('org-1', 'attachment', 7);
+
+    declareViewsFromMemberships();
+
+    expect(syncStore.getState().getOrgSeq('org-1', 'attachment')).toBe(7);
   });
 });

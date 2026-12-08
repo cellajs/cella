@@ -24,8 +24,8 @@ import { cacheUpdate } from '~/query/basic/cache-mutations';
 import { createEntityKeys } from '~/query/basic/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { createCacheFinder } from '~/query/basic/find-in-list-cache';
-import { pageQuery, refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
+import { findInCache } from '~/query/basic/find-in-list-cache';
+import { refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
 import { invalidateIfLastMutation } from '~/query/basic/invalidation-helpers';
 import { preserveIncluded } from '~/query/basic/preserve-included';
 import type { ListFilters, MutationData, QueryData } from '~/query/types';
@@ -37,11 +37,9 @@ const keys = createEntityKeys<OrganizationFilters>('organization');
 
 registerEntityQueryKeys(keys);
 
-const findOrganizationInCache = createCacheFinder<Organization>('organization');
-
 /** Find an organization in cache by id or slug. Slug matches are scoped to the given tenant. */
 export const findOrganizationByIdOrSlug = (idOrSlug: string, tenantId: string) =>
-  findOrganizationInCache((org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
+  findInCache<Organization>('organization', (org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
 
 /** One organization's row, read past the cache. */
 export const readOrganization = ({ id, tenantId }: ChannelReadParams) => getOrganization({ path: { tenantId, organizationId: id } });
@@ -80,7 +78,7 @@ export const organizationsListQueryOptions = ({ include, limit = appConfig.pageS
 
   return infiniteQueryOptions({
     queryKey: keys.list.filtered(filters),
-    ...tokenPaging((pageToken, signal) => fetchOrganizationsPage({ ...filters, include }, pageQuery(limit, pageToken), signal)),
+    ...tokenPaging(limit, (page, signal) => fetchOrganizationsPage({ ...filters, include }, page, signal)),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
 };

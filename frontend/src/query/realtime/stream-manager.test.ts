@@ -6,7 +6,6 @@ vi.mock('shared', () => ({ appConfig: { backendUrl: 'http://api.test', slug: 'te
 vi.mock('~/env', () => ({ isDebugMode: false }));
 vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
 vi.mock('~/query/realtime/sync-store', () => ({ syncStore: { getState: () => ({ getCatchupViews: () => [] }) } }));
-vi.mock('~/query/realtime/view-declaration', () => ({ declareViewsFromMemberships: vi.fn() }));
 vi.mock('~/query/basic/entity-query-registry', () => ({ getRegisteredProductEntityTypes: () => [] }));
 
 // Each case imports a fresh page, so the modules it mocks hand out these same functions every time.
@@ -15,14 +14,13 @@ const sink = vi.hoisted(() => ({
   processStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
   handleStreamChange: vi.fn(),
   handleStreamSignal: vi.fn(),
-  setSyncStreamHealthy: vi.fn(),
-  setSyncWorkerAway: vi.fn(),
+  setSyncHealth: vi.fn(),
 }));
 vi.mock('sdk', () => ({ catchUpMyStream: sink.catchUpMyStream }));
-vi.mock('~/query/realtime/catchup-processor', () => ({ processStreamCatchup: sink.processStreamCatchup }));
+vi.mock('~/query/realtime/catchup-processor', () => ({ declareViewsFromMemberships: vi.fn(), processStreamCatchup: sink.processStreamCatchup }));
 vi.mock('~/query/realtime/stream-handler', () => ({ handleStreamChange: sink.handleStreamChange }));
 vi.mock('~/query/realtime/signal-handlers', () => ({ handleStreamSignal: sink.handleStreamSignal }));
-vi.mock('~/query/basic/sync-stale-state', () => ({ setSyncStreamHealthy: sink.setSyncStreamHealthy, setSyncWorkerAway: sink.setSyncWorkerAway }));
+vi.mock('~/query/basic/sync-stale-state', () => ({ setSyncHealth: sink.setSyncHealth }));
 
 // The tab coordinator: a leadership the cases flip, what this tab posts, and what the leader tab posted to this one.
 const tabs = vi.hoisted(() => {
@@ -430,11 +428,11 @@ describe('the health of live delivery', () => {
     const stream = await connectLive();
 
     stream.emit('ping', 'worker_away');
-    expect(sink.setSyncWorkerAway).toHaveBeenLastCalledWith(true);
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: true });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, workerAway: true } });
 
     stream.emit('ping', '');
-    expect(sink.setSyncWorkerAway).toHaveBeenLastCalledWith(false);
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, workerAway: false } });
   });
 
@@ -443,7 +441,7 @@ describe('the health of live delivery', () => {
 
     stream.emitServerError('internal');
 
-    expect(sink.setSyncStreamHealthy).toHaveBeenLastCalledWith(false);
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: false, workerAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: false, workerAway: false } });
   });
 
@@ -455,12 +453,10 @@ describe('the health of live delivery', () => {
     await h.manager.connect();
     expect(h.manager.store.getState().state).toBe('live');
 
-    expect(sink.setSyncStreamHealthy).toHaveBeenCalledExactlyOnceWith(false);
-    expect(sink.setSyncWorkerAway).toHaveBeenCalledExactlyOnceWith(true);
+    expect(sink.setSyncHealth).toHaveBeenCalledExactlyOnceWith({ streamHealthy: false, workerAway: true });
 
     tabs.receive({ type: 'sync-health', health: { streamHealthy: true, workerAway: false } });
-    expect(sink.setSyncStreamHealthy).toHaveBeenLastCalledWith(true);
-    expect(sink.setSyncWorkerAway).toHaveBeenLastCalledWith(false);
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: false });
     expect(posted('sync-health')).toEqual([]);
   });
 
@@ -474,8 +470,7 @@ describe('the health of live delivery', () => {
     await tick();
     h.es.emit('ping', '');
 
-    expect(sink.setSyncStreamHealthy).toHaveBeenLastCalledWith(true);
-    expect(sink.setSyncWorkerAway).toHaveBeenLastCalledWith(false);
+    expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, workerAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, workerAway: false } });
   });
 });

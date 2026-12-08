@@ -1,6 +1,6 @@
-import type { CatchUpMyStreamResponse, ListMyMembershipsResponse } from 'sdk';
+import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, type ProductEntityType, syncAwayMarginDays } from 'shared';
-import { meKeys } from '~/modules/me/query';
+import { myMembershipsQueryOptions } from '~/modules/me/query';
 import type { EntityKeys } from '~/query/basic/create-query-keys';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/basic/entity-query-registry';
 import { getRouteOrganizationId, getTenantIdForOrg } from '~/query/basic/org-tenant-ids';
@@ -59,6 +59,21 @@ const opaqueScopes = new Set<string>();
 
 /** Whether the last catchup answered this scope `opaque`: the background fill then leaves its marked lists to be read when opened. */
 export const isOpaqueScope = (organizationId: string, entityType: ProductEntityType): boolean => opaqueScopes.has(`${organizationId}:${entityType}`);
+
+/** Matches the stored organizations to the membership cache before each catchup request: the catchup declares a view per stored organization and type. */
+export function declareViewsFromMemberships(): void {
+  const data = queryClient.getQueryData(myMembershipsQueryOptions().queryKey);
+  // Prune stored orgs the caller is not a member of, but only against a loaded cache: `data` is undefined until memberships arrive.
+  if (!data) return;
+
+  const store = syncStore.getState();
+  const memberOrganizationIds = new Set(data.results.map((membership) => membership.organizationId));
+  for (const organizationId of Object.keys(syncStore.getState().orgs)) {
+    if (!memberOrganizationIds.has(organizationId)) store.removeOrg(organizationId);
+  }
+  // An organization the store has not seen gets its entry here: the catchup that follows declares its views and stores their baselines.
+  for (const organizationId of memberOrganizationIds) if (!syncStore.getState().orgs[organizationId]) store.trackOrg(organizationId);
+}
 
 /**
  * Readable views fetch their gap when their frontier advances; other statuses expose no frontier.
@@ -223,7 +238,7 @@ function settleOpaqueHint(organizationId: string, { embeddedProductType, update,
 
 /** Channel identities the caller currently has membership in, as `${organizationId}:${channelId}`. */
 function membershipChannelKeys(): Set<string> {
-  const data = queryClient.getQueryData<ListMyMembershipsResponse>(meKeys.memberships);
+  const data = queryClient.getQueryData(myMembershipsQueryOptions().queryKey);
   return new Set((data?.results ?? []).map((membership) => `${membership.organizationId}:${membership.channelId}`));
 }
 

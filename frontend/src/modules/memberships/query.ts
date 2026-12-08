@@ -13,7 +13,7 @@ import { chunks } from 'shared/utils/chunks';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
 import type { PageRequest } from '~/query/basic/fetch-all-pages';
-import { pageQuery, refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
+import { refetchOnMountForIncluded, tokenPaging } from '~/query/basic/infinite-query-options';
 import type { ListFilters } from '~/query/types';
 
 type ChannelInvitationsParams = Pick<ListInvitationsData['query'], 'channelId' | 'channelType'> & ListInvitationsData['path'];
@@ -98,7 +98,7 @@ export const membersListQueryOptions = (params: MembersListParams) => {
 
   return infiniteQueryOptions({
     queryKey: keys.list.members(keyFilters),
-    ...tokenPaging((pageToken, signal) => fetchMembersPage(query, { tenantId, organizationId }, pageQuery(limit, pageToken), signal)),
+    ...tokenPaging(limit, (page, signal) => fetchMembersPage(query, { tenantId, organizationId }, page, signal)),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
 };
@@ -109,9 +109,7 @@ export const channelInvitationsQueryOptions = (params: ChannelInvitationsListPar
 
   return infiniteQueryOptions({
     queryKey: keys.list.pending({ channelId, channelType, tenantId, organizationId }),
-    ...tokenPaging((pageToken, signal) =>
-      listInvitations({ query: { ...query, ...pageQuery(limit, pageToken) }, path: { tenantId, organizationId }, signal }),
-    ),
+    ...tokenPaging(limit, (page, signal) => listInvitations({ query: { ...query, ...page }, path: { tenantId, organizationId }, signal })),
   });
 };
 

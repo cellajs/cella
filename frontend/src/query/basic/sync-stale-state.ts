@@ -3,24 +3,23 @@ const syncTrustedStaleTime = Number.POSITIVE_INFINITY;
 
 const syncFallbackStaleTime = 5 * 60 * 1000;
 
-/** Mirrors stream health below realtime to avoid a circular import: catchup reconciles every connection, so only a hard stream error enables time-based freshness. */
-let syncStreamHealthy = true;
-
-/** True while the server says no CDC worker reads: the stream is open and brings nothing, so changes of others arrive only when the worker reads on. */
-let syncWorkerAway = false;
-
-/** Called by the realtime stream store on every stream state transition. */
-export function setSyncStreamHealthy(healthy: boolean): void {
-  syncStreamHealthy = healthy;
+/** What the leader tab's stream says of live delivery. */
+export interface SyncHealth {
+  /** False only after a hard stream error: catchup reconciles every connection. */
+  streamHealthy: boolean;
+  /** True while the server says no CDC worker reads: the stream is open and brings no change of others until the worker reads on. */
+  workerAway: boolean;
 }
 
-/** Called with what the stream's keepalive says of the server's CDC worker. */
-export function setSyncWorkerAway(away: boolean): void {
-  syncWorkerAway = away;
+/** Held below realtime to avoid a circular import. */
+let syncHealth: SyncHealth = { streamHealthy: true, workerAway: false };
+
+export function setSyncHealth(health: SyncHealth): void {
+  syncHealth = health;
 }
 
 /**
- * StaleTime of the product queries the catchup pipeline covers, from the two flags the realtime stream sets: Infinity
+ * StaleTime of the product queries the catchup pipeline covers, from the health the realtime stream sets: Infinity
  * while the stream is healthy and the server's worker reads, otherwise the 5 minute fallback.
  */
-export const syncStaleTime = (): number => (syncStreamHealthy && !syncWorkerAway ? syncTrustedStaleTime : syncFallbackStaleTime);
+export const syncStaleTime = (): number => (syncHealth.streamHealthy && !syncHealth.workerAway ? syncTrustedStaleTime : syncFallbackStaleTime);

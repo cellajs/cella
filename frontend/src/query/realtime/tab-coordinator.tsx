@@ -4,6 +4,7 @@ import { appConfig } from 'shared';
 import { currentSchemaVersion } from 'shared/schema-evolution';
 import { createStore } from 'zustand/vanilla';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
+import type { SyncHealth } from '~/query/basic/sync-stale-state';
 import { markBundleStale } from '~/query/schema-version-guard';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
@@ -11,12 +12,6 @@ const leaderLockName = `${sharedNamePrefix}-tab-leader`;
 // An embedded document leads itself with a stream of its own: another frame in its partition may hold another person's session.
 const hasWebLocks = !isEmbedded && typeof navigator !== 'undefined' && 'locks' in navigator;
 const hasBroadcastChannel = !isEmbedded && typeof BroadcastChannel !== 'undefined';
-
-/** What the leader's stream says of live delivery: whether the stream itself works, and whether the server's CDC worker reads. */
-export interface SyncHealth {
-  streamHealthy: boolean;
-  workerAway: boolean;
-}
 
 /** What the leader posts to the follower tabs: the frames of its stream, its catchup answers and the health of its stream. */
 export type LeaderMessage =
