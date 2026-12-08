@@ -29,9 +29,9 @@ export interface PersistedMetaRecord {
   /** The cache's row: `rq`, with no mutations. A tab's row: `rq:mut:<tabSessionId>`, with no queries. */
   key: string;
   timestamp: number;
-  /** The `appConfig.clientCacheVersion` of the bundle that wrote the cache; a string predates numbered versions. */
+  /** The `appConfig.clientCacheVersion` of the release that wrote the cache; a string predates numbered versions. */
   clientCacheVersion?: number | string;
-  /** Persisted global lens schema ordinal. Values behind the bundle trigger boot migration. */
+  /** Persisted global lens schema ordinal. Values behind the release trigger boot migration. */
   schemaVersion?: number;
   mutations?: DehydratedState['mutations'];
   bundledQueries: DehydratedQuery[];
@@ -134,7 +134,7 @@ export class LocalUserDatabase extends Dexie {
         yDocUpdates: '++id, [entityType+entityId]',
         unsaveableYDocs: '++id, [entityType+entityId]',
       })
-      // No bundle selects a row stored as skipped: deleted, it is queued again by the list write that brings its file.
+      // No release selects a row stored as skipped: deleted, it is queued again by the list write that brings its file.
       .upgrade((tx) =>
         tx
           .table('downloadQueue')

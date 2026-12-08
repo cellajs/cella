@@ -108,7 +108,8 @@ export const OperationsTagTable: Story = {
     const link = await canvas.findByTitle('/me/sessions');
     await expect(link).toHaveAttribute('href', '/?q=keep&operationTag=me#tag/me/get/me-sessions');
     await expect(canvas.queryAllByRole('columnheader')).toHaveLength(0);
-    await expect(canvas.getByText('getMySessions')).toBeVisible();
+    // An operation's row fades in from opacity 0 after its link is found.
+    await waitFor(() => expect(canvas.getByText('getMySessions')).toBeVisible());
 
     await userEvent.click(link);
 
@@ -134,7 +135,8 @@ export const SchemasTagTable: Story = {
     await expect(link).toHaveAttribute('href', '/?q=keep&schemaTag=data#/components/schemas/SessionBase');
     await expect(canvas.getByRole('columnheader', { name: 'name' })).toBeVisible();
     await expect(canvas.getByRole('columnheader', { name: 'Module' })).toBeVisible();
-    await expect(canvas.getByText('users')).toBeVisible();
+    // A schema's row is still fading in from opacity 0 when its header shows.
+    await waitFor(() => expect(canvas.getByText('users')).toBeVisible());
 
     await userEvent.click(link);
 

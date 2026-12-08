@@ -15,7 +15,7 @@ onFrontendModuleRegister((module) => {
   }
 });
 
-/** Runs the handlers of a signal's type. A type this bundle does not know is ignored, so a tab older than the server keeps working. */
+/** Runs the handlers of a signal's type. A type this release does not know is ignored. A tab older than the server keeps working. */
 export function handleStreamSignal(signal: StreamSignal, missed = false): void {
   const registered = handlers.get(signal.type) ?? [];
   if (registered.length === 0) console.debug('[StreamSignal] No handler for type', signal.type);
