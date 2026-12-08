@@ -31,7 +31,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Run `pnpm generate` and commit the new `backend/drizzle` folders.
+1. Run `pnpm generate` and commit the new `backend/drizzle` folders. A generate that also drops a table asks whether `sync_bulk_markers` is that table renamed: `hints.json` answers that it is new.
 2. Ship this upgrade in a deploy whose migrations write no tracked rows: its own migrations run before the marker table exists, and a large backfill goes in the deploy after it.
 3. Replace each `pg_logical_emit_message(true, 'sync-bulk', ...)` in an app script or runbook with the marker insert above, run as the table owner.
 
